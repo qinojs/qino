@@ -1,0 +1,28 @@
+{
+  "name": "cms.video_editor",
+  "description": "Multi-track client-side video editor for CMS videos (WebCodecs + MediaBunny via uncdn).",
+  "dependencies": [
+    "cms",
+    "cms.versions",
+    "uncdn",
+    "u2"
+  ],
+  "files": [
+    "lib/service.ts",
+    "manifest.json",
+    "plugin.ts",
+    "pub/compositor.mjs",
+    "pub/editor.css",
+    "pub/editor.mjs",
+    "pub/exporter.mjs",
+    "pub/gl-filter.mjs",
+    "pub/init.mjs",
+    "pub/inspector.mjs",
+    "pub/media.mjs",
+    "pub/model.mjs",
+    "pub/module.svg",
+    "pub/playback.mjs",
+    "pub/timeline.mjs",
+    "view/editor.ts"
+  ]
+}

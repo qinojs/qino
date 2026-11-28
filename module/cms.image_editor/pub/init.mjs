@@ -81,16 +81,18 @@ const showEditor = async el => {
   });
 }
 
-// ─── edit column in the media list (lives in the cms panel shadow DOM) ──────
-// One <td> per row (kept empty on non-images so the table columns stay aligned).
+// ─── shared edit column in the media list (lives in the cms panel shadow DOM) ─
+// One <td> per row (shared with cms.video_editor and any future file editor).
 const editColumn = (tr, icon) => {
-  if (tr.querySelector(':scope > .-editImage')) return;
-  const td = document.createElement('td');
-  td.className = '-editImage';
-  td.style.cssText = 'width:1.4em; padding-inline:0; text-align:center';
-  tr.lastElementChild.before(td);
+  let td = tr.querySelector(':scope > .-edit');
+  if (!td) {
+    td = document.createElement('td');
+    td.className = '-edit';
+    td.style.cssText = 'width:1.4em; padding-inline:0; text-align:center';
+    tr.lastElementChild.before(td);
+  }
   const img = tr.querySelector('.-preview img');
-  if (!img || !img.src.match(/dbFile\/\d+\/.*\.(jpg|jpeg|png)/i)) return;
+  if (!img || !img.src.match(/dbFile\/\d+\/.*\.(jpg|jpeg|png)/i) || td.firstElementChild) return;
   td.style.cursor = 'pointer';
   td.title = 'Edit image';
   td.innerHTML = icon;
