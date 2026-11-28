@@ -157,6 +157,9 @@ export class InspectorUI {
       }
       colSec.append(
         presetsRow,
+        this.#range("Exposure", col.exposure ?? 0, -100, 100, 1, "", (v) => up({ color: { exposure: v } })),
+        this.#range("Highlights", col.highlights ?? 0, -100, 100, 1, "", (v) => up({ color: { highlights: v } })),
+        this.#range("Shadows", col.shadows ?? 0, -100, 100, 1, "", (v) => up({ color: { shadows: v } })),
         this.#range("Brightness", col.brightness ?? 100, 0, 200, 1, "%", (v) => up({ color: { brightness: v } })),
         this.#range("Contrast", col.contrast ?? 100, 0, 200, 1, "%", (v) => up({ color: { contrast: v } })),
         this.#range("Saturation", col.saturation ?? 100, 0, 200, 1, "%", (v) => up({ color: { saturation: v } })),

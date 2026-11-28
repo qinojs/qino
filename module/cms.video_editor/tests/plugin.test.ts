@@ -6,7 +6,7 @@ import { api, dbSchema } from "../plugin.ts";
 import manifest from "../manifest.json" with { type: "json" };
 import { buildFilter } from "../pub/compositor.mjs";
 import { needsGpuPass } from "../pub/gl-filter.mjs";
-import { evaluateTransform, ProjectModel } from "../pub/model.mjs";
+import { crossOutgoing, evaluateTransform, ProjectModel } from "../pub/model.mjs";
 
 import type { ApiNode } from "@qino/qino";
 
@@ -101,8 +101,8 @@ test("cms.video_editor: cut transitions link adjacent clips", () => {
   model.setCutTransition(b.id, "push-left", 0.8);
   assertEquals(b.transitionIn.type, "push-left");
   assertEquals(b.transitionIn.cross, true);
-  assertEquals(model.getCrossOutgoing(vTrack, b, 4.3)?.id, a.id);
-  assertEquals(model.getCrossOutgoing(vTrack, b, 5.5), null);
+  assertEquals(crossOutgoing(vTrack, b, 4.3)?.id, a.id);
+  assertEquals(crossOutgoing(vTrack, b, 5.5), null);
 });
 
 test("cms.video_editor: changing clip speed rescales duration and keyframes proportionally", () => {

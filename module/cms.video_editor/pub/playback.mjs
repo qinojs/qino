@@ -1,5 +1,6 @@
 // Real-time playback clock, per-clip video sync, Web Audio multi-track mixer & live VU meter.
 import { renderFrame } from "./compositor.mjs";
+import { crossOutgoing } from "./model.mjs";
 
 export class PlaybackEngine extends EventTarget {
   #model;
@@ -223,7 +224,7 @@ export class PlaybackEngine extends EventTarget {
           const srcTime = c.offset + (t - c.start) * (c.speed || 1);
           active.set(c.id, { mediaId: c.mediaId, srcTime, speed: (c.speed || 1) * Math.abs(this.#rate) });
           // Also keep outgoing clip synced during a cross-transition
-          const out = this.#model.getCrossOutgoing(tr, c, t);
+          const out = crossOutgoing(tr, c, t, j);
           if (out?.kind === "video" && out.mediaId) {
             const outSrcT = Math.min(out.sourceDuration - 0.04, out.offset + (t - out.start) * (out.speed || 1));
             active.set(out.id, { mediaId: out.mediaId, srcTime: Math.max(0, outSrcT), speed: (out.speed || 1) * Math.abs(this.#rate) });
@@ -251,6 +252,14 @@ export class PlaybackEngine extends EventTarget {
       } else {
         if (drift > 0.18) vid.currentTime = info.srcTime;
         if (vid.paused) vid.play().catch(() => {});
+        // Use requestVideoFrameCallback when available so the compositor renders cleanly on each native decoded frame
+        if (typeof vid.requestVideoFrameCallback === "function" && !vid._veRvfc) {
+          vid._veRvfc = true;
+          vid.requestVideoFrameCallback(() => {
+            vid._veRvfc = false;
+            if (this.#playing) this.scheduleRender();
+          });
+        }
       }
     }
   }

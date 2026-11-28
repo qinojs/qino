@@ -1,6 +1,7 @@
 // Client-side hardware-accelerated video exporter using MediaBunny + WebCodecs + OfflineAudioContext.
 import { renderFrame } from "./compositor.mjs";
 import { loadMediaBunny } from "./media.mjs";
+import { projectDuration, visibleClips } from "./model.mjs";
 
 let aacRegistered = false;
 
@@ -37,7 +38,7 @@ export async function exportProject(project, pool, opts = {}) {
   const onProgress = opts.onProgress || (() => {});
   const signal = opts.signal;
 
-  const fullDur = computeDuration(project);
+  const fullDur = projectDuration(project);
   const startTime = Math.max(0, opts.startTime ?? 0);
   const endTime = Math.min(fullDur, opts.endTime ?? fullDur);
   const duration = endTime - startTime;
@@ -124,18 +125,9 @@ export async function exportProject(project, pool, opts = {}) {
         }
       };
 
-      for (const tr of scaledProject.tracks) {
-        if (tr.hidden || tr.kind !== "video") continue;
-        for (let j = 0; j < tr.clips.length; j++) {
-          const c = tr.clips[j];
-          if (t < c.start || t > c.start + c.duration) continue;
-          await decodeClip(c, t);
-          const trIn = c.transitionIn;
-          const prev = j > 0 ? tr.clips[j - 1] : null;
-          if (trIn?.cross && trIn.type !== "none" && prev && t - c.start < trIn.duration && Math.abs((prev.start + prev.duration) - c.start) < 0.08) {
-            await decodeClip(prev, t);
-          }
-        }
+      for (const { clip, prev } of visibleClips(scaledProject, t)) {
+        await decodeClip(clip, t);
+        if (prev) await decodeClip(prev, t);
       }
 
       renderFrame(ctx, scaledProject, t, (clip) => resolved.get(clip.id) ?? null);
@@ -170,14 +162,6 @@ export async function exportProject(project, pool, opts = {}) {
   const mime = format === "webm" ? "video/webm" : "video/mp4";
   onProgress({ phase: "Done", progress: 1 });
   return new Blob([target.buffer], { type: mime });
-}
-
-function computeDuration(project) {
-  let max = 0;
-  for (const tr of project.tracks) {
-    for (const c of tr.clips) max = Math.max(max, c.start + c.duration);
-  }
-  return max;
 }
 
 async function mixAudioOffline(project, pool, startTime, endTime) {

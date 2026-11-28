@@ -1,5 +1,5 @@
 // Interactive multi-track timeline with SVG controls, cut transition badges, drag-drop transitions/effects, keyframes, filmstrips & waveforms.
-import { esc, TRANSITIONS } from "./model.mjs";
+import { esc, isAdjacent, TRANSITIONS } from "./model.mjs";
 
 const HEADER_W = 180;
 const TR_SHORT = Object.fromEntries(TRANSITIONS.map((t) => [t.type, t.short || t.label]));
@@ -200,11 +200,8 @@ export class TimelineUI {
         lane.append(this.#renderClip(clip, tr));
 
         // Cut transition badge between adjacent visual clips
-        if (tr.kind === "video" && i > 0) {
-          const prev = tr.clips[i - 1];
-          if (Math.abs((prev.start + prev.duration) - clip.start) < 0.08) {
-            lane.append(this.#renderCutBadge(clip));
-          }
+        if (tr.kind === "video" && isAdjacent(tr.clips[i - 1], clip)) {
+          lane.append(this.#renderCutBadge(clip));
         }
       }
 

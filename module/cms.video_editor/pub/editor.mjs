@@ -1,7 +1,7 @@
 // Main workspace controller for /cms.video_editor?file=<id>.
 import { api } from "@qino/pub/api.js";
 
-import { getClipBounds } from "./compositor.mjs";
+import { corners, getClipBounds } from "./compositor.mjs";
 import { exportProject } from "./exporter.mjs";
 import { InspectorUI } from "./inspector.mjs";
 import { MediaPool } from "./media.mjs";
@@ -226,7 +226,7 @@ async function boot(el) {
     const bw = bounds.w * (curTr.scale || 1);
     const bh = bounds.h * (curTr.scale || 1);
     const hitR = Math.max(24, model.settings.width / 35);
-    const onCorner = [[-bw / 2, -bh / 2], [bw / 2, -bh / 2], [-bw / 2, bh / 2], [bw / 2, bh / 2]]
+    const onCorner = corners(bw, bh)
       .some(([hx, hy]) => Math.hypot(px - (cx + hx), py - (cy + hy)) <= hitR);
 
     const startX = e.clientX, startY = e.clientY;
