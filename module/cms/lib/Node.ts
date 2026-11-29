@@ -245,7 +245,13 @@ export class Node {
     onlineStart(): Promise<number> { return this.#online("online_start"); }
     onlineEnd(): Promise<number> { return this.#online("online_end"); }
     async isOnline(): Promise<boolean> {
-        const [start, end] = await Promise.all([this.onlineStart(), this.onlineEnd()]);
+        // one walk up for both fields: null inherits from the parent
+        let start: number | undefined, end: number | undefined;
+        for (let n: Node | undefined = this; n && (start === undefined || end === undefined); n = await n.parent()) {
+            if (start === undefined && n.vs.online_start !== null) start = Number(n.vs.online_start ?? 0);
+            if (end === undefined && n.vs.online_end !== null) end = Number(n.vs.online_end ?? 0);
+        }
+        start ??= 0; end ??= 0;
         // small grace window so a freshly set online_start/end takes effect despite clock skew
         const now = unixTime() + 99;
         return (start === 0 || now > start) && (end === 0 || now < end);

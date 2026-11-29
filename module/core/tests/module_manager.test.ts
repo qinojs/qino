@@ -9,6 +9,7 @@ import { Module, ModuleManager } from "../lib/ModuleManager.ts";
 import { StoreManager } from "../lib/StoreManager.ts";
 import { Emitter } from "../lib/Emitter.ts";
 import { moduleIcon } from "../lib/util.ts";
+import { modulePlaceholders } from "../lib/templatePlaceholder.ts";
 import { requestStorage } from "../lib/ctx/Ctx.ts";
 
 // The managers read their `module` and `store` rows on init; these tests have no database.
@@ -134,6 +135,32 @@ test("ModuleManager unlink tears down signal-bound listeners; re-link rebinds", 
 
   await modules.link("sig.foo");
   assertEquals((await app.fire("ping", { count: 0 })).count, 1); // re-linked → fresh signal rebinds
+
+  await fs.remove(root, { recursive: true });
+});
+
+test("ModuleManager linked() is one frozen snapshot until link/unlink; placeholders follow it", async () => {
+  const root = await fs.tempDir();
+  await fs.mkdir(root + "/m/ph.foo/");
+  await fs.write(root + "/m/ph.foo/plugin.ts", `export const templatePlaceholders = { name: () => ({ text: "foo" }) };`);
+
+  const app: any = { dir: root + "/", db: fakeDb(), apiTree: {}, settings: { [$item]: { setSchema() {}, addEventListener() {} } } };
+  const modules = app.modules = new ModuleManager(app);
+  modules.add("./m/ph.foo/plugin.ts");
+  await modules.init();
+
+  const linked = modules.linked();
+  assert(Object.isFrozen(linked));
+  assert(modules.linked() === linked); // same array: callers may memoize on it
+  assert(modulePlaceholders(app) === modulePlaceholders(app));
+  assert(modulePlaceholders(app)["ph.foo.name"]);
+  assert(modulePlaceholders(app, "ph.foo").name); // bare: unprefixed, memoized apart
+
+  modules.unlink("ph.foo");
+  assert(modules.linked() !== linked);
+  assertEquals(modulePlaceholders(app)["ph.foo.name"], undefined);
+  await modules.link("ph.foo");
+  assert(modulePlaceholders(app)["ph.foo.name"]);
 
   await fs.remove(root, { recursive: true });
 });

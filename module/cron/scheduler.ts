@@ -204,7 +204,7 @@ export function status(app: App): ReturnType<Scheduler["status"]> { return of(ap
 /** Jobs declared by linked modules, sorted by id. */
 function collect(app: App, timeZone: string) {
   const ret = [];
-  for (const mod of app.modules.linked().sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const mod of app.modules.linked().toSorted((a, b) => a.name.localeCompare(b.name))) {
     const declared = mod.plugin.cron as Jobs | undefined;
     if (declared == null) continue;
     if (typeof declared !== "object" || Array.isArray(declared)) throw new Error(`Module "${mod.name}": cron must be an object`);

@@ -120,6 +120,7 @@ export class ModuleManager {
   #modules = new Map<string, Module>();
   #pending: { spec: string; name?: string }[] = [];
   #linked = new Set<string>(); // modules whose hooks have run (imported ⊇ linked)
+  #linkedList?: readonly Module[]; // linked() snapshot, dropped on link/unlink
   #declared = new Set<string>(); // from add(), i.e. the application itself — not uninstallable
   #installed = new Map<string, number>(); // name → time install() ran; the `module` table in memory
   #failed = new Map<string, string>(); // installed but not importable this boot → name: why
@@ -137,11 +138,12 @@ export class ModuleManager {
   /** All imported modules, linked or not (imported ⊇ linked). */
   all(): Map<string, Module> { return this.#modules; }
 
-  /** Linked modules, dependencies first. With a name: that module, if linked. */
-  linked(): Module[];
+  /** Linked modules, dependencies first. With a name: that module, if linked. The list is a frozen
+   *  snapshot, the same array until the next link or unlink, so callers may memoize on it. */
+  linked(): readonly Module[];
   linked(name: string): Module | undefined;
-  linked(name?: string): Module[] | Module | undefined {
-    if (name === undefined) return [...this.#linked].map((n) => this.#modules.get(n)!);
+  linked(name?: string): readonly Module[] | Module | undefined {
+    if (name === undefined) return this.#linkedList ??= Object.freeze([...this.#linked].map((n) => this.#modules.get(n)!));
     if (this.#linked.has(name)) return this.#modules.get(name);
   }
 
@@ -327,6 +329,7 @@ export class ModuleManager {
     mod.abort(); // removes listeners/timers init() registered with the signal
     delete this.#app.apiTree[name];
     this.#linked.delete(name);
+    this.#linkedList = undefined;
     this.#applySchemas(this.#order([...this.#linked]));
   }
 
@@ -347,6 +350,7 @@ export class ModuleManager {
       for (const dir of [mod.pubDir, mod.data + "pub"])
         this.#app.assetRev = Math.max(this.#app.assetRev, await newestMtime(dir));
       this.#linked.add(mod.name);
+      this.#linkedList = undefined;
     } catch (e) { mod.abort(); throw e; } // undo what init() registered with the signal
   }
 

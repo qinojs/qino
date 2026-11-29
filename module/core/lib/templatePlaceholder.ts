@@ -1,4 +1,5 @@
 import type { App } from "./App.ts";
+import type { Module } from "./ModuleManager.ts";
 import type { HtmlString } from "./util.ts";
 
 /** The {{name|fallback}} syntax shared by template renderers. */
@@ -20,11 +21,13 @@ export function placeholderNames(...texts: (string | undefined)[]): Set<string> 
 /** Names are prefixed with their module; one module's names may stay unprefixed. */
 export const placeholderName = (mod: string, name: string, bare?: string) => mod === bare ? name : `${mod}.${name}`;
 
-/** Placeholders offered by linked modules; optionally one module's names unprefixed. */
-export function modulePlaceholders<Subject>(app: App, bare?: string): Record<string, TemplatePlaceholder<Subject>> {
-  const all: Record<string, TemplatePlaceholder<Subject>> = {};
-  for (const mod of app.modules.linked())
-    for (const [name, make] of Object.entries(mod.plugin.templatePlaceholders ?? {}))
-      all[placeholderName(mod.name, name, bare)] = make as TemplatePlaceholder<Subject>;
-  return all;
+// per linked() snapshot, so a link or unlink starts afresh; inside by `bare`
+const made = new WeakMap<readonly Module[], Record<string, Readonly<Record<string, TemplatePlaceholder<any>>>>>();
+
+/** Placeholders offered by linked modules; optionally one module's names unprefixed. Built once per
+ *  set of linked modules, hence frozen. */
+export function modulePlaceholders<Subject>(app: App, bare?: string): Readonly<Record<string, TemplatePlaceholder<Subject>>> {
+  const mods = app.modules.linked();
+  return made.getOrInsertComputed(mods, () => ({}))[bare ?? ""] ??= Object.freeze(Object.fromEntries(mods.flatMap((mod) =>
+    Object.entries(mod.plugin.templatePlaceholders ?? {}).map(([name, make]) => [placeholderName(mod.name, name, bare), make as TemplatePlaceholder<Subject>]))));
 }

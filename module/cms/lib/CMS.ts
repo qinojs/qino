@@ -130,7 +130,7 @@ export class CMS extends Emitter<CmsEvents> {
   /** Linked modules only. */
   #modules(prefix: string) {
     const ret: Record<string, Module> = {};
-    for (const mod of this.app.modules.linked().sort((a, b) => a.name.localeCompare(b.name)))
+    for (const mod of this.app.modules.linked().toSorted((a, b) => a.name.localeCompare(b.name)))
       if (mod.name.startsWith(prefix)) ret[mod.name] = mod;
     return ret;
   }
