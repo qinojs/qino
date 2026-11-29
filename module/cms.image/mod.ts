@@ -4,7 +4,7 @@ import { hee, html, getCtx } from "@qino/qino";
 import manifest from "./manifest.json" with { type: "json" };
 import { imageData } from "./imageData.ts";
 
-import type { HtmlString, DbFile } from "@qino/qino";
+import type { HtmlString, DbFile, Module } from "@qino/qino";
 
 const { name } = manifest;
 const SKIP = new Set(["quality", "alt", "width", "height", "css", "style", "editable"]);
@@ -18,11 +18,11 @@ export async function cms_image(dbFile: DbFile, options: Record<string, any>): P
   if (options.if && !options.editable && !(await dbFile.exists() && dbFile.vs?.md5)) return html.raw("");
   options.quality ||= "85";
   delete options.if;
-  return html.raw(await imageHtml(dbFile, options, ctx.app.modules.get(name)!.cache));
+  return html.raw(await imageHtml(dbFile, options, ctx.app.modules.get(name)!));
 }
 
-async function imageHtml(dbFile: DbFile, options: Record<string, any>, cacheDir: string) {
-  const data = await imageData(dbFile, options, cacheDir);
+async function imageHtml(dbFile: DbFile, options: Record<string, any>, mod: Module) {
+  const data = await imageData(dbFile, options, mod);
   const w = data.w || 1;
   const h = data.h || 1;
   const { vpos, hpos } = data;

@@ -2,29 +2,34 @@
 import { fs, magick } from "@qino/qino";
 import { Parser } from "htmlparser2";
 
-import type { DbFile } from "@qino/qino";
+import type { DbFile, Module } from "@qino/qino";
 
-export async function imageData(file: DbFile, options: Record<string, any>, cacheDir: string) {
+// cache files already read, per module instance (so per app); their names are content addresses
+const read = new WeakMap<Module, Map<string, any>>();
+
+export async function imageData(file: DbFile, options: Record<string, any>, mod: Module) {
   const vs = await file.ensureVs();
   const hpos = options.hpos ?? vs.hpos ?? 50;
   const vpos = options.vpos ?? vs.vpos ?? 50;
   const data = vs.mime === "image/svg+xml"
     ? await vectorData(file, options)
-    : await rasterData(file, { ...options, hpos, vpos }, cacheDir, vs.md5);
+    : await rasterData(file, { ...options, hpos, vpos }, mod, vs.md5);
   return { ...data, hpos, vpos };
 }
 
-async function rasterData(file: DbFile, options: Record<string, any>, cacheDir: string, md5: string | null) {
+async function rasterData(file: DbFile, options: Record<string, any>, mod: Module, md5: string | null) {
   const w = Number(options.width) || 0;
   const h = Number(options.height) || 0;
   const { hpos, vpos } = options;
   const FACTOR = 42;
   const MAX_HW = 30;
   const QUALITY = 60;
+  const cacheDir = mod.cache;
   const cacheFile = cacheDir + `data-v2-${md5}.${vpos}.${hpos}.${w}.${h}.${FACTOR}.${QUALITY}.${MAX_HW}.${options.fit ?? ""}.json`;
-  let data;
-  if (md5) {
-    try { data = JSON.parse(await fs.text(cacheFile)); } catch { /* no cache */ }
+  const known = read.getOrInsertComputed(mod, () => new Map());
+  let data = known.get(cacheFile);
+  if (md5 && !data) {
+    try { known.set(cacheFile, data = JSON.parse(await fs.text(cacheFile))); } catch { /* not written yet */ }
   }
 
   if (!data) {

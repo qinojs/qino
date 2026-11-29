@@ -22,7 +22,7 @@ test("cms.image: SVG dimensions use root attributes and viewBox", async () => {
       ['', 800, 600],
     ] as const) {
       await fs.write(path, `<!-- <svg width="999"> --><svg ${attributes}><svg width="999"/></svg>`);
-      const data = await imageData(file as any, {}, dir + "/cache/");
+      const data = await imageData(file as any, {}, { cache: dir + "/cache/" } as any);
       assertEquals([data.w, data.h], [w, h], attributes);
     }
   } finally {
@@ -85,7 +85,8 @@ test("cms.image: cms_image renders escaped image component from cached data", as
       preview: "data:image/png;base64,preview",
     }));
 
-    const ctx = await testContext({ app: { modules: { get: () => ({ cache: dir + "/cache/cms.image/" }) } } });
+    const mod = { cache: dir + "/cache/cms.image/" };
+    const ctx = await testContext({ app: { modules: { get: () => mod } } });
     const dbFile = {
       path: dir + "/image.jpg",
       ensureVs: () => ({
@@ -113,6 +114,11 @@ test("cms.image: cms_image renders escaped image component from cached data", as
     assertEquals(out.includes('src="/dbFile?w=320&amp;h=180&amp;vpos=45&amp;hpos=55&amp;q=85"'), true);
     assertEquals(out.includes('alt="&lt;Alt&gt;"'), true);
     assertEquals([...ctx.res.html.legacyScripts], ["/m/cms.image/pub/cms-image.js"]);
+
+    // read once: later renders come from memory, the request path touches no file
+    await fs.remove(cacheFile);
+    const again = String(await requestStorage.run(ctx, () => cms_image(dbFile as any, { width: 320, height: 180, alt: "x" })));
+    assertEquals(again.includes("background-image:url(data:image/png;base64,preview)"), true);
   } finally {
     await fs.remove(dir, { recursive: true });
   }
