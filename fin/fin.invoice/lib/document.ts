@@ -75,16 +75,16 @@ export async function document(
     /* the address field of DIN 5008 form B, as the common window envelopes (DL, C5/6) have it on the
        left; measured from the sheet's edge, a site moves it for another envelope */
     /* three colours: the text, all that is secondary, every fine rule */
-    :root { --window-left: 20mm; --window-top: 45mm; --text: #222; --muted: #888; --rule: #aaa }
+    :root {
+      --window-left: 20mm; --window-top: 45mm; --text: #222; --muted: #888; --rule: #aaa;
+      --font: Helvetica, Arial, "Nimbus Sans", "Liberation Sans", sans-serif;
+    }
     .slip { page: slip; break-before: page; height: 297mm; display: flex; flex-direction: column; justify-content: end }
     .slip > svg { display: block }
-    body {
-      font-family: Helvetica, Arial, "Nimbus Sans", "Liberation Sans", sans-serif;
-      font-size: 9pt; line-height: 1.45; color: var(--text);
-    }
+    body { font: 9pt/1.45 var(--font); color: var(--text) }
     address { font-style: normal; white-space: pre-line }
     /* the page's margin boxes: the foot in small, muted type */
-    @page { font: 7pt/1.4 Helvetica, Arial, "Nimbus Sans", "Liberation Sans", sans-serif; color: var(--muted) }
+    @page { font: 7pt/1.4 var(--font); color: var(--muted) }
     header { box-sizing: border-box; height: calc(var(--window-top) - 20mm) }
     .logo { max-height: 18mm; max-width: 80mm }
     /* the window: 85 × 45 mm, the sender one small line above a rule, the recipient below (Post, DIN 5008) */
@@ -247,32 +247,30 @@ function dayFormat(locale: string) {
   return (date: unknown) => date ? format.format(new Date(`${date}T00:00:00Z`)) : "";
 }
 
-/** The sender in one line, above the recipient in an envelope's window; its country, if any, last. */
-function returnLine(o: Record<string, any>, country: string | false) {
-  const a = o.address ?? {};
-  return [o.legalName || o.name, a.streetAddress, [a.postalCode, a.addressLocality].filter(Boolean).join(" "), country]
-    .filter(Boolean).join(" · ");
-}
+/** Postal code and town, as one line. */
+const town = (a: Record<string, any> = {}) => [a.postalCode, a.addressLocality].filter(Boolean).join(" ");
+
+/** The sender in one line, above the recipient in an envelope's window and in the foot; its country, if any, last. */
+const returnLine = (o: Record<string, any>, country: string | false) =>
+  [o.legalName || o.name, o.address?.streetAddress, town(o.address), country].filter(Boolean).join(" · ");
 
 /** Name, contact and postal address, one line each, as the Post asks: street (or post box) second
  *  last, postal code and town last — or the country, if any, written out. */
 function addressBlock(o: Record<string, any>, country: string | false) {
   const a = o.address ?? {};
-  const town = [a.postalCode, a.addressLocality].filter(Boolean).join(" ");
-  const lines = [o.legalName || o.name, o.contact, a.extendedAddress, a.streetAddress, town, a.addressRegion, country];
+  const lines = [o.legalName || o.name, o.contact, a.extendedAddress, a.streetAddress, town(a), a.addressRegion, country];
   return html.join(lines.filter(Boolean), "\n");
 }
 
 /** The foot of every page: who sends it, how to reach them, where to pay — what is set of it. */
 async function footOf(app: App, sender: Record<string, any>, country: string | false): Promise<string[]> {
-  const a = sender.address ?? {};
   const { contact, url } = app.settings.identity;
   const [email, telephone, site] = await Promise.all([contact.email, contact.telephone, url]);
   // the account a QR bill pays to, where the site takes them
   const iban = app.modules.linked("fin.payment.qrbill") && String(await app.settings["fin.payment.qrbill"].iban ?? "");
   const line = (...parts: unknown[]) => parts.filter(Boolean).join(" · ");
   return [
-    line(sender.legalName || sender.name, a.streetAddress, [a.postalCode, a.addressLocality].filter(Boolean).join(" "), country),
+    returnLine(sender, country),
     line(email, telephone, site && String(site).replace(/^https?:\/\/|\/$/g, "")),
     line(iban && `IBAN ${iban.replace(/\s+/g, "").replace(/(.{4})(?=.)/g, "$1 ")}`, sender.vatID && `${await app.t`VAT ID`} ${sender.vatID}`),
   ].filter(Boolean);
