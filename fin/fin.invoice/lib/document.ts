@@ -196,11 +196,11 @@ function dayFormat(locale: string) {
   return (date: unknown) => date ? format.format(new Date(`${date}T00:00:00Z`)) : "";
 }
 
-/** Name and postal address, one line each; the country only `abroad`. */
+/** Name, contact and postal address, one line each; the country only `abroad`. */
 function addressBlock(o: Record<string, any>, abroad: boolean) {
   const a = o.address ?? {};
   const town = [a.postalCode, a.addressLocality].filter(Boolean).join(" ");
-  const lines = [o.legalName || o.name, a.streetAddress, a.extendedAddress, town, a.addressRegion];
+  const lines = [o.legalName || o.name, o.contact, a.streetAddress, a.extendedAddress, town, a.addressRegion];
   return html.join([...lines, abroad && a.addressCountry].filter(Boolean), "\n");
 }
 

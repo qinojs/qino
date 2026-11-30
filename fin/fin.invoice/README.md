@@ -126,8 +126,9 @@ it asks for no payment, and no reminder goes out for it.
 ## The other side, the document
 
 `party` is the other side as printed, shaped like `identity.organization` — `name`, `legalName`,
-`address` (`streetAddress`, `postalCode`, `addressLocality`, `addressCountry` …), `vatID`, `taxID`,
-and `iban` for one received. Sender and recipient have the same shape. It is a snapshot: what the
+`contact` (the person it is for: a line below the name; on a QR bill, with its one name line,
+after it), `address` (`streetAddress`, `postalCode`, `addressLocality`, `addressCountry` …), `vatID`,
+`taxID`, and `iban` for one received. Sender and recipient have the same shape. It is a snapshot: what the
 invoice said stays, whatever the user changes later.
 
 `document()` is the invoice as HTML in its `lang` (the request's language when created; one the

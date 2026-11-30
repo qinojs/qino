@@ -5,7 +5,7 @@ import { fs } from "@qino/qino";
 import { withFinApp } from "../../tests/app.ts";
 import { record } from "@qino/qino/fin.payment";
 
-import { attach, create, creditNote, document, issue, print, revise, setSent } from "../mod.ts";
+import { attach, create, creditNote, document, issue, payerOf, print, revise, setSent } from "../mod.ts";
 
 import type { App } from "@qino/qino";
 
@@ -41,6 +41,15 @@ test("the document shows sender, recipient, lines and tax per rate, escaped", as
       "2.6 %",
       "Thank <mark>you</mark>.\nPayable within 30 days.", // the notes too
     ]) assertStringIncludes(doc, part);
+  });
+});
+
+test("the contact has a line of its own below the name; a QR bill's one name line takes both", async () => {
+  await withApp(async (app) => {
+    const party = { ...invoice.party, contact: "Anna Muster" };
+    const id = Number((await issue(app, await create(app, { ...invoice, party })))?.id);
+    assertStringIncludes(await document(app, id), "Kunde &amp; Co\nAnna Muster\nSeeweg 2\n3000 Bern");
+    assertEquals(payerOf({ party: JSON.stringify(party) })?.name, "Kunde & Co, Anna Muster");
   });
 });
 

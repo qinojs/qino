@@ -17,8 +17,8 @@ export { CATEGORIES, lineOf, round, totals } from "./lib/totals.ts";
 type Type = "invoice" | "credit_note" | "proforma" | "reminder";
 
 /** What an invoice holds. `party` is the other side as printed, shaped like `identity.organization`
- *  (`name`, `legalName`, `address` { `streetAddress`, `postalCode`, `addressLocality`,
- *  `addressCountry` … }, `vatID`, `taxID`; `iban` for one received), kept as it was even if the
+ *  (`name`, `legalName`, `contact` — the person it is for, a line of its own —, `address` { `streetAddress`,
+ *  `postalCode`, `addressLocality`, `addressCountry` … }, `vatID`, `taxID`; `iban` for one received), kept as it was even if the
  *  user changes later. Dates are `YYYY-MM-DD`; `lang` defaults to the request's language. */
 type Values = {
   currency: string;
@@ -55,7 +55,9 @@ const idOf = (ref: unknown): number | undefined => {
 /** Its party as the payer of its payments: a slip prints it. */
 export function payerOf(invoice: Row): Payer | undefined {
   const party = JSON.parse(String(invoice.party ?? "null"));
-  return party?.name ? { name: String(party.legalName || party.name), address: party.address } : undefined;
+  // a QR bill has one name line: the contact joins it
+  const name = [party?.legalName || party?.name, party?.contact].filter(Boolean).join(", ");
+  return party?.name ? { name, address: party.address } : undefined;
 }
 
 /** A new draft. `in` is an invoice received: it keeps the sender's `number`. `listed`: what it lists — a

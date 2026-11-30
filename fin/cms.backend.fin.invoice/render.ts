@@ -459,6 +459,7 @@ async function detail(node: Node, id: number) {
     <div class=-head>${t`Party`}</div>
     <address style="white-space:pre-line">${[
       party.legalName || party.name,
+      party.contact,
       address.streetAddress,
       [address.postalCode, address.addressLocality].filter(Boolean).join(" "),
       address.addressCountry,
