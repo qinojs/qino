@@ -82,7 +82,7 @@ async function invoices(app: App, data: Record<string, Rows>, usrs: Map<number, 
     // PHP often kept the postal code in the city ("8404 Winterthur"); a QR bill wants them apart
     const [, zip, city] = String(inv.recipient_city ?? "").trim().match(/^(\d{4,5}) +(.+)$/) ?? [];
     const party = {
-      name: [inv.recipient_company, person].filter(Boolean).join(", "),
+      name: inv.recipient_company || person, contact: inv.recipient_company && person || undefined,
       address: {
         streetAddress: inv.recipient_street || undefined, postalCode: inv.recipient_zip || zip || undefined,
         addressLocality: (inv.recipient_zip ? inv.recipient_city : city ?? inv.recipient_city) || undefined,
