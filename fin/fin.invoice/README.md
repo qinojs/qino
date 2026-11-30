@@ -107,7 +107,7 @@ Outgoing documents draw a number when issued, in the order of issuing and withou
 in its sequence (see Types). Setting `fin.invoice.number` is the format — `{year}` and `{n}`, default `{year}-{n}`; with `{year}` the
 count restarts each year. Incoming invoices keep the sender's `number`. An invoice's `term` is the
 days to pay; without one `fin.invoice.term` (30) applies, and issuing sets `due` from it — unless
-a due date was given — and keeps the term to print it ("Payable within 30 days").
+a due date was given — and keeps the term. The document prints the due date only.
 
 ## Credit notes
 
@@ -141,8 +141,53 @@ invoice's user may download the file, everyone else needs a signed link.
 
 `fin.invoice.css` is CSS added to the document beside its own, which sits in `@layer invoice`: the
 site's rules win whatever their specificity, so it restyles the PDF without replacing it; the
-backend page `cms.backend.fin.invoice.settings` edits it. Handles: `.from`, `.to`, `h1`, `.meta`
-(`.date`, `.due`, `.term`, `.preceded`), `table.overdue`, `table.lines`, `.total`, `.text`, `.slip`.
+backend page `cms.backend.fin.invoice.settings` edits it. Handles: `header` (`.logo`), `.to`
+(`.return`, `address`), `.meta` (`.date`, `.due`, `.customer`), `h1`, `.preceded`,
+`table.overdue`, `table.lines` (`.description`), `.total`, `.text`, `.foot`, `.slip`.
+
+### Layout decisions
+
+Settled (30.11.2026), for every kind alike — invoice, credit note, pro forma, reminder — so they
+need no new discussion; a site changes any of them with CSS.
+
+- **International before national**: the letter follows DIN 5008 form B, the most widespread
+  written norm, with its window on the left as the common window envelopes (DL, C5/6, ISO 269)
+  have it. Swiss Post takes left and right windows alike. Another envelope (a right window, e.g.)
+  sets `--window-left` and `--window-top` on `:root`, both measured from the sheet's edge.
+- **Margins** 20 mm top, 20 mm right, 25 mm bottom (room for the foot), 25 mm left. They are in
+  `@page`, where CSS variables do not reach: a site that changes them sets its own `@page` margins
+  and `main`'s padding on screen, and `header`'s height (`--window-top` less the top margin).
+- **The window** (85 × 45 mm): the sender as one small line above a hairline rule, the recipient at
+  least 3 mm below it, as Swiss Post asks for a sender in the window (the rule's colour it leaves
+  open; not lighter than `#aaa`, for the sorting machines to see it). The recipient as the Post
+  asks: left-aligned, 3 to 6 lines, 10 pt, not bold; company, the person (`contact`), any addition
+  (`extendedAddress`, c/o), the street second last, postal code and town last. Abroad, the country
+  follows as a last line of its own, written out in capitals in the document's language (UPU:
+  `FRANCE`, never `FR` or `F-75002`) — in the sender line and the foot too.
+- **Information block** beside the window: date, due date, customer number (the user's id; no user,
+  no line; `.customer { display: none }` hides it).
+- **The foot** of every page carries the sender: name and address; email, telephone and web
+  (`identity.contact`, `identity.url`); the IBAN the QR bill pays to, for who pays without it; the
+  VAT number. What is not set is left out. Printed it sits in the page's margin box, on screen it
+  closes the sheet. No sender block at the head: the foot and the sender line say it.
+- **Page numbers** (`2 / 3`) from the second page on, as DIN 5008 has them; none on a single page,
+  none on a payment slip. The slip's page is counted.
+- **Type**: 9 pt, Helvetica or Arial — `Helvetica, Arial, "Nimbus Sans", "Liberation Sans",
+  sans-serif`, since the printing server only has what is installed (Linux: the metric clones Nimbus
+  Sans, Liberation Sans). `system-ui` gave DejaVu Sans on the server. No font is shipped.
+- **Three colours**, as variables on `:root`: `--text` (#222), `--muted` (#888) for all that is
+  secondary (sender line, labels, column heads, line descriptions, foot), `--rule` (#aaa) for every
+  fine rule.
+- **Quiet**: muted labels and column heads, hairline rules, the line description smaller, the total
+  — label and amount — bold with a double rule; a reminder's sum of all it asks for right-aligned
+  below it. The due date only, no "payable within … days" beside it: one says it (issuing sets the
+  due date from the term).
+- **QR bill on a page of its own**: allowed by SIX (style guide: as a PDF, rules and scissors between
+  invoice, payment part and receipt); placing it on the first page where it fits would need a second
+  layout pass, not worth it.
+- **Not yet**: the date of delivery or service, which VAT law (CH, EU) wants on an invoice — today it
+  goes into a line's description; a field of its own would be new vocabulary.
+- **Later**: whole parts replaced by a hook, when a site needs more than CSS.
 
 With `fin.invoice.method` set (e.g. `qrbill`), issuing an outgoing invoice asks for its payment
 by that method at once, so its slip — the QR bill — is part of the invoice from the start; a

@@ -26,7 +26,7 @@ export async function document(
     const t = app.t;
     const sender = await organization(app);
     const party = JSON.parse(String(invoice.party ?? "{}")) ?? {};
-    // a credit note asks for no payment: no due date, no term
+    // a credit note asks for no payment: no due date
     const asks = invoice.type !== "credit_note";
     const locale = localeOf(lang, sender);
     const money = moneyFormat(locale, String(invoice.currency));
@@ -45,6 +45,10 @@ export async function document(
     // the country only counts across a border, as on any letter
     const country = (o: Record<string, any>) => String(o.address?.addressCountry ?? "").toUpperCase();
     const abroad = !!country(party) && country(party) !== country(sender);
+    // a country written out in capitals on the last line, in the document's language (UPU)
+    const regions = new Intl.DisplayNames([lang], { type: "region" });
+    const land = (code: string) => (regions.of(code.toUpperCase()) ?? code).toUpperCase();
+    const foot = await footOf(app, sender, abroad && land(country(sender)));
     const vat = (o: Record<string, any>) => o.vatID ? html.async`\n${t`VAT ID`} ${o.vatID}` : "";
     // a reminder lists what is overdue, and asks for that and its own lines
     const due = sum.total + listed.reduce((total, row) => total + Number(row.open), 0);
@@ -56,38 +60,81 @@ export async function document(
 <meta charset="utf-8">
 <title>${invoice.number}</title>
 <style>
-  @page { size: A4; margin: 20mm 20mm 25mm }
+  /* DIN 5008: margins left 25 mm, right 20 mm; below, the sender's details on every page, and from
+     the second on its number */
+  @page {
+    size: A4; margin: 20mm 20mm 25mm 25mm;
+    @bottom-left { content: ${html.raw(cssText(foot))}; white-space: pre; vertical-align: top; padding-top: 5mm }
+    @bottom-right { content: counter(page) " / " counter(pages); vertical-align: top; padding-top: 5mm }
+  }
+  @page :first { @bottom-right { content: none } }
   /* a payment slip sits on a page of its own, at the bottom, without margins: a QR bill brings its
      size (210 × 105 mm), anything else its own layout */
-  @page slip { margin: 0 }
+  @page slip { margin: 0; @bottom-left { content: none } @bottom-right { content: none } }
   @layer invoice {
+    /* the address field of DIN 5008 form B, as the common window envelopes (DL, C5/6) have it on the
+       left; measured from the sheet's edge, a site moves it for another envelope */
+    /* three colours: the text, all that is secondary, every fine rule */
+    :root { --window-left: 20mm; --window-top: 45mm; --text: #222; --muted: #888; --rule: #aaa }
     .slip { page: slip; break-before: page; height: 297mm; display: flex; flex-direction: column; justify-content: end }
     .slip > svg { display: block }
-    body { font-family: system-ui, sans-serif; font-size: 10pt; line-height: 1.4 }
-    header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 3em }
-    header img { max-height: 4em }
-    h1 { font-size: 1.4em }
+    body {
+      font-family: Helvetica, Arial, "Nimbus Sans", "Liberation Sans", sans-serif;
+      font-size: 9pt; line-height: 1.45; color: var(--text);
+    }
     address { font-style: normal; white-space: pre-line }
-    .to { margin-bottom: 3em }
+    /* the page's margin boxes: the foot in small, muted type */
+    @page { font: 7pt/1.4 Helvetica, Arial, "Nimbus Sans", "Liberation Sans", sans-serif; color: var(--muted) }
+    header { box-sizing: border-box; height: calc(var(--window-top) - 20mm) }
+    .logo { max-height: 18mm; max-width: 80mm }
+    /* the window: 85 × 45 mm, the sender one small line above a rule, the recipient below (Post, DIN 5008) */
+    .head { display: flex; gap: 5mm; height: 45mm }
+    .to {
+      flex: 0 0 85mm; box-sizing: border-box; margin-inline-start: calc(var(--window-left) - 25mm);
+      padding-inline: 5mm; display: grid; grid-template-rows: 17.7mm 27.3mm;
+    }
+    .return {
+      align-self: end; margin: 0 0 3mm; padding-bottom: .5mm; border-bottom: .05mm solid var(--rule);
+      font-size: 7pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    /* Swiss Post: at least 3 mm between the rule and the recipient; the rule moves up, the address keeps its six lines */
+    .to address { font-size: 10pt; line-height: 1.25 }
+    /* the information block beside it */
+    .meta {
+      margin: 5mm 0 0 auto; width: 65mm; align-self: start;
+      display: grid; grid-template-columns: auto 1fr; gap: .2em 1.5em;
+    }
+    .meta div { display: contents }
+    .meta dd { margin: 0 }
+    h1 { font-size: 1.4em; margin: 8.5mm 0 5mm }
+    .preceded { margin: -3mm 0 5mm }
     table { width: 100%; border-collapse: collapse }
     .pos { width: 2.5em }
-    .quantity { width: 4em }
-    .price { width: 4em }
-    .rate { width: 4em }
-    .amount { width: 4em }
+    .quantity, .price, .rate, .amount { width: 4em }
     /* a long word (a URL) wraps instead of widening the table, which would shrink the whole print */
     th, td { text-align: start; padding: .3em .5em; vertical-align: top; overflow-wrap: anywhere }
-    thead th { border-bottom: .05mm solid }
+    thead th { border-bottom: .1mm solid var(--rule); font-weight: normal }
+    tbody td { border-bottom: .05mm solid var(--rule) }
     .n { text-align: end; white-space: nowrap }
     /* the amounts' currency is in the column head and beside Total */
     tbody .currency, tfoot td .currency { display: none }
-    tfoot th, tfoot td { border-top: .05mm solid }
+    tfoot th { text-align: end; font-weight: normal }
+    tfoot tr:first-child > * { padding-top: .8em }
+    tr.total > * { border-top: .2mm solid; border-bottom: .6mm double; font-weight: bold }
+    /* a reminder's sum of all it asks for, where the totals are */
+    p.total { margin: .8em 0 0; padding-inline-end: .5em; text-align: end }
+    .overdue { margin-bottom: 2em }
     /* the head repeats on every page, the totals only once at the end; a line is not split */
     tfoot { display: table-row-group }
     tr { break-inside: avoid }
     .total { font-weight: bold }
     .text { margin-top: 2em; white-space: pre-line }
-    .description { font-size: .9em; white-space: pre-line }
+    .description { white-space: pre-line }
+    /* secondary: smaller where it is beside the main text, and muted */
+    .description { font-size: .85em }
+    .return, .meta dt, .preceded, thead th, .description, .foot { color: var(--muted) }
+    /* printed, the foot is in the page's margin; on screen it closes the sheet */
+    .foot { display: none; font-size: 7pt; line-height: 1.4; white-space: pre-line }
     /* highlighted in the brand's color, where it has one */
     ${accent ? html`mark { background: color-mix(in srgb, ${accent} 25%, transparent); color: inherit }` : ""}
     /* on screen: the sheets as they come out of the printer */
@@ -98,27 +145,30 @@ export async function document(
         box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto 1rem;
         background: #fff; box-shadow: 0 0 1em #000a;
       }
-      main { padding: 20mm 20mm 25mm }
+      main { padding: 20mm 20mm 10mm 25mm; display: flex; flex-direction: column }
+      .foot { display: block; margin-top: auto; padding-top: 5mm }
     }
   }
   ${html.raw(css)}
 </style>
 <main>
-<header>
-  <address class=from>${addressBlock(sender, abroad)}${vat(sender)}</address>
-  ${logo ? html`<img src="${logo}" alt="">` : ""}
-</header>
-<address class=to>${addressBlock(party, abroad)}${vat(party)}</address>
+<header>${logo ? html`<img class=logo src="${logo}" alt="">` : ""}</header>
+<div class=head>
+  <div class=to>
+    <p class=return>${returnLine(sender, abroad && land(country(sender)))}</p>
+    <address>${addressBlock(party, abroad && land(country(party)))}${vat(party)}</address>
+  </div>
+  <dl class=meta>
+    <div class=date><dt>${t`Date`}<dd>${day(invoice.date)}</div>
+    ${open && invoice.due ? html.async`<div class=due><dt>${t`Due`}<dd>${day(invoice.due)}</div>` : ""}
+    ${invoice.usr_id ? html.async`<div class=customer><dt>${t`Customer number`}<dd>${invoice.usr_id}</div>` : ""}
+  </dl>
+</div>
 <h1>${titleOf(app, invoice, listed)}${invoice.number ? ` ${invoice.number}` : ""}${
   invoice.status === "draft" ? html.async` (${t`draft`})` : ""}</h1>
-<p class=meta>
-  ${invoice.preceded ? html.async`<span class=preceded>${invoice.type === "credit_note"
-    ? t`Corrects invoice ${invoice.preceded}`
-    : t`Follows pro forma invoice ${invoice.preceded}`}</span><br>` : ""}
-  <span class=date>${t`Date`}: ${day(invoice.date)}</span><br>
-  ${open && invoice.due ? html.async`<span class=due>${t`Due`}: ${day(invoice.due)}</span><br>` : ""}
-  ${open && invoice.term != null ? html.async`<span class=term>${t`Payable within ${invoice.term} days`}</span>` : ""}
-</p>
+${invoice.preceded ? html.async`<p class=preceded>${invoice.type === "credit_note"
+  ? t`Corrects invoice ${invoice.preceded}`
+  : t`Follows pro forma invoice ${invoice.preceded}`}</p>` : ""}
 ${listed.length ? html.async`<p>${t`The following invoices are overdue:`}</p>
 <table class=overdue>
   <thead><tr>
@@ -166,6 +216,7 @@ ${lines.length || !listed.length ? html.async`<table class=lines>
 </table>` : ""}
 ${listed.length ? html.async`<p class=total>${t`Amount due`}: ${money(due)}</p>` : ""}
 ${invoice.text ? html`<div class=text>${html.raw(sanitizeHtml(String(invoice.text), inlinePolicy))}</div>` : ""}
+<footer class=foot>${foot.join("\n")}</footer>
 </main>
 ${slips().then((list) => list.map((slip) => html`<div class=slip>${html.raw(slip)}</div>`))}
 `);
@@ -196,13 +247,40 @@ function dayFormat(locale: string) {
   return (date: unknown) => date ? format.format(new Date(`${date}T00:00:00Z`)) : "";
 }
 
-/** Name, contact and postal address, one line each; the country only `abroad`. */
-function addressBlock(o: Record<string, any>, abroad: boolean) {
+/** The sender in one line, above the recipient in an envelope's window; its country, if any, last. */
+function returnLine(o: Record<string, any>, country: string | false) {
+  const a = o.address ?? {};
+  return [o.legalName || o.name, a.streetAddress, [a.postalCode, a.addressLocality].filter(Boolean).join(" "), country]
+    .filter(Boolean).join(" · ");
+}
+
+/** Name, contact and postal address, one line each, as the Post asks: street (or post box) second
+ *  last, postal code and town last — or the country, if any, written out. */
+function addressBlock(o: Record<string, any>, country: string | false) {
   const a = o.address ?? {};
   const town = [a.postalCode, a.addressLocality].filter(Boolean).join(" ");
-  const lines = [o.legalName || o.name, o.contact, a.streetAddress, a.extendedAddress, town, a.addressRegion];
-  return html.join([...lines, abroad && a.addressCountry].filter(Boolean), "\n");
+  const lines = [o.legalName || o.name, o.contact, a.extendedAddress, a.streetAddress, town, a.addressRegion, country];
+  return html.join(lines.filter(Boolean), "\n");
 }
+
+/** The foot of every page: who sends it, how to reach them, where to pay — what is set of it. */
+async function footOf(app: App, sender: Record<string, any>, country: string | false): Promise<string[]> {
+  const a = sender.address ?? {};
+  const { contact, url } = app.settings.identity;
+  const [email, telephone, site] = await Promise.all([contact.email, contact.telephone, url]);
+  // the account a QR bill pays to, where the site takes them
+  const iban = app.modules.linked("fin.payment.qrbill") && String(await app.settings["fin.payment.qrbill"].iban ?? "");
+  const line = (...parts: unknown[]) => parts.filter(Boolean).join(" · ");
+  return [
+    line(sender.legalName || sender.name, a.streetAddress, [a.postalCode, a.addressLocality].filter(Boolean).join(" "), country),
+    line(email, telephone, site && String(site).replace(/^https?:\/\/|\/$/g, "")),
+    line(iban && `IBAN ${iban.replace(/\s+/g, "").replace(/(.{4})(?=.)/g, "$1 ")}`, sender.vatID && `${await app.t`VAT ID`} ${sender.vatID}`),
+  ].filter(Boolean);
+}
+
+/** Lines as one CSS string, for a page's margin box: escaped, and nothing that closes the style element. */
+const cssText = (lines: string[]) =>
+  lines.map((l) => `"${l.replace(/[\\"]/g, "\\$&").replace(/</g, "\\3c ")}"`).join(' "\\A" ') || '""';
 
 /** `identity.organization` as a plain object. Settings are read leaf by leaf. */
 async function organization(app: App): Promise<Record<string, any>> {

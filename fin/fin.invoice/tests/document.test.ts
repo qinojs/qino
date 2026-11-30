@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { assert, assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { fs } from "@qino/qino";
 
-import { withFinApp } from "../../tests/app.ts";
+import { users, withFinApp } from "../../tests/app.ts";
 import { record } from "@qino/qino/fin.payment";
 
 import { attach, create, creditNote, document, issue, payerOf, print, revise, setSent } from "../mod.ts";
@@ -29,7 +29,9 @@ test("the document shows sender, recipient, lines and tax per rate, escaped", as
     const id = Number((await issue(app, await create(app, invoice)))?.id);
     const doc = (await document(app, id)).replaceAll("\u00a0", " "); // Intl keeps "CHF" and the amount together
     for (const part of [
-      "Atelier Muster\nHauptgasse 1\n3280 Murten\nVAT ID CHE-123.456.789 MWST", // no country: not abroad
+      "Atelier Muster · Hauptgasse 1 · 3280 Murten</p>", // the sender above the window; no country: not abroad
+      '"Atelier Muster · Hauptgasse 1 · 3280 Murten" "\\A" "VAT ID CHE-123.456.789 MWST"', // and in the foot of every page …
+      "Atelier Muster · Hauptgasse 1 · 3280 Murten\nVAT ID CHE-123.456.789 MWST</footer>", // … and below the sheet on screen
       "Kunde &amp; Co\nSeeweg 2\n3000 Bern",
       "Design &lt;draft&gt;",
       "<div class=description>Second <b>edition</b>\nhardcover</div>", // inline HTML, sanitized
@@ -53,6 +55,16 @@ test("the contact has a line of its own below the name; a QR bill's one name lin
   });
 });
 
+test("the customer number is the user's; without a user, no line", async () => {
+  await withApp(async (app) => {
+    const { anna } = await users(app);
+    const own = Number((await issue(app, await create(app, { ...invoice, usrId: anna })))?.id);
+    assertStringIncludes(await document(app, own), `<div class=customer><dt>Customer number<dd>${anna}</div>`);
+    const none = Number((await issue(app, await create(app, invoice)))?.id);
+    assertEquals((await document(app, none)).includes("class=customer"), false);
+  });
+});
+
 test("what came in shows below the total; paid in full, no term is asked", async () => {
   await withApp(async (app) => {
     const issued = await issue(app, await create(app, { ...invoice, term: 30 }));
@@ -61,20 +73,21 @@ test("what came in shows below the total; paid in full, no term is asked", async
     assertEquals((await document(app, id)).includes("<th colspan=5>Paid"), false); // nothing in yet: no rows
     await pay(1000);
     let doc = await document(app, id);
-    for (const part of ["<th colspan=5>Paid", "<th colspan=5>Amount due", "Due: ", "Payable within 30 days"]) assertStringIncludes(doc, part);
+    for (const part of ["<th colspan=5>Paid", "<th colspan=5>Amount due", "<dt>Due<dd>"]) assertStringIncludes(doc, part);
     await pay(total - 1000);
     doc = await document(app, id);
     assertStringIncludes(doc, "<th colspan=5>Paid");
-    assertEquals([doc.includes("Due: "), doc.includes("Payable within 30 days</p>")], [false, false]);
+    assertEquals(doc.includes("<dt>Due<dd>"), false);
   });
 });
 
-test("across a border both addresses show their country", async () => {
+test("across a border both addresses show their country, written out in capitals on the last line", async () => {
   await withApp(async (app) => {
-    const party = { name: "Client SA", address: { addressLocality: "Paris", addressCountry: "FR" } };
+    const party = { name: "Client SA", address: { streetAddress: "12 rue de la Paix", extendedAddress: "c/o Agence", addressLocality: "Paris", addressCountry: "FR" } };
     const doc = await document(app, Number((await issue(app, await create(app, { ...invoice, party })))?.id));
-    assertStringIncludes(doc, "3280 Murten\nCH");
-    assertStringIncludes(doc, "Paris\nFR");
+    assertStringIncludes(doc, "3280 Murten · SWITZERLAND</p>");
+    // the street second last, any addition above it (Post)
+    assertStringIncludes(doc, "Client SA\nc/o Agence\n12 rue de la Paix\nParis\nFRANCE");
   });
 });
 
@@ -104,7 +117,9 @@ test("with a method set, an issued invoice asks for its payment and carries its 
     await issue(app, id);
     const asked = await app.db.row`SELECT provider, amount, status FROM payment WHERE ref = ${"fin.invoice:" + id}`;
     assertEquals([asked?.provider, asked?.status], ["qrbill", "pending"]);
-    assertStringIncludes(await document(app, id), "<svg"); // the QR bill on its page
+    const doc = await document(app, id);
+    assertStringIncludes(doc, "<svg"); // the QR bill on its page
+    assertStringIncludes(doc, "IBAN CH44 3199 9123 0008 8901 2 · VAT ID"); // and the account in the foot, for who pays without it
   });
 });
 
@@ -171,9 +186,9 @@ test("an invoice speaks its own language, with the texts the module brings", asy
     const doc = await document(app, Number((await issue(app, await create(app, { ...invoice, lang: "de" })))?.id));
     const draft = await document(app, await create(app, { ...invoice, lang: "de" }));
     assertStringIncludes(draft, "<h1>Rechnung (Entwurf)</h1>"); // no number yet
-    for (const part of ["<h1>Rechnung 2026-1</h1>", "Zahlbar innerhalb von 30 Tagen", "Einzelpreis", '<th class="n rate">MwSt.', "Netto"]) assertStringIncludes(doc, part);
+    for (const part of ["<h1>Rechnung 2026-1</h1>", "<dt>Zahlbar bis<dd>", "Einzelpreis", '<th class="n rate">MwSt.', "Netto"]) assertStringIncludes(doc, part);
     // each part has its handle for the site's CSS
-    for (const part of ["<address class=from>", "<p class=meta>", "<span class=date>Datum:", "<span class=term>Zahlbar", "<table class=lines>"]) assertStringIncludes(doc, part);
+    for (const part of ["<p class=return>", "<dl class=meta>", "<div class=date><dt>Datum<dd>", "<table class=lines>", "<footer class=foot>", "MwSt.-Nr. CHE"]) assertStringIncludes(doc, part);
   });
 });
 
@@ -217,7 +232,7 @@ test("the logo is inside the document: the print needs neither network nor publi
     await app.db.table("identity_file").ensure({ name: "logo", file_id: logo.id });
     await app.settings.core.url("https://not-yet-in-dns.test/");
     const doc = await document(app, Number((await issue(app, await create(app, invoice)))?.id));
-    assertStringIncludes(doc, `<img src="data:image/svg+xml;base64,`);
+    assertStringIncludes(doc, `<img class=logo src="data:image/svg+xml;base64,`);
     assert(!doc.includes("not-yet-in-dns"));
   });
 });

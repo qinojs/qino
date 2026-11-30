@@ -130,7 +130,7 @@ export async function issue(app: App, id: number): Promise<Row | undefined> {
     const term = invoice.term ?? Number(await app.settings["fin.invoice"].term ?? 30);
     const out = invoice.direction === "out";
     const number = out ? await draw(app, await formatOf(app, invoice.type as Type), date) : invoice.number;
-    // a due date given stands; else it follows from the term, which is kept to be printed
+    // a due date given stands; else it follows from the term, which is kept
     // a credit note asks for no payment: no due date, no term
     const fixed = credit ? {} : invoice.due ? { due: invoice.due } : { due: addDays(date, Number(term)), term };
     await app.db.table("invoice").update(id, { number, date, ...fixed, changed: unixTime() });
