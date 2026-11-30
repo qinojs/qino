@@ -52,6 +52,16 @@ More starters build on this one. `starter.account` and `starter.ai` are added th
 `starter.shop` comes from `./qino/shop/store.json`, `starter.fin` from `./qino/fin/store.json`
 (the shop needs the `fin` store too).
 
+### On Node
+
+After completing the workspace setup and running `bun install --production` above, you can run the same `server.ts` with Node.js 26:
+
+```sh
+node --import @qino/qino/node server.ts
+```
+
+Open <http://localhost:8080/login> and follow the same first-run steps.
+
 ### On Deno
 
 Deno is supported too and needs no checkout: one `server.ts`, with the newest version from
