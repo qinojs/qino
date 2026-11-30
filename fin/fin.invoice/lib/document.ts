@@ -40,7 +40,7 @@ export async function document(
     const logo = await logoUrl(app);
     const brand = app.settings.identity.brand;
     const accent = await brand.accentColor || await brand.primaryColor;
-    // the site's own CSS comes last, so it wins; it must not close the style element
+    // the site's own CSS is outside the layer, so it wins over every rule here; it must not close the style element
     const css = String(await app.settings["fin.invoice"].css ?? "").replaceAll("</", "<\\/");
     // the country only counts across a border, as on any letter
     const country = (o: Record<string, any>) => String(o.address?.addressCountry ?? "").toUpperCase();
@@ -60,64 +60,67 @@ export async function document(
   /* a payment slip sits on a page of its own, at the bottom, without margins: a QR bill brings its
      size (210 × 105 mm), anything else its own layout */
   @page slip { margin: 0 }
-  .slip { page: slip; break-before: page; height: 297mm; display: flex; flex-direction: column; justify-content: end }
-  .slip > svg { display: block }
-  body { font-family: system-ui, sans-serif; font-size: 10pt; line-height: 1.4 }
-  header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 3em }
-  header img { max-height: 4em }
-  address { font-style: normal; white-space: pre-line }
-  .to { margin-bottom: 3em }
-  table { width: 100%; border-collapse: collapse }
-  .pos { width: 2.5em }
-  .quantity { width: 4em }
-  .price { width: 4em }
-  .rate { width: 4em }
-  .amount { width: 4em }
-  /* a long word (a URL) wraps instead of widening the table, which would shrink the whole print */
-  th, td { text-align: start; padding: .3em .5em; vertical-align: top; overflow-wrap: anywhere }
-  thead th { border-bottom: .05mm solid }
-  .n { text-align: end; white-space: nowrap }
-  /* the amounts' currency is in the column head and beside Total */
-  tbody .currency, tfoot td .currency { display: none }
-  tfoot th, tfoot td { border-top: .05mm solid }
-  /* the head repeats on every page, the totals only once at the end; a line is not split */
-  tfoot { display: table-row-group }
-  tr { break-inside: avoid }
-  .total { font-weight: bold }
-  .text { margin-top: 2em; white-space: pre-line }
-  .description { font-size: .9em; white-space: pre-line }
-  /* highlighted in the brand's color, where it has one */
-  ${accent ? html`mark { background: color-mix(in srgb, ${accent} 25%, transparent); color: inherit }` : ""}
-  /* on screen: the sheets as they come out of the printer */
-  @media screen {
-    html { background: #ccc }
-    body { margin: 0; padding: 1rem }
-    main, .slip {
-      box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto 1rem;
-      background: #fff; box-shadow: 0 0 1em #000a;
+  @layer invoice {
+    .slip { page: slip; break-before: page; height: 297mm; display: flex; flex-direction: column; justify-content: end }
+    .slip > svg { display: block }
+    body { font-family: system-ui, sans-serif; font-size: 10pt; line-height: 1.4 }
+    header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 3em }
+    header img { max-height: 4em }
+    h1 { font-size: 1.4em }
+    address { font-style: normal; white-space: pre-line }
+    .to { margin-bottom: 3em }
+    table { width: 100%; border-collapse: collapse }
+    .pos { width: 2.5em }
+    .quantity { width: 4em }
+    .price { width: 4em }
+    .rate { width: 4em }
+    .amount { width: 4em }
+    /* a long word (a URL) wraps instead of widening the table, which would shrink the whole print */
+    th, td { text-align: start; padding: .3em .5em; vertical-align: top; overflow-wrap: anywhere }
+    thead th { border-bottom: .05mm solid }
+    .n { text-align: end; white-space: nowrap }
+    /* the amounts' currency is in the column head and beside Total */
+    tbody .currency, tfoot td .currency { display: none }
+    tfoot th, tfoot td { border-top: .05mm solid }
+    /* the head repeats on every page, the totals only once at the end; a line is not split */
+    tfoot { display: table-row-group }
+    tr { break-inside: avoid }
+    .total { font-weight: bold }
+    .text { margin-top: 2em; white-space: pre-line }
+    .description { font-size: .9em; white-space: pre-line }
+    /* highlighted in the brand's color, where it has one */
+    ${accent ? html`mark { background: color-mix(in srgb, ${accent} 25%, transparent); color: inherit }` : ""}
+    /* on screen: the sheets as they come out of the printer */
+    @media screen {
+      html { background: #ccc }
+      body { margin: 0; padding: 1rem }
+      main, .slip {
+        box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto 1rem;
+        background: #fff; box-shadow: 0 0 1em #000a;
+      }
+      main { padding: 20mm 20mm 25mm }
     }
-    main { padding: 20mm 20mm 25mm }
   }
   ${html.raw(css)}
 </style>
 <main>
 <header>
-  <address>${addressBlock(sender, abroad)}${vat(sender)}</address>
+  <address class=from>${addressBlock(sender, abroad)}${vat(sender)}</address>
   ${logo ? html`<img src="${logo}" alt="">` : ""}
 </header>
 <address class=to>${addressBlock(party, abroad)}${vat(party)}</address>
 <h1>${titleOf(app, invoice, listed)}${invoice.number ? ` ${invoice.number}` : ""}${
   invoice.status === "draft" ? html.async` (${t`draft`})` : ""}</h1>
-<p>
-  ${invoice.preceded ? html.async`${invoice.type === "credit_note"
+<p class=meta>
+  ${invoice.preceded ? html.async`<span class=preceded>${invoice.type === "credit_note"
     ? t`Corrects invoice ${invoice.preceded}`
-    : t`Follows pro forma invoice ${invoice.preceded}`}<br>` : ""}
-  ${t`Date`}: ${day(invoice.date)}<br>
-  ${open && invoice.due ? html.async`${t`Due`}: ${day(invoice.due)}<br>` : ""}
-  ${open && invoice.term != null ? t`Payable within ${invoice.term} days` : ""}
+    : t`Follows pro forma invoice ${invoice.preceded}`}</span><br>` : ""}
+  <span class=date>${t`Date`}: ${day(invoice.date)}</span><br>
+  ${open && invoice.due ? html.async`<span class=due>${t`Due`}: ${day(invoice.due)}</span><br>` : ""}
+  ${open && invoice.term != null ? html.async`<span class=term>${t`Payable within ${invoice.term} days`}</span>` : ""}
 </p>
 ${listed.length ? html.async`<p>${t`The following invoices are overdue:`}</p>
-<table>
+<table class=overdue>
   <thead><tr>
     <th>${t`Invoice`}
     <th>${t`Date`}
@@ -129,7 +132,7 @@ ${listed.length ? html.async`<p>${t`The following invoices are overdue:`}</p>
     <td>${day(row.due)}
     <td class="n amount">${money(Number(row.open))}`)}
 </table>` : ""}
-${lines.length || !listed.length ? html.async`<table>
+${lines.length || !listed.length ? html.async`<table class=lines>
   <thead><tr>
     <th class=pos>${t`Pos.`}
     <th>${t`Description`}

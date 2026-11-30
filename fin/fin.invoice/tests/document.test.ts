@@ -163,6 +163,8 @@ test("an invoice speaks its own language, with the texts the module brings", asy
     const draft = await document(app, await create(app, { ...invoice, lang: "de" }));
     assertStringIncludes(draft, "<h1>Rechnung (Entwurf)</h1>"); // no number yet
     for (const part of ["<h1>Rechnung 2026-1</h1>", "Zahlbar innerhalb von 30 Tagen", "Einzelpreis", '<th class="n rate">MwSt.', "Netto"]) assertStringIncludes(doc, part);
+    // each part has its handle for the site's CSS
+    for (const part of ["<address class=from>", "<p class=meta>", "<span class=date>Datum:", "<span class=term>Zahlbar", "<table class=lines>"]) assertStringIncludes(doc, part);
   });
 });
 

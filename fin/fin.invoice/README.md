@@ -138,8 +138,10 @@ namespace `fin` ([fin/locale](../fin/locale/)). A draft says so in its heading. 
 again replaces it until it went out (`sent`): from then on it stays as it was (OR 958f, GeBüV). A site with its own layout passes its HTML: `print(app, id, { html })`. Only the
 invoice's user may download the file, everyone else needs a signed link.
 
-`fin.invoice.css` is CSS added to the document after its own, so a site restyles the PDF without
-replacing it; the backend page `cms.backend.fin.invoice.settings` edits it.
+`fin.invoice.css` is CSS added to the document beside its own, which sits in `@layer invoice`: the
+site's rules win whatever their specificity, so it restyles the PDF without replacing it; the
+backend page `cms.backend.fin.invoice.settings` edits it. Handles: `.from`, `.to`, `h1`, `.meta`
+(`.date`, `.due`, `.term`, `.preceded`), `table.overdue`, `table.lines`, `.total`, `.text`, `.slip`.
 
 With `fin.invoice.method` set (e.g. `qrbill`), issuing an outgoing invoice asks for its payment
 by that method at once, so its slip — the QR bill — is part of the invoice from the start; a
