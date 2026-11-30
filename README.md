@@ -4,7 +4,7 @@
   <img src="module/cms.layout.backend/pub/logo.svg" alt="Qino" width="140">
 </p>
 
-**The TypeScript framework for building modern digital platforms.**
+**A modular TypeScript framework for Bun, Node.js, and Deno, with declarative HTTP and MCP APIs.**
 
 Qino is a modular system for web platforms. Start with a small API, then add login, permissions, messaging, AI, a CMS and operational tools as your application grows.
 
@@ -163,7 +163,9 @@ The CMS currently lives in this repository under [`module/cms`](module/cms/). Th
 
 [Qino CMS product information from schwups GmbH](https://schwups.ch/qino) is available in German.
 
-[Try the live Qino CMS demo](https://demo.qino.schwups.ch/) or follow the [English walkthrough](https://demo.qino.schwups.ch/en/service/try-it).
+Try the CMS with the [English walkthrough](https://demo.qino.schwups.ch/en/service/try-it?utm_source=github&utm_medium=framework_readme&utm_campaign=qino_demo_feedback) or the [German walkthrough](https://demo.qino.schwups.ch/de/service/ausprobieren?utm_source=github&utm_medium=framework_readme&utm_campaign=qino_demo_feedback). Create a page, edit it in place, then check which role can see it. Use sample data. The sandbox resets every night, and its built-in AI assistant is disabled.
+
+[Share what happened in the Qino CMS feedback thread](https://github.com/qinojs/cms/issues/1).
 
 ## Documentation
 
