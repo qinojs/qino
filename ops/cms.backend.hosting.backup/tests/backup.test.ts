@@ -22,7 +22,7 @@ import {
 } from "../host/helper.ts";
 import manifest from "../manifest.json" with { type: "json" };
 import { cms } from "../plugin.ts";
-import { browser, overview, renderOverview } from "../render.ts";
+import { browser, overview, renderOverview, renderSnapshots } from "../render.ts";
 
 import type { App } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -156,13 +156,21 @@ const statusFixture = (o: Partial<Status> = {}): Status => ({
   ...o,
 });
 
-test("cms.backend.hosting.backup: overview renders snapshots, escapes, protects self from restore", async () => {
+test("cms.backend.hosting.backup: overview links to snapshots dialog without nested details", async () => {
   const out = String(await renderOverview(app, statusFixture()));
   assertStringIncludes(out, "rclone:qino-backup:qino-backups");
-  assertStringIncludes(out, `data-browse data-id="11111111aaaaaaaa" data-name="a.ch"`);
-  assertStringIncludes(out, `data-verb=restore data-id="11111111aaaaaaaa" data-name="a.ch"`);
-  assertEquals(out.includes(`data-verb=restore data-id="22222222bbbbbbbb" data-name="ops.example"`), false);
+  assertStringIncludes(out, `data-snapshots="a.ch"`);
+  assertEquals(out.includes("<details class=-snaps>"), false);
   assertStringIncludes(out, "<u2-bytes>1024</u2-bytes>");
+});
+
+test("cms.backend.hosting.backup: snapshots dialog renders actions and protects self from restore", async () => {
+  const snaps = statusFixture().snapshots;
+  const site = String(await renderSnapshots(app, "a.ch", [snaps[0]], false));
+  assertStringIncludes(site, `data-browse data-id="11111111aaaaaaaa" data-name="a.ch"`);
+  assertStringIncludes(site, `data-verb=restore data-id="11111111aaaaaaaa" data-name="a.ch"`);
+  const self = String(await renderSnapshots(app, "ops.example", [snaps[1]], true));
+  assertEquals(self.includes(`data-verb=restore`), false);
 });
 
 test("cms.backend.hosting.backup: unconfigured state opens config form and flags missing tools", async () => {
@@ -187,7 +195,7 @@ test("cms.backend.hosting.backup: browser is empty without a snapshot, a message
   assertEquals(await browser(node), "");
   const out = String(await browser(node, { vars: { id: "11111111aaaaaaaa", name: "a.ch" } }));
   assertStringIncludes(out, "<u2-alert type=error>");
-  assertStringIncludes(out, "data-close-browser");
+  assertStringIncludes(out, `data-snapshots="a.ch"`);
 });
 
 test("cms.backend.hosting.backup: helper hands out unknown downloads never, restores nothing on an empty selection", async () => {

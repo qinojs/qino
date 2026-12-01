@@ -5,16 +5,25 @@
     flex: 1 1 28rem;
     min-width: 0;
   }
-  & .u2-card.-browser { flex-basis: 100%; }
-  & .u2-card > .-head {
+  & .u2-card > .-head, & .-dialog > .-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: .5rem;
   }
-  & .u2-card > .-head > :is(button, .-actions) { margin-left: auto; }
+  & .u2-card > .-head > :is(button, .-actions), & .-dialog > .-head > .-actions { margin-left: auto; }
   & .u2-card > u2-table, & .u2-card > details > u2-table {
     padding: 0;
+    overflow: auto;
+  }
+  & .-dialog {
+    display: grid;
+    gap: .75rem;
+    min-width: min(52rem, 85vw);
+  }
+  & .-dialog > .-head > h3 { margin: 0; }
+  & .-dialog > u2-table {
+    max-height: 65vh;
     overflow: auto;
   }
 
@@ -28,7 +37,6 @@
     white-space: nowrap;
   }
   & .-actions { white-space: nowrap; }
-  & .-snaps { margin-top: .25rem; }
   & .-log {
     max-height: 20rem;
     overflow: auto;
@@ -44,10 +52,11 @@
     display: grid;
     gap: .2rem;
   }
-  & form.-config .-retention {
+  & form.-config fieldset.-retention {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: .5rem;
+    margin: 0;
   }
 
   & form.-config .-auth-flow {

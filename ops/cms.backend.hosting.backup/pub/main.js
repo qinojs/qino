@@ -3,12 +3,39 @@ import { initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.hosting.backup", (el) => {
   const { node, execute, refresh, alert: show } = nodePanel(el, ["overview"]);
-  const box = () => el.querySelector("[cms-part=browser]");
+  let dialog = null; // { box, part, vars }
 
-  /** Show the files of a snapshot (or close the browser without `vars`). */
-  const browse = async (vars) => {
-    box().innerHTML = vars ? await node.html.part("browser").post({ vars }) : "";
-    if (vars) box().scrollIntoView({ block: "nearest" });
+  const fail = (e) => show(e?.message || String(e));
+
+  /** Load a part (`snapshots` or `browser`) inside one reusable u2 modal rooted in `el`. */
+  const openDialog = async (part, vars) => {
+    const load = async (box) => {
+      box.innerHTML = "<p>…</p>";
+      box.innerHTML = await node.html.part(part).post({ vars });
+    };
+    if (dialog) {
+      dialog.part = part;
+      dialog.vars = vars;
+      return load(dialog.box);
+    }
+    const { modal } = await import("@qino/u2/js/dialog/dialog.js");
+    await modal({
+      body: "<div class=-dialog></div>",
+      root: el,
+      buttons: [{ title: "Close", value: null }],
+      init: (element) => {
+        const box = element.querySelector(".-dialog");
+        dialog = { box, part, vars };
+        load(box).catch(fail);
+      },
+    });
+    dialog = null;
+  };
+
+  /** Run an API action, then refresh the open dialog too if one is showing. */
+  const run = async (button, data) => {
+    await execute(button, data);
+    if (dialog) await openDialog(dialog.part, dialog.vars).catch(fail);
   };
 
   /** The api dumps the file (step-up), the page then streams it once by its token. */
@@ -23,8 +50,6 @@ initNode("backend.hosting.backup", (el) => {
       button.disabled = false;
     }
   };
-
-  const fail = (e) => show(e?.message || String(e));
 
   /** Start server-side `rclone authorize` and open the provider login URL in a new tab. */
   const authStart = async (button) => {
@@ -69,19 +94,19 @@ initNode("backend.hosting.backup", (el) => {
   el.addEventListener("click", (event) => {
     const target = event.target;
     if (target.closest("[data-refresh]")) return refresh().catch(fail);
-    if (target.closest("[data-close-browser]")) return browse();
-    const button = target.closest("[data-browse], [data-download], [data-restore-selected], [data-auth-start], [data-auth-finish], [data-verb]");
+    const button = target.closest("[data-snapshots], [data-browse], [data-download], [data-restore-selected], [data-auth-start], [data-auth-finish], [data-verb]");
     if (!button) return;
     if ("authStart" in button.dataset) return authStart(button).catch(fail);
     if ("authFinish" in button.dataset) return authFinish(button).catch(fail);
+    if ("snapshots" in button.dataset) return openDialog("snapshots", { name: button.dataset.snapshots }).catch(fail);
     const { verb, ...data } = button.dataset;
-    if ("browse" in button.dataset) return browse({ id: data.id, name: data.name, path: data.path ?? "" }).catch(fail);
+    if ("browse" in button.dataset) return openDialog("browser", { id: data.id, name: data.name, path: data.path ?? "" }).catch(fail);
     if ("download" in button.dataset) return download(button, data).catch(fail);
     if ("restoreSelected" in button.dataset) {
-      const paths = [...box().querySelectorAll("input[type=checkbox]:checked")].map((cb) => cb.value);
-      return execute(button, { verb: "restore", id: data.id, name: data.name, paths });
+      const paths = [...(dialog?.box ?? el).querySelectorAll("input[type=checkbox]:checked")].map((cb) => cb.value);
+      return run(button, { verb: "restore", id: data.id, name: data.name, paths });
     }
-    execute(button, { verb, id: data.id, name: data.name });
+    run(button, { verb, id: data.id, name: data.name });
   });
 
   el.addEventListener("submit", (event) => {
@@ -89,7 +114,7 @@ initNode("backend.hosting.backup", (el) => {
     if (!form) return;
     event.preventDefault();
     const f = form.elements;
-    execute(form.querySelector("button"), {
+    execute(form.querySelector("button:not([type=button])"), {
       verb: "configure",
       type: f.type.value,
       path: f.path.value.trim(),
