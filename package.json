@@ -83,6 +83,7 @@
     "./fin.subscription": "./fin/fin.subscription/mod.ts",
     "./fin.hosting": "./fin/fin.hosting/mod.ts",
     "./cms.backend.domain_monitor": "./ops/cms.backend.domain_monitor/mod.ts",
+    "./cms.backend.hosting": "./ops/cms.backend.hosting/mod.ts",
     "./iot": "./iot/iot/mod.ts",
     "./iot.record": "./iot/iot.record/mod.ts",
     "./iot.history": "./iot/iot.history/mod.ts",

@@ -1,38 +1,37 @@
 import { createReadStream } from "node:fs";
 import { rm } from "node:fs/promises";
+import * as nodePath from "node:path";
 import { Readable } from "node:stream";
 
 import { errMsg, getCtx, header, html, Output } from "@qino/qino";
+import { call } from "@qino/qino/cms.backend.hosting";
 import * as u2 from "@qino/qino/u2";
 
-import { call } from "./lib/helper.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
-import type { Snapshot, Status } from "./host/helper.ts";
+import type { Entry, Snapshot, Status } from "./host/helper.ts";
 
-/** Handle snapshot file/folder downloads on GET, otherwise render the backup panel. */
+const socketOf = async (app: App) => String(await app.settings[manifest.name].socket);
+
+/** Stream a file the api dumped (`?download=<token>`), otherwise render the backup panel. */
 export async function render(node: Node): Promise<HtmlString> {
-  const q = getCtx()?.req.query;
-  const id = q?.hostingBackup_download;
-  if (id) {
-    const name = q.hostingBackup_name ?? "";
-    const path = q.hostingBackup_path ?? "";
-    const isDir = q.hostingBackup_dir === "1";
-    const socket = String(await node.app.settings[manifest.name].socket);
-    const dumped = await call(socket, "dump", { id, name, path, isDir }, 30 * 60_000) as { file: string; name: string; size: number };
-    const stream = createReadStream(dumped.file);
-    stream.on("close", () => rm(dumped.file, { force: true }).catch(() => {}));
+  const token = getCtx()?.req.query.download;
+  if (token) {
+    const f = await call(await socketOf(node.app), "download", { token }) as { file: string; name: string; size: number; isDir: boolean };
+    const stream = createReadStream(f.file);
+    stream.on("close", () => rm(f.file, { force: true }).catch(() => {}));
     throw new Output(Readable.toWeb(stream), {
       headers: [
-        header.contentDisposition("attachment", dumped.name),
-        ["Content-Type", isDir ? "application/x-tar" : "application/octet-stream"],
-        ["Content-Length", String(dumped.size)],
+        header.contentDisposition("attachment", f.name),
+        ["Content-Type", f.isDir ? "application/x-tar" : "application/octet-stream"],
+        ["Content-Length", String(f.size)],
       ],
     });
   }
   return html.async`<div class=u2-flex>
+    <div cms-part=browser></div>
     <div cms-part=overview>${overview(node)}</div>
   </div>`;
 }
@@ -41,7 +40,7 @@ export async function render(node: Node): Promise<HtmlString> {
 export async function overview(node: Node): Promise<HtmlString> {
   const app = node.app;
   const t = app.t;
-  const socket = String(await app.settings[manifest.name].socket);
+  const socket = await socketOf(app);
   return call(socket, "status").then(
     (data) => renderOverview(app, data as Status),
     (e) => html.async`<div class=u2-card>
@@ -52,7 +51,8 @@ export async function overview(node: Node): Promise<HtmlString> {
 }
 
 const bytes = (n: number | null | undefined) => n == null ? "–" : html`<u2-bytes>${n}</u2-bytes>`;
-const badge = (color: string, text: unknown) => html.async`<small class=u2-badge style="background:${color}">${text}</small>`;
+/** `state` is one of ok, warn, off (see main.css). */
+const badge = (state: string, text: unknown) => html.async`<small class="u2-badge -${state}">${text}</small>`;
 const toUnix = (iso: string) => Math.floor(Date.parse(iso) / 1000);
 
 export function renderOverview(app: App, s: Status): Promise<HtmlString> {
@@ -69,7 +69,7 @@ export function renderOverview(app: App, s: Status): Promise<HtmlString> {
   return html.async`<div class=u2-card>
     <div class=-head>
       <span>${t`Projects & Snapshots`}</span>
-      ${s.configured ? badge("var(--green)", s.repo) : badge("var(--orange)", t`Not configured`)}
+      ${s.configured ? badge("ok", s.repo) : badge("warn", t`Not configured`)}
       <span class=-actions>
         ${s.configured ? html.async`<button type=button data-verb=backup u2-confirm="${t`Back up all projects now and apply retention?`}">${t`Back up all`}</button>
         <button type=button data-verb=forget u2-confirm="${t`Apply retention policy and prune old snapshots?`}">${t`Prune`}</button>
@@ -89,7 +89,6 @@ export function renderOverview(app: App, s: Status): Promise<HtmlString> {
         <th>
       <tbody>${[...byProject].map(([name, snaps]) => renderProjectRow(app, name, snaps, s))}
     </table></u2-table>
-    <div class=-browser hidden></div>
   </div>
   ${renderConfigCard(app, s)}`;
 }
@@ -101,7 +100,7 @@ function renderProjectRow(app: App, name: string, snaps: Snapshot[], s: Status) 
   const isLive = s.projects.includes(name);
   return html.async`<tr>
     <td>
-      <b>${name}</b>${!isLive ? html.async` ${badge("var(--gray)", t`archived`)}` : ""}
+      <b>${name}</b>${!isLive ? html.async` ${badge("off", t`archived`)}` : ""}
       ${snaps.length ? html.async`<details class=-snaps>
         <summary>${snaps.length} ${t`snapshots`}</summary>
         <u2-table><table class=u2-table>
@@ -137,7 +136,7 @@ function renderConfigCard(app: App, s: Status) {
   return html.async`<div class=u2-card>
     <div class=-head>
       <span>${t`Storage & Schedule`}</span>
-      ${s.timer.active ? badge("var(--green)", t`Daily timer active`) : badge("var(--orange)", t`Timer inactive`)}
+      ${s.timer.active ? badge("ok", t`Daily timer active`) : badge("warn", t`Timer inactive`)}
     </div>
     <u2-table><table class=u2-table>
       <tbody>
@@ -199,5 +198,48 @@ function renderConfigCard(app: App, s: Status) {
       <summary>${t`Last scheduled run log`}</summary>
       <pre class=-log>${s.lastLog}</pre>
     </details>` : ""}
+  </div>`;
+}
+
+/** The files of one project in a snapshot (`vars`: id, name, path), to download or restore selectively. */
+export async function browser(node: Node, { vars = {} }: { vars?: Record<string, string> } = {}): Promise<HtmlString | string> {
+  const { id, name, path } = vars;
+  if (!id || !name) return "";
+  const t = node.app.t;
+  const ls = await call(await socketOf(node.app), "ls", { id, name, path: path || undefined })
+    .then((res) => res as { root: string; path: string; entries: Entry[] }, (e) => new Error(errMsg(e)));
+  if (ls instanceof Error) {
+    return html.async`<div class="u2-card -browser">
+      <div class=-head>
+        <span>${name}</span>
+        <button type=button data-close-browser>${t`Close`}</button>
+      </div>
+      <u2-alert type=error>${ls.message}</u2-alert>
+    </div>`;
+  }
+  const at = (p: string) => html`data-id="${id}" data-name="${name}" data-path="${p}"`;
+  const rel = ls.path === ls.root ? "/" : ls.path.slice(ls.root.length);
+  return html.async`<div class="u2-card -browser">
+    <div class=-head>
+      <span><b>${name}</b> <code>${id.slice(0, 8)}</code> <code>${rel}</code></span>
+      <span class=-actions>
+        ${ls.path !== ls.root ? html`<button type=button data-browse ${at(nodePath.dirname(ls.path))}>..</button>` : ""}
+        <button type=button data-download data-dir ${at(ls.path)}>${t`Download folder (.tar)`}</button>
+        <button type=button data-restore-selected ${at(ls.path)} u2-confirm="${t`Restore the selected files and folders? Current files will be archived first.`}">${t`Restore selected`}</button>
+        <button type=button data-close-browser>${t`Close`}</button>
+      </span>
+    </div>
+    <u2-table><table class=u2-table>
+      <thead><tr>
+        <th>
+        <th>${t`Name`}
+        <th class=-num>${t`Size`}
+        <th>
+      <tbody>${ls.entries.map((e) => html.async`<tr>
+        <td><input type=checkbox value="${e.path}" aria-label="${e.name}">
+        <td>${e.type === "dir" ? html`<button type=button class=u2-unstyle data-browse ${at(e.path)}>📁 ${e.name}/</button>` : e.name}
+        <td class=-num>${e.type === "dir" ? "–" : bytes(e.size)}
+        <td class=-actions><button type=button data-download ${e.type === "dir" ? html`data-dir` : ""} ${at(e.path)}>${t`Download`}</button>`)}
+    </table></u2-table>
   </div>`;
 }

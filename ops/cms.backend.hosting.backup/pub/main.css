@@ -1,35 +1,65 @@
 [qcms-mod="backend.hosting.backup"] {
+  /* the parts only hold their cards: the cards are the flex items */
   & > [cms-part] { display: contents; }
-  & .u2-card { flex: 1 1 28rem; min-width: 0; }
-  & .u2-card > .-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-  & .u2-card > .-head > .-actions { margin-left: auto; }
-  & .u2-card > u2-table, & .u2-card > details > u2-table { padding: 0; overflow: auto; }
+  & .u2-card {
+    flex: 1 1 28rem;
+    min-width: 0;
+  }
+  & .u2-card.-browser { flex-basis: 100%; }
+  & .u2-card > .-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+  }
+  & .u2-card > .-head > :is(button, .-actions) { margin-left: auto; }
+  & .u2-card > u2-table, & .u2-card > details > u2-table {
+    padding: 0;
+    overflow: auto;
+  }
+
+  & .u2-badge.-ok { background: var(--green); }
+  & .u2-badge.-warn { background: var(--orange); }
+  & .u2-badge.-off { background: var(--gray); }
 
   & td { vertical-align: top; }
-  & .-num { text-align: right; white-space: nowrap; }
+  & .-num {
+    text-align: right;
+    white-space: nowrap;
+  }
   & .-actions { white-space: nowrap; }
   & .-snaps { margin-top: .25rem; }
-  & .-browser { margin-top: 1rem; border-top: 1px solid var(--color-line, #ddd); padding-top: .75rem; }
-  & .-browser > .-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; }
-  & .-browser > .-head > .-actions { margin-left: auto; }
-  & .-log { max-height: 20rem; overflow: auto; white-space: pre-wrap; }
+  & .-log {
+    max-height: 20rem;
+    overflow: auto;
+    white-space: pre-wrap;
+  }
 
-  & form.-config { display: grid; gap: .6rem; margin-top: .75rem; }
-  & form.-config label { display: grid; gap: .2rem; }
-  & form.-config .-retention { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+  & form.-config {
+    display: grid;
+    gap: .6rem;
+    margin-top: .75rem;
+  }
+  & form.-config label {
+    display: grid;
+    gap: .2rem;
+  }
+  & form.-config .-retention {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: .5rem;
+  }
 
-  & form.-config .-f-oauth,
-  & form.-config .-f-ftp,
-  & form.-config .-f-custom,
-  & form.-config .-f-onedrive,
-  & form.-config .-hint { display: none; }
-
-  & form.-config[data-type="onedrive"] .-f-oauth,
-  & form.-config[data-type="drive"] .-f-oauth { display: grid; gap: .5rem; }
-  & form.-config[data-type="onedrive"] .-f-onedrive { display: grid; }
-  & form.-config[data-type="onedrive"] .-hint[data-for="onedrive"],
-  & form.-config[data-type="drive"] .-hint[data-for="drive"] { display: block; }
-  & form.-config[data-type="ftp"] .-f-ftp { display: grid; gap: .5rem; }
-  & form.-config[data-type="custom"] .-f-custom { display: grid; gap: .5rem; }
-  & form.-config[data-type="custom"] .-f-remote { display: none; }
+  /* only the fields of the chosen storage type */
+  & form.-config :is(.-f-oauth, .-f-ftp, .-f-custom, .-f-onedrive, .-hint) { display: none; }
+  & form.-config:is([data-type=onedrive], [data-type=drive]) .-f-oauth,
+  & form.-config[data-type=ftp] .-f-ftp,
+  & form.-config[data-type=custom] .-f-custom {
+    display: grid;
+    gap: .5rem;
+  }
+  & form.-config[data-type=onedrive] .-f-onedrive { display: grid; }
+  & form.-config[data-type=onedrive] .-hint[data-for=onedrive],
+  & form.-config[data-type=drive] .-hint[data-for=drive] { display: block; }
+  & form.-config[data-type=custom] .-f-remote { display: none; }
 }

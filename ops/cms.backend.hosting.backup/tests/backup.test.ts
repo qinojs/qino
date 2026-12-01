@@ -1,5 +1,9 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
+import { call } from "@qino/qino/cms.backend.hosting";
 import { assertEquals, assertRejects, assertStringIncludes, assertThrows } from "@qino/qino/tests";
 
 import {
@@ -10,11 +14,12 @@ import {
   parseEnv,
   parseLs,
   parseSnapshots,
+  serve,
   validatePaths,
 } from "../host/helper.ts";
 import manifest from "../manifest.json" with { type: "json" };
 import { cms } from "../plugin.ts";
-import { overview, renderOverview } from "../render.ts";
+import { browser, overview, renderOverview } from "../render.ts";
 
 import type { App } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -38,6 +43,7 @@ test("cms.backend.hosting.backup: parseEnv and formatEnv roundtrip", () => {
   });
   const parsed = parseEnv(`# comment\n\n${env}OTHER="quoted"\n`);
   assertEquals(parsed.RESTIC_REPOSITORY, "rclone:qino-backup:qino-backups");
+  assertEquals(parsed.RESTIC_PASSWORD, "s3cr3t'pw");
   assertEquals(parsed.OTHER, "quoted");
   assertEquals("EMPTY" in parsed, false);
 });
@@ -172,7 +178,28 @@ test("cms.backend.hosting.backup: missing helper renders a message instead of th
   assertStringIncludes(out, "The backup helper does not answer");
 });
 
-test("cms.backend.hosting.backup: call rejects cleanly on missing socket", async () => {
-  const { call } = await import("../lib/helper.ts");
-  await assertRejects(() => call("/nonexistent/backup.sock", "status"));
+test("cms.backend.hosting.backup: browser is empty without a snapshot, a message without the helper", async () => {
+  const settings = { "cms.backend.hosting.backup": { socket: "/nonexistent/backup.sock" } };
+  const node = { app: { t, settings } } as unknown as Node;
+  assertEquals(await browser(node), "");
+  const out = String(await browser(node, { vars: { id: "11111111aaaaaaaa", name: "a.ch" } }));
+  assertStringIncludes(out, "<u2-alert type=error>");
+  assertStringIncludes(out, "data-close-browser");
+});
+
+test("cms.backend.hosting.backup: helper hands out unknown downloads never, restores nothing on an empty selection", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "backup-test-"));
+  const envFile = join(dir, "backup.env");
+  await writeFile(envFile, formatEnv({ RESTIC_REPOSITORY: "/nonexistent", RESTIC_PASSWORD: "pw" }));
+  const sock = join(dir, "backup.sock");
+  const server = await serve(sock, {
+    www: dir, units: dir, caddy: dir, archive: dir, envFile, rcloneConf: join(dir, "rclone.conf"), downloads: dir, self: "ops.example",
+  });
+  try {
+    await assertRejects(() => call(sock, "download", { token: "0123456789abcdef01234567" }), Error, "download expired");
+    await assertRejects(() => call(sock, "restore", { id: "11111111aaaaaaaa", name: "a.ch", paths: [] }), Error, "nothing selected");
+  } finally {
+    server.close();
+    await rm(dir, { recursive: true, force: true });
+  }
 });

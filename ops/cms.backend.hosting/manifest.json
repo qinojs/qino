@@ -23,6 +23,7 @@
     "host/templates/qino-deno/unit.service",
     "lib/helper.ts",
     "manifest.json",
+    "mod.ts",
     "nodeApi.ts",
     "plugin.ts",
     "pub/main.css",

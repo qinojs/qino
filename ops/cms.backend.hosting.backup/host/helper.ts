@@ -6,7 +6,7 @@ import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { chmod, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
+import { createServer, type Server } from "node:net";
 import * as nodePath from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
@@ -52,9 +52,8 @@ export function parseEnv(text: string): Record<string, string> {
     const eq = line.indexOf("=");
     if (eq < 1) continue;
     let val = line.slice(eq + 1).trim();
-    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-      val = val.slice(1, -1);
-    }
+    if (val.startsWith('"') && val.endsWith('"')) val = val.slice(1, -1);
+    else if (val.startsWith("'") && val.endsWith("'")) val = val.slice(1, -1).replaceAll(`'"'"'`, "'"); // undo formatEnv's quoting
     out[line.slice(0, eq).trim()] = val;
   }
   return out;
@@ -387,9 +386,9 @@ async function restore(host: Host, args: Args) {
   const name = checkName(args.name);
   if (name === host.self) throw new Error("will not restore over the managing instance");
   const root = nodePath.resolve(host.www, name);
-  const paths = Array.isArray(args.paths) && args.paths.length
-    ? validatePaths(host.www, name, args.paths.map(String))
-    : [root];
+  // an empty selection must not turn into a full restore
+  if (Array.isArray(args.paths) && !args.paths.length) throw new Error("nothing selected");
+  const paths = Array.isArray(args.paths) ? validatePaths(host.www, name, args.paths.map(String)) : [root];
 
   const wasActive = await run("systemctl", ["is-active", `${name}.service`], { env: C })
     .then(() => true, () => false);
@@ -441,9 +440,25 @@ async function dump(host: Host, args: Args) {
   });
 
   // auto-clean temporary download file after 5 minutes
-  setTimeout(() => rm(outPath, { force: true }).catch(() => {}), 5 * 60_000).unref?.();
+  setTimeout(() => {
+    dumps.delete(token);
+    rm(outPath, { force: true }).catch(() => {});
+  }, 5 * 60_000).unref?.();
   const { size } = await stat(outPath);
-  return { file: outPath, name: filename, size };
+  dumps.set(token, { file: outPath, name: filename, size, isDir });
+  return { token, name: filename, size };
+}
+
+/** Dumped files waiting to be downloaded, by token; each token is good for one download. */
+const dumps = new Map<string, { file: string; name: string; size: number; isDir: boolean }>();
+
+/** Hand out a dumped file by the token `dump` returned. */
+function download(_host: Host, args: Args) {
+  const token = String(args.token ?? "");
+  const found = dumps.get(token);
+  if (!found) throw new Error("download expired");
+  dumps.delete(token);
+  return Promise.resolve(found);
 }
 
 /** Forget a single snapshot or apply the configured retention policy and prune. */
@@ -535,7 +550,7 @@ async function configure(host: Host, args: Args) {
 }
 
 const verbs: Record<string, (host: Host, args: Args) => Promise<unknown>> = {
-  status, backup, ls, restore, dump, forget, check, configure,
+  status, backup, ls, restore, dump, download, forget, check, configure,
 };
 /** Mutating backup operations run sequentially to avoid restic repository lock contention. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -545,7 +560,7 @@ async function answer(line: string, host: Host) {
     const { verb, ...args } = JSON.parse(line);
     if (!Object.hasOwn(verbs, verb)) throw new Error(`unknown verb "${verb}"`);
     console.log(verb, args.name ?? args.id ?? "");
-    const readOnly = verb === "status" || verb === "ls";
+    const readOnly = verb === "status" || verb === "ls" || verb === "download";
     const job = readOnly
       ? verbs[verb](host, args)
       : (queue = queue.catch(() => {}).then(() => verbs[verb](host, args)));
@@ -557,7 +572,7 @@ async function answer(line: string, host: Host) {
 }
 
 /** One request per connection: a JSON line in, a JSON line out. */
-export async function serve(path: string, host: Host): Promise<void> {
+export async function serve(path: string, host: Host): Promise<Server> {
   const server = createServer((sock) => {
     let buf = "";
     sock.setTimeout(60 * 60_000, () => sock.destroy()); // initial offsite backups can take a while
@@ -572,7 +587,8 @@ export async function serve(path: string, host: Host): Promise<void> {
     });
   });
   await rm(path, { force: true });
-  server.listen(path, () => chmod(path, 0o660));
+  await new Promise<void>((resolve) => server.listen(path, () => chmod(path, 0o660).then(() => resolve())));
+  return server;
 }
 
 if (import.meta.main) {

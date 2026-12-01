@@ -1,7 +1,8 @@
 import { test } from "node:test";
-import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
+import { assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
 import { addresses, fill, freePort, parseApt, parseCaddy, parseDnf, parseFileCache, parseMeminfo, parseShow, parseSs, program } from "../host/helper.ts";
+import { call } from "../mod.ts";
 import { cms } from "../plugin.ts";
 import manifest from "../manifest.json" with { type: "json" };
 import { list, renderList, renderUpdates } from "../render.ts";
@@ -164,4 +165,8 @@ test("cms.backend.hosting: updates card", async () => {
   assertEquals(current.includes("data-verb=upgrade"), false);
   assertEquals(current.includes("Reboot required"), false);
   assertStringIncludes(current, "data-verb=reboot");
+});
+
+test("cms.backend.hosting: call rejects cleanly on a missing socket", async () => {
+  await assertRejects(() => call("/nonexistent/hosting.sock", "list"));
 });

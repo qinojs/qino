@@ -22,8 +22,8 @@ Built on **`restic`** (block-level deduplication, zstd compression, encryption, 
 
 Like `cms.backend.hosting`, the managing Qino instance never runs as root. [host/helper.ts](host/helper.ts)
 answers a fixed set of verbs on `/run/qino-hosting-backup/backup.sock` (readable only by the managing
-instance's group). Destructive and configuration verbs (`restore`, `forget`, `configure`) require a fresh
-passkey (step-up).
+instance's group). Destructive and configuration verbs (`restore`, `forget`, `configure`) and downloads
+require a fresh passkey (step-up). Talking to the socket goes through `call` of `cms.backend.hosting`.
 
 ```sh
 sh host/setup.sh <managing instance>   # as root, on every update again
@@ -39,6 +39,12 @@ and can be configured directly from the backend panel (step-up protected).
 ## Selective restore & downloads
 
 From any snapshot, click **Browse** to inspect directories and files inside the snapshot (`restic ls`),
-download individual files or folders (`.tar` stream via `restic dump`), or select specific files/folders
+download individual files or folders (`.tar` via `restic dump`), or select specific files/folders
 (e.g. only `data/app.sqlite.backup` or `data/core/file`) to restore. Before any restore, the project's unit
 is stopped and the current directory is archived to `/var/backups/qino-hosting/<name>-pre-restore-<time>/`.
+
+A restore writes the snapshot's files back over the project; files created since stay, as do the excluded
+ones (`node_modules/`, `.git/`, ...), so the project still runs afterwards.
+
+A download is dumped by the helper first (step-up); the page then streams it once by the returned token
+(`?download=<token>`), which expires after 5 minutes.
