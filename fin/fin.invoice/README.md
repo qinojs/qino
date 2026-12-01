@@ -152,8 +152,11 @@ need no new discussion; a site changes any of them with CSS.
 
 - **International before national**: the letter follows DIN 5008 form B, the most widespread
   written norm, with its window on the left as the common window envelopes (DL, C5/6, ISO 269)
-  have it. Swiss Post takes left and right windows alike. Another envelope (a right window, e.g.)
-  sets `--window-left` and `--window-top` on `:root`, both measured from the sheet's edge.
+  have it. Swiss Post takes left and right windows alike. `--window-left` and `--window-top` on
+  `:root` move the window along its side, measured from the sheet's edge. A window on the right
+  (common Swiss envelopes) takes the recipient out of the flow and the information block to the left:
+  `.head { position: relative } .to { position: absolute; left: 90mm; margin: 0 } .meta {
+  margin-inline-start: 0 }` — 90 mm from the left margin, the text at 120 mm from the sheet's edge.
 - **Margins** 20 mm top, 20 mm right, 25 mm bottom (room for the foot), 25 mm left. They are in
   `@page`, where CSS variables do not reach: a site that changes them sets its own `@page` margins
   and `main`'s padding on screen, and `header`'s height (`--window-top` less the top margin).
