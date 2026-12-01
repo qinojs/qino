@@ -24,7 +24,7 @@ export const settingsSchema = {
     term: { type: "integer", default: 10, description: "Days to pay a reminder" },
     issue: {
       type: "boolean",
-      default: true,
+      default: false,
       description: "Issue the reminders at once; otherwise they wait as drafts to be looked at",
     },
     send: {

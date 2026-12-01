@@ -48,7 +48,7 @@ Money paid on a reminder goes to its fee and interest first, then to the oldest 
 | `fees` | — | Fee per level |
 | `interest` | — | Percent a year |
 | `term` | `10` | Days to pay a reminder |
-| `issue` | true | Issue at once; else drafts to be looked at |
+| `issue` | false | Issue at once; else drafts to be looked at — a reminder asks for money, someone looks first |
 | `send` | true | Mail issued ones (needs `messaging.email`) |
 
 ## Decisions that may change

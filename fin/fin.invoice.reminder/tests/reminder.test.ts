@@ -41,6 +41,7 @@ const listed = (app: App, id: number) =>
 test("overdue invoices are reminded in levels, apart, one reminder per customer", async () => {
   await withFinApp(MODULES, async (app) => {
     const { usr, sent } = await customer(app);
+    await app.settings["fin.invoice.reminder"].issue(true); // drafts unless set
     const old = await issued(app, { usrId: usr, lang: "de", date: day(-70), due: day(-40) });
     const older = await issued(app, { usrId: usr, lang: "de", date: day(-80), due: day(-50) });
     await issued(app, { usrId: usr, due: day(-5) }); // 5 days over: not yet
@@ -68,6 +69,7 @@ test("overdue invoices are reminded in levels, apart, one reminder per customer"
 test("a fee is taxed as what it reminds of, shared by what is open; interest is not taxed", async () => {
   await withFinApp(MODULES, async (app) => {
     const { usr } = await customer(app);
+    await app.settings["fin.invoice.reminder"].issue(true);
     await app.settings["fin.invoice.reminder"].fees("0, 20");
     await app.settings["fin.invoice.reminder"].interest(5);
     const a = await issued(app, { usrId: usr, due: day(-50) });
@@ -99,8 +101,7 @@ test("held, or on a reminder waiting as a draft, an invoice is not reminded agai
     await app.db.exec`UPDATE invoice SET remind = ${false} WHERE id = ${held}`;
     assertEquals(await remindDue(app), 0);
     await app.db.exec`UPDATE invoice SET remind = ${true} WHERE id = ${held}`;
-    await app.settings["fin.invoice.reminder"].issue(false);
-    assertEquals(await remindDue(app), 1);
+    assertEquals(await remindDue(app), 1); // drafts by default
     assertEquals((await reminders(app))[0].status, "draft"); // to be looked at
     assertEquals(await remindDue(app), 0); // not twice
   });

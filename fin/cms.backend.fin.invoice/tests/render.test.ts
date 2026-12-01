@@ -267,6 +267,7 @@ test("a party's invoices: the list filters by it, its card links there once ther
 
 test("a pro forma becomes its invoice; an invoice is held, reminded, written off", async () => {
   await withFinApp([...FIN, "fin.invoice.reminder"], async (app) => {
+    await app.settings["fin.invoice.reminder"].issue(true); // drafts unless set
     const node = backendNode(app, "/backend/invoices");
     const as = (url: string, run: (ctx: Ctx) => Promise<unknown>) => inRequest(app, url, run);
     const base = "http://qino.test/backend/invoices";

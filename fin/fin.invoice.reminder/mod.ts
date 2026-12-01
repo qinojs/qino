@@ -19,7 +19,7 @@ async function settingsOf(app: App) {
     fees: list(fees).map((fee) => fee || 0),
     interest: Number(interest) || 0,
     term: Number(term ?? 10),
-    issue: issue ?? true,
+    issue: issue ?? false,
     send: send ?? true,
   };
 }
