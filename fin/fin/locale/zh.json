@@ -146,7 +146,7 @@
   "Invoices": "发票",
   "invoices": "张发票",
   "invoices in another currency, not booked": "外币发票，未入账",
-  "ISO 20022 camt.053 or camt.054. Lines read before are skipped.": "ISO 20022 camt.053 或 camt.054。已读取的记录会被跳过。",
+  "ISO 20022 camt.053 or camt.054, also as ZIP. Lines read before are skipped.": "ISO 20022 camt.053 或 camt.054，也可为 ZIP。已读取的行将被跳过。",
   "Issue": "开具",
   "Issue it? Its number is drawn now; then it cannot change.": "开具？编号将立即分配，之后不能再修改。",
   "issued": "开出",

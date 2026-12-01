@@ -31,7 +31,9 @@ test("a statement is read, its unclaimed line suggests the invoice of its amount
     const invoice = Number((await issue(app, await create(app, {
       currency: "CHF", party: { name: "Kunde & Co" }, lines: [{ name: "Design", price: 39900, taxRate: 8.1 }],
     })))?.id);
-    const read = await as(base, () => api(node, { camt: [camt, camt] })) as { ok: boolean; message: string };
+    const sent = (bytes: Uint8Array) => ({ name: "camt.xml", type: "", data: bytes.toBase64() });
+    const xml = sent(new TextEncoder().encode(camt));
+    const read = await as(base, () => api(node, { camt: [xml, xml] })) as { ok: boolean; message: string };
     assertEquals(read.ok, true);
     assertStringIncludes(read.message, "1 new lines"); // the second copy adds nothing
 
@@ -44,6 +46,17 @@ test("a statement is read, its unclaimed line suggests the invoice of its amount
     assertEquals((await app.db.row`SELECT status FROM invoice WHERE id = ${invoice}`)?.status, "paid");
     page = String(await as(`${base}?state=open`, (ctx) => render(node, { ctx })));
     assert(!page.includes("data-assign"));
+  });
+});
+
+test("a ZIP of camt files, as the UBS sends them, is read like its files", async () => {
+  await withApp(async (app, as, node) => {
+    const { zipSync } = await import("fflate");
+    const zip = zipSync({ "statement.xml": new TextEncoder().encode(camt) });
+    const read = await as("http://qino.test/backend/bank", () =>
+      api(node, { camt: [{ name: "statements.zip", type: "application/zip", data: zip.toBase64() }] })) as { ok: boolean; message: string };
+    assertEquals(read.ok, true);
+    assertStringIncludes(read.message, "1 new lines");
   });
 });
 

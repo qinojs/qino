@@ -3,15 +3,14 @@ import { finPanel } from "../../cms.backend.fin/pub/panel.js";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.fin.bank", (el) => {
-  const { execute, fields } = finPanel(el);
+  const { execute, fields, files } = finPanel(el);
 
   el.addEventListener("submit", async (e) => {
     const form = e.target;
     if (form.matches("[data-camt]")) {
       e.preventDefault();
-      // statements are small XML files: read here, sent as text
-      const texts = await Promise.all([...form.elements.file.files].map((file) => file.text()));
-      execute(e.submitter, { camt: texts });
+      // XML, or a ZIP of it: sent as they are, the server tells them apart
+      execute(e.submitter, { camt: await files(form.elements.file) });
     } else if (form.matches("[data-ebics]")) {
       e.preventDefault();
       execute(e.submitter, { ebics: e.submitter?.value });

@@ -146,7 +146,7 @@
   "Invoices": "Fatture",
   "invoices": "fatture",
   "invoices in another currency, not booked": "fatture in valuta estera, non registrate",
-  "ISO 20022 camt.053 or camt.054. Lines read before are skipped.": "ISO 20022 camt.053 o camt.054. Le righe già lette vengono saltate.",
+  "ISO 20022 camt.053 or camt.054, also as ZIP. Lines read before are skipped.": "ISO 20022 camt.053 o camt.054, anche come ZIP. Le righe già lette vengono saltate.",
   "Issue": "Emetti",
   "Issue it? Its number is drawn now; then it cannot change.": "Emetterla? Il numero viene assegnato ora; poi non si può più modificare.",
   "issued": "emessa",

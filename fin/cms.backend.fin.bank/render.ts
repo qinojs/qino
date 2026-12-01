@@ -41,9 +41,9 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
     <div class=-head>${t`Read a statement`}</div>
     ${app.modules.linked("fin.bank.camt")
       ? html.async`<form data-camt>
-        <input type=file name=file accept=".xml,application/xml,text/xml" required multiple>
+        <input type=file name=file accept=".xml,.zip,application/xml,text/xml,application/zip" required multiple>
         <button>${t`Read`}</button>
-        <p><small>${t`ISO 20022 camt.053 or camt.054. Lines read before are skipped.`}</small>
+        <p><small>${t`ISO 20022 camt.053 or camt.054, also as ZIP. Lines read before are skipped.`}</small>
       </form>`
       : html.async`<p>${t`Link fin.bank.camt to read camt files.`}`}
   </div>

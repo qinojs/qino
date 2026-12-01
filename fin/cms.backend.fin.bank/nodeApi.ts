@@ -11,10 +11,13 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
   try {
     if (vars.camt) {
       // an importer is optional; without it there is nothing to read with
-      const { ingest } = await import("@qino/qino/fin.bank.camt");
+      const { ingest, ingestZip } = await import("@qino/qino/fin.bank.camt");
       let added = 0, matched = 0;
-      for (const xml of [vars.camt].flat()) {
-        const result = await ingest(app, String(xml));
+      // files as the page sends them (see `files` in panel.js): XML, or a ZIP of it as banks deliver (UBS)
+      for (const file of [vars.camt].flat() as { data: string }[]) {
+        const bytes = Uint8Array.fromBase64(String(file?.data ?? ""));
+        const zip = bytes[0] === 0x50 && bytes[1] === 0x4b; // "PK"
+        const result = zip ? await ingestZip(app, bytes) : await ingest(app, new TextDecoder().decode(bytes));
         added += result.added;
         matched += result.matched;
       }
