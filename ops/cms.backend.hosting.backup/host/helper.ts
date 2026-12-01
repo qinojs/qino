@@ -41,7 +41,9 @@ const errText = (e: unknown) => {
   const err = e as { stderr?: string; message?: string };
   return String(err.stderr || err.message || e).trim();
 };
-const restic = (env: NodeJS.ProcessEnv, args: string[]) => run("restic", args, { env, maxBuffer: MAX_BUF });
+const resticArgs = (env: NodeJS.ProcessEnv, args: string[]) =>
+  env.RESTIC_REPOSITORY?.startsWith("rclone:") ? ["-o", "rclone.timeout=5m", "-o", "rclone.connections=2", ...args] : args;
+const restic = (env: NodeJS.ProcessEnv, args: string[]) => run("restic", resticArgs(env, args), { env, maxBuffer: MAX_BUF });
 const writeSecret = async (path: string, text: string) => {
   await writeFile(path, text, { mode: 0o600 });
   await chmod(path, 0o600);
@@ -433,7 +435,7 @@ async function backupOne(host: Host, name: string, env: NodeJS.ProcessEnv, index
     args.push(...targets);
 
     const stdout = await new Promise<string>((resolve, reject) => {
-      const child = spawn("restic", args, { env });
+      const child = spawn("restic", resticArgs(env, args), { env });
       let out = "", err = "", partial = "";
       child.stdout.on("data", (chunk) => {
         const text = String(chunk);
@@ -570,7 +572,7 @@ async function dump(host: Host, args: Args) {
 
   try {
     await new Promise<void>((resolve, reject) => {
-      const child = spawn("restic", ["dump", "--no-lock", id, target], { env: cfg.env });
+      const child = spawn("restic", resticArgs(cfg.env, ["dump", "--no-lock", id, target]), { env: cfg.env });
       const out = createWriteStream(outPath, { mode: 0o640 });
       let stderr = "";
       child.stderr.on("data", (d) => stderr += d);
