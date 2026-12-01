@@ -1,0 +1,23 @@
+{
+  "name": "cms.backend.hosting.backup",
+  "description": "Deduplicated, encrypted offsite backups (OneDrive, Google Drive, FTP, S3) with selective restore, through restic and rclone.",
+  "dependencies": [
+    "cms.backend.hosting"
+  ],
+  "files": [
+    "README.md",
+    "host/helper.ts",
+    "host/qino-hosting-backup.service",
+    "host/qino-hosting-backup-run.service",
+    "host/qino-hosting-backup.timer",
+    "host/setup.sh",
+    "lib/helper.ts",
+    "manifest.json",
+    "nodeApi.ts",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg",
+    "render.ts"
+  ]
+}

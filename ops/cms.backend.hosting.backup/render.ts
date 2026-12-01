@@ -1,0 +1,203 @@
+import { createReadStream } from "node:fs";
+import { rm } from "node:fs/promises";
+import { Readable } from "node:stream";
+
+import { errMsg, getCtx, header, html, Output } from "@qino/qino";
+import * as u2 from "@qino/qino/u2";
+
+import { call } from "./lib/helper.ts";
+import manifest from "./manifest.json" with { type: "json" };
+
+import type { App, HtmlString } from "@qino/qino";
+import type { Node } from "@qino/qino/cms";
+import type { Snapshot, Status } from "./host/helper.ts";
+
+/** Handle snapshot file/folder downloads on GET, otherwise render the backup panel. */
+export async function render(node: Node): Promise<HtmlString> {
+  const q = getCtx()?.req.query;
+  const id = q?.hostingBackup_download;
+  if (id) {
+    const name = q.hostingBackup_name ?? "";
+    const path = q.hostingBackup_path ?? "";
+    const isDir = q.hostingBackup_dir === "1";
+    const socket = String(await node.app.settings[manifest.name].socket);
+    const dumped = await call(socket, "dump", { id, name, path, isDir }, 30 * 60_000) as { file: string; name: string; size: number };
+    const stream = createReadStream(dumped.file);
+    stream.on("close", () => rm(dumped.file, { force: true }).catch(() => {}));
+    throw new Output(Readable.toWeb(stream), {
+      headers: [
+        header.contentDisposition("attachment", dumped.name),
+        ["Content-Type", isDir ? "application/x-tar" : "application/octet-stream"],
+        ["Content-Length", String(dumped.size)],
+      ],
+    });
+  }
+  return html.async`<div class=u2-flex>
+    <div cms-part=overview>${overview(node)}</div>
+  </div>`;
+}
+
+/** Query the backup helper for full status, or render a card saying it does not answer. */
+export async function overview(node: Node): Promise<HtmlString> {
+  const app = node.app;
+  const t = app.t;
+  const socket = String(await app.settings[manifest.name].socket);
+  return call(socket, "status").then(
+    (data) => renderOverview(app, data as Status),
+    (e) => html.async`<div class=u2-card>
+      <div class=-head><span>${t`Backups`}</span></div>
+      <div>${t`The backup helper does not answer`} (<code>${socket}</code>): ${errMsg(e)}</div>
+    </div>`,
+  );
+}
+
+const bytes = (n: number | null | undefined) => n == null ? "–" : html`<u2-bytes>${n}</u2-bytes>`;
+const badge = (color: string, text: unknown) => html.async`<small class=u2-badge style="background:${color}">${text}</small>`;
+const toUnix = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+
+export function renderOverview(app: App, s: Status): Promise<HtmlString> {
+  const t = app.t;
+  const byProject = new Map<string, Snapshot[]>();
+  for (const name of s.projects) byProject.set(name, []);
+  for (const snap of s.snapshots) {
+    const list = byProject.get(snap.project) ?? [];
+    list.push(snap);
+    byProject.set(snap.project, list);
+  }
+  const missingTools = Object.entries(s.tools).filter(([, v]) => !v).map(([k]) => k);
+
+  return html.async`<div class=u2-card>
+    <div class=-head>
+      <span>${t`Projects & Snapshots`}</span>
+      ${s.configured ? badge("var(--green)", s.repo) : badge("var(--orange)", t`Not configured`)}
+      <span class=-actions>
+        ${s.configured ? html.async`<button type=button data-verb=backup u2-confirm="${t`Back up all projects now and apply retention?`}">${t`Back up all`}</button>
+        <button type=button data-verb=forget u2-confirm="${t`Apply retention policy and prune old snapshots?`}">${t`Prune`}</button>
+        <button type=button data-verb=check>${t`Check`}</button>` : ""}
+        <button type=button data-refresh>${t`Refresh`}</button>
+      </span>
+    </div>
+    ${s.repoError ? html.async`<u2-alert type=error>${s.repoError}</u2-alert>` : ""}
+    ${missingTools.length ? html.async`<u2-alert type=warning>${t`Missing host tools:`} <code>${missingTools.join(", ")}</code> — ${t`run host/setup.sh as root.`}</u2-alert>` : ""}
+    <u2-table><table class="u2-table -projects">
+      <thead><tr>
+        <th>${t`Project`}
+        <th class=-num>${t`Snapshots`}
+        <th>${t`Last backup`}
+        <th class=-num>${t`Added`}
+        <th class=-num>${t`Size`}
+        <th>
+      <tbody>${[...byProject].map(([name, snaps]) => renderProjectRow(app, name, snaps, s))}
+    </table></u2-table>
+    <div class=-browser hidden></div>
+  </div>
+  ${renderConfigCard(app, s)}`;
+}
+
+function renderProjectRow(app: App, name: string, snaps: Snapshot[], s: Status) {
+  const t = app.t;
+  const latest = snaps[0];
+  const isSelf = name === s.self;
+  const isLive = s.projects.includes(name);
+  return html.async`<tr>
+    <td>
+      <b>${name}</b>${!isLive ? html.async` ${badge("var(--gray)", t`archived`)}` : ""}
+      ${snaps.length ? html.async`<details class=-snaps>
+        <summary>${snaps.length} ${t`snapshots`}</summary>
+        <u2-table><table class=u2-table>
+          <thead><tr>
+            <th>${t`ID`}
+            <th>${t`Time`}
+            <th class=-num>${t`Added`}
+            <th class=-num>${t`Total`}
+            <th>
+          <tbody>${snaps.map((snap) => html.async`<tr>
+            <td><code>${snap.shortId}</code>
+            <td>${snap.time ? u2.el.time(toUnix(snap.time)) : "–"}
+            <td class=-num>${bytes(snap.dataAdded)}
+            <td class=-num>${bytes(snap.totalBytes)}
+            <td class=-actions>
+              <button type=button data-browse data-id="${snap.id}" data-name="${name}">${t`Browse`}</button>
+              ${isSelf ? "" : html.async`<button type=button data-verb=restore data-id="${snap.id}" data-name="${name}" u2-confirm="${t`Restore entire project from this snapshot? Current files will be archived first.`}">${t`Restore`}</button>`}
+              <button type=button data-verb=forget data-id="${snap.id}" u2-confirm="${t`Permanently delete this snapshot?`}">${t`Delete`}</button>`)}
+        </table></u2-table>
+      </details>` : ""}
+    <td class=-num>${snaps.length}
+    <td>${latest?.time ? u2.el.time(toUnix(latest.time)) : "–"}
+    <td class=-num>${bytes(latest?.dataAdded)}
+    <td class=-num>${bytes(latest?.totalBytes)}
+    <td class=-actions>${s.configured && isLive
+      ? html.async`<button type=button data-verb=backup data-name="${name}">${t`Back up`}</button>`
+      : ""}`;
+}
+
+function renderConfigCard(app: App, s: Status) {
+  const t = app.t;
+  const open = !s.configured ? " open" : "";
+  return html.async`<div class=u2-card>
+    <div class=-head>
+      <span>${t`Storage & Schedule`}</span>
+      ${s.timer.active ? badge("var(--green)", t`Daily timer active`) : badge("var(--orange)", t`Timer inactive`)}
+    </div>
+    <u2-table><table class=u2-table>
+      <tbody>
+        <tr><th>${t`Repository`}<td>${s.repo ? html`<code>${s.repo}</code>` : "–"}
+        <tr><th>${t`Retention`}<td>${s.retention.keepDaily}d / ${s.retention.keepWeekly}w / ${s.retention.keepMonthly}m
+        <tr><th>${t`Next run`}<td>${s.timer.next ? u2.el.time(s.timer.next) : "–"}
+        <tr><th>${t`Last run`}<td>${s.timer.last ? u2.el.time(s.timer.last) : "–"}
+        <tr><th>${t`Tools`}<td><code>restic</code> ${s.tools.restic ?? "–"}<br><code>rclone</code> ${s.tools.rclone ?? "–"}<br><code>sqlite3</code> ${s.tools.sqlite3 ?? "–"}
+    </table></u2-table>
+    <details${html.raw(open)}>
+      <summary>${t`Configure target`}</summary>
+      <form class=-config data-type=onedrive>
+        <label>${t`Storage type`}
+          <select name=type>
+            <option value=onedrive>OneDrive</option>
+            <option value=drive>Google Drive</option>
+            <option value=ftp>FTP / FTPS</option>
+            <option value=custom>SFTP / S3 / rclone / local</option>
+          </select>
+        </label>
+        <label class=-f-remote>${t`Remote folder`}
+          <input name=path value="qino-backups" placeholder="qino-backups">
+        </label>
+        <div class=-f-oauth>
+          <p class=-hint data-for=onedrive>${t`Run locally once and paste the JSON token:`} <code>rclone authorize "onedrive"</code></p>
+          <p class=-hint data-for=drive>${t`Run locally once and paste the JSON token:`} <code>rclone authorize "drive"</code></p>
+          <label>${t`OAuth token (JSON)`}
+            <textarea name=token rows=3 placeholder='{"access_token":"...","refresh_token":"..."}'></textarea>
+          </label>
+          <label class=-f-onedrive>${t`Drive type`}
+            <select name=driveType>
+              <option value=personal>Personal</option>
+              <option value=business>Business</option>
+            </select>
+          </label>
+        </div>
+        <div class=-f-ftp>
+          <label>${t`Host`}<input name=host placeholder="ftp.example.com"></label>
+          <label>${t`Port`}<input name=port type=number value=21></label>
+          <label>${t`User`}<input name=user></label>
+          <label>${t`Password`}<input name=pass type=password autocomplete=new-password></label>
+        </div>
+        <div class=-f-custom>
+          <label>${t`Repository URL`}<input name=repo placeholder="sftp:user@host:/backups or s3:s3.amazonaws.com/bucket"></label>
+          <label>${t`rclone.conf (optional)`}<textarea name=rcloneConfig rows=4></textarea></label>
+        </div>
+        <label>${t`Encryption password`}
+          <input name=password type=password autocomplete=new-password placeholder="${s.configured ? t`Leave empty to keep current` : t`Required — store safely!`}">
+        </label>
+        <div class=-retention>
+          <label>${t`Daily`}<input name=keepDaily type=number min=1 value="${s.retention.keepDaily}"></label>
+          <label>${t`Weekly`}<input name=keepWeekly type=number min=0 value="${s.retention.keepWeekly}"></label>
+          <label>${t`Monthly`}<input name=keepMonthly type=number min=0 value="${s.retention.keepMonthly}"></label>
+        </div>
+        <button>${t`Save & initialize`}</button>
+      </form>
+    </details>
+    ${s.lastLog ? html.async`<details>
+      <summary>${t`Last scheduled run log`}</summary>
+      <pre class=-log>${s.lastLog}</pre>
+    </details>` : ""}
+  </div>`;
+}

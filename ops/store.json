@@ -3,6 +3,7 @@
     "auth.oauth.relay": {},
     "cms.backend.domain_monitor": {},
     "cms.backend.hosting": {},
+    "cms.backend.hosting.backup": {},
     "cms.backend.reporting_server": {},
     "reporting": {}
   }

@@ -1,0 +1,597 @@
+// The root side of cms.backend.hosting.backup: answers a fixed set of verbs on a unix socket.
+// No dependencies but the runtime, so nothing else runs as root. Runs on Node, Bun and Deno.
+// Uses restic (deduplicated, encrypted snapshots) and rclone (OneDrive, Google Drive, FTP, S3, ...).
+
+import { execFile, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { chmod, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import * as nodePath from "node:path";
+import process from "node:process";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+
+/** Host paths and managing instance (`self`, which may be backed up, never restored over itself). */
+type Host = {
+  www: string;
+  units: string;
+  caddy: string;
+  archive: string;
+  envFile: string;
+  rcloneConf: string;
+  downloads: string;
+  self: string;
+};
+type Args = Record<string, unknown>;
+
+const NAME = /^(?=.{1,100}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
+const SNAPSHOT_ID = /^[a-f0-9]{8,64}$/;
+const REMOTE_NAME = "qino-backup";
+const DEFAULT_RETENTION = { keepDaily: 7, keepWeekly: 4, keepMonthly: 6 };
+const C = { ...process.env, LC_ALL: "C" };
+
+const exists = (path: string) => stat(path).then(() => true, () => false);
+const checkName = (name: unknown) => {
+  if (typeof name !== "string" || !NAME.test(name)) throw new Error("invalid project name");
+  return name;
+};
+const checkId = (id: unknown) => {
+  if (typeof id !== "string" || !SNAPSHOT_ID.test(id)) throw new Error("invalid snapshot id");
+  return id;
+};
+export const projectTag = (name: string) => `project:${name}`;
+
+/** Parse simple KEY=VALUE lines from `/etc/qino-hosting/backup.env`. */
+export function parseEnv(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq < 1) continue;
+    let val = line.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    out[line.slice(0, eq).trim()] = val;
+  }
+  return out;
+}
+
+/** Serialize env key/value pairs safely (single-quoted, no shell expansion). */
+export function formatEnv(vars: Record<string, string>): string {
+  return Object.entries(vars)
+    .filter(([, v]) => v !== "")
+    .map(([k, v]) => `${k}='${v.replaceAll("'", "'\"'\"'")}'`)
+    .join("\n") + "\n";
+}
+
+/** Mask embedded credentials in repository URLs before returning to the UI. */
+export function maskRepo(repo: string): string {
+  return repo.replace(/(:\/\/[^:/@\s]+):[^@\s]+@/, "$1:***@");
+}
+
+/** Build an rclone.conf remote block for FTP, OneDrive or Google Drive. */
+export function buildRcloneRemote(opts: {
+  type: "ftp" | "onedrive" | "drive";
+  host?: string;
+  port?: number;
+  user?: string;
+  obscuredPass?: string;
+  token?: string;
+  driveId?: string;
+  driveType?: string;
+}): string {
+  const lines = [`[${REMOTE_NAME}]`, `type = ${opts.type}`];
+  if (opts.type === "ftp") {
+    if (!opts.host || !opts.user) throw new Error("FTP host and user are required");
+    lines.push(`host = ${opts.host.trim()}`, `user = ${opts.user.trim()}`);
+    if (opts.port) lines.push(`port = ${opts.port}`);
+    if (opts.obscuredPass) lines.push(`pass = ${opts.obscuredPass}`);
+    lines.push("explicit_tls = true");
+  } else {
+    if (!opts.token?.trim()) throw new Error("OAuth token JSON is required");
+    const parsed = JSON.parse(opts.token);
+    if (!parsed || typeof parsed !== "object" || !parsed.access_token) throw new Error("invalid OAuth token JSON");
+    lines.push(`token = ${JSON.stringify(parsed)}`);
+    if (opts.type === "onedrive") {
+      if (opts.driveId) lines.push(`drive_id = ${opts.driveId.trim()}`);
+      lines.push(`drive_type = ${opts.driveType?.trim() || "personal"}`);
+    }
+    if (opts.type === "drive") lines.push("scope = drive");
+  }
+  return lines.join("\n") + "\n";
+}
+
+/** Validate restore/dump paths: must stay strictly inside the project directory. */
+export function validatePaths(www: string, name: string, paths: string[]): string[] {
+  const root = nodePath.resolve(www, name);
+  return paths.map((raw) => {
+    if (typeof raw !== "string" || !raw || raw.includes("\0")) throw new Error("invalid path");
+    const resolved = raw.startsWith("/") ? nodePath.resolve(raw) : nodePath.resolve(root, raw);
+    if (resolved !== root && !resolved.startsWith(root + "/")) throw new Error(`path outside project: ${raw}`);
+    return resolved;
+  });
+}
+
+export type Snapshot = {
+  id: string;
+  shortId: string;
+  time: string;
+  project: string;
+  paths: string[];
+  tags: string[];
+  filesNew?: number;
+  filesTotal?: number;
+  dataAdded?: number;
+  totalBytes?: number;
+};
+
+/** Parse `restic snapshots --json` output into normalized snapshot entries. */
+export function parseSnapshots(json: string): Snapshot[] {
+  const raw = JSON.parse(json || "[]") as Record<string, unknown>[];
+  if (!Array.isArray(raw)) return [];
+  return raw.map((s) => {
+    const tags = Array.isArray(s.tags) ? s.tags.map(String) : [];
+    const tag = tags.find((t) => t.startsWith("project:"));
+    const paths = Array.isArray(s.paths) ? s.paths.map(String) : [];
+    const summary = (s.summary && typeof s.summary === "object") ? s.summary as Record<string, number> : undefined;
+    const id = String(s.id ?? "");
+    return {
+      id,
+      shortId: String(s.short_id ?? id.slice(0, 8)),
+      time: String(s.time ?? ""),
+      project: tag ? tag.slice("project:".length) : nodePath.basename(paths[0] ?? ""),
+      paths,
+      tags,
+      filesNew: summary?.files_new,
+      filesTotal: summary?.total_files_processed,
+      dataAdded: summary?.data_added_packed ?? summary?.data_added,
+      totalBytes: summary?.total_bytes_processed,
+    };
+  }).sort((a, b) => b.time.localeCompare(a.time));
+}
+
+export type Entry = {
+  name: string;
+  type: "file" | "dir" | "symlink";
+  path: string;
+  size: number;
+  mtime: string;
+};
+
+/** Parse NDJSON output from `restic ls --json <id> [path]`. */
+export function parseLs(ndjson: string, projectRoot: string, dirPath?: string): Entry[] {
+  const root = nodePath.resolve(projectRoot);
+  const target = dirPath ? nodePath.resolve(dirPath) : root;
+  const entries: Entry[] = [];
+  for (const line of ndjson.split("\n")) {
+    if (!line.trim()) continue;
+    let obj: Record<string, unknown>;
+    try { obj = JSON.parse(line); } catch { continue; }
+    if (obj.struct_type !== "node") continue;
+    const p = String(obj.path ?? "");
+    if (!p || p === target) continue;
+    if (nodePath.dirname(p) !== target) continue;
+    entries.push({
+      name: String(obj.name ?? nodePath.basename(p)),
+      type: obj.type === "dir" ? "dir" : obj.type === "symlink" ? "symlink" : "file",
+      path: p,
+      size: Number(obj.size ?? 0),
+      mtime: String(obj.mtime ?? ""),
+    });
+  }
+  return entries.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === "dir" ? -1 : 1));
+}
+
+/** Parse the summary line from `restic backup --json` NDJSON output. */
+export function parseBackupSummary(ndjson: string): {
+  snapshotId: string;
+  filesNew: number;
+  filesChanged: number;
+  filesTotal: number;
+  dataAdded: number;
+  totalBytes: number;
+  duration: number;
+} {
+  for (const line of ndjson.split("\n").reverse()) {
+    if (!line.trim()) continue;
+    try {
+      const obj = JSON.parse(line);
+      if (obj.message_type === "summary") {
+        return {
+          snapshotId: String(obj.snapshot_id ?? ""),
+          filesNew: Number(obj.files_new ?? 0),
+          filesChanged: Number(obj.files_changed ?? 0),
+          filesTotal: Number(obj.total_files_processed ?? 0),
+          dataAdded: Number(obj.data_added_packed ?? obj.data_added ?? 0),
+          totalBytes: Number(obj.total_bytes_processed ?? 0),
+          duration: Number(obj.total_duration ?? 0),
+        };
+      }
+    } catch { /* skip non-JSON lines */ }
+  }
+  return { snapshotId: "", filesNew: 0, filesChanged: 0, filesTotal: 0, dataAdded: 0, totalBytes: 0, duration: 0 };
+}
+
+async function loadConfig(host: Host) {
+  const raw = await readFile(host.envFile, "utf8").catch(() => "");
+  const vars = parseEnv(raw);
+  const keepDaily = Number(vars.BACKUP_KEEP_DAILY) || DEFAULT_RETENTION.keepDaily;
+  const keepWeekly = Number(vars.BACKUP_KEEP_WEEKLY) || DEFAULT_RETENTION.keepWeekly;
+  const keepMonthly = Number(vars.BACKUP_KEEP_MONTHLY) || DEFAULT_RETENTION.keepMonthly;
+  return {
+    vars,
+    repo: vars.RESTIC_REPOSITORY ?? "",
+    configured: Boolean(vars.RESTIC_REPOSITORY && vars.RESTIC_PASSWORD),
+    retention: { keepDaily, keepWeekly, keepMonthly },
+    env: {
+      ...C,
+      ...vars,
+      RCLONE_CONFIG: vars.RCLONE_CONFIG || host.rcloneConf,
+      RESTIC_CACHE_DIR: vars.RESTIC_CACHE_DIR || "/var/cache/qino-hosting-backup",
+    },
+  };
+}
+
+async function projectNames(host: Host): Promise<string[]> {
+  const units = new Set(await readdir(host.units).catch(() => []));
+  const dirs = await readdir(host.www, { withFileTypes: true }).catch(() => []);
+  return dirs.filter((d) => d.isDirectory() && units.has(`${d.name}.service`)).map((d) => d.name).sort();
+}
+
+async function toolVersion(bin: string, flag = "version"): Promise<string | null> {
+  return run(bin, [flag], { env: C }).then((r) => r.stdout.split("\n")[0].trim() || null, () => null);
+}
+
+async function timerStatus() {
+  const show = await run("systemctl", ["show", "--timestamp=unix",
+    "-p", "ActiveState,NextElapseUSecRealtime,LastTriggerUSec", "qino-hosting-backup.timer"], { env: C })
+    .then((r) => Object.fromEntries(r.stdout.trim().split("\n").map((l) => {
+      const i = l.indexOf("=");
+      return [l.slice(0, i), l.slice(i + 1)];
+    })), () => ({} as Record<string, string>));
+  const num = (v = "") => /^\d+$/.test(v) && v !== "0" ? Math.floor(Number(v) / 1e6) : null;
+  return {
+    active: show.ActiveState === "active",
+    next: num(show.NextElapseUSecRealtime),
+    last: num(show.LastTriggerUSec),
+  };
+}
+
+/** Server backup overview: tools, repository config, projects, snapshots and timer status. */
+async function status(host: Host) {
+  const cfg = await loadConfig(host);
+  const [restic, rclone, sqlite3, projects, timer, lastLog] = await Promise.all([
+    toolVersion("restic", "version"),
+    toolVersion("rclone", "version"),
+    toolVersion("sqlite3", "--version"),
+    projectNames(host),
+    timerStatus(),
+    run("journalctl", ["-u", "qino-hosting-backup-run.service", "-n", "40", "--no-pager", "-o", "short-iso"], { env: C })
+      .then((r) => r.stdout.trim(), () => ""),
+  ]);
+  let snapshots: Snapshot[] = [];
+  let repoError = "";
+  if (cfg.configured && restic) {
+    try {
+      const { stdout } = await run("restic", ["snapshots", "--json"], { env: cfg.env, maxBuffer: 1 << 24 });
+      snapshots = parseSnapshots(stdout);
+    } catch (e) {
+      const err = e as { stderr?: string; message?: string };
+      repoError = String(err.stderr || err.message || e).trim();
+    }
+  }
+  return {
+    configured: cfg.configured,
+    repo: maskRepo(cfg.repo),
+    repoError,
+    tools: { restic, rclone, sqlite3 },
+    retention: cfg.retention,
+    timer,
+    self: host.self,
+    projects,
+    snapshots,
+    lastLog,
+  };
+}
+
+export type Status = Awaited<ReturnType<typeof status>>;
+
+/** Run optional project lifecycle hook `backup.sh <action>` as the project user. */
+async function runHook(host: Host, name: string, action: "prepare" | "cleanup" | "restore") {
+  const root = nodePath.join(host.www, name);
+  const hook = nodePath.join(root, "backup.sh");
+  if (!await exists(hook)) return;
+  await run("runuser", ["-u", name, "--", "/bin/sh", hook, action], { cwd: root, env: C, maxBuffer: 1 << 22 });
+}
+
+/** Back up a single project: optional pre-hook, restic snapshot (dir + unit + caddy), optional cleanup. */
+async function backupOne(host: Host, name: string, env: NodeJS.ProcessEnv) {
+  const root = nodePath.join(host.www, name);
+  if (!await exists(root)) throw new Error(`project not found: ${name}`);
+  await runHook(host, name, "prepare");
+  try {
+    const targets = [root];
+    const unit = nodePath.join(host.units, `${name}.service`);
+    const site = nodePath.join(host.caddy, `${name}.caddy`);
+    if (await exists(unit)) targets.push(unit);
+    if (await exists(site)) targets.push(site);
+
+    const args = ["backup", "--json", "--tag", projectTag(name), "--compression", "auto", "--exclude-caches"];
+    const ignore = nodePath.join(root, ".backupignore");
+    if (await exists(ignore)) args.push("--exclude-file", ignore);
+    args.push(...targets);
+
+    const { stdout } = await run("restic", args, { env, maxBuffer: 1 << 24 });
+    return { name, ...parseBackupSummary(stdout) };
+  } finally {
+    await runHook(host, name, "cleanup").catch(() => {});
+  }
+}
+
+/** Back up one project or all projects (with retention prune when backing up all). */
+async function backup(host: Host, args: Args) {
+  const cfg = await loadConfig(host);
+  if (!cfg.configured) throw new Error("backup repository is not configured");
+  await mkdir(cfg.env.RESTIC_CACHE_DIR, { recursive: true });
+
+  if (args.name) {
+    const name = checkName(args.name);
+    return { results: [await backupOne(host, name, cfg.env)] };
+  }
+  const names = await projectNames(host);
+  const results = [];
+  const errors: { name: string; error: string }[] = [];
+  for (const name of names) {
+    try {
+      results.push(await backupOne(host, name, cfg.env));
+    } catch (e) {
+      const err = e as { stderr?: string; message?: string };
+      errors.push({ name, error: String(err.stderr || err.message || e).trim() });
+    }
+  }
+  let pruned = "";
+  if (results.length) {
+    const { keepDaily, keepWeekly, keepMonthly } = cfg.retention;
+    const { stdout } = await run("restic", [
+      "forget", "--prune", "--group-by", "tags",
+      "--keep-daily", String(keepDaily),
+      "--keep-weekly", String(keepWeekly),
+      "--keep-monthly", String(keepMonthly),
+    ], { env: cfg.env, maxBuffer: 1 << 24 });
+    pruned = stdout.trim();
+  }
+  return { results, errors, pruned };
+}
+
+/** List files and directories inside a snapshot under the project's root (or a sub-path). */
+async function ls(host: Host, args: Args) {
+  const cfg = await loadConfig(host);
+  if (!cfg.configured) throw new Error("backup repository is not configured");
+  const id = checkId(args.id);
+  const name = checkName(args.name);
+  const root = nodePath.resolve(host.www, name);
+  const target = args.path ? validatePaths(host.www, name, [String(args.path)])[0] : root;
+  const { stdout } = await run("restic", ["ls", "--json", id, target], { env: cfg.env, maxBuffer: 1 << 24 });
+  return { path: target, root, entries: parseLs(stdout, root, target) };
+}
+
+/** Restore a full project or selected paths from a snapshot. Stops unit, archives current state, restores, restarts. */
+async function restore(host: Host, args: Args) {
+  const cfg = await loadConfig(host);
+  if (!cfg.configured) throw new Error("backup repository is not configured");
+  const id = checkId(args.id);
+  const name = checkName(args.name);
+  if (name === host.self) throw new Error("will not restore over the managing instance");
+  const root = nodePath.resolve(host.www, name);
+  const paths = Array.isArray(args.paths) && args.paths.length
+    ? validatePaths(host.www, name, args.paths.map(String))
+    : [root];
+
+  const wasActive = await run("systemctl", ["is-active", `${name}.service`], { env: C })
+    .then(() => true, () => false);
+  if (wasActive) await run("systemctl", ["stop", `${name}.service`], { env: C });
+
+  const stamp = new Date().toISOString().replace(/\.\d+Z$/, "Z").replaceAll(":", "-");
+  const safety = nodePath.join(host.archive, `${name}-pre-restore-${stamp}`);
+  await mkdir(safety, { recursive: true });
+  if (await exists(root)) await cp(root, nodePath.join(safety, name), { recursive: true });
+
+  try {
+    const resticArgs = ["restore", id, "--target", "/"];
+    for (const p of paths) resticArgs.push("--include", p);
+    await run("restic", resticArgs, { env: cfg.env, maxBuffer: 1 << 24 });
+    if (await exists(root)) await run("chown", ["-R", `${name}:${name}`, root], { env: C });
+    await runHook(host, name, "restore");
+  } finally {
+    if (wasActive) await run("systemctl", ["start", `${name}.service`], { env: C }).catch(() => {});
+  }
+  return { name, id, paths, safety };
+}
+
+/** Dump a single file or directory (as tar) from a snapshot to a temporary download file readable by the manager group. */
+async function dump(host: Host, args: Args) {
+  const cfg = await loadConfig(host);
+  if (!cfg.configured) throw new Error("backup repository is not configured");
+  const id = checkId(args.id);
+  const name = checkName(args.name);
+  const [target] = validatePaths(host.www, name, [String(args.path ?? "")]);
+  const isDir = Boolean(args.isDir);
+
+  await mkdir(host.downloads, { recursive: true });
+  const token = randomBytes(12).toString("hex");
+  const base = nodePath.basename(target) || name;
+  const filename = isDir ? `${base}.tar` : base;
+  const outPath = nodePath.join(host.downloads, token);
+
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn("restic", ["dump", id, target], { env: cfg.env });
+    const out = createWriteStream(outPath, { mode: 0o640 });
+    let stderr = "";
+    child.stderr.on("data", (d) => stderr += d);
+    child.stdout.pipe(out);
+    child.on("error", reject);
+    out.on("error", reject);
+    child.on("close", (code) => {
+      out.end(() => code === 0 ? resolve() : reject(new Error(stderr.trim() || `restic dump exited ${code}`)));
+    });
+  });
+
+  // auto-clean temporary download file after 5 minutes
+  setTimeout(() => rm(outPath, { force: true }).catch(() => {}), 5 * 60_000).unref?.();
+  const { size } = await stat(outPath);
+  return { file: outPath, name: filename, size };
+}
+
+/** Forget a single snapshot or apply the configured retention policy and prune. */
+async function forget(host: Host, args: Args) {
+  const cfg = await loadConfig(host);
+  if (!cfg.configured) throw new Error("backup repository is not configured");
+  const cmd = args.id
+    ? ["forget", checkId(args.id), "--prune"]
+    : [
+      "forget", "--prune", "--group-by", "tags",
+      "--keep-daily", String(cfg.retention.keepDaily),
+      "--keep-weekly", String(cfg.retention.keepWeekly),
+      "--keep-monthly", String(cfg.retention.keepMonthly),
+    ];
+  const { stdout } = await run("restic", cmd, { env: cfg.env, maxBuffer: 1 << 24 });
+  return { log: stdout.trim() };
+}
+
+/** Verify repository integrity (`restic check`). */
+async function check(host: Host) {
+  const cfg = await loadConfig(host);
+  if (!cfg.configured) throw new Error("backup repository is not configured");
+  const { stdout } = await run("restic", ["check"], { env: cfg.env, maxBuffer: 1 << 24 });
+  return { log: stdout.trim() };
+}
+
+/** Configure the backup target (OneDrive, Google Drive, FTP, or custom restic repo) and initialize if needed. */
+async function configure(host: Host, args: Args) {
+  const type = String(args.type ?? "custom");
+  const prev = await loadConfig(host);
+  const password = String(args.password ?? "").trim() || prev.vars.RESTIC_PASSWORD || "";
+  if (!password) throw new Error("repository password is required");
+
+  await mkdir(nodePath.dirname(host.envFile), { recursive: true });
+  let repo = "";
+
+  if (type === "ftp" || type === "onedrive" || type === "drive") {
+    const remotePath = String(args.path ?? "qino-backups").trim().replace(/^\/+/, "");
+    let obscuredPass = "";
+    if (type === "ftp" && args.pass) {
+      obscuredPass = (await run("rclone", ["obscure", String(args.pass)], { env: C })).stdout.trim();
+    }
+    const conf = buildRcloneRemote({
+      type,
+      host: args.host ? String(args.host) : undefined,
+      port: args.port ? Number(args.port) : undefined,
+      user: args.user ? String(args.user) : undefined,
+      obscuredPass: obscuredPass || undefined,
+      token: args.token ? String(args.token) : undefined,
+      driveId: args.driveId ? String(args.driveId) : undefined,
+      driveType: args.driveType ? String(args.driveType) : undefined,
+    });
+    await writeFile(host.rcloneConf, conf, { mode: 0o600 });
+    await chmod(host.rcloneConf, 0o600);
+    repo = `rclone:${REMOTE_NAME}:${remotePath}`;
+  } else {
+    repo = String(args.repo ?? "").trim();
+    if (!repo) throw new Error("repository URL is required");
+    if (typeof args.rcloneConfig === "string" && args.rcloneConfig.trim()) {
+      await writeFile(host.rcloneConf, args.rcloneConfig.trim() + "\n", { mode: 0o600 });
+      await chmod(host.rcloneConf, 0o600);
+    }
+  }
+
+  const keepDaily = Math.max(1, Number(args.keepDaily) || prev.retention.keepDaily);
+  const keepWeekly = Math.max(0, Number(args.keepWeekly ?? prev.retention.keepWeekly));
+  const keepMonthly = Math.max(0, Number(args.keepMonthly ?? prev.retention.keepMonthly));
+
+  const envText = formatEnv({
+    RESTIC_REPOSITORY: repo,
+    RESTIC_PASSWORD: password,
+    RCLONE_CONFIG: host.rcloneConf,
+    BACKUP_KEEP_DAILY: String(keepDaily),
+    BACKUP_KEEP_WEEKLY: String(keepWeekly),
+    BACKUP_KEEP_MONTHLY: String(keepMonthly),
+  });
+  await writeFile(host.envFile, envText, { mode: 0o600 });
+  await chmod(host.envFile, 0o600);
+
+  const cfg = await loadConfig(host);
+  let initialized = false;
+  try {
+    await run("restic", ["snapshots", "--json"], { env: cfg.env, maxBuffer: 1 << 24 });
+  } catch {
+    await run("restic", ["init"], { env: cfg.env, maxBuffer: 1 << 24 });
+    initialized = true;
+  }
+  return { repo: maskRepo(repo), initialized };
+}
+
+const verbs: Record<string, (host: Host, args: Args) => Promise<unknown>> = {
+  status, backup, ls, restore, dump, forget, check, configure,
+};
+/** Mutating backup operations run sequentially to avoid restic repository lock contention. */
+let queue: Promise<unknown> = Promise.resolve();
+
+async function answer(line: string, host: Host) {
+  try {
+    const { verb, ...args } = JSON.parse(line);
+    if (!Object.hasOwn(verbs, verb)) throw new Error(`unknown verb "${verb}"`);
+    console.log(verb, args.name ?? args.id ?? "");
+    const readOnly = verb === "status" || verb === "ls";
+    const job = readOnly
+      ? verbs[verb](host, args)
+      : (queue = queue.catch(() => {}).then(() => verbs[verb](host, args)));
+    return { ok: true, data: await job };
+  } catch (e) {
+    const err = e as { message?: string; stderr?: string };
+    return { ok: false, error: String(err.stderr || err.message || e).trim() };
+  }
+}
+
+/** One request per connection: a JSON line in, a JSON line out. */
+export async function serve(path: string, host: Host): Promise<void> {
+  const server = createServer((sock) => {
+    let buf = "";
+    sock.setTimeout(60 * 60_000, () => sock.destroy()); // initial offsite backups can take a while
+    sock.on("error", () => {});
+    sock.on("data", async (chunk) => {
+      buf += chunk;
+      if (buf.length > 1 << 20) return sock.destroy(); // allow rclone.conf / tokens up to 1 MB
+      const nl = buf.indexOf("\n");
+      if (nl < 0) return;
+      sock.removeAllListeners("data");
+      sock.end(JSON.stringify(await answer(buf.slice(0, nl), host)) + "\n");
+    });
+  });
+  await rm(path, { force: true });
+  server.listen(path, () => chmod(path, 0o660));
+}
+
+if (import.meta.main) {
+  const env = process.env;
+  const host: Host = {
+    www: env.HOSTING_WWW ?? "/var/www/",
+    units: env.HOSTING_UNITS ?? "/etc/systemd/system/",
+    caddy: env.HOSTING_CADDY ?? "/etc/caddy/sites/",
+    archive: env.HOSTING_ARCHIVE ?? "/var/backups/qino-hosting/",
+    envFile: env.HOSTING_BACKUP_ENV ?? "/etc/qino-hosting/backup.env",
+    rcloneConf: env.HOSTING_RCLONE_CONF ?? "/etc/qino-hosting/rclone.conf",
+    downloads: env.HOSTING_BACKUP_DOWNLOADS ?? "/run/qino-hosting-backup/downloads/",
+    self: (await run("id", ["-gn"])).stdout.trim(),
+  };
+  if (process.argv.includes("--run-all")) {
+    const res = await backup(host, {});
+    console.log(JSON.stringify(res));
+    if (res.errors?.length) process.exit(1);
+  } else {
+    await serve(env.HOSTING_BACKUP_SOCKET ?? "/run/qino-hosting-backup/backup.sock", host);
+  }
+}

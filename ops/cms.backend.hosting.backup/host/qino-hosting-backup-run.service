@@ -1,0 +1,11 @@
+[Unit]
+Description=Qino hosting scheduled backup run (all projects + retention prune)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Group=<manager>
+ExecStart=/usr/local/bin/deno run -A --no-config /usr/local/lib/qino-hosting-backup/helper.ts --run-all
+Nice=10
+IOSchedulingClass=idle

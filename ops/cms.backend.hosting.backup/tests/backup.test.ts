@@ -1,0 +1,178 @@
+import { test } from "node:test";
+
+import { assertEquals, assertRejects, assertStringIncludes, assertThrows } from "@qino/qino/tests";
+
+import {
+  buildRcloneRemote,
+  formatEnv,
+  maskRepo,
+  parseBackupSummary,
+  parseEnv,
+  parseLs,
+  parseSnapshots,
+  validatePaths,
+} from "../host/helper.ts";
+import manifest from "../manifest.json" with { type: "json" };
+import { cms } from "../plugin.ts";
+import { overview, renderOverview } from "../render.ts";
+
+import type { App } from "@qino/qino";
+import type { Node } from "@qino/qino/cms";
+import type { Status } from "../host/helper.ts";
+
+const t = (strings: TemplateStringsArray) => Promise.resolve(strings.join(""));
+const app = { t } as unknown as App;
+
+test("cms.backend.hosting.backup: metadata is wired", () => {
+  assertEquals(manifest.name, "cms.backend.hosting.backup");
+  assertEquals(manifest.dependencies, ["cms.backend.hosting"]);
+  assertEquals(typeof cms.node.parts.overview, "function");
+  assertEquals(typeof cms.node.api, "function");
+});
+
+test("cms.backend.hosting.backup: parseEnv and formatEnv roundtrip", () => {
+  const env = formatEnv({
+    RESTIC_REPOSITORY: "rclone:qino-backup:qino-backups",
+    RESTIC_PASSWORD: "s3cr3t'pw",
+    EMPTY: "",
+  });
+  const parsed = parseEnv(`# comment\n\n${env}OTHER="quoted"\n`);
+  assertEquals(parsed.RESTIC_REPOSITORY, "rclone:qino-backup:qino-backups");
+  assertEquals(parsed.OTHER, "quoted");
+  assertEquals("EMPTY" in parsed, false);
+});
+
+test("cms.backend.hosting.backup: maskRepo hides embedded passwords", () => {
+  assertEquals(maskRepo("sftp://user:secret@host/backups"), "sftp://user:***@host/backups");
+  assertEquals(maskRepo("rclone:qino-backup:qino-backups"), "rclone:qino-backup:qino-backups");
+});
+
+test("cms.backend.hosting.backup: buildRcloneRemote for FTP, OneDrive and Google Drive", () => {
+  const ftp = buildRcloneRemote({ type: "ftp", host: "ftp.example.com", port: 21, user: "u", obscuredPass: "abc" });
+  assertStringIncludes(ftp, "type = ftp");
+  assertStringIncludes(ftp, "host = ftp.example.com");
+  assertStringIncludes(ftp, "explicit_tls = true");
+
+  const token = JSON.stringify({ access_token: "tok", refresh_token: "ref" });
+  const od = buildRcloneRemote({ type: "onedrive", token, driveType: "business" });
+  assertStringIncludes(od, "type = onedrive");
+  assertStringIncludes(od, "drive_type = business");
+
+  const gd = buildRcloneRemote({ type: "drive", token });
+  assertStringIncludes(gd, "type = drive");
+  assertStringIncludes(gd, "scope = drive");
+
+  assertThrows(() => buildRcloneRemote({ type: "ftp", host: "only-host" }));
+  assertThrows(() => buildRcloneRemote({ type: "drive", token: "{}" }));
+});
+
+test("cms.backend.hosting.backup: validatePaths confines paths to project root", () => {
+  assertEquals(validatePaths("/var/www/", "site.ch", ["data/app.sqlite", "/var/www/site.ch/server.ts"]), [
+    "/var/www/site.ch/data/app.sqlite",
+    "/var/www/site.ch/server.ts",
+  ]);
+  assertThrows(() => validatePaths("/var/www/", "site.ch", ["../other.ch/data/app.sqlite"]));
+  assertThrows(() => validatePaths("/var/www/", "site.ch", ["/etc/passwd"]));
+  assertThrows(() => validatePaths("/var/www/", "site.ch", ["data/\0bad"]));
+});
+
+test("cms.backend.hosting.backup: parseSnapshots normalizes and sorts newest first", () => {
+  const snaps = parseSnapshots(JSON.stringify([
+    {
+      id: "11111111aaaaaaaa",
+      short_id: "11111111",
+      time: "2026-11-30T02:30:00Z",
+      paths: ["/var/www/a.ch"],
+      tags: ["project:a.ch"],
+      summary: { files_new: 2, total_files_processed: 50, data_added_packed: 4096, total_bytes_processed: 100000 },
+    },
+    {
+      id: "22222222bbbbbbbb",
+      short_id: "22222222",
+      time: "2026-12-01T02:30:00Z",
+      paths: ["/var/www/a.ch"],
+      tags: ["project:a.ch"],
+    },
+  ]));
+  assertEquals(snaps.map((s) => s.shortId), ["22222222", "11111111"]);
+  assertEquals(snaps[1].project, "a.ch");
+  assertEquals(snaps[1].dataAdded, 4096);
+});
+
+test("cms.backend.hosting.backup: parseLs lists direct children, dirs before files", () => {
+  const ndjson = [
+    JSON.stringify({ struct_type: "snapshot", id: "11111111" }),
+    JSON.stringify({ struct_type: "node", name: "a.ch", type: "dir", path: "/var/www/a.ch" }),
+    JSON.stringify({ struct_type: "node", name: "server.ts", type: "file", path: "/var/www/a.ch/server.ts", size: 512 }),
+    JSON.stringify({ struct_type: "node", name: "data", type: "dir", path: "/var/www/a.ch/data", size: 0 }),
+    JSON.stringify({ struct_type: "node", name: "app.sqlite", type: "file", path: "/var/www/a.ch/data/app.sqlite", size: 9999 }),
+  ].join("\n");
+  const entries = parseLs(ndjson, "/var/www/a.ch");
+  assertEquals(entries.map((e) => [e.type, e.name]), [["dir", "data"], ["file", "server.ts"]]);
+});
+
+test("cms.backend.hosting.backup: parseBackupSummary reads NDJSON summary", () => {
+  const out = parseBackupSummary([
+    JSON.stringify({ message_type: "status", percent_done: 0.5 }),
+    JSON.stringify({
+      message_type: "summary",
+      snapshot_id: "abcdef1234567890",
+      files_new: 3,
+      files_changed: 1,
+      total_files_processed: 40,
+      data_added_packed: 2048,
+      total_bytes_processed: 50000,
+      total_duration: 1.5,
+    }),
+  ].join("\n"));
+  assertEquals(out.snapshotId, "abcdef1234567890");
+  assertEquals(out.filesNew, 3);
+  assertEquals(out.dataAdded, 2048);
+});
+
+const statusFixture = (o: Partial<Status> = {}): Status => ({
+  configured: true,
+  repo: "rclone:qino-backup:qino-backups",
+  repoError: "",
+  tools: { restic: "restic 0.17.0", rclone: "rclone v1.68.0", sqlite3: "3.46.0" },
+  retention: { keepDaily: 7, keepWeekly: 4, keepMonthly: 6 },
+  timer: { active: true, next: 1796175000, last: 1796088600 },
+  self: "ops.example",
+  projects: ["a.ch", "ops.example"],
+  snapshots: [
+    { id: "11111111aaaaaaaa", shortId: "11111111", time: "2026-12-01T02:30:00Z", project: "a.ch", paths: ["/var/www/a.ch"], tags: ["project:a.ch"], dataAdded: 1024, totalBytes: 8192 },
+    { id: "22222222bbbbbbbb", shortId: "22222222", time: "2026-12-01T02:30:00Z", project: "ops.example", paths: ["/var/www/ops.example"], tags: ["project:ops.example"], dataAdded: 512, totalBytes: 4096 },
+  ],
+  lastLog: "",
+  ...o,
+});
+
+test("cms.backend.hosting.backup: overview renders snapshots, escapes, protects self from restore", async () => {
+  const out = String(await renderOverview(app, statusFixture()));
+  assertStringIncludes(out, "rclone:qino-backup:qino-backups");
+  assertStringIncludes(out, `data-browse data-id="11111111aaaaaaaa" data-name="a.ch"`);
+  assertStringIncludes(out, `data-verb=restore data-id="11111111aaaaaaaa" data-name="a.ch"`);
+  assertEquals(out.includes(`data-verb=restore data-id="22222222bbbbbbbb" data-name="ops.example"`), false);
+  assertStringIncludes(out, "<u2-bytes>1024</u2-bytes>");
+});
+
+test("cms.backend.hosting.backup: unconfigured state opens config form and flags missing tools", async () => {
+  const out = String(await renderOverview(app, statusFixture({
+    configured: false,
+    repo: "",
+    tools: { restic: null, rclone: null, sqlite3: "3.46.0" },
+  })));
+  assertStringIncludes(out, "<details open>");
+  assertStringIncludes(out, "restic, rclone");
+});
+
+test("cms.backend.hosting.backup: missing helper renders a message instead of throwing", async () => {
+  const settings = { "cms.backend.hosting.backup": { socket: "/nonexistent/backup.sock" } };
+  const out = String(await overview({ app: { t, settings } } as unknown as Node));
+  assertStringIncludes(out, "The backup helper does not answer");
+});
+
+test("cms.backend.hosting.backup: call rejects cleanly on missing socket", async () => {
+  const { call } = await import("../lib/helper.ts");
+  await assertRejects(() => call("/nonexistent/backup.sock", "status"));
+});
