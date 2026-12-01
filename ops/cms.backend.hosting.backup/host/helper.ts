@@ -856,7 +856,7 @@ if (import.meta.main) {
       });
     }).catch(() => backup(host, {}));
     console.log(JSON.stringify(res));
-    if (res.errors?.length) process.exit(1);
+    if ("errors" in res && res.errors?.length) process.exit(1);
   } else {
     await serve(socket, host);
   }
