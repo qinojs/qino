@@ -4,6 +4,8 @@ import { Parser } from "htmlparser2";
 
 import type { DbFile, Module } from "@qino/qino";
 
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAP///////yH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+
 // cache files already read, per module instance (so per app); their names are content addresses
 const read = new WeakMap<Module, Map<string, any>>();
 
@@ -65,7 +67,8 @@ async function rasterData(file: DbFile, options: Record<string, any>, mod: Modul
   }
   const params: Record<string, any> = { w: data.w, h: data.h, vpos: data.vpos, hpos: data.hpos, q: options.quality ?? "85" };
   if (options.fit === "contain") params.max = true;
-  return { ...data, src: await file.url(params) };
+  // an empty slot (editable) has nothing to load: the editor finds it by `dbfile-editable`
+  return { ...data, src: md5 ? await file.url(params) : BLANK };
 }
 
 function imageSize(ow: number, oh: number, options: Record<string, any>) {

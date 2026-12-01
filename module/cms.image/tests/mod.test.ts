@@ -1,7 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
 import { fs, requestStorage } from "@qino/qino";
-import { assertEquals, testContext } from "@qino/qino/tests";
+import { assert, assertEquals, testContext } from "@qino/qino/tests";
 
 import { cms_image } from "../mod.ts";
 import { imageData } from "../imageData.ts";
@@ -167,4 +167,11 @@ test("cms.image: with `if`, a file row without content renders nothing", async (
   const ctx = await testContext({ app: { modules: { get: () => ({ cache: "/nonexistent/" }) } } });
   const empty = { exists: () => Promise.resolve(true), vs: { md5: "" }, url: () => "/dbFile/1/u-/" };
   assertEquals(String(await requestStorage.run(ctx, () => cms_image(empty as any, { if: 1 }))), "");
+});
+
+test("cms.image: editable, an empty slot shows without asking for a file", async () => {
+  const ctx = await testContext({ app: { modules: { get: () => ({ cache: "/nonexistent/" }) } } });
+  const empty = { exists: () => Promise.resolve(true), ensureVs: () => Promise.resolve({ md5: "" }), vs: { md5: "" }, name: "", url: () => "/dbFile/1/u-/" };
+  const out = String(await requestStorage.run(ctx, () => cms_image(empty as any, { if: 1, editable: "/dbFile/1/" })));
+  assert(out.includes('dbfile-editable="/dbFile/1/"') && out.includes('src="data:image/gif') && !out.includes("/dbFile/1/u-/"));
 });
