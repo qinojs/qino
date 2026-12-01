@@ -44,6 +44,16 @@ const errText = (e: unknown) => {
 const resticArgs = (env: NodeJS.ProcessEnv, args: string[]) =>
   env.RESTIC_REPOSITORY?.startsWith("rclone:") ? ["-o", "rclone.timeout=5m", "-o", "rclone.connections=2", ...args] : args;
 const restic = (env: NodeJS.ProcessEnv, args: string[]) => run("restic", resticArgs(env, args), { env, maxBuffer: MAX_BUF });
+/** Run an exclusive-lock restic command; clears stale locks (dead PIDs) once on lock error and retries. */
+async function resticExclusive(env: NodeJS.ProcessEnv, args: string[]) {
+  try {
+    return await restic(env, args);
+  } catch (e) {
+    if (!/repository is already locked/i.test(errText(e))) throw e;
+    await restic(env, ["unlock"]);
+    return restic(env, args);
+  }
+}
 const writeSecret = async (path: string, text: string) => {
   await writeFile(path, text, { mode: 0o600 });
   await chmod(path, 0o600);
@@ -473,7 +483,7 @@ async function runBackupJob(host: Host, cfg: Awaited<ReturnType<typeof loadConfi
     let pruned = "";
     if (prune && results.length) {
       running = { project: "", phase: "prune", index: names.length, total: names.length, percent: 100, bytesDone: 0, totalBytes: 0, started: Date.now() };
-      pruned = (await restic(cfg.env, pruneArgs(cfg.retention))).stdout.trim();
+      pruned = (await resticExclusive(cfg.env, pruneArgs(cfg.retention))).stdout.trim();
     }
     lastRun = { finished: Date.now(), results, errors };
     return { results, errors, pruned };
@@ -614,7 +624,7 @@ function download(_host: Host, args: Args) {
 async function forget(host: Host, args: Args) {
   const cfg = await requireConfig(host);
   const cmd = args.id ? ["forget", checkId(args.id), "--prune"] : pruneArgs(cfg.retention);
-  const { stdout } = await restic(cfg.env, cmd);
+  const { stdout } = await resticExclusive(cfg.env, cmd);
   snapshotCache = null;
   return { log: stdout.trim() };
 }
@@ -622,7 +632,7 @@ async function forget(host: Host, args: Args) {
 /** Verify repository integrity (`restic check`). */
 async function check(host: Host) {
   const cfg = await requireConfig(host);
-  return { log: (await restic(cfg.env, ["check"])).stdout.trim() };
+  return { log: (await resticExclusive(cfg.env, ["check"])).stdout.trim() };
 }
 
 /** Configure the backup target (OneDrive, Google Drive, FTP, or custom restic repo) and initialize if needed. */
