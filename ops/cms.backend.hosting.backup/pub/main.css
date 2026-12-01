@@ -31,7 +31,7 @@
   & .u2-badge.-warn { background: var(--orange); }
   & .u2-badge.-off { background: var(--gray); }
 
-  & td { vertical-align: top; }
+  & td { vertical-align: middle; }
   & .-num {
     text-align: right;
     white-space: nowrap;

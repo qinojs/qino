@@ -83,10 +83,10 @@ export function renderOverview(app: App, s: Status): Promise<HtmlString> {
     <u2-table><table class="u2-table -projects">
       <thead><tr>
         <th>${t`Project`}
-        <th class=-num>${t`Snapshots`}
         <th>${t`Last backup`}
         <th class=-num>${t`Added`}
         <th class=-num>${t`Size`}
+        <th>${t`Snapshots`}
         <th>
       <tbody>${[...byProject].map(([name, snaps]) => renderProjectRow(app, name, snaps, s))}
     </table></u2-table>
@@ -100,13 +100,13 @@ function renderProjectRow(app: App, name: string, snaps: Snapshot[], s: Status) 
   const isLive = s.projects.includes(name);
   return html.async`<tr>
     <td><b>${name}</b>${!isLive ? html.async` ${badge("off", t`archived`)}` : ""}
-    <td class=-num>${snaps.length
-      ? html.async`<button type=button class=u2-unstyle data-snapshots="${name}">${snaps.length}</button>`
-      : 0}
     <td>${latest?.time ? u2.el.time(toUnix(latest.time)) : "–"}
     <td class=-num>${bytes(latest?.dataAdded)}
     <td class=-num>${bytes(latest?.totalBytes)}
-    <td class=-actions>${snaps.length ? html.async`<button type=button data-snapshots="${name}">${t`Snapshots`}</button>` : ""}${s.configured && isLive
+    <td class=-actions>${snaps.length
+      ? html.async`<button type=button data-snapshots="${name}">${t`Snapshots`} (${snaps.length})</button>`
+      : "–"}
+    <td class=-actions>${s.configured && isLive
       ? html.async`<button type=button data-verb=backup data-name="${name}"${s.running ? " disabled" : ""}>${t`Back up`}</button>`
       : ""}`;
 }
