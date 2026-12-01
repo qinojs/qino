@@ -34,7 +34,8 @@ const { redirect } = await pay(app, {
 await record(app, { direction: "in", provider: "cash", amount: 4000, currency: "CHF", ref: refOf(id) });
 ```
 
-`draft` → `open` (issued) → `paid`; `uncollectible` (written off) and `canceled` beside. Overdue is
+`draft` → `open` (issued) → `paid`, or `credited` where credit notes alone settle it (no money came:
+what waits for `paid` stays untouched); `uncollectible` (written off) and `canceled` beside. Overdue is
 not a status but `due` in the past. A draft can be changed with `update()`; lines given replace the
 old ones.
 
@@ -78,7 +79,7 @@ it came (the tax arises with a prepayment, MWSTG 40 I c) and goes to the invoice
 ## Correcting
 
 - `cancel()`: an invoice of ours that went out (`sent`) is taken back by a credit note over all of
-  it — a document that names and revokes it (MWSTG 27 IV) —, and counts as settled by it. Anything
+  it — a document that names and revokes it (MWSTG 27 IV) —, and is `credited` by it. Anything
   else is `canceled`; its number stays used.
 - `revise()`: an open invoice nothing was paid on is canceled so, and a draft with the same content
   takes its place.

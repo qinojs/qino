@@ -47,6 +47,7 @@
   "Cancel this invoice? It went out: a credit note over all of it takes it back.": "Diese Rechnung stornieren? Sie wurde verschickt: Eine Gutschrift über den ganzen Betrag nimmt sie zurück.",
   "Cancel this invoice? Its number stays used.": "Diese Rechnung stornieren? Ihre Nummer bleibt vergeben.",
   "canceled": "storniert",
+  "credited": "gutgeschrieben",
   "Canceled.": "Storniert.",
   "Changed": "Geändert",
   "Changes apply from the next period. Empty fields take the plan's; empty until: it runs on.": "Änderungen gelten ab der nächsten Periode. Leere Felder übernehmen den Plan; leeres Bis: läuft weiter.",

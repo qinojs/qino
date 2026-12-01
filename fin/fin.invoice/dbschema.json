@@ -38,10 +38,10 @@
           },
           "status": {
             "type": "string",
-            "enum": ["draft", "open", "paid", "uncollectible", "canceled"],
+            "enum": ["draft", "open", "paid", "credited", "uncollectible", "canceled"],
             "maxLength": 16,
             "x-index": true,
-            "description": "uncollectible: written off, what is left is not expected any more"
+            "description": "credited: settled by credit notes alone, no money came; uncollectible: written off, what is left is not expected any more"
           },
           "date": {
             "type": "string",

@@ -125,6 +125,7 @@ export function statusName(app: App, value: unknown): Promise<string> | string {
     case "pending": return t`pending`;
     case "processing": return t`processing`;
     case "paid": return t`paid`;
+    case "credited": return t`credited`;
     case "failed": return t`failed`;
     case "uncollectible": return t`uncollectible`;
     case "canceled": return t`canceled`;

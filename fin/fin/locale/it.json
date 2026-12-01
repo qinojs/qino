@@ -47,6 +47,7 @@
   "Cancel this invoice? It went out: a credit note over all of it takes it back.": "Annullare questa fattura? È stata inviata: una nota di credito sull'intero importo la storna.",
   "Cancel this invoice? Its number stays used.": "Annullare questa fattura? Il suo numero resta usato.",
   "canceled": "annullata",
+  "credited": "accreditata",
   "Canceled.": "Annullato.",
   "Changed": "Modificato",
   "Changes apply from the next period. Empty fields take the plan's; empty until: it runs on.": "Le modifiche valgono dal prossimo periodo. Campi vuoti: quelli del piano; «fino al» vuoto: continua.",

@@ -47,6 +47,7 @@
   "Cancel this invoice? It went out: a credit note over all of it takes it back.": "Cancel this invoice? It went out: a credit note over all of it takes it back.",
   "Cancel this invoice? Its number stays used.": "Cancel this invoice? Its number stays used.",
   "canceled": "canceled",
+  "credited": "credited",
   "Canceled.": "Canceled.",
   "Changed": "Changed",
   "Changes apply from the next period. Empty fields take the plan's; empty until: it runs on.": "Changes apply from the next period. Empty fields take the plan's; empty until: it runs on.",

@@ -221,7 +221,7 @@ export async function revise(app: App, id: number): Promise<number> {
  *  else is `canceled`; its number stays used. */
 export async function cancel(app: App, id: number): Promise<Row | undefined> {
   const invoice = await get(app, id);
-  if (!invoice || invoice.status === "canceled") return invoice;
+  if (!invoice || invoice.status === "canceled" || invoice.status === "credited") return invoice;
   const revoked = invoice.sent && invoice.direction === "out" && Number(invoice.total)
     && ["invoice", "reminder"].includes(String(invoice.type)) && invoice.status !== "draft";
   if (revoked) {
@@ -452,6 +452,9 @@ async function credit(app: App, note: Row) {
   await settle(app, Number(note.id));
 }
 
+/** The statuses `settle` decides between. */
+const SETTLING = ["open", "paid", "credited", "uncollectible"];
+
 /** What settles a document, in its sign: what it got less what it gave (a credit note to its invoice). */
 const settledOf = (app: App, id: number) => app.db.one`
   SELECT COALESCE(SUM(CASE WHEN invoice_id = ${id} THEN amount ELSE -amount END), 0) FROM invoice_settlement
@@ -468,15 +471,16 @@ async function settle(app: App, id: number): Promise<Row | undefined> {
   const paid = await settledOf(app, id);
   await app.db.exec`UPDATE invoice SET paid = ${paid}, changed = ${unixTime()} WHERE id = ${id}`;
   // a pro forma is done by its invoice, not by money; drafts and canceled ones keep their status
-  if (invoice.type === "proforma" || !["open", "paid", "uncollectible"].includes(String(invoice.status))) {
-    return get(app, id);
-  }
+  if (invoice.type === "proforma" || !SETTLING.includes(String(invoice.status))) return get(app, id);
   const total = Number(invoice.total);
   const settled = total < 0 ? paid <= total : paid >= total;
+  // settled by credit notes alone, no money came: `credited`, never `paid`
+  const credited = settled && total > 0 && Number(await app.db.one`SELECT COALESCE(SUM(amount), 0)
+    FROM invoice_settlement WHERE invoice_id = ${id} AND payment_id IS NOT NULL`) <= 0;
   const unsettled = invoice.status === "uncollectible" ? "uncollectible" : "open";
-  const fresh = await status(app, invoice, settled ? "paid" : unsettled);
-  // paid another way: what still waits for it asks for nothing owed
-  if (fresh?.status === "paid") await withdraw(app, id);
+  const fresh = await status(app, invoice, credited ? "credited" : settled ? "paid" : unsettled);
+  // settled another way: what still waits for it asks for nothing owed
+  if (fresh?.status === "paid" || fresh?.status === "credited") await withdraw(app, id);
   return fresh;
 }
 

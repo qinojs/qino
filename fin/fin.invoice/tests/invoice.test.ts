@@ -323,14 +323,28 @@ test("an invoice that went out is canceled by a credit note over all of it; one 
   const sent = Number((await issue(app, await create(app, order)))?.id);
   await setSent(app, sent, "2026-10-01");
   const settled = await cancel(app, sent);
-  assertEquals([settled?.status, settled?.paid], ["paid", 47226]);
+  assertEquals([settled?.status, settled?.paid], ["credited", 47226]); // no money came: not paid
   const note = await app.db.row`SELECT * FROM invoice WHERE preceding = ${sent}`;
   assertEquals([note?.type, note?.status, note?.total], ["credit_note", "paid", -47226]);
   // revised after it went out: taken back by a credit note, and a new draft
   const again = Number((await issue(app, await create(app, order)))?.id);
   await setSent(app, again, "2026-10-01");
   const draft = await revise(app, again);
-  assertEquals([(await row(app, again))?.status, (await row(app, draft))?.status], ["paid", "draft"]);
+  assertEquals([(await row(app, again))?.status, (await row(app, draft))?.status], ["credited", "draft"]);
+  // the credit note taken back, the invoice is open again
+  await cancel(app, Number(note?.id));
+  assertEquals((await row(app, sent))?.status, "open");
+});
+
+test("credited by part and paid for the rest, an invoice is paid", async () => {
+  const { app } = await setup();
+  const id = Number((await issue(app, await create(app, order)))?.id);
+  const note = await creditNote(app, id);
+  await update(app, note, { lines: [{ name: "Book", quantity: -1, price: 3990, taxRate: 2.6 }] }); // one line given back
+  await issue(app, note);
+  const open = Number((await row(app, id))?.total) - Number((await row(app, id))?.paid);
+  await record(app, { direction: "in", provider: "bank", amount: open, currency: "CHF", ref: refOf(id) });
+  assertEquals((await row(app, id))?.status, "paid");
 });
 
 test("written off, an invoice is uncollectible until money comes after all", async () => {

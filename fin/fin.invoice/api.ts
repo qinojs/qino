@@ -60,7 +60,7 @@ export const api: ApiTree = {
       description: "Invoices, newest first: one's own issued ones; a superuser asks for another's or all, drafts too",
       access: Access.USER,
       query: s.object({
-        status: s.optional(s.string().describe("draft, open, paid, uncollectible, canceled")),
+        status: s.optional(s.string().describe("draft, open, paid, credited, uncollectible, canceled")),
         type: s.optional(s.string().describe("invoice, credit_note, proforma, reminder")),
         direction: s.optional(s.string().describe("out: issued, in: received")),
         ...WHOSE,

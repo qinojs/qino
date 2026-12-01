@@ -12,7 +12,7 @@ import * as u2 from "@qino/qino/u2";
 import type { App, HtmlString, Row, Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
-const STATUSES = ["draft", "open", "paid", "uncollectible", "canceled"];
+const STATUSES = ["draft", "open", "paid", "credited", "uncollectible", "canceled"];
 const TYPES = ["invoice", "credit_note", "proforma", "reminder"];
 const PER_PAGE = 100;
 
