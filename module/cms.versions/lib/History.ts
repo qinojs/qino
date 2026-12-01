@@ -44,7 +44,7 @@ export function initHistory(app: App, signal: AbortSignal) {
     const where = e.table.entryIdToFragment(e.id);
     if (!where) return;
     return (async () => {
-      const logId = await (ctx ? ctx.logId : ownLog ??= app.db.table("log").insert({ time: unixTime() }).then((id) => id ? String(id) : null, () => null));
+      const logId = await (ctx ? ctx.logId : ownLog ??= app.db.table("log").insert({ time: unixTime(), post: "" }).then((id) => id ? String(id) : null, () => null));
       if (!logId) return;
       const space = ctx ? getVers(ctx).space : 0;
       const versCols = columnsOf(app.db, versTable);
