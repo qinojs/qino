@@ -237,6 +237,15 @@ test("email carries generic attachments as MIME files", async () => {
   await close(app);
 });
 
+test("an attachment without a type is journaled with the one its name tells", async () => {
+  const app = await makeApp();
+  setTransport(app, { send: () => Promise.resolve({ successful: true }) });
+  await send(app, { usr: 1 }, { text: "Card attached.", attachments: [{ name: "card.pdf", content: new Uint8Array([37, 80, 68, 70]) }] });
+  const [journaled] = await journal(app);
+  assertEquals(journaled.attachments.map((file) => file.mime), ["application/pdf"]);
+  await close(app);
+});
+
 test("unsubscribe headers ride along only where the message offers the way out", async () => {
   const app = await makeApp();
   const db = app.db;
