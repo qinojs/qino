@@ -1,5 +1,5 @@
 import { Access, ConflictError, NotFoundError, fs, s, unixTime } from "@qino/qino";
-import { ADMIN, cms } from "@qino/qino/cms";
+import { WRITE, cms } from "@qino/qino/cms";
 
 import { codeFiles } from "./codeFiles.ts";
 
@@ -8,10 +8,11 @@ import type { Node } from "@qino/qino/cms";
 
 const content = s.object({ content: s.string().describe("Complete file content") });
 const rendered = s.string().describe("Rendered HTML of the node after saving");
-// code runs in the app origin, so it needs ADMIN; editors (WRITE) maintain the content
+// editing the node edits its code: it runs in the app origin, so a site that does not trust a group
+// with that lowers cms.cont.html for it (module rules, cms.accessRules)
 const CODE_ACCESS = {
   access: Access.USER,
-  guard: ({ node }: { node: Node }, ctx: Ctx) => node.access(ctx.user).then((access) => access >= ADMIN),
+  guard: ({ node }: { node: Node }, ctx: Ctx) => node.access(ctx.user).then((access) => access >= WRITE),
 };
 
 const codeFile = (key: "src" | "css" | "js", label: string) => ({

@@ -8,13 +8,16 @@ import manifest from "../manifest.json" with { type: "json" };
 
 const { name } = manifest;
 
-const fakeCtx = () => ({ req: { appUrl: "/app/" }, res: { html: { styles: new Set<string>(), scripts: new Set<string>() } } });
+const fakeCtx = () => ({ app: { modules: { linked: () => false } }, req: { appUrl: "/app/" }, res: { html: { styles: new Set<string>(), scripts: new Set<string>() } } });
 
-function fakeNode(dir: string, edit: boolean) {
+const t = Object.assign((s: TemplateStringsArray) => s.join(""), { in: () => t });
+
+function fakeNode(dir: string, edit: boolean, access = 2) {
   return {
     id: 7,
     edit: () => edit,
-    app: { dir, dev: false, modules: { linked: () => [] } },
+    access: () => Promise.resolve(access),
+    app: { dir, dev: false, t, modules: { linked: () => [] } },
     module: { name, data: `${dir}data/${name}/`, dataUrl: `/app/d/${name}/` },
     cms: { text: (_n: any, part: string) => `<p>${part}</p>` },
   };
@@ -38,9 +41,10 @@ test("cms.cont.html: renders the file of the node, unknown to the parser stays a
 test("cms.cont.html: the first render in edit mode creates only HTML, the example stays commented out", async () => {
   const dir = await fs.tempDir() + "/";
   const ctx = fakeCtx();
-  const out = await render(fakeNode(dir, true), ctx);
+  const out = String(await render(fakeNode(dir, true), ctx));
   assertStringIncludes(out, "<div>");
   assertEquals(out.includes("cms-text"), false); // examples are comments, nothing is created
+  assertStringIncludes(out, "This HTML block is empty."); // not an invisible block
   const source = await fs.text(`${dir}data/${name}/7.html`);
   assertStringIncludes(source, "<!-- editable text");
   assertStringIncludes(source, "cms-link=page");

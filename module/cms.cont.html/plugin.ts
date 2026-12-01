@@ -1,4 +1,5 @@
-import { ADMIN } from "@qino/qino/cms";
+import { html } from "@qino/qino";
+import { WRITE } from "@qino/qino/cms";
 import { renderTemplateFile } from "@qino/qino/cms.templateParser";
 import { editorUrl } from "@qino/qino/fileEditor";
 
@@ -14,14 +15,22 @@ export const api = nodeApi(name);
 
 async function render(node: Node) {
   const code = codeFiles(node);
-  if (await node.edit()) await code.create();
+  const edit = await node.edit();
+  if (edit) await code.create();
   await code.addAssets();
-  return await renderTemplateFile(code.src, node) ?? "<div></div>";
+  const out = await renderTemplateFile(code.src, node) ?? "<div></div>";
+  // empty, as a new block is (its examples are comments): invisible unless it says how to fill it
+  if (!edit || !/^\s*<div[^>]*>\s*<\/div>\s*$/.test(out)) return out;
+  const t = node.app.t.in(name);
+  const url = await node.access() >= WRITE ? editorUrl(code.src) : undefined;
+  return html.async`<div><u2-alert open>${t`This HTML block is empty.`}
+    ${url ? html.async`<a href="${url}" target=_blank>${t`Edit HTML`}</a>
+    <small>${t`It shows here once saved and the page is reloaded.`}</small>` : ""}</u2-alert></div>`;
 }
 
-/** The node's files for the panel, for admins. Each url allows editing for this session. */
+/** The node's files for the panel, for editors. Each url allows editing for this session. */
 const panelApi = async (node: Node, vars: Record<string, unknown>) => {
-  if (vars.do !== "getFileEditorLinks" || await node.access() < ADMIN) return [];
+  if (vars.do !== "getFileEditorLinks" || await node.access() < WRITE) return [];
   const files = codeFiles(node);
   await files.create();
   return (["src", "css", "js"] as const)
