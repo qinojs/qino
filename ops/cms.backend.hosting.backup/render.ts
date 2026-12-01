@@ -36,11 +36,11 @@ export async function render(node: Node): Promise<HtmlString> {
 }
 
 /** Query the backup helper for full status, or render a card saying it does not answer. */
-export async function overview(node: Node): Promise<HtmlString> {
+export async function overview(node: Node, { vars = {} }: { vars?: Record<string, string> } = {}): Promise<HtmlString> {
   const app = node.app;
   const t = app.t;
   const socket = await socketOf(app);
-  return call(socket, "status").then(
+  return call(socket, "status", vars.refresh ? { refresh: true } : {}).then(
     (data) => renderOverview(app, data as Status),
     (e) => html.async`<div class=u2-card>
       <div class=-head><span>${t`Backups`}</span></div>

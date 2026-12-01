@@ -263,13 +263,49 @@ async function timerStatus() {
   };
 }
 
-/** Server backup overview: tools, repository config, projects, snapshots and timer status. */
-async function status(host: Host) {
-  const cfg = await loadConfig(host);
-  const [restic, rclone, sqlite3, projects, timer, lastLog] = await Promise.all([
+const SNAPSHOT_TTL_MS = 60_000;
+const LS_CACHE_MAX = 64;
+
+type SnapshotCache = { repo: string; snapshots: Snapshot[]; error: string; at: number };
+let cachedTools: { restic: string | null; rclone: string | null; sqlite3: string | null } | null = null;
+let snapshotCache: SnapshotCache | null = null;
+let inflightSnapshots: Promise<SnapshotCache> | null = null;
+const lsCache = new Map<string, Entry[]>();
+
+async function getTools() {
+  if (cachedTools && cachedTools.restic && cachedTools.rclone && cachedTools.sqlite3) return cachedTools;
+  const [restic, rclone, sqlite3] = await Promise.all([
     toolVersion("restic", "version"),
     toolVersion("rclone", "version"),
     toolVersion("sqlite3", "--version"),
+  ]);
+  return (cachedTools = { restic, rclone, sqlite3 });
+}
+
+function fetchSnapshots(repo: string, env: NodeJS.ProcessEnv): Promise<SnapshotCache> {
+  if (inflightSnapshots) return inflightSnapshots;
+  const p = run("restic", ["snapshots", "--json", "--no-lock"], { env, maxBuffer: 1 << 24 })
+    .then(
+      ({ stdout }) => ({ repo, snapshots: parseSnapshots(stdout), error: "", at: Date.now() }),
+      (e) => {
+        const err = e as { stderr?: string; message?: string };
+        return { repo, snapshots: [], error: String(err.stderr || err.message || e).trim(), at: Date.now() };
+      },
+    )
+    .then((entry) => {
+      snapshotCache = entry;
+      return entry;
+    })
+    .finally(() => { inflightSnapshots = null; });
+  return (inflightSnapshots = p);
+}
+
+/** Server backup overview: tools, repository config, projects, snapshots and timer status.
+ *  Uses an in-memory snapshot cache (stale-while-revalidate) so page loads stay fast; pass `refresh: true` to bypass. */
+async function status(host: Host, args: Args = {}) {
+  const cfg = await loadConfig(host);
+  const [tools, projects, timer, lastLog] = await Promise.all([
+    getTools(),
     projectNames(host),
     timerStatus(),
     run("journalctl", ["-u", "qino-hosting-backup-run.service", "-n", "40", "--no-pager", "-o", "short-iso"], { env: C })
@@ -277,20 +313,23 @@ async function status(host: Host) {
   ]);
   let snapshots: Snapshot[] = [];
   let repoError = "";
-  if (cfg.configured && restic) {
-    try {
-      const { stdout } = await run("restic", ["snapshots", "--json"], { env: cfg.env, maxBuffer: 1 << 24 });
-      snapshots = parseSnapshots(stdout);
-    } catch (e) {
-      const err = e as { stderr?: string; message?: string };
-      repoError = String(err.stderr || err.message || e).trim();
+  if (cfg.configured && tools.restic) {
+    const fresh = snapshotCache && snapshotCache.repo === cfg.repo && !args.refresh;
+    if (fresh) {
+      snapshots = snapshotCache!.snapshots;
+      repoError = snapshotCache!.error;
+      if (Date.now() - snapshotCache!.at > SNAPSHOT_TTL_MS) fetchSnapshots(cfg.repo, cfg.env).catch(() => {});
+    } else {
+      const entry = await fetchSnapshots(cfg.repo, cfg.env);
+      snapshots = entry.snapshots;
+      repoError = entry.error;
     }
   }
   return {
     configured: cfg.configured,
     repo: maskRepo(cfg.repo),
     repoError,
-    tools: { restic, rclone, sqlite3 },
+    tools,
     retention: cfg.retention,
     timer,
     self: host.self,
@@ -342,7 +381,9 @@ async function backup(host: Host, args: Args) {
 
   if (args.name) {
     const name = checkName(args.name);
-    return { results: [await backupOne(host, name, cfg.env)] };
+    const res = await backupOne(host, name, cfg.env);
+    snapshotCache = null;
+    return { results: [res] };
   }
   const names = await projectNames(host);
   const results = [];
@@ -366,10 +407,12 @@ async function backup(host: Host, args: Args) {
     ], { env: cfg.env, maxBuffer: 1 << 24 });
     pruned = stdout.trim();
   }
+  snapshotCache = null;
   return { results, errors, pruned };
 }
 
-/** List files and directories inside a snapshot under the project's root (or a sub-path). */
+/** List files and directories inside a snapshot under the project's root (or a sub-path).
+ *  Snapshots are immutable, so directory listings are cached in memory and queried with `--no-lock`. */
 async function ls(host: Host, args: Args) {
   const cfg = await loadConfig(host);
   if (!cfg.configured) throw new Error("backup repository is not configured");
@@ -377,8 +420,15 @@ async function ls(host: Host, args: Args) {
   const name = checkName(args.name);
   const root = nodePath.resolve(host.www, name);
   const target = args.path ? validatePaths(host.www, name, [String(args.path)])[0] : root;
-  const { stdout } = await run("restic", ["ls", "--json", id, target], { env: cfg.env, maxBuffer: 1 << 24 });
-  return { path: target, root, entries: parseLs(stdout, root, target) };
+  const key = `${cfg.repo}\0${id}\0${target}`;
+  let entries = lsCache.get(key);
+  if (!entries) {
+    const { stdout } = await run("restic", ["ls", "--json", "--no-lock", id, target], { env: cfg.env, maxBuffer: 1 << 24 });
+    entries = parseLs(stdout, root, target);
+    if (lsCache.size >= LS_CACHE_MAX) lsCache.delete(lsCache.keys().next().value!);
+    lsCache.set(key, entries);
+  }
+  return { path: target, root, entries };
 }
 
 /** Restore a full project or selected paths from a snapshot. Stops unit, archives current state, restores, restarts. */
@@ -430,7 +480,7 @@ async function dump(host: Host, args: Args) {
   const outPath = nodePath.join(host.downloads, token);
 
   await new Promise<void>((resolve, reject) => {
-    const child = spawn("restic", ["dump", id, target], { env: cfg.env });
+    const child = spawn("restic", ["dump", "--no-lock", id, target], { env: cfg.env });
     const out = createWriteStream(outPath, { mode: 0o640 });
     let stderr = "";
     child.stderr.on("data", (d) => stderr += d);
@@ -477,6 +527,7 @@ async function forget(host: Host, args: Args) {
       "--keep-monthly", String(cfg.retention.keepMonthly),
     ];
   const { stdout } = await run("restic", cmd, { env: cfg.env, maxBuffer: 1 << 24 });
+  snapshotCache = null;
   return { log: stdout.trim() };
 }
 
@@ -544,11 +595,13 @@ async function configure(host: Host, args: Args) {
   const cfg = await loadConfig(host);
   let initialized = false;
   try {
-    await run("restic", ["snapshots", "--json"], { env: cfg.env, maxBuffer: 1 << 24 });
+    await run("restic", ["snapshots", "--json", "--no-lock"], { env: cfg.env, maxBuffer: 1 << 24 });
   } catch {
     await run("restic", ["init"], { env: cfg.env, maxBuffer: 1 << 24 });
     initialized = true;
   }
+  snapshotCache = null;
+  lsCache.clear();
   return { repo: maskRepo(repo), initialized };
 }
 

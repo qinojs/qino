@@ -93,7 +93,13 @@ initNode("backend.hosting.backup", (el) => {
 
   el.addEventListener("click", (event) => {
     const target = event.target;
-    if (target.closest("[data-refresh]")) return refresh().catch(fail);
+    if (target.closest("[data-refresh]")) {
+      const btn = target.closest("[data-refresh]");
+      btn.disabled = true;
+      return node.html.part("overview").post({ vars: { refresh: "1" } })
+        .then((html) => { el.querySelector("[cms-part=overview]").innerHTML = html; }, fail)
+        .finally(() => { btn.disabled = false; });
+    }
     const button = target.closest("[data-snapshots], [data-browse], [data-download], [data-restore-selected], [data-auth-start], [data-auth-finish], [data-verb]");
     if (!button) return;
     if ("authStart" in button.dataset) return authStart(button).catch(fail);
