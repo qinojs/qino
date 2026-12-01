@@ -10,6 +10,7 @@ import {
   buildRcloneRemote,
   formatEnv,
   maskRepo,
+  parseBackupProgress,
   parseBackupSummary,
   parseEnv,
   parseLs,
@@ -152,6 +153,8 @@ const statusFixture = (o: Partial<Status> = {}): Status => ({
     { id: "11111111aaaaaaaa", shortId: "11111111", time: "2026-12-01T02:30:00Z", project: "a.ch", paths: ["/var/www/a.ch"], tags: ["project:a.ch"], dataAdded: 1024, totalBytes: 8192 },
     { id: "22222222bbbbbbbb", shortId: "22222222", time: "2026-12-01T02:30:00Z", project: "ops.example", paths: ["/var/www/ops.example"], tags: ["project:ops.example"], dataAdded: 512, totalBytes: 4096 },
   ],
+  running: null,
+  lastRun: null,
   lastLog: "",
   ...o,
 });
@@ -231,4 +234,18 @@ test("cms.backend.hosting.backup: rclone authorize URL, token and callback valid
   assertThrows(() => validateAuthCallback("https://evil.example/?code=xyz"));
   assertThrows(() => validateAuthCallback("http://127.0.0.1:8080/?code=xyz"));
   assertThrows(() => validateAuthCallback("http://127.0.0.1:53682/?state=abc"));
+});
+
+test("cms.backend.hosting.backup: live progress parsing and progress bar rendering", async () => {
+  assertEquals(parseBackupProgress(JSON.stringify({
+    message_type: "status", percent_done: 0.426, bytes_done: 12000, total_bytes: 28000, files_done: 5, total_files: 12,
+  })), { percent: 43, bytesDone: 12000, totalBytes: 28000, filesDone: 5, totalFiles: 12 });
+  assertEquals(parseBackupProgress(JSON.stringify({ message_type: "summary" })), null);
+
+  const out = String(await renderOverview(app, statusFixture({
+    running: { project: "a.ch", phase: "backup", index: 1, total: 3, percent: 43, bytesDone: 12000, totalBytes: 28000, started: 1 },
+  })));
+  assertStringIncludes(out, "data-running");
+  assertStringIncludes(out, `<progress max=100 value="43"></progress>`);
+  assertStringIncludes(out, "<b>a.ch</b> (1/3) — 43 %");
 });

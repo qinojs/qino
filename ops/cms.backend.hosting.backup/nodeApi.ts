@@ -8,21 +8,13 @@ import type { Node } from "@qino/qino/cms";
 const LONG = 30 * 60_000;
 const STEP_UP = new Set(["dump", "restore", "forget", "configure"]);
 
-type Backup = { results?: { name: string; snapshotId: string; filesTotal: number }[]; errors?: { name: string; error: string }[] };
-
-/** `backup` and `check` run directly; `restore`, `forget`, `configure` and `dump` (a download) need a fresh
- *  passkey or other step-up. Answers `{ message }` for the panel, `dump` a token to download with. */
+/** `backup` (starts in background with live progress) and `check` run directly; `restore`, `forget`, `configure`
+ *  and `dump` (a download) need a fresh passkey or other step-up. */
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
   const t = node.app.t;
   const socket = String(await node.app.settings[manifest.name].socket);
   const { verb, name, id, path, paths } = vars;
-  if (verb === "backup") {
-    const res = await call(socket, "backup", name ? { name } : {}, LONG) as Backup;
-    const files = await t`files`;
-    const ok = (res.results ?? []).map((r) => `${r.name}: ${r.snapshotId.slice(0, 8)} (${r.filesTotal} ${files})`);
-    const failed = (res.errors ?? []).map((e) => `${e.name}: ${e.error}`);
-    return { message: [ok.join("\n"), failed.join("\n")].filter(Boolean).join("\n\n") || await t`Done.` };
-  }
+  if (verb === "backup") return call(socket, "backup", { ...(name ? { name } : {}), async: true });
   if (verb === "check") return { message: ((await call(socket, "check", {}, LONG)) as { log: string }).log || "OK" };
   if (verb === "authStart") return call(socket, "authStart", { type: vars.type }, 30_000);
   if (verb === "authFinish") return call(socket, "authFinish", { callbackUrl: vars.callbackUrl }, 60_000);

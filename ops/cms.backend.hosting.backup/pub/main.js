@@ -4,8 +4,24 @@ import { initNode } from "@qino/m/cms/pub/js/cms.js";
 initNode("backend.hosting.backup", (el) => {
   const { node, execute, refresh, alert: show } = nodePanel(el, ["overview"]);
   let dialog = null; // { box, part, vars }
+  let pollTimer = null;
 
   const fail = (e) => show(e?.message || String(e));
+
+  /** Poll overview every 2s while a backup is running; stops automatically when finished. */
+  const watchRunning = () => {
+    clearTimeout(pollTimer);
+    if (!el.querySelector("[data-running]")) return;
+    pollTimer = setTimeout(async () => {
+      if (!el.isConnected) return;
+      try {
+        await refresh();
+        if (dialog && !el.querySelector("[data-running]")) await openDialog(dialog.part, dialog.vars);
+      } catch { /* ignore transient poll errors */ }
+      watchRunning();
+    }, 2000);
+  };
+  watchRunning();
 
   /** Load a part (`snapshots` or `browser`) inside one reusable u2 modal rooted in `el`. */
   const openDialog = async (part, vars) => {
@@ -111,6 +127,14 @@ initNode("backend.hosting.backup", (el) => {
     if ("restoreSelected" in button.dataset) {
       const paths = [...(dialog?.box ?? el).querySelectorAll("input[type=checkbox]:checked")].map((cb) => cb.value);
       return run(button, { verb: "restore", id: data.id, name: data.name, paths });
+    }
+    if (verb === "backup") {
+      button.disabled = true;
+      return node.api.post({ verb, name: data.name })
+        .then(() => refresh())
+        .then(() => watchRunning())
+        .catch(fail)
+        .finally(() => { button.disabled = false; });
     }
     run(button, { verb, id: data.id, name: data.name });
   });

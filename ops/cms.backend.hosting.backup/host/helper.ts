@@ -6,7 +6,7 @@ import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { chmod, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
+import { createConnection, createServer } from "node:net";
 import * as nodePath from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
@@ -266,10 +266,53 @@ async function timerStatus() {
 const SNAPSHOT_TTL_MS = 60_000;
 const LS_CACHE_MAX = 64;
 
+export type RunningBackup = {
+  project: string;
+  phase: "prepare" | "backup" | "prune";
+  index: number;
+  total: number;
+  percent: number;
+  bytesDone: number;
+  totalBytes: number;
+  started: number;
+};
+
+export type LastRun = {
+  finished: number;
+  results: { name: string; snapshotId: string; filesTotal: number }[];
+  errors: { name: string; error: string }[];
+};
+
+/** Parse a `restic backup --json` status progress line, or null for non-status lines. */
+export function parseBackupProgress(line: string): {
+  percent: number;
+  bytesDone: number;
+  totalBytes: number;
+  filesDone: number;
+  totalFiles: number;
+} | null {
+  if (!line.trim()) return null;
+  try {
+    const obj = JSON.parse(line);
+    if (obj.message_type !== "status") return null;
+    return {
+      percent: Math.round(Number(obj.percent_done ?? 0) * 100),
+      bytesDone: Number(obj.bytes_done ?? 0),
+      totalBytes: Number(obj.total_bytes ?? 0),
+      filesDone: Number(obj.files_done ?? 0),
+      totalFiles: Number(obj.total_files ?? 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
 type SnapshotCache = { repo: string; snapshots: Snapshot[]; error: string; at: number };
 let cachedTools: { restic: string | null; rclone: string | null; sqlite3: string | null } | null = null;
 let snapshotCache: SnapshotCache | null = null;
 let inflightSnapshots: Promise<SnapshotCache> | null = null;
+let running: RunningBackup | null = null;
+let lastRun: LastRun | null = null;
 const lsCache = new Map<string, Entry[]>();
 
 async function getTools() {
@@ -335,6 +378,8 @@ async function status(host: Host, args: Args = {}) {
     self: host.self,
     projects,
     snapshots,
+    running,
+    lastRun,
     lastLog,
   };
 }
@@ -349,12 +394,14 @@ async function runHook(host: Host, name: string, action: "prepare" | "cleanup" |
   await run("runuser", ["-u", name, "--", "/bin/sh", hook, action], { cwd: root, env: C, maxBuffer: 1 << 22 });
 }
 
-/** Back up a single project: optional pre-hook, restic snapshot (dir + unit + caddy), optional cleanup. */
-async function backupOne(host: Host, name: string, env: NodeJS.ProcessEnv) {
+/** Back up a single project: optional pre-hook, restic snapshot with live progress, optional cleanup. */
+async function backupOne(host: Host, name: string, env: NodeJS.ProcessEnv, index = 1, total = 1) {
   const root = nodePath.join(host.www, name);
   if (!await exists(root)) throw new Error(`project not found: ${name}`);
+  running = { project: name, phase: "prepare", index, total, percent: 0, bytesDone: 0, totalBytes: 0, started: Date.now() };
   await runHook(host, name, "prepare");
   try {
+    running = { ...running, phase: "backup" };
     const targets = [root];
     const unit = nodePath.join(host.units, `${name}.service`);
     const site = nodePath.join(host.caddy, `${name}.caddy`);
@@ -366,49 +413,83 @@ async function backupOne(host: Host, name: string, env: NodeJS.ProcessEnv) {
     if (await exists(ignore)) args.push("--exclude-file", ignore);
     args.push(...targets);
 
-    const { stdout } = await run("restic", args, { env, maxBuffer: 1 << 24 });
+    const stdout = await new Promise<string>((resolve, reject) => {
+      const child = spawn("restic", args, { env });
+      let out = "", err = "", partial = "";
+      child.stdout.on("data", (chunk) => {
+        const text = String(chunk);
+        out += text;
+        partial += text;
+        const lines = partial.split("\n");
+        partial = lines.pop() ?? "";
+        for (const line of lines) {
+          const p = parseBackupProgress(line);
+          if (p && running) running = { ...running, percent: p.percent, bytesDone: p.bytesDone, totalBytes: p.totalBytes };
+        }
+      });
+      child.stderr.on("data", (chunk) => err += chunk);
+      child.on("error", reject);
+      child.on("close", (code) => code === 0 ? resolve(out) : reject(new Error(err.trim() || `restic backup exited ${code}`)));
+    });
     return { name, ...parseBackupSummary(stdout) };
   } finally {
     await runHook(host, name, "cleanup").catch(() => {});
   }
 }
 
-/** Back up one project or all projects (with retention prune when backing up all). */
+async function runBackupJob(host: Host, cfg: Awaited<ReturnType<typeof loadConfig>>, names: string[], prune: boolean) {
+  const results = [];
+  const errors: { name: string; error: string }[] = [];
+  try {
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
+      try {
+        results.push(await backupOne(host, name, cfg.env, i + 1, names.length));
+      } catch (e) {
+        const err = e as { stderr?: string; message?: string };
+        errors.push({ name, error: String(err.stderr || err.message || e).trim() });
+      }
+    }
+    let pruned = "";
+    if (prune && results.length) {
+      running = { project: "", phase: "prune", index: names.length, total: names.length, percent: 100, bytesDone: 0, totalBytes: 0, started: Date.now() };
+      const { keepDaily, keepWeekly, keepMonthly } = cfg.retention;
+      const { stdout } = await run("restic", [
+        "forget", "--prune", "--group-by", "tags",
+        "--keep-daily", String(keepDaily),
+        "--keep-weekly", String(keepWeekly),
+        "--keep-monthly", String(keepMonthly),
+      ], { env: cfg.env, maxBuffer: 1 << 24 });
+      pruned = stdout.trim();
+    }
+    lastRun = { finished: Date.now(), results, errors };
+    return { results, errors, pruned };
+  } finally {
+    running = null;
+    snapshotCache = null;
+    // warm snapshot cache right away so the next UI poll shows the new snapshots without delay
+    fetchSnapshots(cfg.repo, cfg.env).catch(() => {});
+  }
+}
+
+/** Back up one project or all projects (with retention prune when backing up all).
+ *  With `async: true`, returns immediately while progress is exposed via `status.running`. */
 async function backup(host: Host, args: Args) {
   const cfg = await loadConfig(host);
   if (!cfg.configured) throw new Error("backup repository is not configured");
+  if (running) throw new Error(`backup already running (${running.project || running.phase})`);
   await mkdir(cfg.env.RESTIC_CACHE_DIR, { recursive: true });
 
-  if (args.name) {
-    const name = checkName(args.name);
-    const res = await backupOne(host, name, cfg.env);
-    snapshotCache = null;
-    return { results: [res] };
+  const names = args.name ? [checkName(args.name)] : await projectNames(host);
+  if (!names.length) throw new Error("no projects found");
+  const prune = !args.name;
+
+  if (args.async) {
+    running = { project: names[0], phase: "prepare", index: 1, total: names.length, percent: 0, bytesDone: 0, totalBytes: 0, started: Date.now() };
+    runBackupJob(host, cfg, names, prune).catch(() => {});
+    return { started: true, total: names.length };
   }
-  const names = await projectNames(host);
-  const results = [];
-  const errors: { name: string; error: string }[] = [];
-  for (const name of names) {
-    try {
-      results.push(await backupOne(host, name, cfg.env));
-    } catch (e) {
-      const err = e as { stderr?: string; message?: string };
-      errors.push({ name, error: String(err.stderr || err.message || e).trim() });
-    }
-  }
-  let pruned = "";
-  if (results.length) {
-    const { keepDaily, keepWeekly, keepMonthly } = cfg.retention;
-    const { stdout } = await run("restic", [
-      "forget", "--prune", "--group-by", "tags",
-      "--keep-daily", String(keepDaily),
-      "--keep-weekly", String(keepWeekly),
-      "--keep-monthly", String(keepMonthly),
-    ], { env: cfg.env, maxBuffer: 1 << 24 });
-    pruned = stdout.trim();
-  }
-  snapshotCache = null;
-  return { results, errors, pruned };
+  return runBackupJob(host, cfg, names, prune);
 }
 
 /** List files and directories inside a snapshot under the project's root (or a sub-path).
@@ -759,11 +840,24 @@ if (import.meta.main) {
     downloads: env.HOSTING_BACKUP_DOWNLOADS ?? "/run/qino-hosting-backup/downloads/",
     self: (await run("id", ["-gn"])).stdout.trim(),
   };
+  const socket = env.HOSTING_BACKUP_SOCKET ?? "/run/qino-hosting-backup/backup.sock";
   if (process.argv.includes("--run-all")) {
-    const res = await backup(host, {});
+    // trigger through the running helper when available so scheduled backups show live progress in the UI
+    const res = await new Promise<{ results?: unknown[]; errors?: unknown[] }>((resolve, reject) => {
+      let buf = "";
+      const sock = createConnection(socket, () => sock.write(JSON.stringify({ verb: "backup" }) + "\n"));
+      sock.on("data", (c) => buf += c);
+      sock.on("error", reject);
+      sock.on("end", () => {
+        try {
+          const r = JSON.parse(buf);
+          r.ok ? resolve(r.data) : reject(new Error(r.error));
+        } catch (e) { reject(e); }
+      });
+    }).catch(() => backup(host, {}));
     console.log(JSON.stringify(res));
     if (res.errors?.length) process.exit(1);
   } else {
-    await serve(env.HOSTING_BACKUP_SOCKET ?? "/run/qino-hosting-backup/backup.sock", host);
+    await serve(socket, host);
   }
 }

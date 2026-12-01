@@ -37,6 +37,11 @@
     white-space: nowrap;
   }
   & .-actions { white-space: nowrap; }
+  & .-progress {
+    display: grid;
+    gap: .35rem;
+  }
+  & .-progress > progress { width: 100%; }
   & .-log {
     max-height: 20rem;
     overflow: auto;

@@ -70,12 +70,14 @@ export function renderOverview(app: App, s: Status): Promise<HtmlString> {
       <span>${t`Projects & Snapshots`}</span>
       ${s.configured ? badge("ok", s.repo) : badge("warn", t`Not configured`)}
       <span class=-actions>
-        ${s.configured ? html.async`<button type=button data-verb=backup u2-confirm="${t`Back up all projects now and apply retention?`}">${t`Back up all`}</button>
-        <button type=button data-verb=forget u2-confirm="${t`Apply retention policy and prune old snapshots?`}">${t`Prune`}</button>
+        ${s.configured ? html.async`<button type=button data-verb=backup${s.running ? " disabled" : ""} u2-confirm="${t`Back up all projects now and apply retention?`}">${t`Back up all`}</button>
+        <button type=button data-verb=forget${s.running ? " disabled" : ""} u2-confirm="${t`Apply retention policy and prune old snapshots?`}">${t`Prune`}</button>
         <button type=button data-verb=check>${t`Check`}</button>` : ""}
         <button type=button data-refresh>${t`Refresh`}</button>
       </span>
     </div>
+    ${s.running ? renderProgress(app, s.running) : ""}
+    ${!s.running && s.lastRun?.errors.length ? html.async`<u2-alert type=error>${s.lastRun.errors.map((e) => `${e.name}: ${e.error}`).join("\n")}</u2-alert>` : ""}
     ${s.repoError ? html.async`<u2-alert type=error>${s.repoError}</u2-alert>` : ""}
     ${missingTools.length ? html.async`<u2-alert type=warning>${t`Missing host tools:`} <code>${missingTools.join(", ")}</code> — ${t`run host/setup.sh as root.`}</u2-alert>` : ""}
     <u2-table><table class="u2-table -projects">
@@ -105,8 +107,22 @@ function renderProjectRow(app: App, name: string, snaps: Snapshot[], s: Status) 
     <td class=-num>${bytes(latest?.dataAdded)}
     <td class=-num>${bytes(latest?.totalBytes)}
     <td class=-actions>${snaps.length ? html.async`<button type=button data-snapshots="${name}">${t`Snapshots`}</button>` : ""}${s.configured && isLive
-      ? html.async`<button type=button data-verb=backup data-name="${name}">${t`Back up`}</button>`
+      ? html.async`<button type=button data-verb=backup data-name="${name}"${s.running ? " disabled" : ""}>${t`Back up`}</button>`
       : ""}`;
+}
+
+function renderProgress(app: App, r: NonNullable<Status["running"]>) {
+  const t = app.t;
+  const label = r.phase === "prune"
+    ? t`Pruning old snapshots…`
+    : r.phase === "prepare"
+      ? html.async`${t`Preparing`} <b>${r.project}</b> (${r.index}/${r.total})…`
+      : html.async`${t`Backing up`} <b>${r.project}</b> (${r.index}/${r.total}) — ${r.percent} %`;
+  const size = r.totalBytes > 0 ? html` (${bytes(r.bytesDone)} / ${bytes(r.totalBytes)})` : "";
+  return html.async`<div class=-progress data-running>
+    <div>${label}${size}</div>
+    <progress max=100${r.phase === "backup" ? html` value="${r.percent}"` : ""}></progress>
+  </div>`;
 }
 
 function renderConfigCard(app: App, s: Status) {
