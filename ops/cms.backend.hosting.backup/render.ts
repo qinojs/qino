@@ -31,7 +31,6 @@ export async function render(node: Node): Promise<HtmlString> {
     });
   }
   return html.async`<div class=u2-flex>
-    <div cms-part=browser></div>
     <div cms-part=overview>${overview(node)}</div>
   </div>`;
 }
@@ -96,36 +95,16 @@ export function renderOverview(app: App, s: Status): Promise<HtmlString> {
 function renderProjectRow(app: App, name: string, snaps: Snapshot[], s: Status) {
   const t = app.t;
   const latest = snaps[0];
-  const isSelf = name === s.self;
   const isLive = s.projects.includes(name);
   return html.async`<tr>
-    <td>
-      <b>${name}</b>${!isLive ? html.async` ${badge("off", t`archived`)}` : ""}
-      ${snaps.length ? html.async`<details class=-snaps>
-        <summary>${snaps.length} ${t`snapshots`}</summary>
-        <u2-table><table class=u2-table>
-          <thead><tr>
-            <th>${t`ID`}
-            <th>${t`Time`}
-            <th class=-num>${t`Added`}
-            <th class=-num>${t`Total`}
-            <th>
-          <tbody>${snaps.map((snap) => html.async`<tr>
-            <td><code>${snap.shortId}</code>
-            <td>${snap.time ? u2.el.time(toUnix(snap.time)) : "–"}
-            <td class=-num>${bytes(snap.dataAdded)}
-            <td class=-num>${bytes(snap.totalBytes)}
-            <td class=-actions>
-              <button type=button data-browse data-id="${snap.id}" data-name="${name}">${t`Browse`}</button>
-              ${isSelf ? "" : html.async`<button type=button data-verb=restore data-id="${snap.id}" data-name="${name}" u2-confirm="${t`Restore entire project from this snapshot? Current files will be archived first.`}">${t`Restore`}</button>`}
-              <button type=button data-verb=forget data-id="${snap.id}" u2-confirm="${t`Permanently delete this snapshot?`}">${t`Delete`}</button>`)}
-        </table></u2-table>
-      </details>` : ""}
-    <td class=-num>${snaps.length}
+    <td><b>${name}</b>${!isLive ? html.async` ${badge("off", t`archived`)}` : ""}
+    <td class=-num>${snaps.length
+      ? html.async`<button type=button class=u2-unstyle data-snapshots="${name}">${snaps.length}</button>`
+      : 0}
     <td>${latest?.time ? u2.el.time(toUnix(latest.time)) : "–"}
     <td class=-num>${bytes(latest?.dataAdded)}
     <td class=-num>${bytes(latest?.totalBytes)}
-    <td class=-actions>${s.configured && isLive
+    <td class=-actions>${snaps.length ? html.async`<button type=button data-snapshots="${name}">${t`Snapshots`}</button>` : ""}${s.configured && isLive
       ? html.async`<button type=button data-verb=backup data-name="${name}">${t`Back up`}</button>`
       : ""}`;
 }
@@ -194,11 +173,12 @@ function renderConfigCard(app: App, s: Status) {
         <label>${t`Encryption password`}
           <input name=password type=password autocomplete=new-password placeholder="${s.configured ? t`Leave empty to keep current` : t`Required — store safely!`}">
         </label>
-        <div class=-retention>
+        <fieldset class=-retention>
+          <legend>${t`Keep snapshots`}</legend>
           <label>${t`Daily`}<input name=keepDaily type=number min=1 value="${s.retention.keepDaily}"></label>
           <label>${t`Weekly`}<input name=keepWeekly type=number min=0 value="${s.retention.keepWeekly}"></label>
           <label>${t`Monthly`}<input name=keepMonthly type=number min=0 value="${s.retention.keepMonthly}"></label>
-        </div>
+        </fieldset>
         <button>${t`Save & initialize`}</button>
       </form>
     </details>
@@ -209,7 +189,44 @@ function renderConfigCard(app: App, s: Status) {
   </div>`;
 }
 
-/** The files of one project in a snapshot (`vars`: id, name, path), to download or restore selectively. */
+/** All snapshots of one project (`vars`: name), rendered for the modal dialog. */
+export async function snapshots(node: Node, { vars = {} }: { vars?: Record<string, string> } = {}): Promise<HtmlString | string> {
+  const name = vars.name;
+  if (!name) return "";
+  const status = await call(await socketOf(node.app), "status")
+    .then((res) => res as Status, (e) => new Error(errMsg(e)));
+  if (status instanceof Error) return html`<u2-alert type=error>${status.message}</u2-alert>`;
+  return renderSnapshots(node.app, name, status.snapshots.filter((s) => s.project === name), name === status.self);
+}
+
+export function renderSnapshots(app: App, name: string, snaps: Snapshot[], isSelf: boolean): Promise<HtmlString> {
+  const t = app.t;
+  return html.async`<div class=-head>
+      <h3>${name}</h3>
+      <span class=-actions>
+        <button type=button data-verb=backup data-name="${name}">${t`Back up`}</button>
+      </span>
+    </div>
+    ${snaps.length ? html.async`<u2-table><table class=u2-table>
+      <thead><tr>
+        <th>${t`ID`}
+        <th>${t`Time`}
+        <th class=-num>${t`Added`}
+        <th class=-num>${t`Total`}
+        <th>
+      <tbody>${snaps.map((snap) => html.async`<tr>
+        <td><code>${snap.shortId}</code>
+        <td>${snap.time ? u2.el.time(toUnix(snap.time)) : "–"}
+        <td class=-num>${bytes(snap.dataAdded)}
+        <td class=-num>${bytes(snap.totalBytes)}
+        <td class=-actions>
+          <button type=button data-browse data-id="${snap.id}" data-name="${name}">${t`Browse`}</button>
+          ${isSelf ? "" : html.async`<button type=button data-verb=restore data-id="${snap.id}" data-name="${name}" u2-confirm="${t`Restore entire project from this snapshot? Current files will be archived first.`}">${t`Restore`}</button>`}
+          <button type=button data-verb=forget data-id="${snap.id}" u2-confirm="${t`Permanently delete this snapshot?`}">${t`Delete`}</button>`)}
+    </table></u2-table>` : html.async`<p>${t`No snapshots yet.`}</p>`}`;
+}
+
+/** The files of one project in a snapshot (`vars`: id, name, path), rendered for the modal dialog. */
 export async function browser(node: Node, { vars = {} }: { vars?: Record<string, string> } = {}): Promise<HtmlString | string> {
   const { id, name, path } = vars;
   if (!id || !name) return "";
@@ -217,24 +234,21 @@ export async function browser(node: Node, { vars = {} }: { vars?: Record<string,
   const ls = await call(await socketOf(node.app), "ls", { id, name, path: path || undefined })
     .then((res) => res as { root: string; path: string; entries: Entry[] }, (e) => new Error(errMsg(e)));
   if (ls instanceof Error) {
-    return html.async`<div class="u2-card -browser">
-      <div class=-head>
-        <span>${name}</span>
-        <button type=button data-close-browser>${t`Close`}</button>
-      </div>
-      <u2-alert type=error>${ls.message}</u2-alert>
-    </div>`;
+    return html.async`<div class=-head>
+      <button type=button data-snapshots="${name}">← ${t`Snapshots`}</button>
+      <h3>${name}</h3>
+    </div>
+    <u2-alert type=error>${ls.message}</u2-alert>`;
   }
   const at = (p: string) => html`data-id="${id}" data-name="${name}" data-path="${p}"`;
   const rel = ls.path === ls.root ? "/" : ls.path.slice(ls.root.length);
-  return html.async`<div class="u2-card -browser">
-    <div class=-head>
+  return html.async`<div class=-head>
+      <button type=button data-snapshots="${name}">← ${t`Snapshots`}</button>
       <span><b>${name}</b> <code>${id.slice(0, 8)}</code> <code>${rel}</code></span>
       <span class=-actions>
         ${ls.path !== ls.root ? html`<button type=button data-browse ${at(nodePath.dirname(ls.path))}>..</button>` : ""}
         <button type=button data-download data-dir ${at(ls.path)}>${t`Download folder (.tar)`}</button>
         <button type=button data-restore-selected ${at(ls.path)} u2-confirm="${t`Restore the selected files and folders? Current files will be archived first.`}">${t`Restore selected`}</button>
-        <button type=button data-close-browser>${t`Close`}</button>
       </span>
     </div>
     <u2-table><table class=u2-table>
@@ -248,6 +262,5 @@ export async function browser(node: Node, { vars = {} }: { vars?: Record<string,
         <td>${e.type === "dir" ? html`<button type=button class=u2-unstyle data-browse ${at(e.path)}>📁 ${e.name}/</button>` : e.name}
         <td class=-num>${e.type === "dir" ? "–" : bytes(e.size)}
         <td class=-actions><button type=button data-download ${e.type === "dir" ? html`data-dir` : ""} ${at(e.path)}>${t`Download`}</button>`)}
-    </table></u2-table>
-  </div>`;
+    </table></u2-table>`;
 }
