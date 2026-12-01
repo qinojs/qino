@@ -127,7 +127,6 @@ function renderProgress(app: App, r: NonNullable<Status["running"]>) {
 
 function renderConfigCard(app: App, s: Status) {
   const t = app.t;
-  const open = !s.configured ? " open" : "";
   return html.async`<div class=u2-card>
     <div class=-head>
       <span>${t`Storage & Schedule`}</span>
@@ -141,7 +140,7 @@ function renderConfigCard(app: App, s: Status) {
         <tr><th>${t`Last run`}<td>${s.timer.last ? u2.el.time(s.timer.last) : "–"}
         <tr><th>${t`Tools`}<td><code>restic</code> ${s.tools.restic ?? "–"}<br><code>rclone</code> ${s.tools.rclone ?? "–"}<br><code>sqlite3</code> ${s.tools.sqlite3 ?? "–"}
     </table></u2-table>
-    <details${html.raw(open)}>
+    <details${!s.configured ? html` open` : ""}>
       <summary>${t`Configure target`}</summary>
       <form class=-config data-type=onedrive>
         <label>${t`Storage type`}
@@ -212,16 +211,25 @@ export async function snapshots(node: Node, { vars = {} }: { vars?: Record<strin
   const status = await call(await socketOf(node.app), "status")
     .then((res) => res as Status, (e) => new Error(errMsg(e)));
   if (status instanceof Error) return html`<u2-alert type=error>${status.message}</u2-alert>`;
-  return renderSnapshots(node.app, name, status.snapshots.filter((s) => s.project === name), name === status.self);
+  return renderSnapshots(node.app, name, status.snapshots.filter((s) => s.project === name), {
+    isSelf: name === status.self,
+    canBackup: status.configured && status.projects.includes(name),
+    running: Boolean(status.running),
+  });
 }
 
-export function renderSnapshots(app: App, name: string, snaps: Snapshot[], isSelf: boolean): Promise<HtmlString> {
+export function renderSnapshots(
+  app: App,
+  name: string,
+  snaps: Snapshot[],
+  { isSelf = false, canBackup = true, running = false } = {},
+): Promise<HtmlString> {
   const t = app.t;
   return html.async`<div class=-head>
       <h3>${name}</h3>
-      <span class=-actions>
-        <button type=button data-verb=backup data-name="${name}">${t`Back up`}</button>
-      </span>
+      ${canBackup ? html.async`<span class=-actions>
+        <button type=button data-verb=backup data-name="${name}"${running ? " disabled" : ""}>${t`Back up`}</button>
+      </span>` : ""}
     </div>
     ${snaps.length ? html.async`<u2-table><table class=u2-table>
       <thead><tr>
@@ -267,7 +275,7 @@ export async function browser(node: Node, { vars = {} }: { vars?: Record<string,
         <button type=button data-restore-selected ${at(ls.path)} u2-confirm="${t`Restore the selected files and folders? Current files will be archived first.`}">${t`Restore selected`}</button>
       </span>
     </div>
-    <u2-table><table class=u2-table>
+    ${ls.entries.length ? html.async`<u2-table><table class=u2-table>
       <thead><tr>
         <th>
         <th>${t`Name`}
@@ -278,5 +286,5 @@ export async function browser(node: Node, { vars = {} }: { vars?: Record<string,
         <td>${e.type === "dir" ? html`<button type=button class=u2-unstyle data-browse ${at(e.path)}>📁 ${e.name}/</button>` : e.name}
         <td class=-num>${e.type === "dir" ? "–" : bytes(e.size)}
         <td class=-actions><button type=button data-download ${e.type === "dir" ? html`data-dir` : ""} ${at(e.path)}>${t`Download`}</button>`)}
-    </table></u2-table>`;
+    </table></u2-table>` : html.async`<p>${t`Empty folder.`}</p>`}`;
 }

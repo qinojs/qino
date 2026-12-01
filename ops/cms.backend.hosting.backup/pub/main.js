@@ -7,6 +7,10 @@ initNode("backend.hosting.backup", (el) => {
   let pollTimer = null;
 
   const fail = (e) => show(e?.message || String(e));
+  const lock = async (button, fn) => {
+    button.disabled = true;
+    try { return await fn(); } finally { button.disabled = false; }
+  };
 
   /** Poll overview every 2s while a backup is running; stops automatically when finished. */
   const watchRunning = () => {
@@ -55,48 +59,35 @@ initNode("backend.hosting.backup", (el) => {
   };
 
   /** The api dumps the file (step-up), the page then streams it once by its token. */
-  const download = async (button, { id, name, path }) => {
-    button.disabled = true;
-    try {
-      const { token } = await node.api.post({ verb: "dump", id, name, path, isDir: "dir" in button.dataset });
-      const url = new URL(location.href);
-      url.searchParams.set("download", token);
-      location.href = url.href;
-    } finally {
-      button.disabled = false;
-    }
-  };
+  const download = (button, { id, name, path }) => lock(button, async () => {
+    const { token } = await node.api.post({ verb: "dump", id, name, path, isDir: "dir" in button.dataset });
+    const url = new URL(location.href);
+    url.searchParams.set("download", token);
+    location.href = url.href;
+  });
 
   /** Start server-side `rclone authorize` and open the provider login URL in a new tab. */
-  const authStart = async (button) => {
+  const authStart = (button) => lock(button, async () => {
     const form = button.closest("form.-config");
-    button.disabled = true;
-    try {
-      const { url } = await node.api.post({ verb: "authStart", type: form.elements.type.value });
-      const step = form.querySelector(".-auth-step");
-      step.querySelector("[data-auth-link]").href = url;
-      step.hidden = false;
-      form.elements.callbackUrl.value = "";
-      window.open(url, "_blank", "noopener");
-    } finally {
-      button.disabled = false;
-    }
-  };
+    const { url } = await node.api.post({ verb: "authStart", type: form.elements.type.value });
+    const step = form.querySelector(".-auth-step");
+    step.querySelector("[data-auth-link]").href = url;
+    step.hidden = false;
+    form.elements.callbackUrl.value = "";
+    window.open(url, "_blank", "noopener");
+  });
 
   /** Send the pasted localhost redirect URL to the waiting server-side `rclone authorize`. */
-  const authFinish = async (button) => {
+  const authFinish = (button) => {
     const form = button.closest("form.-config");
     const callbackUrl = form.elements.callbackUrl.value.trim();
     if (!callbackUrl) return show("Paste the http://127.0.0.1:53682/?code=... URL first.");
-    button.disabled = true;
-    try {
+    return lock(button, async () => {
       const { token } = await node.api.post({ verb: "authFinish", callbackUrl });
       form.elements.token.value = token;
       form.querySelector(".-auth-step").hidden = true;
       await show("Token received. Enter an encryption password and click Save & initialize.");
-    } finally {
-      button.disabled = false;
-    }
+    });
   };
 
   el.addEventListener("change", (event) => {
@@ -109,12 +100,12 @@ initNode("backend.hosting.backup", (el) => {
 
   el.addEventListener("click", (event) => {
     const target = event.target;
-    if (target.closest("[data-refresh]")) {
-      const btn = target.closest("[data-refresh]");
-      btn.disabled = true;
-      return node.html.part("overview").post({ vars: { refresh: "1" } })
-        .then((html) => { el.querySelector("[cms-part=overview]").innerHTML = html; }, fail)
-        .finally(() => { btn.disabled = false; });
+    const refreshBtn = target.closest("[data-refresh]");
+    if (refreshBtn) {
+      return lock(refreshBtn, async () => {
+        el.querySelector("[cms-part=overview]").innerHTML = await node.html.part("overview").post({ vars: { refresh: "1" } });
+        watchRunning();
+      }).catch(fail);
     }
     const button = target.closest("[data-snapshots], [data-browse], [data-download], [data-restore-selected], [data-auth-start], [data-auth-finish], [data-verb]");
     if (!button) return;
@@ -129,12 +120,12 @@ initNode("backend.hosting.backup", (el) => {
       return run(button, { verb: "restore", id: data.id, name: data.name, paths });
     }
     if (verb === "backup") {
-      button.disabled = true;
-      return node.api.post({ verb, name: data.name })
-        .then(() => refresh())
-        .then(() => watchRunning())
-        .catch(fail)
-        .finally(() => { button.disabled = false; });
+      return lock(button, async () => {
+        await node.api.post({ verb, name: data.name });
+        await refresh();
+        if (dialog) await openDialog(dialog.part, dialog.vars);
+        watchRunning();
+      }).catch(fail);
     }
     run(button, { verb, id: data.id, name: data.name });
   });

@@ -12,7 +12,7 @@
     gap: .5rem;
   }
   & .u2-card > .-head > :is(button, .-actions), & .-dialog > .-head > .-actions { margin-left: auto; }
-  & .u2-card > u2-table, & .u2-card > details > u2-table {
+  & .u2-card > u2-table {
     padding: 0;
     overflow: auto;
   }

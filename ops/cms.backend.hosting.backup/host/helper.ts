@@ -35,7 +35,23 @@ const REMOTE_NAME = "qino-backup";
 const DEFAULT_RETENTION = { keepDaily: 7, keepWeekly: 4, keepMonthly: 6 };
 const C = { ...process.env, LC_ALL: "C" };
 
+const MAX_BUF = 1 << 24;
 const exists = (path: string) => stat(path).then(() => true, () => false);
+const errText = (e: unknown) => {
+  const err = e as { stderr?: string; message?: string };
+  return String(err.stderr || err.message || e).trim();
+};
+const restic = (env: NodeJS.ProcessEnv, args: string[]) => run("restic", args, { env, maxBuffer: MAX_BUF });
+const writeSecret = async (path: string, text: string) => {
+  await writeFile(path, text, { mode: 0o600 });
+  await chmod(path, 0o600);
+};
+const pruneArgs = (r: { keepDaily: number; keepWeekly: number; keepMonthly: number }) => [
+  "forget", "--prune", "--group-by", "tags",
+  "--keep-daily", String(r.keepDaily),
+  "--keep-weekly", String(r.keepWeekly),
+  "--keep-monthly", String(r.keepMonthly),
+];
 const checkName = (name: unknown) => {
   if (typeof name !== "string" || !NAME.test(name)) throw new Error("invalid project name");
   return name;
@@ -218,17 +234,20 @@ export function parseBackupSummary(ndjson: string): {
   return { snapshotId: "", filesNew: 0, filesChanged: 0, filesTotal: 0, dataAdded: 0, totalBytes: 0, duration: 0 };
 }
 
+const keepNum = (v: string | undefined, fallback: number) => v != null && /^\d+$/.test(v) ? Number(v) : fallback;
+
 async function loadConfig(host: Host) {
   const raw = await readFile(host.envFile, "utf8").catch(() => "");
   const vars = parseEnv(raw);
-  const keepDaily = Number(vars.BACKUP_KEEP_DAILY) || DEFAULT_RETENTION.keepDaily;
-  const keepWeekly = Number(vars.BACKUP_KEEP_WEEKLY) || DEFAULT_RETENTION.keepWeekly;
-  const keepMonthly = Number(vars.BACKUP_KEEP_MONTHLY) || DEFAULT_RETENTION.keepMonthly;
   return {
     vars,
     repo: vars.RESTIC_REPOSITORY ?? "",
     configured: Boolean(vars.RESTIC_REPOSITORY && vars.RESTIC_PASSWORD),
-    retention: { keepDaily, keepWeekly, keepMonthly },
+    retention: {
+      keepDaily: Math.max(1, keepNum(vars.BACKUP_KEEP_DAILY, DEFAULT_RETENTION.keepDaily)),
+      keepWeekly: keepNum(vars.BACKUP_KEEP_WEEKLY, DEFAULT_RETENTION.keepWeekly),
+      keepMonthly: keepNum(vars.BACKUP_KEEP_MONTHLY, DEFAULT_RETENTION.keepMonthly),
+    },
     env: {
       ...C,
       ...vars,
@@ -236,6 +255,12 @@ async function loadConfig(host: Host) {
       RESTIC_CACHE_DIR: vars.RESTIC_CACHE_DIR || "/var/cache/qino-hosting-backup",
     },
   };
+}
+
+async function requireConfig(host: Host) {
+  const cfg = await loadConfig(host);
+  if (!cfg.configured) throw new Error("backup repository is not configured");
+  return cfg;
 }
 
 async function projectNames(host: Host): Promise<string[]> {
@@ -327,18 +352,12 @@ async function getTools() {
 
 function fetchSnapshots(repo: string, env: NodeJS.ProcessEnv): Promise<SnapshotCache> {
   if (inflightSnapshots) return inflightSnapshots;
-  const p = run("restic", ["snapshots", "--json", "--no-lock"], { env, maxBuffer: 1 << 24 })
+  const p = restic(env, ["snapshots", "--json", "--no-lock"])
     .then(
       ({ stdout }) => ({ repo, snapshots: parseSnapshots(stdout), error: "", at: Date.now() }),
-      (e) => {
-        const err = e as { stderr?: string; message?: string };
-        return { repo, snapshots: [], error: String(err.stderr || err.message || e).trim(), at: Date.now() };
-      },
+      (e) => ({ repo, snapshots: [], error: errText(e), at: Date.now() }),
     )
-    .then((entry) => {
-      snapshotCache = entry;
-      return entry;
-    })
+    .then((entry) => (snapshotCache = entry))
     .finally(() => { inflightSnapshots = null; });
   return (inflightSnapshots = p);
 }
@@ -446,21 +465,13 @@ async function runBackupJob(host: Host, cfg: Awaited<ReturnType<typeof loadConfi
       try {
         results.push(await backupOne(host, name, cfg.env, i + 1, names.length));
       } catch (e) {
-        const err = e as { stderr?: string; message?: string };
-        errors.push({ name, error: String(err.stderr || err.message || e).trim() });
+        errors.push({ name, error: errText(e) });
       }
     }
     let pruned = "";
     if (prune && results.length) {
       running = { project: "", phase: "prune", index: names.length, total: names.length, percent: 100, bytesDone: 0, totalBytes: 0, started: Date.now() };
-      const { keepDaily, keepWeekly, keepMonthly } = cfg.retention;
-      const { stdout } = await run("restic", [
-        "forget", "--prune", "--group-by", "tags",
-        "--keep-daily", String(keepDaily),
-        "--keep-weekly", String(keepWeekly),
-        "--keep-monthly", String(keepMonthly),
-      ], { env: cfg.env, maxBuffer: 1 << 24 });
-      pruned = stdout.trim();
+      pruned = (await restic(cfg.env, pruneArgs(cfg.retention))).stdout.trim();
     }
     lastRun = { finished: Date.now(), results, errors };
     return { results, errors, pruned };
@@ -475,8 +486,7 @@ async function runBackupJob(host: Host, cfg: Awaited<ReturnType<typeof loadConfi
 /** Back up one project or all projects (with retention prune when backing up all).
  *  With `async: true`, returns immediately while progress is exposed via `status.running`. */
 async function backup(host: Host, args: Args) {
-  const cfg = await loadConfig(host);
-  if (!cfg.configured) throw new Error("backup repository is not configured");
+  const cfg = await requireConfig(host);
   if (running) throw new Error(`backup already running (${running.project || running.phase})`);
   await mkdir(cfg.env.RESTIC_CACHE_DIR, { recursive: true });
 
@@ -486,7 +496,8 @@ async function backup(host: Host, args: Args) {
 
   if (args.async) {
     running = { project: names[0], phase: "prepare", index: 1, total: names.length, percent: 0, bytesDone: 0, totalBytes: 0, started: Date.now() };
-    runBackupJob(host, cfg, names, prune).catch(() => {});
+    // chain onto `queue` so restore/forget/configure wait for the background backup to release the repo lock
+    queue = queue.catch(() => {}).then(() => runBackupJob(host, cfg, names, prune));
     return { started: true, total: names.length };
   }
   return runBackupJob(host, cfg, names, prune);
@@ -495,8 +506,7 @@ async function backup(host: Host, args: Args) {
 /** List files and directories inside a snapshot under the project's root (or a sub-path).
  *  Snapshots are immutable, so directory listings are cached in memory and queried with `--no-lock`. */
 async function ls(host: Host, args: Args) {
-  const cfg = await loadConfig(host);
-  if (!cfg.configured) throw new Error("backup repository is not configured");
+  const cfg = await requireConfig(host);
   const id = checkId(args.id);
   const name = checkName(args.name);
   const root = nodePath.resolve(host.www, name);
@@ -504,7 +514,7 @@ async function ls(host: Host, args: Args) {
   const key = `${cfg.repo}\0${id}\0${target}`;
   let entries = lsCache.get(key);
   if (!entries) {
-    const { stdout } = await run("restic", ["ls", "--json", "--no-lock", id, target], { env: cfg.env, maxBuffer: 1 << 24 });
+    const { stdout } = await restic(cfg.env, ["ls", "--json", "--no-lock", id, target]);
     entries = parseLs(stdout, root, target);
     if (lsCache.size >= LS_CACHE_MAX) lsCache.delete(lsCache.keys().next().value!);
     lsCache.set(key, entries);
@@ -514,8 +524,7 @@ async function ls(host: Host, args: Args) {
 
 /** Restore a full project or selected paths from a snapshot. Stops unit, archives current state, restores, restarts. */
 async function restore(host: Host, args: Args) {
-  const cfg = await loadConfig(host);
-  if (!cfg.configured) throw new Error("backup repository is not configured");
+  const cfg = await requireConfig(host);
   const id = checkId(args.id);
   const name = checkName(args.name);
   if (name === host.self) throw new Error("will not restore over the managing instance");
@@ -536,7 +545,7 @@ async function restore(host: Host, args: Args) {
   try {
     const resticArgs = ["restore", id, "--target", "/"];
     for (const p of paths) resticArgs.push("--include", p);
-    await run("restic", resticArgs, { env: cfg.env, maxBuffer: 1 << 24 });
+    await restic(cfg.env, resticArgs);
     if (await exists(root)) await run("chown", ["-R", `${name}:${name}`, root], { env: C });
     await runHook(host, name, "restore");
   } finally {
@@ -547,8 +556,7 @@ async function restore(host: Host, args: Args) {
 
 /** Dump a single file or directory (as tar) from a snapshot to a temporary download file readable by the manager group. */
 async function dump(host: Host, args: Args) {
-  const cfg = await loadConfig(host);
-  if (!cfg.configured) throw new Error("backup repository is not configured");
+  const cfg = await requireConfig(host);
   const id = checkId(args.id);
   const name = checkName(args.name);
   const [target] = validatePaths(host.www, name, [String(args.path ?? "")]);
@@ -560,18 +568,23 @@ async function dump(host: Host, args: Args) {
   const filename = isDir ? `${base}.tar` : base;
   const outPath = nodePath.join(host.downloads, token);
 
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn("restic", ["dump", "--no-lock", id, target], { env: cfg.env });
-    const out = createWriteStream(outPath, { mode: 0o640 });
-    let stderr = "";
-    child.stderr.on("data", (d) => stderr += d);
-    child.stdout.pipe(out);
-    child.on("error", reject);
-    out.on("error", reject);
-    child.on("close", (code) => {
-      out.end(() => code === 0 ? resolve() : reject(new Error(stderr.trim() || `restic dump exited ${code}`)));
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn("restic", ["dump", "--no-lock", id, target], { env: cfg.env });
+      const out = createWriteStream(outPath, { mode: 0o640 });
+      let stderr = "";
+      child.stderr.on("data", (d) => stderr += d);
+      child.stdout.pipe(out);
+      child.on("error", reject);
+      out.on("error", reject);
+      child.on("close", (code) => {
+        out.end(() => code === 0 ? resolve() : reject(new Error(stderr.trim() || `restic dump exited ${code}`)));
+      });
     });
-  });
+  } catch (e) {
+    await rm(outPath, { force: true }).catch(() => {});
+    throw e;
+  }
 
   // auto-clean temporary download file after 5 minutes
   setTimeout(() => {
@@ -597,27 +610,17 @@ function download(_host: Host, args: Args) {
 
 /** Forget a single snapshot or apply the configured retention policy and prune. */
 async function forget(host: Host, args: Args) {
-  const cfg = await loadConfig(host);
-  if (!cfg.configured) throw new Error("backup repository is not configured");
-  const cmd = args.id
-    ? ["forget", checkId(args.id), "--prune"]
-    : [
-      "forget", "--prune", "--group-by", "tags",
-      "--keep-daily", String(cfg.retention.keepDaily),
-      "--keep-weekly", String(cfg.retention.keepWeekly),
-      "--keep-monthly", String(cfg.retention.keepMonthly),
-    ];
-  const { stdout } = await run("restic", cmd, { env: cfg.env, maxBuffer: 1 << 24 });
+  const cfg = await requireConfig(host);
+  const cmd = args.id ? ["forget", checkId(args.id), "--prune"] : pruneArgs(cfg.retention);
+  const { stdout } = await restic(cfg.env, cmd);
   snapshotCache = null;
   return { log: stdout.trim() };
 }
 
 /** Verify repository integrity (`restic check`). */
 async function check(host: Host) {
-  const cfg = await loadConfig(host);
-  if (!cfg.configured) throw new Error("backup repository is not configured");
-  const { stdout } = await run("restic", ["check"], { env: cfg.env, maxBuffer: 1 << 24 });
-  return { log: stdout.trim() };
+  const cfg = await requireConfig(host);
+  return { log: (await restic(cfg.env, ["check"])).stdout.trim() };
 }
 
 /** Configure the backup target (OneDrive, Google Drive, FTP, or custom restic repo) and initialize if needed. */
@@ -632,29 +635,26 @@ async function configure(host: Host, args: Args) {
 
   if (type === "ftp" || type === "onedrive" || type === "drive") {
     const remotePath = String(args.path ?? "qino-backups").trim().replace(/^\/+/, "");
-    let obscuredPass = "";
-    if (type === "ftp" && args.pass) {
-      obscuredPass = (await run("rclone", ["obscure", String(args.pass)], { env: C })).stdout.trim();
-    }
+    const obscuredPass = type === "ftp" && args.pass
+      ? (await run("rclone", ["obscure", String(args.pass)], { env: C })).stdout.trim()
+      : undefined;
     const conf = buildRcloneRemote({
       type,
       host: args.host ? String(args.host) : undefined,
       port: args.port ? Number(args.port) : undefined,
       user: args.user ? String(args.user) : undefined,
-      obscuredPass: obscuredPass || undefined,
+      obscuredPass,
       token: args.token ? String(args.token) : undefined,
       driveId: args.driveId ? String(args.driveId) : undefined,
       driveType: args.driveType ? String(args.driveType) : undefined,
     });
-    await writeFile(host.rcloneConf, conf, { mode: 0o600 });
-    await chmod(host.rcloneConf, 0o600);
+    await writeSecret(host.rcloneConf, conf);
     repo = `rclone:${REMOTE_NAME}:${remotePath}`;
   } else {
     repo = String(args.repo ?? "").trim();
     if (!repo) throw new Error("repository URL is required");
     if (typeof args.rcloneConfig === "string" && args.rcloneConfig.trim()) {
-      await writeFile(host.rcloneConf, args.rcloneConfig.trim() + "\n", { mode: 0o600 });
-      await chmod(host.rcloneConf, 0o600);
+      await writeSecret(host.rcloneConf, args.rcloneConfig.trim() + "\n");
     }
   }
 
@@ -662,23 +662,21 @@ async function configure(host: Host, args: Args) {
   const keepWeekly = Math.max(0, Number(args.keepWeekly ?? prev.retention.keepWeekly));
   const keepMonthly = Math.max(0, Number(args.keepMonthly ?? prev.retention.keepMonthly));
 
-  const envText = formatEnv({
+  await writeSecret(host.envFile, formatEnv({
     RESTIC_REPOSITORY: repo,
     RESTIC_PASSWORD: password,
     RCLONE_CONFIG: host.rcloneConf,
     BACKUP_KEEP_DAILY: String(keepDaily),
     BACKUP_KEEP_WEEKLY: String(keepWeekly),
     BACKUP_KEEP_MONTHLY: String(keepMonthly),
-  });
-  await writeFile(host.envFile, envText, { mode: 0o600 });
-  await chmod(host.envFile, 0o600);
+  }));
 
   const cfg = await loadConfig(host);
   let initialized = false;
   try {
-    await run("restic", ["snapshots", "--json", "--no-lock"], { env: cfg.env, maxBuffer: 1 << 24 });
+    await restic(cfg.env, ["snapshots", "--json", "--no-lock"]);
   } catch {
-    await run("restic", ["init"], { env: cfg.env, maxBuffer: 1 << 24 });
+    await restic(cfg.env, ["init"]);
     initialized = true;
   }
   snapshotCache = null;
@@ -773,12 +771,16 @@ async function authFinish(_host: Host, args: Args) {
   const state = pendingAuth;
   const localCallback = validateAuthCallback(String(args.callbackUrl ?? ""));
 
-  await fetch(localCallback).catch(() => {});
-  const code = await Promise.race([
-    state.done,
-    new Promise<number>((_, reject) => setTimeout(() => reject(new Error("timed out waiting for token")), 30_000)),
-  ]);
-  clearPendingAuth();
+  let code: number;
+  try {
+    await fetch(localCallback).catch(() => {});
+    code = await Promise.race([
+      state.done,
+      new Promise<number>((_, reject) => setTimeout(() => reject(new Error("timed out waiting for token")), 30_000)),
+    ]);
+  } finally {
+    clearPendingAuth();
+  }
 
   if (code !== 0) throw new Error(state.stderr.trim() || `rclone authorize failed (exit ${code})`);
   const token = parseRcloneAuthToken(state.stdout);
@@ -786,6 +788,7 @@ async function authFinish(_host: Host, args: Args) {
   return { token };
 }
 
+const CONCURRENT = new Set(["status", "ls", "download", "authStart", "authFinish"]);
 const verbs: Record<string, (host: Host, args: Args) => Promise<unknown>> = {
   status, backup, ls, restore, dump, download, forget, check, configure, authStart, authFinish,
 };
@@ -797,14 +800,12 @@ async function answer(line: string, host: Host) {
     const { verb, ...args } = JSON.parse(line);
     if (!Object.hasOwn(verbs, verb)) throw new Error(`unknown verb "${verb}"`);
     console.log(verb, args.name ?? args.id ?? "");
-    const concurrent = verb === "status" || verb === "ls" || verb === "download" || verb === "authStart" || verb === "authFinish";
-    const job = concurrent
+    const job = CONCURRENT.has(verb)
       ? verbs[verb](host, args)
       : (queue = queue.catch(() => {}).then(() => verbs[verb](host, args)));
     return { ok: true, data: await job };
   } catch (e) {
-    const err = e as { message?: string; stderr?: string };
-    return { ok: false, error: String(err.stderr || err.message || e).trim() };
+    return { ok: false, error: errText(e) };
   }
 }
 
@@ -854,7 +855,11 @@ if (import.meta.main) {
           r.ok ? resolve(r.data) : reject(new Error(r.error));
         } catch (e) { reject(e); }
       });
-    }).catch(() => backup(host, {}));
+    }).catch((e) => {
+      const code = (e as { code?: string })?.code;
+      if (code === "ENOENT" || code === "ECONNREFUSED") return backup(host, {});
+      throw e;
+    });
     console.log(JSON.stringify(res));
     if ("errors" in res && res.errors?.length) process.exit(1);
   } else {

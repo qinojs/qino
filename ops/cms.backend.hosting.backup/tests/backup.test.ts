@@ -167,13 +167,15 @@ test("cms.backend.hosting.backup: overview links to snapshots dialog without nes
   assertStringIncludes(out, "<u2-bytes>1024</u2-bytes>");
 });
 
-test("cms.backend.hosting.backup: snapshots dialog renders actions and protects self from restore", async () => {
+test("cms.backend.hosting.backup: snapshots dialog renders actions, hides backup for archived and restore for self", async () => {
   const snaps = statusFixture().snapshots;
-  const site = String(await renderSnapshots(app, "a.ch", [snaps[0]], false));
+  const site = String(await renderSnapshots(app, "a.ch", [snaps[0]], { isSelf: false, canBackup: true }));
   assertStringIncludes(site, `data-browse data-id="11111111aaaaaaaa" data-name="a.ch"`);
   assertStringIncludes(site, `data-verb=restore data-id="11111111aaaaaaaa" data-name="a.ch"`);
-  const self = String(await renderSnapshots(app, "ops.example", [snaps[1]], true));
+  assertStringIncludes(site, `data-verb=backup data-name="a.ch"`);
+  const self = String(await renderSnapshots(app, "ops.example", [snaps[1]], { isSelf: true, canBackup: false }));
   assertEquals(self.includes(`data-verb=restore`), false);
+  assertEquals(self.includes(`data-verb=backup`), false);
 });
 
 test("cms.backend.hosting.backup: unconfigured state opens config form and flags missing tools", async () => {
