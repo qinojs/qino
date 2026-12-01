@@ -103,7 +103,8 @@ function lines(entry: El, currency: string, fallbackId: string, date: string): T
         || (endToEnd !== "NOTPROVIDED" && endToEnd) || undefined,
       partyName: text(parties, party, "Nm") || text(parties, party, "Pty", "Nm") || undefined,
       partyAccount: text(parties, `${party}Acct`, "Id", "IBAN") || undefined,
-      text: [kids(child(tx, "RmtInf"), "Ustrd").map(content).join(" "), text(tx, "AddtlTxInf"), entryText]
+      // banks often say the same per transaction and per entry (UBS: "Credit QR reference" twice)
+      text: [...new Set([kids(child(tx, "RmtInf"), "Ustrd").map(content).join(" "), text(tx, "AddtlTxInf"), entryText])]
         .filter(Boolean).join("\n") || undefined,
     };
   });

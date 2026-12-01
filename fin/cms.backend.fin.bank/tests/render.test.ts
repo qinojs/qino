@@ -46,6 +46,8 @@ test("a statement is read, its unclaimed line suggests the invoice of its amount
     assertEquals((await app.db.row`SELECT status FROM invoice WHERE id = ${invoice}`)?.status, "paid");
     page = String(await as(`${base}?state=open`, (ctx) => render(node, { ctx })));
     assert(!page.includes("data-assign"));
+    // assigned, the line names its payment and what that is for
+    assertStringIncludes(String(await as(base, (ctx) => render(node, { ctx }))), `invoice #${invoice}`);
   });
 });
 

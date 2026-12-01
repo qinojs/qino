@@ -1,6 +1,6 @@
 import { html, sql, sqlSearch } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { badge, money, option, pager, rowLink } from "@qino/qino/cms.backend.fin";
+import { badge, money, option, pager, refLink, rowLink } from "@qino/qino/cms.backend.fin";
 import * as u2 from "@qino/qino/u2";
 
 import type { App, HtmlString, Row, Ctx } from "@qino/qino";
@@ -107,9 +107,13 @@ async function lines(node: Node, url: URL) {
     app.db.one`SELECT COUNT(*) FROM bank_tx WHERE ${sql.join(where, " AND ")}`.then(Number),
   ]);
   if (!rows.length) return html.async`<p>${t`No lines`}`;
-  const [guesses, pageUrl] = await Promise.all([
+  const paid = rows.map((row) => Number(row.payment_id)).filter(Boolean);
+  const [guesses, pageUrl, refs] = await Promise.all([
     suggestions(app, rows.filter((row) => !row.payment_id)),
     node.page().then((page) => page.url()),
+    // what each payment is for (an invoice): shown with it
+    paid.length ? app.db.query`SELECT id, ref FROM payment WHERE ${sql.in("id", paid)}`
+      .then((list) => new Map(list.map((p) => [Number(p.id), p.ref]))) : new Map(),
   ]);
   return html.async`<table class=u2-table>
     <thead><tr>
@@ -128,7 +132,8 @@ async function lines(node: Node, url: URL) {
       <td>${row.reference ? html`<code style="white-space:nowrap">${readable(String(row.reference))}</code>` : ""}
       <td style="white-space:pre-line">${row.text}
       <td>${row.payment_id
-        ? rowLink(node, "cms.backend.fin.payment", row.payment_id)
+        ? html.async`${rowLink(node, "cms.backend.fin.payment", row.payment_id)}
+          ${refs.get(Number(row.payment_id)) ? html.async`<br><small>${refLink(node, refs.get(Number(row.payment_id)))}</small>` : ""}`
         : assignForm(app, row, guesses.get(Number(row.id)) ?? [])}`)}
     ${pager(pageUrl, url, { page, shown: rows.length, total, per: PER_PAGE, span: 7 })}
   </table>`;

@@ -131,3 +131,13 @@ test("a ZIP imports its credits once and rejects unexpected entries", async () =
 test("anything else is refused", () => {
   assertThrows(() => parse("<Document><Other/></Document>"), Error, "camt.053");
 });
+
+test("a text the bank says per transaction and per entry is kept once", () => {
+  const xml = `<Document><BkToCstmrDbtCdtNtfctn><Ntfctn><Id>N1</Id><Acct><Id><IBAN>CH5604835012345678009</IBAN></Id><Ccy>CHF</Ccy></Acct>
+    <Ntry><Amt Ccy="CHF">520.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2026-11-30</Dt></BookgDt><AcctSvcrRef>E1</AcctSvcrRef>
+      <AddtlNtryInf>Credit QR reference</AddtlNtryInf>
+      <NtryDtls><TxDtls><Refs><AcctSvcrRef>T1</AcctSvcrRef></Refs><Amt Ccy="CHF">520.00</Amt>
+        <AddtlTxInf>Credit QR reference</AddtlTxInf></TxDtls></NtryDtls></Ntry>
+  </Ntfctn></BkToCstmrDbtCdtNtfctn></Document>`;
+  assertEquals(parse(xml)[0].transactions.map((t) => t.text), ["Credit QR reference"]);
+});
