@@ -44,7 +44,8 @@ export async function document(
     const css = String(await app.settings["fin.invoice"].css ?? "").replaceAll("</", "<\\/");
     // the country only counts across a border, as on any letter
     const country = (o: Record<string, any>) => String(o.address?.addressCountry ?? "").toUpperCase();
-    const abroad = !!country(party) && country(party) !== country(sender);
+    // (no border to cross where one side's country is not known)
+    const abroad = !!country(party) && !!country(sender) && country(party) !== country(sender);
     // a country written out in capitals on the last line, in the document's language (UPU)
     const regions = new Intl.DisplayNames([lang], { type: "region" });
     const land = (code: string) => (regions.of(code.toUpperCase()) ?? code).toUpperCase();

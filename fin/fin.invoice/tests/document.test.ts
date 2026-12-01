@@ -91,6 +91,15 @@ test("across a border both addresses show their country, written out in capitals
   });
 });
 
+test("a sender without a country knows no border: the recipient's country stays out", async () => {
+  await withApp(async (app) => {
+    await app.settings.identity.organization.address.addressCountry("");
+    const party = { name: "Client SA", address: { streetAddress: "12 rue de la Paix", addressLocality: "Paris", addressCountry: "FR" } };
+    const doc = await document(app, Number((await issue(app, await create(app, { ...invoice, party })))?.id));
+    assertStringIncludes(doc, "Client SA\n12 rue de la Paix\nParis</address>");
+  });
+});
+
 test("an issued invoice prints to a PDF kept as its file", async () => {
   if (globalThis.Deno && (await Deno.permissions.query({ name: "run" })).state !== "granted") return; // no browser to start
   await withApp(async (app) => {
