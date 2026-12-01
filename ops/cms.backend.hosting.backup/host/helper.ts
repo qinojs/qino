@@ -6,10 +6,13 @@ import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { chmod, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:net";
+import { createServer } from "node:net";
 import * as nodePath from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
+
+import type { ChildProcess } from "node:child_process";
+import type { Server } from "node:net";
 
 const run = promisify(execFile);
 
@@ -549,8 +552,108 @@ async function configure(host: Host, args: Args) {
   return { repo: maskRepo(repo), initialized };
 }
 
+/** Extract the local auth URL printed by `rclone authorize --auth-no-open-browser`. */
+export function parseRcloneAuthUrl(text: string): string | null {
+  return text.match(/http:\/\/127\.0\.0\.1:53682\/auth\?[^\s]+/)?.[0] ?? null;
+}
+
+/** Extract the OAuth token JSON printed by `rclone authorize` between `--->` and `<---`. */
+export function parseRcloneAuthToken(text: string): string | null {
+  const between = text.match(/--->\s*([\s\S]*?)\s*<---/)?.[1]?.trim();
+  const candidate = between || text.match(/\{[^{}]*"access_token"[^{}]*\}/)?.[0];
+  if (!candidate) return null;
+  const parsed = JSON.parse(candidate);
+  return parsed && typeof parsed === "object" && parsed.access_token ? JSON.stringify(parsed) : null;
+}
+
+/** Validate and normalize a pasted OAuth redirect URL so only rclone's local port 53682 can be reached. */
+export function validateAuthCallback(raw: string): string {
+  let u: URL;
+  try { u = new URL(raw.trim()); } catch { throw new Error("invalid callback URL"); }
+  if (u.protocol !== "http:" || (u.hostname !== "127.0.0.1" && u.hostname !== "localhost") || u.port !== "53682") {
+    throw new Error("callback URL must point to http://127.0.0.1:53682/");
+  }
+  if (!u.searchParams.get("code")) throw new Error("callback URL is missing the code parameter");
+  return `http://127.0.0.1:53682${u.pathname}${u.search}`;
+}
+
+type PendingAuth = {
+  child: ChildProcess;
+  stdout: string;
+  stderr: string;
+  done: Promise<number>;
+  timer: ReturnType<typeof setTimeout>;
+};
+let pendingAuth: PendingAuth | null = null;
+
+function clearPendingAuth() {
+  if (!pendingAuth) return;
+  clearTimeout(pendingAuth.timer);
+  pendingAuth.child.kill();
+  pendingAuth = null;
+}
+
+/** Start `rclone authorize <type> --auth-no-open-browser` and return the provider login URL. */
+async function authStart(_host: Host, args: Args) {
+  const type = String(args.type ?? "");
+  if (type !== "drive" && type !== "onedrive") throw new Error("authStart only supports drive or onedrive");
+  clearPendingAuth();
+
+  const child = spawn("rclone", ["authorize", type, "--auth-no-open-browser"], { env: C });
+  const state: PendingAuth = {
+    child,
+    stdout: "",
+    stderr: "",
+    done: new Promise<number>((resolve) => child.on("close", (code) => resolve(code ?? 1))),
+    timer: setTimeout(() => clearPendingAuth(), 10 * 60_000),
+  };
+  state.timer.unref?.();
+  pendingAuth = state;
+
+  const localUrl = await new Promise<string>((resolve, reject) => {
+    const wait = setTimeout(() => { clearPendingAuth(); reject(new Error("rclone authorize timed out")); }, 10_000);
+    const onData = (isErr: boolean) => (chunk: Buffer) => {
+      const text = String(chunk);
+      if (isErr) state.stderr += text; else state.stdout += text;
+      const found = parseRcloneAuthUrl(state.stderr + "\n" + state.stdout);
+      if (found) { clearTimeout(wait); resolve(found); }
+    };
+    child.stdout?.on("data", onData(false));
+    child.stderr?.on("data", onData(true));
+    child.on("error", (e) => { clearTimeout(wait); clearPendingAuth(); reject(e); });
+    child.on("close", (code) => {
+      clearTimeout(wait);
+      reject(new Error(state.stderr.trim() || `rclone authorize exited ${code}`));
+    });
+  });
+
+  const res = await fetch(localUrl, { redirect: "manual" });
+  const providerUrl = res.headers.get("location");
+  if (!providerUrl) { clearPendingAuth(); throw new Error("rclone did not return an OAuth redirect URL"); }
+  return { url: providerUrl };
+}
+
+/** Forward the browser's localhost callback URL to the waiting `rclone authorize` process and return the token JSON. */
+async function authFinish(_host: Host, args: Args) {
+  if (!pendingAuth) throw new Error("no active authorization session — click Authorize first");
+  const state = pendingAuth;
+  const localCallback = validateAuthCallback(String(args.callbackUrl ?? ""));
+
+  await fetch(localCallback).catch(() => {});
+  const code = await Promise.race([
+    state.done,
+    new Promise<number>((_, reject) => setTimeout(() => reject(new Error("timed out waiting for token")), 30_000)),
+  ]);
+  clearPendingAuth();
+
+  if (code !== 0) throw new Error(state.stderr.trim() || `rclone authorize failed (exit ${code})`);
+  const token = parseRcloneAuthToken(state.stdout);
+  if (!token) throw new Error("could not extract OAuth token from rclone output");
+  return { token };
+}
+
 const verbs: Record<string, (host: Host, args: Args) => Promise<unknown>> = {
-  status, backup, ls, restore, dump, download, forget, check, configure,
+  status, backup, ls, restore, dump, download, forget, check, configure, authStart, authFinish,
 };
 /** Mutating backup operations run sequentially to avoid restic repository lock contention. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -560,8 +663,8 @@ async function answer(line: string, host: Host) {
     const { verb, ...args } = JSON.parse(line);
     if (!Object.hasOwn(verbs, verb)) throw new Error(`unknown verb "${verb}"`);
     console.log(verb, args.name ?? args.id ?? "");
-    const readOnly = verb === "status" || verb === "ls" || verb === "download";
-    const job = readOnly
+    const concurrent = verb === "status" || verb === "ls" || verb === "download" || verb === "authStart" || verb === "authFinish";
+    const job = concurrent
       ? verbs[verb](host, args)
       : (queue = queue.catch(() => {}).then(() => verbs[verb](host, args)));
     return { ok: true, data: await job };

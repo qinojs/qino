@@ -161,8 +161,16 @@ function renderConfigCard(app: App, s: Status) {
           <input name=path value="qino-backups" placeholder="qino-backups">
         </label>
         <div class=-f-oauth>
-          <p class=-hint data-for=onedrive>${t`Run locally once and paste the JSON token:`} <code>rclone authorize "onedrive"</code></p>
-          <p class=-hint data-for=drive>${t`Run locally once and paste the JSON token:`} <code>rclone authorize "drive"</code></p>
+          <div class=-auth-flow>
+            <button type=button data-auth-start>${t`Authorize in browser`}</button>
+            <div class=-auth-step hidden>
+              <p><a target=_blank rel=noopener data-auth-link>${t`Open login page`}</a> — ${t`after signing in, copy the final`} <code>http://127.0.0.1:53682/?code=...</code> ${t`URL from the browser address bar and paste it below:`}</p>
+              <div class=-auth-finish>
+                <input name=callbackUrl placeholder="http://127.0.0.1:53682/?code=...">
+                <button type=button data-auth-finish>${t`Get token`}</button>
+              </div>
+            </div>
+          </div>
           <label>${t`OAuth token (JSON)`}
             <textarea name=token rows=3 placeholder='{"access_token":"...","refresh_token":"..."}'></textarea>
           </label>

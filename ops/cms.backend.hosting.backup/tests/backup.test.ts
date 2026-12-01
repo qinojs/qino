@@ -13,8 +13,11 @@ import {
   parseBackupSummary,
   parseEnv,
   parseLs,
+  parseRcloneAuthToken,
+  parseRcloneAuthUrl,
   parseSnapshots,
   serve,
+  validateAuthCallback,
   validatePaths,
 } from "../host/helper.ts";
 import manifest from "../manifest.json" with { type: "json" };
@@ -202,4 +205,22 @@ test("cms.backend.hosting.backup: helper hands out unknown downloads never, rest
     server.close();
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("cms.backend.hosting.backup: rclone authorize URL, token and callback validation", () => {
+  assertEquals(
+    parseRcloneAuthUrl("NOTICE: Please go to the following link: http://127.0.0.1:53682/auth?state=abc123\nNOTICE: Waiting"),
+    "http://127.0.0.1:53682/auth?state=abc123",
+  );
+  assertEquals(
+    parseRcloneAuthToken('Paste the following --->\n{"access_token":"tok","refresh_token":"ref"}\n<---End paste'),
+    '{"access_token":"tok","refresh_token":"ref"}',
+  );
+  assertEquals(
+    validateAuthCallback("http://localhost:53682/?code=xyz&state=abc"),
+    "http://127.0.0.1:53682/?code=xyz&state=abc",
+  );
+  assertThrows(() => validateAuthCallback("https://evil.example/?code=xyz"));
+  assertThrows(() => validateAuthCallback("http://127.0.0.1:8080/?code=xyz"));
+  assertThrows(() => validateAuthCallback("http://127.0.0.1:53682/?state=abc"));
 });

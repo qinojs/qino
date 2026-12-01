@@ -26,17 +26,54 @@ initNode("backend.hosting.backup", (el) => {
 
   const fail = (e) => show(e?.message || String(e));
 
+  /** Start server-side `rclone authorize` and open the provider login URL in a new tab. */
+  const authStart = async (button) => {
+    const form = button.closest("form.-config");
+    button.disabled = true;
+    try {
+      const { url } = await node.api.post({ verb: "authStart", type: form.elements.type.value });
+      const step = form.querySelector(".-auth-step");
+      step.querySelector("[data-auth-link]").href = url;
+      step.hidden = false;
+      form.elements.callbackUrl.value = "";
+      window.open(url, "_blank", "noopener");
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  /** Send the pasted localhost redirect URL to the waiting server-side `rclone authorize`. */
+  const authFinish = async (button) => {
+    const form = button.closest("form.-config");
+    const callbackUrl = form.elements.callbackUrl.value.trim();
+    if (!callbackUrl) return show("Paste the http://127.0.0.1:53682/?code=... URL first.");
+    button.disabled = true;
+    try {
+      const { token } = await node.api.post({ verb: "authFinish", callbackUrl });
+      form.elements.token.value = token;
+      form.querySelector(".-auth-step").hidden = true;
+      await show("Token received. Enter an encryption password and click Save & initialize.");
+    } finally {
+      button.disabled = false;
+    }
+  };
+
   el.addEventListener("change", (event) => {
     const select = event.target.closest("form.-config select[name=type]");
-    if (select) select.form.dataset.type = select.value;
+    if (select) {
+      select.form.dataset.type = select.value;
+      select.form.querySelector(".-auth-step").hidden = true;
+    }
   });
 
   el.addEventListener("click", (event) => {
     const target = event.target;
     if (target.closest("[data-refresh]")) return refresh().catch(fail);
     if (target.closest("[data-close-browser]")) return browse();
-    const button = target.closest("[data-browse], [data-download], [data-restore-selected], [data-verb]");
+    const button = target.closest("[data-browse], [data-download], [data-restore-selected], [data-auth-start], [data-auth-finish], [data-verb]");
     if (!button) return;
+    if ("authStart" in button.dataset) return authStart(button).catch(fail);
+    if ("authFinish" in button.dataset) return authFinish(button).catch(fail);
     const { verb, ...data } = button.dataset;
     if ("browse" in button.dataset) return browse({ id: data.id, name: data.name, path: data.path ?? "" }).catch(fail);
     if ("download" in button.dataset) return download(button, data).catch(fail);

@@ -50,8 +50,19 @@
     gap: .5rem;
   }
 
+  & form.-config .-auth-flow {
+    display: grid;
+    gap: .5rem;
+  }
+  & form.-config .-auth-step > p { margin: 0 0 .4rem; }
+  & form.-config .-auth-finish {
+    display: flex;
+    gap: .5rem;
+  }
+  & form.-config .-auth-finish > input { flex: 1 1 auto; }
+
   /* only the fields of the chosen storage type */
-  & form.-config :is(.-f-oauth, .-f-ftp, .-f-custom, .-f-onedrive, .-hint) { display: none; }
+  & form.-config :is(.-f-oauth, .-f-ftp, .-f-custom, .-f-onedrive) { display: none; }
   & form.-config:is([data-type=onedrive], [data-type=drive]) .-f-oauth,
   & form.-config[data-type=ftp] .-f-ftp,
   & form.-config[data-type=custom] .-f-custom {
@@ -59,7 +70,5 @@
     gap: .5rem;
   }
   & form.-config[data-type=onedrive] .-f-onedrive { display: grid; }
-  & form.-config[data-type=onedrive] .-hint[data-for=onedrive],
-  & form.-config[data-type=drive] .-hint[data-for=drive] { display: block; }
   & form.-config[data-type=custom] .-f-remote { display: none; }
 }
