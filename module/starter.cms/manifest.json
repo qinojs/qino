@@ -12,6 +12,7 @@
     "error_report",
     "uncdn",
     "messaging.email",
+    "shorturl",
     "cms.frontend",
     "cms.text",
     "cms.versions",
