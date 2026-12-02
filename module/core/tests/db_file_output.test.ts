@@ -39,3 +39,10 @@ test("dbFile: pdf is left to the viewer, which refuses a sandbox", async () => {
   const h = await headersFor("application/pdf", "a.pdf");
   assertEquals([h.get("Content-Type"), h.get("Content-Security-Policy")], ["application/pdf", null]);
 });
+
+test("dbFile: video and audio are not sandboxed, or Chrome's player can't load them", async () => {
+  for (const mime of ["video/mp4", "audio/mpeg"]) {
+    const h = await headersFor(mime);
+    assertEquals([h.get("Content-Type"), h.get("Content-Security-Policy"), h.get("X-Content-Type-Options")], [mime, null, "nosniff"]);
+  }
+});

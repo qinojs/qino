@@ -122,11 +122,10 @@ export class DbFileManager {
 
     if (params.as === "text") mime = "text/plain";
 
-    // A file is never a page of this site: documents run sandboxed (no script, no forms, opaque
-    // origin). Except PDF — Chrome won't show it sandboxed, and its viewer isolates itself. Markup is
-    // sent as source, since a sandbox still follows <meta> refresh. SVG stays an image.
+    // A file is never a page of this site: sandboxed, except what Chrome then refuses to show.
+    // Markup goes out as source, since a sandbox still follows <meta> refresh.
     if (MARKUP.test(mime) && mime !== "image/svg+xml") mime = "text/plain";
-    if (mime !== "application/pdf") headers.set("Content-Security-Policy", "sandbox");
+    if (!/^(application\/pdf$|video\/|audio\/)/.test(mime)) headers.set("Content-Security-Policy", "sandbox");
     headers.set("X-Content-Type-Options", "nosniff");
 
     if (mime === "image/svg+xml" || mime === "text/markdown") mime += "; charset=utf-8";
