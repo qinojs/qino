@@ -73,11 +73,11 @@ function initLog(ctx: Ctx) {
   };
 
   // id of the row with that value, inserted on first sight. rowBy caches the row, so repeats cost
-  // nothing.
+  // nothing. A parallel request may have inserted it: then read that row.
   const dictId = async (name: string, field: string, value: string, rest?: Record<string, unknown>) => {
     const table = db.table(name);
-    const row = await table.rowBy(field, value);
-    return row ? String(row) : table.insert({ [field]: value, ...rest });
+    const find = () => table.rowBy(field, value);
+    return String(await find() ?? await table.insert({ [field]: value, ...rest }).catch(find));
   };
 
   const urlIdOf = (url: string) => dictId("log_url", "hash", url ? md5(url) : EMPTY_URL, { url });
