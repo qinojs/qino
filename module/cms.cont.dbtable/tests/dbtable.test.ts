@@ -1,9 +1,10 @@
 import { test } from "node:test";
-import { App, Ctx, fs, requestStorage, runAs } from "@qino/qino";
+import { strFromU8, unzipSync } from "fflate";
+import { App, Ctx, fs, Output, requestStorage, runAs } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import { assertEquals } from "@qino/qino/tests";
 
-import { cms as dbtable } from "../plugin.ts";
+import { cms as dbtable, route } from "../plugin.ts";
 
 import type { Node } from "@qino/qino/cms";
 
@@ -101,6 +102,33 @@ test("cms.cont.dbtable: the widget adds a column along a reference and removes i
     assertEquals(String(await node.settings.field_order), "name,school,owner");
     assertEquals(Object.keys(JSON.parse(String((await node.cms.node(node.id)).vs.settings)).fields), ["name", "school", "owner"]);
     await new Promise((resolve) => setTimeout(resolve, 50));
+  } finally {
+    await close();
+  }
+});
+
+test("cms.cont.dbtable: the list downloads as Excel file, as CSV on request", async () => {
+  const { app, page, run, close } = await setup();
+  try {
+    const node = await list(page);
+    const download = (query: string) => run(async () => {
+      const ctx = await Ctx.create(app, new Request(`http://qino.test/?id=7&dbtable_export=${node.id}${query}`), { appUrl: "/" });
+      ctx.sess = await app.sessions.load();
+      ctx.lang = app.languages.def;
+      ctx.initSettings();
+      return requestStorage.run(ctx, async () => route(app, ctx)).then(() => null, (e) => e);
+    });
+    assertEquals(await download("") instanceof Output, false); // not switched on
+    await node.settings.export(true);
+
+    const excel = await download("");
+    const sheet = strFromU8(unzipSync(excel.body)["xl/worksheets/sheet1.xml"]);
+    const rows = [...sheet.matchAll(/<row .*?<\/row>/g)].map(([row]) => [...row.matchAll(/<c r="([A-Z]+)/g)].map((m) => m[1]).join(""));
+    assertEquals(rows, ["AB", "AB", "AB"], sheet); // head and two rows, a column per field
+    assertEquals([sheet.includes("Anna"), sheet.includes("Cleo")], [true, false]);
+
+    const plain = await download("&format=csv");
+    assertEquals(String(plain.body).includes('"Anna","North"'), true, String(plain.body));
   } finally {
     await close();
   }

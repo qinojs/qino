@@ -130,7 +130,7 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
         <label><input type=checkbox setting=search_reset ${checked(settings.search_reset)}> ${t`Each visit starts with it`}</label>
         <label><input type=checkbox setting=delete ${checked(settings.delete)}> ${t`Rows can be deleted`}</label>
         <label><input type=checkbox setting=copy ${checked(settings.copy)}> ${t`Rows can be copied`}</label>
-        <label><input type=checkbox setting=export ${checked(settings.export)}> ${t`CSV export`}</label>
+        <label><input type=checkbox setting=export ${checked(settings.export)}> ${t`Export`}</label>
         <label>${t`Detail page of a row`} (id/URL):<input setting=detail_page value="${settings.detail_page}"></label>
         <label>${t`Only rows where`} (SQL):<textarea setting=where>${settings.where}</textarea></label>
         <datalist id=dbtable-fields>${names.map((n) => html`<option value="${n}">`)}</datalist>

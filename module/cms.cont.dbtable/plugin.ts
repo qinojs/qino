@@ -1,7 +1,7 @@
 // A database table as a list: search, filters, order, pages, edit in place, new rows, copy,
 // delete, export; a row links to its detail page. The table, its fields (along references into
 // other tables too) and what each field allows are set in the node's widget.
-import { csv, getCtx, header, hee, html, isTrustedOrigin, Output, safeEqual, sql } from "@qino/qino";
+import { csv, getCtx, header, hee, html, isTrustedOrigin, Output, safeEqual, sql, xlsx } from "@qino/qino";
 import { cms as cmsOf } from "@qino/qino/cms";
 import * as u2 from "@qino/qino/u2";
 
@@ -25,7 +25,7 @@ export const settingsSchema = {
     search_reset: flag("Each visit starts with the default search."),
     delete: flag("Rows can be deleted."),
     copy: flag("Rows can be copied."),
-    export: flag("The list can be downloaded as CSV."),
+    export: flag("The list can be downloaded as an Excel file."),
     detail_page: { type: "string", description: "Page (id or URL) a row links to, with its key as `?id=`." },
     field_order: { type: "string", description: "Comma-separated field names defining their order." },
     fields: {
@@ -313,7 +313,7 @@ async function widgetApi(node: Node, vars: Record<string, unknown>) {
 }
 
 /** A file for an image or file field (`?dbtable_upload=<node>&row=&field=&id=`, POST), and the list
- *  as CSV (`?dbtable_export=<node>&id=`), for nodes of the module `name`. */
+ *  as Excel file (`?dbtable_export=<node>&id=`, `&format=csv` for machines), for nodes of the module `name`. */
 export function route(app: App, ctx: Ctx, name = NAME) {
   if (!ctx.req.url.search) return;
   const query = ctx.req.query;
@@ -333,7 +333,11 @@ async function handleRoute(app: App, ctx: Ctx, name: string, id: number) {
     for (const r of await q.rows(node.db)) rows.push(fields.map((f) => r[f.name] ?? ""));
     const title = (await (await node.page()).showTitle()).plain() || "export";
     const day = new Date().toISOString().slice(0, 10);
-    throw new Output(csv(rows), { headers: [["Content-Type", "text/csv; charset=utf-8"], header.contentDisposition("attachment", `${title}_${day}.csv`)] });
+    const asCsv = query.format === "csv";
+    const type = asCsv ? "text/csv; charset=utf-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    throw new Output(asCsv ? csv(rows) : await xlsx(rows), {
+      headers: [["Content-Type", type], header.contentDisposition("attachment", `${title}_${day}.${asCsv ? "csv" : "xlsx"}`)],
+    });
   }
 
   if (ctx.req.method !== "POST") return;
