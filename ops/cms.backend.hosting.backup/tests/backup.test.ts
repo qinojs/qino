@@ -203,7 +203,10 @@ test("cms.backend.hosting.backup: browser is empty without a snapshot, a message
   assertStringIncludes(out, `data-snapshots="a.ch"`);
 });
 
-test("cms.backend.hosting.backup: helper hands out unknown downloads never, restores nothing on an empty selection", async () => {
+// Deno asks net access for a unix socket too, and its random path can't be granted on its own
+test("cms.backend.hosting.backup: helper hands out unknown downloads never, restores nothing on an empty selection", {
+  skip: (globalThis.Deno?.permissions.querySync({ name: "net" }).state ?? "granted") !== "granted",
+}, async () => {
   const dir = await mkdtemp(join(tmpdir(), "backup-test-"));
   const envFile = join(dir, "backup.env");
   await writeFile(envFile, formatEnv({ RESTIC_REPOSITORY: "/nonexistent", RESTIC_PASSWORD: "pw" }));
