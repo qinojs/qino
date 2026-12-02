@@ -8,6 +8,7 @@
     "u2"
   ],
   "files": [
+    "QUIRKS.md",
     "lib/service.ts",
     "manifest.json",
     "plugin.ts",

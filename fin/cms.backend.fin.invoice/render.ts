@@ -130,7 +130,7 @@ async function list(node: Node, url: URL) {
       <td style="text-align:end; white-space:nowrap">${money(row.total, row.currency)}
       <td>${overdue(row)
       ? html.async`<span title="${t`Due`} ${row.due}">${badge(t`overdue`, "--red")}</span>`
-      : html.async`<span title="${row.due ? html.async`${t`Due`} ${row.due}` : ""}">${status(app, row.status)}</span>`}
+      : html.async`<span title="${row.due ? html.async`${t`Due`} ${row.due}` : ""}">${docStatus(app, row)}</span>`}
         ${partly(row) ? html.async`<small title="${t`Paid`}">${money(row.paid, row.currency)}</small>` : ""}
       <td>${refLink(node, row.ref)}`)}
     ${pager(pageUrl, url, { page, shown: rows.length, total, per: PER_PAGE, span: 7 })}
@@ -150,6 +150,11 @@ const typeName = (app: App, type: unknown) =>
 /** Open past its due date — what claims something: an invoice, a reminder's fees. */
 const overdue = (row: Row) =>
   row.status === "open" && ["invoice", "reminder"].includes(String(row.type)) && !!row.due && String(row.due) < today();
+
+/** A reminder without fees asks nothing of its own and is `paid` once issued — shown so, it would
+ *  read as if what it reminds of were paid. */
+const docStatus = (app: App, row: Row) =>
+  row.type === "reminder" && row.status === "paid" && !Number(row.total) ? badge(app.t`issued`) : status(app, row.status);
 
 /** Open with part of it paid: the status alone would not tell. */
 const partly = (row: Row) => row.status === "open" && Number(row.paid) !== 0 && Number(row.paid) !== Number(row.total);
@@ -390,7 +395,7 @@ async function detail(node: Node, id: number) {
       <a href="${pageUrl}">${t`Invoices`}</a> › ${typeName(app, row.type)} ${row.number || `#${id}`}
     </div>
     <table class=u2-table>
-      ${field(t`Status`, status(app, row.status))}
+      ${field(t`Status`, docStatus(app, row))}
       ${field(t`User`, userLink(node, row.usr_id, users.get(Number(row.usr_id))))}
       ${field(t`Language`, row.lang)}
       ${field(t`Type`, typeName(app, row.type))}
@@ -545,7 +550,7 @@ export async function userInvoices(app: App, id: unknown, page: Node): Promise<H
     <td>${direction(row.direction, row.direction === "out" ? t`issued` : t`received`)}
     <td>${row.date}
     <td style="text-align:end">${money(row.total, row.currency)}
-    <td>${status(app, row.status)}`)}
+    <td>${docStatus(app, row)}`)}
   </table>${all}`;
 }
 

@@ -288,7 +288,11 @@ test("a pro forma becomes its invoice; an invoice is held, reminded, written off
     await act("release", invoice);
     const reminder = idOf(await act("remind", invoice));
     assertEquals(await app.db.one`SELECT type FROM invoice WHERE id = ${reminder}`, "reminder");
-    assertStringIncludes(String(await as(`${base}?id=${reminder}`, (ctx) => render(node, { ctx }))), "Reminded invoices");
+    const shown = String(await as(`${base}?id=${reminder}`, (ctx) => render(node, { ctx })));
+    assertStringIncludes(shown, "Reminded invoices");
+    // no fees: paid as issued, yet shown as issued — "paid" would read as if the invoice were
+    assertEquals(await app.db.one`SELECT status FROM invoice WHERE id = ${reminder}`, "paid");
+    assert(shown.includes(">issued</small>") && !shown.includes(">paid</small>"));
     // the invoice names the reminders it is on
     assertStringIncludes(String(await as(`${base}?id=${invoice}`, (ctx) => render(node, { ctx }))), `?id=${reminder}"`);
     await act("writeOff", invoice);
