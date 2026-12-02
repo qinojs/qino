@@ -41,8 +41,15 @@ cms.contPos.prototype = {
   mark(e) {
     const _ = cms.contPos;
     e?.stopPropagation(); // nested
+    const open = !_.moving && menu.matches(':popover-open');
     // already marked and shown: every mouseover inside the block lands here
-    if (_.active === this && !_.moving && menu.matches(':popover-open')) return clearTimeout(_.outTimer);
+    if (_.active === this && open) return clearTimeout(_.outTimer);
+    // into the parent: the menu sits there, above the block — reaching it in time keeps the block
+    if (e?.type === 'mouseover' && open && this.el.contains(_.active?.el)) {
+      clearTimeout(_.outTimer);
+      _.outTimer = setTimeout(() => this.mark(), 300);
+      return;
+    }
     _.active?.unmark();
     //_.active && _.active.unmark();
     if (_.moving || _.active === this /*|| this.el.classList.contains('qgCMS-dropTarget')*/) { _.active = null; return; }
@@ -132,7 +139,9 @@ const menu = dom.el(
 root.append(menu);
 menu.drag = menu.querySelector('.-drag');
 menu.mod  = menu.querySelector('.-mod');
-menu.addEventListener('mouseenter', e => p.active?.mark(e) )
+// mouseover, not mouseenter: Chrome sends a stray mouseleave + mouseover while the pointer rests on
+// the menu, and only the mouseover tells the block to stay
+menu.addEventListener('mouseover', e => p.active?.mark(e) )
 menu.addEventListener('mouseleave', e => p.active?.unmarkDelay(e) )
 menu.addEventListener('click',     e => e.stopPropagation() );
 menu.addEventListener('mousedown', e => e.stopPropagation() );
