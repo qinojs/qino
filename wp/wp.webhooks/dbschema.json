@@ -1,0 +1,33 @@
+{
+  "properties": {
+    "wp_webhook": {
+      "additionalProperties": {
+        "properties": {
+          "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
+          "name": { "type": "string", "maxLength": 120 },
+          "url": { "type": "string", "maxLength": 500 },
+          "events": { "type": "string", "maxLength": 300, "default": "*" },
+          "secret": { "type": "string", "maxLength": 128, "default": "" },
+          "active": { "type": "boolean", "default": true },
+          "last_status": { "type": "integer", "default": 0 },
+          "last_error": { "type": "string", "maxLength": 300, "default": "" },
+          "last_at": { "type": "integer", "default": 0 }
+        },
+        "required": ["id", "name", "url", "events", "secret", "active", "last_status", "last_error", "last_at"]
+      }
+    },
+    "wp_webhook_log": {
+      "additionalProperties": {
+        "properties": {
+          "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
+          "webhook_id": { "type": "integer", "x-index": true },
+          "event": { "type": "string", "maxLength": 80 },
+          "status": { "type": "integer", "default": 0 },
+          "error": { "type": "string", "maxLength": 300, "default": "" },
+          "created": { "type": "integer", "default": 0 }
+        },
+        "required": ["id", "webhook_id", "event", "status", "error", "created"]
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+.wp-consent-dialog {
+  max-width: 34rem;
+  padding: 1.25rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+}
+.wp-consent-dialog > .-cats {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+.wp-consent-dialog > .-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}

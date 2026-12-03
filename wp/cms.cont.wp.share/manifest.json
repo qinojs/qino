@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.share",
+  "description": "Zero-tracking social share buttons (Web Share, Bluesky, Mastodon, LinkedIn, X, WhatsApp, Email, Copy Link).",
+  "dependencies": ["core", "cms"]
+}

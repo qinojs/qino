@@ -1,0 +1,5 @@
+{
+  "name": "wp.seo",
+  "description": "Canonical URLs, full OpenGraph/Twitter tags, Organization/WebSite JSON-LD, x-default hreflang, robots.txt rules, and custom head/CSS/JS injection.",
+  "dependencies": ["core", "cms", "seo", "cms.seo", "identity"]
+}

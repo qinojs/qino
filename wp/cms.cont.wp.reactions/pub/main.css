@@ -1,0 +1,30 @@
+.wp-reactions {
+  margin-block: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.wp-reactions > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 0.875em;
+  cursor: pointer;
+}
+.wp-reactions > button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.wp-reactions > button[aria-pressed="true"] {
+  border-color: currentColor;
+  font-weight: 600;
+}
+.wp-reactions > button > .-count {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}

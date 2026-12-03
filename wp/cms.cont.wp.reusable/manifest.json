@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.reusable",
+  "description": "Synced reusable blocks: edit a block once in the central library and update every page where it is embedded.",
+  "dependencies": ["core", "cms"]
+}

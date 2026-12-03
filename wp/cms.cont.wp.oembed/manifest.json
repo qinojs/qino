@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.oembed",
+  "description": "Privacy-friendly embeds for YouTube (youtube-nocookie.com), Vimeo, Spotify, SoundCloud, TikTok, and CodePen with optional 2-click consent facade.",
+  "dependencies": ["core", "cms"]
+}

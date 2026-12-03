@@ -1,0 +1,14 @@
+{
+  "properties": {
+    "wp_reaction": {
+      "additionalProperties": {
+        "properties": {
+          "page_id": { "type": "integer", "x-index": "primary" },
+          "kind": { "type": "string", "maxLength": 24, "x-index": "primary" },
+          "count": { "type": "integer", "default": 0 }
+        },
+        "required": ["page_id", "kind", "count"]
+      }
+    }
+  }
+}

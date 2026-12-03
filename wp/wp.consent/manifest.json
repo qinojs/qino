@@ -1,0 +1,5 @@
+{
+  "name": "wp.consent",
+  "description": "GDPR cookie consent manager with granular categories, third-party script blocking, withdrawal trigger, and optional consent log.",
+  "dependencies": ["core", "cms"]
+}

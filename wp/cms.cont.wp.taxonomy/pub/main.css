@@ -1,0 +1,9 @@
+.wp-taxonomy-terms > ul,
+.wp-taxonomy-cloud > ul {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 0.4rem;
+}

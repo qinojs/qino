@@ -1,0 +1,68 @@
+import { Access, html, Output, sql, unixTime } from "@qino/qino";
+import { backend } from "@qino/qino/cms.backend";
+
+import manifest from "./manifest.json" with { type: "json" };
+
+import type { App, Ctx, HtmlString } from "@qino/qino";
+import type { Node } from "@qino/qino/cms";
+
+const { name } = manifest;
+
+const SKIP_TABLES = new Set(["sess", "request_log"]);
+
+export async function install({ app }: { app: App }): Promise<void> {
+  await backend.install(app, name, { en: "Site Backup", de: "Site-Backup" });
+}
+
+export async function uninstall({ app }: { app: App }): Promise<void> {
+  await backend.uninstall(app, name);
+}
+
+/** Dump all application tables (excluding volatile session/request logs) into a portable JSON snapshot. */
+export async function createJsonSnapshot(app: App): Promise<{ created: number; tables: Record<string, unknown[]> }> {
+  const names = await app.db.listTables();
+  const tables: Record<string, unknown[]> = {};
+  for (const table of names) {
+    if (SKIP_TABLES.has(table) || table.startsWith("sqlite_")) continue;
+    tables[table] = await app.db.query`SELECT * FROM ${sql.id(table)}`;
+  }
+  return { created: unixTime(), tables };
+}
+
+async function render(node: Node, { ctx }: { ctx: Ctx }) {
+  const { t } = node.app;
+  const tables = (await node.app.db.listTables()).filter((n) => !SKIP_TABLES.has(n) && !n.startsWith("sqlite_"));
+
+  return html.async`<div class=u2-card style="max-width:42rem">
+    <div class=-head>${t`Standalone Site Backup`}</div>
+    <p>${t`Export all application tables (${tables.length}) as a portable JSON snapshot directly from the browser — no server daemon required.`}</p>
+    <p><a href="${ctx.req.appUrl}api/${name}/download" download="qino-backup.json"><button type=button>${t`Download JSON backup`}</button></a></p>
+  </div>`;
+}
+
+export async function backendDashboardWidget(app: App): Promise<HtmlString> {
+  const tables = (await app.db.listTables()).filter((n) => !SKIP_TABLES.has(n) && !n.startsWith("sqlite_"));
+  return html.async`<div class=-body><b>${tables.length}</b> ${app.t`tables ready to export`}</div>`;
+}
+
+export const cms = { node: { render } };
+
+export const api = {
+  download: {
+    get: {
+      description: "Download a portable JSON backup of all application tables",
+      access: Access.SUPERUSER,
+      execute: async (_args: unknown, ctx: Ctx) => {
+        const snap = await createJsonSnapshot(ctx.app);
+        const filename = `qino-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        throw new Output(JSON.stringify(snap, null, 2), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Content-Disposition": `attachment; filename="${filename}"`,
+          },
+        });
+      },
+    },
+  },
+};

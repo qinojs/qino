@@ -1,0 +1,5 @@
+{
+  "name": "cms.backend.cms.wp_redirects",
+  "description": "Backend UI for regex/wildcard/410 redirect rules and the 404 error log.",
+  "dependencies": ["cms.backend", "wp.redirects"]
+}

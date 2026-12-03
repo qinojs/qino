@@ -1,0 +1,27 @@
+{
+  "properties": {
+    "wp_term": {
+      "additionalProperties": {
+        "properties": {
+          "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
+          "taxonomy": { "type": "string", "maxLength": 64, "default": "category", "x-index": true },
+          "slug": { "type": "string", "maxLength": 128, "x-index": true },
+          "name": { "type": "string", "maxLength": 160 },
+          "description": { "type": "string", "default": "" },
+          "parent_id": { "type": "integer", "default": 0 },
+          "sort": { "type": "integer", "default": 0 }
+        },
+        "required": ["id", "taxonomy", "slug", "name", "description", "parent_id", "sort"]
+      }
+    },
+    "wp_term_node": {
+      "additionalProperties": {
+        "properties": {
+          "term_id": { "type": "integer", "x-index": "primary" },
+          "page_id": { "type": "integer", "x-index": "primary" }
+        },
+        "required": ["term_id", "page_id"]
+      }
+    }
+  }
+}

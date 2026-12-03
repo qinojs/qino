@@ -1,0 +1,28 @@
+{
+  "properties": {
+    "wp_product_group": {
+      "additionalProperties": {
+        "properties": {
+          "product_id": { "type": "integer", "x-index": "primary" },
+          "grp_id": { "type": "integer", "x-index": "primary" }
+        },
+        "required": ["product_id", "grp_id"]
+      }
+    },
+    "wp_product_review": {
+      "additionalProperties": {
+        "properties": {
+          "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
+          "product_id": { "type": "integer", "x-index": true },
+          "usr_id": { "type": "integer", "default": 0 },
+          "author_name": { "type": "string", "maxLength": 120 },
+          "rating": { "type": "integer" },
+          "comment": { "type": "string", "default": "" },
+          "approved": { "type": "boolean", "default": false },
+          "created": { "type": "integer", "default": 0 }
+        },
+        "required": ["id", "product_id", "usr_id", "author_name", "rating", "comment", "approved", "created"]
+      }
+    }
+  }
+}

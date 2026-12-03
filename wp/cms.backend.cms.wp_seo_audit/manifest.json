@@ -1,0 +1,5 @@
+{
+  "name": "cms.backend.cms.wp_seo_audit",
+  "description": "Yoast/RankMath-style SEO Audit with traffic-light scores, title/description checks, share image check, and live Google SERP preview.",
+  "dependencies": ["cms.backend", "cms.seo", "wp.seo", "wp.workflow"]
+}

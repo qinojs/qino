@@ -1,0 +1,40 @@
+{
+  "properties": {
+    "wp_preview_token": {
+      "additionalProperties": {
+        "properties": {
+          "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
+          "page_id": { "type": "integer", "x-index": true },
+          "token": { "type": "string", "maxLength": 64, "x-index": "unique" },
+          "expires_at": { "type": "integer" },
+          "created_by": { "type": "integer", "default": 0 },
+          "created_at": { "type": "integer", "default": 0 }
+        },
+        "required": ["id", "page_id", "token", "expires_at", "created_by", "created_at"]
+      }
+    },
+    "wp_page_meta": {
+      "additionalProperties": {
+        "properties": {
+          "page_id": { "type": "integer", "x-index": "primary" },
+          "author_id": { "type": "integer", "default": 0 },
+          "status": { "type": "string", "maxLength": 32, "default": "draft" },
+          "sticky": { "type": "boolean", "default": false },
+          "updated_at": { "type": "integer", "default": 0 }
+        },
+        "required": ["page_id", "author_id", "status", "sticky", "updated_at"]
+      }
+    },
+    "wp_edit_lock": {
+      "additionalProperties": {
+        "properties": {
+          "page_id": { "type": "integer", "x-index": "primary" },
+          "usr_id": { "type": "integer" },
+          "locked_at": { "type": "integer" },
+          "expires_at": { "type": "integer" }
+        },
+        "required": ["page_id", "usr_id", "locked_at", "expires_at"]
+      }
+    }
+  }
+}

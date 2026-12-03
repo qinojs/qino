@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.menu",
+  "description": "Free-form navigation and mega-menu independent of the page tree, supporting external links, custom CSS classes, and new-tab targets.",
+  "dependencies": ["core", "cms", "wp.workflow"]
+}

@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.author",
+  "description": "WordPress-style Author Bio Box showing page author, initials avatar, post count, and archive link.",
+  "dependencies": ["core", "cms", "wp.workflow"]
+}

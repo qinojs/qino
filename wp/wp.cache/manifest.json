@@ -1,0 +1,5 @@
+{
+  "name": "wp.cache",
+  "description": "Multi-tenant-safe full-page HTML cache for anonymous GET requests with automatic DB-write invalidation.",
+  "dependencies": ["core", "cms"]
+}

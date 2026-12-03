@@ -1,0 +1,5 @@
+{
+  "name": "wp.taxonomy",
+  "description": "Generic taxonomy system (categories, tags, and custom taxonomies) for any CMS page, including related-page queries.",
+  "dependencies": ["core", "cms"]
+}

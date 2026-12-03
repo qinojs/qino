@@ -1,0 +1,5 @@
+{
+  "name": "cms.backend.cms.wp_import",
+  "description": "Backend UI to import WordPress WXR (XML) exports and export Qino pages as JSON.",
+  "dependencies": ["cms.backend", "wp.import"]
+}

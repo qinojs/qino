@@ -1,0 +1,5 @@
+{
+  "name": "wp.redirects",
+  "description": "Automatic 301 redirects on slug changes, regex/wildcard/custom-status redirect rules, and non-blocking 404 hit logging.",
+  "dependencies": ["core", "cms"]
+}

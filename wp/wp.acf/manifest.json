@@ -1,0 +1,5 @@
+{
+  "name": "wp.acf",
+  "description": "No-code Custom Fields (ACF-style): define reusable typed field groups and store per-page structured values without SQL or code.",
+  "dependencies": ["core", "cms"]
+}

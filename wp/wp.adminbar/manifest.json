@@ -1,0 +1,5 @@
+{
+  "name": "wp.adminbar",
+  "description": "WordPress-style top admin bar for logged-in editors on the frontend: quick edit, +New, page status, preview link, cache purge, and Cmd+K search.",
+  "dependencies": ["core", "cms", "cms.backend"]
+}

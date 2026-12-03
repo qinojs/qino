@@ -1,0 +1,108 @@
+.wp-blog {
+  display: grid;
+  gap: 1.25rem;
+}
+.wp-blog > .-filters,
+.wp-blog > .-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.wp-blog > .-filters > .-feeds {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 0.75rem;
+  font-size: 0.85em;
+}
+.wp-blog > .-filters > .-active-filter {
+  font-size: 0.85em;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color, currentColor) 10%, transparent);
+}
+.wp-blog > .-posts {
+  display: grid;
+  gap: 1.25rem;
+}
+.wp-blog.-grid > .-posts {
+  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+}
+.wp-blog-post {
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: var(--radius, 0.5rem);
+  overflow: hidden;
+  display: grid;
+}
+.wp-blog.-list .wp-blog-post.-has-cover {
+  grid-template-columns: minmax(10rem, 15rem) 1fr;
+}
+.wp-blog-post > .-cover {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.wp-blog-post > .-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.wp-blog-post > .-body {
+  padding: 1.25rem;
+  display: grid;
+  gap: 0.45rem;
+  align-content: start;
+}
+.wp-blog-post.-sticky {
+  border-inline-start: 0.25rem solid var(--color, currentColor);
+  background: color-mix(in srgb, var(--color, currentColor) 4%, transparent);
+}
+.wp-blog-post .-pinned {
+  justify-self: start;
+  font-size: 0.72em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color, currentColor) 35%, transparent);
+}
+.wp-blog-post h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.wp-blog-post .-meta {
+  font-size: 0.85em;
+  opacity: 0.72;
+}
+.wp-blog-post .-excerpt {
+  margin: 0.2rem 0 0;
+  line-height: 1.55;
+}
+.wp-blog-post .-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+.wp-blog-post .-badge {
+  font-size: 0.78em;
+  padding: 0.14rem 0.55rem;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 999px;
+  text-decoration: none;
+}
+.wp-blog-post .-badge:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.wp-blog > .-pager {
+  display: flex;
+  justify-content: space-between;
+}
+@media (max-width: 40rem) {
+  .wp-blog.-list .wp-blog-post.-has-cover {
+    grid-template-columns: 1fr;
+  }
+}

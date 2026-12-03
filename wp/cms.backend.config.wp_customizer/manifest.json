@@ -1,0 +1,5 @@
+{
+  "name": "cms.backend.config.wp_customizer",
+  "description": "Visual Site Customizer UI with 1-click theme presets, color pickers, typography, and spacing controls.",
+  "dependencies": ["cms.backend", "wp.customizer"]
+}

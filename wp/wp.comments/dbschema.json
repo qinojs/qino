@@ -1,0 +1,20 @@
+{
+  "properties": {
+    "wp_comment": {
+      "additionalProperties": {
+        "properties": {
+          "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
+          "page_id": { "type": "integer", "x-index": true },
+          "parent_id": { "type": "integer", "default": 0, "x-index": true },
+          "usr_id": { "type": "integer", "default": 0 },
+          "author_name": { "type": "string", "maxLength": 120 },
+          "author_email": { "type": "string", "maxLength": 200, "default": "" },
+          "body": { "type": "string" },
+          "status": { "type": "string", "maxLength": 20, "default": "pending", "x-index": true },
+          "created": { "type": "integer", "default": 0 }
+        },
+        "required": ["id", "page_id", "parent_id", "usr_id", "author_name", "author_email", "body", "status", "created"]
+      }
+    }
+  }
+}

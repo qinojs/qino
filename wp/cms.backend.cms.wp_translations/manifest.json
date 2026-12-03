@@ -1,0 +1,5 @@
+{
+  "name": "cms.backend.cms.wp_translations",
+  "description": "WPML/Polylang-style page translation status matrix across all configured site languages.",
+  "dependencies": ["cms.backend", "cms", "wp.workflow"]
+}

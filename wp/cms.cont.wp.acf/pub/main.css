@@ -1,0 +1,15 @@
+.wp-acf {
+  margin-block: 1rem;
+}
+.wp-acf > .-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0 0 0.75rem;
+}
+.wp-acf > .-list > dt {
+  font-weight: 600;
+}
+.wp-acf > .-list > dd {
+  margin: 0;
+}

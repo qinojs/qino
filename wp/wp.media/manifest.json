@@ -1,0 +1,5 @@
+{
+  "name": "wp.media",
+  "description": "Global media attachment metadata (alt text, caption, title, description, copyright, folder) and filtered media search API.",
+  "dependencies": ["core", "cms"]
+}

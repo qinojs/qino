@@ -1,0 +1,5 @@
+{
+  "name": "wp.shop_extras",
+  "description": "Shop enhancements: auto-attach PDF invoice to order confirmation emails, paid membership group sync, low-stock admin alerts, and product reviews.",
+  "dependencies": ["core", "cms", "cms.shop", "cms.shop.mail", "cms.shop.invoice", "fin.invoice", "messaging.email"]
+}

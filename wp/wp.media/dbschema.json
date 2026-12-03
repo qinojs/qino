@@ -1,0 +1,19 @@
+{
+  "properties": {
+    "wp_file_meta": {
+      "additionalProperties": {
+        "properties": {
+          "file_id": { "type": "integer", "x-index": "primary" },
+          "alt": { "type": "string", "maxLength": 300, "default": "" },
+          "caption": { "type": "string", "default": "" },
+          "title": { "type": "string", "maxLength": 200, "default": "" },
+          "description": { "type": "string", "default": "" },
+          "copyright": { "type": "string", "maxLength": 255, "default": "" },
+          "folder": { "type": "string", "maxLength": 120, "default": "", "x-index": true },
+          "updated": { "type": "integer", "default": 0 }
+        },
+        "required": ["file_id", "alt", "caption", "title", "description", "copyright", "folder", "updated"]
+      }
+    }
+  }
+}

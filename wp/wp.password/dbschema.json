@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "wp_page_password": {
+      "additionalProperties": {
+        "properties": {
+          "page_id": { "type": "integer", "x-index": "primary" },
+          "password_hash": { "type": "string", "maxLength": 255 },
+          "hint": { "type": "string", "maxLength": 255, "default": "" },
+          "updated": { "type": "integer", "default": 0 }
+        },
+        "required": ["page_id", "password_hash", "hint", "updated"]
+      }
+    }
+  }
+}

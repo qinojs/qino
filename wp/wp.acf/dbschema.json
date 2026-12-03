@@ -1,0 +1,27 @@
+{
+  "properties": {
+    "wp_field_group": {
+      "additionalProperties": {
+        "properties": {
+          "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
+          "slug": { "type": "string", "maxLength": 80, "x-index": "unique" },
+          "title": { "type": "string", "maxLength": 160 },
+          "fields_json": { "type": "string", "default": "[]" },
+          "updated": { "type": "integer", "default": 0 }
+        },
+        "required": ["id", "slug", "title", "fields_json", "updated"]
+      }
+    },
+    "wp_field_value": {
+      "additionalProperties": {
+        "properties": {
+          "page_id": { "type": "integer", "x-index": "primary" },
+          "group_slug": { "type": "string", "maxLength": 80, "x-index": "primary" },
+          "field_key": { "type": "string", "maxLength": 80, "x-index": "primary" },
+          "value": { "type": "string", "default": "" }
+        },
+        "required": ["page_id", "group_slug", "field_key", "value"]
+      }
+    }
+  }
+}

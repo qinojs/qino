@@ -1,0 +1,5 @@
+{
+  "name": "wp.password",
+  "description": "Password-protected CMS pages without requiring a user account.",
+  "dependencies": ["core", "cms", "u2"]
+}

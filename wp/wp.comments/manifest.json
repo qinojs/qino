@@ -1,0 +1,5 @@
+{
+  "name": "wp.comments",
+  "description": "WordPress-style threaded/nested comments engine with moderation queue (approved/pending/spam/trash) and REST API.",
+  "dependencies": ["core", "cms"]
+}

@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "wp_redirect_rule": {
+      "additionalProperties": {
+        "properties": {
+          "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
+          "pattern": { "type": "string", "maxLength": 255 },
+          "target": { "type": "string", "maxLength": 500, "default": "" },
+          "status": { "type": "integer", "default": 301 },
+          "is_regex": { "type": "boolean", "default": false },
+          "active": { "type": "boolean", "default": true },
+          "hits": { "type": "integer", "default": 0 },
+          "created": { "type": "integer", "default": 0 }
+        },
+        "required": ["id", "pattern", "target", "status", "is_regex", "active", "hits", "created"]
+      }
+    },
+    "wp_404_log": {
+      "additionalProperties": {
+        "properties": {
+          "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
+          "path": { "type": "string", "maxLength": 255, "x-index": "unique" },
+          "referer": { "type": "string", "maxLength": 500, "default": "" },
+          "hits": { "type": "integer", "default": 1 },
+          "first_seen": { "type": "integer", "default": 0 },
+          "last_seen": { "type": "integer", "default": 0 }
+        },
+        "required": ["id", "path", "referer", "hits", "first_seen", "last_seen"]
+      }
+    }
+  }
+}

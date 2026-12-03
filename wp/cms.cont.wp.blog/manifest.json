@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.blog",
+  "description": "WordPress-style Blog Loop with sticky posts, category/tag/author/date filtering, reading time, pagination, and JSON/RSS feeds.",
+  "dependencies": ["core", "cms", "cms.image", "cms.seo", "u2", "wp.taxonomy", "wp.workflow"]
+}

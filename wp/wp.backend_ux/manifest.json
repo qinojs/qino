@@ -1,0 +1,5 @@
+{
+  "name": "wp.backend_ux",
+  "description": "Mobile backend touch-menu fix, global Cmd+K / Ctrl+K command palette, predefined editorial groups, and user invitation API.",
+  "dependencies": ["core", "cms", "cms.backend"]
+}

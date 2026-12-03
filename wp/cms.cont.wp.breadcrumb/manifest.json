@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.breadcrumb",
+  "description": "Frontend breadcrumb navigation with automatic Schema.org BreadcrumbList JSON-LD.",
+  "dependencies": ["core", "cms", "seo"]
+}

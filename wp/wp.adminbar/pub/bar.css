@@ -1,0 +1,104 @@
+body.wp-has-adminbar {
+  padding-top: 2.25rem;
+}
+#wp-adminbar {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 2.25rem;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-inline: 0.75rem;
+  background: #1d2327;
+  color: #f0f0f1;
+  font: 500 0.8125rem/1 system-ui, -apple-system, sans-serif;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+#wp-adminbar > .-group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+#wp-adminbar a,
+#wp-adminbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.25rem;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#wp-adminbar a:hover,
+#wp-adminbar button:hover {
+  background: #2c3338;
+  color: #72aee6;
+}
+#wp-adminbar svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex-shrink: 0;
+}
+#wp-adminbar .-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #dcdcde;
+}
+#wp-adminbar .-badge::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: #00a32a;
+}
+#wp-adminbar .-badge[data-status="Draft"]::before { background: #dba617; }
+#wp-adminbar .-badge[data-status="Pending Review"]::before { background: #72aee6; }
+#wp-adminbar .-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding-inline: 0.25rem;
+  border-radius: 999px;
+  background: #d63638;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+#wp-adminbar .-menu {
+  position: relative;
+}
+#wp-adminbar .-menu > .-drop {
+  display: none;
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  min-width: 11rem;
+  padding: 0.35rem;
+  background: #2c3338;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.3rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  z-index: 9600;
+}
+#wp-adminbar .-menu:hover > .-drop,
+#wp-adminbar .-menu:focus-within > .-drop {
+  display: grid;
+  gap: 0.1rem;
+}
+#wp-adminbar .-menu > .-drop > a {
+  padding: 0.4rem 0.6rem;
+}

@@ -1,0 +1,5 @@
+{
+  "name": "cms.backend.cms.wp_posts",
+  "description": "WordPress-style All Posts & Pages management screen with Quick Draft, status filters, sticky toggle, preview links, and 1-click publish/review.",
+  "dependencies": ["cms.backend", "wp.workflow", "wp.taxonomy"]
+}

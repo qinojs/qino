@@ -1,0 +1,5 @@
+{
+  "name": "wp.workflow",
+  "description": "Shareable preview links for unpublished drafts, editorial status (draft/pending_review/approved), author ownership enforcement, and concurrent edit locking.",
+  "dependencies": ["core", "cms"]
+}

@@ -1,0 +1,5 @@
+{
+  "name": "cms.backend.cms.wp_acf",
+  "description": "Visual Custom Field Group Builder (ACF-style) in the backend.",
+  "dependencies": ["cms.backend", "wp.acf"]
+}

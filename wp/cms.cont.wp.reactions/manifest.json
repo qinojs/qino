@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.reactions",
+  "description": "Lightweight Likes & Emoji Reactions block (👍 ❤️ 🎉) with per-session duplicate protection.",
+  "dependencies": ["core", "cms"]
+}

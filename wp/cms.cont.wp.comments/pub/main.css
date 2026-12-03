@@ -1,0 +1,45 @@
+.wp-comments {
+  margin-block: 1.5rem;
+}
+.wp-comments .wp-comment-list {
+  list-style: none;
+  padding-inline-start: 0;
+  display: grid;
+  gap: 0.85rem;
+}
+.wp-comments .wp-comment-list .wp-comment-list {
+  padding-inline-start: 1.5rem;
+  border-inline-start: 2px solid color-mix(in srgb, currentColor 18%, transparent);
+  margin-top: 0.65rem;
+}
+.wp-comments .-comment {
+  padding: 0.8rem 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, currentColor 2%, transparent);
+}
+.wp-comments .-comment > header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.wp-comments .-comment > footer {
+  display: flex;
+  gap: 0.75rem;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+.wp-comments .-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  max-width: 34rem;
+}
+.wp-comments .-form > label {
+  display: grid;
+  gap: 0.25rem;
+}
+.wp-comments .-form > button {
+  justify-self: start;
+}

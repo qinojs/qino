@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.comments",
+  "description": "Threaded WordPress-style comments block with nested replies, honeypot spam protection, and inline moderation.",
+  "dependencies": ["core", "cms", "wp.comments"]
+}

@@ -1,0 +1,5 @@
+{
+  "name": "wp.webhooks",
+  "description": "Non-blocking HMAC-signed outgoing HTTP webhooks triggered by CMS, form, user, and shop table events.",
+  "dependencies": ["core"]
+}

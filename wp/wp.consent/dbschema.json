@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "wp_consent_log": {
+      "additionalProperties": {
+        "properties": {
+          "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
+          "version": { "type": "string", "maxLength": 32, "default": "1" },
+          "choices": { "type": "string" },
+          "created": { "type": "integer", "default": 0 }
+        },
+        "required": ["id", "version", "choices", "created"]
+      }
+    }
+  }
+}

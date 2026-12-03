@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.darkmode",
+  "description": "Visitor-facing Dark / Light / System color-scheme toggle button with localStorage persistence.",
+  "dependencies": ["core", "cms"]
+}

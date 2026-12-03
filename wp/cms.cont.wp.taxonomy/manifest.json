@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.taxonomy",
+  "description": "Display page categories/tags (with inline editor), taxonomy archives with pagination, tag clouds, or related pages.",
+  "dependencies": ["core", "cms", "wp.taxonomy"]
+}

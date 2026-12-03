@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.callout",
+  "description": "Callout / Notice block (info, tip, warning, danger, note) with inline-editable title and body.",
+  "dependencies": ["core", "cms"]
+}

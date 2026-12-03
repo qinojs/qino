@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.code",
+  "description": "Code block with language label, optional filename, and one-click copy button.",
+  "dependencies": ["core", "cms"]
+}

@@ -1,0 +1,57 @@
+.wp-reviews {
+  margin-block: 2rem;
+}
+.wp-reviews > .-list {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1rem 1.5rem;
+}
+.wp-review-card {
+  padding: 0.85rem 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: var(--radius, 0.5rem);
+}
+.wp-review-card > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+.wp-review-card .-stars {
+  color: #d97706;
+  letter-spacing: 0.05em;
+}
+.wp-review-card > header > small {
+  margin-inline-start: auto;
+  opacity: 0.7;
+}
+.wp-review-card > p {
+  margin: 0;
+}
+.wp-review-card .-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
+.wp-reviews > .-form {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: var(--radius, 0.5rem);
+}
+.wp-reviews > .-form > h4 {
+  margin: 0;
+}
+.wp-reviews > .-form > .-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+.wp-reviews > .-form label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}

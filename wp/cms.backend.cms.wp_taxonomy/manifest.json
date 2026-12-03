@@ -1,0 +1,5 @@
+{
+  "name": "cms.backend.cms.wp_taxonomy",
+  "description": "Backend UI to manage categories, tags, and custom taxonomies.",
+  "dependencies": ["cms.backend", "wp.taxonomy"]
+}

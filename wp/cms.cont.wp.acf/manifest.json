@@ -1,0 +1,5 @@
+{
+  "name": "cms.cont.wp.acf",
+  "description": "Display and inline-edit ACF custom field group values on any CMS page.",
+  "dependencies": ["core", "cms", "wp.acf"]
+}
