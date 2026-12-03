@@ -4,6 +4,7 @@ import { App, Ctx, fs, Output, requestStorage, runAs } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import { assertEquals } from "@qino/qino/tests";
 
+import { Query } from "../lib/query.ts";
 import { cms as dbtable, route } from "../plugin.ts";
 
 import type { Node } from "@qino/qino/cms";
@@ -58,6 +59,49 @@ test("cms.cont.dbtable: fields along references, bounded by a fixed field, searc
     await run(() => dbtable.node.api(node, { do: "search", value: "be", id: "7" }));
     const searched = await run(async () => String(await node.htmlRaw()));
     assertEquals([searched.includes("Ben"), searched.includes("Anna")], [true, false]);
+  } finally {
+    await close();
+  }
+});
+
+test("cms.cont.dbtable: columns of one row pointing here, chosen by ref_where", async () => {
+  const { app, page, run, close } = await setup();
+  try {
+    await app.db.exec`CREATE TABLE contact (type TEXT, address TEXT, pupil_id INTEGER, school_id INTEGER, main INTEGER, PRIMARY KEY (type, address))`;
+    await app.db.exec`INSERT INTO contact VALUES ('email', 'b@x', 1, 2, 1), ('email', 'a@x', 1, 1, 0), ('email', 'c@x', 1, 1, 1), ('phone', '1', 2, 1, 1)`;
+    await app.db.exec`ALTER TABLE pupil ADD COLUMN pupil_id INTEGER`;
+    await app.db.exec`UPDATE pupil SET pupil_id = 1 WHERE id > 1`;
+    await app.db.loadTables();
+    const ref_where = "type = 'email' AND contact.main = 1";
+    const node = await page.createCont({
+      module: "cms.cont.dbtable",
+      settings: { table: "pupil", order: "mail DESC, name", field_order: "name,mail,main,school,any,child", fields: {
+        name: { search: true },
+        mail: { path: "contact-pupil_id.address", ref_where, search: true, sort: true, filter: true, edit: true },
+        main: { path: "contact-pupil_id.main", ref_where },
+        school: { path: "contact-pupil_id.school_id.name", ref_where }, // on along a reference
+        any: { path: "contact-pupil_id.address" }, // another row of the same table
+        child: { path: "pupil-pupil_id.name" }, // a table pointing to itself
+      } },
+    });
+    const rows = (state = {}) => run(async () => (await (await Query.of(node, { user: state }))!.rows(app.db)).map((r) =>
+      [r.name, r.mail, r.main, r.school, r.any, r.child].map((v) => v ?? "-").join(" ")));
+    // two main addresses: the first by key, and Anna shows once; without one a row stays
+    assertEquals(await rows(), ["Anna b@x 1 South a@x Ben", "Ben - - - 1 -", "Cleo - - - - -"]);
+    assertEquals(await rows({ search: "b@" }), ["Anna b@x 1 South a@x Ben"]);
+    assertEquals(await rows({ filters: { mail: "b@x" } }), ["Anna b@x 1 South a@x Ben"]);
+    const q = (await run(() => Query.of(node)))!;
+    assertEquals(await q.count(app.db), 3);
+    assertEquals([...(await q.select()).parts.map((p) => "text" in p ? p.text : "").join("").matchAll(/LEFT JOIN/g)].length, 4); // mail, main and school share one
+    assertEquals(await run(() => dbtable.node.api(node, { do: "update", row: 1, field: "mail", value: "X" })), { error: "not editable" });
+
+    await app.settings.core.url("https://example.test/");
+    const su = Number(await app.db.table("usr").insert({ username: "su@example.test", active: 1, superuser: 1 }));
+    const api = (vars: Record<string, unknown>) => runAs(app, su, "test", () => dbtable.node.api(node, vars)) as Promise<Record<string, unknown>>;
+    assertEquals(((await api({ do: "columns", table: "pupil" })).children as string[]).sort(), ["contact-pupil_id", "pupil-pupil_id"]);
+    assertEquals(await api({ do: "add", path: "contact-pupil_id.type" }), { name: "type" });
+    assertEquals(await api({ do: "add", path: "school-name.id" }), { error: "unknown column" }); // points nowhere
+    await new Promise((resolve) => setTimeout(resolve, 50));
   } finally {
     await close();
   }

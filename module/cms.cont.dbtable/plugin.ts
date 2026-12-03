@@ -5,7 +5,7 @@ import { csv, getCtx, header, hee, html, isTrustedOrigin, Output, safeEqual, sql
 import { cms as cmsOf } from "@qino/qino/cms";
 import * as u2 from "@qino/qino/u2";
 
-import { columns, parentOf, placeholder, Query, setState, state, typeOf } from "./lib/query.ts";
+import { childrenOf, columns, parentOf, placeholder, Query, setState, state, stepTo, typeOf } from "./lib/query.ts";
 import { show, toDb, TYPES } from "./lib/types.ts";
 
 import type { App, Ctx } from "@qino/qino";
@@ -32,7 +32,7 @@ export const settingsSchema = {
       description: "The fields — each a column of the list, unless fixed —, keyed by name.",
       additionalProperties: {
         properties: {
-          path: { type: "string", description: "The column; along references `ref_id.column`. Default: the name." },
+          path: { type: "string", description: "The column; along references `ref_id.column`, or of one row pointing here `table-ref_id.column`. Default: the name." },
           type: { type: "string", enum: TYPES, description: "How it shows and is edited. Default: from the column." },
           edit: flag("Editable in the list."),
           insert: flag("Asked for when adding a row."),
@@ -45,7 +45,7 @@ export const settingsSchema = {
           link: { type: "string", description: "Page (id or URL) the value links to, as `?id=`." },
           choices: { type: "string", description: "For select: one per line, `value=Label` or just the value." },
           ref_label: { type: "string", description: "For reference: column or SQL expression naming the row pointed to (trusted)." },
-          ref_where: { type: "string", description: "For reference: SQL condition on the rows offered (trusted)." },
+          ref_where: { type: "string", description: "SQL condition (trusted). For reference: on the rows offered. For a row pointing here: which one." },
           size: { type: "string", description: "For image: `width x height` in px, e.g. 30x20." },
           cut: { type: "integer", description: "For textarea: characters shown in the list." },
         },
@@ -266,6 +266,7 @@ async function widgetApi(node: Node, vars: Record<string, unknown>) {
       if (!tables.includes(table)) return { error: "unknown table" };
       return {
         columns: (await columns(app, table)).map((c) => ({ name: c.name, type: c.type, primary: c.primary, parent: parentOf(app, table, c.name, tables) })),
+        children: childrenOf(app, table, tables),
       };
     }
     case "add": {
@@ -273,10 +274,10 @@ async function widgetApi(node: Node, vars: Record<string, unknown>) {
       const path = String(vars.path ?? "");
       const fields = node.settings.fields;
       const q = await Query.of(node);
-      if (!q || !/^\w+(\.\w+)*$/.test(path)) return { error: "invalid path" };
+      if (!q || !/^\w+([.-]\w+)*$/.test(path)) return { error: "invalid path" };
       let table = q.table;
       const parts = path.split(".");
-      for (const ref of parts.slice(0, -1)) table = parentOf(app, table, ref, tables) ?? "";
+      for (const ref of parts.slice(0, -1)) table = stepTo(app, table, ref, tables) ?? "";
       const column = (await columns(app, table)).find((c) => c.name === parts.at(-1));
       if (!column) return { error: "unknown column" };
       let name = parts.at(-1)!;

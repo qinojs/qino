@@ -73,9 +73,9 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
   const txt = (name) => texts[name] ?? { id: '', value: '' };
   const option = (value, active, label = value) => html.async`<option value="${value}" ${value === String(active ?? '') ? 'selected' : ''}>${label}`;
 
-  /* the columns of a table; a reference opens the columns of the row it points to */
+  /* the columns of a table; a reference opens the columns of the row it points to, a table pointing here its own */
   const columns = async (table, prefix) => {
-    const { columns = [] } = await call({ do: 'columns', table });
+    const { columns = [], children = [] } = await call({ do: 'columns', table });
     return html.async`<ul>${columns.map((c) => {
       const path = prefix + c.name;
       const used = names.some((n) => pathOf(n) === path);
@@ -83,7 +83,8 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
         ${c.parent ? html`<span class=-open data-table="${c.parent}" title="${c.parent}">▸</span>` : ''}
         <label><input type=checkbox class=-use ${used ? 'checked' : ''}> ${c.name}</label>
         <span class=-type>${c.type}${c.primary ? ' · key' : ''}${c.parent ? ' → ' + c.parent : ''}</span>`;
-    })}</ul>`;
+    })}${children.map((step) => html`<li data-path="${prefix + step}">
+        <span class=-open data-table="${step.split('-')[0]}" title="${step.split('-')[0]}">▸</span> ${step.replace('-', '.')} <span class=-type>←</span>`)}</ul>`;
   };
 
   const field = (name) => {
@@ -103,7 +104,7 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
         <label>${t`Link to page`} (id/URL):<input setting="fields.${name}.link" value="${set.link}"></label>
         <label class=-choices>${t`Choices, one per line (value=Label)`}:<textarea setting="fields.${name}.choices">${set.choices}</textarea></label>
         <label class=-ref>${t`Label of the row pointed to`} (SQL):<input setting="fields.${name}.ref_label" value="${set.ref_label}" placeholder="name"></label>
-        <label class=-ref>${t`Rows offered`} (SQL WHERE):<input setting="fields.${name}.ref_where" value="${set.ref_where}"></label>
+        <label class="${pathOf(name).includes('-') ? '' : '-ref'}">${pathOf(name).includes('-') ? t`Only rows where` : t`Rows offered`} (SQL WHERE):<input setting="fields.${name}.ref_where" value="${set.ref_where}"></label>
         <label class=-size>${t`Size`}:<input setting="fields.${name}.size" value="${set.size}" placeholder="30x20"></label>
         ${list ? html.async`<label class=-cut>${t`Characters in the list`}:<input type=number setting="fields.${name}.cut" value="${set.cut}"></label>` : ''}
         <button type=button class=-remove>${t`Remove field`}</button>
