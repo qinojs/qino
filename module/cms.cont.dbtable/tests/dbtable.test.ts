@@ -75,24 +75,25 @@ test("cms.cont.dbtable: columns of one row pointing here, chosen by ref_where", 
     const ref_where = "type = 'email' AND contact.main = 1";
     const node = await page.createCont({
       module: "cms.cont.dbtable",
-      settings: { table: "pupil", order: "mail DESC, name", field_order: "name,mail,main,school,any,child", fields: {
+      settings: { table: "pupil", order: "mail DESC, name", field_order: "name,mail,main,school,any,child,last", fields: {
         name: { search: true },
         mail: { path: "contact-pupil_id.address", ref_where, search: true, sort: true, filter: true, edit: true },
         main: { path: "contact-pupil_id.main", ref_where },
         school: { path: "contact-pupil_id.school_id.name", ref_where }, // on along a reference
         any: { path: "contact-pupil_id.address" }, // another row of the same table
         child: { path: "pupil-pupil_id.name" }, // a table pointing to itself
+        last: { path: "contact-pupil_id.address", ref_where: "type = 'email'", ref_order: "school_id = 1 DESC, address DESC" },
       } },
     });
     const rows = (state = {}) => run(async () => (await (await Query.of(node, { user: state }))!.rows(app.db)).map((r) =>
-      [r.name, r.mail, r.main, r.school, r.any, r.child].map((v) => v ?? "-").join(" ")));
+      [r.name, r.mail, r.main, r.school, r.any, r.child, r.last].map((v) => v ?? "-").join(" ")));
     // two main addresses: the first by key, and Anna shows once; without one a row stays
-    assertEquals(await rows(), ["Anna b@x 1 South a@x Ben", "Ben - - - 1 -", "Cleo - - - - -"]);
-    assertEquals(await rows({ search: "b@" }), ["Anna b@x 1 South a@x Ben"]);
-    assertEquals(await rows({ filters: { mail: "b@x" } }), ["Anna b@x 1 South a@x Ben"]);
+    assertEquals(await rows(), ["Anna b@x 1 South a@x Ben c@x", "Ben - - - 1 - -", "Cleo - - - - - -"]);
+    assertEquals(await rows({ search: "b@" }), ["Anna b@x 1 South a@x Ben c@x"]);
+    assertEquals(await rows({ filters: { mail: "b@x" } }), ["Anna b@x 1 South a@x Ben c@x"]);
     const q = (await run(() => Query.of(node)))!;
     assertEquals(await q.count(app.db), 3);
-    assertEquals([...(await q.select()).parts.map((p) => "text" in p ? p.text : "").join("").matchAll(/LEFT JOIN/g)].length, 4); // mail, main and school share one
+    assertEquals([...(await q.select()).parts.map((p) => "text" in p ? p.text : "").join("").matchAll(/LEFT JOIN/g)].length, 5); // mail, main and school share one
     assertEquals(await run(() => dbtable.node.api(node, { do: "update", row: 1, field: "mail", value: "X" })), { error: "not editable" });
 
     await app.settings.core.url("https://example.test/");

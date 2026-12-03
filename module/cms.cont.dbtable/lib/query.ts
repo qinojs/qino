@@ -130,24 +130,25 @@ export class Query {
     };
     this.#base = aliasOf(this.table);
     this.#from.push(sql`${sql.id(this.table)} AS ${sql.id(this.#base)}`);
-    // one join per path, shared by the fields along it; `which`: the condition choosing a row pointing here
+    // one join per path, shared by the fields along it; `where` and `order` choose a row pointing here
     type Join = { table: string; alias: string; columns: Column[] };
     const joins = new Map<string, Join>([["", { table: this.table, alias: this.#base, columns: own }]]);
-    const join = async (path: string[], which = ""): Promise<Join | undefined> => {
+    const join = async (path: string[], where = "", order = ""): Promise<Join | undefined> => {
       const last = path.at(-1) ?? "", back = last.includes("-");
-      const key = path.join(".") + (path.some((step) => step.includes("-")) ? " " + which : "");
+      const key = path.join(".") + (path.some((step) => step.includes("-")) ? JSON.stringify([where, order]) : "");
       if (joins.has(key)) return joins.get(key);
-      const up = await join(path.slice(0, -1), back ? "" : which);
+      const up = await (back ? join(path.slice(0, -1)) : join(path.slice(0, -1), where, order));
       if (up && back) {
         const table = stepTo(app, up.table, last, tables);
         if (!table) return;
         const j: Join = { table, alias: aliasOf(table), columns: await columns(app, table) };
-        // one row, the first by key, so the list never shows a row twice
+        // one row, the first by `order`, then by key, so the list never shows a row twice
         const inner = up.alias === table ? j.alias : table, ref = sql.id(last.split("-")[1]);
         const to = sql`${sql.id(up.alias)}.${sql.id(up.columns.find((c) => c.primary)?.name ?? "id")}`;
         const keys = (alias: string) => sql.join(j.columns.filter((c) => c.primary).map((c) => sql`${sql.id(alias)}.${sql.id(c.name)}`));
         this.#from.push(sql`LEFT JOIN ${sql.id(table)} AS ${sql.id(j.alias)} ON ${sql.id(j.alias)}.${ref} = ${to} AND (${keys(j.alias)}) = (
-          SELECT ${keys(inner)} FROM ${sql.id(table)} AS ${sql.id(inner)} WHERE ${sql.id(inner)}.${ref} = ${to} ${which ? sql.raw(`AND (${which})`) : sql``} ORDER BY ${keys(inner)} LIMIT 1)`);
+          SELECT ${keys(inner)} FROM ${sql.id(table)} AS ${sql.id(inner)} WHERE ${sql.id(inner)}.${ref} = ${to} ${where ? sql.raw(`AND (${where})`) : sql``}
+          ORDER BY ${order ? sql.raw(order + ",") : sql``} ${keys(inner)} LIMIT 1)`);
         joins.set(key, j);
         return j;
       }
@@ -166,7 +167,7 @@ export class Query {
     for (const name of this.#sorted(Object.keys(fields))) {
       const set = fields[name] ?? {};
       const path = String(set.path || name).split(".");
-      const from = await join(path.slice(0, -1), String(set.ref_where ?? "").trim()); // trusted SQL, as `where`
+      const from = await join(path.slice(0, -1), String(set.ref_where ?? "").trim(), String(set.ref_order ?? "").trim()); // trusted SQL, as `where`
       const column = from?.columns.find((c) => c.name === path.at(-1));
       if (!from || !column) continue; // a column gone since
       this.fields.set(name, Object.assign(new Field(), { name, path, table: from.table, from: from.alias, column, own: path.length === 1, set }));

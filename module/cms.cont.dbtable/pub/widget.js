@@ -105,6 +105,7 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
         <label class=-choices>${t`Choices, one per line (value=Label)`}:<textarea setting="fields.${name}.choices">${set.choices}</textarea></label>
         <label class=-ref>${t`Label of the row pointed to`} (SQL):<input setting="fields.${name}.ref_label" value="${set.ref_label}" placeholder="name"></label>
         <label class="${pathOf(name).includes('-') ? '' : '-ref'}">${pathOf(name).includes('-') ? t`Only rows where` : t`Rows offered`} (SQL WHERE):<input setting="fields.${name}.ref_where" value="${set.ref_where}"></label>
+        ${pathOf(name).includes('-') ? html.async`<label>${t`Order`} (SQL ORDER BY):<input setting="fields.${name}.ref_order" value="${set.ref_order}" placeholder="main DESC"></label>` : ''}
         <label class=-size>${t`Size`}:<input setting="fields.${name}.size" value="${set.size}" placeholder="30x20"></label>
         ${list ? html.async`<label class=-cut>${t`Characters in the list`}:<input type=number setting="fields.${name}.cut" value="${set.cut}"></label>` : ''}
         <button type=button class=-remove>${t`Remove field`}</button>
