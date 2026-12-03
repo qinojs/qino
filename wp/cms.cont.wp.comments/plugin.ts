@@ -1,9 +1,14 @@
 import { html, unixTime } from "@qino/qino";
+import { el } from "@qino/qino/u2";
 
 import type { Ctx, HtmlString, Row } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const MAX_DEPTH = 4;
+
+function initialsOf(name: unknown): string {
+  return String(name ?? "G").trim().split(/\s+/).map((w) => w[0]?.toUpperCase() ?? "").join("").slice(0, 2) || "G";
+}
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const { db, t } = node.app;
@@ -46,8 +51,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ? await db.query<Row>`SELECT * FROM wp_comment WHERE page_id = ${page.id} AND status IN (${"approved"}, ${"pending"}) ORDER BY created ASC, id ASC`
     : await db.query<Row>`SELECT * FROM wp_comment WHERE page_id = ${page.id} AND status = ${"approved"} ORDER BY created ASC, id ASC`;
 
+  const byId = new Map<number, Row>();
   const byParent = new Map<number, Row[]>();
   for (const r of rows) {
+    byId.set(Number(r.id), r);
     const pid = Number(r.parent_id) || 0;
     const list = byParent.get(pid) ?? [];
     list.push(r);
@@ -55,17 +62,22 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const replyTo = Math.max(0, Number(ctx.req.query.wp_reply) || 0);
+  const replyTarget = replyTo ? byId.get(replyTo) : undefined;
 
   const renderTree = (parentId: number, depth: number): HtmlString => {
     const list = byParent.get(parentId);
     if (!list?.length) return html``;
     return html`<ol class=wp-comment-list>${list.map((c) => {
       const id = Number(c.id);
-      const date = c.created ? new Date(Number(c.created) * 1000).toLocaleDateString(ctx.lang || undefined) : "";
       const canDelete = edit || (ctx.user && Number(c.usr_id) === ctx.user.id);
       return html`<li id="comment-${id}">
         <article class=-comment>
-          <header><b>${c.author_name}</b> <small>${date}</small>${c.status === "pending" ? html` <small>(Pending)</small>` : ""}</header>
+          <header>
+            <span class=wp-comment-avatar aria-hidden=true>${initialsOf(c.author_name)}</span>
+            <b>${c.author_name}</b>
+            <small>${el.time(c.created, { narrow: true })}</small>
+            ${c.status === "pending" ? html`<small class=-pending>Pending</small>` : ""}
+          </header>
           <p>${c.body}</p>
           <footer>
             ${depth < MAX_DEPTH ? html`<a href="?wp_reply=${id}#wp-comment-form">Reply</a>` : ""}
@@ -83,12 +95,15 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     ${rows.length ? renderTree(0, 0) : html.async`<p><small>${t`No comments yet. Be the first to reply.`}</small></p>`}
     <form method=post id=wp-comment-form class=-form>${node.cms.formFields(node)}
+      <h4>${replyTarget ? html.async`${t`Reply to`} ${replyTarget.author_name}` : t`Leave a comment`}</h4>
       <input type=hidden name=parent_id value="${replyTo}">
-      ${replyTo ? html`<p><small>Replying to #${replyTo} · <a href="?#wp-comment-form">Cancel</a></small></p>` : ""}
+      ${replyTo ? html`<p style="margin:0"><small><a href="?#wp-comment-form">Cancel reply</a></small></p>` : ""}
       <div style="display:none"><label>Website <input name=website tabindex=-1 autocomplete=off></label></div>
-      <label>${t`Name`} <input name=author_name required value="${ctx.user?.username ?? ""}"></label>
-      <label>${t`Email`} <input type=email name=author_email></label>
-      <label>${t`Comment`} <textarea name=body rows=4 required></textarea></label>
+      <div class=-row>
+        <label>${t`Name`} <input name=author_name required value="${ctx.user?.username ?? ""}"></label>
+        <label>${t`Email`} <input type=email name=author_email placeholder="optional"></label>
+      </div>
+      <label>${t`Comment`} <textarea name=body rows=4 required placeholder="${t`Write your comment`}…"></textarea></label>
       <button name=wp_comment_post value=1>${t`Post Comment`}</button>
     </form>
   </section>`;

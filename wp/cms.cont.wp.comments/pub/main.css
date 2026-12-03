@@ -1,5 +1,5 @@
 .wp-comments {
-  margin-block: 1.5rem;
+  margin-block: 2rem;
 }
 .wp-comments .wp-comment-list {
   list-style: none;
@@ -9,36 +9,74 @@
 }
 .wp-comments .wp-comment-list .wp-comment-list {
   padding-inline-start: 1.5rem;
-  border-inline-start: 2px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-inline-start: 2px solid color-mix(in srgb, var(--color, currentColor) 25%, transparent);
   margin-top: 0.65rem;
 }
 .wp-comments .-comment {
-  padding: 0.8rem 1rem;
+  padding: 0.9rem 1rem;
   border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-  border-radius: 0.5rem;
+  border-radius: var(--radius, 0.5rem);
   background: color-mix(in srgb, currentColor 2%, transparent);
 }
 .wp-comments .-comment > header {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.35rem;
+  gap: 0.55rem;
+  margin-bottom: 0.45rem;
+}
+.wp-comments .-comment > header > small {
+  opacity: 0.68;
+}
+.wp-comments .-comment > header > .-pending {
+  margin-inline-start: auto;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, #d97706 18%, transparent);
+  opacity: 1;
+}
+.wp-comment-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--color, #2271b1) 18%, transparent);
+  color: var(--color, #2271b1);
+  flex-shrink: 0;
+}
+.wp-comments .-comment > p {
+  margin: 0 0 0.5rem;
+  line-height: 1.55;
 }
 .wp-comments .-comment > footer {
   display: flex;
   gap: 0.75rem;
   font-size: 0.85em;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 .wp-comments .-form {
   display: grid;
   gap: 0.75rem;
-  margin-top: 1.5rem;
-  max-width: 34rem;
+  margin-top: 1.75rem;
+  padding: 1.1rem;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: var(--radius, 0.5rem);
+  max-width: 38rem;
 }
-.wp-comments .-form > label {
+.wp-comments .-form > h4 {
+  margin: 0;
+}
+.wp-comments .-form > .-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+.wp-comments .-form label {
   display: grid;
   gap: 0.25rem;
+  font-size: 0.875rem;
 }
 .wp-comments .-form > button {
   justify-self: start;

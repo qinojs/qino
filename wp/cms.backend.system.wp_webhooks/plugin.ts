@@ -1,5 +1,6 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
+import { el } from "@qino/qino/u2";
 
 import { deliver } from "../wp.webhooks/plugin.ts";
 import manifest from "./manifest.json" with { type: "json" };
@@ -19,6 +20,7 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 
 async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const { db, t } = node.app;
+  let notice = "";
 
   if (vars.create_hook && typeof vars.url === "string" && vars.url.trim()) {
     await db.table("wp_webhook").insert({
@@ -31,15 +33,28 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
       last_error: "",
       last_at: 0,
     });
+    notice = `Created webhook "${String(vars.name || "Webhook").trim()}".`;
+  }
+  if (vars.toggle_hook) {
+    const id = Number(vars.toggle_hook);
+    const cur = await db.row`SELECT active FROM wp_webhook WHERE id = ${id}`;
+    if (cur) {
+      await db.exec`UPDATE wp_webhook SET active = ${!cur.active} WHERE id = ${id}`;
+      notice = cur.active ? `Paused webhook #${id}.` : `Activated webhook #${id}.`;
+    }
   }
   if (vars.delete_hook) {
     const id = Number(vars.delete_hook);
     await db.exec`DELETE FROM wp_webhook_log WHERE webhook_id = ${id}`;
     await db.exec`DELETE FROM wp_webhook WHERE id = ${id}`;
+    notice = `Deleted webhook #${id}.`;
   }
   if (vars.ping_hook) {
     const hook = await db.row`SELECT * FROM wp_webhook WHERE id = ${Number(vars.ping_hook)}`;
-    if (hook) await deliver(node.app, hook, "ping", { test: true });
+    if (hook) {
+      await deliver(node.app, hook, "ping", { test: true });
+      notice = `Sent test ping to "${hook.name}".`;
+    }
   }
 
   const [hooks, logs] = await Promise.all([
@@ -47,24 +62,42 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
     db.query<Row>`SELECT * FROM wp_webhook_log ORDER BY id DESC LIMIT 50`,
   ]);
 
-  const hookRows = hooks.map((h) => html`<tr>
-    <td><b>${h.name}</b><br><small>${h.url}</small>
-    <td><code>${h.events}</code>
-    <td>${h.last_status || "—"}${h.last_error ? html` <small>(${h.last_error})</small>` : ""}
-    <td><form method=post style="display:inline">${node.cms.formFields(node)}<button name=ping_hook value="${h.id}">Ping</button></form>
-      <form method=post style="display:inline">${node.cms.formFields(node)}<button name=delete_hook value="${h.id}" class=u2-unstyle>✕</button></form>
-  </tr>`);
+  const hookRows = hooks.map((h) => {
+    const status = Number(h.last_status || 0);
+    const ok = status >= 200 && status < 300;
+    const pillClass = status ? (ok ? "-published" : "-trash") : "-draft";
+    return html`<tr>
+      <td>
+        <b>${h.name}</b> ${h.active ? html`<span class="wp-pill -published">Active</span>` : html`<span class="wp-pill -draft">Paused</span>`}
+        <br><small>${h.url}</small>
+      <td><code>${h.events}</code>
+      <td>
+        ${status ? html`<span class="wp-pill ${pillClass}">${status}</span>` : "—"}
+        ${h.last_at ? html` <small>${el.time(h.last_at, { narrow: true })}</small>` : ""}
+        ${h.last_error ? html`<br><small>${h.last_error}</small>` : ""}
+      <td style="white-space:nowrap">
+        <form method=post style="display:inline-flex;gap:.35rem;align-items:center">${node.cms.formFields(node)}
+          <button name=ping_hook value="${h.id}">Ping</button>
+          <button name=toggle_hook value="${h.id}" class=u2-unstyle>${h.active ? "Pause" : "Resume"}</button>
+          <button name=delete_hook value="${h.id}" class="u2-unstyle -danger">×</button>
+        </form>
+    </tr>`;
+  });
 
-  const logRows = logs.map((l) => html`<tr>
-    <td>#${l.webhook_id}
-    <td><code>${l.event}</code>
-    <td>${l.status || "—"}
-    <td><small>${l.error || "OK"}</small>
-  </tr>`);
+  const logRows = logs.map((l) => {
+    const st = Number(l.status || 0);
+    return html`<tr>
+      <td>#${l.webhook_id}
+      <td><code>${l.event}</code>
+      <td><span class="wp-pill ${st >= 200 && st < 300 ? "-published" : "-trash"}">${st || "ERR"}</span>
+      <td><small>${l.error || "OK"}</small>
+    </tr>`;
+  });
 
   return html.async`<div class=wp-split>
     <div class="u2-card -side">
       <div class=-head>${t`New Webhook`}</div>
+      ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
       <form method=post class=wp-form>${node.cms.formFields(node)}
         <label>${t`Name`} <input name=name required placeholder="Zapier / n8n"></label>
         <label>URL <input type=url name=url required placeholder="https://hooks.example.com/..."></label>
@@ -78,7 +111,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
       <div class=u2-card>
         <div class=-head>${t`Webhooks`} (${hooks.length})</div>
         <table class=u2-table>
-          <thead><tr><th>${t`Target`}<th>${t`Events`}<th>${t`Last`}<th></tr></thead>
+          <thead><tr><th>${t`Target`}<th>${t`Events`}<th>${t`Last Delivery`}<th></tr></thead>
           <tbody>${hookRows}</tbody>
         </table>
       </div>

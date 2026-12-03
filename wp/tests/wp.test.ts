@@ -393,3 +393,34 @@ test("cms.cont.wp.reusable: native system/reusable node syncs across pages", asy
     assertStringIncludes(await (await app.fetch(new Request(`https://example.test/${await p2.urlSeo("en")}`))).text(), "Version Two Promo");
   });
 });
+
+test("wp.customizer, author, comments & share: u2 CSS vars, Person JSON-LD, u2-time, and u2-behavior=share", async () => {
+  await withWpApp(["wp.customizer", "wp.workflow", "wp.comments", "cms.cont.wp.comments", "cms.cont.wp.author", "cms.cont.wp.share"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    await app.settings["wp.customizer"].preset("dark");
+
+    const root = await cms(app).node(1);
+    const page = await root.createChild({ access: 1, searchable: true });
+    await page.title("en", "Pro Widget");
+    const flex = await page.cont("main", "cms.cont.flexible");
+    await flex.createCont({ module: "cms.cont.wp.author" });
+    await flex.createCont({ module: "cms.cont.wp.comments" });
+    await flex.createCont({ module: "cms.cont.wp.share" });
+
+    const uid = Number(await app.db.table("usr").insert({ username: "ada", given_name: "Ada", family_name: "Lovelace" }));
+    await app.db.exec`UPDATE wp_page_meta SET author_id = ${uid} WHERE page_id = ${page.id}`;
+    await app.db.table("wp_comment").insert({
+      page_id: page.id, parent_id: 0, usr_id: 0, author_name: "Lena", author_email: "", body: "Excellent!", status: "approved", created: 100,
+    });
+
+    const res = await app.fetch(new Request(`https://example.test/${await page.urlSeo("en")}`));
+    assertEquals(res.status, 200);
+    const body = await res.text();
+    assertStringIncludes(body, "color-scheme:dark;");
+    assertStringIncludes(body, "--color-bg:#0f172a");
+    assertStringIncludes(body, '"@type":"Person"');
+    assertStringIncludes(body, "u2-behavior=share");
+    assertStringIncludes(body, "wp-comment-avatar");
+    assertStringIncludes(body, "<u2-time");
+  });
+});

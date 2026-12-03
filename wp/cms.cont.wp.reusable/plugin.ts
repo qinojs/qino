@@ -89,7 +89,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       activeSlugs.set(ctx, seen);
     }
     if (seen.has(slug)) {
-      return edit ? html`<div class=wp-reusable><small>${t`Recursive reusable block reference skipped`}: <code>${slug}</code></small></div>` : html``;
+      return edit ? html.async`<div class=wp-reusable><small>${t`Recursive reusable block reference skipped`}: <code>${slug}</code></small></div>` : html``;
     }
     seen.add(slug);
     try {
