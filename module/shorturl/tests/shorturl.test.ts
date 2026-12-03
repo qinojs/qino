@@ -36,6 +36,13 @@ test("the same target shortens to the same code, a different one does not", asyn
   assertEquals(await shorten(await app(), "https://example.test/a"), one); // the code is the target, not a counter
 });
 
+test("parallel requests for a new target get the same link", async () => {
+  const testApp = await app();
+  const links = await Promise.all([1, 2, 3].map(() => shorten(testApp, "https://example.test/a")));
+  assertEquals(new Set(links).size, 1);
+  assertEquals(Number(await testApp.db.one`SELECT COUNT(*) FROM shorturl`), 1);
+});
+
 test("an existing local short link is not shortened again", async () => {
   const testApp = await app();
   const link = await shorten(testApp, "https://example.test/a");

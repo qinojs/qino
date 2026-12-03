@@ -31,6 +31,8 @@ export async function shorten(app: App, url: string, opt: { expires?: number } =
         url: target,
         hits: 0,
         expires: opt.expires ?? null,
+      }).catch(async (e) => { // a parallel request may have stored the same link
+        if (await app.db.one`SELECT url FROM shorturl WHERE code = ${code}` !== target) throw e;
       });
     } else if (known.expires != null && (opt.expires === undefined || Number(known.expires) < opt.expires)) {
       // never shorten a life, only lengthen it — no expiry is the longest
