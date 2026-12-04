@@ -85,7 +85,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
       if (!page) { ctx.res.status = 403; throw new Output({ error: "not allowed" }); }
 
       const dbFile = await app.dbFiles.file(fileId);
-      upload.name = dbFile.vs?.name; // preserve file name
+      upload.name = dbFile.name || upload.name; // preserve file name — some rows have none
       await dbFile.replaceFromUpload(upload);
 
       throw new Output({ id: String(dbFile), url: await dbFile.url() });

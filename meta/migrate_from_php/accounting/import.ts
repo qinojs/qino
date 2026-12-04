@@ -78,7 +78,8 @@ async function invoices(app: App, data: Record<string, Rows>, usrs: Map<number, 
   for (const inv of [...data.accounting1_invoice].sort((a, b) => a.id - b.id)) {
     const usrId = usrs.get(Number(inv.recipient_id)) ?? null;
     const currency = String(inv.currency || "CHF");
-    const person = [inv.recipient_firstname, inv.recipient_lastname].filter(Boolean).join(" ");
+    // "Frau Anna Muster", as printed: PHP kept the salutation in a field of its own
+    const person = [inv.recipient_title, inv.recipient_firstname, inv.recipient_lastname].filter(Boolean).join(" ");
     // PHP often kept the postal code in the city ("8404 Winterthur"); a QR bill wants them apart
     const [, zip, city] = String(inv.recipient_city ?? "").trim().match(/^(\d{4,5}) +(.+)$/) ?? [];
     const party = {
@@ -102,7 +103,9 @@ async function invoices(app: App, data: Record<string, Rows>, usrs: Map<number, 
     // PHP's id stays the invoice's id: links in mails sent before (`?invoice=…`) keep finding it
     await app.db.syncAutoIncrement("invoice", "id", Number(inv.id) - 1);
     const id = await create(app, {
-      currency, lines, party, usrId, date: day(inv.date), term: Number(inv.deadline_days) || null,
+      currency, lines, party, usrId, term: Number(inv.deadline_days) || null,
+      // PHP moved `date` to the day of each reminder and kept the invoice's own in `date_original`
+      date: day(inv.date_original) ?? day(inv.date),
       lang: inv.lang || "de", text: text || undefined,
     });
     const issued = await issue(app, id);

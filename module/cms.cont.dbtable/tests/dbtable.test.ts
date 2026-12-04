@@ -4,7 +4,8 @@ import { App, Ctx, fs, Output, requestStorage, runAs } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import { assertEquals } from "@qino/qino/tests";
 
-import { Query } from "../lib/query.ts";
+import { Field, Query } from "../lib/query.ts";
+import { choices } from "../lib/types.ts";
 import { cms as dbtable, route } from "../plugin.ts";
 
 import type { Node } from "@qino/qino/cms";
@@ -177,4 +178,9 @@ test("cms.cont.dbtable: the list downloads as Excel file, as CSV on request", as
   } finally {
     await close();
   }
+});
+
+test("cms.cont.dbtable: a choice's label may hold a \"=\"", () => {
+  const f = Object.assign(new Field(), { set: { choices: "a=x = 1\nb\nc = C" } });
+  assertEquals(choices(f), [["a", "x = 1"], ["b", "b"], ["c", "C"]]);
 });

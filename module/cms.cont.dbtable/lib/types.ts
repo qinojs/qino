@@ -26,8 +26,8 @@ const input = (f: Field, v: unknown, attrs = "") =>
 /** `value=Label` per line; a bare value is its own label. */
 export const choices = (f: Field): [string, string][] =>
   f.str("choices").split(/\r?\n/).filter((l) => l.trim()).map((l) => {
-    const [k, label] = l.split("=", 2);
-    return [k.trim(), (label ?? k).trim()];
+    const i = l.indexOf("="); // the first "=" only: a label may hold one
+    return i < 0 ? [l.trim(), l.trim()] : [l.slice(0, i).trim(), l.slice(i + 1).trim()];
   });
 
 /** `2026-10-24 09:30:00` (or unix time in an integer column) as a Date. */
