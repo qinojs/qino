@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Access, requestStorage, s, unixTime } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 
-import { upsertPageMeta } from "./mod.ts";
+import { isBackendPath, upsertPageMeta } from "./mod.ts";
 import dbSchema from "./dbschema.json" with { type: "json" };
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
@@ -87,10 +87,10 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     }
   }, { signal });
 
-  // Inject post-lock heartbeat script when editing a page in frontend edit mode.
+  // Inject post-lock heartbeat script when editing a frontend page in edit mode (skip backend).
   app.on("html-ready", ({ ctx }) => {
     const c = cmsCtx(ctx);
-    if (!c.editmode || !ctx.user || !c.mainNode.exists()) return;
+    if (isBackendPath(ctx.req.appPath) || !c.editmode || !ctx.user || !c.mainNode.exists()) return;
     ctx.res.html.jsData.wpLock = {
       pageId: c.mainNode.id,
       endpoint: `${ctx.req.appUrl}api/wp.workflow/lock`,

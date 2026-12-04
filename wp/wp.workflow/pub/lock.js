@@ -36,11 +36,10 @@ if (cfg) {
   const timer = setInterval(() => ping(), 45_000);
   globalThis.addEventListener("beforeunload", () => {
     clearInterval(timer);
-    fetch(cfg.endpoint, {
+    fetch(`${cfg.endpoint}?pageId=${encodeURIComponent(cfg.pageId)}`, {
       method: "DELETE",
       keepalive: true,
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-      body: JSON.stringify({ pageId: cfg.pageId }),
+      headers: { "X-CSRF-Token": csrf },
     }).catch(() => {});
   });
 }
