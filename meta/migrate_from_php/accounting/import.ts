@@ -88,6 +88,7 @@ async function invoices(app: App, data: Record<string, Rows>, usrs: Map<number, 
         addressLocality: (inv.recipient_zip ? inv.recipient_city : city ?? inv.recipient_city) || undefined,
         addressCountry: country(inv.recipient_country) ?? undefined,
       },
+      email: String(inv.recipient_email ?? "").trim() || undefined, // where it and its reminders are mailed
     };
     const lines = (items.get(Number(inv.id)) ?? []).sort((a, b) => a.position - b.position || a.id - b.id).map((it) => ({
       name: String(it.title ?? ""),
