@@ -15,7 +15,7 @@
     transform:translateX(0%);
   }
   & > .-sidebar {
-    background:var(--cms-color);
+    background: var(--color);
     box-shadow:0 0 calc(var(--rem) * .63) rgba(0,0,0,.4);
     height:100%;
     overflow:auto;
@@ -27,14 +27,14 @@
     width:calc(var(--rem) * 1.25);
   }
   & > .-sidebar > .-item {
-    border-bottom:calc(var(--rem) * .13) solid #fff;
+    border-bottom:calc(var(--rem) * .13) solid var(--color-bg);
   }
   & > .-sidebar > .-item > .-title {
     white-space:nowrap; /* fixes chrome bug */
     display:flex;
     cursor:pointer;
     align-items: center;
-    color:#fff;
+    color: var(--color-bg);
   }
   & > .-sidebar > .-item > .-title > .-text {
     writing-mode: vertical-lr;
@@ -51,7 +51,7 @@
     border-bottom: calc(var(--rem) * .75) solid transparent;
     opacity:0;
     will-change:opacity;
-    border-right: calc(var(--rem) * .75) solid var(--cms-color);
+    border-right: calc(var(--rem) * .75) solid var(--color);
   }
   & > .-sidebar > .-item.-open > .-title:before {
     opacity:1;
@@ -60,7 +60,7 @@
     display:flex;
     flex-direction:column;
     position:absolute;
-    background:#fff;
+    background: var(--color-bg);
     right:100%;
     top:0;
     bottom:0;
@@ -83,7 +83,7 @@
     transform:translateX(0);
   }
   & > .-sidebar > .-item.-open > .-title {
-    color:var(--cms-dark);
+    color: var(--color-text);
   }
 
   /* accordion */
@@ -98,7 +98,7 @@
     margin-top:calc(var(--rem) * .22);
     transition:all .1s;
     font-size:calc(var(--rem) * 1.2);
-    background-color:var(--cms-light);
+    background-color: var(--color-area);
   }
   & .-widgetHead > .-title {
     flex:1;
@@ -115,15 +115,15 @@
     margin-top:0;
   }
   & .-widgetHead.-open {
-    color:#fff;
-    background-color: var(--cms-dark);
+    color: var(--color-bg);
+    background-color: var(--color-darker);
   }
   & .-widgetHead.-open::after {
     content:'expand_less';
   }
 
   & .-widgetHead + :is(div, qcms-widget) {
-    border:1px solid var(--cms-light);
+    border:1px solid var(--color-area);
     transition-duration: .13s;
     transition-property: max-height, padding;
     max-height:0;
@@ -151,13 +151,13 @@
     padding:calc(var(--rem) * .625);
     text-transform:uppercase;
     font-size:10px;
-    background-color:var(--cms-light);
-    color:var(--cms-dark);
+    background-color: var(--color-area);
+    color: var(--color-text);
   }
   & .-module-boxes > div:hover {
     box-shadow:0 0 calc(var(--rem) * .375) rgba(0,0,0,.4);
-    background-color:var(--cms-dark);
-    color:#fff;
+    background-color: var(--color-darker);
+    color: var(--color-bg);
   }
   & .-module-boxes .-img {
     width:calc(var(--rem) * 3);
