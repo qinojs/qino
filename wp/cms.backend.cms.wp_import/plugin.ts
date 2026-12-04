@@ -63,7 +63,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
             </select>
           </label>
         </div>
-        <label>${t`Upload .xml file`} <input type=file accept=".xml,text/xml,application/xml" onchange="this.files[0]?.text().then(t => this.form.xml.value = t)"></label>
+        <label>${t`Upload .xml file`} <input type=file accept=".xml,text/xml,application/xml" data-wxr-file></label>
         <label style="display:flex;gap:.4rem;align-items:center"><input type=checkbox name=download_media value=1> ${t`Download & import media attachments`}</label>
         <label>WXR XML <textarea name=xml rows=10 required placeholder="<rss>...</rss>"></textarea></label>
         <div class=u2-flex style="--u2-Gap:.5rem; align-items:center"><button name=run_import value=1>${t`Run Import`}</button></div>
@@ -80,4 +80,4 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   </div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { render, js: ["pub/main.js"] } };

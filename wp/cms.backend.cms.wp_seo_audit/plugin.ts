@@ -119,15 +119,15 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <div>
         <div class=wp-serp style="margin-bottom:.85rem">
           <div class=-url>${origin}/${seoUrl}</div>
-          <div class=-title id="${dlgId}-pt">${title}</div>
-          <div class=-desc id="${dlgId}-pd">${desc || "No meta description set yet."}</div>
+          <div class=-title>${title}</div>
+          <div class=-desc>${desc || "No meta description set yet."}</div>
         </div>
         <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
-          <label>${t`SEO Title`} <small id="${dlgId}-ct">(${title.length}/60)</small>
-            <input name=seo_title value="${customTitle}" placeholder="${pageTitle}" maxlength=120 autofocus oninput="const v=this.value||this.placeholder;document.getElementById('${dlgId}-pt').textContent=v;document.getElementById('${dlgId}-ct').textContent='('+v.length+'/60)'">
+          <label>${t`SEO Title`} <small data-seo-ct>(${title.length}/60)</small>
+            <input name=seo_title value="${customTitle}" placeholder="${pageTitle}" maxlength=120 autofocus>
           </label>
-          <label>${t`Meta Description`} <small id="${dlgId}-cd">(${desc.length}/160)</small>
-            <textarea name=seo_desc rows=3 maxlength=300 placeholder="Concise summary for search engines (60–160 chars)…" oninput="const v=this.value;document.getElementById('${dlgId}-pd').textContent=v||'No meta description set yet.';document.getElementById('${dlgId}-cd').textContent='('+v.length+'/160)'">${desc}</textarea>
+          <label>${t`Meta Description`} <small data-seo-cd>(${desc.length}/160)</small>
+            <textarea name=seo_desc rows=3 maxlength=300 placeholder="Concise summary for search engines (60–160 chars)…">${desc}</textarea>
           </label>
           <label style="display:inline-flex;align-items:center;gap:.4rem">
             <input type=checkbox name=seo_searchable value=1${searchable ? " checked" : ""}> ${t`Allow search indexing`}
@@ -183,4 +183,4 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${Number(count)}</b> ${app.t`indexable pages`}</div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { render, js: ["pub/main.js"] } };

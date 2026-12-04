@@ -72,7 +72,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     return html.async`<div class=wp-field>
       <span>${label}</span>
       <div class=wp-color-row>
-        <input type=color value="${picker}" oninput="this.nextElementSibling.value=this.value">
+        <input type=color value="${picker}">
         <input name="${field}" value="${cur}" placeholder="${fallback || "default"}">
       </div>
     </div>`;
