@@ -292,7 +292,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <div class=wp-dialog-body>
         <form method=post class=wp-form>${node.cms.formFields(node)}
           <label>${t`Title`} <input name=qe_title value="${title}" required autofocus></label>
-          <div class=wp-grid-2>
+          <div class=u2-grid style="--u2-Gap:.75rem">
             <label>${t`Status`}
               <select name=qe_status>
                 <option value=published${status === "published" ? " selected" : ""}>Published</option>
@@ -308,7 +308,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
             </label>
           </div>
           <label>${t`Publish date`} <input type=datetime-local name=qe_online_start value="${onlineStartVal}"></label>
-          <div class=wp-grid-2>
+          <div class=u2-grid style="--u2-Gap:.75rem">
             <label>${t`Page password`} <input type=password name=qe_password autocomplete=new-password placeholder="${isProtected ? "•••••• (leave blank to keep)" : "Optional visitor password"}"></label>
             <label>${t`Password hint`} <input name=qe_password_hint value="${pwHint}" placeholder="Optional hint"></label>
           </div>
@@ -337,7 +337,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     html.async`<a href="${qs(key)}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
 
-  return html.async`<div class=wp-split>
+  return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -main">
       <div class=-head>${t`All Posts & Pages`}</div>
       ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
@@ -354,7 +354,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         </form>
       </div>
       <form id=wp-bulk-form method=post class=wp-toolbar style="padding-top:0">${node.cms.formFields(node)}
-        <div class=wp-row>
+        <div class=u2-flex style="--u2-Gap:.4rem; align-items:center">
           <select name=bulk_action aria-label="${t`Bulk actions`}">
             <option value="">${t`Bulk actions`}</option>
             <option value=publish>${t`Publish`}</option>
@@ -383,7 +383,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <label>${t`Title`} <input name=title required placeholder="What's on your mind?"></label>
         <label>${t`Category`} <input name=category placeholder="News"></label>
         <label>${t`Content`} <textarea name=body rows=5 placeholder="Write a quick note…"></textarea></label>
-        <div class=wp-form-actions>
+        <div class=u2-flex style="--u2-Gap:.5rem; align-items:center">
           <button name=quick_save value=draft>${t`Save Draft`}</button>
           <button name=quick_save value=publish>${t`Publish`}</button>
         </div>

@@ -30,16 +30,23 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-}
-.wp-split > .-side {
-  flex: 0 1 22rem;
-  min-width: min(18rem, 100%);
-  max-width: 100%;
-}
-.wp-split > .-main {
-  flex: 1 1 36rem;
-  min-width: 0;
-  max-width: 100%;
+  & > .-side {
+    flex: 0 1 22rem;
+    min-width: min(18rem, 100%);
+    max-width: 100%;
+  }
+  & > .-main {
+    flex: 1 1 36rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+  @media (max-width: 48rem) {
+    & > .-side, & > .-main {
+      flex: 1 1 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
 }
 .wp-nowrap {
   white-space: nowrap;
@@ -54,31 +61,24 @@
 .u2-card > .-head.-flex {
   display: flex;
 }
-@media (max-width: 48rem) {
-  .wp-split > .-side,
-  .wp-split > .-main {
-    flex: 1 1 100%;
-    min-width: 0;
-    max-width: 100%;
-  }
-}
 
-/* Stacked WP form fields (paired with u2-stack) */
+/* Stacked WP form fields */
 .wp-form {
-  --u2-Gap: 0.75rem;
-}
-.wp-form > label,
-.wp-field {
-  display: grid;
-  gap: 0.25rem;
-  font-size: 0.9em;
-  font-weight: 500;
-}
-.wp-form input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
-.wp-form select,
-.wp-form textarea {
-  width: 100%;
-  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  & > label, & .wp-field {
+    display: grid;
+    gap: 0.25rem;
+    font-size: 0.9em;
+    font-weight: 500;
+  }
+  & input:not([type="checkbox"], [type="radio"], [type="color"]),
+  & select,
+  & textarea {
+    width: 100%;
+    box-sizing: border-box;
+  }
 }
 
 /* WP-style subsubsub status tabs with counts */

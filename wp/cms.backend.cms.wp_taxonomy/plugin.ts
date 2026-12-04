@@ -125,7 +125,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </div>
       <div class=wp-dialog-body>
         <form method=post class=wp-form>${node.cms.formFields(node)}
-          <div class=wp-grid-2>
+          <div class=u2-grid style="--u2-Gap:.75rem">
             <label>${t`Name`} <input name=edit_name value="${term.name}" required autofocus></label>
             <label>${t`Slug`} <input name=edit_slug value="${term.slug}" required></label>
           </div>
@@ -158,7 +158,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </tr>`;
   });
 
-  return html.async`<div class=wp-split>
+  return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -side">
       <div class=-head>${t`Add New Term`}</div>
       ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
@@ -174,7 +174,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           </select>
         </label>
         <label>${t`Description`} <textarea name=description rows=3 placeholder="Optional description"></textarea></label>
-        <div class=wp-form-actions><button name=create_term value=1>${t`Add New Term`}</button></div>
+        <div class=u2-flex style="--u2-Gap:.5rem; align-items:center"><button name=create_term value=1>${t`Add New Term`}</button></div>
       </form>
     </div>
 

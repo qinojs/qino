@@ -105,7 +105,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         </div>
         <form method=post class=wp-form>${node.cms.formFields(node)}
           <input type=hidden name=file_id value="${f.id}">
-          <div class=wp-grid-2>
+          <div class=u2-grid style="--u2-Gap:.75rem">
             <label>${t`Alt text`} <input name=alt value="${f.alt ?? ""}" placeholder="Describe image…" autofocus></label>
             <label>${t`Folder`} <input name=folder value="${f.folder ?? ""}" placeholder="e.g. Hero"></label>
           </div>
@@ -191,7 +191,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <div class=wp-dialog-body>
         <form method=post enctype="multipart/form-data" class=wp-form>${node.cms.formFields(node)}
           <label>${t`Select file`} <input type=file name=media_file required autofocus></label>
-          <div class=wp-grid-2>
+          <div class=u2-grid style="--u2-Gap:.75rem">
             <label>${t`Alt text (optional)`} <input name=upload_alt placeholder="Describe image…"></label>
             <label>${t`Folder (optional)`} <input name=upload_folder placeholder="e.g. Hero"></label>
           </div>

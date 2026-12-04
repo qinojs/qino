@@ -98,7 +98,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
     </tr>`;
   });
 
-  return html.async`<div class=wp-split>
+  return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -side">
       <div class=-head>${t`New Webhook`}</div>
       ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
@@ -107,7 +107,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
         <label>URL <input type=url name=url required placeholder="https://hooks.example.com/..."></label>
         <label>${t`Events`} <input name=events value="page.*,form_entry.created"></label>
         <label>${t`Secret`} <input name=secret placeholder="HMAC secret"></label>
-        <div class=wp-form-actions><button name=create_hook value=1>${t`Create`}</button></div>
+        <div class=u2-flex style="--u2-Gap:.5rem; align-items:center"><button name=create_hook value=1>${t`Create`}</button></div>
       </form>
     </div>
 

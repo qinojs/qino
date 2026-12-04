@@ -131,7 +131,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const typeOptions = FIELD_TYPES.map((ft) => html`<option value="${ft.value}">${ft.label}</option>`);
 
-  return html.async`<div class=wp-split>
+  return html.async`<div class="u2-flex wp-split">
     <div class="-side" style="display:grid;gap:1rem;align-content:start">
       <div class=u2-card>
         <div class=-head>${t`Field Groups`} (${groups.length})</div>
@@ -145,7 +145,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <form method=post class=wp-form>${node.cms.formFields(node)}
           <label>${t`Title`} <input name=title required placeholder="Team Member"></label>
           <label>${t`Slug (optional)`} <input name=slug placeholder="team-member"></label>
-          <div class=wp-form-actions><button name=create_group value=1>${t`Create Group`}</button></div>
+          <div class=u2-flex style="--u2-Gap:.5rem; align-items:center"><button name=create_group value=1>${t`Create Group`}</button></div>
         </form>
       </div>
     </div>
@@ -170,7 +170,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
                 <label>${t`Type`} <select name=field_type>${typeOptions}</select></label>
                 <label>${t`Select Options`} <input name=field_options placeholder="Draft, Active, Archived"></label>
               </div>
-              <div class=wp-form-actions><button name=add_field value=1>${t`Add Field`}</button></div>
+              <div class=u2-flex style="--u2-Gap:.5rem; align-items:center"><button name=add_field value=1>${t`Add Field`}</button></div>
             </form>
           </div>`
         : html.async`<div class=-body><p>${t`Create a field group on the left to start adding custom fields.`}</p></div>`}

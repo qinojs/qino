@@ -46,12 +46,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const langs = node.app.languages.all;
 
-  return html.async`<div class=wp-split>
+  return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -main">
       <div class=-head>${t`Import WordPress WXR (XML)`}</div>
       ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
       <form method=post class=wp-form>${node.cms.formFields(node)}
-        <div class=wp-grid-2>
+        <div class=u2-grid style="--u2-Gap:.75rem">
           <label>${t`Import under page`}
             <select name=parent_id>
               ${topPages.map((p) => html`<option value="${p.id}"${p.id === defaultParentId ? " selected" : ""}>${p.title}${p.id === defaultParentId && p.id !== 1 ? " (Blog)" : ""}</option>`)}
@@ -66,7 +66,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <label>${t`Upload .xml file`} <input type=file accept=".xml,text/xml,application/xml" onchange="this.files[0]?.text().then(t => this.form.xml.value = t)"></label>
         <label style="display:flex;gap:.4rem;align-items:center"><input type=checkbox name=download_media value=1> ${t`Download & import media attachments`}</label>
         <label>WXR XML <textarea name=xml rows=10 required placeholder="<rss>...</rss>"></textarea></label>
-        <div class=wp-form-actions><button name=run_import value=1>${t`Run Import`}</button></div>
+        <div class=u2-flex style="--u2-Gap:.5rem; align-items:center"><button name=run_import value=1>${t`Run Import`}</button></div>
       </form>
     </div>
 

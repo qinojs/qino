@@ -68,7 +68,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
     <td><form method=post>${node.cms.formFields(node)}<button name=delete_404 value="${l.id}" class="u2-unstyle -danger" title="Dismiss 404">×</button></form>
   </tr>`);
 
-  return html.async`<div class=wp-split>
+  return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -side">
       <div class=-head>${t`New Redirect Rule`}</div>
       <form method=post class=wp-form>${node.cms.formFields(node)}
@@ -76,7 +76,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
         <label>${t`Target`} <input name=target placeholder="new/$1"></label>
         <label>${t`Status`} <select name=status><option value=301>301 Permanent</option><option value=302>302 Temporary</option><option value=307>307 Temporary</option><option value=410>410 Gone</option></select></label>
         <label style="display:flex;gap:.4rem;align-items:center"><input type=checkbox name=is_regex value=1> ${t`Regular Expression`}</label>
-        <div class=wp-form-actions><button name=add_rule value=1>${t`Add Rule`}</button></div>
+        <div class=u2-flex style="--u2-Gap:.5rem; align-items:center"><button name=add_rule value=1>${t`Add Rule`}</button></div>
       </form>
     </div>
 

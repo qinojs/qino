@@ -82,7 +82,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <div class="u2-card -side">
       <div class=-head>${t`Site Customizer`}</div>
       ${saved ? html.async`<u2-alert open variant=success>${t`Theme updated and synced to site identity.`}</u2-alert>` : ""}
-      <form method=post class="u2-stack wp-form">${node.cms.formFields(node)}
+      <form method=post class=wp-form>${node.cms.formFields(node)}
         <input type=hidden name=preset value="${activePreset}">
         <div class=wp-field>
           <span>${t`Style Presets (1-click)`}</span>
