@@ -26,9 +26,10 @@ const TYPES: Record<string, string> = {
 const PLACEHOLDERS: Record<string, string> = { "#usr#": "{user}", "#get_id#": "{id}" };
 
 /** `a=1&b` options of a PHP field. */
+// split at the first "=" only: a value is SQL too ("where=grp_id = 2"), and split("=", 2) drops the rest
 const options = (s: string) => Object.fromEntries(s.split("&").filter(Boolean).map((o) => {
-  const [k, v] = o.split("=", 2);
-  return [k, v ?? ""];
+  const i = o.indexOf("=");
+  return i < 0 ? [o, ""] : [o.slice(0, i), o.slice(i + 1)];
 }));
 
 /** PHP's suggestion for a field nobody configured, as l1ContQuery made it. */
