@@ -118,7 +118,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const fieldRows = activeFields.map((f, i) => html.async`<tr>
     <td><b>${f.label}</b>
     <td><code>${f.key}</code>
-    <td><span class=wp-pill>${f.type}</span>
+    <td><small class=u2-badge style="--color:var(--gray)">${f.type}</small>
     <td><small>${f.options?.join(", ") || "—"}</small>
     <td style="text-align:right;white-space:nowrap">
       <form method=post style="display:inline-flex;gap:.35rem">${node.cms.formFields(node)}

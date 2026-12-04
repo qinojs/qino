@@ -195,7 +195,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
     trs.push(html`
 <tr u2-href>
   <td style="width:3rem; white-space:nowrap">
-    <small class=u2-badge style="background-color:${color}">${row.prio || "?"}</small> <small>${num}x</small>
+    <small class=u2-badge style="--color:${color}">${row.prio || "?"}</small> <small>${num}x</small>
   <td style="width:6rem">
     <a href="${entriesUrl}">${row.num_ip} IPs</a>
   <td style="width:6rem">

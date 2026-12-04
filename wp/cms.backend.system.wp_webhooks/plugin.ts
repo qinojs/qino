@@ -69,14 +69,14 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
   const hookRows = hooks.map((h) => {
     const status = Number(h.last_status || 0);
     const ok = status >= 200 && status < 300;
-    const pillClass = status ? (ok ? "-published" : "-trash") : "-draft";
+    const statusBg = status ? (ok ? "green" : "red") : "gray";
     return html`<tr>
       <td>
-        <b>${h.name}</b> ${h.active ? html`<span class="wp-pill -published">Active</span>` : html`<span class="wp-pill -draft">Paused</span>`}
+        <b>${h.name}</b> ${h.active ? html`<small class=u2-badge style="--color:var(--green)">Active</small>` : html`<small class=u2-badge style="--color:var(--gray)">Paused</small>`}
         <br><small>${h.url}</small>
       <td><code>${h.events}</code>
       <td>
-        ${status ? html`<span class="wp-pill ${pillClass}">${status}</span>` : "—"}
+        ${status ? html`<small class=u2-badge style="--color:var(--${statusBg})">${status}</small>` : "—"}
         ${h.last_at ? html` <small>${el.time(h.last_at, { narrow: true })}</small>` : ""}
         ${h.last_error ? html`<br><small>${h.last_error}</small>` : ""}
       <td style="white-space:nowrap">
@@ -93,7 +93,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
     return html`<tr>
       <td>#${l.webhook_id}
       <td><code>${l.event}</code>
-      <td><span class="wp-pill ${st >= 200 && st < 300 ? "-published" : "-trash"}">${st || "ERR"}</span>
+      <td><small class=u2-badge style="--color:var(--${st >= 200 && st < 300 ? "green" : "red"})">${st || "ERR"}</small>
       <td><small>${l.error || "OK"}</small>
     </tr>`;
   });

@@ -141,7 +141,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <tbody>${resolved.map(({ f, url, thumb }) => html`<tr>
           <td style="width:4.5rem">${thumb}
           <td><b>${f.name || `#${f.id}`}</b><br><small>${f.mime} · ${Math.max(1, Math.round(Number(f.size || 0) / 1024))} KB · ${f.uses}×</small>
-          <td>${f.folder ? html`<span class=wp-pill>${f.folder}</span>` : "—"}
+          <td>${f.folder ? html`<small class=u2-badge style="--color:var(--gray)">${f.folder}</small>` : "—"}
           <td><small>${f.alt || "—"}</small>
           <td style="white-space:nowrap">
             <div class=wp-row-actions style="margin-top:0">

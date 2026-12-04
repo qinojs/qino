@@ -156,7 +156,7 @@ initNode("backend.ai.agents", (el) => {
         list.append(dom("small", { textContent: new Date(call.time * 1000).toLocaleTimeString(), style: "display:block;margin-top:1rem" }), row);
       }
       const button = dom("button", { type: "button", className: "u2-unstyle", title: pretty(Object.values(call.args ?? {})[0] ?? "", 0).slice(0, 80) },
-        dom("div", { className: "u2-badge", style: `background-color:${call.color};color:white` },
+        dom("div", { className: "u2-badge", style: `--color:${call.color}` },
           dom("span", { textContent: "▶", style: "display:none;font-size:.7em;margin-inline-end:.5rem" }), `${call.name}${call.failed ? " !" : ""}`));
       button.onclick = () => {
         for (const other of items.values()) other.removeAttribute("aria-current"), other.firstChild.firstChild.style.display = "none";

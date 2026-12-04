@@ -245,7 +245,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
   return html.async`
 <div class=u2-flex>
 
-  <div class=u2-flex style="flex-direction:column; ">
+  <div class=u2-stack>
     <div class=u2-card style="flex:0 0 auto" data-file-id="${row.id}">
       <div class=-head>${row.name}</div>
       ${!exists ? html.async`<div class=-body style="color:red">${t`file missing on disk!`}</div>` : ""}

@@ -267,26 +267,7 @@ tr:hover .wp-row-actions,
   background: rgba(255, 255, 255, 0.24);
 }
 
-/* Status pills & Yoast-style traffic-light score dots */
-.wp-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.78em;
-  font-weight: 500;
-  padding: 0.15rem 0.5rem;
-  border-radius: 99em;
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-  background: color-mix(in srgb, currentColor 6%, transparent);
-  white-space: nowrap;
-}
-.wp-pill.-published { color: #007017; }
-.wp-pill.-draft { color: #996800; }
-.wp-pill.-pending { color: #135e96; }
-.wp-pill.-spam,
-.wp-pill.-trash { color: #b32d2e; }
-.wp-pill.-pinned { color: #2271b1; }
-
+/* Yoast-style traffic-light score dots */
 .wp-dot {
   display: inline-block;
   width: 0.7rem;

@@ -16,7 +16,7 @@ export * as el from "./lib/el.ts";
 //   `@u2/` is the page's: a layout sets it with `pin(ctx, "1.6.0")`, else it is qino's. Contents ask
 //   for files by that name only, so they follow whatever the layout pinned.
 //
-const CDN = u2Root.replace(/(@v?)[\d.]+\/$/, "$1");
+const CDN = u2Root.replace(/(@v?)[^/]+\/$/, "$1");
 
 /** Where a u2 release lives: the version the caller pinned, else the one qino ships with. */
 export const root = (version?: string): string => version ? `${CDN}${version}/` : u2Root;

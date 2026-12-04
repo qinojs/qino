@@ -135,7 +135,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           ${c.status !== "trash" ? html.async`<button class="u2-unstyle -danger" name=set_status value=trash>${t`Trash`}</button>` : html.async`<button class="u2-unstyle -danger" name=delete_comment value="${c.id}">${t`Delete permanently`}</button>`}
         </form>
       <td>${info ? html`<a href="${info.url}" target=_blank>${info.title}</a>` : html`Page #${c.page_id}`}<br><small>${el.time(c.created, { narrow: true })}</small>
-      <td><span class="wp-pill -${c.status === "approved" ? "published" : c.status}">${c.status}</span>
+      <td><small class=u2-badge style="--color:var(--${c.status === "approved" ? "green" : c.status === "pending" ? "orange" : "red"})">${c.status}</small>
     </tr>`;
   });
 

@@ -43,7 +43,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   return html.async`<div class=u2-flex>
     <div class="u2-card -agents" style="flex:0 1 30rem;">
       <div class=-head>${t`New session`}</div>
-      <div class="u2-flex -Col" style="flex-wrap:nowrap">
+      <div class=u2-stack>
         <form data-start>
           <select name=agent aria-label="${t`Agent`}" required>${agents.map((agent) =>
             html`<option value="${agent.id}">#${agent.id} ${agent.name || String(agent.system ?? "").split("\n", 1)[0].slice(0, 80)}</option>`)}</select>
@@ -66,7 +66,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     </div>
     <div class="u2-card -chat">
       <div class=-head data-title>${t`Conversation`}</div>
-      <div class="-body u2-flex -Col" style="flex-wrap:nowrap" data-log><small>${t`Start a session with an agent.`}</small></div>
+      <div class="-body u2-stack" data-log><small>${t`Start a session with an agent.`}</small></div>
       <form class=u2-flex data-ask hidden>
         <textarea name=content rows=3 required placeholder="${t`Enter sends, Shift + Enter makes a new line`}"></textarea>
         <button data-stop="${t`Stop`}">${t`Send`}</button>

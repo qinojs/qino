@@ -370,6 +370,6 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
 
   return html.async`<div>
   <b>${mods.length - inactive.length}</b> ${t`active`} · <b>${app.stores.all().length}</b> ${t`stores`}
-  ${broken ? html.async` · <small class=u2-badge style="background:var(--red)">${broken} ${t`broken`}</small>` : ""}
+  ${broken ? html.async` · <small class=u2-badge style="--color:var(--red)">${broken} ${t`broken`}</small>` : ""}
 </div>${recent}${sleeping}`;
 }

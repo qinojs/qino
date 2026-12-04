@@ -108,8 +108,3 @@ u2-ico[icon="delete"] { color: var(--red); }
   &[data-type=warning] { background: var(--orange); color: #fff; }
   &[data-type=error]   { background: var(--red); color: #fff; }
 }
-
-.u2-unstyle.u2-unstyle.u2-unstyle:is(:hover, :focus) {
-  background-color: unset;
-  color: unset;
-}

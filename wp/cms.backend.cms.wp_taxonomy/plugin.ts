@@ -151,7 +151,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <button type=button class=u2-unstyle command=show-modal commandfor="${dlgId}">${t`Edit`}</button>
           <button name=delete_term value="${tid}" class="u2-unstyle -danger">Delete</button>
         </form>
-      <td><span class=wp-pill>${term.taxonomy}</span>
+      <td><small class=u2-badge style="--color:var(--gray)">${term.taxonomy}</small>
       <td><small>${term.description || "—"}</small>
       <td><code>${term.slug}</code>
       <td>${countCell}

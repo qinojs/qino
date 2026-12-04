@@ -79,7 +79,7 @@ test("messaging detail replies to the selected user's Telegram chat", async () =
     assertStringIncludes(normal, 'class="-platform"');
     assertStringIncludes(normal, "<u2-time");
     assertStringIncludes(normal, '<option value="telegram" selected>');
-    assertStringIncludes(normal, 'class=u2-badge style="--color-dark:var(--blue)">Telegram');
+    assertStringIncludes(normal, 'class=u2-badge style="--color:var(--blue)">Telegram');
     assertStringIncludes(normal, '<option value="email">Email'); // reachable, because the user has an address
     assertStringIncludes(normal, "invoice.png");
     if (await FileTransformer.capabilities.magick) assertStringIncludes(normal, "/dbFile/1/preview.avif"); // the thumb needs the tool
@@ -98,7 +98,7 @@ test("messaging detail replies to the selected user's Telegram chat", async () =
       url: () => Promise.resolve("/de/backend/superuser/nachrichten"),
     } as never));
     assertStringIncludes(widget, "messages in 7 days");
-    assertStringIncludes(widget, 'class=u2-badge style="--color-dark:var(--blue)">Telegram');
+    assertStringIncludes(widget, 'class=u2-badge style="--color:var(--blue)">Telegram');
     assertStringIncludes(widget, 'href="/de/backend/superuser/nachrichten?msg=1"');
     assertStringIncludes(widget, "Hello");
     const detail = await render("http://qino.test/de/backend/superuser/nachrichten?msg=1");

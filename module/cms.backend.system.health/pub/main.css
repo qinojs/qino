@@ -4,10 +4,10 @@
   .-failed { color:var(--red); }
   .-ok { color:var(--green); }
   .u2-badge {
-    &.-error   { background:var(--red); }
-    &.-warning { background:var(--orange); }
-    &.-notice  { background:var(--blue); }
-    &.-passed  { background:var(--gray-light); }
+    &.-error   { --color:var(--red); }
+    &.-warning { --color:var(--orange); }
+    &.-notice  { --color:var(--blue); }
+    &.-passed  { --color:var(--gray-light); }
   }
   form, button { margin:0; }
   .-only-issues tr.-passed { display:none; }

@@ -31,8 +31,8 @@ export async function renderDiff(app: App, db: Db): Promise<HtmlString> {
   }
 
   const badges = {
-    "no-schema-table":      await html.async`<small class=u2-badge style="background:var(--red)">${t`table without schema`}</small>`,
-    "field-missing-db":     await html.async`<small class=u2-badge style="background:var(--orange)">${t`missing in DB`}</small>`,
+    "no-schema-table":      await html.async`<small class=u2-badge style="--color:var(--red)">${t`table without schema`}</small>`,
+    "field-missing-db":     await html.async`<small class=u2-badge style="--color:var(--orange)">${t`missing in DB`}</small>`,
     "field-missing-schema": await html.async`<small class=u2-badge>${t`missing in schema`}</small>`,
   };
 
@@ -67,7 +67,7 @@ export async function renderDiff(app: App, db: Db): Promise<HtmlString> {
       <td>${d.path.join(".")}
       <td>${d.prev ?? "–"}
       <td>${d.next ?? "–"}
-      <td>${d.destructive ? html`<span class=u2-badge style="background:var(--red)">${destructive}</span>` : ""}`
+      <td>${d.destructive ? html`<span class=u2-badge style="--color:var(--red)">${destructive}</span>` : ""}`
   );
 
   return html.async`

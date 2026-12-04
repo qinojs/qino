@@ -185,10 +185,10 @@ function status(app: App, row: Row) {
   if (!Number(row.recipients)) return html.async`<span class=u2-badge>${t`Draft`}</span>`;
   if (Number(row.pending)) {
     return Number(row.due) > unixTime()
-      ? html.async`<span class=u2-badge style="--color-dark:var(--blue)">${t`Scheduled`}</span> ${u2.el.time(row.due)}`
-      : html.async`<span class=u2-badge style="--color-dark:var(--orange)">${t`Sending`}</span>`;
+      ? html.async`<span class=u2-badge style="--color:var(--blue)">${t`Scheduled`}</span> ${u2.el.time(row.due)}`
+      : html.async`<span class=u2-badge style="--color:var(--orange)">${t`Sending`}</span>`;
   }
-  return html.async`<span class=u2-badge style="--color-dark:var(--green)">${t`Sent`}</span> ${u2.el.time(row.time)}`;
+  return html.async`<span class=u2-badge style="--color:var(--green)">${t`Sent`}</span> ${u2.el.time(row.time)}`;
 }
 
 /** The latest issues as a short table, each linked: for the backend dashboard. */
@@ -467,7 +467,7 @@ async function report(node: Node, ctx: Ctx, row: Row) {
         <td>${clicked(d)}
         <td>${d.error
           // the kind in a few words; what the server said stays on the delivery, shown on hover
-          ? html.async`<span class=u2-badge style="--color-dark:var(--red)" title="${d.error}">${failureText(app, String(d.error))}</span>`
+          ? html.async`<span class=u2-badge style="--color:var(--red)" title="${d.error}">${failureText(app, String(d.error))}</span>`
           : Number(d.unsubscribed) ? html.async`<span class=u2-badge>${t`unsubscribed`}</span>`
           : d.sent ? "✓" : html.async`${t`due`} ${u2.el.time(d.due)}`}`)}
     </table>
@@ -552,7 +552,7 @@ async function listView(node: Node, ctx: Ctx, id: number) {
         <tbody>${rows.length ? rows.map((row) => html.async`<tr>
           <td>${row.address ?? html.async`<i>${t`no address`}</i>`}
           <td>${[row.given_name, row.family_name].filter(Boolean).join(" ")}
-          <td>${row.error ? html.async`<span class=u2-badge style="--color-dark:var(--red)" title="${row.error}">${t`bounced`}</span>` : ""}
+          <td>${row.error ? html.async`<span class=u2-badge style="--color:var(--red)" title="${row.error}">${t`bounced`}</span>` : ""}
           <td><button class=u2-unstyle name=remove value="${row.id}" title="${t`Remove from list`}" u2-confirm="${t`Remove ${row.address} from this list?`}"><u2-ico icon=delete>×</u2-ico></button>`)
           : html.async`<tr><td colspan=4>${search ? t`Nobody found.` : t`No subscribers yet.`}`}
       </table>

@@ -486,7 +486,7 @@ async function labels(app: App) {
     badge(channel: unknown): HtmlString {
       const name = String(channel ?? "");
       const c = known.get(name);
-      return html`<small class=u2-badge${c?.color ? html.raw(` style="--color-dark:var(${c.color})"`) : ""}>${c?.label ?? name}</small>`;
+      return html`<small class=u2-badge${c?.color ? html.raw(` style="--color:var(${c.color})"`) : ""}>${c?.label ?? name}</small>`;
     },
   };
 }

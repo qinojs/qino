@@ -18,7 +18,7 @@ export function backendDashboardWidget(app: App): Promise<HtmlString> {
   const conflicts = collectConflicts(app.modules.all());
   const tables = Object.keys(app.db.schema?.properties ?? {}).length;
   const status = conflicts.length
-    ? html.async`<small class=u2-badge style="background:var(--red)">${conflicts.length} ${app.t`schema conflicts`}</small>`
+    ? html.async`<small class=u2-badge style="--color:var(--red)">${conflicts.length} ${app.t`schema conflicts`}</small>`
     : html.async`<span style="color:var(--green)">&#10003; ${app.t`schema OK`}</span>`;
   return html.async`<div class=-body>${status}<br><small>${tables} ${app.t`tables`}</small></div>`;
 }

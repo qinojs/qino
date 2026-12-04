@@ -269,7 +269,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     items.push(html.async`<tr>
       <td style="width:1.75rem"><input type=checkbox name=ids value="${p.id}" form=wp-bulk-form aria-label="Select ${title}">
       <td>
-        ${sticky ? html`<span class="wp-pill -pinned">Pinned</span> ` : ""}${isProtected ? html`<span class="wp-pill -draft">Protected</span> ` : ""}<b><a href="${url}?cms_editmode=1">${title}</a></b>
+        ${sticky ? html`<small class=u2-badge>Pinned</small> ` : ""}${isProtected ? html`<small class=u2-badge style="--color:var(--gray)">Protected</small> ` : ""}<b><a href="${url}?cms_editmode=1">${title}</a></b>
         <form method=post class=wp-row-actions>${node.cms.formFields(node)}
           <a href="${url}?cms_editmode=1">Edit</a>
           <button type=button class=u2-unstyle command=show-modal commandfor="${dlgId}">${t`Quick Edit`}</button>
@@ -280,8 +280,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <button class=u2-unstyle name=preview_id value="${p.id}">Preview Link</button>
         </form>
       <td>${author}
-      <td><div style="display:flex;flex-wrap:wrap;gap:.25rem;max-width:16rem">${termNames.slice(0, 4).map((n) => html`<span class=wp-pill>${n}</span>`)}${termNames.length > 4 ? html`<span class=wp-pill>+${termNames.length - 4}</span>` : ""}</div>
-      <td><span class="wp-pill -${status}">${statusLabel}</span>
+      <td><div style="display:flex;flex-wrap:wrap;gap:.25rem;max-width:16rem">${termNames.slice(0, 4).map((n) => html`<small class=u2-badge style="--color:var(--gray)">${n}</small>`)}${termNames.length > 4 ? html`<small class=u2-badge style="--color:var(--gray)">+${termNames.length - 4}</small>` : ""}</div>
+      <td><small class=u2-badge style="--color:var(--${status === "published" ? "green" : status === "pending" ? "orange" : "gray"})">${statusLabel}</small>
     </tr>`);
 
     dialogs.push(html.async`<dialog id="${dlgId}" class=wp-dialog closedby=any aria-labelledby="${dlgId}-t">

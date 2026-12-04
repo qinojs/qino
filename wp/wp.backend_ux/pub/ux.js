@@ -135,7 +135,7 @@ if (cfg) {
       for (const sc of res.shortcuts || []) {
         const a = document.createElement("a");
         a.href = sc.url;
-        a.className = "wp-pill";
+        a.className = "u2-badge";
         a.textContent = sc.label;
         actions.append(a);
       }

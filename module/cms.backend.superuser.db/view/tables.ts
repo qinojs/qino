@@ -7,15 +7,15 @@ import { tableStatus } from "../lib/tableStatus.ts";
 import type { HtmlString, App } from "@qino/qino";
 
 function keyBadge(key: string) {
-  if (key === "PRI") return html.raw(' <small class=u2-badge style="background:var(--yellow)">PRI</small>');
-  if (key === "UNI") return html.raw(' <small class=u2-badge style="background:var(--blue)">UNI</small>');
-  if (key === "MUL") return html.raw(' <small class=u2-badge style="background:var(--green)">IDX</small>');
+  if (key === "PRI") return html.raw(' <small class=u2-badge style="--color:var(--yellow)">PRI</small>');
+  if (key === "UNI") return html.raw(' <small class=u2-badge style="--color:var(--blue)">UNI</small>');
+  if (key === "MUL") return html.raw(' <small class=u2-badge style="--color:var(--green)">IDX</small>');
   return html.raw("");
 }
 
 function statusBadge(app: App, inSchema: boolean, uncovered: number) {
-  if (!inSchema)   return html.async`<small class=u2-badge style="background:var(--red)">${app.t`no schema`}</small>`;
-  if (uncovered)   return html.async`<small class=u2-badge style="background:var(--orange)">${uncovered} ${app.t`without schema`}</small>`;
+  if (!inSchema)   return html.async`<small class=u2-badge style="--color:var(--red)">${app.t`no schema`}</small>`;
+  if (uncovered)   return html.async`<small class=u2-badge style="--color:var(--orange)">${uncovered} ${app.t`without schema`}</small>`;
   return html`<u2-ico inline icon=check_circle aria-label=ok style="color:var(--green)">✓</u2-ico>`;
 }
 
@@ -41,9 +41,9 @@ async function tableOverview(app: App, db: any) {
       const bytes = status?.bytes != null ? html`<u2-bytes>${status.bytes}</u2-bytes>` : "?";
       const primaries = [...fields.values()].filter((f: any) => f.isPrimary());
       const primaryBadge = !primaries.length
-        ? html.async`<small class=u2-badge style="background:var(--red)">${t`none`}</small>`
+        ? html.async`<small class=u2-badge style="--color:var(--red)">${t`none`}</small>`
         : primaries.length === 1
-        ? html`<small class=u2-badge style="background:var(--yellow)">${primaries[0]}</small>`
+        ? html`<small class=u2-badge style="--color:var(--yellow)">${primaries[0]}</small>`
         : html.join(primaries.map((f: any) => html`<small class=u2-badge>${f}</small>`), " ");
       u.searchParams.set("table", table.name);
       return html.async`<tr data-table-name="${table.name}" u2-href>

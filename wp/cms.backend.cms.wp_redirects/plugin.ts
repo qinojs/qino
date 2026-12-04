@@ -52,7 +52,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
   const ruleRows = rules.map((r) => html`<tr>
     <td><code>${r.pattern}</code>${r.is_regex ? html` <small>(regex)</small>` : ""}
     <td>${r.target || "—"}
-    <td><span class="wp-pill ${Number(r.status) === 410 ? "-trash" : "-published"}">${r.status}</span>
+    <td><small class=u2-badge style="--color:var(--${Number(r.status) === 410 ? "red" : "green"})">${r.status}</small>
     <td>${r.hits}
     <td><form method=post>${node.cms.formFields(node)}<button name=delete_rule value="${r.id}" class="u2-unstyle -danger" title="Delete rule">×</button></form>
   </tr>`);

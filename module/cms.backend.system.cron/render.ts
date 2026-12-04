@@ -71,7 +71,7 @@ async function renderRow(app: App, job: JobStatus) {
   return html.async`<tr ${job.active ? "" : "data-inactive"}>
     <td><code>${job.id}</code>
     <td>${cadence(job)}
-    <td class=-state><span class=u2-badge style="background:${stateColor}">${state}</span>${error}
+    <td class=-state><span class=u2-badge style="--color:${stateColor}">${state}</span>${error}
     <td>${u2.el.time(job.nextRun, { second: true })}
     <td>${u2.el.time(job.lastStarted, { second: true })}
     <td>${u2.el.time(job.lastFinished, { second: true })}

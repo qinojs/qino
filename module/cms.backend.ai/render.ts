@@ -215,7 +215,7 @@ async function modelList(node: Node, vars: Vars) {
       ${cells}
       ${indexes.map((metric) => html`<td class=-num>${value(score.get(`${model.id} ${metric}`))}`)}
       <td class=-num>
-        ${usable ? "" : html.async`<small class=u2-badge style="--color-dark:var(--red)">${t`unusable`}</small>`}
+        ${usable ? "" : html.async`<small class=u2-badge style="--color:var(--red)">${t`unusable`}</small>`}
         <button type=button class=u2-unstyle data-offers title="${t`Its providers`}">${usable === offersOf.length ? usable : `${usable}/${offersOf.length}`}</button>
         <template>
           ${offerTable(app, model.id, offersOf, stats, providerList)}
@@ -321,7 +321,7 @@ async function model(node: Node, id: number) {
     <tr><th title="${t`Context length in tokens; a longer request skips the model`}">${t`Context`}
       <td><input name=context_length type=number min=0 step=1024 value="${m.context_length}" placeholder=–>
     <tr><th>${t`Providers`}<td>${usable.length}/${offers.length}
-      ${usable.length ? "" : html.async`<small class=u2-badge style="--color-dark:var(--red)">${t`unusable`}</small>`}
+      ${usable.length ? "" : html.async`<small class=u2-badge style="--color:var(--red)">${t`unusable`}</small>`}
     <tr><th>${t`Cost`} <small>/M</small><td class=-num>${value(best(usable, "cost"), 3)}
     <tr><th>${t`Speed`} <small>/s</small><td class=-num>${value(best(usable, "speed"))}
     <tr><th><td>${remove(t`Remove this model?`)}
@@ -375,7 +375,7 @@ async function providers(node: Node) {
       <td>
         ${keyUrl ? html.async`<a href="${keyUrl}" target=_blank rel=noopener title="${t`Get a key`}"><u2-ico icon=open_in_new>↗</u2-ico></a>` : ""}
         <button type=button class=u2-unstyle data-key title="${t`Set key`}"><u2-ico icon=key>⚿</u2-ico></button>
-        <small class=u2-badge style="--color-dark:var(${key ? "--green" : "--gray"})">${key ? `…${key.slice(-4)}` : t`no key`}</small>
+        <small class=u2-badge style="--color:var(${key ? "--green" : "--gray"})">${key ? `…${key.slice(-4)}` : t`no key`}</small>
       <td class=-num>${value(p.used_input, 0)} / ${value(p.used_output, 0)}
       <td>${listing(app, p.type) ? "" : html.async`<small title="${t`Lists no models; add them by hand`}">${t`by hand`}</small>`}
       <td>${remove(t`Remove this provider and its models there?`)}`;
@@ -417,7 +417,7 @@ async function tryCard(app: App) {
   const criteria = ["quality", "cost", "speed", ...metrics.map(String).filter((m) => m !== INTELLIGENCE && !caps.includes(m))];
   return html.async`<div class="u2-card -try" style="flex:0 1 auto">
     <div class=-head>${t`Try`}</div>
-    <form class="u2-flex -Col">
+    <form class=u2-stack>
       <select name=capability>${options(ACTIONS.map((a) => ({ value: a, label: a })), "text")}</select>
       <textarea name=prompt style="width:100%" rows=3 data-for="text structured translate decide embed image speak music" placeholder="${t`Input — for embed one text per line`}"></textarea>
       <textarea name=schema rows=3 data-for=structured hidden title="JSON Schema">${SCHEMA}</textarea>
@@ -467,7 +467,7 @@ export async function widget(app: App): Promise<HtmlString> {
   const benchmarks = !!await app.settings.core.keys[BENCHMARKS_KEY];
   return html.async`<div class=-body>
     <b>${models}</b> ${t`active models`} · <b>${names.length}</b> ${t`providers`}
-    ${keyless.length ? html.async` · <span class=u2-badge style="background:var(--red)">${keyless.length} ${t`without key`}</span>` : ""}
+    ${keyless.length ? html.async` · <span class=u2-badge style="--color:var(--red)">${keyless.length} ${t`without key`}</span>` : ""}
     ${benchmarks ? "" : html.async` · <span class=u2-badge>${t`no benchmark key`}</span>`}
   </div>`;
 }

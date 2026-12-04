@@ -48,7 +48,7 @@ const branches = (branch: Branch, chosen: string[], above = ""): HtmlString[] =>
 /** Create or edit an agent; sessions are started in Chat. One a module declares (`name`) its file sets, shown locked. */
 function form(node: Node, agent: { id?: number; name?: string; system?: string; tools?: string[]; prefer?: Record<string, number> } = {}) {
   const t = node.app.t;
-  return html.async`<form class="u2-flex -Col" style="flex-wrap:nowrap" data-agent="${agent.id}">
+  return html.async`<form class=u2-stack data-agent="${agent.id}">
     ${agent.name ? html.async`<small>${t`Declared by a module: its file sets role, tools and model choice on every start.`}</small>` : ""}
     <fieldset ${agent.name ? "disabled" : ""} style="display:contents">
     <textarea name=system rows=6 style="width:100%" placeholder="${t`Role`}">${agent.system}</textarea>
@@ -392,7 +392,7 @@ export async function conversation(node: Node, { vars = {} }: { vars?: Record<st
   // what its model is no longer sent (compacted, failures) is faded; what follows along is always sent
   const sent = vars.after ? undefined : await session.known().catch(() => undefined);
   const unsent = (id: unknown) => sent?.size && !sent.has(`#${id}`) ? "data-unsent" : "";
-  return html`<div class="u2-flex -Col" ${running ? "data-running" : ""}>${rows.map((row) => { // one message below the other: then align-self puts them left and right
+  return html`<div class=u2-stack ${running ? "data-running" : ""}>${rows.map((row) => { // one message below the other: then align-self puts them left and right
     const m = JSON.parse(String(row.message)), text = textOf(m.content);
     const head = html`<small>${time(row.time)} · ${row.model ? by(row) : m.role}${unsent(row.id) ? " · not sent" : ""}</small>`;
     const box = html`data-message=${row.id} data-role=${m.role} ${unsent(row.id)}`;
@@ -406,7 +406,7 @@ export async function conversation(node: Node, { vars = {} }: { vars?: Record<st
       ${head}
       ${!text ? "" : m.role === "assistant" ? html`<div data-md>${text}</div>` // markdown, rendered by pub/main.js
         : html`<div data-text>${text}</div>`}
-      ${m.toolCalls?.length ? html`<div>${m.toolCalls.map(called).map((c: any) => html`<button type=button class=u2-unstyle data-call=${c.id}><small class=u2-badge style="background-color:${uniqueColor(c.name)};color:white">${c.name}</small></button> `)}</div>` : ""}
+      ${m.toolCalls?.length ? html`<div>${m.toolCalls.map(called).map((c: any) => html`<button type=button class=u2-unstyle data-call=${c.id}><small class=u2-badge style="--color:${uniqueColor(c.name)}">${c.name}</small></button> `)}</div>` : ""}
     </div>`;
   })}</div>`;
 }

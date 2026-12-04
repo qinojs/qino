@@ -21,7 +21,7 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html`<div class=-body>
     <b>${active}</b> ${jobsLabel}
     ${running ? html` · <span class=u2-badge>${running} ${runningLabel}</span>` : ""}
-    ${failed ? html` · <span class=u2-badge style="background:var(--red)">${failed} ${failedLabel}</span>` : ""}
+    ${failed ? html` · <span class=u2-badge style="--color:var(--red)">${failed} ${failedLabel}</span>` : ""}
   </div>`;
 }
 

@@ -87,7 +87,7 @@ async function render(node: Node) {
         <td style="white-space:nowrap">
           ${CONSOLES[k.key] ? html.async`<a href="${CONSOLES[k.key]}" target=_blank rel=noopener title="${t`Get a key`}"><u2-ico icon=open_in_new>↗</u2-ico></a>` : ""}
           <button type=button class=u2-unstyle data-set-key title="${t`Set key`}"><u2-ico icon=key>⚿</u2-ico></button>
-          <small class=u2-badge style="--color-dark:var(${k.value ? "--green" : "--gray"})">${k.value ? `…${k.value.slice(-4)}` : t`no key`}</small>`)}</tbody>
+          <small class=u2-badge style="--color:var(${k.value ? "--green" : "--gray"})">${k.value ? `…${k.value.slice(-4)}` : t`no key`}</small>`)}</tbody>
     </table>
   </div>
   <div class=u2-card style="flex:0 1 auto">

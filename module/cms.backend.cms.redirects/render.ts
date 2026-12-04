@@ -86,7 +86,7 @@ export function renderRows(rows: Row[], labels: Record<"root" | "orphan" | "shad
   if (!rows.length) return html`<tr><td colspan=4>${labels.empty}`;
   // State as a badge (like cms.backend.superuser.db), no own stylesheet needed.
   const badge = (label: string, red?: boolean) =>
-    html`<span class=u2-badge${red ? html.raw(' style="background:var(--red)"') : ""}>${label}</span> `;
+    html`<span class=u2-badge${red ? html.raw(' style="--color:var(--red)"') : ""}>${label}</span> `;
   return html`${rows.map((row) => html`<tr data-from="${row.request}">
       <td><input data-request value="${row.root ? "/" : row.request}" size=16${row.root ? html.raw(" readonly") : ""}>
       <td><input type=qgcms-page data-target value="${row.redirect}" size=24>
