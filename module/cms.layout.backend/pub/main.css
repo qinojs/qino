@@ -27,20 +27,6 @@ small { color: var(--gray); }
   > .u2-table { padding:0; }
 }
 
-.u2-table {
-  --u2-Col-gap: 2rem;
-}
-.u2-table > tbody > tr {
-  border-top:1px solid var(--gray-lighter);
-}
-.u2-table > thead > tr {
-  background:var(--color-darker);
-  color: var(--color-bg);
-}
-.u2-table.-Sticky > thead > tr > th {
-  background-color:inherit;
-}
-
 u2-ico[icon="delete"] { color: var(--red) }
 u2-accordion {
   &::part(item) {
@@ -139,15 +125,6 @@ u2-accordion {
     flex:0 1 auto;
   }
 }
-
-thead [l1\:order]:after { /* l1 used? */
-  margin-left:.4em;
-  font-size:.8em;
-  font-family:'Material Icons';
-  content:'expand_less';
-}
-thead [l1\:order=DESC]:after { content:'expand_more'; }
-
 
 /* mobile: */
 @media (max-width: 56.25rem) {

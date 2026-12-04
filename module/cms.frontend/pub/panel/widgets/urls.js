@@ -30,9 +30,9 @@ export default async function (widget, { node, signal }) {
     <td><input class=-target type=checkbox ${row.target ? 'checked' : ''} title="${t`New window`}">`;
 
   await widget.html`<div class=-urls>
-    <table class="-styled -noborder">${urls.map(urlRow)}</table>
+    <table class="u2-table -NoSideGaps -noborder">${urls.map(urlRow)}</table>
     <br><b>${t`Direct links`}</b>
-    <table class="-styled -noborder -links">
+    <table class="u2-table -NoSideGaps -noborder -links">
       <tr>
         <td class=-base>${base}
         <td colspan=2><form class=-addForm><input class=-add maxlength=180><button>${t`add`}</button></form>

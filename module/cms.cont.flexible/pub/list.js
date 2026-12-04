@@ -91,7 +91,7 @@ export default async function (widget, { node, dialogs, signal, module: fixedMod
     ${onTop ? addButton : ''}
     ${list}
     ${onTop ? '' : addButton}
-    ${fixed && positionFixed ? '' : html.async`<table class=-styled style="width:100%">
+    ${fixed && positionFixed ? '' : html.async`<table class="u2-table -NoSideGaps">
       ${fixed ? '' : html.async`<tr>
         <td>${t`Module of a new entry`}
         <td><select class=-default>${conts.map((m) =>

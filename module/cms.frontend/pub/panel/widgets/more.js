@@ -49,17 +49,15 @@ export default async function (widget, { dialogs, signal }) {
     </div>
     <div class=-widgetHead><span class=-title>${t`Change password`}</span></div>
     <div>
-      <form class=-pwchange>
-        <table class=c1-padding>
-          <tr><td><input type=password name=new autocomplete=new-password placeholder="${t`new password`}">
-          <tr><td><input type=password name=new2 autocomplete=new-password placeholder="${t`repeat new password`}">
-          <tr><td><button>${t`change`}</button>
-        </table>
+      <form class="-pwchange u2-stack" style="--u2-Gap:.4rem; width:13.4375rem">
+        <input type=password name=new autocomplete=new-password placeholder="${t`new password`}">
+        <input type=password name=new2 autocomplete=new-password placeholder="${t`repeat new password`}">
+        <div><button>${t`change`}</button></div>
       </form>
     </div>
     <div class=-widgetHead><span class=-title>${t`CMS settings`}</span></div>
     <div>
-      <table class=-styled style="width:100%">
+      <table class="u2-table -NoSideGaps">
         <tr>
           <td>${t`Language`}
           <td><select class=-changelang>

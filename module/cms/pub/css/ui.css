@@ -50,14 +50,10 @@ u2-ico[icon]:not(:has(> svg)) {
   font-size: var(--rem);
   text-align:left;
 
-  & a { color: var(--cms-color); text-decoration:none; }
-  & a:hover { text-decoration:underline; }
-
   & button, & .btn,
     & input:not([type=checkbox], [type=radio], [type=range]),
     & textarea,
-    & select,
-    & .-input {
+    & select {
     color:var(--cms-dark);
     border:1px solid;
     border-radius:0;
@@ -79,7 +75,7 @@ u2-ico[icon]:not(:has(> svg)) {
   & table { font-size:inherit; }
   & input[type=number] { padding-right:0; }
   & input[type=color] { padding:0; }
-  & :is(input, textarea, select, .-input):focus { border-bottom-color:var(--cms-color); }
+  & :is(input, textarea, select):focus { border-bottom-color:var(--cms-color); }
   & :is(input, textarea, select):user-invalid { border-bottom-color:var(--cms-access-3); }
   & :is(button, .btn):hover , & :is(button, .btn):focus {
     background:var(--cms-dark);
@@ -117,31 +113,25 @@ u2-ico[icon]:not(:has(> svg)) {
   & .-h1 button, & .-h1 input { margin:0; }
 
   /* tables */
-  & table.-padding > * > tr > * {
-    padding:.1875rem;
-    vertical-align:middle;
-  }
-  & table.-styled {
-    border-collapse:collapse;
-    & > tbody > tr:hover,
-      & > tbody > tr.active { background-color:#fafafa; }
-    & > * > tr > * {
-      border:1px solid #ddd;
-      border-width:1px 0;
-      padding:.6em;
-      vertical-align:middle;
+  & .u2-table {
+    --u2-Gap: .9rem;
+    & > tbody > tr:is(:hover, .active) { background-color: var(--color-area, #fafafa); }
+    & > tbody > tr > * {
+      border-top: 1px solid var(--gray-lighter, #ddd);
+      vertical-align: middle;
     }
-    &.-noborder > * > tr > * { border-width:0; }
-    & > * > tr > * > :is(input, textarea, select, button) { margin:0; }
-    & > * > tr > *:first-child { padding-inline:0; }
-    & > * > tr > *:last-child { padding-right:0; }
-    & > * > tr > th { border:none; }
+    &.-noborder > tbody > tr > * { border-top: 0; }
+    & > * > tr > * > :is(input, textarea, select, button) { margin: 0; }
+    & > thead {
+      font-weight: 600;
+      & > tr > * { vertical-align: bottom; }
+    }
+    &.-Sticky > thead > tr > th { background-color: var(--color-bg, Canvas); }
     & :where(img, audio, video, svg) {
-      display:block;
-      margin:auto;
-      transition:all .12s linear; /* media-list */
+      display: block;
+      margin: auto;
+      transition: all .12s linear; /* media-list */
     }
-    & > thead { font-weight:bold; }
   }
 
   dialog {
@@ -191,6 +181,11 @@ u2-ico[icon]:not(:has(> svg)) {
     font-size: 11px;
   }
 
+}
+
+:where(:host, .qgCMS) {
+  & a { color: var(--cms-color); text-decoration:none; }
+  & a:hover { text-decoration:underline; }
 }
 
 #cmsConsole {

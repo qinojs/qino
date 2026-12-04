@@ -34,7 +34,7 @@ export const row = (label, name, access, max) => html.async`<tr>
   ${radios(name, access, max)}`;
 
 /** The level table. `label` names the first column, `rows` are pre-rendered. */
-export const table = (label, rows) => html.async`<table class=-styled>
+export const table = (label, rows) => html.async`<table class="u2-table -NoSideGaps">
   <thead><tr>
     <th>${label}
     ${HEAD().map((h, i) => html.async`<th class=-access-${i}>${h}`)}

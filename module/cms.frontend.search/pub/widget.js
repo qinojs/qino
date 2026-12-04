@@ -59,7 +59,7 @@ export default async function (widget, { node, signal }) {
           const rows = found[name];
           return html.async`<section>
             <h3 class=-h1><span>${titles[name]}</span><small>${rows.length >= found.limit ? t`First ${found.limit} results` : rows.length}</small></h3>
-            <table class="-styled -noborder"><tbody>${rows.map((row) => html.async`<tr>
+            <table class="u2-table -NoSideGaps -noborder"><tbody>${rows.map((row) => html.async`<tr>
               ${name === 'files' ? html`<td class=-preview><a href="${row.url}" aria-label="${row.title}">
                 ${row.thumb ? html`<img class=cms-thumb src="${row.thumb}" alt="" loading=lazy>` : ''}
                 <u2-ico icon=description aria-hidden=true${row.thumb ? html.raw(' hidden') : ''}></u2-ico>

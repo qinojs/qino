@@ -23,7 +23,7 @@ export default async function (widget, { node, dialogs, signal }) {
   </div>
   <div class=-standalone>
     <div class=-h1>${t`Legend`}</div>
-    <table class=-padding style="line-height:1">
+    <table class="u2-table -NoSideGaps -noborder" style="--u2-Gap:.4rem; width:auto; line-height:1">
       <tr><td><span class=-access-0 style="font-size:1.7em">&#x2B24;</span><td>${t`No permission`}
       <tr><td><span class=-access-1 style="font-size:1.7em">&#x2B24;</span><td>${t`View page`}
       <tr><td><span class=-access-2 style="font-size:1.7em">&#x2B24;</span><td>${t`Edit page`}

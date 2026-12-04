@@ -29,7 +29,7 @@ export default async function (widget, { node, dialogs, signal }) {
     ${SCOPES.map(([scope, title]) => html`<div scope="${scope}">
       <div class="-widgetHead -open"><span class=-title>${title}</span></div>
       <div class=-content>
-        <table class=-styled>
+        <table class="u2-table -NoSideGaps">
           <tr><th colspan=3><input class=-create placeholder=create>
           ${list[scope].map(row)}
         </table>

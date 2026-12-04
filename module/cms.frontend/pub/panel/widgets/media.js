@@ -81,7 +81,7 @@ export default async function (widget, { node, dialogs, signal }) {
         </select>` : ''}
     </div>
     ${files.length
-      ? html.async`<table class="-list -styled"><tbody u2-dropzone>${files.map(row)}</tbody></table>
+      ? html.async`<table class="-list u2-table -NoSideGaps"><tbody u2-dropzone>${files.map(row)}</tbody></table>
         ${real.length ? html.async`<div class=-foot>${real.length} ${t`Files`} |
           <a target=_blank href="${ctx.appUrl}?cms_nodeFilesZip=${node.id}">Download ZIP</a></div>` : ''}`
       : t`No files available`}
