@@ -24,12 +24,9 @@
   box-sizing: border-box;
 }
 
-/* Consistent 2-column WP workspace layout (e.g. Table + Sidebar Form, or Form + Table) */
+/* Consistent 2-column WP workspace layout (paired with u2-flex) */
 .wp-split {
-  display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 1.25rem;
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -43,15 +40,6 @@
   flex: 1 1 36rem;
   min-width: 0;
   max-width: 100%;
-}
-.wp-row {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-.wp-stack {
-  display: grid;
-  gap: 1.25rem;
 }
 .wp-nowrap {
   white-space: nowrap;
@@ -71,13 +59,13 @@
   .wp-split > .-main {
     flex: 1 1 100%;
     min-width: 0;
+    max-width: 100%;
   }
 }
 
-/* Clean stacked WP form fields */
+/* Stacked WP form fields (paired with u2-stack) */
 .wp-form {
-  display: grid;
-  gap: 0.75rem;
+  --u2-Gap: 0.75rem;
 }
 .wp-form > label,
 .wp-field {
@@ -91,12 +79,6 @@
 .wp-form textarea {
   width: 100%;
   box-sizing: border-box;
-}
-.wp-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
 }
 
 /* WP-style subsubsub status tabs with counts */
@@ -227,11 +209,6 @@ tr:hover .wp-row-actions,
   padding-top: 0.75rem;
   margin-top: 0.25rem;
   border-top: 1px solid var(--gray-lighter, color-mix(in srgb, currentColor 12%, transparent));
-}
-.wp-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 0.75rem;
 }
 .wp-media-preview {
   display: grid;
@@ -491,12 +468,6 @@ button.wp-preset-card.-active {
   background: color-mix(in srgb, var(--color, currentColor) 14%, transparent);
 }
 @media (max-width: 48rem) {
-  .wp-split > .-side,
-  .wp-split > .-main {
-    flex: 1 1 100%;
-    min-width: 0;
-    max-width: 100%;
-  }
   .wp-header-tools kbd {
     display: none;
   }

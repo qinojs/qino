@@ -110,7 +110,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <blockquote style="margin:0 0 .85rem;padding:.5rem .75rem;border-inline-start:.2rem solid var(--color,currentColor);background:var(--gray-lighter,color-mix(in srgb,currentColor 6%,transparent));border-radius:0 var(--radius,.25rem) var(--radius,.25rem) 0">
           ${c.body}
         </blockquote>
-        <form method=post class=wp-form>${node.cms.formFields(node)}
+        <form method=post class="u2-stack wp-form">${node.cms.formFields(node)}
           <label>${t`Your Reply`} <textarea name=reply_body rows=4 required autofocus placeholder="${t`Write a reply`}…"></textarea></label>
           <div class=wp-dialog-foot>
             <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
@@ -144,7 +144,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     <div class=wp-toolbar>
       <nav class=wp-tabs>${tabs}</nav>
-      <form id=wp-comment-bulk method=post class=wp-row>${node.cms.formFields(node)}
+      <form id=wp-comment-bulk method=post class=u2-flex style="--u2-Gap:.4rem; align-items:center">${node.cms.formFields(node)}
         <select name=bulk_action aria-label="${t`Bulk actions`}">
           <option value="">${t`Bulk actions`}</option>
           <option value=approved>${t`Approve`}</option>

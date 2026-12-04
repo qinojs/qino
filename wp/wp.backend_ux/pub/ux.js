@@ -130,8 +130,8 @@ if (cfg) {
       }
 
       const actions = document.createElement("div");
-      actions.className = "wp-form-actions";
-      actions.style.marginTop = "0.85rem";
+      actions.className = "u2-flex";
+      actions.style.cssText = "--u2-Gap:.5rem; align-items:center; margin-top:.85rem";
       for (const sc of res.shortcuts || []) {
         const a = document.createElement("a");
         a.href = sc.url;

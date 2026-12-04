@@ -70,7 +70,7 @@ export function renderPager(
   if (totalPages <= 1) return "";
   return html.async`<div class="wp-toolbar wp-pager">
     <small>${t`Page`} ${curPage} / ${totalPages} (${totalItems})</small>
-    <div class=wp-row>
+    <div class=u2-flex style="--u2-Gap:.4rem; align-items:center">
       ${curPage > 1 ? html.async`<a href="${link(curPage - 1)}">← ${t`Previous`}</a>` : ""}
       ${curPage < totalPages ? html.async`<a href="${link(curPage + 1)}">${t`Next`} →</a>` : ""}
     </div>

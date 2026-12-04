@@ -122,7 +122,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <div class=-title id="${dlgId}-pt">${title}</div>
           <div class=-desc id="${dlgId}-pd">${desc || "No meta description set yet."}</div>
         </div>
-        <form method=post class=wp-form>${node.cms.formFields(node)}
+        <form method=post class="u2-stack wp-form">${node.cms.formFields(node)}
           <label>${t`SEO Title`} <small id="${dlgId}-ct">(${title.length}/60)</small>
             <input name=seo_title value="${customTitle}" placeholder="${pageTitle}" maxlength=120 autofocus oninput="const v=this.value||this.placeholder;document.getElementById('${dlgId}-pt').textContent=v;document.getElementById('${dlgId}-ct').textContent='('+v.length+'/60)'">
           </label>

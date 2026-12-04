@@ -78,11 +78,11 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </div>`;
   };
 
-  return html.async`<div class=wp-split>
+  return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -side">
       <div class=-head>${t`Site Customizer`}</div>
       ${saved ? html.async`<u2-alert open variant=success>${t`Theme updated and synced to site identity.`}</u2-alert>` : ""}
-      <form method=post class=wp-form>${node.cms.formFields(node)}
+      <form method=post class="u2-stack wp-form">${node.cms.formFields(node)}
         <input type=hidden name=preset value="${activePreset}">
         <div class=wp-field>
           <span>${t`Style Presets (1-click)`}</span>
@@ -95,7 +95,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <label>${t`Font family`} <input name=font value="${font}" placeholder="${base.font || "system-ui, sans-serif"}"></label>
         <label>${t`Border radius`} <input name=radius value="${radius}" placeholder="${base.radius || "0.5rem"}"></label>
         <label>${t`Max width`} <input name=width value="${width}" placeholder="${base.width || "72rem"}"></label>
-        <div class=wp-form-actions>
+        <div class=u2-flex style="--u2-Gap:.5rem; align-items:center">
           <button name=save_customizer value=1>${t`Publish Changes`}</button>
           <button name=reset_customizer value=1>${t`Reset`}</button>
         </div>
@@ -105,7 +105,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <div class="u2-card -main">
       <div class=-head style="display:flex">
         <span>${t`Live Preview`}</span>
-        <span class=wp-form-actions>
+        <span class=u2-flex style="--u2-Gap:.5rem; align-items:center">
           <button type=button data-preview-width=100%>Desktop</button>
           <button type=button data-preview-width=48rem>Tablet</button>
           <button type=button data-preview-width=24.5rem>Mobile</button>
