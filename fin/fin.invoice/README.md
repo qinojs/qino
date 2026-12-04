@@ -129,7 +129,7 @@ it asks for no payment, and no reminder goes out for it.
 `party` is the other side as printed, shaped like `identity.organization` — `name`, `legalName`,
 `contact` (the person it is for: a line below the name; on a QR bill, with its one name line,
 after it), `address` (`streetAddress`, `postalCode`, `addressLocality`, `addressCountry` …), `vatID`,
-`taxID`, and `iban` for one received. Sender and recipient have the same shape. It is a snapshot: what the
+`taxID`, `email` (where it is mailed), and `iban` for one received. Sender and recipient have the same shape. It is a snapshot: what the
 invoice said stays, whatever the user changes later.
 
 `document()` is the invoice as HTML in its `lang` (the request's language when created; one the
@@ -198,7 +198,8 @@ by that method at once, so its slip — the QR bill — is part of the invoice f
 draft's preview shows the slip it will get. Its payments carry the party as payer
 (`payerOf()`), so a slip prints who pays. Without a method, payments are asked for one by one.
 
-`send(app, id)` mails it with its PDF to its user, or `{ email }`; the first time it reaches someone
+`send(app, id)` mails it with its PDF to `{ email }`, else its party's `email`, else its user — one
+without an account is mailed too; the first time it reaches someone
 is `sent` — set by hand with `setSent()` where it went by post.
 
 `mail(app, id)` is the mail an issued document goes out with — subject, a few lines, its PDF, in its

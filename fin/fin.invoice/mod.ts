@@ -18,8 +18,9 @@ type Type = "invoice" | "credit_note" | "proforma" | "reminder";
 
 /** What an invoice holds. `party` is the other side as printed, shaped like `identity.organization`
  *  (`name`, `legalName`, `contact` — the person it is for, a line of its own —, `address` { `streetAddress`,
- *  `postalCode`, `addressLocality`, `addressCountry` … }, `vatID`, `taxID`; `iban` for one received), kept as it was even if the
- *  user changes later. Dates are `YYYY-MM-DD`; `lang` defaults to the request's language. */
+ *  `postalCode`, `addressLocality`, `addressCountry` … }, `vatID`, `taxID`, `email` — where it is mailed, before
+ *  the user's —; `iban` for one received), kept as it was even if the user changes later. Dates are
+ *  `YYYY-MM-DD`; `lang` defaults to the request's language. */
 type Values = {
   currency: string;
   lines: Line[];
@@ -368,11 +369,12 @@ export async function mail(app: App, id: number) {
 }
 
 /**
- * Send it with its PDF (`messaging.email`): to `email`, else to its user. The first time it reaches
- * someone is when it was `sent`. Resolves whether it did.
+ * Send it with its PDF (`messaging.email`): to `email`, else its party's, else its user. The first time
+ * it reaches someone is when it was `sent`. Resolves whether it did.
  */
 export async function send(app: App, id: number, { email }: { email?: string } = {}): Promise<boolean> {
   const invoice = await get(app, id);
+  email ||= JSON.parse(String(invoice?.party ?? "null"))?.email;
   const to = email ? { email } : invoice?.usr_id ? { usr: Number(invoice.usr_id) } : undefined;
   if (!to || !app.modules.linked("messaging.email")) return false;
   const messaging = await import("@qino/qino/messaging.email");

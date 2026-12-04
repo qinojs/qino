@@ -24,3 +24,15 @@ test("sent: the first time it reaches someone, or as said by hand", async () => 
     assertEquals(await sent(), null);
   });
 });
+
+test("sent: to its party's email, with no user", async () => {
+  await withFinApp(["fin.payment", "fin.invoice", "messaging", "messaging.email"], async (app) => {
+    await app.settings["messaging.email"].address("office@atelier.test");
+    const mails: unknown[] = [];
+    setTransport(app, { send: (m) => (mails.push(m), Promise.resolve({ successful: true })) });
+    const party = { name: "Anna", email: "anna@example.com" };
+    const id = Number((await issue(app, await create(app, { currency: "CHF", party, lines: [{ name: "Design", price: 10000 }] })))?.id);
+    assertEquals(await send(app, id), true); // no user: its party's address
+    assertEquals(JSON.stringify(mails[0]).includes("anna@example.com"), true);
+  });
+});

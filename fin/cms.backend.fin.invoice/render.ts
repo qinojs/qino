@@ -45,11 +45,11 @@ async function partyIcon(node: Node, id: unknown) {
   return url ? html.async` <a href="${url}" title="${node.app.t`Customer`}"><u2-ico icon=person>👤</u2-ico></a>` : "";
 }
 
-/** A user's email address, the main one first; empty without one. */
-export const emailOf = async (app: App, id: unknown) => id
-  ? String(await app.db.one`SELECT address FROM usr_contact WHERE usr_id = ${Number(id)} AND type = 'email'
+/** Where an invoice is mailed: its party's email, else its user's, the main one first; empty without one. */
+export const emailOf = async (app: App, row: Row) => partyOf(row).email || (row.usr_id
+  ? String(await app.db.one`SELECT address FROM usr_contact WHERE usr_id = ${Number(row.usr_id)} AND type = 'email'
     ORDER BY main DESC` ?? "")
-  : "";
+  : "");
 
 /** The users of these rows, by id. */
 async function usersOf(app: App, rows: Row[]) {
@@ -293,6 +293,7 @@ async function editor(node: Node, row: Row) {
       ${t`Country`}
       <input name=addressCountry maxlength=2 size=3 placeholder=CH value="${address.addressCountry}">
       ${t`VAT ID`} <input name=vatID value="${party.vatID}">
+      ${t`Email address`} <input type=email name=email value="${party.email}">
       ${t`Prices include tax`}
       <input type=checkbox name=taxIncluded value=1${row.tax_included ? html.raw(" checked") : ""}>
     </u2-fields>
@@ -456,7 +457,7 @@ async function detail(node: Node, id: number) {
     </div>
     ${row.direction === "out" && row.status !== "canceled" && app.modules.linked("messaging.email") ? html.async`
     <form data-send="${id}">
-      <input type=email name=email value="${emailOf(app, row.usr_id)}" placeholder="${t`Email address`}">
+      <input type=email name=email value="${emailOf(app, row)}" placeholder="${t`Email address`}">
       <button>${t`Send by email`}</button>
     </form>` : ""}
   </div>
@@ -470,6 +471,7 @@ async function detail(node: Node, id: number) {
       address.addressCountry,
       party.vatID && `VAT ${party.vatID}`,
       party.iban && `IBAN ${party.iban}`,
+      party.email,
     ].filter(Boolean).join("\n")}</address>
   </div>
   <div class=u2-card style="flex:0 1 auto">

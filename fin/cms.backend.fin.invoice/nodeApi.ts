@@ -74,7 +74,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
       const message = `${await t`Issued as`} ${issued?.number ?? ""}.`;
       // ours may go to the customer at once: asked with the address it has now
       const mail = issued?.direction === "out" && app.modules.linked("messaging.email");
-      const email = mail ? await emailOf(app, issued.usr_id) : "";
+      const email = mail ? await emailOf(app, issued) : "";
       return email
         ? { ok: true, ask: `${message} ${await t`Send it to`} ${email}?`, then: { send: { id, email } } }
         : { ok: true, message };
@@ -180,7 +180,7 @@ function valuesOf(v: Record<string, string>) {
     currency,
     lines,
     taxIncluded: v.taxIncluded === "1",
-    party: { name: v.name ?? "", address, ...v.vatID ? { vatID: v.vatID } : {} },
+    party: { name: v.name ?? "", address, ...v.vatID ? { vatID: v.vatID } : {}, ...v.email ? { email: v.email } : {} },
     usrId: Number(v.usrId) || null,
     text: v.text ?? "",
     // a field the form has, emptied, clears it; one it lacks leaves it
