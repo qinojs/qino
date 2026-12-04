@@ -284,44 +284,42 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <td><small class=u2-badge style="--color:var(--${status === "published" ? "green" : status === "pending" ? "orange" : "gray"})">${statusLabel}</small>
     </tr>`);
 
-    dialogs.push(html.async`<dialog id="${dlgId}" class=wp-dialog closedby=any aria-labelledby="${dlgId}-t">
-      <div class=wp-dialog-head>
-        <h1 id="${dlgId}-t">${t`Quick Edit`} · ${title}</h1>
+    dialogs.push(html.async`<dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(36rem, 92vw)">
+      <header>
+        <strong id="${dlgId}-t">${t`Quick Edit`} · ${title}</strong>
         <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
-      </div>
-      <div class=wp-dialog-body>
-        <form method=post class=wp-form>${node.cms.formFields(node)}
-          <label>${t`Title`} <input name=qe_title value="${title}" required autofocus></label>
-          <div class=u2-grid style="--u2-Gap:.75rem">
-            <label>${t`Status`}
-              <select name=qe_status>
-                <option value=published${status === "published" ? " selected" : ""}>Published</option>
-                <option value=draft${status === "draft" ? " selected" : ""}>Draft</option>
-                <option value=pending${status === "pending" ? " selected" : ""}>Pending Review</option>
-              </select>
-            </label>
-            <label>${t`Author`}
-              <select name=qe_author>
-                <option value="0">—</option>
-                ${userRows.map((u) => html`<option value="${u.id}"${Number(u.id) === authorId ? " selected" : ""}>${u.username}</option>`)}
-              </select>
-            </label>
-          </div>
-          <label>${t`Publish date`} <input type=datetime-local name=qe_online_start value="${onlineStartVal}"></label>
-          <div class=u2-grid style="--u2-Gap:.75rem">
-            <label>${t`Page password`} <input type=password name=qe_password autocomplete=new-password placeholder="${isProtected ? "•••••• (leave blank to keep)" : "Optional visitor password"}"></label>
-            <label>${t`Password hint`} <input name=qe_password_hint value="${pwHint}" placeholder="Optional hint"></label>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:1rem">
-            <label style="display:inline-flex;align-items:center;gap:.4rem"><input type=checkbox name=qe_sticky value=1${sticky ? " checked" : ""}> ${t`Pin to top`}</label>
-            ${isProtected ? html.async`<label style="display:inline-flex;align-items:center;gap:.4rem"><input type=checkbox name=qe_remove_password value=1> ${t`Remove password`}</label>` : ""}
-          </div>
-          <div class=wp-dialog-foot>
-            <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
-            <button name=quick_edit value="${p.id}">${t`Update`}</button>
-          </div>
-        </form>
-      </div>
+      </header>
+      <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
+        <label>${t`Title`} <input name=qe_title value="${title}" required autofocus></label>
+        <div class=u2-grid style="--u2-Gap:.75rem">
+          <label>${t`Status`}
+            <select name=qe_status>
+              <option value=published${status === "published" ? " selected" : ""}>Published</option>
+              <option value=draft${status === "draft" ? " selected" : ""}>Draft</option>
+              <option value=pending${status === "pending" ? " selected" : ""}>Pending Review</option>
+            </select>
+          </label>
+          <label>${t`Author`}
+            <select name=qe_author>
+              <option value="0">—</option>
+              ${userRows.map((u) => html`<option value="${u.id}"${Number(u.id) === authorId ? " selected" : ""}>${u.username}</option>`)}
+            </select>
+          </label>
+        </div>
+        <label>${t`Publish date`} <input type=datetime-local name=qe_online_start value="${onlineStartVal}"></label>
+        <div class=u2-grid style="--u2-Gap:.75rem">
+          <label>${t`Page password`} <input type=password name=qe_password autocomplete=new-password placeholder="${isProtected ? "•••••• (leave blank to keep)" : "Optional visitor password"}"></label>
+          <label>${t`Password hint`} <input name=qe_password_hint value="${pwHint}" placeholder="Optional hint"></label>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:1rem">
+          <label style="display:inline-flex;align-items:center;gap:.4rem"><input type=checkbox name=qe_sticky value=1${sticky ? " checked" : ""}> ${t`Pin to top`}</label>
+          ${isProtected ? html.async`<label style="display:inline-flex;align-items:center;gap:.4rem"><input type=checkbox name=qe_remove_password value=1> ${t`Remove password`}</label>` : ""}
+        </div>
+      </form>
+      <footer style="justify-content:flex-end">
+        <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
+        <button form="${dlgId}-f" name=quick_edit value="${p.id}">${t`Update`}</button>
+      </footer>
     </dialog>`);
   }
 

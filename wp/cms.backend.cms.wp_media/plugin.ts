@@ -89,12 +89,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const dialogs = resolved.map(({ f, url, preview }) => {
     const dlgId = `wp-media-${f.id}`;
-    return html.async`<dialog id="${dlgId}" class=wp-dialog closedby=any aria-labelledby="${dlgId}-t">
-      <div class=wp-dialog-head>
-        <h1 id="${dlgId}-t">${f.name || `#${f.id}`}</h1>
+    return html.async`<dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(36rem, 92vw)">
+      <header>
+        <strong id="${dlgId}-t">${f.name || `#${f.id}`}</strong>
         <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
-      </div>
-      <div class=wp-dialog-body>
+      </header>
+      <div>
         <div class=wp-media-preview>${preview}</div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.85rem;font-size:.85rem">
           <small>${f.mime || "file"} · ${Math.max(1, Math.round(Number(f.size || 0) / 1024))} KB · Used ${f.uses}×</small>
@@ -103,7 +103,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
             <a href="${url}" target=_blank>Open ↗</a>
           </span>
         </div>
-        <form method=post class=wp-form>${node.cms.formFields(node)}
+        <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
           <input type=hidden name=file_id value="${f.id}">
           <div class=u2-grid style="--u2-Gap:.75rem">
             <label>${t`Alt text`} <input name=alt value="${f.alt ?? ""}" placeholder="Describe image…" autofocus></label>
@@ -111,13 +111,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           </div>
           <label>${t`Caption`} <input name=caption value="${f.caption ?? ""}" placeholder="Caption"></label>
           <label>${t`Copyright`} <input name=copyright value="${f.copyright ?? ""}" placeholder="Author / License"></label>
-          <div class=wp-dialog-foot>
-            ${Number(f.uses || 0) === 0 ? html.async`<button name=delete_media value=1 class="u2-unstyle -danger" style="margin-inline-end:auto">${t`Delete Unused File`}</button>` : ""}
-            <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
-            <button name=save_meta value=1>${t`Save Metadata`}</button>
-          </div>
         </form>
       </div>
+      <footer style="justify-content:flex-end">
+        ${Number(f.uses || 0) === 0 ? html.async`<button form="${dlgId}-f" name=delete_media value=1 class="u2-unstyle -danger" style="margin-inline-end:auto">${t`Delete Unused File`}</button>` : ""}
+        <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
+        <button form="${dlgId}-f" name=save_meta value=1>${t`Save Metadata`}</button>
+      </footer>
     </dialog>`;
   });
 
@@ -183,24 +183,22 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </div>
     <div class=-body>${content}</div>
 
-    <dialog id=wp-media-upload class=wp-dialog closedby=any aria-labelledby=wp-media-upload-t>
-      <div class=wp-dialog-head>
-        <h1 id=wp-media-upload-t>${t`Upload New Media`}</h1>
+    <dialog id=wp-media-upload closedby=any aria-labelledby=wp-media-upload-t style="width:min(36rem, 92vw)">
+      <header>
+        <strong id=wp-media-upload-t>${t`Upload New Media`}</strong>
         <button type=button class=u2-unstyle command=close commandfor=wp-media-upload aria-label="${t`Close`}">×</button>
-      </div>
-      <div class=wp-dialog-body>
-        <form method=post enctype="multipart/form-data" class=wp-form>${node.cms.formFields(node)}
-          <label>${t`Select file`} <input type=file name=media_file required autofocus></label>
-          <div class=u2-grid style="--u2-Gap:.75rem">
-            <label>${t`Alt text (optional)`} <input name=upload_alt placeholder="Describe image…"></label>
-            <label>${t`Folder (optional)`} <input name=upload_folder placeholder="e.g. Hero"></label>
-          </div>
-          <div class=wp-dialog-foot>
-            <button type=button class=u2-unstyle command=close commandfor=wp-media-upload>${t`Cancel`}</button>
-            <button name=upload_media value=1>${t`Upload`}</button>
-          </div>
-        </form>
-      </div>
+      </header>
+      <form id=wp-media-upload-f method=post enctype="multipart/form-data" class=wp-form>${node.cms.formFields(node)}
+        <label>${t`Select file`} <input type=file name=media_file required autofocus></label>
+        <div class=u2-grid style="--u2-Gap:.75rem">
+          <label>${t`Alt text (optional)`} <input name=upload_alt placeholder="Describe image…"></label>
+          <label>${t`Folder (optional)`} <input name=upload_folder placeholder="e.g. Hero"></label>
+        </div>
+      </form>
+      <footer style="justify-content:flex-end">
+        <button type=button class=u2-unstyle command=close commandfor=wp-media-upload>${t`Cancel`}</button>
+        <button form=wp-media-upload-f name=upload_media value=1>${t`Upload`}</button>
+      </footer>
     </dialog>
     ${dialogs}
   </div>`;

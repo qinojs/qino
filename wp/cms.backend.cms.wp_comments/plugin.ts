@@ -101,23 +101,23 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const trs = rows.map((c) => {
     const info = pageInfo.get(Number(c.page_id));
     const dlgId = `wp-reply-${c.id}`;
-    dialogs.push(html.async`<dialog id="${dlgId}" class=wp-dialog closedby=any aria-labelledby="${dlgId}-t">
-      <div class=wp-dialog-head>
-        <h1 id="${dlgId}-t">${t`Reply to`} ${c.author_name}</h1>
+    dialogs.push(html.async`<dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(36rem, 92vw)">
+      <header>
+        <strong id="${dlgId}-t">${t`Reply to`} ${c.author_name}</strong>
         <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
-      </div>
-      <div class=wp-dialog-body>
+      </header>
+      <div>
         <blockquote style="margin:0 0 .85rem;padding:.5rem .75rem;border-inline-start:.2rem solid var(--color,currentColor);background:var(--gray-lighter,color-mix(in srgb,currentColor 6%,transparent));border-radius:0 var(--radius,.25rem) var(--radius,.25rem) 0">
           ${c.body}
         </blockquote>
-        <form method=post class=wp-form>${node.cms.formFields(node)}
+        <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
           <label>${t`Your Reply`} <textarea name=reply_body rows=4 required autofocus placeholder="${t`Write a reply`}…"></textarea></label>
-          <div class=wp-dialog-foot>
-            <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
-            <button name=reply_to value="${c.id}">${c.status === "pending" ? t`Approve & Reply` : t`Send Reply`}</button>
-          </div>
         </form>
       </div>
+      <footer style="justify-content:flex-end">
+        <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
+        <button form="${dlgId}-f" name=reply_to value="${c.id}">${c.status === "pending" ? t`Approve & Reply` : t`Send Reply`}</button>
+      </footer>
     </dialog>`);
 
     return html.async`<tr>

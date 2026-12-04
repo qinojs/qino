@@ -111,18 +111,18 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <td style="white-space:nowrap"><button type=button command=show-modal commandfor="${dlgId}">${t`Edit SEO`}</button>
     </tr>`);
 
-    dialogs.push(html.async`<dialog id="${dlgId}" class=wp-dialog closedby=any aria-labelledby="${dlgId}-t">
-      <div class=wp-dialog-head>
-        <h1 id="${dlgId}-t">${t`SEO Metadata`} · ${title}</h1>
+    dialogs.push(html.async`<dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(36rem, 92vw)">
+      <header>
+        <strong id="${dlgId}-t">${t`SEO Metadata`} · ${title}</strong>
         <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
-      </div>
-      <div class=wp-dialog-body>
+      </header>
+      <div>
         <div class=wp-serp style="margin-bottom:.85rem">
           <div class=-url>${origin}/${seoUrl}</div>
           <div class=-title id="${dlgId}-pt">${title}</div>
           <div class=-desc id="${dlgId}-pd">${desc || "No meta description set yet."}</div>
         </div>
-        <form method=post class=wp-form>${node.cms.formFields(node)}
+        <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
           <label>${t`SEO Title`} <small id="${dlgId}-ct">(${title.length}/60)</small>
             <input name=seo_title value="${customTitle}" placeholder="${pageTitle}" maxlength=120 autofocus oninput="const v=this.value||this.placeholder;document.getElementById('${dlgId}-pt').textContent=v;document.getElementById('${dlgId}-ct').textContent='('+v.length+'/60)'">
           </label>
@@ -132,12 +132,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <label style="display:inline-flex;align-items:center;gap:.4rem">
             <input type=checkbox name=seo_searchable value=1${searchable ? " checked" : ""}> ${t`Allow search indexing`}
           </label>
-          <div class=wp-dialog-foot>
-            <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
-            <button name=save_seo value="${p.id}">${t`Save SEO`}</button>
-          </div>
         </form>
       </div>
+      <footer style="justify-content:flex-end">
+        <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
+        <button form="${dlgId}-f" name=save_seo value="${p.id}">${t`Save SEO`}</button>
+      </footer>
     </dialog>`);
   }
 

@@ -158,6 +158,9 @@ u2-ico[icon]:not(:has(> svg)) {
       background:var(--cms-dark);
       color:var(--cms-light);
       display:flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
       flex:0 0 auto;
       position: sticky;
       top:0;

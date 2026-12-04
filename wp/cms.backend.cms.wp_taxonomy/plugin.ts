@@ -118,30 +118,28 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       ? html`<a href="${blogUrl}?${filterParam}=${encodeURIComponent(String(term.slug))}" target=_blank>${countNum}</a>`
       : html`${countNum}`;
 
-    dialogs.push(html.async`<dialog id="${dlgId}" class=wp-dialog closedby=any aria-labelledby="${dlgId}-t">
-      <div class=wp-dialog-head>
-        <h1 id="${dlgId}-t">${t`Edit`} · ${term.name}</h1>
+    dialogs.push(html.async`<dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(36rem, 92vw)">
+      <header>
+        <strong id="${dlgId}-t">${t`Edit`} · ${term.name}</strong>
         <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
-      </div>
-      <div class=wp-dialog-body>
-        <form method=post class=wp-form>${node.cms.formFields(node)}
-          <div class=u2-grid style="--u2-Gap:.75rem">
-            <label>${t`Name`} <input name=edit_name value="${term.name}" required autofocus></label>
-            <label>${t`Slug`} <input name=edit_slug value="${term.slug}" required></label>
-          </div>
-          <label>${t`Parent`}
-            <select name=edit_parent_id>
-              <option value="0">— ${t`None`} —</option>
-              ${sameTaxParents.map((p) => html`<option value="${p.id}"${Number(p.id) === pid ? " selected" : ""}>${p.name}</option>`)}
-            </select>
-          </label>
-          <label>${t`Description`} <textarea name=edit_description rows=3>${term.description ?? ""}</textarea></label>
-          <div class=wp-dialog-foot>
-            <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
-            <button name=update_term value="${tid}">${t`Update`}</button>
-          </div>
-        </form>
-      </div>
+      </header>
+      <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
+        <div class=u2-grid style="--u2-Gap:.75rem">
+          <label>${t`Name`} <input name=edit_name value="${term.name}" required autofocus></label>
+          <label>${t`Slug`} <input name=edit_slug value="${term.slug}" required></label>
+        </div>
+        <label>${t`Parent`}
+          <select name=edit_parent_id>
+            <option value="0">— ${t`None`} —</option>
+            ${sameTaxParents.map((p) => html`<option value="${p.id}"${Number(p.id) === pid ? " selected" : ""}>${p.name}</option>`)}
+          </select>
+        </label>
+        <label>${t`Description`} <textarea name=edit_description rows=3>${term.description ?? ""}</textarea></label>
+      </form>
+      <footer style="justify-content:flex-end">
+        <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
+        <button form="${dlgId}-f" name=update_term value="${tid}">${t`Update`}</button>
+      </footer>
     </dialog>`);
 
     return html.async`<tr>
