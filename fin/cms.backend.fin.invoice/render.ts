@@ -124,6 +124,7 @@ async function list(node: Node, url: URL) {
     <tbody>${rows.map((row) => html.async`<tr u2-href>
       <td><a href="${backend.toUrl(pageUrl, { id: row.id })}">${row.number || html`<small>#${row.id}</small>`}</a>
         ${row.type === "invoice" ? "" : badge(typeName(app, row.type))}
+        ${row.internal_note ? html`<u2-ico icon=sticky_note_2 title="${row.internal_note}">🗒</u2-ico>` : ""}
       <td>${direction(row.direction, row.direction === "out" ? t`issued` : t`received`)}
       <td><span class=-party title="${partyName(row)}">${partyName(row)}</span>${row.usr_id ? partyIcon(node, row.usr_id) : ""}
       <td style="white-space:nowrap">${row.date}
