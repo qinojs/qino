@@ -44,7 +44,7 @@ let pending = Promise.resolve();
 
 /** Adopt a module stylesheet into the root; href is relative to the module dir. */
 function addStyle(href) {
-  const url = new URL(ctx.moduleUrl + href, location.href).href;
+  const url = href.startsWith('@') ? import.meta.resolve(href) : new URL(ctx.moduleUrl + href, location.href).href;
   const loading = fetch(url).then((r) => r.text()).then((css) => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(rebase(css, url));
@@ -53,6 +53,9 @@ function addStyle(href) {
   return pending = pending.then(async () => root.adoptedStyleSheets.push(await loading));
 }
 
-// norm.css and base.css come with enhance(); this adds the cms styles
+// norm.css and base.css come with enhance(); adopt the same u2 classless layer as the backend
+addStyle('@qino/u2/css/classless/variables.css');
+addStyle('@qino/u2/css/classless/classless.css');
+addStyle('@qino/u2/css/classless/more.css');
 addStyle('cms/pub/css/ui.css');
 addStyle('cms.frontend/pub/css/off.css').then(() => root.host.hidden = false);

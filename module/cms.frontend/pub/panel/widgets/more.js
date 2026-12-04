@@ -29,16 +29,16 @@ export default async function (widget, { dialogs, signal }) {
 
   await widget.html`<div class=-moreWidget>
     <div class=-standalone>
-      <div class=-h1>
-        <span>${t`Logged in as:`} ${me.name}</span>
-        <div>
+      <header class="u2-flex -Between" style="align-items:center; margin-bottom:.75rem">
+        <h3>${t`Logged in as:`} ${me.name}</h3>
+        <div class=u2-flex style="--u2-Gap:.4rem">
           <button class=-tour>${t`Start CMS tour`}</button>
           <form method=post style="display:inline">
             <input type=hidden name=csrfToken value="${ctx.csrfToken}">
             <button name=core_logout>${t`log out`}</button>
           </form>
         </div>
-      </div>
+      </header>
     </div>
     <div class="-widgetHead -open"><span class=-title>${t`Feedback / Support`}</span></div>
     <div>

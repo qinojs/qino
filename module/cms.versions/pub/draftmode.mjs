@@ -42,20 +42,20 @@ const css =
 const el = dom.el('<div class=-item itemid=publish>'+
   '<div class=-content>'+
     '<div class=-standalone>'+
-      '<div class=-h1>Draft</div>'+
+      '<h3>Draft</h3>'+
       '<div>Overwrite your draft with the current live version</div>'+
       '<div style="text-align:right">'+
         '<button class=-versionUnPublish style="width:12.5rem">Reset draft</button><br><br>'+
         '<label>including subpages <input class=-subPages type=checkbox style="vertical-align:text-bottom"></label><br>'+
       '</div>'+
       '<br><br><br>'+
-      '<div class=-h1>Compare</div>'+
+      '<h3>Compare</h3>'+
       '<div>Compare the differences between draft and live version</div>'+
       '<div style="text-align:right">'+
         '<button style="width:12.5rem" class=-versionCompare>Compare</button>'+
       '</div>'+
       '<br><br><br>'+
-      '<div class=-h1>Publish</div>'+
+      '<h3>Publish</h3>'+
       '<div>Make your draft public!</div>'+
       '<div class=qgCms_vers_page_changed hidden style="color:var(--cms-access-2);">You have unpublished changes!</div>'+
       '<br>'+

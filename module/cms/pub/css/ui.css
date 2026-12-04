@@ -39,57 +39,22 @@ u2-ico[icon]:not(:has(> svg)) {
   --cms-background:var(--cms-color) radial-gradient(ellipse farthest-corner at -10% 40% , rgba(255,255,255,.5) 0%, rgba(0,0,0,0) 60%);
 }
 
-:host, .qgCMS {
+:where(:host, .qgCMS) {
   --u2-ico-dir:;
   --u2-ico-font: 'Material Icons';
   --color: var(--cms-color);
   color: var(--cms-dark);
   accent-color: var(--color);
-  font-family: Arial, sans-serif;
   --rem: 13px; /* our own root unit: rem would follow the customer page's html font-size */
   font-size: var(--rem);
   text-align:left;
 
-  & button, & .btn,
-    & input:not([type=checkbox], [type=radio], [type=range]),
-    & textarea,
-    & select {
-    color:var(--cms-dark);
-    border:1px solid;
-    border-radius:0;
-    padding: .5em .8em;
-    font-size: 12px;
-    background-color:var(--cms-light);
-    border-color:transparent transparent var(--cms-dark) transparent;
-    border-left-width:0;
-    border-right-width:0;
-    min-width:0;
-  }
-  & :is(button, .btn) {
-    color:#fff;
-    border-color:transparent;
-    background:var(--cms-color);
-    border-radius:.2rem;
-    padding: .5em 1.1em;
-  }
-  & table { font-size:inherit; }
-  & input[type=number] { padding-right:0; }
-  & input[type=color] { padding:0; }
-  & :is(input, textarea, select):focus { border-bottom-color:var(--cms-color); }
-  & :is(input, textarea, select):user-invalid { border-bottom-color:var(--cms-access-3); }
-  & :is(button, .btn):hover , & :is(button, .btn):focus {
-    background:var(--cms-dark);
-    color:#fff;
-  }
+  & a { color: var(--cms-color); text-decoration:none; }
+  & a:hover { text-decoration:underline; }
+  & small { color: var(--gray); }
 
-  & input:is([type=checkbox], [type=radio]) {
-    width:1.5em;
-    height:1.5em;
-    margin:0 .125rem;
-    min-width:1em;
-    min-height:1em;
-    vertical-align: text-bottom;
-  }
+  & table { font-size:inherit; }
+  & :is(input, textarea, select):not([type=range]):user-invalid { border-color: var(--red, var(--cms-access-3)); }
 
   & .-access-0 { color:var(--cms-access-0); }
   & .-access-1 { color:var(--cms-access-1); }
@@ -99,18 +64,6 @@ u2-ico[icon]:not(:has(> svg)) {
   & .-access-1-bg { background-color:var(--cms-access-1); }
   & .-access-2-bg { background-color:var(--cms-access-2); }
   & .-access-3-bg { background-color:var(--cms-access-3); }
-
-  & .-h1 {
-    letter-spacing: .08em;
-    font-size: 18px;
-    border-bottom: 1px solid var(--cms-light);
-    margin-bottom: 1em;
-    padding-bottom: .5em;
-    display:flex;
-    align-items: flex-end;
-  }
-  & .-h1 > span { flex:1 1 auto; }
-  & .-h1 button, & .-h1 input { margin:0; }
 
   /* tables */
   & .u2-table {
@@ -168,8 +121,36 @@ u2-ico[icon]:not(:has(> svg)) {
     }
   }
 
+  & .u2-card {
+    background: var(--color-bg);
+    flex-grow: 1;
+    min-width: 0;
+    & > .-head {
+      align-items: center;
+      justify-content: space-between;
+      background: var(--color-darker);
+      color: var(--color-bg);
+      padding: .7rem 1rem;
+      margin-bottom: 1px;
+      font-weight: bold;
+      font-size: 1.1em;
+    }
+    & > .u2-table { padding: 0; }
+  }
+
+  & u2-ico[icon="delete"] { color: var(--red); }
+  & u2-accordion {
+    &::part(item) {
+      background-color: var(--gray-lighter);
+      border-radius: var(--radius);
+    }
+    &::part(trigger) {
+      background-color: transparent;
+    }
+  }
+
   u2-alert {
-    background: color-mix(var(--color), #fff 88%);
+    background: color-mix(in oklch, var(--color), var(--color-bg, #fff) 88%);
     border-radius: var(--radius);
   }
   u2-buttongroup {
@@ -180,12 +161,6 @@ u2-ico[icon]:not(:has(> svg)) {
   u2-code {
     font-size: 11px;
   }
-
-}
-
-:where(:host, .qgCMS) {
-  & a { color: var(--cms-color); text-decoration:none; }
-  & a:hover { text-decoration:underline; }
 }
 
 #cmsConsole {

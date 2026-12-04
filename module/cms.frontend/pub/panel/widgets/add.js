@@ -32,10 +32,10 @@ export default async function (widget, { signal }) {
   const conts = modules.filter((m) => m.kind === 'cont' && m.name !== 'cms.cont.flexible');
 
   await widget.html`<div class="-add -standalone">
-    <div class=-h1>
-      <span>${t`Modules`}</span>
+    <header class="u2-flex -Between" style="align-items:center; margin-bottom:1em">
+      <h3>${t`Modules`}</h3>
       <input class=-search placeholder="${t`Search`}..." style="width:50%">
-    </div>
+    </header>
     <div class="add-modules -module-boxes">
       ${conts.map((m) => html`<div itemid="${m.name}" title="${m.description}">
         <div class=-title title="${m.name}">${label(m.name)}</div>
@@ -43,7 +43,7 @@ export default async function (widget, { signal }) {
       </div>`)}
     </div>
     ${models.length ? html.async`
-      <div class=-standalone><br><br><div class=-h1><span>Templates</span></div></div>
+      <div class=-standalone><br><br><h3>Templates</h3></div>
       <div class="add-models -module-boxes">
         ${models.map((n) => html`<div itemid="${n.id}">
           ${svg(icons[n.module])}

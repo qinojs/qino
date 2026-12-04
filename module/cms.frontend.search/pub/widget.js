@@ -24,8 +24,8 @@ function pathLinks(path) {
 export default async function (widget, { node, signal }) {
   widget.head = t`Search`;
   await widget.html`<div class="-standalone -search">
-    <form role=search class=-h1>
-      <span><input type=search name=search aria-label="${t`Search`}" placeholder="${t`Title, text, URL, ID or module name`}"></span>
+    <form role=search style="margin-bottom:1em">
+      <input type=search name=search aria-label="${t`Search`}" placeholder="${t`Title, text, URL, ID or module name`}" style="width:100%">
     </form>
     <div aria-live=polite></div>
   </div>`;
@@ -58,7 +58,7 @@ export default async function (widget, { node, signal }) {
         ? await html.async`${groups.map((name) => {
           const rows = found[name];
           return html.async`<section>
-            <h3 class=-h1><span>${titles[name]}</span><small>${rows.length >= found.limit ? t`First ${found.limit} results` : rows.length}</small></h3>
+            <header class="u2-flex -Between" style="align-items:baseline"><h3>${titles[name]}</h3><small>${rows.length >= found.limit ? t`First ${found.limit} results` : rows.length}</small></header>
             <table class="u2-table -NoSideGaps -noborder"><tbody>${rows.map((row) => html.async`<tr>
               ${name === 'files' ? html`<td class=-preview><a href="${row.url}" aria-label="${row.title}">
                 ${row.thumb ? html`<img class=cms-thumb src="${row.thumb}" alt="" loading=lazy>` : ''}

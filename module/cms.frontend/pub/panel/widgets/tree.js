@@ -13,16 +13,16 @@ export default async function (widget, { node, dialogs, signal }) {
   widget.head = t`Structure`;
 
   await widget.html`<div class="-standalone" style="flex:1; margin-bottom:2em">
-    <div class=-h1>
-      <span>${t`Structure`}</span>
+    <header class="u2-flex -Between" style="align-items:center; margin-bottom:1em">
+      <h3>${t`Structure`}</h3>
       <input id=page-add type=text style="width:50%"
              placeholder="${t`New subpage of "${vs.title}"`} "
              title="${t`The new page will be created as a subpage of the selected page. Press Enter to create the page`}">
-    </div>
+    </header>
     <div id=tree></div>
   </div>
   <div class=-standalone>
-    <div class=-h1>${t`Legend`}</div>
+    <h3>${t`Legend`}</h3>
     <table class="u2-table -NoSideGaps -noborder" style="--u2-Gap:.4rem; width:auto; line-height:1">
       <tr><td><span class=-access-0 style="font-size:1.7em">&#x2B24;</span><td>${t`No permission`}
       <tr><td><span class=-access-1 style="font-size:1.7em">&#x2B24;</span><td>${t`View page`}

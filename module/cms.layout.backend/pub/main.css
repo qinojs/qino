@@ -6,38 +6,6 @@ html {
 
 td, th { padding: calc(var(--gap) / 4); }
 
-small { color: var(--gray); }
-
-.u2-card {
-  background:var(--color-bg);
-  flex-grow:1;
-  min-width: 0;
-
-  > .-head {
-    align-items:center;
-    justify-content: space-between;
-    background:var(--color-darker);
-    color: var(--color-bg);
-    padding:.7rem 1rem;
-    margin-bottom:1px;
-    font-weight: bold;
-    font-size:1.1em;
-  }
-
-  > .u2-table { padding:0; }
-}
-
-u2-ico[icon="delete"] { color: var(--red) }
-u2-accordion {
-  &::part(item) {
-    background-color:var(--gray-lighter);
-    border-radius: var(--radius);
-  }
-  &::part(trigger) {
-    background-color:transparent;
-  }
-}
-
 #container {
   display:grid;
   grid-template-columns:auto 1fr;
