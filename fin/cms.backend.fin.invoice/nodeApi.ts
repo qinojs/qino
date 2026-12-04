@@ -57,6 +57,12 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
       if (!await send(app, Number(id), { email })) return { ok: false, message: await t`Not sent: no email address` };
       return { ok: true, message: await t`Sent.` };
     }
+    // ours alone, never printed: changes once issued too
+    if (vars.note) {
+      const { id, internalNote } = vars.note as Record<string, string>;
+      await update(app, Number(id), { internalNote: internalNote ?? null });
+      return { ok: true, message: await t`Saved.` };
+    }
     // when it was sent, by hand: by post, from elsewhere; empty, not yet
     if (vars.sent) {
       const { id, date } = vars.sent as Record<string, string>;
@@ -183,6 +189,7 @@ function valuesOf(v: Record<string, string>) {
     party: { name: v.name ?? "", address, ...v.vatID ? { vatID: v.vatID } : {}, ...v.email ? { email: v.email } : {} },
     usrId: Number(v.usrId) || null,
     text: v.text ?? "",
+    internalNote: v.internalNote,
     // a field the form has, emptied, clears it; one it lacks leaves it
     date: v.date === undefined ? undefined : v.date || null,
     due: v.due === undefined ? undefined : v.due || null,

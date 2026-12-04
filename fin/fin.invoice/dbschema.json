@@ -126,6 +126,10 @@
             "type": "string",
             "description": "Notes printed on the invoice"
           },
+          "internal_note": {
+            "type": "string",
+            "description": "Ours alone, never printed nor sent; changeable once issued too"
+          },
           "data": {
             "type": "string",
             "description": "What other modules keep with it, JSON"

@@ -37,7 +37,8 @@ await record(app, { direction: "in", provider: "cash", amount: 4000, currency: "
 `draft` → `open` (issued) → `paid`, or `credited` where credit notes alone settle it (no money came:
 what waits for `paid` stays untouched); `uncollectible` (written off) and `canceled` beside. Overdue is
 not a status but `due` in the past. A draft can be changed with `update()`; lines given replace the
-old ones.
+old ones. `internalNote` is ours alone — plain text, never printed nor sent — and the one value
+`update()` still takes once it is issued.
 
 ## Types
 

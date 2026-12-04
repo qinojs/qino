@@ -29,6 +29,8 @@ type Values = {
   usrId?: number | null;
   ref?: string;
   text?: string;
+  /** Ours alone, never printed; the one value an issued document still takes. `null` clears it. */
+  internalNote?: string | null;
   /** `null` clears it again. */
   date?: string | null;
   due?: string | null;
@@ -97,7 +99,9 @@ export async function create(
 export async function update(app: App, id: number, values: Partial<Values>): Promise<void> {
   await app.db.transaction(async () => {
     const invoice = await get(app, id);
-    if (invoice?.status !== "draft") throw new Error("fin.invoice: only drafts can be changed");
+    // an internal note is no part of the document: it changes any time
+    const internal = Object.keys(values).every((key) => key === "internalNote");
+    if (invoice?.status !== "draft" && !internal) throw new Error("fin.invoice: only drafts can be changed");
     await write(app, id, values, invoice);
   });
 }
@@ -204,6 +208,7 @@ export async function revise(app: App, id: number): Promise<number> {
       type: invoice.type as Type,
       preceding: invoice.preceding == null ? undefined : Number(invoice.preceding),
       text: invoice.text == null ? undefined : String(invoice.text),
+      internalNote: invoice.internal_note == null ? undefined : String(invoice.internal_note),
       term: invoice.term == null ? undefined : Number(invoice.term),
       number: invoice.direction === "in" ? String(invoice.number ?? "") || undefined : undefined,
       data: invoice.data ? JSON.parse(String(invoice.data)) : undefined,
@@ -266,6 +271,7 @@ export async function finalize(app: App, id: number, { date }: { date?: string }
     type: "invoice",
     preceding: id,
     text: proforma.text == null ? undefined : String(proforma.text),
+    internalNote: proforma.internal_note == null ? undefined : String(proforma.internal_note),
     term: proforma.term == null ? undefined : Number(proforma.term),
     date: date ?? today(),
   });
@@ -529,6 +535,7 @@ async function write(app: App, id: number, values: Partial<Values>, invoice?: Ro
   if (values.party != null) fields.party = JSON.stringify(values.party);
   if (values.data != null) fields.data = JSON.stringify(values.data);
   if (values.usrId !== undefined) fields.usr_id = values.usrId;
+  if (values.internalNote !== undefined) fields.internal_note = values.internalNote?.trim() || null;
   for (const key of ["ref", "text", "date", "due", "number", "lang", "term"] as const) {
     if (values[key] !== undefined) fields[key] = values[key];
   }

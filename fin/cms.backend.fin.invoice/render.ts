@@ -315,6 +315,7 @@ async function editor(node: Node, row: Row) {
       <template data-line>${lineRow(app, "__i__", {}, shared)}</template>
       <button type=button data-add-line>${t`Add line`}</button>
       <label>${t`Notes`} ${inlineEditor(html`<textarea name=text rows=3>${row.text}</textarea>`)}</label>
+      <label>${t`Internal note`} <textarea name=internalNote rows=2>${row.internal_note}</textarea></label>
     </div>
     <div>
       <button type=button data-action=issue data-id="${id}"
@@ -411,6 +412,9 @@ async function detail(node: Node, id: number) {
       ${row.direction === "out" ? field(t`Sent`, html.async`<form data-sent="${id}">
         <input type=date name=date value="${row.sent}"> <button>${t`Save`}</button>
       </form>`) : ""}
+      ${field(t`Internal note`, html.async`<form data-note="${id}">
+        <textarea name=internalNote rows=2>${row.internal_note}</textarea> <button>${t`Save`}</button>
+      </form>`)}
       ${listing.length ? field(t`Reminded`, html.join(listing.map((r) =>
         html`<a href="${backend.toUrl(pageUrl, { id: r.id })}">${r.number || `#${r.id}`}</a>
           <small>${r.date}</small>`), ", ")) : ""}

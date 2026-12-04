@@ -107,6 +107,7 @@ async function invoices(app: App, data: Record<string, Rows>, usrs: Map<number, 
       // PHP moved `date` to the day of each reminder and kept the invoice's own in `date_original`
       date: day(inv.date_original) ?? day(inv.date),
       lang: inv.lang || "de", text: text || undefined,
+      internalNote: String(inv.remarks_intern ?? "").trim() || undefined,
     });
     const issued = await issue(app, id);
     ids.set(Number(inv.id), id);

@@ -15,6 +15,7 @@ initNode("backend.fin.invoice", (el) => {
     else if (form.dataset.record) execute(e.submitter, { record: { ...fields(form), id: form.dataset.record } });
     else if (form.dataset.send) execute(e.submitter, { send: { ...fields(form), id: form.dataset.send } });
     else if (form.dataset.sent) execute(e.submitter, { sent: { ...fields(form), id: form.dataset.sent } });
+    else if (form.dataset.note) execute(e.submitter, { note: { ...fields(form), id: form.dataset.note } });
     else if (form.dataset.attach) {
       e.preventDefault();
       files(form.elements.file).then(([file]) => execute(e.submitter, { attach: { id: form.dataset.attach, file } }));
