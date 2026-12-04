@@ -20,11 +20,11 @@ function head(title) {
 
 function announce(head, { head: title, badge }) {
   if (title) head.firstElementChild.textContent = title;
-  for (const old of head.querySelectorAll('.-info')) old.remove();
+  for (const old of head.querySelectorAll('.u2-badge')) old.remove();
   for (const b of Array.isArray(badge) ? badge : [{ text: badge }]) {
     if (!b?.text && b?.text !== 0) continue;
-    const info = document.createElement('span');
-    info.className = '-info' + (b.class ? ' ' + b.class : '');
+    const info = document.createElement('small');
+    info.className = 'u2-badge' + (b.class ? ' ' + b.class : '');
     info.textContent = b.text;
     head.append(info);
   }

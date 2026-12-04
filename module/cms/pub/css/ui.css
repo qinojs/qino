@@ -61,9 +61,9 @@ u2-ico[icon]:not(:has(> svg)) {
   & .-access-2 { color:var(--cms-access-2); }
   & .-access-3 { color:var(--cms-access-3); }
 
-  & .-access-1-bg { background-color:var(--cms-access-1); }
-  & .-access-2-bg { background-color:var(--cms-access-2); }
-  & .-access-3-bg { background-color:var(--cms-access-3); }
+  & .-access-1-bg { --color: var(--cms-access-1); background-color: var(--cms-access-1); }
+  & .-access-2-bg { --color: var(--cms-access-2); background-color: var(--cms-access-2); }
+  & .-access-3-bg { --color: var(--cms-access-3); background-color: var(--cms-access-3); }
 
   /* tables */
   & .u2-table {
@@ -152,11 +152,6 @@ u2-ico[icon]:not(:has(> svg)) {
   u2-alert {
     background: color-mix(in oklch, var(--color), var(--color-bg, #fff) 88%);
     border-radius: var(--radius);
-  }
-  u2-buttongroup {
-    display:flex;
-    gap: 1px;
-    & > * { margin:0; }
   }
   u2-code {
     font-size: 11px;
