@@ -17,7 +17,10 @@ const h = (tag, props, ...children) => {
 const colored = (value) => {
   let n = 0;
   for (let i = 0; i < value.length; i++) n = (n * 31 + value.charCodeAt(i)) >>> 0;
-  return h("span", { style: `color:hsl(${n % 360} 55% 45%)` }, value);
+  n ^= n >>> 16; n = Math.imul(n, 0x85ebca6b);
+  n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35);
+  n ^= n >>> 16;
+  return h("span", { style: `color:hsl(${(n >>> 0) % 360} 55% 45%)` }, value);
 };
 const time = (unix) => {
   const iso = new Date(unix * 1000).toISOString(), el = h("u2-time", {}, iso.slice(0, 16).replace("T", " "));

@@ -129,7 +129,11 @@ export function uniqueColor(v: unknown): string {
   const s = String(v ?? "");
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return `hsl(${h % 360} 55% 45%)`;
+  // murmur3 finalizer: any change yields an unrelated hue (2345 and 2346 must not look alike)
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return `hsl(${(h >>> 0) % 360} 55% 45%)`;
 }
 
 /** Freshness color for a unix time: green → orange (2 min) → text color (10 min), "" when older. */

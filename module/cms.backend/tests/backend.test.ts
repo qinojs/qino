@@ -3,7 +3,7 @@ import { App, fs } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import { assertEquals } from "@qino/qino/tests";
 
-import { ageColor, install, link, takeOver } from "../lib/backend.ts";
+import { ageColor, install, link, takeOver, uniqueColor } from "../lib/backend.ts";
 
 test("cms.backend: ageColor fades from green over orange to none", () => {
   assertEquals(ageColor(1000, 1000), "color-mix(in oklch, var(--orange) 0%, var(--green))");
@@ -11,6 +11,13 @@ test("cms.backend: ageColor fades from green over orange to none", () => {
   assertEquals(ageColor(1000, 1360), "color-mix(in oklch, currentColor 50%, var(--orange))");
   assertEquals(ageColor(1000, 1600), "");
   assertEquals(ageColor(undefined, 1000), "");
+});
+
+test("cms.backend: uniqueColor is stable and scatters neighboring values", () => {
+  const hue = (v: unknown) => Number(/hsl\((\d+)/.exec(uniqueColor(v))![1]);
+  assertEquals(uniqueColor("2345"), uniqueColor("2345"));
+  const d = Math.abs(hue("2345") - hue("2346"));
+  assertEquals(Math.min(d, 360 - d) > 30, true);
 });
 
 test("cms.backend: link links http(s) only — a client-sent javascript: stays text", () => {
