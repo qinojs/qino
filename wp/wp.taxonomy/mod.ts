@@ -33,13 +33,12 @@ export async function ensureTerm(
 
 /** Assign a term to a page (idempotent). */
 export async function assignTerm(app: App, pageId: number, termId: number): Promise<void> {
-  const exists = await app.db.one`SELECT 1 FROM wp_term_node WHERE term_id = ${termId} AND page_id = ${pageId}`;
-  if (!exists) await app.db.exec`INSERT INTO wp_term_node (term_id, page_id) VALUES (${termId}, ${pageId})`;
+  await app.db.table("wp_term_node").ensure({ term_id: termId, page_id: pageId });
 }
 
 /** Remove a term from a page. */
 export async function unassignTerm(app: App, pageId: number, termId: number): Promise<void> {
-  await app.db.exec`DELETE FROM wp_term_node WHERE term_id = ${termId} AND page_id = ${pageId}`;
+  await app.db.table("wp_term_node").delete({ term_id: termId, page_id: pageId });
 }
 
 /** List terms attached to a page (optionally filtered by taxonomy). */

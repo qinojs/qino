@@ -141,13 +141,15 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </dialog>`);
   }
 
+  const url = await (await node.page()).url();
+  const link = (level: string, p?: number) => backend.toUrl(url, { level, ...search && { q: search }, ...p && { p } });
   const tabs = ([
     ["all", "All", good + warn + bad + muted],
     ["issues", "Needs Work", warn + bad],
     ["good", "Good", good],
     ["muted", "noindex", muted],
   ] as const).map(([key, label, n]) =>
-    html`<a href="?level=${key}${search ? `&q=${encodeURIComponent(search)}` : ""}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
+    html`<a href="${link(key)}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
 
   return html.async`<div class=u2-card style="flex:1">
@@ -161,7 +163,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     <div class=wp-toolbar>
       <nav class=wp-tabs>${tabs}</nav>
-      <form method=get>
+      <form method=get>${backend.toFields(url)}
         <input type=hidden name=level value="${filter}">
         <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search pages`}…">
         <button>${t`Search`}</button>
@@ -171,7 +173,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <thead><tr><th>Score<th>${t`SERP Preview`}<th>${t`Recommendations`}<th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    ${renderPager(curPage, totalPages, matched.length, `?level=${filter}${search ? `&q=${encodeURIComponent(search)}` : ""}`, t`Page`)}
+    ${renderPager(curPage, totalPages, matched.length, (p) => link(filter, p), t`Page`)}
     ${dialogs}
   </div>`;
 }

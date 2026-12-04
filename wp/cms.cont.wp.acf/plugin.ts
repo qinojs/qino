@@ -54,12 +54,12 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
 
   const dlgId = `wp-acf-${node.id}`;
   const editor = edit ? html.async`<div style="margin-top:.5rem">
-    <button type=button command=show-modal commandfor="${dlgId}" onclick="if(!('commandForElement' in this))document.getElementById('${dlgId}')?.showModal()">${t`Edit`} ${group.title}</button>
+    <button type=button command=show-modal commandfor="${dlgId}">${t`Edit`} ${group.title}</button>
   </div>
   <dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(34rem,92vw);padding:1.1rem;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:var(--radius,.5rem)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem">
       <h1 id="${dlgId}-t" style="margin:0;font-size:1.05rem">${t`Edit`} · ${group.title}</h1>
-      <button type=button class=u2-unstyle command=close commandfor="${dlgId}" onclick="if(!('commandForElement' in this))this.closest('dialog')?.close()" aria-label="${t`Close`}">×</button>
+      <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
     </div>
     <form method=post style="display:grid;gap:.65rem">${node.cms.formFields(node)}
       ${defs.map((f) => {
@@ -72,7 +72,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
         return html`<label style="display:grid;gap:.2rem">${f.label} <input type="${f.type === "number" || f.type === "url" || f.type === "date" ? f.type : "text"}" name="f_${f.key}" value="${val}"></label>`;
       })}
       <div style="display:flex;justify-content:flex-end;gap:.5rem;margin-top:.25rem">
-        <button type=button class=u2-unstyle command=close commandfor="${dlgId}" onclick="if(!('commandForElement' in this))this.closest('dialog')?.close()">${t`Cancel`}</button>
+        <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
         <button name=wp_acf_save value=1>${t`Save fields`}</button>
       </div>
     </form>

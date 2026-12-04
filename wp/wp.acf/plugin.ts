@@ -3,19 +3,9 @@ import { Access, s } from "@qino/qino";
 import dbSchema from "./dbschema.json" with { type: "json" };
 import { getPageFields, parseFields, saveFieldGroup, setPageFields } from "./mod.ts";
 
-import type { ApiTree, App, Ctx } from "@qino/qino";
+import type { ApiTree, Ctx } from "@qino/qino";
 
 export { dbSchema };
-
-export function init(app: App, { signal }: { signal: AbortSignal }): void {
-  app.db.on("table:delete-after", async (e: { table: { name: string }; id: unknown }) => {
-    if (e.table.name !== "page") return;
-    const pageId = Number(e.id);
-    if (Number.isSafeInteger(pageId) && pageId > 0) {
-      await app.db.exec`DELETE FROM wp_field_value WHERE page_id = ${pageId}`.catch(() => {});
-    }
-  }, { signal });
-}
 
 export const api: ApiTree = {
   groups: {

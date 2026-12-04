@@ -17,8 +17,8 @@
     "wp_term_node": {
       "additionalProperties": {
         "properties": {
-          "term_id": { "type": "integer", "x-index": "primary" },
-          "page_id": { "type": "integer", "x-index": "primary" }
+          "term_id": { "type": "integer", "x-index": "primary", "x-qg-parent": "wp_term", "x-qg-on-parent-delete": "cascade" },
+          "page_id": { "type": "integer", "x-index": "primary", "x-qg-parent": "page", "x-qg-on-parent-delete": "cascade" }
         },
         "required": ["term_id", "page_id"]
       }

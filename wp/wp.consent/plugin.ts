@@ -19,7 +19,8 @@ export const settingsSchema = {
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.on("html-ready", async ({ ctx }) => {
-    if (ctx.res.status >= 400 || /(^|\/)backend(\/|$)/.test(ctx.req.appPath) || cmsCtx(ctx).editmode) return;
+    const c = cmsCtx(ctx);
+    if (ctx.res.status >= 400 || c.editmode || c.mainNode?.vs.module === "cms.layout.backend") return;
     const set = app.settings["wp.consent"];
     if (!await set.enabled) return;
 

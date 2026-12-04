@@ -1,4 +1,4 @@
-import { hee, html, Output } from "@qino/qino";
+import { hee, html, Output, sql, unixTime } from "@qino/qino";
 import { cms as cmsOf, cmsCtx } from "@qino/qino/cms";
 import { cms_image } from "@qino/qino/cms.image";
 import { fit, text as seoText } from "@qino/qino/cms.seo";
@@ -31,11 +31,13 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
   const page = await node.page();
   const children = [...(await page.children({ type: "p" })).values()];
 
-  const [metaRows, userRows, termRows] = await Promise.all([
-    db.query<Row>`SELECT * FROM wp_page_meta`,
-    db.query<Row>`SELECT id, username FROM usr`,
-    db.query<Row>`SELECT tn.page_id, t.id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id ORDER BY t.taxonomy, t.sort, t.name`,
+  const ids = children.map((c) => c.id);
+  const [metaRows, termRows] = await Promise.all([
+    db.query<Row>`SELECT page_id, author_id, sticky, updated_at FROM wp_page_meta WHERE ${sql.in("page_id", ids)}`,
+    db.query<Row>`SELECT tn.page_id, t.id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id
+      WHERE ${sql.in("tn.page_id", ids)} ORDER BY t.taxonomy, t.sort, t.name`,
   ]);
+  const userRows = await db.query<Row>`SELECT id, username FROM usr WHERE ${sql.in("id", new Set(metaRows.map((r) => Number(r.author_id))))}`;
 
   const metas = new Map(metaRows.map((r) => [Number(r.page_id), r]));
   const users = new Map(userRows.map((u) => [Number(u.id), String(u.username)]));
@@ -199,7 +201,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   // Inline quick-create post for editors.
   if (edit && vars.wp_new_post && typeof vars.title === "string" && vars.title.trim()) {
-    const post = await page.createChild({ access: 0, online_start: Math.floor(Date.now() / 1000) });
+    const post = await page.createChild({ access: 0, online_start: unixTime() });
     await post.title(ctx.lang, vars.title.trim());
     const flex = await post.cont("main", "cms.cont.flexible");
     await flex.createCont({ module: "cms.cont.text" });
@@ -239,11 +241,19 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const slice = all.slice((curPage - 1) * perPage, curPage * perPage);
   const hasNext = curPage < totalPages;
 
+  // Archive links start from the page's own address (also ?cmspid=…), other filters dropped.
+  const self = await page.url();
+  const archive = (key: string, value: unknown) => {
+    const url = new URL(self, ctx.req.url.origin);
+    url.searchParams.set(key, String(value));
+    return url.pathname + url.search;
+  };
+
   const articles = await Promise.all(slice.map(async (p) => {
     const [url, file] = await Promise.all([p.node.url(), p.node.cms.image(p.node)]);
     const mins = showReading ? readingMinutes(`${p.title} ${p.excerpt}`) : 0;
     const badges = p.terms.map((term) =>
-      html`<a class=-badge href="?${term.taxonomy === "tag" ? "wp_tag" : "wp_cat"}=${term.slug}">${term.name}</a>`
+      html`<a class=-badge href="${archive(term.taxonomy === "tag" ? "wp_tag" : "wp_cat", term.slug)}">${term.name}</a>`
     );
     return html.async`<article class="wp-blog-post${p.sticky ? " -sticky" : ""}${file ? " -has-cover" : ""}">
       ${file ? html`<a class=-cover href="${url}">${cms_image(file, { alt: p.title, fit: fit(file) })}</a>` : ""}
@@ -252,7 +262,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <h2><a href="${url}">${p.title}</a>${p.draft ? html.async` <small class=-draft>${t`Draft`}</small>` : ""}</h2>
         <div class=-meta>
           ${p.created ? el.time(p.created, { narrow: true }) : ""}
-          ${p.authorName ? html` · <a href="?wp_author=${p.authorId}">${p.authorName}</a>` : ""}
+          ${p.authorName ? html` · <a href="${archive("wp_author", p.authorId)}">${p.authorName}</a>` : ""}
           ${mins ? html.async` · <span>${mins} ${t`min read`}</span>` : ""}
         </div>
         ${p.excerpt ? html`<p class=-excerpt>${p.excerpt}</p>` : ""}
@@ -294,7 +304,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       ${categories.map((c) => html`<option value="${c.slug}"${filters.cat === c.slug ? " selected" : ""}>${c.name} (${c.count})</option>`)}
     </select>` : ""}
     <button>${t`Filter`}</button>
-    ${activeFilters.length ? html.async`<span class=-active-filter>${activeFilters.join(" · ")} · <a href="${basePath}">${t`Clear`}</a></span>` : ""}
+    ${activeFilters.length ? html.async`<span class=-active-filter>${activeFilters.join(" · ")} · <a href="${self}">${t`Clear`}</a></span>` : ""}
     <span class=-feeds>
       <a href="${basePath}?wp_feed=json&wp_blog=${node.id}">JSON Feed</a>
       <a href="${basePath}?wp_feed=rss&wp_blog=${node.id}">RSS</a>

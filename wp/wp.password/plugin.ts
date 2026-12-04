@@ -1,27 +1,13 @@
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { Access, html, Output, s, unixTime } from "@qino/qino";
+import { Access, html, isTrustedOrigin, Output, pwVerify, s, safeEqual } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import * as u2 from "@qino/qino/u2";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
+import { setPagePassword } from "./mod.ts";
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
 
 export { dbSchema };
-
-function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString("hex");
-  const key = scryptSync(password, salt, 32).toString("hex");
-  return `${salt}:${key}`;
-}
-
-function verifyPassword(password: string, stored: string): boolean {
-  const [salt, hex] = stored.split(":");
-  if (!salt || !hex) return false;
-  const derived = scryptSync(password, salt, 32);
-  const expected = Buffer.from(hex, "hex");
-  return derived.length === expected.length && timingSafeEqual(derived, expected);
-}
 
 const protectedPagesCache = new WeakMap<App, Set<number>>();
 
@@ -32,21 +18,6 @@ async function getProtectedPageIds(app: App): Promise<Set<number>> {
   set = new Set(rows.map((r) => Number(r.page_id)));
   protectedPagesCache.set(app, set);
   return set;
-}
-
-/** Set or clear a page's shared password. */
-export async function setPagePassword(app: App, pageId: number, password: string, hint = ""): Promise<void> {
-  protectedPagesCache.delete(app);
-  const { db } = app;
-  if (!password) {
-    await db.exec`DELETE FROM wp_page_password WHERE page_id = ${pageId}`;
-    return;
-  }
-  const vals = { password_hash: hashPassword(password), hint, updated: unixTime() };
-  const exists = await db.one`SELECT 1 FROM wp_page_password WHERE page_id = ${pageId}`;
-  await (exists
-    ? db.table("wp_page_password").update({ page_id: pageId }, vals)
-    : db.table("wp_page_password").insert({ page_id: pageId, ...vals }));
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
@@ -83,7 +54,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (ctx.req.method === "POST") {
       const body = (ctx.req.body ?? {}) as Record<string, unknown>;
       const attempt = String(body.wp_page_password ?? "");
-      if (String(body.csrfToken ?? "") === ctx.csrfToken && verifyPassword(attempt, String(lock.password_hash))) {
+      const valid = isTrustedOrigin(ctx.req) && safeEqual(body.csrfToken, ctx.csrfToken);
+      if (valid && await pwVerify(attempt, String(lock.password_hash))) {
         if (ctx.sess) ctx.sess.data.wpPassword[String(page.id)](true);
         ctx.res.status = 303;
         ctx.res.headers.set("Location", ctx.req.url.pathname + ctx.req.url.search);

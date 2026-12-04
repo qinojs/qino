@@ -15,7 +15,7 @@
     "wp_field_value": {
       "additionalProperties": {
         "properties": {
-          "page_id": { "type": "integer", "x-index": "primary" },
+          "page_id": { "type": "integer", "x-index": "primary", "x-qg-parent": "page", "x-qg-on-parent-delete": "cascade" },
           "group_slug": { "type": "string", "maxLength": 80, "x-index": "primary" },
           "field_key": { "type": "string", "maxLength": 80, "x-index": "primary" },
           "value": { "type": "string", "default": "" }

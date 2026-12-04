@@ -115,7 +115,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 
   // Inject custom <head> HTML, global CSS, and global JS on public frontend pages (skip backend).
   app.on("html-ready", async ({ ctx }) => {
-    if (/(^|\/)backend(\/|$)/.test(ctx.req.appPath) || cmsCtx(ctx).editmode) return;
+    const c = cmsCtx(ctx);
+    if (c.editmode || c.mainNode?.vs.module === "cms.layout.backend") return;
     const seoSet = app.settings["wp.seo"];
     const [headHtml, customCss, customJs] = await Promise.all([
       seoSet.headHtml,

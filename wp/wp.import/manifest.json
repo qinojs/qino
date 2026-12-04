@@ -1,5 +1,5 @@
 {
   "name": "wp.import",
   "description": "WordPress WXR (XML) importer (posts, pages, slugs, excerpts, dates, categories/tags) and Qino JSON content export.",
-  "dependencies": ["core", "cms", "wp.taxonomy"]
+  "dependencies": ["core", "cms", "wp.password", "wp.taxonomy", "wp.workflow"]
 }

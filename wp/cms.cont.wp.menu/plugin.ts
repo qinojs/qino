@@ -143,12 +143,12 @@ async function renderEditor(node: Node, items: MenuItem[]) {
 
   const dlgId = `wp-menu-${node.id}`;
   return html.async`<div style="margin-top:.5rem">
-    <button type=button command=show-modal commandfor="${dlgId}" onclick="if(!('commandForElement' in this))document.getElementById('${dlgId}')?.showModal()">${t`Edit Menu`} (${items.length})</button>
+    <button type=button command=show-modal commandfor="${dlgId}">${t`Edit Menu`} (${items.length})</button>
   </div>
   <dialog id="${dlgId}" class=wp-menu-dialog closedby=any aria-labelledby="${dlgId}-t">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem">
       <h1 id="${dlgId}-t" style="margin:0;font-size:1.05rem">${t`Edit Menu`} (${items.length})</h1>
-      <button type=button class=u2-unstyle command=close commandfor="${dlgId}" onclick="if(!('commandForElement' in this))this.closest('dialog')?.close()" aria-label="${t`Close`}">×</button>
+      <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
     </div>
     ${rows.length ? html.async`<ul class=wp-menu-list>${rows}</ul>` : html.async`<p><small>${t`No menu items yet.`}</small></p>`}
     <form method=post class=wp-menu-add>${node.cms.formFields(node)}

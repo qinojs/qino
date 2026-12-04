@@ -1,8 +1,7 @@
-import { randomBytes } from "node:crypto";
 import { Access, requestStorage, s, unixTime } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 
-import { isBackendPath, upsertPageMeta } from "./mod.ts";
+import { createPreviewToken, upsertPageMeta } from "./mod.ts";
 import dbSchema from "./dbschema.json" with { type: "json" };
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
@@ -28,15 +27,6 @@ async function getPendingPageIds(app: App): Promise<Set<number>> {
   return set;
 }
 
-/** Create a signed shareable preview token for an unpublished page. */
-export async function createPreviewToken(app: App, pageId: number, { ttlHours = 72, usrId = 0 } = {}): Promise<{ token: string; expires_at: number }> {
-  const token = randomBytes(24).toString("hex");
-  const now = unixTime();
-  const expires_at = now + Math.max(1, ttlHours) * 3600;
-  await app.db.table("wp_preview_token").insert({ page_id: pageId, token, expires_at, created_by: usrId, created_at: now });
-  return { token, expires_at };
-}
-
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // Record page author automatically when a page is created.
   app.db.on("table:insert-after", async (e: { table: { name: string }; id: unknown; data?: Record<string, unknown> }) => {
@@ -46,7 +36,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const ctx = requestStorage.getStore();
     const authorId = ctx?.user?.id ?? 0;
     const status = Number(e.data?.access) === 1 ? "approved" : "draft";
-    await app.db.exec`INSERT INTO wp_page_meta (page_id, author_id, status, sticky, updated_at) VALUES (${pageId}, ${authorId}, ${status}, ${false}, ${unixTime()})`.catch(() => {});
+    await app.db.table("wp_page_meta").insert({ page_id: pageId, author_id: authorId, status, updated_at: unixTime() });
   }, { signal });
 
   // Keep pending-review page ID cache fresh whenever wp_page_meta changes.
@@ -61,36 +51,31 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   cms(app).on("node:access", async (e) => {
     const ctx = requestStorage.getStore();
     if (!ctx) return;
+    const pageId = async () => (await e.node.page()).id;
 
     // 1. Shareable preview link grant for private drafts.
     const token = ctx.req.query.wp_preview;
-    if (token && e.access < 1) {
-      const pageId = e.node.vs.type === "c" ? Number(e.node.vs.page_id ?? e.node.id) : e.node.id;
-      const hit = await app.db.row`SELECT id FROM wp_preview_token WHERE token = ${token} AND page_id = ${pageId} AND expires_at > ${unixTime()}`;
-      if (hit) e.access = 1;
+    if (token && e.access < 1 && await app.db.one`SELECT 1 FROM wp_preview_token WHERE token = ${token} AND page_id = ${await pageId()} AND expires_at > ${unixTime()}`) {
+      e.access = 1;
     }
 
     // 2. Pending review pages remain hidden from public visitors even if page.access was toggled (cached per App).
     if (e.access === 1 && !e.user) {
-      const pageId = e.node.vs.type === "c" ? Number(e.node.vs.page_id ?? e.node.id) : e.node.id;
       const pending = await getPendingPageIds(app);
-      if (pending.has(pageId)) e.access = 0;
+      if (pending.size && pending.has(await pageId())) e.access = 0;
     }
 
     // 3. Optional author ownership ("own posts only" for level-2 editors).
     if (e.access === 2 && e.user && !e.user.superuser && await app.settings["wp.workflow"].enforceAuthorOwnership) {
-      const pageId = e.node.vs.type === "c" ? Number(e.node.vs.page_id ?? e.node.id) : e.node.id;
-      const meta = await app.db.row`SELECT author_id FROM wp_page_meta WHERE page_id = ${pageId}`;
-      if (meta && Number(meta.author_id) > 0 && Number(meta.author_id) !== e.user.id) {
-        e.access = 1;
-      }
+      const author = Number(await app.db.one`SELECT author_id FROM wp_page_meta WHERE page_id = ${await pageId()}`);
+      if (author && author !== e.user.id) e.access = 1;
     }
   }, { signal });
 
   // Inject post-lock heartbeat script when editing a frontend page in edit mode (skip backend).
   app.on("html-ready", ({ ctx }) => {
     const c = cmsCtx(ctx);
-    if (isBackendPath(ctx.req.appPath) || !c.editmode || !ctx.user || !c.mainNode.exists()) return;
+    if (!c.editmode || !ctx.user || !c.mainNode?.exists() || c.mainNode.vs.module === "cms.layout.backend") return;
     ctx.res.html.jsData.wpLock = {
       pageId: c.mainNode.id,
       endpoint: `${ctx.req.appUrl}api/wp.workflow/lock`,
@@ -175,11 +160,7 @@ export const api: ApiTree = {
           const holder = await ctx.app.db.row`SELECT username FROM usr WHERE id = ${Number(current.usr_id)}`;
           return { locked: true, by: Number(current.usr_id), username: String(holder?.username ?? `#${current.usr_id}`), expires_at: Number(current.expires_at) };
         }
-        if (current) {
-          await ctx.app.db.exec`UPDATE wp_edit_lock SET usr_id = ${usrId}, locked_at = ${now}, expires_at = ${now + ttl} WHERE page_id = ${pageId}`;
-        } else {
-          await ctx.app.db.exec`INSERT INTO wp_edit_lock (page_id, usr_id, locked_at, expires_at) VALUES (${pageId}, ${usrId}, ${now}, ${now + ttl})`;
-        }
+        await ctx.app.db.table("wp_edit_lock").ensure({ page_id: pageId, usr_id: usrId, locked_at: now, expires_at: now + ttl });
         return { locked: false, by: usrId, expires_at: now + ttl };
       },
     },

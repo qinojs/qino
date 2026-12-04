@@ -1,11 +1,13 @@
-import { Access, s, unixTime } from "@qino/qino";
+import { Access, fs, s, unixTime } from "@qino/qino";
 import { listen, refOf } from "@qino/qino/cms.shop";
+import { print } from "@qino/qino/fin.invoice";
 import { send } from "@qino/qino/messaging.email";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
 
 import type { ApiTree, App, Ctx, Row } from "@qino/qino";
 import type { Order } from "@qino/qino/cms.shop";
+import type { Attachment } from "@qino/qino/messaging";
 
 export { dbSchema };
 
@@ -20,20 +22,12 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   const on = listen(app, signal);
 
   // 1. Auto-attach invoice PDF to shop order confirmation emails via shop:mail hook.
-  app.on("shop:mail", async (e: { order: Order; attachments: unknown[] }) => {
+  app.on("shop:mail", async (e: { order: Order; attachments: Attachment[] }) => {
     if (!await app.settings["wp.shop_extras"].attachInvoicePdf) return;
-    const inv = await app.db.row`SELECT id, number FROM invoice WHERE ref = ${refOf(Number(e.order.$id))} AND type = ${"invoice"} ORDER BY id DESC`;
+    const inv = await app.db.row`SELECT id, file_id FROM invoice WHERE ref = ${refOf(Number(e.order.$id))} AND type = ${"invoice"} ORDER BY id DESC`;
     if (!inv) return;
-    const pdfMod = await import("@qino/qino/fin.invoice").catch(() => null) as { pdf?: (app: App, id: number) => Promise<Uint8Array> } | null;
-    if (!pdfMod?.pdf) return;
-    const content = await pdfMod.pdf(app, Number(inv.id)).catch(() => null);
-    if (content) {
-      e.attachments.push({
-        filename: `invoice-${inv.number || inv.id}.pdf`,
-        content,
-        contentType: "application/pdf",
-      });
-    }
+    const pdf = inv.file_id ? await app.dbFiles.file(Number(inv.file_id)) : await print(app, Number(inv.id));
+    e.attachments.push({ name: pdf.name, type: pdf.mime, content: fs.bytes(pdf.path) });
   }, { signal });
 
   // 2. Paid Memberships glue: grant/revoke usr_grp memberships when an order is paid or canceled.
@@ -47,12 +41,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       const mappings = await app.db.query<Row>`SELECT grp_id FROM wp_product_group WHERE product_id = ${productId}`;
       for (const m of mappings) {
         const grpId = Number(m.grp_id);
-        if (order.status === "paid") {
-          const has = await app.db.one`SELECT 1 FROM usr_grp WHERE usr_id = ${usrId} AND grp_id = ${grpId}`;
-          if (!has) await app.db.exec`INSERT INTO usr_grp (usr_id, grp_id) VALUES (${usrId}, ${grpId})`.catch(() => {});
-        } else if (order.status === "canceled") {
-          await app.db.exec`DELETE FROM usr_grp WHERE usr_id = ${usrId} AND grp_id = ${grpId}`.catch(() => {});
-        }
+        if (order.status === "paid") await app.db.table("usr_grp").ensure({ usr_id: usrId, grp_id: grpId });
+        else if (order.status === "canceled") await app.db.table("usr_grp").delete({ usr_id: usrId, grp_id: grpId });
       }
     }
   });
@@ -127,7 +117,7 @@ export const api: ApiTree = {
           description: "Approve a pending product review",
           access: Access.SUPERUSER,
           execute: async ({ id }: { id: number }, ctx: Ctx) => {
-            await ctx.app.db.exec`UPDATE wp_product_review SET approved = ${true} WHERE id = ${id}`;
+            await ctx.app.db.table("wp_product_review").update(id, { approved: true });
             return { ok: true };
           },
         },
@@ -140,8 +130,7 @@ export const api: ApiTree = {
       access: Access.SUPERUSER,
       input: s.object({ product_id: s.number(), grp_id: s.number() }),
       execute: async ({ product_id, grp_id }: { product_id: number; grp_id: number }, ctx: Ctx) => {
-        const exists = await ctx.app.db.one`SELECT 1 FROM wp_product_group WHERE product_id = ${product_id} AND grp_id = ${grp_id}`;
-        if (!exists) await ctx.app.db.exec`INSERT INTO wp_product_group (product_id, grp_id) VALUES (${product_id}, ${grp_id})`;
+        await ctx.app.db.table("wp_product_group").ensure({ product_id, grp_id });
         return { ok: true };
       },
     },

@@ -60,15 +60,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const newDesc = String(vars.edit_description ?? "").trim();
     const newParent = Math.max(0, Number(vars.edit_parent_id) || 0);
     if (newName && newSlug && newParent !== id) {
-      await db.exec`UPDATE wp_term SET name = ${newName}, slug = ${newSlug}, description = ${newDesc}, parent_id = ${newParent} WHERE id = ${id}`;
+      await db.table("wp_term").update(id, { name: newName, slug: newSlug, description: newDesc, parent_id: newParent });
       notice = `Updated "${newName}".`;
     }
   }
   if (vars.delete_term) {
     const id = Number(vars.delete_term);
     await db.exec`UPDATE wp_term SET parent_id = ${0} WHERE parent_id = ${id}`;
-    await db.exec`DELETE FROM wp_term_node WHERE term_id = ${id}`;
-    await db.exec`DELETE FROM wp_term WHERE id = ${id}`;
+    await db.table("wp_term").delete(id); // cascades to wp_term_node
     notice = `Deleted term #${id}.`;
   }
 
@@ -97,12 +96,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const tagCount = all.filter((r) => r.taxonomy === "tag").length;
   const categories = all.filter((r) => r.taxonomy === "category");
 
+  const url = await (await node.page()).url();
+  const link = (tax: string, p?: number) => backend.toUrl(url, { tax, ...search && { q: search }, ...p && { p } });
   const tabs = ([
     ["all", "All", all.length],
     ["category", "Categories", catCount],
     ["tag", "Tags", tagCount],
   ] as const).map(([key, label, n]) =>
-    html`<a href="?tax=${key}${search ? `&q=${encodeURIComponent(search)}` : ""}" class="${taxFilter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
+    html`<a href="${link(key)}" class="${taxFilter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
 
   const dialogs: ReturnType<typeof html.async>[] = [];
@@ -181,7 +182,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <div class=-head>${t`Categories & Tags`}</div>
       <div class=wp-toolbar>
         <nav class=wp-tabs>${tabs}</nav>
-        <form method=get>
+        <form method=get>${backend.toFields(url)}
           <input type=hidden name=tax value="${taxFilter}">
           <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search terms`}…">
           <button>${t`Search`}</button>
@@ -191,7 +192,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <thead><tr><th>${t`Name`}<th>${t`Taxonomy`}<th>${t`Description`}<th>${t`Slug`}<th>${t`Count`}</tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      ${renderPager(curPage, totalPages, ordered.length, `?tax=${taxFilter}${search ? `&q=${encodeURIComponent(search)}` : ""}`, t`Page`)}
+      ${renderPager(curPage, totalPages, ordered.length, (p) => link(taxFilter, p), t`Page`)}
       ${dialogs}
     </div>
   </div>`;

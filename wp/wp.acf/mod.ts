@@ -36,11 +36,6 @@ export async function getPageFields(app: App, pageId: number, groupSlug: string)
 }
 
 export async function setPageFields(app: App, pageId: number, groupSlug: string, values: Record<string, string>): Promise<void> {
-  const { db } = app;
-  await Promise.all(Object.entries(values).map(async ([key, value]) => {
-    const exists = await db.one`SELECT 1 FROM wp_field_value WHERE page_id = ${pageId} AND group_slug = ${groupSlug} AND field_key = ${key}`;
-    await (exists
-      ? db.exec`UPDATE wp_field_value SET value = ${value} WHERE page_id = ${pageId} AND group_slug = ${groupSlug} AND field_key = ${key}`
-      : db.exec`INSERT INTO wp_field_value (page_id, group_slug, field_key, value) VALUES (${pageId}, ${groupSlug}, ${key}, ${value})`);
-  }));
+  const table = app.db.table("wp_field_value");
+  await Promise.all(Object.entries(values).map(([field_key, value]) => table.ensure({ page_id: pageId, group_slug: groupSlug, field_key, value })));
 }

@@ -4,7 +4,7 @@
       "additionalProperties": {
         "properties": {
           "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
-          "page_id": { "type": "integer", "x-index": true },
+          "page_id": { "type": "integer", "x-index": true, "x-qg-parent": "page", "x-qg-on-parent-delete": "cascade" },
           "token": { "type": "string", "maxLength": 64, "x-index": "unique" },
           "expires_at": { "type": "integer" },
           "created_by": { "type": "integer", "default": 0 },
@@ -16,7 +16,7 @@
     "wp_page_meta": {
       "additionalProperties": {
         "properties": {
-          "page_id": { "type": "integer", "x-index": "primary" },
+          "page_id": { "type": "integer", "x-index": "primary", "x-qg-parent": "page", "x-qg-on-parent-delete": "cascade" },
           "author_id": { "type": "integer", "default": 0 },
           "status": { "type": "string", "maxLength": 32, "default": "draft" },
           "sticky": { "type": "boolean", "default": false },
@@ -28,7 +28,7 @@
     "wp_edit_lock": {
       "additionalProperties": {
         "properties": {
-          "page_id": { "type": "integer", "x-index": "primary" },
+          "page_id": { "type": "integer", "x-index": "primary", "x-qg-parent": "page", "x-qg-on-parent-delete": "cascade" },
           "usr_id": { "type": "integer" },
           "locked_at": { "type": "integer" },
           "expires_at": { "type": "integer" }

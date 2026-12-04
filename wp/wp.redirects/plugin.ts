@@ -163,7 +163,7 @@ export const api: ApiTree = {
         description: "Delete a redirect rule",
         access: Access.SUPERUSER,
         execute: async ({ id }: { id: number }, ctx: Ctx) => {
-          await ctx.app.db.exec`DELETE FROM wp_redirect_rule WHERE id = ${id}`;
+          await ctx.app.db.table("wp_redirect_rule").delete(id);
           return { ok: true };
         },
       },

@@ -1,7 +1,7 @@
-import { createHmac } from "node:crypto";
-import { Access, s, unixTime } from "@qino/qino";
+import { Access, s } from "@qino/qino";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
+import { deliver, isSafeWebhookUrl } from "./mod.ts";
 
 import type { ApiTree, App, Ctx, Row } from "@qino/qino";
 
@@ -10,64 +10,13 @@ export { dbSchema };
 const WATCHED_TABLES = new Set(["page", "form_entry", "usr", "shop_order"]);
 const activeHooksCache = new WeakMap<App, Row[]>();
 
-function isSafeWebhookUrl(raw: string): boolean {
-  try {
-    const u = new URL(raw);
-    return u.protocol === "https:" || u.protocol === "http:";
-  } catch {
-    return false;
-  }
-}
-
-/** Compute HMAC-SHA256 signature header for a webhook payload. */
-export function signPayload(secret: string, body: string): string {
-  return "sha256=" + createHmac("sha256", secret).update(body).digest("hex");
-}
-
 function matchesEvent(subscribed: string, event: string): boolean {
   const parts = subscribed.split(",").map((p) => p.trim()).filter(Boolean);
   return parts.includes("*") || parts.includes(event) || parts.some((p) => p.endsWith(".*") && event.startsWith(p.slice(0, -1)));
 }
 
-/** Deliver a single webhook in the background (never throws). */
-export async function deliver(app: App, hook: Row, event: string, payload: unknown): Promise<{ status: number; error: string }> {
-  const body = JSON.stringify({ event, timestamp: unixTime(), data: payload });
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    "X-Qino-Event": event,
-  };
-  if (hook.secret) headers["X-Qino-Signature"] = signPayload(String(hook.secret), body);
-
-  let status = 0;
-  let error = "";
-  const targetUrl = String(hook.url ?? "");
-  if (!isSafeWebhookUrl(targetUrl)) {
-    error = "Invalid webhook URL (must be http:// or https://)";
-  } else {
-    try {
-      const res = await fetch(targetUrl, {
-        method: "POST",
-        headers,
-        body,
-        signal: AbortSignal.timeout(10_000),
-      });
-      status = res.status;
-      if (!res.ok) error = `HTTP ${res.status}`;
-    } catch (e) {
-      error = e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300);
-    }
-  }
-
-  const now = unixTime();
-  await app.db.exec`UPDATE wp_webhook SET last_status = ${status}, last_error = ${error}, last_at = ${now} WHERE id = ${Number(hook.id)}`.catch(() => {});
-  await app.db.exec`INSERT INTO wp_webhook_log (webhook_id, event, status, error, created) VALUES (${Number(hook.id)}, ${event}, ${status}, ${error}, ${now})`.catch(() => {});
-  // Keep delivery log bounded to the latest 500 entries.
-  app.db.exec`DELETE FROM wp_webhook_log WHERE id NOT IN (SELECT id FROM wp_webhook_log ORDER BY id DESC LIMIT 500)`.catch(() => {});
-  return { status, error };
-}
-
 /** Dispatch an event to all matching active webhooks asynchronously. */
-export function dispatch(app: App, event: string, payload: unknown): void {
+function dispatch(app: App, event: string, payload: unknown): void {
   (async () => {
     let hooks = activeHooksCache.get(app);
     if (!hooks) {
@@ -136,8 +85,7 @@ export const api: ApiTree = {
         description: "Delete a webhook",
         access: Access.SUPERUSER,
         execute: async ({ id }: { id: number }, ctx: Ctx) => {
-          await ctx.app.db.exec`DELETE FROM wp_webhook_log WHERE webhook_id = ${id}`;
-          await ctx.app.db.exec`DELETE FROM wp_webhook WHERE id = ${id}`;
+          await ctx.app.db.table("wp_webhook").delete(id); // cascades to wp_webhook_log
           return { ok: true };
         },
       },

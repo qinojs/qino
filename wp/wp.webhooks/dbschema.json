@@ -20,7 +20,7 @@
       "additionalProperties": {
         "properties": {
           "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
-          "webhook_id": { "type": "integer", "x-index": true },
+          "webhook_id": { "type": "integer", "x-index": true, "x-qg-parent": "wp_webhook", "x-qg-on-parent-delete": "cascade" },
           "event": { "type": "string", "maxLength": 80 },
           "status": { "type": "integer", "default": 0 },
           "error": { "type": "string", "maxLength": 300, "default": "" },

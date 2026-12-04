@@ -1,7 +1,7 @@
 import { unixTime } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 
-import { setPagePassword } from "../wp.password/plugin.ts";
+import { setPagePassword } from "../wp.password/mod.ts";
 import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
 import { upsertPageMeta } from "../wp.workflow/mod.ts";
 
@@ -151,10 +151,7 @@ export async function importWxr(
   const cm = cms(app);
   const parent = await cm.node(parentPageId);
   const targetLang = lang || app.languages.all[0] || "en";
-  const tables = new Set(await app.db.listTables());
-  const hasMeta = tables.has("wp_page_meta");
-  const hasComments = tables.has("wp_comment");
-  const hasPasswords = tables.has("wp_page_password");
+  const hasComments = !!app.modules.get("wp.comments");
 
   // Optional attachment download into Qino dbFiles (with URL rewrite map + featured image map).
   const urlRewrites = new Map<string, string>();
@@ -214,9 +211,7 @@ export async function importWxr(
       searchable: isPublishedOrFuture && !item.password,
     });
     if (item.origId) pageByOrigId.set(item.origId, page);
-    if (hasPasswords && item.password) {
-      await setPagePassword(app, page.id, item.password);
-    }
+    if (item.password) await setPagePassword(app, page.id, item.password);
     await page.title(targetLang, item.title);
     if (item.slug) {
       await page.urlSet(targetLang, { url: `${targetLang}/${item.slug}`, custom: 1 }).catch(() => {});
@@ -233,9 +228,9 @@ export async function importWxr(
     }
     const thumbFileId = item.thumbnailId ? fileByOrigId.get(item.thumbnailId) : undefined;
     if (thumbFileId) {
-      await app.db.exec`INSERT INTO page_file (page_id, name, file_id) VALUES (${page.id}, ${"img"}, ${thumbFileId})`.catch(() => {});
+      await app.db.table("page_file").insert({ page_id: page.id, name: "img", file_id: thumbFileId });
     }
-    if (hasMeta && item.sticky) await upsertPageMeta(app, page.id, { sticky: true });
+    if (item.sticky) await upsertPageMeta(app, page.id, { sticky: true });
     for (const term of item.terms) {
       const termId = await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug });
       await assignTerm(app, page.id, termId);

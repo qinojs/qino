@@ -4,7 +4,7 @@
       "additionalProperties": {
         "properties": {
           "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
-          "page_id": { "type": "integer", "x-index": true },
+          "page_id": { "type": "integer", "x-index": true, "x-qg-parent": "page", "x-qg-on-parent-delete": "cascade" },
           "parent_id": { "type": "integer", "default": 0, "x-index": true },
           "usr_id": { "type": "integer", "default": 0 },
           "author_name": { "type": "string", "maxLength": 120 },

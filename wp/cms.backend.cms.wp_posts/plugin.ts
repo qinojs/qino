@@ -2,10 +2,9 @@ import { html, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import { cms as cmsOf } from "@qino/qino/cms";
 
-import { setPagePassword } from "../wp.password/plugin.ts";
+import { setPagePassword } from "../wp.password/mod.ts";
 import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
-import { renderPager, sitePages, upsertPageMeta as upsertMeta } from "../wp.workflow/mod.ts";
-import { createPreviewToken } from "../wp.workflow/plugin.ts";
+import { createPreviewToken, renderPager, sitePages, upsertPageMeta as upsertMeta } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString, Row } from "@qino/qino";
@@ -38,7 +37,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   // Quick Draft / Quick Publish
   if (vars.quick_save && typeof vars.title === "string" && vars.title.trim()) {
-    const publish = vars.quick_mode === "publish";
+    const publish = vars.quick_save === "publish";
     const parentId = Number(vars.parent_id) || 1;
     const parent = await cm.node(parentId);
     const created = await parent.createChild({
@@ -326,7 +325,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </dialog>`);
   }
 
-  const qs = (st: string) => `?status=${st}${catFilter ? `&cat=${encodeURIComponent(catFilter)}` : ""}${search ? `&q=${encodeURIComponent(search)}` : ""}`;
+  const url = await (await node.page()).url();
+  const qs = (status: string, p?: number) => backend.toUrl(url, { status, ...catFilter && { cat: catFilter }, ...search && { q: search }, ...p && { p } });
   const tabs = ([
     ["all", "All", counts.all],
     ["published", "Published", counts.published],
@@ -343,7 +343,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
       <div class=wp-toolbar>
         <nav class=wp-tabs>${tabs}</nav>
-        <form method=get>
+        <form method=get>${backend.toFields(url)}
           <input type=hidden name=status value="${filter}">
           ${allCategories.length ? html`<select name=cat aria-label="Category">
             <option value="">All categories</option>
@@ -368,12 +368,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </form>
       <table class=u2-table>
         <thead><tr>
-          <th style="width:1.75rem"><input type=checkbox aria-label="Select all" onclick="document.querySelectorAll('input[form=wp-bulk-form]').forEach(c=>c.checked=this.checked)">
+          <th style="width:1.75rem"><input type=checkbox aria-label="${t`Select all`}" data-select-all=wp-bulk-form>
           <th>${t`Title`}<th>${t`Author`}<th>${t`Categories & Tags`}<th>${t`Status`}
         </tr></thead>
         <tbody>${items}</tbody>
       </table>
-      ${renderPager(curPage, totalPages, pageSlice.length, qs(filter), t`Page`)}
+      ${renderPager(curPage, totalPages, pageSlice.length, (p) => qs(filter, p), t`Page`)}
       ${dialogs}
     </div>
 
@@ -383,10 +383,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <label>${t`Title`} <input name=title required placeholder="What's on your mind?"></label>
         <label>${t`Category`} <input name=category placeholder="News"></label>
         <label>${t`Content`} <textarea name=body rows=5 placeholder="Write a quick note…"></textarea></label>
-        <input type=hidden name=quick_mode value=draft>
         <div class=wp-form-actions>
-          <button name=quick_save value=1 onclick="this.form.quick_mode.value='draft'">${t`Save Draft`}</button>
-          <button name=quick_save value=1 onclick="this.form.quick_mode.value='publish'">${t`Publish`}</button>
+          <button name=quick_save value=draft>${t`Save Draft`}</button>
+          <button name=quick_save value=publish>${t`Publish`}</button>
         </div>
       </form>
     </div>
@@ -401,4 +400,4 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${Number(total)}</b> ${app.t`pages`}, <b>${Number(pending)}</b> ${app.t`in review`}</div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { render, js: ["pub/main.js"] } };

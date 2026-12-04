@@ -33,7 +33,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
       created: unixTime(),
     });
   }
-  if (vars.delete_rule) await db.exec`DELETE FROM wp_redirect_rule WHERE id = ${Number(vars.delete_rule)}`;
+  if (vars.delete_rule) await db.table("wp_redirect_rule").delete(Number(vars.delete_rule));
   if (vars.delete_404) await db.exec`DELETE FROM wp_404_log WHERE id = ${Number(vars.delete_404)}`;
   if (vars.clear_404) await db.exec`DELETE FROM wp_404_log`;
   if (vars.promote_id && typeof vars.promote_target === "string" && vars.promote_target.trim()) {

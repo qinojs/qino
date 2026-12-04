@@ -1,7 +1,7 @@
 import { fs, html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
-import { upsertFileMeta } from "../wp.media/plugin.ts";
+import { listFiles, upsertFileMeta } from "../wp.media/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString, Row } from "@qino/qino";
@@ -9,7 +9,7 @@ import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
 
-const copyBtn = (url: string) => html`<button type=button class=u2-unstyle data-copy-url="${url}" onclick="navigator.clipboard?.writeText(new window.URL(this.dataset.copyUrl,location.origin).href);const l=this.textContent;this.textContent='Copied';setTimeout(()=>this.textContent=l,1200)">Copy URL</button>`;
+const copyBtn = (url: string) => html`<button type=button class=u2-unstyle data-copy-url="${url}" data-copied=Copied>Copy URL</button>`;
 
 const FILE_SVG = html.raw(`<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>`);
 
@@ -57,6 +57,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
   }
 
+  const url = await (await node.page()).url();
   const q = String(ctx.req.query.q ?? "").trim().toLowerCase();
   const type = String(ctx.req.query.type ?? "").trim().toLowerCase();
   const folder = String(ctx.req.query.folder ?? "").trim().toLowerCase();
@@ -64,22 +65,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const unusedOnly = ctx.req.query.unused === "1";
   const showEmpty = ctx.req.query.empty === "1";
 
-  const all = await db.query<Row>`SELECT f.id, f.name, f.mime, f.size,
-      m.alt, m.caption, m.copyright, m.folder,
-      (SELECT COUNT(*) FROM page_file pf WHERE pf.file_id = f.id) AS uses
-    FROM file f LEFT JOIN wp_file_meta m ON m.file_id = f.id
-    ORDER BY f.id DESC LIMIT 200`;
-
-  const nonEmpty = all.filter((r) => showEmpty || (Number(r.size) > 0 && String(r.name ?? "").trim()));
-  const unusedCount = nonEmpty.filter((r) => Number(r.uses || 0) === 0).length;
-  const folders = [...new Set(nonEmpty.map((r) => String(r.folder ?? "")).filter(Boolean))].sort();
-  const files = nonEmpty.filter((r) => {
-    if (unusedOnly && Number(r.uses || 0) > 0) return false;
-    if (type && !String(r.mime ?? "").toLowerCase().startsWith(type)) return false;
-    if (folder && String(r.folder ?? "").toLowerCase() !== folder) return false;
-    if (q && !`${r.name ?? ""} ${r.alt ?? ""} ${r.caption ?? ""} ${r.copyright ?? ""}`.toLowerCase().includes(q)) return false;
-    return true;
-  });
+  const [files, total, unusedCount, folderRows] = await Promise.all([
+    listFiles(node.app, { q, type, folder, unused: unusedOnly, empty: showEmpty, limit: 200 }),
+    db.one`SELECT COUNT(*) FROM file WHERE size > 0`,
+    db.one`SELECT COUNT(*) FROM file f WHERE size > 0 AND NOT EXISTS (SELECT 1 FROM page_file pf WHERE pf.file_id = f.id)`,
+    db.query<Row>`SELECT DISTINCT folder FROM wp_file_meta WHERE folder != ${""} ORDER BY folder`,
+  ]);
+  const folders = folderRows.map((r) => String(r.folder));
 
   const resolved = await Promise.all(files.map(async (f) => {
     const mime = String(f.mime ?? "");
@@ -168,12 +160,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     <div class=wp-toolbar>
       <nav class=wp-tabs>
-        <a href="?view=grid${unusedOnly ? "&unused=1" : ""}" class="${view === "grid" ? "-active" : ""}">Grid</a>
-        <a href="?view=list${unusedOnly ? "&unused=1" : ""}" class="${view === "list" ? "-active" : ""}">List</a>
-        <a href="?view=${view}" class="${!unusedOnly ? "-active" : ""}">All <small>(${nonEmpty.length})</small></a>
-        <a href="?view=${view}&unused=1" class="${unusedOnly ? "-active" : ""}">Unused <small>(${unusedCount})</small></a>
+        <a href="${backend.toUrl(url, { view: "grid", ...unusedOnly && { unused: 1 } })}" class="${view === "grid" ? "-active" : ""}">Grid</a>
+        <a href="${backend.toUrl(url, { view: "list", ...unusedOnly && { unused: 1 } })}" class="${view === "list" ? "-active" : ""}">List</a>
+        <a href="${backend.toUrl(url, { view })}" class="${!unusedOnly ? "-active" : ""}">All <small>(${Number(total)})</small></a>
+        <a href="${backend.toUrl(url, { view, unused: 1 })}" class="${unusedOnly ? "-active" : ""}">Unused <small>(${Number(unusedCount)})</small></a>
       </nav>
-      <form method=get>
+      <form method=get>${backend.toFields(url)}
         <input type=hidden name=view value="${view}">
         <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search media`}…">
         <select name=type>
@@ -219,4 +211,4 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${Number(count)}</b> ${app.t`media files`}</div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { render, js: ["pub/main.js"] } };

@@ -93,11 +93,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     return html.async`<tr><td><b>${label}</b> <small>#${p.id}</small>${cells}</tr>`;
   });
 
+  const url = await (await node.page()).url();
+  const link = (show: string, p?: number) => backend.toUrl(url, { show, ...search && { q: search }, ...p && { p } });
   const tabs = ([
     ["all", "All", pages.length],
     ["missing", "Missing Translations", missingPages],
   ] as const).map(([key, label, n]) =>
-    html`<a href="?show=${key}${search ? `&q=${encodeURIComponent(search)}` : ""}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
+    html`<a href="${link(key)}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
 
   const langHeaders = langs.map((l) => {
@@ -111,7 +113,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     <div class=wp-toolbar>
       <nav class=wp-tabs>${tabs}</nav>
-      <form method=get>
+      <form method=get>${backend.toFields(url)}
         <input type=hidden name=show value="${filter}">
         <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search pages`}…">
         <button>${t`Search`}</button>
@@ -121,7 +123,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <thead><tr><th>${t`Page`}${langHeaders}</tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    ${renderPager(curPage, totalPages, matched.length, `?show=${filter}${search ? `&q=${encodeURIComponent(search)}` : ""}`, t`Page`)}
+    ${renderPager(curPage, totalPages, matched.length, (p) => link(filter, p), t`Page`)}
   </div>`;
 }
 

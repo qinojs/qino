@@ -3,20 +3,9 @@ import { Access, s } from "@qino/qino";
 import dbSchema from "./dbschema.json" with { type: "json" };
 import { assignTerm, ensureTerm, relatedPageIds, termsOfPage, unassignTerm } from "./mod.ts";
 
-import type { ApiTree, App, Ctx } from "@qino/qino";
+import type { ApiTree, Ctx } from "@qino/qino";
 
 export { dbSchema };
-
-export function init(app: App, { signal }: { signal: AbortSignal }): void {
-  // Clean up term links when a page is permanently deleted.
-  app.db.on("table:delete-after", async (e: { table: { name: string }; id: unknown }) => {
-    if (e.table.name !== "page") return;
-    const pageId = Number(e.id);
-    if (Number.isSafeInteger(pageId) && pageId > 0) {
-      await app.db.exec`DELETE FROM wp_term_node WHERE page_id = ${pageId}`.catch(() => {});
-    }
-  }, { signal });
-}
 
 export const api: ApiTree = {
   terms: {
@@ -50,8 +39,7 @@ export const api: ApiTree = {
         description: "Delete a term and its page assignments",
         access: Access.SUPERUSER,
         execute: async ({ id }: { id: number }, ctx: Ctx) => {
-          await ctx.app.db.exec`DELETE FROM wp_term_node WHERE term_id = ${id}`;
-          await ctx.app.db.exec`DELETE FROM wp_term WHERE id = ${id}`;
+          await ctx.app.db.table("wp_term").delete(id); // cascades to wp_term_node
           return { ok: true };
         },
       },

@@ -2,7 +2,7 @@ import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import { el } from "@qino/qino/u2";
 
-import { deliver } from "../wp.webhooks/plugin.ts";
+import { deliver } from "../wp.webhooks/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString, Row } from "@qino/qino";
@@ -40,14 +40,13 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
     const id = Number(vars.toggle_hook);
     const cur = await db.row`SELECT active FROM wp_webhook WHERE id = ${id}`;
     if (cur) {
-      await db.exec`UPDATE wp_webhook SET active = ${!cur.active} WHERE id = ${id}`;
+      await db.table("wp_webhook").update(id, { active: !cur.active });
       notice = cur.active ? `Paused webhook #${id}.` : `Activated webhook #${id}.`;
     }
   }
   if (vars.delete_hook) {
     const id = Number(vars.delete_hook);
-    await db.exec`DELETE FROM wp_webhook_log WHERE webhook_id = ${id}`;
-    await db.exec`DELETE FROM wp_webhook WHERE id = ${id}`;
+    await db.table("wp_webhook").delete(id); // cascades to wp_webhook_log
     notice = `Deleted webhook #${id}.`;
   }
   if (vars.clear_logs) {

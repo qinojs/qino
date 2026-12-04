@@ -27,7 +27,7 @@ const safeCss = (v: unknown) => String(v ?? "").replace(/[;{}<>]/g, "").trim();
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.on("html-ready", async ({ ctx }) => {
-    if (/(^|\/)backend(\/|$)/.test(ctx.req.appPath)) return;
+    if (cmsCtx(ctx).mainNode?.vs.module === "cms.layout.backend") return;
     const set = app.settings["wp.customizer"];
     const presetKey = String(await set.preset || "none");
     const base = PRESETS[presetKey] ?? PRESETS.none;

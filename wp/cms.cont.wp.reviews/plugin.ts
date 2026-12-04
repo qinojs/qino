@@ -24,11 +24,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     });
     notice = "Thank you! Your review is awaiting moderation.";
   }
-  if (edit && vars.approve_review) {
-    await db.exec`UPDATE wp_product_review SET approved = ${true} WHERE id = ${Number(vars.approve_review)}`;
+  const approve = edit && Number(vars.approve_review);
+  if (approve && await db.one`SELECT 1 FROM wp_product_review WHERE id = ${approve} AND product_id = ${page.id}`) {
+    await db.table("wp_product_review").update(approve, { approved: true });
   }
   if (edit && vars.delete_review) {
-    await db.exec`DELETE FROM wp_product_review WHERE id = ${Number(vars.delete_review)}`;
+    await db.table("wp_product_review").deleteWhere({ id: Number(vars.delete_review), product_id: page.id });
   }
 
   const rows = edit

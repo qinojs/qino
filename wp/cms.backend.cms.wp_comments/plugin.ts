@@ -27,21 +27,21 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const rawIds = Array.isArray(vars.cids) ? vars.cids : vars.cids ? [vars.cids] : [];
     const ids = rawIds.map(Number).filter((n) => n > 0);
     for (const id of ids) {
-      await db.exec`UPDATE wp_comment SET status = ${vars.bulk_action} WHERE id = ${id}`;
+      await db.table("wp_comment").update(id, { status: vars.bulk_action });
     }
     if (ids.length) notice = `Updated ${ids.length} comment(s) to "${vars.bulk_action}".`;
   }
   if (vars.set_status && vars.comment_id) {
     const status = String(vars.set_status);
     if (["approved", "pending", "spam", "trash"].includes(status)) {
-      await db.exec`UPDATE wp_comment SET status = ${status} WHERE id = ${Number(vars.comment_id)}`;
+      await db.table("wp_comment").update(Number(vars.comment_id), { status });
     }
   }
   if (vars.delete_comment) {
-    await db.exec`DELETE FROM wp_comment WHERE id = ${Number(vars.delete_comment)}`;
+    await db.table("wp_comment").delete(Number(vars.delete_comment));
   }
   if (vars.empty_bucket === "spam" || vars.empty_bucket === "trash") {
-    await db.exec`DELETE FROM wp_comment WHERE status = ${vars.empty_bucket}`;
+    await db.table("wp_comment").deleteWhere({ status: vars.empty_bucket });
     notice = `Emptied ${vars.empty_bucket}.`;
   }
   if (vars.reply_to && typeof vars.reply_body === "string" && vars.reply_body.trim()) {
@@ -49,7 +49,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const parent = await db.row`SELECT id, page_id, status FROM wp_comment WHERE id = ${parentId}`;
     if (parent) {
       if (parent.status === "pending") {
-        await db.exec`UPDATE wp_comment SET status = ${"approved"} WHERE id = ${parentId}`;
+        await db.table("wp_comment").update(parentId, { status: "approved" });
       }
       await db.table("wp_comment").insert({
         page_id: Number(parent.page_id),
@@ -85,6 +85,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }));
   const pageInfo = new Map(resolvedPages.filter((x): x is NonNullable<typeof x> => Boolean(x)));
 
+  const url = await (await node.page()).url();
   const tabs = ([
     ["all", "All", totalAll],
     ["pending", "Pending", countOf("pending")],
@@ -92,7 +93,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ["spam", "Spam", countOf("spam")],
     ["trash", "Trash", countOf("trash")],
   ] as const).map(([st, label, n]) =>
-    html`<a href="?status=${st}" class="${filter === st ? "-active" : ""}">${label} <small>(${n})</small></a>`
+    html`<a href="${backend.toUrl(url, { status: st })}" class="${filter === st ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
 
   const dialogs: ReturnType<typeof html.async>[] = [];
@@ -158,7 +159,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </div>
     <table class=u2-table>
       <thead><tr>
-        <th style="width:1.75rem"><input type=checkbox aria-label="Select all" onclick="document.querySelectorAll('input[form=wp-comment-bulk]').forEach(c=>c.checked=this.checked)">
+        <th style="width:1.75rem"><input type=checkbox aria-label="${t`Select all`}" data-select-all=wp-comment-bulk>
         <th>${t`Author`}<th>${t`Comment`}<th>${t`In Response To`}<th>${t`Status`}
       </tr></thead>
       <tbody>${trs}</tbody>
@@ -175,4 +176,4 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${Number(pending)}</b> ${app.t`pending`}, <b>${Number(approved)}</b> ${app.t`approved`}</div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { render, js: ["pub/main.js"] } };

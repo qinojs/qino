@@ -2,8 +2,6 @@ import { cms, cmsCtx } from "@qino/qino/cms";
 
 import type { App } from "@qino/qino";
 
-const IS_BACKEND = /(^|\/)backend(\/|$)/;
-
 export const settingsSchema = {
   properties: {
     enabled: { type: "boolean", default: true, description: "Show the top WordPress-style admin bar on frontend pages for logged-in editors." },
@@ -12,12 +10,12 @@ export const settingsSchema = {
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.on("html-ready", async ({ ctx }) => {
-    if (!ctx.user || IS_BACKEND.test(ctx.req.appPath)) return;
+    const c = cmsCtx(ctx);
+    if (!ctx.user || !c.mainNode?.exists() || c.mainNode.vs.module === "cms.layout.backend") return;
     if (!await app.settings["wp.adminbar"].enabled) return;
 
-    const c = cmsCtx(ctx);
-    const page = c.mainNode.exists() ? await c.mainNode.page() : undefined;
-    if (!page || page.vs.module === "cms.layout.backend" || await page.access() < 2) return;
+    const page = await c.mainNode.page();
+    if (await page.access() < 2) return;
 
     const cm = cms(app);
     const urlOf = async (mod: string) => {

@@ -106,9 +106,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <div class=-head style="display:flex">
         <span>${t`Live Preview`}</span>
         <span class=wp-form-actions>
-          <button type=button onclick="document.getElementById('wp-customizer-frame').style.width='100%'">Desktop</button>
-          <button type=button onclick="document.getElementById('wp-customizer-frame').style.width='48rem'">Tablet</button>
-          <button type=button onclick="document.getElementById('wp-customizer-frame').style.width='24.5rem'">Mobile</button>
+          <button type=button data-preview-width=100%>Desktop</button>
+          <button type=button data-preview-width=48rem>Tablet</button>
+          <button type=button data-preview-width=24.5rem>Mobile</button>
           <a href="${previewUrl}" target=_blank style="color:inherit;font-size:.85em">Open ↗</a>
         </span>
       </div>
@@ -117,4 +117,4 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   </div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { render, js: ["pub/main.js"] } };

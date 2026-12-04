@@ -1,31 +1,3 @@
-// 0. Feature-detected fallbacks for Invoker Commands (`commandfor`/`command`) & `closedby="any"`.
-if (!("commandForElement" in HTMLButtonElement.prototype)) {
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest("button[commandfor][command]");
-    if (!btn) return;
-    const target = document.getElementById(btn.getAttribute("commandfor"));
-    if (!(target instanceof HTMLDialogElement)) return;
-    const cmd = btn.getAttribute("command");
-    if (cmd === "show-modal" && !target.open) target.showModal();
-    else if (cmd === "close" && target.open) target.close();
-  });
-}
-if (!("closedBy" in HTMLDialogElement.prototype)) {
-  const outside = (e, d) => {
-    const r = d.getBoundingClientRect();
-    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-  };
-  let downTarget = null;
-  document.addEventListener("pointerdown", (e) => {
-    const d = e.target instanceof HTMLDialogElement && e.target.matches('dialog[open][closedby="any"]') ? e.target : null;
-    downTarget = d && outside(e, d) ? d : null;
-  });
-  document.addEventListener("pointerup", (e) => {
-    if (downTarget && downTarget.open && outside(e, downTarget)) downTarget.close();
-    downTarget = null;
-  });
-}
-
 // 1. Mobile touch toggle for backend #nav drawer.
 const nav = document.getElementById("nav");
 if (nav) {

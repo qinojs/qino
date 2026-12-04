@@ -1,18 +1,18 @@
 import { test } from "node:test";
-import { App, fs } from "@qino/qino";
+import { App, fs, runAs, sql } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
-import { assert, assertEquals, assertStringIncludes } from "@qino/qino/tests";
+import { assert, assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
 import { resolveEmbed } from "../cms.cont.wp.oembed/plugin.ts";
 import { ensureReusableBlock } from "../cms.cont.wp.reusable/plugin.ts";
 import { createJsonSnapshot } from "../cms.backend.system.wp_backup/plugin.ts";
 import { getPageFields, saveFieldGroup, setPageFields } from "../wp.acf/mod.ts";
 import { exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
-import { setPagePassword } from "../wp.password/plugin.ts";
-import { submitComment } from "../wp.comments/plugin.ts";
+import { setPagePassword } from "../wp.password/mod.ts";
+import { submitComment } from "../wp.comments/mod.ts";
 import { assignTerm, ensureTerm, relatedPageIds, termsOfPage } from "../wp.taxonomy/mod.ts";
-import { signPayload } from "../wp.webhooks/plugin.ts";
-import { createPreviewToken } from "../wp.workflow/plugin.ts";
+import { signPayload } from "../wp.webhooks/mod.ts";
+import { createPreviewToken } from "../wp.workflow/mod.ts";
 
 const CORE_MODS = [
   "cms",
@@ -177,6 +177,14 @@ test("wp.cache: caches anonymous GET and invalidates on DB update", async () => 
     const r2 = await app.fetch(new Request(url));
     assertEquals(r2.status, 200);
     assertEquals(r2.headers.get("x-wp-cache"), "HIT");
+
+    // Each visitor gets the page with their own csrf token, never the one of who filled the cache.
+    const token = (html: string) => html.match(/"csrfToken":\s*"([^"]+)"/)?.[1];
+    const [t1, t2] = [token(await r1.text()), token(await r2.text())];
+    assert(t1 && t2 && t1 !== t2);
+    assertEquals(r2.headers.get("cache-control")?.startsWith("private"), true);
+    // The hit carries the csp the page was rendered with.
+    assertEquals(r2.headers.get("content-security-policy-report-only"), r1.headers.get("content-security-policy-report-only"));
 
     // Mutate page text -> cache invalidated
     await (await page.text("main")).lang("en").set("Updated body");
@@ -479,7 +487,9 @@ test("wp.cache: emits weak ETag, returns 304 on If-None-Match, and invalidates o
     const etag = r1.headers.get("etag") ?? "";
     assertStringIncludes(etag, 'W/"');
 
-    const r2 = await app.fetch(new Request(url, { headers: { "if-none-match": etag } }));
+    await new Promise((r) => setTimeout(r, 20)); // the session data is written in the background
+    const cookie = r1.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const r2 = await app.fetch(new Request(url, { headers: { "if-none-match": etag, cookie } }));
     assertEquals(r2.status, 304);
     assertEquals(r2.headers.get("x-wp-cache"), "HIT");
 
@@ -548,5 +558,28 @@ test("wp.comments: auto-flags guest link-spam and wp.workflow: caches pending_re
     assertEquals((await app.fetch(new Request(url))).status, 401);
     await app.db.table("wp_page_meta").update({ page_id: page.id }, { status: "approved" });
     assertEquals((await app.fetch(new Request(url))).status, 200);
+  });
+});
+
+test("schema cascades: deleting a page removes its comments, terms, meta, fields and password", async () => {
+  await withWpApp(["wp.comments", "wp.taxonomy", "wp.workflow", "wp.acf", "wp.password"], async (app) => {
+    const root = await cms(app).node(1);
+    const page = await root.createChild({ access: 1 });
+    await submitComment(app, {}, { pageId: page.id, authorName: "Ann", body: "Hi" });
+    await assignTerm(app, page.id, await ensureTerm(app, "category", "News"));
+    await setPageFields(app, page.id, "specs", { color: "red" });
+    await setPagePassword(app, page.id, "secret");
+    await app.db.table("page").delete(page.id);
+    for (const table of ["wp_comment", "wp_term_node", "wp_page_meta", "wp_field_value", "wp_page_password"]) {
+      assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM ${sql.id(table)} WHERE page_id = ${page.id}`), 0, table);
+    }
+  });
+});
+
+test("wp.backend_ux: quick-jump search is for backend users only", async () => {
+  await withWpApp(["wp.backend_ux"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    await app.db.table("usr").insert({ id: 7, username: "visitor@example.test", active: true });
+    await assertRejects(() => runAs(app, 7, "test", () => app.api["wp.backend_ux"].search.get({ q: "visitor" })));
   });
 });

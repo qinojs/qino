@@ -1,7 +1,7 @@
 import { html } from "@qino/qino";
 import { el } from "@qino/qino/u2";
 
-import { submitComment } from "../wp.comments/plugin.ts";
+import { submitComment } from "../wp.comments/mod.ts";
 
 import type { Ctx, HtmlString, Row } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -38,12 +38,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   if (vars.wp_comment_delete && ctx.user) {
     const cid = Number(vars.wp_comment_delete);
-    if (edit) await db.exec`DELETE FROM wp_comment WHERE id = ${cid}`;
-    else await db.exec`DELETE FROM wp_comment WHERE id = ${cid} AND usr_id = ${ctx.user.id}`;
+    await db.table("wp_comment").deleteWhere(edit ? { id: cid, page_id: page.id } : { id: cid, page_id: page.id, usr_id: ctx.user.id });
   }
 
-  if (edit && vars.wp_comment_approve) {
-    await db.exec`UPDATE wp_comment SET status = ${"approved"} WHERE id = ${Number(vars.wp_comment_approve)}`;
+  const approve = edit && Number(vars.wp_comment_approve);
+  if (approve && await db.one`SELECT 1 FROM wp_comment WHERE id = ${approve} AND page_id = ${page.id}`) {
+    await db.table("wp_comment").update(approve, { status: "approved" });
   }
 
   const rows = edit
@@ -61,6 +61,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const replyTo = Math.max(0, Number(ctx.req.query.wp_reply) || 0);
+  // Self-links keep the page's address (also ?cmspid=…), only wp_reply changes.
+  const replyHref = (id: number) => {
+    const url = ctx.req.url.toURL();
+    id ? url.searchParams.set("wp_reply", String(id)) : url.searchParams.delete("wp_reply");
+    return `${url.pathname}${url.search}#wp-comment-form`;
+  };
   const replyTarget = replyTo ? byId.get(replyTo) : undefined;
 
   const renderTree = (parentId: number, depth: number): HtmlString => {
@@ -79,7 +85,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           </header>
           <p>${c.body}</p>
           <footer>
-            ${depth < MAX_DEPTH ? html`<a href="?wp_reply=${id}#wp-comment-form">Reply</a>` : ""}
+            ${depth < MAX_DEPTH ? html`<a href="${replyHref(id)}">Reply</a>` : ""}
             ${edit && c.status === "pending" ? html`<form method=post style="display:inline">${node.cms.formFields(node)}<button name=wp_comment_approve value="${id}">Approve</button></form>` : ""}
             ${canDelete ? html`<form method=post style="display:inline">${node.cms.formFields(node)}<button name=wp_comment_delete value="${id}" class=u2-unstyle>Delete</button></form>` : ""}
           </footer>
@@ -96,7 +102,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <form method=post id=wp-comment-form class=-form>${node.cms.formFields(node)}
       <h4>${replyTarget ? html.async`${t`Reply to`} ${replyTarget.author_name}` : t`Leave a comment`}</h4>
       <input type=hidden name=parent_id value="${replyTo}">
-      ${replyTo ? html`<p style="margin:0"><small><a href="?#wp-comment-form">Cancel reply</a></small></p>` : ""}
+      ${replyTo ? html`<p style="margin:0"><small><a href="${replyHref(0)}">Cancel reply</a></small></p>` : ""}
       <div style="display:none"><label>Website <input name=website tabindex=-1 autocomplete=off></label></div>
       <div class=-row>
         <label>${t`Name`} <input name=author_name required value="${ctx.user?.username ?? ""}"></label>

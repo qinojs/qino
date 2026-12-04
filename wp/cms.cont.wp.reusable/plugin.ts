@@ -118,13 +118,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   return html.async`<div class="wp-reusable u2-width" data-slug="${slug}">
     ${content}
     <div style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem;font-size:.85rem">
-      <button type=button command=show-modal commandfor="${dlgId}" onclick="if(!('commandForElement' in this))document.getElementById('${dlgId}')?.showModal()">${t`Synced Block`}${slug ? `: ${slug}` : ""}</button>
+      <button type=button command=show-modal commandfor="${dlgId}">${t`Synced Block`}${slug ? `: ${slug}` : ""}</button>
       ${blockUrl ? html.async`<a href="${blockUrl}?cms_editmode=1">${t`Edit content`} →</a>` : ""}
     </div>
     <dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(32rem,92vw);padding:1.1rem;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:var(--radius,.5rem)">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem">
         <h1 id="${dlgId}-t" style="margin:0;font-size:1.05rem">${t`Synced Reusable Block`}</h1>
-        <button type=button class=u2-unstyle command=close commandfor="${dlgId}" onclick="if(!('commandForElement' in this))this.closest('dialog')?.close()" aria-label="${t`Close`}">×</button>
+        <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
       </div>
       <div style="display:grid;gap:.85rem">
         ${blockUrl ? html.async`<div><a href="${blockUrl}?cms_editmode=1">${t`Open synced block in visual editor`} →</a></div>` : ""}

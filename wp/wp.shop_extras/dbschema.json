@@ -3,7 +3,7 @@
     "wp_product_group": {
       "additionalProperties": {
         "properties": {
-          "product_id": { "type": "integer", "x-index": "primary" },
+          "product_id": { "type": "integer", "x-index": "primary", "x-qg-parent": "shop_product", "x-qg-on-parent-delete": "cascade" },
           "grp_id": { "type": "integer", "x-index": "primary" }
         },
         "required": ["product_id", "grp_id"]
@@ -13,7 +13,7 @@
       "additionalProperties": {
         "properties": {
           "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
-          "product_id": { "type": "integer", "x-index": true },
+          "product_id": { "type": "integer", "x-index": true, "x-qg-parent": "shop_product", "x-qg-on-parent-delete": "cascade" },
           "usr_id": { "type": "integer", "default": 0 },
           "author_name": { "type": "string", "maxLength": 120 },
           "rating": { "type": "integer" },

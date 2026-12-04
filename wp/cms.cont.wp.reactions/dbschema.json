@@ -3,7 +3,7 @@
     "wp_reaction": {
       "additionalProperties": {
         "properties": {
-          "page_id": { "type": "integer", "x-index": "primary" },
+          "page_id": { "type": "integer", "x-index": "primary", "x-qg-parent": "page", "x-qg-on-parent-delete": "cascade" },
           "kind": { "type": "string", "maxLength": 24, "x-index": "primary" },
           "count": { "type": "integer", "default": 0 }
         },

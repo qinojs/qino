@@ -51,8 +51,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   if (vars.delete_group) {
     const slug = String(vars.delete_group);
-    await db.exec`DELETE FROM wp_field_value WHERE group_slug = ${slug}`;
-    await db.exec`DELETE FROM wp_field_group WHERE slug = ${slug}`;
+    await db.table("wp_field_value").deleteWhere({ group_slug: slug });
+    await db.table("wp_field_group").deleteWhere({ slug });
     if (activeSlug === slug) activeSlug = "";
   }
 

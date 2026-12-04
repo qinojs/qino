@@ -1,8 +1,8 @@
-import { randomBytes } from "node:crypto";
-import { Access, s, unixTime } from "@qino/qino";
-import { cms } from "@qino/qino/cms";
+import { Access, s, sqlSearch } from "@qino/qino";
+import { cms, cmsCtx } from "@qino/qino/cms";
+import { backend } from "@qino/qino/cms.backend";
 
-import type { ApiTree, App, Ctx, Row } from "@qino/qino";
+import type { ApiTree, App, Ctx, Params, Row } from "@qino/qino";
 
 const EDITORIAL_GROUPS = [
   { name: "editor", cms_access: 2 },
@@ -13,22 +13,25 @@ const EDITORIAL_GROUPS = [
 
 /** Seed standard WordPress-like editorial groups if missing. */
 export async function install({ app }: { app: App }): Promise<void> {
-  const hasGrp = (await app.db.listTables()).includes("grp");
-  if (!hasGrp) return;
   for (const g of EDITORIAL_GROUPS) {
-    const exists = await app.db.row`SELECT id FROM grp WHERE name = ${g.name}`;
-    if (!exists) {
-      await app.db.exec`INSERT INTO grp (name) VALUES (${g.name})`.catch(() => {});
-    }
+    if (!await app.db.one`SELECT id FROM grp WHERE name = ${g.name}`) await app.db.table("grp").insert(g);
   }
 }
+
+/** Only who may open the backend: its page is accessible. */
+const backendUser = async (_: Params, ctx: Ctx) => {
+  const backend = await cms(ctx.app).nodeByModule("cms.backend");
+  return !!backend && await (await backend.page()).access() > 0;
+};
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // Inject mobile touch-drawer fix, WP design system, header tools, At-a-Glance card & Cmd+K palette.
   app.on("html-ready", async ({ ctx }) => {
-    if (!/(^|\/)backend(\/|$)/.test(ctx.req.appPath) || !ctx.user) return;
-    const isDashboard = /(^|\/)backend\/?$/.test(ctx.req.appPath);
+    const main = cmsCtx(ctx).mainNode;
+    if (!ctx.user || main?.vs.module !== "cms.layout.backend") return;
     const cm = cms(app);
+    const dashboard = await cm.nodeByModule("cms.backend");
+    const isDashboard = !!dashboard && (await dashboard.page()).id === main.id;
     const home = await cm.nodeByPath(["home"]);
     const siteUrl = home ? await home.url() : `${ctx.req.appUrl}${ctx.lang}/`;
 
@@ -47,6 +50,7 @@ export const api: ApiTree = {
     get: {
       description: "WordPress-style At-a-Glance summary counts and quick links for the backend dashboard",
       access: Access.USER,
+      guard: backendUser,
       execute: async (_args: unknown, ctx: Ctx) => {
         const db = ctx.app.db;
         const cm = cms(ctx.app);
@@ -108,6 +112,7 @@ export const api: ApiTree = {
     get: {
       description: "Quick-jump search across backend pages, CMS pages, and users for the Cmd+K command palette",
       access: Access.USER,
+      guard: backendUser,
       input: s.object({ q: s.optional(s.string()) }),
       execute: async ({ q: rawQ }: { q?: string }, ctx: Ctx) => {
         const q = (rawQ ?? "").trim().toLowerCase();
@@ -137,57 +142,23 @@ export const api: ApiTree = {
               if (cname === "backend" || cname === "system") continue;
               const title = String((await child.showTitle()).plain() || cname || `#${child.id}`);
               if (title.toLowerCase().includes(q)) {
-                results.push({ kind: "page", title, url: `${await child.url()}?cms_editmode=1` });
+                results.push({ kind: "page", title, url: backend.toUrl(await child.url(), { cms_editmode: 1 }) });
               }
               await scan(child);
             }
           };
           await scan(root);
 
-          const users = await ctx.app.db.query<Row>`SELECT id, username FROM usr ORDER BY id DESC LIMIT 50`;
+          const userUrl = await backend.toModuleUrl(root, "cms.backend.users");
+          const { where, order } = sqlSearch(q, ["username"], { exact: ["id"] });
+          const users = await ctx.app.db.query<Row>`SELECT id, username FROM usr WHERE ${where} ORDER BY ${order}, id DESC LIMIT 10`;
           for (const u of users) {
-            if (String(u.username ?? "").toLowerCase().includes(q)) {
-              results.push({ kind: "user", title: String(u.username), url: `${ctx.req.appUrl}backend/users?id=${u.id}` });
-            }
+            const url = userUrl({ id: u.id });
+            if (url) results.push({ kind: "user", title: String(u.username), url });
           }
         }
 
         return results.slice(0, 30);
-      },
-    },
-  },
-  invite: {
-    post: {
-      description: "Create an invited user and return a one-time setup token",
-      access: Access.SUPERUSER,
-      input: s.object({
-        email: s.string(),
-        username: s.optional(s.string()),
-        group: s.optional(s.string()),
-      }),
-      execute: async ({ email: rawEmail, username: rawUser, group }: { email: string; username?: string; group?: string }, ctx: Ctx) => {
-        const email = rawEmail.trim().toLowerCase();
-        const username = (rawUser ?? email).trim();
-        const existing = await ctx.app.db.row`SELECT id FROM usr WHERE username = ${username}`;
-        if (existing) return { ok: false, error: "User already exists" };
-
-        const usrId = Number(await ctx.app.db.table("usr").insert({
-          username,
-          active: true,
-          created: unixTime(),
-        }));
-        await ctx.app.db.table("usr_contact").insert({
-          usr_id: usrId,
-          type: "email",
-          address: email,
-          main: true,
-        });
-        if (group) {
-          const grp = await ctx.app.db.row`SELECT id FROM grp WHERE name = ${group.trim()}`;
-          if (grp) await ctx.app.db.exec`INSERT INTO usr_grp (usr_id, grp_id) VALUES (${usrId}, ${Number(grp.id)})`.catch(() => {});
-        }
-        const token = randomBytes(20).toString("hex");
-        return { ok: true, usrId, username, email, inviteToken: token };
       },
     },
   },

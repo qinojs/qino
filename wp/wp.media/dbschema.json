@@ -3,7 +3,7 @@
     "wp_file_meta": {
       "additionalProperties": {
         "properties": {
-          "file_id": { "type": "integer", "x-index": "primary" },
+          "file_id": { "type": "integer", "x-index": "primary", "x-qg-parent": "file", "x-qg-on-parent-delete": "cascade" },
           "alt": { "type": "string", "maxLength": 300, "default": "" },
           "caption": { "type": "string", "default": "" },
           "title": { "type": "string", "maxLength": 200, "default": "" },

@@ -1,8 +1,9 @@
-import { Access, s, unixTime } from "@qino/qino";
+import { Access, s } from "@qino/qino";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
+import { STATUSES, submitComment } from "./mod.ts";
 
-import type { ApiTree, App, Ctx } from "@qino/qino";
+import type { ApiTree, Ctx } from "@qino/qino";
 
 export { dbSchema };
 
@@ -14,61 +15,6 @@ export const settingsSchema = {
     notifyOnComment: { type: "boolean", default: false, description: "Send a background email to identity.contact.email when a new non-spam comment is submitted." },
   },
 };
-
-const VALID_STATUS = new Set(["approved", "pending", "spam", "trash"]);
-
-/** Validate, spam-check, and insert a comment (shared by REST API and frontend block). */
-export async function submitComment(
-  app: App,
-  ctx: { user?: { id: number } | null },
-  input: { pageId: number; authorName: string; authorEmail?: string; body: string; parentId?: number },
-): Promise<{ id: number; status: string }> {
-  const cleanName = input.authorName.trim().slice(0, 120);
-  const cleanBody = input.body.trim().slice(0, 4000);
-  if (!cleanName || !cleanBody) throw new Error("Author name and comment body are required.");
-
-  const set = app.settings["wp.comments"];
-  const maxLinks = Number(await set.maxLinks) || 0;
-  const linkCount = (cleanBody.match(/https?:\/\/|www\./gi) ?? []).length;
-  const isSpam = !ctx.user && maxLinks > 0 && linkCount > maxLinks;
-  const autoApprove = (ctx.user && await set.autoApproveLoggedIn) || !await set.requireModeration;
-  const status = isSpam ? "spam" : autoApprove ? "approved" : "pending";
-  const id = Number(await app.db.table("wp_comment").insert({
-    page_id: input.pageId,
-    parent_id: Math.max(0, Number(input.parentId) || 0),
-    usr_id: ctx.user?.id ?? 0,
-    author_name: cleanName,
-    author_email: (input.authorEmail ?? "").trim().slice(0, 200),
-    body: cleanBody,
-    status,
-    created: unixTime(),
-  }));
-
-  if (status !== "spam" && await set.notifyOnComment) {
-    (async () => {
-      const to = String(await app.settings.identity?.contact?.email ?? "").trim();
-      if (!to) return;
-      const mailer = await import("@qino/qino/messaging.email").catch(() => null);
-      if (!mailer?.send) return;
-      await mailer.send(app, { email: [to] }, {
-        title: `New comment (${status}) by ${cleanName}`,
-        format: "md",
-        text: `Page #${input.pageId}\n\n${cleanBody}`,
-      });
-    })().catch(() => {});
-  }
-  return { id, status };
-}
-
-export function init(app: App, { signal }: { signal: AbortSignal }): void {
-  app.db.on("table:delete-after", async (e: { table: { name: string }; id: unknown }) => {
-    if (e.table.name !== "page") return;
-    const pageId = Number(e.id);
-    if (Number.isSafeInteger(pageId) && pageId > 0) {
-      await app.db.exec`DELETE FROM wp_comment WHERE page_id = ${pageId}`.catch(() => {});
-    }
-  }, { signal });
-}
 
 export const api: ApiTree = {
   list: {
@@ -103,8 +49,8 @@ export const api: ApiTree = {
         access: Access.SUPERUSER,
         input: s.object({ status: s.string() }),
         execute: async ({ id, status }: { id: number; status: string }, ctx: Ctx) => {
-          if (!VALID_STATUS.has(status)) return { ok: false, error: "Invalid status" };
-          await ctx.app.db.exec`UPDATE wp_comment SET status = ${status} WHERE id = ${id}`;
+          if (!STATUSES.has(status)) return { ok: false, error: "Invalid status" };
+          await ctx.app.db.table("wp_comment").update(id, { status });
           return { ok: true, id, status };
         },
       },
@@ -112,7 +58,7 @@ export const api: ApiTree = {
         description: "Permanently delete a comment",
         access: Access.SUPERUSER,
         execute: async ({ id }: { id: number }, ctx: Ctx) => {
-          await ctx.app.db.exec`DELETE FROM wp_comment WHERE id = ${id}`;
+          await ctx.app.db.table("wp_comment").delete(id);
           return { ok: true };
         },
       },
