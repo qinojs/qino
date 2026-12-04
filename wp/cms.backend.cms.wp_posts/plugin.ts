@@ -328,13 +328,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const url = await (await node.page()).url();
   const qs = (status: string, p?: number) => backend.toUrl(url, { status, ...catFilter && { cat: catFilter }, ...search && { q: search }, ...p && { p } });
   const tabs = ([
-    ["all", "All", counts.all],
-    ["published", "Published", counts.published],
-    ["draft", "Draft", counts.draft],
-    ["pending", "Pending", counts.pending],
-    ["sticky", "Pinned", counts.sticky],
+    ["all", t`All`, counts.all],
+    ["published", t`Published`, counts.published],
+    ["draft", t`Draft`, counts.draft],
+    ["pending", t`Pending`, counts.pending],
+    ["sticky", t`Pinned`, counts.sticky],
   ] as const).map(([key, label, n]) =>
-    html`<a href="${qs(key)}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
+    html.async`<a href="${qs(key)}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
 
   return html.async`<div class=wp-split>
@@ -345,8 +345,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <nav class=wp-tabs>${tabs}</nav>
         <form method=get>${backend.toFields(url)}
           <input type=hidden name=status value="${filter}">
-          ${allCategories.length ? html`<select name=cat aria-label="Category">
-            <option value="">All categories</option>
+          ${allCategories.length ? html.async`<select name=cat aria-label="${t`Category`}">
+            <option value="">${t`All categories`}</option>
             ${allCategories.map((c) => html`<option value="${c.slug}"${catFilter === String(c.slug) ? " selected" : ""}>${c.name}</option>`)}
           </select>` : ""}
           <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search posts & pages`}…">
@@ -354,7 +354,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         </form>
       </div>
       <form id=wp-bulk-form method=post class=wp-toolbar style="padding-top:0">${node.cms.formFields(node)}
-        <div style="display:flex;gap:.4rem;align-items:center">
+        <div class=wp-row>
           <select name=bulk_action aria-label="${t`Bulk actions`}">
             <option value="">${t`Bulk actions`}</option>
             <option value=publish>${t`Publish`}</option>
@@ -368,12 +368,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </form>
       <table class=u2-table>
         <thead><tr>
-          <th style="width:1.75rem"><input type=checkbox aria-label="${t`Select all`}" data-select-all=wp-bulk-form>
+          <th class=wp-check-col><input type=checkbox aria-label="${t`Select all`}" data-select-all=wp-bulk-form>
           <th>${t`Title`}<th>${t`Author`}<th>${t`Categories & Tags`}<th>${t`Status`}
         </tr></thead>
         <tbody>${items}</tbody>
       </table>
-      ${renderPager(curPage, totalPages, pageSlice.length, (p) => qs(filter, p), t`Page`)}
+      ${renderPager(curPage, totalPages, pageSlice.length, (p) => qs(filter, p), t)}
       ${dialogs}
     </div>
 

@@ -1,6 +1,8 @@
 import { html } from "@qino/qino";
 import { jsonLd } from "@qino/qino/seo";
 
+import { publicAuthorName } from "../wp.workflow/mod.ts";
+
 import type { Ctx, Row } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
@@ -20,7 +22,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const user = await db.row<Row>`SELECT * FROM usr WHERE id = ${authorId}`;
   if (!user) return html``;
 
-  const fullName = [user.given_name, user.family_name].filter(Boolean).join(" ") || String(user.username);
+  const fullName = publicAuthorName(user);
   const initials = fullName.split(/\s+/).map((w) => w[0]?.toUpperCase() ?? "").join("").slice(0, 2) || "A";
   const count = Number(await db.one`SELECT COUNT(*) FROM wp_page_meta WHERE author_id = ${authorId}`);
   const blogUrl = String(node.settings.blogUrl() || "");

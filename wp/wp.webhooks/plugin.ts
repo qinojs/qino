@@ -8,7 +8,18 @@ import type { ApiTree, App, Ctx, Row } from "@qino/qino";
 export { dbSchema };
 
 const WATCHED_TABLES = new Set(["page", "form_entry", "usr", "shop_order"]);
+const SENSITIVE_KEY = /^(pw|password|password_hash|salt|token|secret|api_key|reset_token|totp_secret|session|hash)$/i;
 const activeHooksCache = new WeakMap<App, Row[]>();
+
+/** Strip credentials/secrets from row payloads before sending them to external webhooks. */
+export function sanitizeWebhookData(data?: Record<string, unknown>): Record<string, unknown> {
+  if (!data) return {};
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data)) {
+    if (!SENSITIVE_KEY.test(k)) out[k] = v;
+  }
+  return out;
+}
 
 function matchesEvent(subscribed: string, event: string): boolean {
   const parts = subscribed.split(",").map((p) => p.trim()).filter(Boolean);
@@ -39,7 +50,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
         return;
       }
       if (!WATCHED_TABLES.has(e.table.name)) return;
-      dispatch(app, `${e.table.name}.${verb}`, { id: e.id, table: e.table.name, data: e.data ?? {} });
+      dispatch(app, `${e.table.name}.${verb}`, { id: e.id, table: e.table.name, data: sanitizeWebhookData(e.data) });
     }, { signal });
   };
   bind("table:insert-after", "created");

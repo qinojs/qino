@@ -192,7 +192,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <thead><tr><th>${t`Name`}<th>${t`Taxonomy`}<th>${t`Description`}<th>${t`Slug`}<th>${t`Count`}</tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      ${renderPager(curPage, totalPages, ordered.length, (p) => link(taxFilter, p), t`Page`)}
+      ${renderPager(curPage, totalPages, ordered.length, (p) => link(taxFilter, p), t)}
       ${dialogs}
     </div>
   </div>`;

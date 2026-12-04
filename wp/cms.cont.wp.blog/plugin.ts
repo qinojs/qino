@@ -6,6 +6,7 @@ import { jsonLd } from "@qino/qino/seo";
 import { el } from "@qino/qino/u2";
 
 import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
+import { publicAuthorName } from "../wp.workflow/mod.ts";
 
 import type { App, Ctx, Row } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -37,10 +38,10 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
     db.query<Row>`SELECT tn.page_id, t.id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id
       WHERE ${sql.in("tn.page_id", ids)} ORDER BY t.taxonomy, t.sort, t.name`,
   ]);
-  const userRows = await db.query<Row>`SELECT id, username FROM usr WHERE ${sql.in("id", new Set(metaRows.map((r) => Number(r.author_id))))}`;
+  const userRows = await db.query<Row>`SELECT id, given_name, family_name, username FROM usr WHERE ${sql.in("id", new Set(metaRows.map((r) => Number(r.author_id))))}`;
 
   const metas = new Map(metaRows.map((r) => [Number(r.page_id), r]));
-  const users = new Map(userRows.map((u) => [Number(u.id), String(u.username)]));
+  const users = new Map(userRows.map((u) => [Number(u.id), publicAuthorName(u)]));
   const termsByPage = new Map<number, TermBadge[]>();
   for (const tr of termRows) {
     const pid = Number(tr.page_id);
@@ -292,8 +293,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   } else if (filters.author) {
     const uRow = await node.app.db.row`SELECT username, given_name, family_name FROM usr WHERE id = ${filters.author}`.catch(() => null);
     if (uRow) {
-      const full = `${uRow.given_name ?? ""} ${uRow.family_name ?? ""}`.trim() || String(uRow.username);
-      archiveHeader = html`<header class=-archive-head><h1>${full} <small>(${all.length})</small></h1></header>`;
+      archiveHeader = html`<header class=-archive-head><h1>${publicAuthorName(uRow)} <small>(${all.length})</small></h1></header>`;
     }
   }
 

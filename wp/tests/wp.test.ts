@@ -11,8 +11,9 @@ import { exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
 import { setPagePassword } from "../wp.password/mod.ts";
 import { submitComment } from "../wp.comments/mod.ts";
 import { assignTerm, ensureTerm, relatedPageIds, termsOfPage } from "../wp.taxonomy/mod.ts";
+import { sanitizeWebhookData } from "../wp.webhooks/plugin.ts";
 import { signPayload } from "../wp.webhooks/mod.ts";
-import { createPreviewToken } from "../wp.workflow/mod.ts";
+import { createPreviewToken, publicAuthorName } from "../wp.workflow/mod.ts";
 
 const CORE_MODS = [
   "cms",
@@ -582,4 +583,14 @@ test("wp.backend_ux: quick-jump search is for backend users only", async () => {
     await app.db.table("usr").insert({ id: 7, username: "visitor@example.test", active: true });
     await assertRejects(() => runAs(app, 7, "test", () => app.api["wp.backend_ux"].search.get({ q: "visitor" })));
   });
+});
+
+test("security & privacy: webhooks strip credential fields and publicAuthorName never exposes login emails", () => {
+  const clean = sanitizeWebhookData({ id: 5, username: "ada", pw: "scrypt$secret", password_hash: "abc", token: "xyz", given_name: "Ada" });
+  assertEquals(clean, { id: 5, username: "ada", given_name: "Ada" });
+
+  assertEquals(publicAuthorName({ given_name: "Ada", family_name: "Lovelace", username: "ada@example.test" }), "Ada Lovelace");
+  assertEquals(publicAuthorName({ username: "ada@example.test" }), "ada");
+  assertEquals(publicAuthorName({ username: "editor" }), "editor");
+  assertEquals(publicAuthorName({}), "Author");
 });

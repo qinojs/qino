@@ -27,5 +27,14 @@
   "Close": "Schliessen",
   "Page": "Seite",
   "pages": "Seiten",
-  "in review": "in Prüfung"
+  "in review": "in Prüfung",
+  "All": "Alle",
+  "Published": "Veröffentlicht",
+  "Draft": "Entwurf",
+  "Pending": "Ausstehend",
+  "Pinned": "Angeheftet",
+  "All categories": "Alle Kategorien",
+  "Select all": "Alle auswählen",
+  "Previous": "Zurück",
+  "Next": "Weiter"
 }

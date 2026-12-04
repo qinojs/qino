@@ -3,6 +3,7 @@ import { backend } from "@qino/qino/cms.backend";
 import { cms as cmsOf } from "@qino/qino/cms";
 import { el } from "@qino/qino/u2";
 
+import { publicAuthorName } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString, Row } from "@qino/qino";
@@ -55,7 +56,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         page_id: Number(parent.page_id),
         parent_id: parentId,
         usr_id: ctx.user?.id ?? 0,
-        author_name: ctx.user?.username || "Editor",
+        author_name: publicAuthorName(ctx.user, "Editor"),
         author_email: "",
         body: vars.reply_body.trim(),
         status: "approved",
@@ -87,13 +88,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const url = await (await node.page()).url();
   const tabs = ([
-    ["all", "All", totalAll],
-    ["pending", "Pending", countOf("pending")],
-    ["approved", "Approved", countOf("approved")],
-    ["spam", "Spam", countOf("spam")],
-    ["trash", "Trash", countOf("trash")],
+    ["all", t`All`, totalAll],
+    ["pending", t`Pending`, countOf("pending")],
+    ["approved", t`Approved`, countOf("approved")],
+    ["spam", t`Spam`, countOf("spam")],
+    ["trash", t`Trash`, countOf("trash")],
   ] as const).map(([st, label, n]) =>
-    html`<a href="${backend.toUrl(url, { status: st })}" class="${filter === st ? "-active" : ""}">${label} <small>(${n})</small></a>`
+    html.async`<a href="${backend.toUrl(url, { status: st })}" class="${filter === st ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
 
   const dialogs: ReturnType<typeof html.async>[] = [];
@@ -120,18 +121,18 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </dialog>`);
 
     return html.async`<tr>
-      <td style="width:1.75rem"><input type=checkbox name=cids value="${c.id}" form=wp-comment-bulk aria-label="Select comment #${c.id}">
+      <td class=wp-check-col><input type=checkbox name=cids value="${c.id}" form=wp-comment-bulk aria-label="Select comment #${c.id}">
       <td><b>${c.author_name}</b><br><small>${c.author_email || "—"}</small>
       <td>
         <div>${c.body}</div>
         ${Number(c.parent_id) ? html`<small style="opacity:.7">In reply to #${c.parent_id}</small>` : ""}
         <form method=post class=wp-row-actions>${node.cms.formFields(node)}
           <input type=hidden name=comment_id value="${c.id}">
-          ${c.status !== "approved" ? html`<button class=u2-unstyle name=set_status value=approved>Approve</button>` : ""}
-          ${c.status !== "pending" ? html`<button class=u2-unstyle name=set_status value=pending>Unapprove</button>` : ""}
+          ${c.status !== "approved" ? html.async`<button class=u2-unstyle name=set_status value=approved>${t`Approve`}</button>` : ""}
+          ${c.status !== "pending" ? html.async`<button class=u2-unstyle name=set_status value=pending>${t`Unapprove`}</button>` : ""}
           <button type=button class=u2-unstyle command=show-modal commandfor="${dlgId}">${t`Reply`}</button>
-          ${c.status !== "spam" ? html`<button class=u2-unstyle name=set_status value=spam>Spam</button>` : ""}
-          ${c.status !== "trash" ? html`<button class="u2-unstyle -danger" name=set_status value=trash>Trash</button>` : html`<button class="u2-unstyle -danger" name=delete_comment value="${c.id}">Delete permanently</button>`}
+          ${c.status !== "spam" ? html.async`<button class=u2-unstyle name=set_status value=spam>${t`Spam`}</button>` : ""}
+          ${c.status !== "trash" ? html.async`<button class="u2-unstyle -danger" name=set_status value=trash>${t`Trash`}</button>` : html.async`<button class="u2-unstyle -danger" name=delete_comment value="${c.id}">${t`Delete permanently`}</button>`}
         </form>
       <td>${info ? html`<a href="${info.url}" target=_blank>${info.title}</a>` : html`Page #${c.page_id}`}<br><small>${el.time(c.created, { narrow: true })}</small>
       <td><span class="wp-pill -${c.status === "approved" ? "published" : c.status}">${c.status}</span>
@@ -143,7 +144,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     <div class=wp-toolbar>
       <nav class=wp-tabs>${tabs}</nav>
-      <form id=wp-comment-bulk method=post style="display:flex;gap:.4rem;align-items:center">${node.cms.formFields(node)}
+      <form id=wp-comment-bulk method=post class=wp-row>${node.cms.formFields(node)}
         <select name=bulk_action aria-label="${t`Bulk actions`}">
           <option value="">${t`Bulk actions`}</option>
           <option value=approved>${t`Approve`}</option>
@@ -159,7 +160,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </div>
     <table class=u2-table>
       <thead><tr>
-        <th style="width:1.75rem"><input type=checkbox aria-label="${t`Select all`}" data-select-all=wp-comment-bulk>
+        <th class=wp-check-col><input type=checkbox aria-label="${t`Select all`}" data-select-all=wp-comment-bulk>
         <th>${t`Author`}<th>${t`Comment`}<th>${t`In Response To`}<th>${t`Status`}
       </tr></thead>
       <tbody>${trs}</tbody>

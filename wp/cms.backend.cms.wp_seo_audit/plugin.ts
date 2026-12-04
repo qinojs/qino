@@ -173,7 +173,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <thead><tr><th>Score<th>${t`SERP Preview`}<th>${t`Recommendations`}<th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    ${renderPager(curPage, totalPages, matched.length, (p) => link(filter, p), t`Page`)}
+    ${renderPager(curPage, totalPages, matched.length, (p) => link(filter, p), t)}
     ${dialogs}
   </div>`;
 }

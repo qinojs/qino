@@ -21,5 +21,12 @@
   "pending": "ausstehend",
   "approved": "genehmigt",
   "Empty Spam": "Spam leeren",
-  "Empty Trash": "Papierkorb leeren"
+  "Empty Trash": "Papierkorb leeren",
+  "All": "Alle",
+  "Pending": "Ausstehend",
+  "Approved": "Genehmigt",
+  "Spam": "Spam",
+  "Trash": "Papierkorb",
+  "Delete permanently": "Endgültig löschen",
+  "Select all": "Alle auswählen"
 }

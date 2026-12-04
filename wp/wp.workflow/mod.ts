@@ -47,20 +47,32 @@ export async function sitePages(app: App, limit = 150): Promise<Node[]> {
   return pages;
 }
 
+/** Public-safe display name for a user (prefers real name; never exposes a login email). */
+export function publicAuthorName(
+  u: { given_name?: unknown; family_name?: unknown; username?: unknown } | null | undefined,
+  fallback = "Author",
+): string {
+  const full = [u?.given_name, u?.family_name].map((v) => String(v ?? "").trim()).filter(Boolean).join(" ");
+  if (full) return full;
+  const raw = String(u?.username ?? "").trim();
+  if (!raw) return fallback;
+  return raw.includes("@") ? raw.split("@")[0] || fallback : raw;
+}
+
 /** Shared backend pagination bar for WP admin tables. */
 export function renderPager(
   curPage: number,
   totalPages: number,
   totalItems: number,
   link: (page: number) => string,
-  pageLabel: Promise<string> | string,
+  t: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<string>,
 ): Promise<HtmlString> | "" {
   if (totalPages <= 1) return "";
-  return html.async`<div class=wp-toolbar style="padding:.65rem 1rem;margin:0">
-    <small>${pageLabel} ${curPage} / ${totalPages} (${totalItems})</small>
-    <div style="display:flex;gap:.5rem">
-      ${curPage > 1 ? html`<a href="${link(curPage - 1)}">← Previous</a>` : ""}
-      ${curPage < totalPages ? html`<a href="${link(curPage + 1)}">Next →</a>` : ""}
+  return html.async`<div class="wp-toolbar wp-pager">
+    <small>${t`Page`} ${curPage} / ${totalPages} (${totalItems})</small>
+    <div class=wp-row>
+      ${curPage > 1 ? html.async`<a href="${link(curPage - 1)}">← ${t`Previous`}</a>` : ""}
+      ${curPage < totalPages ? html.async`<a href="${link(curPage + 1)}">${t`Next`} →</a>` : ""}
     </div>
   </div>`;
 }

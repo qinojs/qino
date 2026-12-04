@@ -2,6 +2,7 @@ import { html } from "@qino/qino";
 import { el } from "@qino/qino/u2";
 
 import { submitComment } from "../wp.comments/mod.ts";
+import { publicAuthorName } from "../wp.workflow/mod.ts";
 
 import type { Ctx, HtmlString, Row } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -22,7 +23,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   if (vars.wp_comment_post && typeof vars.body === "string" && vars.body.trim()) {
     // Honeypot check
     if (!String(vars.website ?? "").trim()) {
-      const authorName = String(vars.author_name ?? ctx.user?.username ?? "Guest").trim() || "Guest";
+      const authorName = String(vars.author_name ?? (ctx.user ? publicAuthorName(ctx.user, "Guest") : "Guest")).trim() || "Guest";
       const { status } = await submitComment(node.app, ctx, {
         pageId: page.id,
         parentId: Number(vars.parent_id) || 0,
@@ -105,7 +106,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       ${replyTo ? html`<p style="margin:0"><small><a href="${replyHref(0)}">Cancel reply</a></small></p>` : ""}
       <div style="display:none"><label>Website <input name=website tabindex=-1 autocomplete=off></label></div>
       <div class=-row>
-        <label>${t`Name`} <input name=author_name required value="${ctx.user?.username ?? ""}"></label>
+        <label>${t`Name`} <input name=author_name required value="${ctx.user ? publicAuthorName(ctx.user, "") : ""}"></label>
         <label>${t`Email`} <input type=email name=author_email placeholder="optional"></label>
       </div>
       <label>${t`Comment`} <textarea name=body rows=4 required placeholder="${t`Write your comment`}…"></textarea></label>

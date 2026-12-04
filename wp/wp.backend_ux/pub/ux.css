@@ -44,6 +44,28 @@
   min-width: 0;
   max-width: 100%;
 }
+.wp-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.wp-stack {
+  display: grid;
+  gap: 1.25rem;
+}
+.wp-nowrap {
+  white-space: nowrap;
+}
+.wp-check-col {
+  width: 1.75rem;
+}
+.wp-pager {
+  padding: 0.65rem 1rem;
+  margin: 0;
+}
+.u2-card > .-head.-flex {
+  display: flex;
+}
 @media (max-width: 48rem) {
   .wp-split > .-side,
   .wp-split > .-main {
