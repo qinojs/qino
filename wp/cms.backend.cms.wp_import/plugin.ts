@@ -25,8 +25,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const res = await importWxr(node.app, vars.xml, {
       parentPageId: Number(vars.parent_id) || 1,
       lang: String(vars.lang || ctx.lang),
+      downloadMedia: Boolean(vars.download_media),
     });
-    notice = `Imported ${res.imported} page(s), ${res.terms} term link(s), and ${res.comments} comment(s).`;
+    notice = `Imported ${res.imported} page(s), ${res.terms} term link(s), ${res.comments} comment(s)${res.media ? `, and ${res.media} media file(s)` : ""}.`;
   }
 
   const cm = cmsOf(node.app);
@@ -63,6 +64,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           </label>
         </div>
         <label>${t`Upload .xml file`} <input type=file accept=".xml,text/xml,application/xml" onchange="this.files[0]?.text().then(t => this.form.xml.value = t)"></label>
+        <label style="display:flex;gap:.4rem;align-items:center"><input type=checkbox name=download_media value=1> ${t`Download & import media attachments`}</label>
         <label>WXR XML <textarea name=xml rows=10 required placeholder="<rss>...</rss>"></textarea></label>
         <div class=wp-form-actions><button name=run_import value=1>${t`Run Import`}</button></div>
       </form>

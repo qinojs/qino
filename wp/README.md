@@ -26,9 +26,10 @@ await app.init();
 - **Native Qino & `u2` Primitives**: Uses `<u2-breadcrumb>`, `<u2-cookiebanner>`, `<u2-code>`, `<u2-alert>`, `el.time()`, `u2-behavior=share`, `u2.page()`, `jsonLd()`, `cms_image()`, `<input type=qgcms-page>`, and Qino's `identity` schema (`name`, `organization`, `contact`, `brand`).
 - **Native Synced Reusable Blocks**: `cms.cont.wp.reusable` stores synced blocks as real Qino CMS nodes under `system/reusable/<slug>` (zero extra tables; full WYSIWYG, i18n & `cms.versions` support).
 - **Accessible Modal Dialogs**: Backend quick editors (Posts Quick Edit + Password, SEO Live SERP Editor, Media Upload & Details, Comment Reply, Taxonomy Edit) use native `<dialog closedby="any">` modals with declarative `commandfor`/`command` triggers and Qino's backend design tokens.
-- **WordPress WXR Migration**: `wp.import` imports posts, pages (preserving `<wp:post_parent>` hierarchy), `<wp:post_password>` protection, sticky flags, categories/tags, and threaded comments.
-- **Bilingual (`en` + `de`)**: Includes `locale/de.json` translations for core WP backend screens and frontend blocks.
-- **Multi-Tenant Safe & Fast**: Per-app state (`WeakMap<App, ...>`), batch SQL queries, pagination on large admin tables, and full-page LRU caching (`wp.cache`) with automatic invalidation.
+- **WordPress WXR Migration**: `wp.import` imports posts, pages (preserving `<wp:post_parent>` hierarchy), `<wp:post_password>` protection, sticky flags, categories/tags, threaded comments, and optional `<wp:attachment_url>` media downloads with `_thumbnail_id` featured image linking.
+- **SEO & Structured Data**: Emits canonical links, OpenGraph/Twitter tags, `x-default` hreflang, `Organization`, `WebSite` (`SearchAction`), `Person`, `BreadcrumbList`, `Product`/`AggregateRating`, and automatic `BlogPosting` JSON-LD on blog posts.
+- **Bilingual (`en` + `de`)**: Includes `locale/de.json` translations for all WP backend screens and frontend blocks.
+- **Multi-Tenant Safe & Fast**: Per-app `WeakMap<App, ...>` hot-path caches (0 extra DB queries on normal requests), batch SQL queries, shared pagination on large admin tables, non-blocking comment email notifications, and full-page LRU + ETag/304 caching (`wp.cache`) with automatic invalidation.
 
 ## Module Groups
 

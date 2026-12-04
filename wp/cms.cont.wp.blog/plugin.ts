@@ -1,7 +1,8 @@
 import { hee, html, Output } from "@qino/qino";
-import { cms as cmsOf } from "@qino/qino/cms";
+import { cms as cmsOf, cmsCtx } from "@qino/qino/cms";
 import { cms_image } from "@qino/qino/cms.image";
 import { fit, text as seoText } from "@qino/qino/cms.seo";
+import { jsonLd } from "@qino/qino/seo";
 import { el } from "@qino/qino/u2";
 
 import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
@@ -99,7 +100,52 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
   return { posts: out, categories };
 }
 
+const blogParentsCache = new WeakMap<App, Set<number>>();
+
+async function getBlogParentIds(app: App): Promise<Set<number>> {
+  let set = blogParentsCache.get(app);
+  if (set) return set;
+  const cm = cmsOf(app);
+  const rows = await app.db.query<{ id: number }>`SELECT id FROM page WHERE module = ${"cms.cont.wp.blog"}`;
+  const pageIds = await Promise.all(rows.map(async (r) => (await (await cm.node(Number(r.id))).page()).id));
+  set = new Set(pageIds.filter((id) => id > 0));
+  blogParentsCache.set(app, set);
+  return set;
+}
+
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
+  const clearBlogs = (e: { table: { name: string } }) => {
+    if (e.table.name === "page") blogParentsCache.delete(app);
+  };
+  app.db.on("table:insert-after", clearBlogs, { signal });
+  app.db.on("table:update-after", clearBlogs, { signal });
+  app.db.on("table:delete-after", clearBlogs, { signal });
+
+  // Emit BlogPosting JSON-LD automatically on child pages of any cms.cont.wp.blog page.
+  cmsOf(app).on("page:render-after", async ({ ctx }) => {
+    const page = await cmsCtx(ctx).mainNode.page();
+    if (!page.exists() || !page.vs.searchable) return;
+    const parentId = Number(page.vs.basis ?? 0);
+    if (!parentId || !(await getBlogParentIds(app)).has(parentId)) return;
+
+    const origin = (await app.url().catch(() => ctx.req.url.origin + "/")).replace(/\/$/, "");
+    const [titleObj, desc, seoUrl, img] = await Promise.all([
+      page.showTitle(),
+      seoText(page, "_description"),
+      page.urlSeo(ctx.lang),
+      page.cms.image(page),
+    ]);
+    const post: Record<string, unknown> = {
+      "@type": "BlogPosting",
+      headline: titleObj.plain() || page.vs.name || `#${page.id}`,
+      url: origin + ctx.req.appUrl + seoUrl,
+    };
+    if (desc) post.description = desc;
+    if (Number(page.vs.online_start) > 0) post.datePublished = new Date(Number(page.vs.online_start) * 1000).toISOString();
+    if (img) post.image = origin + await img.url();
+    jsonLd(ctx, post);
+  }, { signal });
+
   // Serve JSON Feed 1.1 (?wp_feed=json&wp_blog=<nodeId>) or RSS 2.0 (?wp_feed=rss&wp_blog=<nodeId>).
   app.on("route", async ({ ctx }) => {
     const format = ctx.req.query.wp_feed;

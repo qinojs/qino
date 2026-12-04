@@ -1,7 +1,7 @@
-import { unixTime } from "@qino/qino";
+import { html, unixTime } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 
-import type { App } from "@qino/qino";
+import type { App, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 /** True when a request path targets the Qino backend (with or without language prefix). */
@@ -40,4 +40,22 @@ export async function sitePages(app: App, limit = 150): Promise<Node[]> {
   };
   await walk(root);
   return pages;
+}
+
+/** Shared backend pagination bar for WP admin tables. */
+export function renderPager(
+  curPage: number,
+  totalPages: number,
+  totalItems: number,
+  baseQuery: string,
+  pageLabel: Promise<string> | string,
+): Promise<HtmlString> | "" {
+  if (totalPages <= 1) return "";
+  return html.async`<div class=wp-toolbar style="padding:.65rem 1rem;margin:0">
+    <small>${pageLabel} ${curPage} / ${totalPages} (${totalItems})</small>
+    <div style="display:flex;gap:.5rem">
+      ${curPage > 1 ? html`<a href="${baseQuery}&p=${curPage - 1}">← Previous</a>` : ""}
+      ${curPage < totalPages ? html`<a href="${baseQuery}&p=${curPage + 1}">Next →</a>` : ""}
+    </div>
+  </div>`;
 }

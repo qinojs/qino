@@ -11,6 +11,7 @@ export const settingsSchema = {
     requireModeration: { type: "boolean", default: true, description: "Hold new guest comments as pending until approved." },
     autoApproveLoggedIn: { type: "boolean", default: true, description: "Automatically approve comments posted by logged-in users." },
     maxLinks: { type: "integer", default: 2, minimum: 0, maximum: 50, description: "Auto-flag guest comments with more than this many links as spam (0 disables)." },
+    notifyOnComment: { type: "boolean", default: false, description: "Send a background email to identity.contact.email when a new non-spam comment is submitted." },
   },
 };
 
@@ -42,6 +43,20 @@ export async function submitComment(
     status,
     created: unixTime(),
   }));
+
+  if (status !== "spam" && await set.notifyOnComment) {
+    (async () => {
+      const to = String(await app.settings.identity?.contact?.email ?? "").trim();
+      if (!to) return;
+      const mailer = await import("@qino/qino/messaging.email").catch(() => null);
+      if (!mailer?.send) return;
+      await mailer.send(app, { email: [to] }, {
+        title: `New comment (${status}) by ${cleanName}`,
+        format: "md",
+        text: `Page #${input.pageId}\n\n${cleanBody}`,
+      });
+    })().catch(() => {});
+  }
   return { id, status };
 }
 

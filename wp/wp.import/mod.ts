@@ -27,6 +27,7 @@ type WxrItem = {
   status: string;
   sticky: boolean;
   password: string;
+  thumbnailId: number;
   content: string;
   excerpt: string;
   pubDate: number;
@@ -50,6 +51,31 @@ function tagValue(xml: string, tag: string): string {
 /** Strip Gutenberg block comment delimiters (`<!-- wp:... -->`) while keeping clean HTML. */
 function cleanGutenbergHtml(html: string): string {
   return html.replace(/<!--\s*\/?wp:[\s\S]*?-->/g, "").trim();
+}
+
+/** Extract `<wp:postmeta>` value for a given meta key inside an `<item>` block. */
+function metaValue(block: string, key: string): string {
+  const re = /<wp:postmeta>([\s\S]*?)<\/wp:postmeta>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(block))) {
+    if (tagValue(m[1], "wp:meta_key") === key) return tagValue(m[1], "wp:meta_value");
+  }
+  return "";
+}
+
+/** Extract attachment items (`<wp:post_type>attachment</wp:post_type>`) from WXR XML. */
+function parseWxrAttachments(xml: string): Map<number, { url: string; title: string }> {
+  const out = new Map<number, { url: string; title: string }>();
+  const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = itemRe.exec(xml))) {
+    const block = m[1];
+    if (tagValue(block, "wp:post_type") !== "attachment") continue;
+    const url = tagValue(block, "wp:attachment_url");
+    const id = Number(tagValue(block, "wp:post_id")) || 0;
+    if (id && /^https?:\/\//i.test(url)) out.set(id, { url, title: tagValue(block, "title") });
+  }
+  return out;
 }
 
 /** Parse a WordPress WXR XML export into structured post/page items (including terms, sticky flag, and threaded comments). */
@@ -104,6 +130,7 @@ export function parseWxr(xml: string): WxrItem[] {
       status,
       sticky: tagValue(block, "wp:is_sticky") === "1",
       password: tagValue(block, "wp:post_password"),
+      thumbnailId: Number(metaValue(block, "_thumbnail_id")) || 0,
       content: cleanGutenbergHtml(tagValue(block, "content:encoded")),
       excerpt: tagValue(block, "excerpt:encoded"),
       pubDate: Number.isFinite(parsedDate) ? Math.floor(parsedDate / 1000) : 0,
@@ -118,8 +145,8 @@ export function parseWxr(xml: string): WxrItem[] {
 export async function importWxr(
   app: App,
   xml: string,
-  { parentPageId = 1, lang }: { parentPageId?: number; lang?: string } = {},
-): Promise<{ imported: number; comments: number; terms: number; pageIds: number[] }> {
+  { parentPageId = 1, lang, downloadMedia = false }: { parentPageId?: number; lang?: string; downloadMedia?: boolean } = {},
+): Promise<{ imported: number; comments: number; terms: number; media: number; pageIds: number[] }> {
   const items = parseWxr(xml);
   const cm = cms(app);
   const parent = await cm.node(parentPageId);
@@ -128,6 +155,26 @@ export async function importWxr(
   const hasMeta = tables.has("wp_page_meta");
   const hasComments = tables.has("wp_comment");
   const hasPasswords = tables.has("wp_page_password");
+
+  // Optional attachment download into Qino dbFiles (with URL rewrite map + featured image map).
+  const urlRewrites = new Map<string, string>();
+  const fileByOrigId = new Map<number, number>();
+  let mediaCount = 0;
+  if (downloadMedia) {
+    for (const [origId, att] of parseWxrAttachments(xml)) {
+      const res = await fetch(att.url, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+      if (!res?.ok) continue;
+      const buf = new Uint8Array(await res.arrayBuffer());
+      if (!buf.byteLength || buf.byteLength > 10_485_760) continue;
+      const filename = new URL(att.url).pathname.split("/").pop() || `media-${origId}`;
+      const mime = res.headers.get("content-type")?.split(";")[0].trim() || "application/octet-stream";
+      const stored = await app.dbFiles.add(new File([buf], filename, { type: mime }));
+      await stored.setVs({ access: 1 });
+      urlRewrites.set(att.url, await stored.url());
+      fileByOrigId.set(origId, stored.id);
+      mediaCount++;
+    }
+  }
 
   // Order parent items before their children so nested WordPress page trees survive import.
   const remaining = [...items];
@@ -178,9 +225,15 @@ export async function importWxr(
       await (await page.text("_description")).lang(targetLang).set(item.excerpt);
     }
     if (item.content) {
+      let body = item.content;
+      for (const [oldUrl, localUrl] of urlRewrites) body = body.replaceAll(oldUrl, localUrl);
       const flex = await page.cont("main", "cms.cont.flexible");
       const textBlock = await flex.createCont({ module: "cms.cont.text" });
-      await (await textBlock.text("main")).lang(targetLang).set(item.content);
+      await (await textBlock.text("main")).lang(targetLang).set(body);
+    }
+    const thumbFileId = item.thumbnailId ? fileByOrigId.get(item.thumbnailId) : undefined;
+    if (thumbFileId) {
+      await app.db.exec`INSERT INTO page_file (page_id, name, file_id) VALUES (${page.id}, ${"img"}, ${thumbFileId})`.catch(() => {});
     }
     if (hasMeta && item.sticky) await upsertPageMeta(app, page.id, { sticky: true });
     for (const term of item.terms) {
@@ -212,7 +265,7 @@ export async function importWxr(
     }
     pageIds.push(page.id);
   }
-  return { imported: pageIds.length, comments: commentCount, terms: termCount, pageIds };
+  return { imported: pageIds.length, comments: commentCount, terms: termCount, media: mediaCount, pageIds };
 }
 
 /** Export public/all CMS pages as portable JSON. */

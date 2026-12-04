@@ -3,6 +3,7 @@ import { backend } from "@qino/qino/cms.backend";
 import { cms as cmsOf } from "@qino/qino/cms";
 
 import { ensureTerm, slugify } from "../wp.taxonomy/mod.ts";
+import { renderPager } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString, Row } from "@qino/qino";
@@ -190,13 +191,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <thead><tr><th>${t`Name`}<th>${t`Taxonomy`}<th>${t`Description`}<th>${t`Slug`}<th>${t`Count`}</tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      ${totalPages > 1 ? html.async`<div class=wp-toolbar style="padding:.65rem 1rem;margin:0">
-        <small>${t`Page`} ${curPage} / ${totalPages} (${ordered.length})</small>
-        <div style="display:flex;gap:.5rem">
-          ${curPage > 1 ? html`<a href="?tax=${taxFilter}${search ? `&q=${encodeURIComponent(search)}` : ""}&p=${curPage - 1}">← Previous</a>` : ""}
-          ${curPage < totalPages ? html`<a href="?tax=${taxFilter}${search ? `&q=${encodeURIComponent(search)}` : ""}&p=${curPage + 1}">Next →</a>` : ""}
-        </div>
-      </div>` : ""}
+      ${renderPager(curPage, totalPages, ordered.length, `?tax=${taxFilter}${search ? `&q=${encodeURIComponent(search)}` : ""}`, t`Page`)}
       ${dialogs}
     </div>
   </div>`;

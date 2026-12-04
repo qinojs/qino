@@ -6,5 +6,6 @@
   "Run Import": "Import starten",
   "Export Qino Pages": "Qino-Seiten exportieren",
   "Download all CMS pages, titles, URLs, and schedule timestamps as a portable JSON file.": "Alle CMS-Seiten, Titel, URLs und Zeitpläne als portable JSON-Datei herunterladen.",
-  "Download JSON Export": "JSON-Export herunterladen"
+  "Download JSON Export": "JSON-Export herunterladen",
+  "Download & import media attachments": "Medien-Anhänge herunterladen & importieren"
 }

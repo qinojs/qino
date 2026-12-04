@@ -9,6 +9,8 @@ import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
 
+const copyBtn = (url: string) => html`<button type=button class=u2-unstyle data-copy-url="${url}" onclick="navigator.clipboard?.writeText(new window.URL(this.dataset.copyUrl,location.origin).href);const l=this.textContent;this.textContent='Copied';setTimeout(()=>this.textContent=l,1200)">Copy URL</button>`;
+
 const FILE_SVG = html.raw(`<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>`);
 
 export async function install({ app }: { app: App }): Promise<void> {
@@ -105,7 +107,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.85rem;font-size:.85rem">
           <small>${f.mime || "file"} · ${Math.max(1, Math.round(Number(f.size || 0) / 1024))} KB · Used ${f.uses}×</small>
           <span style="display:flex;gap:.6rem">
-            <button type=button class=u2-unstyle data-copy-url="${url}" onclick="navigator.clipboard?.writeText(new URL(this.dataset.copyUrl,location.origin).href);const l=this.textContent;this.textContent='Copied';setTimeout(()=>this.textContent=l,1200)">Copy URL</button>
+            ${copyBtn(url)}
             <a href="${url}" target=_blank>Open ↗</a>
           </span>
         </div>
@@ -137,7 +139,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <small>${f.mime || "file"} · ${Math.max(1, Math.round(Number(f.size || 0) / 1024))} KB · ${f.uses}×</small>
           <div class=wp-row-actions>
             <button type=button class=u2-unstyle command=show-modal commandfor="wp-media-${f.id}">Details</button>
-            <button type=button class=u2-unstyle data-copy-url="${url}" onclick="navigator.clipboard?.writeText(new URL(this.dataset.copyUrl,location.origin).href);const l=this.textContent;this.textContent='Copied';setTimeout(()=>this.textContent=l,1200)">Copy URL</button>
+            ${copyBtn(url)}
             <a href="${url}" target=_blank>Open</a>
           </div>
         </div>
@@ -152,7 +154,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <td style="white-space:nowrap">
             <div class=wp-row-actions style="margin-top:0">
               <button type=button class=u2-unstyle command=show-modal commandfor="wp-media-${f.id}">Details</button>
-              <button type=button class=u2-unstyle data-copy-url="${url}" onclick="navigator.clipboard?.writeText(new URL(this.dataset.copyUrl,location.origin).href);const l=this.textContent;this.textContent='Copied';setTimeout(()=>this.textContent=l,1200)">Copy URL</button>
+              ${copyBtn(url)}
               <a href="${url}" target=_blank>Open</a>
             </div>
         </tr>`)}</tbody>

@@ -355,6 +355,7 @@ test("wp.acf, wp.customizer, wp.comments & cms.cont.wp.blog: custom fields, pres
     assertStringIncludes(postHtml, "15 min");
     assertStringIncludes(postHtml, "Great recipe!");
     assertStringIncludes(postHtml, "Agreed!");
+    assertStringIncludes(postHtml, '"@type":"BlogPosting"');
 
     // JSON Feed 1.1 from cms.cont.wp.blog
     const feedRes = await app.fetch(new Request(`https://example.test/${await blog.urlSeo("en")}?wp_feed=json&wp_blog=${blogBlock.id}`));

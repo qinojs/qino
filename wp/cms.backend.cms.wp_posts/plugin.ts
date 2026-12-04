@@ -4,7 +4,7 @@ import { cms as cmsOf } from "@qino/qino/cms";
 
 import { setPagePassword } from "../wp.password/plugin.ts";
 import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
-import { sitePages, upsertPageMeta as upsertMeta } from "../wp.workflow/mod.ts";
+import { renderPager, sitePages, upsertPageMeta as upsertMeta } from "../wp.workflow/mod.ts";
 import { createPreviewToken } from "../wp.workflow/plugin.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
@@ -373,13 +373,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         </tr></thead>
         <tbody>${items}</tbody>
       </table>
-      ${totalPages > 1 ? html.async`<div class=wp-toolbar style="padding:.65rem 1rem;margin:0">
-        <small>${t`Page`} ${curPage} / ${totalPages} (${pageSlice.length})</small>
-        <div style="display:flex;gap:.5rem">
-          ${curPage > 1 ? html`<a href="${qs(filter)}&p=${curPage - 1}">← Previous</a>` : ""}
-          ${curPage < totalPages ? html`<a href="${qs(filter)}&p=${curPage + 1}">Next →</a>` : ""}
-        </div>
-      </div>` : ""}
+      ${renderPager(curPage, totalPages, pageSlice.length, qs(filter), t`Page`)}
       ${dialogs}
     </div>
 
