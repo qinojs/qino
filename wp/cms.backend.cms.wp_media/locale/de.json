@@ -1,0 +1,21 @@
+{
+  "Media Library": "Mediathek",
+  "+ Upload Media": "+ Datei hochladen",
+  "Upload New Media": "Neue Datei hochladen",
+  "Select file": "Datei auswählen",
+  "Alt text": "Alt-Text",
+  "Alt text (optional)": "Alt-Text (optional)",
+  "Folder": "Ordner",
+  "Folder (optional)": "Ordner (optional)",
+  "Caption": "Bildunterschrift",
+  "Copyright": "Urheberrecht",
+  "Save Metadata": "Metadaten speichern",
+  "Upload": "Hochladen",
+  "Search media": "Medien suchen",
+  "Filter": "Filtern",
+  "Cancel": "Abbrechen",
+  "Close": "Schliessen",
+  "No media files found. Upload a file or adjust filters.": "Keine Mediendateien gefunden. Lade eine Datei hoch oder passe die Filter an.",
+  "media files": "Mediendateien",
+  "Delete Unused File": "Unbenutzte Datei löschen"
+}

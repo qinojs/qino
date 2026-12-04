@@ -4,7 +4,7 @@ import { cms_image } from "@qino/qino/cms.image";
 import { fit, text as seoText } from "@qino/qino/cms.seo";
 import { el } from "@qino/qino/u2";
 
-import { assignTerm, ensureTerm, termsOfPage } from "../wp.taxonomy/mod.ts";
+import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
 
 import type { App, Ctx, Row } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -23,41 +23,62 @@ function readingMinutes(plain: string): number {
   return Math.max(1, Math.round(words / 200));
 }
 
+type TermBadge = { id: number; taxonomy: string; slug: string; name: string };
+
 async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: string; tag?: string; author?: number; year?: number; month?: number; q?: string }) {
   const { db } = node.app;
   const page = await node.page();
   const children = [...(await page.children({ type: "p" })).values()];
 
-  const metas = new Map<number, Row>();
-  for (const r of await db.query<Row>`SELECT * FROM wp_page_meta`) metas.set(Number(r.page_id), r);
+  const [metaRows, userRows, termRows] = await Promise.all([
+    db.query<Row>`SELECT * FROM wp_page_meta`,
+    db.query<Row>`SELECT id, username FROM usr`,
+    db.query<Row>`SELECT tn.page_id, t.id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id ORDER BY t.taxonomy, t.sort, t.name`,
+  ]);
 
-  const users = new Map<number, string>();
-  for (const u of await db.query<Row>`SELECT id, username FROM usr`) users.set(Number(u.id), String(u.username));
+  const metas = new Map(metaRows.map((r) => [Number(r.page_id), r]));
+  const users = new Map(userRows.map((u) => [Number(u.id), String(u.username)]));
+  const termsByPage = new Map<number, TermBadge[]>();
+  for (const tr of termRows) {
+    const pid = Number(tr.page_id);
+    const list = termsByPage.get(pid) ?? [];
+    list.push({ id: Number(tr.id), taxonomy: String(tr.taxonomy), slug: String(tr.slug), name: String(tr.name) });
+    termsByPage.set(pid, list);
+  }
 
-  const out = [];
-  for (const child of children) {
-    if (publicOnly && (!child.vs.searchable || !await child.isPublic() || !await child.isOnline())) continue;
-    if (!publicOnly && !await child.isReadable()) continue;
+  const catCounts = new Map<string, { slug: string; name: string; count: number }>();
+  const evaluated = await Promise.all(children.map(async (child) => {
+    if (publicOnly && (!child.vs.searchable || !await child.isPublic() || !await child.isOnline())) return null;
+    if (!publicOnly && !await child.isReadable()) return null;
 
     const meta = metas.get(child.id);
     const authorId = Number(meta?.author_id ?? 0);
     const sticky = Boolean(meta?.sticky);
     const created = Number(child.vs.online_start) || Number(meta?.updated_at) || 0;
-    const title = (await child.showTitle()).plain() || `#${child.id}`;
-    const excerpt = await seoText(child, "_description");
-    const terms = await termsOfPage(node.app, child.id);
+    const terms = termsByPage.get(child.id) ?? [];
 
-    if (filters.cat && !terms.some((t) => t.taxonomy === "category" && t.slug === filters.cat)) continue;
-    if (filters.tag && !terms.some((t) => t.taxonomy === "tag" && t.slug === filters.tag)) continue;
-    if (filters.author && authorId !== filters.author) continue;
+    for (const tm of terms) {
+      if (tm.taxonomy === "category") {
+        const cur = catCounts.get(tm.slug) ?? { slug: tm.slug, name: tm.name, count: 0 };
+        cur.count++;
+        catCounts.set(tm.slug, cur);
+      }
+    }
+
+    if (filters.cat && !terms.some((t) => t.taxonomy === "category" && t.slug === filters.cat)) return null;
+    if (filters.tag && !terms.some((t) => t.taxonomy === "tag" && t.slug === filters.tag)) return null;
+    if (filters.author && authorId !== filters.author) return null;
     if (filters.year && created) {
       const d = new Date(created * 1000);
-      if (d.getUTCFullYear() !== filters.year) continue;
-      if (filters.month && d.getUTCMonth() + 1 !== filters.month) continue;
+      if (d.getUTCFullYear() !== filters.year) return null;
+      if (filters.month && d.getUTCMonth() + 1 !== filters.month) return null;
     }
-    if (filters.q && !`${title} ${excerpt}`.toLowerCase().includes(filters.q)) continue;
 
-    out.push({
+    const [titleObj, excerpt] = await Promise.all([child.showTitle(), seoText(child, "_description")]);
+    const title = titleObj.plain() || `#${child.id}`;
+    if (filters.q && !`${title} ${excerpt}`.toLowerCase().includes(filters.q)) return null;
+
+    return {
       node: child,
       title,
       excerpt,
@@ -67,12 +88,15 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
       authorName: users.get(authorId) ?? "",
       terms,
       draft: !publicOnly && !(child.vs.searchable && await child.isPublic() && await child.isOnline()),
-    });
-  }
+    };
+  }));
+
+  const out = evaluated.filter((x): x is NonNullable<typeof x> => Boolean(x));
 
   // Sticky posts first, then newest date, then highest ID.
   out.sort((a, b) => Number(b.sticky) - Number(a.sticky) || b.created - a.created || b.node.id - a.node.id);
-  return out;
+  const categories = [...catCounts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return { posts: out, categories };
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
@@ -87,7 +111,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const page = await node.page();
     const origin = (await app.url().catch(() => ctx.req.url.origin + "/")).replace(/\/$/, "");
     const title = (await page.showTitle()).plain() || "Blog";
-    const posts = await collectPosts(node, true, {});
+    const { posts } = await collectPosts(node, true, {});
 
     if (format === "json") {
       const items = await Promise.all(posts.slice(0, 30).map(async (p) => ({
@@ -123,7 +147,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { t } = node.app;
+  const t = node.app.t.in("cms.cont.wp.blog");
   const page = await node.page();
   const edit = await node.edit();
 
@@ -163,9 +187,11 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   ctx.res.html.link[`${basePath}?wp_feed=json&wp_blog=${node.id}`] = { rel: "alternate", type: "application/feed+json", title: "JSON Feed" };
   ctx.res.html.link[`${basePath}?wp_feed=rss&wp_blog=${node.id}`] = { rel: "alternate", type: "application/rss+xml", title: "RSS Feed" };
 
-  const all = await collectPosts(node, !edit, filters);
-  const slice = all.slice((pageNo - 1) * perPage, pageNo * perPage);
-  const hasNext = all.length > pageNo * perPage;
+  const { posts: all, categories } = await collectPosts(node, !edit, filters);
+  const totalPages = Math.max(1, Math.ceil(all.length / perPage));
+  const curPage = Math.min(pageNo, totalPages);
+  const slice = all.slice((curPage - 1) * perPage, curPage * perPage);
+  const hasNext = curPage < totalPages;
 
   const articles = await Promise.all(slice.map(async (p) => {
     const [url, file] = await Promise.all([p.node.url(), p.node.cms.image(p.node)]);
@@ -176,12 +202,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     return html.async`<article class="wp-blog-post${p.sticky ? " -sticky" : ""}${file ? " -has-cover" : ""}">
       ${file ? html`<a class=-cover href="${url}">${cms_image(file, { alt: p.title, fit: fit(file) })}</a>` : ""}
       <div class=-body>
-        ${p.sticky ? html`<span class=-pinned>Pinned</span>` : ""}
-        <h2><a href="${url}">${p.title}</a>${p.draft ? html` <small class=-draft>Draft</small>` : ""}</h2>
+        ${p.sticky ? html.async`<span class=-pinned>${t`Pinned`}</span>` : ""}
+        <h2><a href="${url}">${p.title}</a>${p.draft ? html.async` <small class=-draft>${t`Draft`}</small>` : ""}</h2>
         <div class=-meta>
           ${p.created ? el.time(p.created, { narrow: true }) : ""}
           ${p.authorName ? html` · <a href="?wp_author=${p.authorId}">${p.authorName}</a>` : ""}
-          ${mins ? html` · <span>${mins} min read</span>` : ""}
+          ${mins ? html.async` · <span>${mins} ${t`min read`}</span>` : ""}
         </div>
         ${p.excerpt ? html`<p class=-excerpt>${p.excerpt}</p>` : ""}
         ${badges.length ? html`<div class=-terms>${badges}</div>` : ""}
@@ -196,8 +222,31 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     filters.q && `Search: "${filters.q}"`,
   ].filter(Boolean) as string[];
 
+  let archiveHeader: ReturnType<typeof html> | "" = "";
+  if (filters.cat || filters.tag) {
+    const tax = filters.cat ? "category" : "tag";
+    const slug = filters.cat || filters.tag || "";
+    const termRow = await node.app.db.row`SELECT name, description FROM wp_term WHERE taxonomy = ${tax} AND slug = ${slug}`.catch(() => null);
+    if (termRow) {
+      archiveHeader = html`<header class=-archive-head>
+        <h1>${termRow.name} <small>(${all.length})</small></h1>
+        ${termRow.description ? html`<p>${termRow.description}</p>` : ""}
+      </header>`;
+    }
+  } else if (filters.author) {
+    const uRow = await node.app.db.row`SELECT username, given_name, family_name FROM usr WHERE id = ${filters.author}`.catch(() => null);
+    if (uRow) {
+      const full = `${uRow.given_name ?? ""} ${uRow.family_name ?? ""}`.trim() || String(uRow.username);
+      archiveHeader = html`<header class=-archive-head><h1>${full} <small>(${all.length})</small></h1></header>`;
+    }
+  }
+
   const filterBar = showFilters ? html.async`<form method=get class=-filters>
     <input type=search name=wp_q value="${ctx.req.query.wp_q ?? ""}" placeholder="${t`Search posts`}…">
+    ${categories.length ? html.async`<select name=wp_cat aria-label="${t`Category`}">
+      <option value="">${t`All categories`}</option>
+      ${categories.map((c) => html`<option value="${c.slug}"${filters.cat === c.slug ? " selected" : ""}>${c.name} (${c.count})</option>`)}
+    </select>` : ""}
     <button>${t`Filter`}</button>
     ${activeFilters.length ? html.async`<span class=-active-filter>${activeFilters.join(" · ")} · <a href="${basePath}">${t`Clear`}</a></span>` : ""}
     <span class=-feeds>
@@ -220,11 +269,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   return html.async`<div class="wp-blog u2-width -${layout}">
     ${newForm}
+    ${archiveHeader}
     ${filterBar}
     <div class=-posts>${articles.length ? articles : html.async`<p>${t`No posts found.`}</p>`}</div>
-    ${pageNo > 1 || hasNext ? html.async`<nav class=-pager>
-      ${pageNo > 1 ? html.async`<a href="${pageHref(pageNo - 1)}" rel=prev>← ${t`Newer`}</a>` : ""}
-      ${hasNext ? html.async`<a href="${pageHref(pageNo + 1)}" rel=next>${t`Older`} →</a>` : ""}
+    ${totalPages > 1 ? html.async`<nav class=-pager>
+      <span>${curPage > 1 ? html.async`<a href="${pageHref(curPage - 1)}" rel=prev>← ${t`Newer`}</a>` : ""}</span>
+      <small>${t`Page`} ${curPage} / ${totalPages} (${all.length})</small>
+      <span>${hasNext ? html.async`<a href="${pageHref(curPage + 1)}" rel=next>${t`Older`} →</a>` : ""}</span>
     </nav>` : ""}
   </div>`;
 }

@@ -36,13 +36,21 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
   if (!crumbs.length) return html`<nav aria-label="Breadcrumb"></nav>`;
 
+  const t = node.app.t.in("cms.cont.wp.breadcrumb");
+  const homeLabel = await t`Home`;
   const origin = (await node.app.url().catch(() => ctx.req.url.origin + "/")).replace(/\/$/, "");
-  const items = await Promise.all(crumbs.map(async (n, idx) => ({
-    title: n.id === 1 ? "Home" : ((await n.showTitle()).plain() || n.vs.name || `#${n.id}`),
-    url: await n.url(),
-    absUrl: origin + ctx.req.appUrl + await n.urlSeo(ctx.lang),
-    current: idx === crumbs.length - 1 && n.id === page.id,
-  })));
+  const items = await Promise.all(crumbs.map(async (n, idx) => {
+    const raw = (await n.showTitle()).plain();
+    const title = n.id === 1
+      ? (raw && raw.toLowerCase() !== "root" ? raw : homeLabel)
+      : (raw || n.vs.name || `#${n.id}`);
+    return {
+      title,
+      url: await n.url(),
+      absUrl: origin + ctx.req.appUrl + await n.urlSeo(ctx.lang),
+      current: idx === crumbs.length - 1 && n.id === page.id,
+    };
+  }));
 
   if (emitSchema) {
     jsonLd(ctx, {

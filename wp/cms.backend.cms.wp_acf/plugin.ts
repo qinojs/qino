@@ -37,7 +37,8 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { db, t } = node.app;
+  const { db } = node.app;
+  const t = node.app.t.in(name);
   let activeSlug = String(vars.group ?? ctx.req.query.group ?? "").trim();
 
   if (vars.create_group && typeof vars.title === "string" && vars.title.trim()) {

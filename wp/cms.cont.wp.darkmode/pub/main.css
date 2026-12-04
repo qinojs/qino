@@ -1,16 +1,28 @@
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #0f172a;
+  --color-text: #f1f5f9;
+  --color: #60a5fa;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+html[data-theme="dark"] body {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
 .wp-darkmode {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 4%, transparent);
+  padding: 0.35rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 99em;
+  background: color-mix(in srgb, currentColor 5%, transparent);
   color: inherit;
   font: inherit;
   font-size: 0.85em;
   cursor: pointer;
 }
 .wp-darkmode:hover {
-  background: color-mix(in srgb, currentColor 10%, transparent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }

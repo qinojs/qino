@@ -9,6 +9,7 @@ import { createJsonSnapshot } from "../cms.backend.system.wp_backup/plugin.ts";
 import { getPageFields, saveFieldGroup, setPageFields } from "../wp.acf/mod.ts";
 import { exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
 import { setPagePassword } from "../wp.password/plugin.ts";
+import { submitComment } from "../wp.comments/plugin.ts";
 import { assignTerm, ensureTerm, relatedPageIds, termsOfPage } from "../wp.taxonomy/mod.ts";
 import { signPayload } from "../wp.webhooks/plugin.ts";
 import { createPreviewToken } from "../wp.workflow/plugin.ts";
@@ -422,5 +423,129 @@ test("wp.customizer, author, comments & share: u2 CSS vars, Person JSON-LD, u2-t
     assertStringIncludes(body, "u2-behavior=share");
     assertStringIncludes(body, "wp-comment-avatar");
     assertStringIncludes(body, "<u2-time");
+  });
+});
+
+test("wp.import: preserves page hierarchy (wp:post_parent) and post passwords (wp:post_password)", async () => {
+  await withWpApp(["wp.taxonomy", "wp.import", "wp.password"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const wxr = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wp="http://wordpress.org/export/1.2/">
+<channel>
+  <item>
+    <title>Child Page</title>
+    <wp:post_id>20</wp:post_id>
+    <wp:post_parent>10</wp:post_parent>
+    <wp:post_name>child-page</wp:post_name>
+    <wp:post_type>page</wp:post_type>
+    <wp:status>publish</wp:status>
+    <wp:post_password>secret123</wp:post_password>
+    <content:encoded><![CDATA[<p>Secret child content</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>Parent Page</title>
+    <wp:post_id>10</wp:post_id>
+    <wp:post_parent>0</wp:post_parent>
+    <wp:post_name>parent-page</wp:post_name>
+    <wp:post_type>page</wp:post_type>
+    <wp:status>publish</wp:status>
+    <content:encoded><![CDATA[<p>Parent content</p>]]></content:encoded>
+  </item>
+</channel></rss>`;
+    const res = await importWxr(app, wxr, { parentPageId: 1, lang: "en" });
+    assertEquals(res.imported, 2);
+    const parentNode = await cms(app).node(res.pageIds[0]);
+    const childNode = await cms(app).node(res.pageIds[1]);
+    assertEquals((await childNode.parent())?.id, parentNode.id);
+
+    // Imported password-protected page returns 401 for anonymous visitors
+    const locked = await app.fetch(new Request(`https://example.test/${await childNode.urlSeo("en")}`));
+    assertEquals(locked.status, 401);
+  });
+});
+
+test("wp.cache: emits weak ETag, returns 304 on If-None-Match, and invalidates on WP table writes", async () => {
+  await withWpApp(["wp.cache", "wp.taxonomy"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const root = await cms(app).node(1);
+    const page = await root.createChild({ access: 1, searchable: true });
+    await page.title("en", "Cached ETag Page");
+    const url = `https://example.test/${await page.urlSeo("en")}`;
+
+    const r1 = await app.fetch(new Request(url));
+    assertEquals(r1.status, 200);
+    assertEquals(r1.headers.get("x-wp-cache"), "MISS");
+    const etag = r1.headers.get("etag") ?? "";
+    assertStringIncludes(etag, 'W/"');
+
+    const r2 = await app.fetch(new Request(url, { headers: { "if-none-match": etag } }));
+    assertEquals(r2.status, 304);
+    assertEquals(r2.headers.get("x-wp-cache"), "HIT");
+
+    // Mutating a WP table invalidates the cache automatically
+    await app.db.table("wp_term").insert({ taxonomy: "category", slug: "fresh", name: "Fresh", parent_id: 0, description: "" });
+    const r3 = await app.fetch(new Request(url));
+    assertEquals(r3.status, 200);
+    assertEquals(r3.headers.get("x-wp-cache"), "MISS");
+  });
+});
+
+test("cms.cont.wp.darkmode: applies site-wide dark theme boot script & stylesheet on all public pages", async () => {
+  await withWpApp(["cms.cont.wp.darkmode"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const root = await cms(app).node(1);
+    const page = await root.createChild({ access: 1, searchable: true });
+    await page.title("en", "Regular Page Without Toggle");
+
+    const res = await app.fetch(new Request(`https://example.test/${await page.urlSeo("en")}`));
+    assertEquals(res.status, 200);
+    const html = await res.text();
+    assertStringIncludes(html, "wp_color_scheme");
+    assertStringIncludes(html, "cms.cont.wp.darkmode/pub/main.css");
+  });
+});
+
+test("security: anonymous callers are rejected on superuser WP APIs", async () => {
+  await withWpApp(["wp.cache", "wp.password", "cms.backend.system.wp_backup"], async (app) => {
+    const r1 = await app.fetch(new Request("https://example.test/api/wp.cache/purge", { method: "POST" }));
+    assertEquals(r1.status >= 401 && r1.status <= 403, true);
+
+    const r2 = await app.fetch(new Request("https://example.test/api/wp.password/1", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "hack" }),
+    }));
+    assertEquals(r2.status >= 401 && r2.status <= 403, true);
+
+    const r3 = await app.fetch(new Request("https://example.test/api/cms.backend.system.wp_backup/download"));
+    assertEquals(r3.status >= 401 && r3.status <= 403, true);
+  });
+});
+
+test("wp.comments: auto-flags guest link-spam and wp.workflow: caches pending_review access gate", async () => {
+  await withWpApp(["wp.comments", "wp.workflow"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    await app.settings["wp.comments"].requireModeration(false);
+    await app.settings["wp.comments"].maxLinks(2);
+
+    const root = await cms(app).node(1);
+    const page = await root.createChild({ access: 1, searchable: true });
+    await page.title("en", "Discussion Page");
+    const url = `https://example.test/${await page.urlSeo("en")}`;
+
+    // Guest comment with 3 links -> auto-flagged as spam
+    const spam = await submitComment(app, {}, { pageId: page.id, authorName: "Bot", body: "Visit https://a.test https://b.test https://c.test" });
+    assertEquals(spam.status, "spam");
+
+    // Clean guest comment -> approved
+    const clean = await submitComment(app, {}, { pageId: page.id, authorName: "Human", body: "Helpful article!" });
+    assertEquals(clean.status, "approved");
+
+    // Pending review hides public page immediately and cache refreshes on approval
+    assertEquals((await app.fetch(new Request(url))).status, 200);
+    await app.db.table("wp_page_meta").update({ page_id: page.id }, { status: "pending_review" });
+    assertEquals((await app.fetch(new Request(url))).status, 401);
+    await app.db.table("wp_page_meta").update({ page_id: page.id }, { status: "approved" });
+    assertEquals((await app.fetch(new Request(url))).status, 200);
   });
 });

@@ -2,6 +2,22 @@
   display: grid;
   gap: 1.25rem;
 }
+.wp-blog > .-archive-head {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+.wp-blog > .-archive-head > h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+}
+.wp-blog > .-archive-head > h1 > small {
+  font-weight: 400;
+  opacity: 0.65;
+}
+.wp-blog > .-archive-head > p {
+  margin: 0;
+  opacity: 0.8;
+}
 .wp-blog > .-filters,
 .wp-blog > .-new {
   display: flex;
@@ -18,7 +34,7 @@
 .wp-blog > .-filters > .-active-filter {
   font-size: 0.85em;
   padding: 0.2rem 0.6rem;
-  border-radius: 999px;
+  border-radius: 99em;
   background: color-mix(in srgb, var(--color, currentColor) 10%, transparent);
 }
 .wp-blog > .-posts {
@@ -66,7 +82,7 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   padding: 0.12rem 0.5rem;
-  border-radius: 999px;
+  border-radius: 99em;
   border: 1px solid color-mix(in srgb, var(--color, currentColor) 35%, transparent);
 }
 .wp-blog-post h2 {
@@ -91,7 +107,7 @@
   font-size: 0.78em;
   padding: 0.14rem 0.55rem;
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-  border-radius: 999px;
+  border-radius: 99em;
   text-decoration: none;
 }
 .wp-blog-post .-badge:hover {

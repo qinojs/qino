@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Access, requestStorage, s, unixTime } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 
+import { upsertPageMeta } from "./mod.ts";
 import dbSchema from "./dbschema.json" with { type: "json" };
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
@@ -16,6 +17,16 @@ export const settingsSchema = {
 };
 
 const VALID_STATUS = new Set(["draft", "pending_review", "approved"]);
+const pendingPagesCache = new WeakMap<App, Set<number>>();
+
+async function getPendingPageIds(app: App): Promise<Set<number>> {
+  let set = pendingPagesCache.get(app);
+  if (set) return set;
+  const rows = await app.db.query<{ page_id: number }>`SELECT page_id FROM wp_page_meta WHERE status = ${"pending_review"}`;
+  set = new Set(rows.map((r) => Number(r.page_id)));
+  pendingPagesCache.set(app, set);
+  return set;
+}
 
 /** Create a signed shareable preview token for an unpublished page. */
 export async function createPreviewToken(app: App, pageId: number, { ttlHours = 72, usrId = 0 } = {}): Promise<{ token: string; expires_at: number }> {
@@ -38,6 +49,14 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     await app.db.exec`INSERT INTO wp_page_meta (page_id, author_id, status, sticky, updated_at) VALUES (${pageId}, ${authorId}, ${status}, ${false}, ${unixTime()})`.catch(() => {});
   }, { signal });
 
+  // Keep pending-review page ID cache fresh whenever wp_page_meta changes.
+  const clearPending = (e: { table: { name: string } }) => {
+    if (e.table.name === "wp_page_meta") pendingPagesCache.delete(app);
+  };
+  app.db.on("table:insert-after", clearPending, { signal });
+  app.db.on("table:update-after", clearPending, { signal });
+  app.db.on("table:delete-after", clearPending, { signal });
+
   // Grant read access via valid ?wp_preview=<token> and enforce optional author ownership.
   cms(app).on("node:access", async (e) => {
     const ctx = requestStorage.getStore();
@@ -51,11 +70,11 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       if (hit) e.access = 1;
     }
 
-    // 2. Pending review pages remain hidden from public visitors even if page.access was toggled.
+    // 2. Pending review pages remain hidden from public visitors even if page.access was toggled (cached per App).
     if (e.access === 1 && !e.user) {
       const pageId = e.node.vs.type === "c" ? Number(e.node.vs.page_id ?? e.node.id) : e.node.id;
-      const meta = await app.db.row`SELECT status FROM wp_page_meta WHERE page_id = ${pageId}`;
-      if (meta && meta.status === "pending_review") e.access = 0;
+      const pending = await getPendingPageIds(app);
+      if (pending.has(pageId)) e.access = 0;
     }
 
     // 3. Optional author ownership ("own posts only" for level-2 editors).
@@ -100,6 +119,10 @@ export const api: ApiTree = {
         description: "Revoke a preview token",
         access: Access.USER,
         execute: async ({ token }: { token: string }, ctx: Ctx) => {
+          const row = await ctx.app.db.row`SELECT page_id, created_by FROM wp_preview_token WHERE token = ${token}`;
+          if (!row) return { ok: true };
+          const node = await cms(ctx.app).node(Number(row.page_id));
+          if (Number(row.created_by) !== ctx.user?.id && await node.access() < 2) return { ok: false, error: "Forbidden" };
           await ctx.app.db.exec`DELETE FROM wp_preview_token WHERE token = ${token}`;
           return { ok: true };
         },
@@ -128,17 +151,12 @@ export const api: ApiTree = {
         execute: async ({ pageId, status: nextStatus, author_id, sticky: nextSticky }: { pageId: number; status?: string; author_id?: number; sticky?: boolean }, ctx: Ctx) => {
           const node = await cms(ctx.app).node(pageId);
           if (await node.access() < 2) return { ok: false, error: "Forbidden" };
-          const existing = await ctx.app.db.row`SELECT * FROM wp_page_meta WHERE page_id = ${pageId}`;
-          const status = nextStatus && VALID_STATUS.has(nextStatus) ? nextStatus : String(existing?.status ?? "draft");
-          const authorId = author_id ?? Number(existing?.author_id ?? ctx.user?.id ?? 0);
-          const sticky = nextSticky ?? Boolean(existing?.sticky ?? false);
-          const now = unixTime();
-          if (existing) {
-            await ctx.app.db.exec`UPDATE wp_page_meta SET author_id = ${authorId}, status = ${status}, sticky = ${sticky}, updated_at = ${now} WHERE page_id = ${pageId}`;
-          } else {
-            await ctx.app.db.exec`INSERT INTO wp_page_meta (page_id, author_id, status, sticky, updated_at) VALUES (${pageId}, ${authorId}, ${status}, ${sticky}, ${now})`;
-          }
-          return { ok: true, page_id: pageId, author_id: authorId, status, sticky };
+          const vals = await upsertPageMeta(ctx.app, pageId, {
+            status: nextStatus && VALID_STATUS.has(nextStatus) ? nextStatus : undefined,
+            authorId: author_id,
+            sticky: nextSticky,
+          });
+          return { ok: true, page_id: pageId, ...vals };
         },
       },
     },

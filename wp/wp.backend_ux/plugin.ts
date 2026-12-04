@@ -76,6 +76,10 @@ export const api: ApiTree = {
           urlOf("cms.backend.config.wp_customizer"),
         ]);
 
+        const pendingList = tables.has("wp_comment")
+          ? await db.query<Row>`SELECT id, author_name, body, page_id FROM wp_comment WHERE status = ${"pending"} ORDER BY created DESC LIMIT 3`
+          : [];
+
         return {
           stats: [
             { label: "Published", count: Number(pages), url: postsUrl },
@@ -91,6 +95,11 @@ export const api: ApiTree = {
             seoUrl && { label: "SEO Audit", url: seoUrl },
             mediaUrl && { label: "Media Library", url: mediaUrl },
           ].filter(Boolean),
+          pending: pendingList.map((c) => ({
+            author: String(c.author_name || "Guest"),
+            excerpt: String(c.body || "").slice(0, 90),
+            url: commentsUrl ? `${commentsUrl}?status=pending` : "",
+          })),
         };
       },
     },
@@ -119,6 +128,22 @@ export const api: ApiTree = {
         }
 
         if (q) {
+          // Also search site CMS pages (jump directly to visual edit mode)
+          const root = await cm.node(1);
+          const scan = async (parent: Awaited<ReturnType<typeof cm.node>>) => {
+            for (const child of (await parent.children({ type: "p" })).values()) {
+              if (results.length >= 25) return;
+              const cname = String(child.vs.name ?? "");
+              if (cname === "backend" || cname === "system") continue;
+              const title = String((await child.showTitle()).plain() || cname || `#${child.id}`);
+              if (title.toLowerCase().includes(q)) {
+                results.push({ kind: "page", title, url: `${await child.url()}?cms_editmode=1` });
+              }
+              await scan(child);
+            }
+          };
+          await scan(root);
+
           const users = await ctx.app.db.query<Row>`SELECT id, username FROM usr ORDER BY id DESC LIMIT 50`;
           for (const u of users) {
             if (String(u.username ?? "").toLowerCase().includes(q)) {

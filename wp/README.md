@@ -1,6 +1,6 @@
 # Qino `wp` Store
 
-46 standalone WordPress-parity modules for Qino — built without modifying any existing Qino code.
+46 standalone WordPress-parity modules for Qino — built cleanly on Qino's native CMS, `u2`, `seo`, `identity`, and `dbFiles` primitives without modifying any core Qino file.
 
 ## Usage
 
@@ -21,6 +21,15 @@ wp.add("starter.wp");
 await app.init();
 ```
 
+## Architecture Highlights
+
+- **Native Qino & `u2` Primitives**: Uses `<u2-breadcrumb>`, `<u2-cookiebanner>`, `<u2-code>`, `<u2-alert>`, `el.time()`, `u2-behavior=share`, `u2.page()`, `jsonLd()`, `cms_image()`, `<input type=qgcms-page>`, and Qino's `identity` schema (`name`, `organization`, `contact`, `brand`).
+- **Native Synced Reusable Blocks**: `cms.cont.wp.reusable` stores synced blocks as real Qino CMS nodes under `system/reusable/<slug>` (zero extra tables; full WYSIWYG, i18n & `cms.versions` support).
+- **Accessible Modal Dialogs**: Backend quick editors (Posts Quick Edit + Password, SEO Live SERP Editor, Media Upload & Details, Comment Reply, Taxonomy Edit) use native `<dialog closedby="any">` modals with declarative `commandfor`/`command` triggers and Qino's backend design tokens.
+- **WordPress WXR Migration**: `wp.import` imports posts, pages (preserving `<wp:post_parent>` hierarchy), `<wp:post_password>` protection, sticky flags, categories/tags, and threaded comments.
+- **Bilingual (`en` + `de`)**: Includes `locale/de.json` translations for core WP backend screens and frontend blocks.
+- **Multi-Tenant Safe & Fast**: Per-app state (`WeakMap<App, ...>`), batch SQL queries, pagination on large admin tables, and full-page LRU caching (`wp.cache`) with automatic invalidation.
+
 ## Module Groups
 
 - **WordPress Feel & UI**: `wp.adminbar`, `wp.customizer`, `cms.backend.config.wp_customizer`, `wp.backend_ux`
@@ -32,3 +41,11 @@ await app.init();
 - **Media, Migration, Backup & Webhooks**: `wp.media`, `cms.backend.cms.wp_media`, `wp.import`, `cms.backend.cms.wp_import`, `cms.backend.system.wp_backup`, `wp.webhooks`, `cms.backend.system.wp_webhooks`
 - **Shop Extras (optional)**: `wp.shop_extras`, `cms.cont.wp.reviews`
 - **Starter Bundle**: `starter.wp`
+
+## Tests
+
+```sh
+cd qino
+deno check wp/*/plugin.ts wp/*/mod.ts wp/tests/wp.test.ts
+bun test --timeout 60000 wp/tests/wp.test.ts
+```

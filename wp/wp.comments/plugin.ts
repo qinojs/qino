@@ -10,10 +10,40 @@ export const settingsSchema = {
   properties: {
     requireModeration: { type: "boolean", default: true, description: "Hold new guest comments as pending until approved." },
     autoApproveLoggedIn: { type: "boolean", default: true, description: "Automatically approve comments posted by logged-in users." },
+    maxLinks: { type: "integer", default: 2, minimum: 0, maximum: 50, description: "Auto-flag guest comments with more than this many links as spam (0 disables)." },
   },
 };
 
 const VALID_STATUS = new Set(["approved", "pending", "spam", "trash"]);
+
+/** Validate, spam-check, and insert a comment (shared by REST API and frontend block). */
+export async function submitComment(
+  app: App,
+  ctx: { user?: { id: number } | null },
+  input: { pageId: number; authorName: string; authorEmail?: string; body: string; parentId?: number },
+): Promise<{ id: number; status: string }> {
+  const cleanName = input.authorName.trim().slice(0, 120);
+  const cleanBody = input.body.trim().slice(0, 4000);
+  if (!cleanName || !cleanBody) throw new Error("Author name and comment body are required.");
+
+  const set = app.settings["wp.comments"];
+  const maxLinks = Number(await set.maxLinks) || 0;
+  const linkCount = (cleanBody.match(/https?:\/\/|www\./gi) ?? []).length;
+  const isSpam = !ctx.user && maxLinks > 0 && linkCount > maxLinks;
+  const autoApprove = (ctx.user && await set.autoApproveLoggedIn) || !await set.requireModeration;
+  const status = isSpam ? "spam" : autoApprove ? "approved" : "pending";
+  const id = Number(await app.db.table("wp_comment").insert({
+    page_id: input.pageId,
+    parent_id: Math.max(0, Number(input.parentId) || 0),
+    usr_id: ctx.user?.id ?? 0,
+    author_name: cleanName,
+    author_email: (input.authorEmail ?? "").trim().slice(0, 200),
+    body: cleanBody,
+    status,
+    created: unixTime(),
+  }));
+  return { id, status };
+}
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.db.on("table:delete-after", async (e: { table: { name: string }; id: unknown }) => {
@@ -45,22 +75,8 @@ export const api: ApiTree = {
           body: s.string(),
           parent_id: s.optional(s.number()),
         }),
-        execute: async ({ pageId, author_name, author_email, body, parent_id }: { pageId: number; author_name: string; author_email?: string; body: string; parent_id?: number }, ctx: Ctx) => {
-          const set = ctx.app.settings["wp.comments"];
-          const autoApprove = (ctx.user && await set.autoApproveLoggedIn) || !await set.requireModeration;
-          const status = autoApprove ? "approved" : "pending";
-          const id = await ctx.app.db.table("wp_comment").insert({
-            page_id: pageId,
-            parent_id: Math.max(0, Number(parent_id) || 0),
-            usr_id: ctx.user?.id ?? 0,
-            author_name: author_name.trim().slice(0, 120),
-            author_email: (author_email ?? "").trim().slice(0, 200),
-            body: body.trim().slice(0, 4000),
-            status,
-            created: unixTime(),
-          });
-          return { id, status };
-        },
+        execute: ({ pageId, author_name, author_email, body, parent_id }: { pageId: number; author_name: string; author_email?: string; body: string; parent_id?: number }, ctx: Ctx) =>
+          submitComment(ctx.app, ctx, { pageId, authorName: author_name, authorEmail: author_email, body, parentId: parent_id }),
       },
     },
   },

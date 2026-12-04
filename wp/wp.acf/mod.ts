@@ -19,15 +19,13 @@ export function parseFields(json: unknown): FieldDef[] {
 }
 
 export async function saveFieldGroup(app: App, slug: string, title: string, fields: FieldDef[]): Promise<void> {
+  const { db } = app;
   const cleanSlug = slug.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
-  const json = JSON.stringify(fields);
-  const now = unixTime();
-  const exists = await app.db.one`SELECT 1 FROM wp_field_group WHERE slug = ${cleanSlug}`;
-  if (exists) {
-    await app.db.exec`UPDATE wp_field_group SET title = ${title.trim()}, fields_json = ${json}, updated = ${now} WHERE slug = ${cleanSlug}`;
-  } else {
-    await app.db.table("wp_field_group").insert({ slug: cleanSlug, title: title.trim(), fields_json: json, updated: now });
-  }
+  const vals = { title: title.trim(), fields_json: JSON.stringify(fields), updated: unixTime() };
+  const exists = await db.one`SELECT 1 FROM wp_field_group WHERE slug = ${cleanSlug}`;
+  await (exists
+    ? db.table("wp_field_group").update({ slug: cleanSlug }, vals)
+    : db.table("wp_field_group").insert({ slug: cleanSlug, ...vals }));
 }
 
 export async function getPageFields(app: App, pageId: number, groupSlug: string): Promise<Record<string, string>> {
@@ -38,12 +36,11 @@ export async function getPageFields(app: App, pageId: number, groupSlug: string)
 }
 
 export async function setPageFields(app: App, pageId: number, groupSlug: string, values: Record<string, string>): Promise<void> {
-  for (const [key, value] of Object.entries(values)) {
-    const exists = await app.db.one`SELECT 1 FROM wp_field_value WHERE page_id = ${pageId} AND group_slug = ${groupSlug} AND field_key = ${key}`;
-    if (exists) {
-      await app.db.exec`UPDATE wp_field_value SET value = ${value} WHERE page_id = ${pageId} AND group_slug = ${groupSlug} AND field_key = ${key}`;
-    } else {
-      await app.db.exec`INSERT INTO wp_field_value (page_id, group_slug, field_key, value) VALUES (${pageId}, ${groupSlug}, ${key}, ${value})`;
-    }
-  }
+  const { db } = app;
+  await Promise.all(Object.entries(values).map(async ([key, value]) => {
+    const exists = await db.one`SELECT 1 FROM wp_field_value WHERE page_id = ${pageId} AND group_slug = ${groupSlug} AND field_key = ${key}`;
+    await (exists
+      ? db.exec`UPDATE wp_field_value SET value = ${value} WHERE page_id = ${pageId} AND group_slug = ${groupSlug} AND field_key = ${key}`
+      : db.exec`INSERT INTO wp_field_value (page_id, group_slug, field_key, value) VALUES (${pageId}, ${groupSlug}, ${key}, ${value})`);
+  }));
 }

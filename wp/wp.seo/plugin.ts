@@ -17,6 +17,9 @@ export const settingsSchema = {
   },
 };
 
+// Per-App cached search page ID (0 = none) to avoid querying nodeByModule on every page render.
+const searchPageIds = new WeakMap<App, number>();
+
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // Custom robots.txt rules appended via seo:robots hook.
   app.on("seo:robots", async ({ lines }) => {
@@ -89,15 +92,22 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       jsonLd(ctx, org);
 
       const website: Record<string, unknown> = { "@type": "WebSite", name: siteName || orgName, url: origin + "/" };
-      const searchNode = await cms(app).nodeByModule("cms.cont.search").catch(() => undefined);
-      if (searchNode) {
-        const searchPage = await searchNode.page();
-        const searchUrl = origin + ctx.req.appUrl + await searchPage.urlSeo(ctx.lang);
-        website.potentialAction = {
-          "@type": "SearchAction",
-          target: `${searchUrl}?q={search_term_string}`,
-          "query-input": "required name=search_term_string",
-        };
+      let searchId = searchPageIds.get(app);
+      if (searchId === undefined) {
+        const searchNode = await cms(app).nodeByModule("cms.cont.search").catch(() => undefined);
+        searchId = searchNode ? (await searchNode.page()).id : 0;
+        searchPageIds.set(app, searchId);
+      }
+      if (searchId) {
+        const searchPage = await cms(app).node(searchId);
+        if (searchPage.exists()) {
+          const searchUrl = origin + ctx.req.appUrl + await searchPage.urlSeo(ctx.lang);
+          website.potentialAction = {
+            "@type": "SearchAction",
+            target: `${searchUrl}?q={search_term_string}`,
+            "query-input": "required name=search_term_string",
+          };
+        }
       }
       jsonLd(ctx, website);
     }

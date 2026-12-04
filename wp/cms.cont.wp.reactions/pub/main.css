@@ -10,7 +10,7 @@
   gap: 0.4rem;
   padding: 0.35rem 0.75rem;
   border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  border-radius: 999px;
+  border-radius: 99em;
   background: color-mix(in srgb, currentColor 4%, transparent);
   color: inherit;
   font: inherit;

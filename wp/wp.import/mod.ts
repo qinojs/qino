@@ -1,9 +1,12 @@
 import { unixTime } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 
+import { setPagePassword } from "../wp.password/plugin.ts";
 import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
+import { upsertPageMeta } from "../wp.workflow/mod.ts";
 
 import type { App } from "@qino/qino";
+import type { Node } from "@qino/qino/cms";
 
 type WxrComment = {
   origId: number;
@@ -16,11 +19,14 @@ type WxrComment = {
 };
 
 type WxrItem = {
+  origId: number;
+  origParent: number;
   title: string;
   slug: string;
   type: string;
   status: string;
   sticky: boolean;
+  password: string;
   content: string;
   excerpt: string;
   pubDate: number;
@@ -90,11 +96,14 @@ export function parseWxr(xml: string): WxrItem[] {
     const dateStr = tagValue(block, "wp:post_date_gmt") || tagValue(block, "pubDate");
     const parsedDate = Date.parse(dateStr);
     items.push({
+      origId: Number(tagValue(block, "wp:post_id")) || 0,
+      origParent: Number(tagValue(block, "wp:post_parent")) || 0,
       title: tagValue(block, "title") || "Untitled",
       slug: tagValue(block, "wp:post_name"),
       type,
       status,
       sticky: tagValue(block, "wp:is_sticky") === "1",
+      password: tagValue(block, "wp:post_password"),
       content: cleanGutenbergHtml(tagValue(block, "content:encoded")),
       excerpt: tagValue(block, "excerpt:encoded"),
       pubDate: Number.isFinite(parsedDate) ? Math.floor(parsedDate / 1000) : 0,
@@ -118,18 +127,49 @@ export async function importWxr(
   const tables = new Set(await app.db.listTables());
   const hasMeta = tables.has("wp_page_meta");
   const hasComments = tables.has("wp_comment");
+  const hasPasswords = tables.has("wp_page_password");
 
+  // Order parent items before their children so nested WordPress page trees survive import.
+  const remaining = [...items];
+  const ordered: WxrItem[] = [];
+  const placed = new Set<number>([0]);
+  while (remaining.length) {
+    let progressed = false;
+    for (let i = 0; i < remaining.length; ) {
+      const it = remaining[i];
+      if (!it.origParent || placed.has(it.origParent)) {
+        ordered.push(it);
+        if (it.origId) placed.add(it.origId);
+        remaining.splice(i, 1);
+        progressed = true;
+      } else {
+        i++;
+      }
+    }
+    if (!progressed) {
+      ordered.push(...remaining);
+      break;
+    }
+  }
+
+  const pageByOrigId = new Map<number, Node>();
   const pageIds: number[] = [];
   let commentCount = 0;
   let termCount = 0;
 
-  for (const item of items) {
+  for (const item of ordered) {
     const isPublishedOrFuture = item.status === "publish" || item.status === "future";
-    const page = await parent.createChild({
+    const targetParent = (item.origParent && pageByOrigId.get(item.origParent)) || parent;
+    const page = await targetParent.createChild({
       access: isPublishedOrFuture ? 1 : 0,
+      visible: isPublishedOrFuture && item.type !== "post",
       online_start: item.pubDate || 0,
-      searchable: isPublishedOrFuture,
+      searchable: isPublishedOrFuture && !item.password,
     });
+    if (item.origId) pageByOrigId.set(item.origId, page);
+    if (hasPasswords && item.password) {
+      await setPagePassword(app, page.id, item.password);
+    }
     await page.title(targetLang, item.title);
     if (item.slug) {
       await page.urlSet(targetLang, { url: `${targetLang}/${item.slug}`, custom: 1 }).catch(() => {});
@@ -142,11 +182,7 @@ export async function importWxr(
       const textBlock = await flex.createCont({ module: "cms.cont.text" });
       await (await textBlock.text("main")).lang(targetLang).set(item.content);
     }
-    if (hasMeta && item.sticky) {
-      const exists = await app.db.one`SELECT 1 FROM wp_page_meta WHERE page_id = ${page.id}`;
-      if (exists) await app.db.exec`UPDATE wp_page_meta SET sticky = ${true} WHERE page_id = ${page.id}`;
-      else await app.db.exec`INSERT INTO wp_page_meta (page_id, author_id, status, sticky, updated_at) VALUES (${page.id}, ${0}, ${"approved"}, ${true}, ${unixTime()})`;
-    }
+    if (hasMeta && item.sticky) await upsertPageMeta(app, page.id, { sticky: true });
     for (const term of item.terms) {
       const termId = await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug });
       await assignTerm(app, page.id, termId);

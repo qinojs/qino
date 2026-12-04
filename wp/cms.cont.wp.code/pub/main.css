@@ -21,3 +21,6 @@
   font-size: 0.9em;
   line-height: 1.5;
 }
+html[data-theme="dark"] .wp-code u2-code {
+  filter: invert(0.91) hue-rotate(180deg);
+}

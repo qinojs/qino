@@ -50,9 +50,10 @@ async function renderItems(node: Node, items: MenuItem[]): Promise<ReturnType<ty
     const sub = Array.isArray(item.children) && item.children.length
       ? html`<ul>${await renderItems(node, item.children)}</ul>`
       : "";
+    const safeHref = /^(https?:\/\/|\/|mailto:|tel:|#)/i.test(href) ? href : "";
     out.push(html`<li${cls ? html` class="${cls}"` : ""}>${
-      href
-        ? html`<a href="${href}"${blank ? html` target=_blank rel="noopener noreferrer"` : ""}>${label}</a>`
+      safeHref
+        ? html`<a href="${safeHref}"${blank ? html` target=_blank rel="noopener noreferrer"` : ""}>${label}</a>`
         : html`<span>${label}</span>`
     }${sub}</li>`);
   }
@@ -140,8 +141,15 @@ async function renderEditor(node: Node, items: MenuItem[]) {
     });
   });
 
-  return html.async`<details class=wp-menu-editor>
-    <summary>${t`Edit Menu`} (${items.length})</summary>
+  const dlgId = `wp-menu-${node.id}`;
+  return html.async`<div style="margin-top:.5rem">
+    <button type=button command=show-modal commandfor="${dlgId}" onclick="if(!('commandForElement' in this))document.getElementById('${dlgId}')?.showModal()">${t`Edit Menu`} (${items.length})</button>
+  </div>
+  <dialog id="${dlgId}" class=wp-menu-dialog closedby=any aria-labelledby="${dlgId}-t">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem">
+      <h1 id="${dlgId}-t" style="margin:0;font-size:1.05rem">${t`Edit Menu`} (${items.length})</h1>
+      <button type=button class=u2-unstyle command=close commandfor="${dlgId}" onclick="if(!('commandForElement' in this))this.closest('dialog')?.close()" aria-label="${t`Close`}">×</button>
+    </div>
     ${rows.length ? html.async`<ul class=wp-menu-list>${rows}</ul>` : html.async`<p><small>${t`No menu items yet.`}</small></p>`}
     <form method=post class=wp-menu-add>${node.cms.formFields(node)}
       <label>${t`Label`} <input name=item_label required placeholder="${t`Documentation`}"></label>
@@ -151,7 +159,7 @@ async function renderEditor(node: Node, items: MenuItem[]) {
       <label style="display:flex;align-items:center;gap:.35rem"><input type=checkbox name=item_blank value=1> ${t`New tab`}</label>
       <div><button name=menu_add value=1>${t`Add Item`}</button></div>
     </form>
-  </details>`;
+  </dialog>`;
 }
 
 async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {

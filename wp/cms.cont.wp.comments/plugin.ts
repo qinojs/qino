@@ -1,5 +1,7 @@
-import { html, unixTime } from "@qino/qino";
+import { html } from "@qino/qino";
 import { el } from "@qino/qino/u2";
+
+import { submitComment } from "../wp.comments/plugin.ts";
 
 import type { Ctx, HtmlString, Row } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -11,7 +13,8 @@ function initialsOf(name: unknown): string {
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { db, t } = node.app;
+  const { db } = node.app;
+  const t = node.app.t.in("cms.cont.wp.comments");
   const page = await node.page();
   const edit = await node.edit();
   let notice = "";
@@ -19,21 +22,17 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   if (vars.wp_comment_post && typeof vars.body === "string" && vars.body.trim()) {
     // Honeypot check
     if (!String(vars.website ?? "").trim()) {
-      const set = node.app.settings["wp.comments"];
-      const autoApprove = (ctx.user && await set.autoApproveLoggedIn) || !await set.requireModeration;
-      const status = autoApprove ? "approved" : "pending";
-      const authorName = String(vars.author_name ?? ctx.user?.username ?? "Guest").trim().slice(0, 120) || "Guest";
-      await db.table("wp_comment").insert({
-        page_id: page.id,
-        parent_id: Math.max(0, Number(vars.parent_id) || 0),
-        usr_id: ctx.user?.id ?? 0,
-        author_name: authorName,
-        author_email: String(vars.author_email ?? "").trim().slice(0, 200),
-        body: vars.body.trim().slice(0, 4000),
-        status,
-        created: unixTime(),
+      const authorName = String(vars.author_name ?? ctx.user?.username ?? "Guest").trim() || "Guest";
+      const { status } = await submitComment(node.app, ctx, {
+        pageId: page.id,
+        parentId: Number(vars.parent_id) || 0,
+        authorName,
+        authorEmail: String(vars.author_email ?? ""),
+        body: vars.body,
       });
-      notice = status === "approved" ? "Comment published." : "Comment submitted and awaiting moderation.";
+      notice = status === "approved"
+        ? await t`Comment published.`
+        : await t`Comment submitted and awaiting moderation.`;
     }
   }
 

@@ -19,7 +19,7 @@ export const settingsSchema = {
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.on("html-ready", async ({ ctx }) => {
-    if (/(^|\/)backend(\/|$)/.test(ctx.req.appPath) || cmsCtx(ctx).editmode) return;
+    if (ctx.res.status >= 400 || /(^|\/)backend(\/|$)/.test(ctx.req.appPath) || cmsCtx(ctx).editmode) return;
     const set = app.settings["wp.consent"];
     if (!await set.enabled) return;
 
@@ -31,8 +31,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     ]);
 
     // Reuse u2's native <u2-cookiebanner> web component for clean bottom-bar UX.
-    const privacyLink = privacyUrl ? ` <a href="${hee(String(privacyUrl))}">Privacy policy</a>` : "";
-    ctx.res.html.content += `\n<u2-cookiebanner>${hee(String(message || ""))}${privacyLink}</u2-cookiebanner>\n`;
+    const privacyLink = privacyUrl ? ` <a href="${hee(privacyUrl)}">Privacy policy</a>` : "";
+    ctx.res.html.content += `\n<u2-cookiebanner>${hee(message)}${privacyLink}</u2-cookiebanner>\n`;
 
     ctx.res.html.jsData.wpConsent = {
       version: String(version || "1"),

@@ -1,0 +1,19 @@
+{
+  "Field Groups": "Feldgruppen",
+  "New Field Group": "Neue Feldgruppe",
+  "Title": "Titel",
+  "Slug (optional)": "Slug (optional)",
+  "Create Group": "Gruppe erstellen",
+  "Label": "Bezeichnung",
+  "Key": "Schlüssel",
+  "Key (auto)": "Schlüssel (auto)",
+  "Type": "Typ",
+  "Options": "Optionen",
+  "Select Options": "Auswahloptionen",
+  "Add Field": "Feld hinzufügen",
+  "fields": "Felder",
+  "field groups": "Feldgruppen",
+  "No field groups yet.": "Noch keine Feldgruppen vorhanden.",
+  "No fields in this group yet. Add your first field below.": "Noch keine Felder in dieser Gruppe. Füge unten das erste Feld hinzu.",
+  "Create a field group on the left to start adding custom fields.": "Erstelle links eine Feldgruppe, um benutzerdefinierte Felder hinzuzufügen."
+}

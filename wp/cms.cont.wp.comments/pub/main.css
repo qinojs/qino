@@ -30,7 +30,7 @@
 .wp-comments .-comment > header > .-pending {
   margin-inline-start: auto;
   padding: 0.1rem 0.45rem;
-  border-radius: 999px;
+  border-radius: 99em;
   background: color-mix(in srgb, #d97706 18%, transparent);
   opacity: 1;
 }
@@ -39,7 +39,7 @@
   place-items: center;
   width: 1.9rem;
   height: 1.9rem;
-  border-radius: 999px;
+  border-radius: 99em;
   font-size: 0.75rem;
   font-weight: 700;
   background: color-mix(in srgb, var(--color, #2271b1) 18%, transparent);

@@ -1,0 +1,10 @@
+{
+  "Import WordPress WXR (XML)": "WordPress WXR (XML) importieren",
+  "Import under page": "Importieren unter Seite",
+  "Target language": "Zielsprache",
+  "Upload .xml file": ".xml-Datei hochladen",
+  "Run Import": "Import starten",
+  "Export Qino Pages": "Qino-Seiten exportieren",
+  "Download all CMS pages, titles, URLs, and schedule timestamps as a portable JSON file.": "Alle CMS-Seiten, Titel, URLs und Zeitpläne als portable JSON-Datei herunterladen.",
+  "Download JSON Export": "JSON-Export herunterladen"
+}

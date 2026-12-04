@@ -1,0 +1,15 @@
+{
+  "New Webhook": "Neuer Webhook",
+  "Name": "Name",
+  "Events": "Ereignisse",
+  "Secret": "Secret",
+  "Create": "Erstellen",
+  "Webhooks": "Webhooks",
+  "Target": "Ziel",
+  "Last Delivery": "Letzte Zustellung",
+  "Recent Deliveries": "Letzte Zustellungen",
+  "Event": "Ereignis",
+  "Status": "Status",
+  "Result": "Ergebnis",
+  "Clear Log": "Protokoll leeren"
+}

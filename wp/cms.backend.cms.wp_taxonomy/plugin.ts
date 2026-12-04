@@ -1,5 +1,6 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
+import { cms as cmsOf } from "@qino/qino/cms";
 
 import { ensureTerm, slugify } from "../wp.taxonomy/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
@@ -39,7 +40,8 @@ function orderHierarchical(terms: Row[]): { term: Row; depth: number }[] {
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { db, t } = node.app;
+  const { db } = node.app;
+  const t = node.app.t.in(name);
   let notice = "";
 
   if (vars.create_term && typeof vars.name === "string" && vars.name.trim()) {
@@ -73,8 +75,22 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     FROM wp_term t ORDER BY t.taxonomy, t.sort, t.name`;
 
   const taxFilter = String(ctx.req.query.tax ?? "all");
-  const filtered = taxFilter === "all" ? all : all.filter((r) => String(r.taxonomy) === taxFilter);
+  const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
+  const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
+  const perPage = 30;
+
+  const filtered = all.filter((r) => {
+    if (taxFilter !== "all" && String(r.taxonomy) !== taxFilter) return false;
+    if (search && !`${r.name ?? ""} ${r.slug ?? ""} ${r.description ?? ""}`.toLowerCase().includes(search)) return false;
+    return true;
+  });
   const ordered = orderHierarchical(filtered);
+  const totalPages = Math.max(1, Math.ceil(ordered.length / perPage));
+  const curPage = Math.min(pageNo, totalPages);
+  const visible = ordered.slice((curPage - 1) * perPage, curPage * perPage);
+
+  const blogNode = await cmsOf(node.app).nodeByModule("cms.cont.wp.blog").catch(() => undefined);
+  const blogUrl = blogNode ? await (await blogNode.page()).url() : "";
 
   const catCount = all.filter((r) => r.taxonomy === "category").length;
   const tagCount = all.filter((r) => r.taxonomy === "tag").length;
@@ -85,40 +101,58 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ["category", "Categories", catCount],
     ["tag", "Tags", tagCount],
   ] as const).map(([key, label, n]) =>
-    html`<a href="?tax=${key}" class="${taxFilter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
+    html`<a href="?tax=${key}${search ? `&q=${encodeURIComponent(search)}` : ""}" class="${taxFilter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
 
-  const rows = ordered.map(({ term, depth }) => {
+  const dialogs: ReturnType<typeof html.async>[] = [];
+  const rows = visible.map(({ term, depth }) => {
     const tid = Number(term.id);
     const pid = Number(term.parent_id) || 0;
     const sameTaxParents = all.filter((other) => String(other.taxonomy) === String(term.taxonomy) && Number(other.id) !== tid);
+    const dlgId = `wp-term-${tid}`;
+    const countNum = Number(term.count || 0);
+    const filterParam = term.taxonomy === "tag" ? "wp_tag" : "wp_cat";
+    const countCell = blogUrl && countNum > 0 && (term.taxonomy === "category" || term.taxonomy === "tag")
+      ? html`<a href="${blogUrl}?${filterParam}=${encodeURIComponent(String(term.slug))}" target=_blank>${countNum}</a>`
+      : html`${countNum}`;
+
+    dialogs.push(html.async`<dialog id="${dlgId}" class=wp-dialog closedby=any aria-labelledby="${dlgId}-t">
+      <div class=wp-dialog-head>
+        <h1 id="${dlgId}-t">${t`Edit`} · ${term.name}</h1>
+        <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
+      </div>
+      <div class=wp-dialog-body>
+        <form method=post class=wp-form>${node.cms.formFields(node)}
+          <div class=wp-grid-2>
+            <label>${t`Name`} <input name=edit_name value="${term.name}" required autofocus></label>
+            <label>${t`Slug`} <input name=edit_slug value="${term.slug}" required></label>
+          </div>
+          <label>${t`Parent`}
+            <select name=edit_parent_id>
+              <option value="0">— ${t`None`} —</option>
+              ${sameTaxParents.map((p) => html`<option value="${p.id}"${Number(p.id) === pid ? " selected" : ""}>${p.name}</option>`)}
+            </select>
+          </label>
+          <label>${t`Description`} <textarea name=edit_description rows=3>${term.description ?? ""}</textarea></label>
+          <div class=wp-dialog-foot>
+            <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
+            <button name=update_term value="${tid}">${t`Update`}</button>
+          </div>
+        </form>
+      </div>
+    </dialog>`);
+
     return html.async`<tr>
       <td>
         <b>${"— ".repeat(depth)}${term.name}</b>
         <form method=post class=wp-row-actions>${node.cms.formFields(node)}
+          <button type=button class=u2-unstyle command=show-modal commandfor="${dlgId}">${t`Edit`}</button>
           <button name=delete_term value="${tid}" class="u2-unstyle -danger">Delete</button>
         </form>
-        <details style="margin-top:.3rem;font-size:.825rem">
-          <summary style="cursor:pointer;opacity:.75">${t`Edit`}</summary>
-          <form method=post class=wp-form style="padding:.4rem 0 .2rem">${node.cms.formFields(node)}
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.45rem">
-              <label>${t`Name`} <input name=edit_name value="${term.name}" required></label>
-              <label>${t`Slug`} <input name=edit_slug value="${term.slug}" required></label>
-              <label>${t`Parent`}
-                <select name=edit_parent_id>
-                  <option value="0">— ${t`None`} —</option>
-                  ${sameTaxParents.map((p) => html`<option value="${p.id}"${Number(p.id) === pid ? " selected" : ""}>${p.name}</option>`)}
-                </select>
-              </label>
-            </div>
-            <label>${t`Description`} <input name=edit_description value="${term.description ?? ""}"></label>
-            <div class=wp-form-actions><button name=update_term value="${tid}">${t`Update`}</button></div>
-          </form>
-        </details>
       <td><span class=wp-pill>${term.taxonomy}</span>
       <td><small>${term.description || "—"}</small>
       <td><code>${term.slug}</code>
-      <td>${term.count}
+      <td>${countCell}
     </tr>`;
   });
 
@@ -144,11 +178,26 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
     <div class="u2-card -main">
       <div class=-head>${t`Categories & Tags`}</div>
-      <div class=wp-toolbar><nav class=wp-tabs>${tabs}</nav></div>
+      <div class=wp-toolbar>
+        <nav class=wp-tabs>${tabs}</nav>
+        <form method=get>
+          <input type=hidden name=tax value="${taxFilter}">
+          <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search terms`}…">
+          <button>${t`Search`}</button>
+        </form>
+      </div>
       <table class=u2-table>
         <thead><tr><th>${t`Name`}<th>${t`Taxonomy`}<th>${t`Description`}<th>${t`Slug`}<th>${t`Count`}</tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      ${totalPages > 1 ? html.async`<div class=wp-toolbar style="padding:.65rem 1rem;margin:0">
+        <small>${t`Page`} ${curPage} / ${totalPages} (${ordered.length})</small>
+        <div style="display:flex;gap:.5rem">
+          ${curPage > 1 ? html`<a href="?tax=${taxFilter}${search ? `&q=${encodeURIComponent(search)}` : ""}&p=${curPage - 1}">← Previous</a>` : ""}
+          ${curPage < totalPages ? html`<a href="?tax=${taxFilter}${search ? `&q=${encodeURIComponent(search)}` : ""}&p=${curPage + 1}">Next →</a>` : ""}
+        </div>
+      </div>` : ""}
+      ${dialogs}
     </div>
   </div>`;
 }

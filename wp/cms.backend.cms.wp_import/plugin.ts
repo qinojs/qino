@@ -1,5 +1,6 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
+import { cms as cmsOf } from "@qino/qino/cms";
 
 import { importWxr } from "../wp.import/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
@@ -18,7 +19,7 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { t } = node.app;
+  const t = node.app.t.in(name);
   let notice = "";
   if (vars.run_import && typeof vars.xml === "string" && vars.xml.trim()) {
     const res = await importWxr(node.app, vars.xml, {
@@ -28,13 +29,39 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     notice = `Imported ${res.imported} page(s), ${res.terms} term link(s), and ${res.comments} comment(s).`;
   }
 
+  const cm = cmsOf(node.app);
+  const blogNode = await cm.nodeByModule("cms.cont.wp.blog").catch(() => undefined);
+  const defaultParentId = blogNode ? (await blogNode.page()).id : 1;
+
+  // Top-level site pages for clean parent selection
+  const root = await cm.node(1);
+  const topPages: { id: number; title: string }[] = [{ id: 1, title: "Root (Home)" }];
+  for (const child of (await root.children({ type: "p" })).values()) {
+    const cname = String(child.vs.name ?? "");
+    if (["backend", "system"].includes(cname)) continue;
+    const title = String((await child.showTitle()).plain() || cname || `#${child.id}`);
+    topPages.push({ id: child.id, title });
+  }
+
+  const langs = node.app.languages.all;
+
   return html.async`<div class=wp-split>
     <div class="u2-card -main">
       <div class=-head>${t`Import WordPress WXR (XML)`}</div>
       ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
       <form method=post class=wp-form>${node.cms.formFields(node)}
-        <label>${t`Parent page ID`} <input type=number name=parent_id value=1 min=1></label>
-        <label>${t`Language`} <input name=lang value="${ctx.lang}" size=4></label>
+        <div class=wp-grid-2>
+          <label>${t`Import under page`}
+            <select name=parent_id>
+              ${topPages.map((p) => html`<option value="${p.id}"${p.id === defaultParentId ? " selected" : ""}>${p.title}${p.id === defaultParentId && p.id !== 1 ? " (Blog)" : ""}</option>`)}
+            </select>
+          </label>
+          <label>${t`Target language`}
+            <select name=lang>
+              ${langs.map((l) => html`<option value="${l}"${l === ctx.lang ? " selected" : ""}>${l.toUpperCase()}</option>`)}
+            </select>
+          </label>
+        </div>
         <label>${t`Upload .xml file`} <input type=file accept=".xml,text/xml,application/xml" onchange="this.files[0]?.text().then(t => this.form.xml.value = t)"></label>
         <label>WXR XML <textarea name=xml rows=10 required placeholder="<rss>...</rss>"></textarea></label>
         <div class=wp-form-actions><button name=run_import value=1>${t`Run Import`}</button></div>
@@ -43,8 +70,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
     <div class="u2-card -side">
       <div class=-head>${t`Export Qino Pages`}</div>
-      <p><small>${t`Download all CMS pages, titles, URLs, and schedule timestamps as a portable JSON file.`}</small></p>
-      <p><a href="${ctx.req.appUrl}api/wp.import/export" download="qino-pages.json"><button type=button>${t`Download JSON Export`}</button></a></p>
+      <div class=-body>
+        <p><small>${t`Download all CMS pages, titles, URLs, and schedule timestamps as a portable JSON file.`}</small></p>
+        <p><a href="${ctx.req.appUrl}api/wp.import/export" download="qino-pages.json"><button type=button>${t`Download JSON Export`}</button></a></p>
+      </div>
     </div>
   </div>`;
 }

@@ -15,8 +15,9 @@ export const settingsSchema = {
 };
 
 const ALLOWED_STATUS = new Set([301, 302, 307, 308, 410]);
+const compiledRulesCache = new WeakMap<App, { id: number; re: RegExp; target: string; status: number }[]>();
 
-/** Convert a simple wildcard pattern (`blog/*`) to a anchored RegExp. */
+/** Convert a simple wildcard pattern (`blog/*`) to an anchored RegExp. */
 function compileRule(pattern: string, isRegex: boolean): RegExp | undefined {
   try {
     if (isRegex) return new RegExp(pattern);
@@ -25,6 +26,25 @@ function compileRule(pattern: string, isRegex: boolean): RegExp | undefined {
   } catch {
     return undefined;
   }
+}
+
+async function getActiveRules(app: App) {
+  let cached = compiledRulesCache.get(app);
+  if (cached) return cached;
+  const rows = await app.db.query<Row>`SELECT id, pattern, target, status, is_regex FROM wp_redirect_rule WHERE active = ${true}`;
+  cached = [];
+  for (const r of rows) {
+    const re = compileRule(String(r.pattern), Boolean(r.is_regex));
+    if (!re) continue;
+    cached.push({
+      id: Number(r.id),
+      re,
+      target: String(r.target ?? ""),
+      status: ALLOWED_STATUS.has(Number(r.status)) ? Number(r.status) : 301,
+    });
+  }
+  compiledRulesCache.set(app, cached);
+  return cached;
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
@@ -49,33 +69,38 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     }
   }, { signal });
 
-  // 2. Regex / Wildcard / 410 redirect rules evaluated on route.
+  // Invalidate compiled redirect rule cache whenever wp_redirect_rule changes.
+  const clearRuleCache = (e: { table: { name: string } }) => {
+    if (e.table.name === "wp_redirect_rule") compiledRulesCache.delete(app);
+  };
+  app.db.on("table:insert-after", clearRuleCache, { signal });
+  app.db.on("table:update-after", clearRuleCache, { signal });
+  app.db.on("table:delete-after", clearRuleCache, { signal });
+
+  // 2. Regex / Wildcard / 410 redirect rules evaluated on route (cached per App).
   app.on("route", async ({ ctx }) => {
     const path = ctx.req.appPath;
     if (!path || path.startsWith("api/") || path.startsWith("backend")) return;
 
-    const rules = await app.db.query<Row>`SELECT id, pattern, target, status, is_regex FROM wp_redirect_rule WHERE active = ${true}`;
+    const rules = await getActiveRules(app);
     for (const rule of rules) {
-      const re = compileRule(String(rule.pattern), Boolean(rule.is_regex));
-      if (!re) continue;
-      const match = path.match(re);
+      const match = path.match(rule.re);
       if (!match) continue;
 
-      const status = ALLOWED_STATUS.has(Number(rule.status)) ? Number(rule.status) : 301;
-      app.db.exec`UPDATE wp_redirect_rule SET hits = hits + 1 WHERE id = ${Number(rule.id)}`.catch(() => {});
+      app.db.exec`UPDATE wp_redirect_rule SET hits = hits + 1 WHERE id = ${rule.id}`.catch(() => {});
 
-      if (status === 410) throw new Output("Gone", { status: 410 });
-      let target = String(rule.target ?? "");
+      if (rule.status === 410) throw new Output("Gone", { status: 410 });
+      let target = rule.target;
       for (let i = 1; i < match.length; i++) target = target.replaceAll(`$${i}`, match[i] ?? "");
       if (!target) continue;
       const location = /^https?:\/\//i.test(target) ? target : ctx.req.appUrl + target.replace(/^\/+/, "");
-      ctx.res.status = status;
+      ctx.res.status = rule.status;
       ctx.res.headers.set("Location", location);
-      throw new Output("", { status });
+      throw new Output("", { status: rule.status });
     }
   }, { signal });
 
-  // 3. Non-blocking 404 hit log after response is ready.
+  // 3. Non-blocking 404 hit log after response is ready (capped to max404Entries).
   app.on("response-ready", ({ request, res }) => {
     if (res.status !== 404) return;
     const url = new URL(request.url);
@@ -84,13 +109,19 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const referer = (request.headers.get("referer") ?? "").slice(0, 500);
 
     (async () => {
-      if (!await app.settings["wp.redirects"].log404) return;
+      const set = app.settings["wp.redirects"];
+      if (!await set.log404) return;
       const now = unixTime();
       const existing = await app.db.row`SELECT id FROM wp_404_log WHERE path = ${path}`;
       if (existing) {
         await app.db.exec`UPDATE wp_404_log SET hits = hits + 1, last_seen = ${now}, referer = ${referer || ""} WHERE id = ${Number(existing.id)}`;
       } else {
         await app.db.exec`INSERT INTO wp_404_log (path, referer, hits, first_seen, last_seen) VALUES (${path}, ${referer}, ${1}, ${now}, ${now})`;
+        const max = Math.max(50, Number(await set.max404Entries) || 1000);
+        const count = Number(await app.db.one`SELECT count(*) FROM wp_404_log`) || 0;
+        if (count > max) {
+          await app.db.exec`DELETE FROM wp_404_log WHERE id IN (SELECT id FROM wp_404_log ORDER BY last_seen ASC LIMIT ${count - max})`.catch(() => {});
+        }
       }
     })().catch(() => {});
   }, { signal });

@@ -6,12 +6,34 @@ import type { ApiTree, App, Ctx, Row } from "@qino/qino";
 
 export { dbSchema };
 
+/** Insert or update global metadata for a dbFile (shared by API and Media Library backend). */
+export async function upsertFileMeta(
+  app: App,
+  fileId: number,
+  patch: { alt?: string; caption?: string; title?: string; description?: string; copyright?: string; folder?: string },
+) {
+  const { db } = app;
+  const cur = await db.row`SELECT * FROM wp_file_meta WHERE file_id = ${fileId}`;
+  const vals = {
+    alt: (patch.alt ?? String(cur?.alt ?? "")).trim(),
+    caption: (patch.caption ?? String(cur?.caption ?? "")).trim(),
+    title: (patch.title ?? String(cur?.title ?? "")).trim(),
+    description: (patch.description ?? String(cur?.description ?? "")).trim(),
+    copyright: (patch.copyright ?? String(cur?.copyright ?? "")).trim(),
+    folder: (patch.folder ?? String(cur?.folder ?? "")).trim(),
+    updated: unixTime(),
+  };
+  await (cur
+    ? db.table("wp_file_meta").update({ file_id: fileId }, vals)
+    : db.table("wp_file_meta").insert({ file_id: fileId, ...vals }));
+  return vals;
+}
+
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
-  app.db.on("table:delete-after", async (e: { table: { name: string }; id: unknown }) => {
-    if (e.table.name !== "file") return;
+  app.db.on("table:delete-after", (e: { table: { name: string }; id: unknown }) => {
     const fileId = Number(e.id);
-    if (Number.isSafeInteger(fileId) && fileId > 0) {
-      await app.db.exec`DELETE FROM wp_file_meta WHERE file_id = ${fileId}`.catch(() => {});
+    if (e.table.name === "file" && Number.isSafeInteger(fileId) && fileId > 0) {
+      app.db.exec`DELETE FROM wp_file_meta WHERE file_id = ${fileId}`.catch(() => {});
     }
   }, { signal });
 }
@@ -63,27 +85,11 @@ export const api: ApiTree = {
           copyright: s.optional(s.string()),
           folder: s.optional(s.string()),
         }),
-        execute: async ({ fileId, alt, caption, title, description, copyright, folder }: { fileId: number; alt?: string; caption?: string; title?: string; description?: string; copyright?: string; folder?: string }, ctx: Ctx) => {
-          const cur = await ctx.app.db.row`SELECT * FROM wp_file_meta WHERE file_id = ${fileId}`;
-          const vals = {
-            alt: alt ?? String(cur?.alt ?? ""),
-            caption: caption ?? String(cur?.caption ?? ""),
-            title: title ?? String(cur?.title ?? ""),
-            description: description ?? String(cur?.description ?? ""),
-            copyright: copyright ?? String(cur?.copyright ?? ""),
-            folder: folder ?? String(cur?.folder ?? ""),
-            updated: unixTime(),
-          };
-          if (cur) {
-            await ctx.app.db.exec`UPDATE wp_file_meta SET alt = ${vals.alt}, caption = ${vals.caption}, title = ${vals.title},
-              description = ${vals.description}, copyright = ${vals.copyright}, folder = ${vals.folder}, updated = ${vals.updated}
-              WHERE file_id = ${fileId}`;
-          } else {
-            await ctx.app.db.exec`INSERT INTO wp_file_meta (file_id, alt, caption, title, description, copyright, folder, updated)
-              VALUES (${fileId}, ${vals.alt}, ${vals.caption}, ${vals.title}, ${vals.description}, ${vals.copyright}, ${vals.folder}, ${vals.updated})`;
-          }
-          return { ok: true, file_id: fileId, ...vals };
-        },
+        execute: async ({ fileId, ...patch }: { fileId: number; alt?: string; caption?: string; title?: string; description?: string; copyright?: string; folder?: string }, ctx: Ctx) => ({
+          ok: true,
+          file_id: fileId,
+          ...await upsertFileMeta(ctx.app, fileId, patch),
+        }),
       },
     },
   },

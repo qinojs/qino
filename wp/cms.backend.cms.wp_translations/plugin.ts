@@ -22,7 +22,7 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { t } = node.app;
+  const t = node.app.t.in(name);
   const langs = node.app.languages.all;
   let notice = "";
 
@@ -37,29 +37,46 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const filter = String(ctx.req.query.show ?? "all");
-  const pages = await sitePages(node.app, 150);
+  const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
+  const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
+  const perPage = 25;
+  const pages = await sitePages(node.app, 500);
 
   const langCounts = new Map<string, number>(langs.map((l) => [l, 0]));
   let missingPages = 0;
-  const rows = [];
-
-  for (const p of pages) {
-    const titleObj = await p.title();
+  const scanned = await Promise.all(pages.map(async (p) => {
+    const [titleObj, labelObj] = await Promise.all([p.title(), p.showTitle(ctx.lang)]);
     const values = await Promise.all(langs.map(async (lang) => ({
       lang,
       val: String(await titleObj.lang(lang).get()).trim(),
-      url: await p.url(lang),
     })));
+    const label = String(labelObj.plain() || p.vs.name || `#${p.id}`);
+    return { p, label, values };
+  }));
 
+  const matched = [];
+  for (const item of scanned) {
     let hasMissing = false;
-    for (const v of values) {
+    for (const v of item.values) {
       if (v.val) langCounts.set(v.lang, (langCounts.get(v.lang) ?? 0) + 1);
       else hasMissing = true;
     }
     if (hasMissing) missingPages++;
     if (filter === "missing" && !hasMissing) continue;
+    if (search && !`${item.label} ${item.values.map((v) => v.val).join(" ")}`.toLowerCase().includes(search)) continue;
+    matched.push(item);
+  }
 
-    const label = (await p.showTitle(ctx.lang)).plain() || p.vs.name || `#${p.id}`;
+  const totalPages = Math.max(1, Math.ceil(matched.length / perPage));
+  const curPage = Math.min(pageNo, totalPages);
+  const visible = await Promise.all(
+    matched.slice((curPage - 1) * perPage, curPage * perPage).map(async (item) => ({
+      ...item,
+      values: await Promise.all(item.values.map(async (v) => ({ ...v, url: v.val ? await item.p.url(v.lang) : "" }))),
+    })),
+  );
+
+  const rows = visible.map(({ p, label, values }) => {
     const cells = values.map((v) => html.async`<td>
       <div style="display:flex;align-items:center;gap:.4rem">
         ${v.val ? CHECK_SVG : MISS_SVG}
@@ -73,14 +90,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
             </form>`}
       </div>`);
 
-    rows.push(html.async`<tr><td><b>${label}</b> <small>#${p.id}</small>${cells}</tr>`);
-  }
+    return html.async`<tr><td><b>${label}</b> <small>#${p.id}</small>${cells}</tr>`;
+  });
 
   const tabs = ([
     ["all", "All", pages.length],
     ["missing", "Missing Translations", missingPages],
   ] as const).map(([key, label, n]) =>
-    html`<a href="?show=${key}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
+    html`<a href="?show=${key}${search ? `&q=${encodeURIComponent(search)}` : ""}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
 
   const langHeaders = langs.map((l) => {
@@ -92,11 +109,25 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   return html.async`<div class=u2-card style="flex:1">
     <div class=-head>${t`Page Translation Matrix`} (${pages.length} ${t`pages`} × ${langs.length} ${t`languages`})</div>
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
-    <div class=wp-toolbar><nav class=wp-tabs>${tabs}</nav></div>
+    <div class=wp-toolbar>
+      <nav class=wp-tabs>${tabs}</nav>
+      <form method=get>
+        <input type=hidden name=show value="${filter}">
+        <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search pages`}…">
+        <button>${t`Search`}</button>
+      </form>
+    </div>
     <table class=u2-table>
       <thead><tr><th>${t`Page`}${langHeaders}</tr></thead>
       <tbody>${rows}</tbody>
     </table>
+    ${totalPages > 1 ? html.async`<div class=wp-toolbar style="padding:.65rem 1rem;margin:0">
+      <small>${t`Page`} ${curPage} / ${totalPages} (${matched.length})</small>
+      <div style="display:flex;gap:.5rem">
+        ${curPage > 1 ? html`<a href="?show=${filter}${search ? `&q=${encodeURIComponent(search)}` : ""}&p=${curPage - 1}">← Previous</a>` : ""}
+        ${curPage < totalPages ? html`<a href="?show=${filter}${search ? `&q=${encodeURIComponent(search)}` : ""}&p=${curPage + 1}">Next →</a>` : ""}
+      </div>
+    </div>` : ""}
   </div>`;
 }
 

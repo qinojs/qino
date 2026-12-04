@@ -113,24 +113,32 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const options = blocks.map((b) =>
     html`<option value="${b.slug}"${b.slug === slug ? html` selected` : ""}>${b.title} (${b.slug})</option>`
   );
+  const dlgId = `wp-reusable-${node.id}`;
 
   return html.async`<div class="wp-reusable u2-width" data-slug="${slug}">
     ${content}
-    <details style="margin-top:.75rem;padding:.5rem .75rem;border:1px dashed color-mix(in srgb,currentColor 30%,transparent);border-radius:.375rem;font-size:.875rem">
-      <summary style="cursor:pointer;font-weight:600">${t`Synced Reusable Block`}${slug ? html` · <code>${slug}</code>` : ""}</summary>
-      <div style="display:grid;gap:.65rem;margin-top:.65rem">
+    <div style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem;font-size:.85rem">
+      <button type=button command=show-modal commandfor="${dlgId}" onclick="if(!('commandForElement' in this))document.getElementById('${dlgId}')?.showModal()">${t`Synced Block`}${slug ? `: ${slug}` : ""}</button>
+      ${blockUrl ? html.async`<a href="${blockUrl}?cms_editmode=1">${t`Edit content`} →</a>` : ""}
+    </div>
+    <dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(32rem,92vw);padding:1.1rem;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:var(--radius,.5rem)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem">
+        <h1 id="${dlgId}-t" style="margin:0;font-size:1.05rem">${t`Synced Reusable Block`}</h1>
+        <button type=button class=u2-unstyle command=close commandfor="${dlgId}" onclick="if(!('commandForElement' in this))this.closest('dialog')?.close()" aria-label="${t`Close`}">×</button>
+      </div>
+      <div style="display:grid;gap:.85rem">
         ${blockUrl ? html.async`<div><a href="${blockUrl}?cms_editmode=1">${t`Open synced block in visual editor`} →</a></div>` : ""}
         ${blocks.length ? html.async`<form method=post style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">${node.cms.formFields(node)}
-          <select name=target_slug>${options}</select>
+          <select name=target_slug style="flex:1">${options}</select>
           <button name=select_reusable value=1>${t`Use Selected`}</button>
         </form>` : ""}
-        <form method=post style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">${node.cms.formFields(node)}
+        <form method=post style="display:grid;gap:.5rem">${node.cms.formFields(node)}
           <input name=new_title required placeholder="${t`New synced block title`}">
           <input name=new_slug placeholder="${t`slug (optional)`}">
-          <button name=create_reusable value=1>${t`Create & Embed`}</button>
+          <div><button name=create_reusable value=1>${t`Create & Embed`}</button></div>
         </form>
       </div>
-    </details>
+    </dialog>
   </div>`;
 }
 

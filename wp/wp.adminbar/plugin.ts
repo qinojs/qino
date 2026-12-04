@@ -42,6 +42,17 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const isPublic = await page.isPublic();
     const meta = await app.db.row`SELECT status FROM wp_page_meta WHERE page_id = ${page.id}`.catch(() => null);
     const status = meta?.status === "pending_review" ? "Pending Review" : isPublic ? "Published" : "Draft";
+    const t = app.t.in("wp.adminbar");
+    const [
+      statusLabel, newLabel, postPageLabel, taxLabel, acfLabel, mediaLabel, seoLabel,
+      editPageLabel, exitEditLabel, customizeLabel, previewLabel, copiedLabel,
+      purgeLabel, purgedLabel, howdyLabel, pendingLabel,
+    ] = await Promise.all([
+      status === "Pending Review" ? t`Pending Review` : status === "Published" ? t`Published` : t`Draft`,
+      t`New`, t`Post / Page`, t`Category / Tag`, t`Custom Fields`, t`Media Library`, t`SEO Audit`,
+      t`Edit Page`, t`Exit Edit`, t`Customize`, t`Preview Link`, t`Copied`,
+      t`Purge Cache`, t`Purged`, t`Howdy`, t`pending comment(s)`,
+    ]);
 
     ctx.res.html.jsData.wpAdminBar = {
       siteName: String(siteName || "Qino"),
@@ -61,6 +72,24 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       pendingComments: Number(pendingComments || 0),
       hasCache: Boolean(app.modules.get("wp.cache")),
       hasWorkflow: Boolean(app.modules.get("wp.workflow")),
+      labels: {
+        status: statusLabel,
+        new: newLabel,
+        postPage: postPageLabel,
+        tax: taxLabel,
+        acf: acfLabel,
+        media: mediaLabel,
+        seo: seoLabel,
+        editPage: editPageLabel,
+        exitEdit: exitEditLabel,
+        customize: customizeLabel,
+        preview: previewLabel,
+        copied: copiedLabel,
+        purge: purgeLabel,
+        purged: purgedLabel,
+        howdy: howdyLabel,
+        pending: pendingLabel,
+      },
     };
     ctx.res.html.styles.add(ctx.req.moduleUrl + "wp.adminbar/pub/bar.css");
     ctx.res.html.scripts.add(ctx.req.moduleUrl + "wp.adminbar/pub/bar.js");

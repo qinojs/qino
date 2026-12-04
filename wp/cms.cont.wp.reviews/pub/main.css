@@ -55,3 +55,9 @@
   gap: 0.25rem;
   font-size: 0.875rem;
 }
+.wp-reviews > .-form input,
+.wp-reviews > .-form select,
+.wp-reviews > .-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+}

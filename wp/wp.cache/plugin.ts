@@ -10,12 +10,21 @@ export const settingsSchema = {
   },
 };
 
-const INVALIDATE_TABLES = new Set(["page", "page_text", "text", "text_lang", "page_url", "page_file", "page_redirect"]);
+const INVALIDATE_TABLES = new Set([
+  "page", "page_text", "text", "text_lang", "page_url", "page_file", "page_redirect", "setting",
+  "wp_term", "wp_term_node", "wp_comment", "wp_page_meta", "wp_field_group", "wp_field_value", "wp_product_review", "wp_page_password",
+]);
 const NO_CACHE_PATH = /(^|\/)(api|backend|dbFile|login|logout|register|account|system|cart|checkout)(\/|$)/i;
-const HAS_POST_FORM = /<form\b[^>]*method\s*=\s*["']?post\b|cms\.cont\.login|qino_csrf/i;
+const HAS_POST_FORM = /<form\b[^>]*method\s*=\s*["']?post\b|cms\.cont\.login|name=["']?csrfToken\b/i;
+
+function weakEtag(body: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < body.length; i++) h = Math.imul(h ^ body.charCodeAt(i), 16777619);
+  return `W/"${body.length.toString(36)}-${(h >>> 0).toString(36)}"`;
+}
 
 // Per-App cache state (multi-tenant safe).
-const caches = new WeakMap<App, Map<string, { body: string; expires: number }>>();
+const caches = new WeakMap<App, Map<string, { body: string; etag: string; expires: number }>>();
 const storeOf = (app: App) => {
   let map = caches.get(app);
   if (!map) caches.set(app, map = new Map());
@@ -41,7 +50,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (NO_CACHE_PATH.test(path)) return;
     if (!await app.settings["wp.cache"].enabled) return;
 
-    const key = ctx.req.url.pathname;
+    const key = `${ctx.lang}:${ctx.req.url.pathname}`;
     const map = storeOf(app);
     const entry = map.get(key);
     if (!entry) return;
@@ -53,13 +62,17 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     map.delete(key);
     map.set(key, entry);
     const remaining = Math.max(1, Math.floor((entry.expires - Date.now()) / 1000));
+    const headers = {
+      "Cache-Control": `public, max-age=${remaining}, s-maxage=${remaining}`,
+      "ETag": entry.etag,
+      "X-WP-Cache": "HIT",
+    };
+    if (ctx.req.headers.get("if-none-match") === entry.etag) {
+      throw new Output("", { status: 304, headers });
+    }
     throw new Output(entry.body, {
       status: 200,
-      headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": `public, max-age=${remaining}, s-maxage=${remaining}`,
-        "X-WP-Cache": "HIT",
-      },
+      headers: { "Content-Type": "text/html; charset=utf-8", ...headers },
     });
   }, { signal });
 
@@ -82,13 +95,15 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const ttl = Math.max(5, Number(await set.ttl) || 300);
     const max = Math.max(10, Number(await set.maxEntries) || 500);
     const map = storeOf(app);
-    const key = ctx.req.url.pathname;
+    const key = `${ctx.lang}:${ctx.req.url.pathname}`;
     if (map.size >= max && !map.has(key)) {
       const oldest = map.keys().next().value;
       if (oldest !== undefined) map.delete(oldest);
     }
-    map.set(key, { body: ctx.res.body, expires: Date.now() + ttl * 1000 });
+    const etag = weakEtag(ctx.res.body);
+    map.set(key, { body: ctx.res.body, etag, expires: Date.now() + ttl * 1000 });
     ctx.res.headers.set("Cache-Control", `public, max-age=${ttl}, s-maxage=${ttl}`);
+    ctx.res.headers.set("ETag", etag);
     ctx.res.headers.set("X-WP-Cache", "MISS");
   }, { signal });
 

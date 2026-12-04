@@ -27,27 +27,35 @@ const KINDS = [
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const { db } = node.app;
+  const t = node.app.t.in("cms.cont.wp.reactions");
   const page = await node.page();
 
   if (vars.wp_react && typeof vars.wp_react === "string") {
     const kind = vars.wp_react;
     const valid = KINDS.some((k) => k.key === kind);
     const sessKey = `${page.id}_${kind}`;
-    if (valid && !ctx.sess?.data.wpReact[sessKey]()) {
-      const exists = await db.one`SELECT 1 FROM wp_reaction WHERE page_id = ${page.id} AND kind = ${kind}`;
-      if (exists) await db.exec`UPDATE wp_reaction SET count = count + 1 WHERE page_id = ${page.id} AND kind = ${kind}`;
-      else await db.exec`INSERT INTO wp_reaction (page_id, kind, count) VALUES (${page.id}, ${kind}, ${1})`;
-      if (ctx.sess) ctx.sess.data.wpReact[sessKey](true);
+    if (valid) {
+      const already = Boolean(ctx.sess?.data.wpReact[sessKey]());
+      if (already) {
+        await db.exec`UPDATE wp_reaction SET count = CASE WHEN count > 0 THEN count - 1 ELSE 0 END WHERE page_id = ${page.id} AND kind = ${kind}`;
+        if (ctx.sess) ctx.sess.data.wpReact[sessKey](false);
+      } else {
+        const exists = await db.one`SELECT 1 FROM wp_reaction WHERE page_id = ${page.id} AND kind = ${kind}`;
+        if (exists) await db.exec`UPDATE wp_reaction SET count = count + 1 WHERE page_id = ${page.id} AND kind = ${kind}`;
+        else await db.exec`INSERT INTO wp_reaction (page_id, kind, count) VALUES (${page.id}, ${kind}, ${1})`;
+        if (ctx.sess) ctx.sess.data.wpReact[sessKey](true);
+      }
     }
   }
 
   const rows = await db.query<Row>`SELECT kind, count FROM wp_reaction WHERE page_id = ${page.id}`;
   const map = new Map(rows.map((r) => [String(r.kind), Number(r.count)]));
+  const labels = await Promise.all(KINDS.map((k) => t`${k.label}`));
 
   return html`<form method=post class="wp-reactions u2-width">${node.cms.formFields(node)}
-    ${KINDS.map((k) => {
+    ${KINDS.map((k, i) => {
       const reacted = Boolean(ctx.sess?.data.wpReact[`${page.id}_${k.key}`]());
-      return html`<button name=wp_react value="${k.key}"${reacted ? html` aria-pressed=true` : ""}>${html.raw(k.svg)}<span>${k.label}</span><span class=-count>${map.get(k.key) ?? 0}</span></button>`;
+      return html`<button name=wp_react value="${k.key}"${reacted ? html` aria-pressed=true` : ""}>${html.raw(k.svg)}<span>${labels[i]}</span><span class=-count>${map.get(k.key) ?? 0}</span></button>`;
     })}
   </form>`;
 }

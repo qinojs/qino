@@ -19,6 +19,7 @@ if (cfg && !document.getElementById("wp-adminbar")) {
   document.body.classList.add("wp-has-adminbar");
   const bar = document.createElement("nav");
   bar.id = "wp-adminbar";
+  if (cfg.editmode) bar.classList.add("-editmode");
   bar.setAttribute("aria-label", "Admin bar");
 
   const left = document.createElement("div");
@@ -42,44 +43,46 @@ if (cfg && !document.getElementById("wp-adminbar")) {
     return b;
   };
 
+  const L = cfg.labels || {};
   left.append(makeLink(ICONS.dashboard, cfg.siteName, cfg.backendUrl));
 
   // "+ New" WordPress dropdown (uses dynamically resolved backend URLs)
   const newWrap = document.createElement("div");
   newWrap.className = "-menu";
-  const newTrigger = makeLink(ICONS.plus, "New", cfg.postsUrl || cfg.backendUrl);
+  const newTrigger = makeLink(ICONS.plus, L.new || "New", cfg.postsUrl || cfg.backendUrl);
   const drop = document.createElement("div");
   drop.className = "-drop";
-  if (cfg.postsUrl) drop.append(makeLink("", "Post / Page", cfg.postsUrl));
-  if (cfg.taxUrl) drop.append(makeLink("", "Category / Tag", cfg.taxUrl));
-  if (cfg.acfUrl) drop.append(makeLink("", "Custom Fields", cfg.acfUrl));
-  if (cfg.mediaUrl) drop.append(makeLink("", "Media Library", cfg.mediaUrl));
+  if (cfg.postsUrl) drop.append(makeLink("", L.postPage || "Post / Page", cfg.postsUrl));
+  if (cfg.taxUrl) drop.append(makeLink("", L.tax || "Category / Tag", cfg.taxUrl));
+  if (cfg.acfUrl) drop.append(makeLink("", L.acf || "Custom Fields", cfg.acfUrl));
+  if (cfg.mediaUrl) drop.append(makeLink("", L.media || "Media Library", cfg.mediaUrl));
   newWrap.append(newTrigger, drop);
   left.append(newWrap);
 
   const editUrl = new URL(location.href);
   editUrl.searchParams.set("cms_editmode", cfg.editmode ? "0" : "1");
-  left.append(makeLink(cfg.editmode ? ICONS.check : ICONS.edit, cfg.editmode ? "Exit Edit" : "Edit Page", editUrl.href));
-  if (cfg.customizerUrl) left.append(makeLink(ICONS.sliders, "Customize", cfg.customizerUrl));
+  left.append(makeLink(cfg.editmode ? ICONS.check : ICONS.edit, cfg.editmode ? (L.exitEdit || "Exit Edit") : (L.editPage || "Edit Page"), editUrl.href));
+  if (cfg.customizerUrl) left.append(makeLink(ICONS.sliders, L.customize || "Customize", cfg.customizerUrl));
   if (cfg.commentsUrl && cfg.pendingComments > 0) {
     const cLink = makeLink(ICONS.comment, "", `${cfg.commentsUrl}?status=pending`);
     const countPill = document.createElement("span");
     countPill.className = "-count";
     countPill.textContent = String(cfg.pendingComments);
     cLink.append(countPill);
-    cLink.title = `${cfg.pendingComments} pending comment(s)`;
+    cLink.title = `${cfg.pendingComments} ${L.pending || "pending comment(s)"}`;
     left.append(cLink);
   }
-  if (cfg.seoUrl) drop.append(makeLink("", "SEO Audit", cfg.seoUrl));
+  if (cfg.seoUrl) drop.append(makeLink("", L.seo || "SEO Audit", cfg.seoUrl));
 
   const badge = document.createElement("span");
   badge.className = "-badge";
   badge.dataset.status = cfg.status;
-  badge.textContent = cfg.status;
+  badge.textContent = L.status || cfg.status;
   left.append(badge);
 
   if (cfg.hasWorkflow) {
-    left.append(makeBtn(ICONS.link, "Preview Link", async (_b, label) => {
+    const previewLabel = L.preview || "Preview Link";
+    left.append(makeBtn(ICONS.link, previewLabel, async (_b, label) => {
       const res = await fetch(`${cfg.appUrl}api/wp.workflow/preview`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
@@ -88,26 +91,27 @@ if (cfg && !document.getElementById("wp-adminbar")) {
       if (res?.url) {
         const full = new URL(res.url, location.origin).href;
         await navigator.clipboard.writeText(full).catch(() => {});
-        label.textContent = "Copied";
-        setTimeout(() => { label.textContent = "Preview Link"; }, 1800);
+        label.textContent = L.copied || "Copied";
+        setTimeout(() => { label.textContent = previewLabel; }, 1800);
       }
     }));
   }
 
   if (cfg.hasCache) {
-    left.append(makeBtn(ICONS.refresh, "Purge Cache", async (_b, label) => {
+    const purgeLabel = L.purge || "Purge Cache";
+    left.append(makeBtn(ICONS.refresh, purgeLabel, async (_b, label) => {
       await fetch(`${cfg.appUrl}api/wp.cache/purge`, {
         method: "POST",
-        headers: { "X-CSRF-Token": csrf },
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
       }).catch(() => {});
-      label.textContent = "Purged";
-      setTimeout(() => { label.textContent = "Purge Cache"; }, 1500);
+      label.textContent = L.purged || "Purged";
+      setTimeout(() => { label.textContent = purgeLabel; }, 1500);
     }));
   }
 
   const right = document.createElement("div");
   right.className = "-group";
-  right.append(makeLink(ICONS.user, `Howdy, ${cfg.username}`, cfg.backendUrl));
+  right.append(makeLink(ICONS.user, `${L.howdy || "Howdy"}, ${cfg.username}`, cfg.backendUrl));
 
   bar.append(left, right);
   document.body.prepend(bar);

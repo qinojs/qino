@@ -1,3 +1,31 @@
+// 0. Feature-detected fallbacks for Invoker Commands (`commandfor`/`command`) & `closedby="any"`.
+if (!("commandForElement" in HTMLButtonElement.prototype)) {
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[commandfor][command]");
+    if (!btn) return;
+    const target = document.getElementById(btn.getAttribute("commandfor"));
+    if (!(target instanceof HTMLDialogElement)) return;
+    const cmd = btn.getAttribute("command");
+    if (cmd === "show-modal" && !target.open) target.showModal();
+    else if (cmd === "close" && target.open) target.close();
+  });
+}
+if (!("closedBy" in HTMLDialogElement.prototype)) {
+  const outside = (e, d) => {
+    const r = d.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  let downTarget = null;
+  document.addEventListener("pointerdown", (e) => {
+    const d = e.target instanceof HTMLDialogElement && e.target.matches('dialog[open][closedby="any"]') ? e.target : null;
+    downTarget = d && outside(e, d) ? d : null;
+  });
+  document.addEventListener("pointerup", (e) => {
+    if (downTarget && downTarget.open && outside(e, downTarget)) downTarget.close();
+    downTarget = null;
+  });
+}
+
 // 1. Mobile touch toggle for backend #nav drawer.
 const nav = document.getElementById("nav");
 if (nav) {
@@ -15,16 +43,26 @@ const cfg = dataEl ? JSON.parse(dataEl.textContent || "{}").wpPalette : null;
 if (cfg) {
   let dlg = null;
   const openPalette = () => {
-    if (dlg) { dlg.showModal(); return; }
+    if (dlg) { dlg.showModal(); dlg.querySelector("input")?.focus(); return; }
     dlg = document.createElement("dialog");
     dlg.className = "wp-palette-dialog";
-    dlg.innerHTML = `<input type="search" placeholder="Jump to page or user… (Esc to close)"><ul></ul>`;
+    dlg.setAttribute("closedby", "any");
+    dlg.setAttribute("aria-label", "Quick Jump");
+    dlg.innerHTML = `<input type="search" placeholder="Jump to backend, page, or user… (↑↓ Enter · Esc)"><ul></ul>`;
     const input = dlg.querySelector("input");
     const list = dlg.querySelector("ul");
+    let activeIdx = 0;
+
+    const highlight = () => {
+      const links = list.querySelectorAll("a");
+      links.forEach((a, i) => a.classList.toggle("-active", i === activeIdx));
+      links[activeIdx]?.scrollIntoView({ block: "nearest" });
+    };
 
     const load = async (q) => {
       const items = await fetch(`${cfg.searchUrl}?q=${encodeURIComponent(q)}`).then((r) => r.json()).catch(() => []);
       list.innerHTML = "";
+      activeIdx = 0;
       for (const item of items) {
         const li = document.createElement("li");
         const a = document.createElement("a");
@@ -36,10 +74,26 @@ if (cfg) {
         li.append(a);
         list.append(li);
       }
+      highlight();
     };
 
     input.addEventListener("input", () => load(input.value));
-    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+    input.addEventListener("keydown", (e) => {
+      const links = list.querySelectorAll("a");
+      if (!links.length) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % links.length;
+        highlight();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + links.length) % links.length;
+        highlight();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        links[activeIdx]?.click();
+      }
+    });
     document.body.append(dlg);
     dlg.showModal();
     input.focus();
@@ -115,6 +169,27 @@ if (cfg) {
       }
 
       body.append(grid, actions);
+      if (res.pending?.length) {
+        const listWrap = document.createElement("div");
+        listWrap.style.cssText = "margin-top:.85rem;padding-top:.75rem;border-top:1px solid var(--gray-lighter,color-mix(in srgb,currentColor 12%,transparent));display:grid;gap:.35rem;font-size:.875em";
+        const h = document.createElement("strong");
+        h.textContent = "Pending Comments";
+        listWrap.append(h);
+        for (const p of res.pending) {
+          const row = document.createElement("a");
+          row.href = p.url;
+          row.style.cssText = "display:flex;justify-content:space-between;gap:.75rem;text-decoration:none;color:inherit";
+          const left = document.createElement("span");
+          const b = document.createElement("b");
+          b.textContent = `${p.author}: `;
+          left.append(b, document.createTextNode(p.excerpt));
+          const act = document.createElement("small");
+          act.textContent = "Review →";
+          row.append(left, act);
+          listWrap.append(row);
+        }
+        body.append(listWrap);
+      }
       card.append(head, body);
       container.prepend(card);
     }).catch(() => {});

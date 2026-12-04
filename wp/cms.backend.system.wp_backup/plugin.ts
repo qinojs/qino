@@ -30,7 +30,7 @@ export async function createJsonSnapshot(app: App): Promise<{ created: number; t
 }
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  const { t } = node.app;
+  const t = node.app.t.in(name);
   const tables = (await node.app.db.listTables()).filter((n) => !SKIP_TABLES.has(n) && !n.startsWith("sqlite_"));
 
   return html.async`<div class=u2-card style="max-width:42rem">

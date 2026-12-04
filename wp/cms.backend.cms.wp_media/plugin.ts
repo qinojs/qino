@@ -1,6 +1,7 @@
-import { fs, html, unixTime } from "@qino/qino";
+import { fs, html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
+import { upsertFileMeta } from "../wp.media/plugin.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString, Row } from "@qino/qino";
@@ -19,7 +20,8 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { db, t } = node.app;
+  const { db } = node.app;
+  const t = node.app.t.in(name);
   let notice = "";
 
   if (vars.upload_media && ctx.req.files.media_file) {
@@ -30,35 +32,34 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       await stored.setVs({ access: 1 });
       const folderVal = String(vars.upload_folder ?? "").trim();
       const altVal = String(vars.upload_alt ?? "").trim();
-      if (folderVal || altVal) {
-        await db.exec`INSERT INTO wp_file_meta (file_id, alt, caption, title, description, copyright, folder, updated) VALUES (${stored.id}, ${altVal}, ${""}, ${""}, ${""}, ${""}, ${folderVal}, ${unixTime()})`;
-      }
+      if (folderVal || altVal) await upsertFileMeta(node.app, stored.id, { alt: altVal, folder: folderVal });
       notice = `Uploaded "${uploaded.name}" (#${stored.id}).`;
     }
   }
 
   if (vars.save_meta && vars.file_id) {
     const fileId = Number(vars.file_id);
-    const vals = {
-      alt: String(vars.alt ?? "").trim(),
-      caption: String(vars.caption ?? "").trim(),
-      copyright: String(vars.copyright ?? "").trim(),
-      folder: String(vars.folder ?? "").trim(),
-      updated: unixTime(),
-    };
-    const exists = await db.one`SELECT 1 FROM wp_file_meta WHERE file_id = ${fileId}`;
-    if (exists) {
-      await db.exec`UPDATE wp_file_meta SET alt = ${vals.alt}, caption = ${vals.caption}, copyright = ${vals.copyright}, folder = ${vals.folder}, updated = ${vals.updated} WHERE file_id = ${fileId}`;
-    } else {
-      await db.exec`INSERT INTO wp_file_meta (file_id, alt, caption, title, description, copyright, folder, updated) VALUES (${fileId}, ${vals.alt}, ${vals.caption}, ${""}, ${""}, ${vals.copyright}, ${vals.folder}, ${vals.updated})`;
-    }
+    await upsertFileMeta(node.app, fileId, {
+      alt: String(vars.alt ?? ""),
+      caption: String(vars.caption ?? ""),
+      copyright: String(vars.copyright ?? ""),
+      folder: String(vars.folder ?? ""),
+    });
     notice = `Saved metadata for file #${fileId}.`;
+  }
+  if (vars.delete_media && vars.file_id) {
+    const fileId = Number(vars.file_id);
+    if (!Number(await db.one`SELECT COUNT(*) FROM page_file WHERE file_id = ${fileId}`)) {
+      await (await node.app.dbFiles.file(fileId)).remove();
+      notice = `Deleted unused file #${fileId}.`;
+    }
   }
 
   const q = String(ctx.req.query.q ?? "").trim().toLowerCase();
   const type = String(ctx.req.query.type ?? "").trim().toLowerCase();
   const folder = String(ctx.req.query.folder ?? "").trim().toLowerCase();
   const view = ctx.req.query.view === "list" ? "list" : "grid";
+  const unusedOnly = ctx.req.query.unused === "1";
   const showEmpty = ctx.req.query.empty === "1";
 
   const all = await db.query<Row>`SELECT f.id, f.name, f.mime, f.size,
@@ -67,95 +68,108 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     FROM file f LEFT JOIN wp_file_meta m ON m.file_id = f.id
     ORDER BY f.id DESC LIMIT 200`;
 
-  const folders = [...new Set(all.map((r) => String(r.folder ?? "")).filter(Boolean))].sort();
-  const files = all.filter((r) => {
-    if (!showEmpty && (!Number(r.size) || !String(r.name ?? "").trim())) return false;
+  const nonEmpty = all.filter((r) => showEmpty || (Number(r.size) > 0 && String(r.name ?? "").trim()));
+  const unusedCount = nonEmpty.filter((r) => Number(r.uses || 0) === 0).length;
+  const folders = [...new Set(nonEmpty.map((r) => String(r.folder ?? "")).filter(Boolean))].sort();
+  const files = nonEmpty.filter((r) => {
+    if (unusedOnly && Number(r.uses || 0) > 0) return false;
     if (type && !String(r.mime ?? "").toLowerCase().startsWith(type)) return false;
     if (folder && String(r.folder ?? "").toLowerCase() !== folder) return false;
     if (q && !`${r.name ?? ""} ${r.alt ?? ""} ${r.caption ?? ""} ${r.copyright ?? ""}`.toLowerCase().includes(q)) return false;
     return true;
   });
 
-  const mediaInfo = async (f: Row) => {
+  const resolved = await Promise.all(files.map(async (f) => {
     const mime = String(f.mime ?? "");
     const dbFile = await node.app.dbFiles.file(Number(f.id));
     const url = await dbFile.url();
-    if (!mime.startsWith("image/")) return { url, thumb: FILE_SVG };
-    const src = mime === "image/svg+xml"
-      ? url
-      : await dbFile.url({ w: 320, h: 220, fit: "cover" });
-    return { url, thumb: html`<img src="${src}" alt="${f.alt || f.name || ""}" loading=lazy>` };
-  };
+    const isImage = mime.startsWith("image/");
+    const thumb = !isImage
+      ? FILE_SVG
+      : html`<img src="${mime === "image/svg+xml" ? url : await dbFile.url({ w: 320, h: 220, fit: "cover" })}" alt="${f.alt || f.name || ""}" loading=lazy>`;
+    const preview = !isImage
+      ? FILE_SVG
+      : html`<img src="${url}" alt="${f.alt || f.name || ""}">`;
+    return { f, url, thumb, preview };
+  }));
 
-  const content = !files.length
-    ? html.async`<p><small>${t`No media files found. Upload a file above or adjust filters.`}</small></p>`
+  const dialogs = resolved.map(({ f, url, preview }) => {
+    const dlgId = `wp-media-${f.id}`;
+    return html.async`<dialog id="${dlgId}" class=wp-dialog closedby=any aria-labelledby="${dlgId}-t">
+      <div class=wp-dialog-head>
+        <h1 id="${dlgId}-t">${f.name || `#${f.id}`}</h1>
+        <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
+      </div>
+      <div class=wp-dialog-body>
+        <div class=wp-media-preview>${preview}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.85rem;font-size:.85rem">
+          <small>${f.mime || "file"} · ${Math.max(1, Math.round(Number(f.size || 0) / 1024))} KB · Used ${f.uses}×</small>
+          <span style="display:flex;gap:.6rem">
+            <button type=button class=u2-unstyle data-copy-url="${url}" onclick="navigator.clipboard?.writeText(new URL(this.dataset.copyUrl,location.origin).href);const l=this.textContent;this.textContent='Copied';setTimeout(()=>this.textContent=l,1200)">Copy URL</button>
+            <a href="${url}" target=_blank>Open ↗</a>
+          </span>
+        </div>
+        <form method=post class=wp-form>${node.cms.formFields(node)}
+          <input type=hidden name=file_id value="${f.id}">
+          <div class=wp-grid-2>
+            <label>${t`Alt text`} <input name=alt value="${f.alt ?? ""}" placeholder="Describe image…" autofocus></label>
+            <label>${t`Folder`} <input name=folder value="${f.folder ?? ""}" placeholder="e.g. Hero"></label>
+          </div>
+          <label>${t`Caption`} <input name=caption value="${f.caption ?? ""}" placeholder="Caption"></label>
+          <label>${t`Copyright`} <input name=copyright value="${f.copyright ?? ""}" placeholder="Author / License"></label>
+          <div class=wp-dialog-foot>
+            ${Number(f.uses || 0) === 0 ? html.async`<button name=delete_media value=1 class="u2-unstyle -danger" style="margin-inline-end:auto">${t`Delete Unused File`}</button>` : ""}
+            <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
+            <button name=save_meta value=1>${t`Save Metadata`}</button>
+          </div>
+        </form>
+      </div>
+    </dialog>`;
+  });
+
+  const content = !resolved.length
+    ? html.async`<p><small>${t`No media files found. Upload a file or adjust filters.`}</small></p>`
     : view === "grid"
-    ? html.async`<div class=wp-media-grid>${files.map(async (f) => {
-        const { url, thumb } = await mediaInfo(f);
-        return html.async`<div class=wp-media-tile>
-          <div class=-thumb>${thumb}</div>
-          <div class=-meta>
-            <div class=-name title="${f.name}">${f.name || `#${f.id}`}</div>
-            <small>${f.mime || "file"} · ${Math.max(1, Math.round(Number(f.size || 0) / 1024))} KB · ${f.uses}×</small>
-            <div style="display:flex;gap:.5rem;margin-top:.35rem;font-size:.8rem">
-              <button type=button class=u2-unstyle data-copy-url="${url}" onclick="navigator.clipboard?.writeText(new URL(this.dataset.copyUrl,location.origin).href);const t=this.textContent;this.textContent='Copied';setTimeout(()=>this.textContent=t,1200)">Copy URL</button>
+    ? html.async`<div class=wp-media-grid>${resolved.map(({ f, url, thumb }) => html`<div class=wp-media-tile>
+        <div class=-thumb>${thumb}</div>
+        <div class=-meta>
+          <div class=-name title="${f.name}">${f.name || `#${f.id}`}</div>
+          <small>${f.mime || "file"} · ${Math.max(1, Math.round(Number(f.size || 0) / 1024))} KB · ${f.uses}×</small>
+          <div class=wp-row-actions>
+            <button type=button class=u2-unstyle command=show-modal commandfor="wp-media-${f.id}">Details</button>
+            <button type=button class=u2-unstyle data-copy-url="${url}" onclick="navigator.clipboard?.writeText(new URL(this.dataset.copyUrl,location.origin).href);const l=this.textContent;this.textContent='Copied';setTimeout(()=>this.textContent=l,1200)">Copy URL</button>
+            <a href="${url}" target=_blank>Open</a>
+          </div>
+        </div>
+      </div>`)}</div>`
+    : html.async`<table class=u2-table>
+        <thead><tr><th>Preview<th>File<th>Folder<th>Alt text<th></tr></thead>
+        <tbody>${resolved.map(({ f, url, thumb }) => html`<tr>
+          <td style="width:4.5rem">${thumb}
+          <td><b>${f.name || `#${f.id}`}</b><br><small>${f.mime} · ${Math.max(1, Math.round(Number(f.size || 0) / 1024))} KB · ${f.uses}×</small>
+          <td>${f.folder ? html`<span class=wp-pill>${f.folder}</span>` : "—"}
+          <td><small>${f.alt || "—"}</small>
+          <td style="white-space:nowrap">
+            <div class=wp-row-actions style="margin-top:0">
+              <button type=button class=u2-unstyle command=show-modal commandfor="wp-media-${f.id}">Details</button>
+              <button type=button class=u2-unstyle data-copy-url="${url}" onclick="navigator.clipboard?.writeText(new URL(this.dataset.copyUrl,location.origin).href);const l=this.textContent;this.textContent='Copied';setTimeout(()=>this.textContent=l,1200)">Copy URL</button>
               <a href="${url}" target=_blank>Open</a>
             </div>
-            <details>
-              <summary>Edit metadata</summary>
-              <form method=post class=wp-form style="margin-top:.4rem">${node.cms.formFields(node)}
-                <input type=hidden name=file_id value="${f.id}">
-                <label>Alt <input name=alt value="${f.alt ?? ""}" placeholder="Alt text"></label>
-                <label>Caption <input name=caption value="${f.caption ?? ""}" placeholder="Caption"></label>
-                <label>Copyright <input name=copyright value="${f.copyright ?? ""}" placeholder="Author / License"></label>
-                <label>Folder <input name=folder value="${f.folder ?? ""}" placeholder="e.g. Hero"></label>
-                <button name=save_meta value=1>Save</button>
-              </form>
-            </details>
-          </div>
-        </div>`;
-      })}</div>`
-    : html.async`<table class=u2-table>
-        <thead><tr><th>Preview<th>File<th>Metadata</tr></thead>
-        <tbody>${files.map(async (f) => {
-          const { url, thumb } = await mediaInfo(f);
-          return html.async`<tr>
-            <td style="width:4.5rem">${thumb}
-            <td><b>${f.name || `#${f.id}`}</b><br><small>${f.mime} · ${Math.max(1, Math.round(Number(f.size || 0) / 1024))} KB · ${f.uses}×</small>
-              <div style="display:flex;gap:.5rem;margin-top:.25rem;font-size:.8rem">
-                <button type=button class=u2-unstyle data-copy-url="${url}" onclick="navigator.clipboard?.writeText(new URL(this.dataset.copyUrl,location.origin).href);const t=this.textContent;this.textContent='Copied';setTimeout(()=>this.textContent=t,1200)">Copy URL</button>
-                <a href="${url}" target=_blank>Open</a>
-              </div>
-            <td><form method=post class=u2-flex style="gap:.35rem">${node.cms.formFields(node)}
-              <input type=hidden name=file_id value="${f.id}">
-              <input name=alt value="${f.alt ?? ""}" placeholder="Alt text" size=16>
-              <input name=caption value="${f.caption ?? ""}" placeholder="Caption" size=16>
-              <input name=copyright value="${f.copyright ?? ""}" placeholder="Copyright" size=12>
-              <input name=folder value="${f.folder ?? ""}" placeholder="Folder" size=10>
-              <button name=save_meta value=1>Save</button>
-            </form>
-          </tr>`;
-        })}</tbody>
+        </tr>`)}</tbody>
       </table>`;
 
   return html.async`<div class=u2-card style="flex:1">
-    <div class=-head>${t`Media Library`} (${files.length})</div>
+    <div class="-head wp-head-flex">
+      <span>${t`Media Library`} (${resolved.length})</span>
+      <button type=button class=wp-head-btn command=show-modal commandfor=wp-media-upload>${t`+ Upload Media`}</button>
+    </div>
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
-    <details style="padding:.65rem 1rem;border-bottom:1px solid var(--wp-border,color-mix(in srgb,currentColor 14%,transparent))">
-      <summary style="cursor:pointer;font-weight:600">${t`+ Add New Media File`}</summary>
-      <form method=post enctype="multipart/form-data" class=wp-form style="padding:.6rem 0 .2rem">${node.cms.formFields(node)}
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.6rem;align-items:end">
-          <label>${t`File`} <input type=file name=media_file required></label>
-          <label>${t`Alt text (optional)`} <input name=upload_alt placeholder="Describe image…"></label>
-          <label>${t`Folder (optional)`} <input name=upload_folder placeholder="e.g. Hero"></label>
-          <div><button name=upload_media value=1>${t`Upload`}</button></div>
-        </div>
-      </form>
-    </details>
     <div class=wp-toolbar>
       <nav class=wp-tabs>
-        <a href="?view=grid" class="${view === "grid" ? "-active" : ""}">Grid</a>
-        <a href="?view=list" class="${view === "list" ? "-active" : ""}">List</a>
+        <a href="?view=grid${unusedOnly ? "&unused=1" : ""}" class="${view === "grid" ? "-active" : ""}">Grid</a>
+        <a href="?view=list${unusedOnly ? "&unused=1" : ""}" class="${view === "list" ? "-active" : ""}">List</a>
+        <a href="?view=${view}" class="${!unusedOnly ? "-active" : ""}">All <small>(${nonEmpty.length})</small></a>
+        <a href="?view=${view}&unused=1" class="${unusedOnly ? "-active" : ""}">Unused <small>(${unusedCount})</small></a>
       </nav>
       <form method=get>
         <input type=hidden name=view value="${view}">
@@ -174,6 +188,27 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </form>
     </div>
     <div class=-body>${content}</div>
+
+    <dialog id=wp-media-upload class=wp-dialog closedby=any aria-labelledby=wp-media-upload-t>
+      <div class=wp-dialog-head>
+        <h1 id=wp-media-upload-t>${t`Upload New Media`}</h1>
+        <button type=button class=u2-unstyle command=close commandfor=wp-media-upload aria-label="${t`Close`}">×</button>
+      </div>
+      <div class=wp-dialog-body>
+        <form method=post enctype="multipart/form-data" class=wp-form>${node.cms.formFields(node)}
+          <label>${t`Select file`} <input type=file name=media_file required autofocus></label>
+          <div class=wp-grid-2>
+            <label>${t`Alt text (optional)`} <input name=upload_alt placeholder="Describe image…"></label>
+            <label>${t`Folder (optional)`} <input name=upload_folder placeholder="e.g. Hero"></label>
+          </div>
+          <div class=wp-dialog-foot>
+            <button type=button class=u2-unstyle command=close commandfor=wp-media-upload>${t`Cancel`}</button>
+            <button name=upload_media value=1>${t`Upload`}</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+    ${dialogs}
   </div>`;
 }
 

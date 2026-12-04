@@ -19,7 +19,8 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 }
 
 async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { db, t } = node.app;
+  const { db } = node.app;
+  const t = node.app.t.in(name);
   let notice = "";
 
   if (vars.create_hook && typeof vars.url === "string" && vars.url.trim()) {
@@ -48,6 +49,10 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
     await db.exec`DELETE FROM wp_webhook_log WHERE webhook_id = ${id}`;
     await db.exec`DELETE FROM wp_webhook WHERE id = ${id}`;
     notice = `Deleted webhook #${id}.`;
+  }
+  if (vars.clear_logs) {
+    await db.exec`DELETE FROM wp_webhook_log`;
+    notice = "Cleared webhook delivery log.";
   }
   if (vars.ping_hook) {
     const hook = await db.row`SELECT * FROM wp_webhook WHERE id = ${Number(vars.ping_hook)}`;
@@ -117,7 +122,10 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
       </div>
 
       <div class=u2-card>
-        <div class=-head>${t`Recent Deliveries`}</div>
+        <div class=-head style="display:flex">
+          <span>${t`Recent Deliveries`} (${logs.length})</span>
+          ${logs.length ? html.async`<form method=post>${node.cms.formFields(node)}<button name=clear_logs value=1>${t`Clear Log`}</button></form>` : ""}
+        </div>
         <table class=u2-table>
           <thead><tr><th>ID<th>${t`Event`}<th>${t`Status`}<th>${t`Result`}</tr></thead>
           <tbody>${logRows}</tbody>

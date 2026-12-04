@@ -14,7 +14,8 @@ const settingsSchema = {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { db, t } = node.app;
+  const { db } = node.app;
+  const t = node.app.t.in("cms.cont.wp.register");
   if (ctx.user) return html.async`<div class=wp-register><p>${t`You are already signed in.`}</p></div>`;
 
   let error = "";
@@ -69,14 +70,18 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }</u2-alert></div>`;
   }
 
-  return html.async`<form method=post class="wp-register u2-width">${node.cms.formFields(node)}
-    ${error ? html`<u2-alert open variant=warning>${error}</u2-alert>` : ""}
-    <div style="display:none"><label>Website <input name=website tabindex=-1 autocomplete=off></label></div>
-    <label>${t`Username`} <input name=username required autocomplete=username></label>
-    <label>${t`Email`} <input type=email name=email required autocomplete=email></label>
-    <label>${t`Password`} <input type=password name=password required autocomplete=new-password></label>
-    <button name=wp_register value=1>${t`Register`}</button>
-  </form>`;
+  const minLen = Number(node.settings.minPasswordLength()) || 10;
+  return html.async`<div class="wp-register u2-width">
+    <form method=post class=-card>${node.cms.formFields(node)}
+      <h2>${t`Create an Account`}</h2>
+      ${error ? html`<u2-alert open variant=warning>${error}</u2-alert>` : ""}
+      <div style="display:none"><label>Website <input name=website tabindex=-1 autocomplete=off></label></div>
+      <label>${t`Username`} <input name=username required autocomplete=username placeholder="jane.doe"></label>
+      <label>${t`Email`} <input type=email name=email required autocomplete=email placeholder="jane@example.com"></label>
+      <label>${t`Password`} <input type=password name=password required minlength="${minLen}" autocomplete=new-password placeholder="Min. ${minLen} characters"></label>
+      <div><button name=wp_register value=1>${t`Register`}</button></div>
+    </form>
+  </div>`;
 }
 
-export const cms = { node: { render, settingsSchema } };
+export const cms = { node: { render, settingsSchema, css: ["pub/main.css"] } };

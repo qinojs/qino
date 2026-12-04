@@ -32,7 +32,7 @@ function scorePage(title: string, desc: string, hasImage: boolean, searchable: b
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { t } = node.app;
+  const t = node.app.t.in(name);
   let notice = "";
 
   if (vars.save_seo) {
@@ -54,31 +54,51 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const origin = (await node.app.url().catch(() => ctx.req.url.origin + "/")).replace(/\/$/, "");
   const filter = String(ctx.req.query.level ?? "all");
-  const pages = await sitePages(node.app, 120);
+  const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
+  const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
+  const perPage = 25;
+  const pages = await sitePages(node.app, 500);
 
   let good = 0, warn = 0, bad = 0, muted = 0;
-  const rows = [];
-  for (const p of pages) {
-    const [customTitle, pageTitle, desc, img, url, seoUrl] = await Promise.all([
+  const audited = await Promise.all(pages.map(async (p) => {
+    const [customTitle, pageTitleObj, desc, img, seoUrl] = await Promise.all([
       seoText(p, "_title"),
       p.showTitle(),
       seoText(p, "_description"),
       p.cms.image(p, { use: "share" }),
-      p.url(),
       p.urlSeo(ctx.lang),
     ]);
-    const title = String(customTitle || pageTitle.plain() || p.vs.name || `#${p.id}`);
+    const pageTitle = String(pageTitleObj.plain() || p.vs.name || `#${p.id}`);
+    const title = String(customTitle || pageTitle);
     const searchable = Boolean(p.vs.searchable);
     const { level, issues } = scorePage(title, desc, Boolean(img), searchable);
-    if (level === "good") good++;
-    else if (level === "warn") warn++;
-    else if (level === "bad") bad++;
+    return { p, customTitle, pageTitle, title, desc, seoUrl, searchable, level, issues };
+  }));
+
+  const matched = [];
+  for (const item of audited) {
+    if (item.level === "good") good++;
+    else if (item.level === "warn") warn++;
+    else if (item.level === "bad") bad++;
     else muted++;
 
-    if (filter === "issues" && level !== "warn" && level !== "bad") continue;
-    if (filter === "good" && level !== "good") continue;
-    if (filter === "muted" && level !== "muted") continue;
+    if (filter === "issues" && item.level !== "warn" && item.level !== "bad") continue;
+    if (filter === "good" && item.level !== "good") continue;
+    if (filter === "muted" && item.level !== "muted") continue;
+    if (search && !`${item.title} ${item.seoUrl} ${item.desc}`.toLowerCase().includes(search)) continue;
+    matched.push(item);
+  }
 
+  const totalPages = Math.max(1, Math.ceil(matched.length / perPage));
+  const curPage = Math.min(pageNo, totalPages);
+  const visible = await Promise.all(
+    matched.slice((curPage - 1) * perPage, curPage * perPage).map(async (item) => ({ ...item, url: await item.p.url() })),
+  );
+
+  const rows = [];
+  const dialogs = [];
+  for (const { p, customTitle, pageTitle, title, desc, url, seoUrl, searchable, level, issues } of visible) {
+    const dlgId = `wp-seo-${p.id}`;
     rows.push(html.async`<tr>
       <td style="width:3rem;text-align:center"><span class="wp-dot -${level}" title="${level}"></span>
       <td>
@@ -87,25 +107,38 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <a class=-title href="${url}?cms_editmode=1">${title}</a>
           <div class=-desc>${desc || "No meta description set yet."}</div>
         </div>
-        <details style="margin-top:.45rem;font-size:.825rem">
-          <summary style="cursor:pointer;opacity:.8">${t`Edit SEO metadata`}</summary>
-          <form method=post class=wp-form style="padding:.5rem 0 .25rem">${node.cms.formFields(node)}
-            <label>${t`SEO Title`} <small>(${title.length}/60)</small>
-              <input name=seo_title value="${customTitle}" placeholder="${pageTitle.plain() || title}" maxlength=120>
-            </label>
-            <label>${t`Meta Description`} <small>(${desc.length}/160)</small>
-              <textarea name=seo_desc rows=2 maxlength=300 placeholder="Concise summary for search engines (60–160 chars)…">${desc}</textarea>
-            </label>
-            <div class=wp-form-actions>
-              <label style="display:inline-flex;align-items:center;gap:.35rem;margin-inline-end:auto">
-                <input type=checkbox name=seo_searchable value=1${searchable ? " checked" : ""}> ${t`Allow search indexing`}
-              </label>
-              <button name=save_seo value="${p.id}">${t`Save SEO`}</button>
-            </div>
-          </form>
-        </details>
       <td><small>${issues.join(" · ") || "All checks passed"}</small>
+      <td style="white-space:nowrap"><button type=button command=show-modal commandfor="${dlgId}">${t`Edit SEO`}</button>
     </tr>`);
+
+    dialogs.push(html.async`<dialog id="${dlgId}" class=wp-dialog closedby=any aria-labelledby="${dlgId}-t">
+      <div class=wp-dialog-head>
+        <h1 id="${dlgId}-t">${t`SEO Metadata`} · ${title}</h1>
+        <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
+      </div>
+      <div class=wp-dialog-body>
+        <div class=wp-serp style="margin-bottom:.85rem">
+          <div class=-url>${origin}/${seoUrl}</div>
+          <div class=-title id="${dlgId}-pt">${title}</div>
+          <div class=-desc id="${dlgId}-pd">${desc || "No meta description set yet."}</div>
+        </div>
+        <form method=post class=wp-form>${node.cms.formFields(node)}
+          <label>${t`SEO Title`} <small id="${dlgId}-ct">(${title.length}/60)</small>
+            <input name=seo_title value="${customTitle}" placeholder="${pageTitle}" maxlength=120 autofocus oninput="const v=this.value||this.placeholder;document.getElementById('${dlgId}-pt').textContent=v;document.getElementById('${dlgId}-ct').textContent='('+v.length+'/60)'">
+          </label>
+          <label>${t`Meta Description`} <small id="${dlgId}-cd">(${desc.length}/160)</small>
+            <textarea name=seo_desc rows=3 maxlength=300 placeholder="Concise summary for search engines (60–160 chars)…" oninput="const v=this.value;document.getElementById('${dlgId}-pd').textContent=v||'No meta description set yet.';document.getElementById('${dlgId}-cd').textContent='('+v.length+'/160)'">${desc}</textarea>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:.4rem">
+            <input type=checkbox name=seo_searchable value=1${searchable ? " checked" : ""}> ${t`Allow search indexing`}
+          </label>
+          <div class=wp-dialog-foot>
+            <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
+            <button name=save_seo value="${p.id}">${t`Save SEO`}</button>
+          </div>
+        </form>
+      </div>
+    </dialog>`);
   }
 
   const tabs = ([
@@ -114,7 +147,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ["good", "Good", good],
     ["muted", "noindex", muted],
   ] as const).map(([key, label, n]) =>
-    html`<a href="?level=${key}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
+    html`<a href="?level=${key}${search ? `&q=${encodeURIComponent(search)}` : ""}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
 
   return html.async`<div class=u2-card style="flex:1">
@@ -126,11 +159,26 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </span>
     </div>
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
-    <div class=wp-toolbar><nav class=wp-tabs>${tabs}</nav></div>
+    <div class=wp-toolbar>
+      <nav class=wp-tabs>${tabs}</nav>
+      <form method=get>
+        <input type=hidden name=level value="${filter}">
+        <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search pages`}…">
+        <button>${t`Search`}</button>
+      </form>
+    </div>
     <table class=u2-table>
-      <thead><tr><th>Score<th>${t`SERP Preview`}<th>${t`Recommendations`}</tr></thead>
+      <thead><tr><th>Score<th>${t`SERP Preview`}<th>${t`Recommendations`}<th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
+    ${totalPages > 1 ? html.async`<div class=wp-toolbar style="padding:.65rem 1rem;margin:0">
+      <small>${t`Page`} ${curPage} / ${totalPages} (${matched.length})</small>
+      <div style="display:flex;gap:.5rem">
+        ${curPage > 1 ? html`<a href="?level=${filter}${search ? `&q=${encodeURIComponent(search)}` : ""}&p=${curPage - 1}">← Previous</a>` : ""}
+        ${curPage < totalPages ? html`<a href="?level=${filter}${search ? `&q=${encodeURIComponent(search)}` : ""}&p=${curPage + 1}">Next →</a>` : ""}
+      </div>
+    </div>` : ""}
+    ${dialogs}
   </div>`;
 }
 

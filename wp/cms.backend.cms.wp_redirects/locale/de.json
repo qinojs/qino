@@ -1,0 +1,14 @@
+{
+  "New Redirect Rule": "Neue Weiterleitungsregel",
+  "Pattern": "Muster",
+  "Target": "Ziel",
+  "Status": "Status",
+  "Regular Expression": "Regulärer Ausdruck",
+  "Add Rule": "Regel hinzufügen",
+  "Redirect Rules": "Weiterleitungsregeln",
+  "Hits": "Aufrufe",
+  "404 Error Log": "404-Fehlerprotokoll",
+  "Clear Log": "Protokoll leeren",
+  "Path & Last Seen": "Pfad & Zuletzt gesehen",
+  "Create 301 Redirect": "301-Weiterleitung erstellen"
+}

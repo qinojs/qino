@@ -105,10 +105,12 @@ export const api: ApiTree = {
           comment: s.optional(s.string()),
         }),
         execute: async ({ productId, author_name, rating, comment }: { productId: number; author_name: string; rating: number; comment?: string }, ctx: Ctx) => {
+          const cleanAuthor = author_name.trim().slice(0, 120);
+          if (!cleanAuthor) throw new Error("Author name is required.");
           const id = await ctx.app.db.table("wp_product_review").insert({
             product_id: productId,
             usr_id: ctx.user?.id ?? 0,
-            author_name: author_name.trim().slice(0, 120),
+            author_name: cleanAuthor,
             rating: Math.min(5, Math.max(1, Math.round(rating))),
             comment: (comment ?? "").trim().slice(0, 2000),
             approved: false,

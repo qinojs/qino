@@ -2,8 +2,9 @@ import { html, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import { cms as cmsOf } from "@qino/qino/cms";
 
-import { assignTerm, ensureTerm, termsOfPage } from "../wp.taxonomy/mod.ts";
-import { sitePages } from "../wp.workflow/mod.ts";
+import { setPagePassword } from "../wp.password/plugin.ts";
+import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
+import { sitePages, upsertPageMeta as upsertMeta } from "../wp.workflow/mod.ts";
 import { createPreviewToken } from "../wp.workflow/plugin.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
@@ -20,19 +21,6 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
   await backend.uninstall(app, name);
 }
 
-async function upsertMeta(app: App, pageId: number, patch: { status?: string; sticky?: boolean; authorId?: number }) {
-  const now = unixTime();
-  const row = await app.db.row`SELECT author_id, status, sticky FROM wp_page_meta WHERE page_id = ${pageId}`;
-  const authorId = patch.authorId ?? Number(row?.author_id ?? 0);
-  const status = patch.status ?? String(row?.status ?? "approved");
-  const sticky = patch.sticky ?? Boolean(row?.sticky);
-  if (row) {
-    await app.db.exec`UPDATE wp_page_meta SET author_id = ${authorId}, status = ${status}, sticky = ${sticky}, updated_at = ${now} WHERE page_id = ${pageId}`;
-  } else {
-    await app.db.exec`INSERT INTO wp_page_meta (page_id, author_id, status, sticky, updated_at) VALUES (${pageId}, ${authorId}, ${status}, ${sticky}, ${now})`;
-  }
-}
-
 function toDatetimeLocal(ts: unknown): string {
   const n = Number(ts);
   if (!n) return "";
@@ -43,7 +31,8 @@ function toDatetimeLocal(ts: unknown): string {
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { db, t } = node.app;
+  const { db } = node.app;
+  const t = node.app.t.in(name);
   const cm = cmsOf(node.app);
   let notice = "";
 
@@ -137,6 +126,11 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         const ts = Math.floor(new Date(sched).getTime() / 1000);
         if (!Number.isNaN(ts)) await target.set("online_start", ts);
       }
+      if (vars.qe_remove_password) {
+        await setPagePassword(node.app, pid, "");
+      } else if (typeof vars.qe_password === "string" && vars.qe_password.trim()) {
+        await setPagePassword(node.app, pid, vars.qe_password.trim(), String(vars.qe_password_hint ?? "").trim());
+      }
       notice = `Updated #${pid}.`;
     }
   }
@@ -165,19 +159,65 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const { token } = await createPreviewToken(node.app, pid, { usrId: ctx.user?.id ?? 0 });
     notice = `Preview URL: ${await target.url()}?wp_preview=${token}`;
   }
+  if (vars.duplicate_id) {
+    const pid = Number(vars.duplicate_id);
+    const src = await cm.node(pid);
+    if (src.exists()) {
+      const parent = (await src.parent()) ?? await cm.node(1);
+      const copy = await parent.createChild({ access: 0, visible: false, searchable: false, online_start: unixTime() });
+      const origTitle = String((await src.showTitle(ctx.lang)).plain() || src.vs.name || `#${pid}`);
+      await copy.title(ctx.lang, `${origTitle} (Copy)`);
+      await upsertMeta(node.app, copy.id, { authorId: ctx.user?.id ?? 0, status: "approved", sticky: false });
+      const srcMain = await src.cont("main").catch(() => undefined);
+      if (srcMain?.exists()) {
+        const copyFlex = await copy.cont("main", "cms.cont.flexible");
+        for (const child of (await srcMain.children()).values()) {
+          if (child.vs.module === "cms.cont.text") {
+            const val = await (await child.text("main")).lang(ctx.lang).get();
+            const dupText = await copyFlex.createCont({ module: "cms.cont.text" });
+            await (await dupText.text("main")).lang(ctx.lang).set(String(val ?? ""));
+          }
+        }
+      }
+      const termIds = await db.query<Row>`SELECT term_id FROM wp_term_node WHERE page_id = ${pid}`;
+      for (const tr of termIds) await assignTerm(node.app, copy.id, Number(tr.term_id));
+      notice = `Duplicated "${origTitle}" as draft #${copy.id}.`;
+    }
+  }
 
-  const metas = new Map<number, Row>();
-  for (const r of await db.query<Row>`SELECT * FROM wp_page_meta`) metas.set(Number(r.page_id), r);
-  const userRows = await db.query<Row>`SELECT id, username FROM usr ORDER BY username`;
-  const users = new Map<number, string>();
-  for (const u of userRows) users.set(Number(u.id), String(u.username));
+  const [metaRows, pwRows, userRows, termRows, allCategories, allPages] = await Promise.all([
+    db.query<Row>`SELECT * FROM wp_page_meta`,
+    db.query<Row>`SELECT page_id, hint FROM wp_page_password`.catch(() => [] as Row[]),
+    db.query<Row>`SELECT id, username FROM usr ORDER BY username`,
+    db.query<Row>`SELECT tn.page_id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id ORDER BY t.taxonomy, t.name`,
+    db.query<Row>`SELECT slug, name FROM wp_term WHERE taxonomy = ${"category"} ORDER BY name`,
+    sitePages(node.app, 500),
+  ]);
+  const metas = new Map(metaRows.map((r) => [Number(r.page_id), r]));
+  const pwHints = new Map(pwRows.map((r) => [Number(r.page_id), String(r.hint ?? "")]));
+  const users = new Map(userRows.map((u) => [Number(u.id), String(u.username)]));
+  const termsByPage = new Map<number, string[]>();
+  const catsByPage = new Map<number, Set<string>>();
+  for (const tr of termRows) {
+    const pid = Number(tr.page_id);
+    const list = termsByPage.get(pid) ?? [];
+    list.push(String(tr.name));
+    termsByPage.set(pid, list);
+    if (tr.taxonomy === "category") {
+      const set = catsByPage.get(pid) ?? new Set<string>();
+      set.add(String(tr.slug));
+      catsByPage.set(pid, set);
+    }
+  }
 
   const filter = String(ctx.req.query.status ?? "all");
+  const catFilter = String(ctx.req.query.cat ?? "").trim();
   const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
-  const allPages = await sitePages(node.app, 150);
+  const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
+  const perPage = 25;
 
   const counts = { all: 0, published: 0, draft: 0, pending: 0, sticky: 0 };
-  const items = [];
+  const matched: { p: Node; meta?: Row; sticky: boolean; status: "published" | "draft" | "pending" }[] = [];
   for (const p of allPages) {
     const meta = metas.get(p.id);
     const isPublic = await p.isPublic();
@@ -191,59 +231,102 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     if (filter === "draft" && status !== "draft") continue;
     if (filter === "pending" && status !== "pending") continue;
     if (filter === "sticky" && !sticky) continue;
+    if (catFilter && !catsByPage.get(p.id)?.has(catFilter)) continue;
+    matched.push({ p, meta, sticky, status });
+  }
 
-    const [titleObj, url, terms] = await Promise.all([p.showTitle(), p.url(), termsOfPage(node.app, p.id)]);
-    const title = String(titleObj.plain() || p.vs.name || `#${p.id}`);
-    if (search && !title.toLowerCase().includes(search)) continue;
+  // Filter by search if present, otherwise paginate directly before resolving titles/URLs.
+  let pageSlice = matched;
+  if (search) {
+    const kept = [];
+    for (const m of matched) {
+      const title = String((await m.p.showTitle()).plain() || m.p.vs.name || `#${m.p.id}`);
+      if (title.toLowerCase().includes(search)) kept.push(m);
+    }
+    pageSlice = kept;
+  }
+  const totalPages = Math.max(1, Math.ceil(pageSlice.length / perPage));
+  const curPage = Math.min(pageNo, totalPages);
+  const visibleRows = pageSlice.slice((curPage - 1) * perPage, curPage * perPage);
+
+  const resolvedRows = await Promise.all(visibleRows.map(async (row) => {
+    const [titleObj, url] = await Promise.all([row.p.showTitle(), row.p.url()]);
+    return { ...row, title: String(titleObj.plain() || row.p.vs.name || `#${row.p.id}`), url };
+  }));
+
+  const items = [];
+  const dialogs = [];
+  for (const { p, meta, sticky, status, title, url } of resolvedRows) {
+    const termNames = termsByPage.get(p.id) ?? [];
 
     const authorId = Number(meta?.author_id ?? 0);
     const author = users.get(authorId) ?? "—";
     const statusLabel = status === "published" ? "Published" : status === "pending" ? "Pending Review" : "Draft";
     const onlineStartVal = toDatetimeLocal(p.vs.online_start);
+    const isProtected = pwHints.has(p.id);
+    const pwHint = pwHints.get(p.id) ?? "";
+    const dlgId = `wp-qe-${p.id}`;
 
     items.push(html.async`<tr>
       <td style="width:1.75rem"><input type=checkbox name=ids value="${p.id}" form=wp-bulk-form aria-label="Select ${title}">
       <td>
-        ${sticky ? html`<span class="wp-pill -pinned">Pinned</span> ` : ""}<b><a href="${url}?cms_editmode=1">${title}</a></b>
+        ${sticky ? html`<span class="wp-pill -pinned">Pinned</span> ` : ""}${isProtected ? html`<span class="wp-pill -draft">Protected</span> ` : ""}<b><a href="${url}?cms_editmode=1">${title}</a></b>
         <form method=post class=wp-row-actions>${node.cms.formFields(node)}
           <a href="${url}?cms_editmode=1">Edit</a>
+          <button type=button class=u2-unstyle command=show-modal commandfor="${dlgId}">${t`Quick Edit`}</button>
           <a href="${url}" target=_blank>View</a>
           ${status !== "published" ? html`<button class=u2-unstyle name=publish_id value="${p.id}">Publish</button>` : ""}
           <button class=u2-unstyle name=toggle_sticky value="${p.id}">${sticky ? "Unpin" : "Pin"}</button>
+          <button class=u2-unstyle name=duplicate_id value="${p.id}">Duplicate</button>
           <button class=u2-unstyle name=preview_id value="${p.id}">Preview Link</button>
         </form>
-        <details style="margin-top:.3rem;font-size:.825rem">
-          <summary style="cursor:pointer;opacity:.75">${t`Quick Edit`}</summary>
-          <form method=post class=wp-form style="padding:.5rem 0 .25rem">${node.cms.formFields(node)}
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.5rem">
-              <label>${t`Title`} <input name=qe_title value="${title}" required></label>
-              <label>${t`Status`}
-                <select name=qe_status>
-                  <option value=published${status === "published" ? " selected" : ""}>Published</option>
-                  <option value=draft${status === "draft" ? " selected" : ""}>Draft</option>
-                  <option value=pending${status === "pending" ? " selected" : ""}>Pending Review</option>
-                </select>
-              </label>
-              <label>${t`Author`}
-                <select name=qe_author>
-                  <option value="0">—</option>
-                  ${userRows.map((u) => html`<option value="${u.id}"${Number(u.id) === authorId ? " selected" : ""}>${u.username}</option>`)}
-                </select>
-              </label>
-              <label>${t`Publish date`} <input type=datetime-local name=qe_online_start value="${onlineStartVal}"></label>
-            </div>
-            <div class=wp-form-actions style="margin-top:.4rem">
-              <label style="display:inline-flex;align-items:center;gap:.35rem;margin-inline-end:auto"><input type=checkbox name=qe_sticky value=1${sticky ? " checked" : ""}> ${t`Pin to top`}</label>
-              <button name=quick_edit value="${p.id}">${t`Update`}</button>
-            </div>
-          </form>
-        </details>
       <td>${author}
-      <td>${terms.map((tm) => html`<span class=wp-pill>${tm.name}</span> `)}
+      <td><div style="display:flex;flex-wrap:wrap;gap:.25rem;max-width:16rem">${termNames.slice(0, 4).map((n) => html`<span class=wp-pill>${n}</span>`)}${termNames.length > 4 ? html`<span class=wp-pill>+${termNames.length - 4}</span>` : ""}</div>
       <td><span class="wp-pill -${status}">${statusLabel}</span>
     </tr>`);
+
+    dialogs.push(html.async`<dialog id="${dlgId}" class=wp-dialog closedby=any aria-labelledby="${dlgId}-t">
+      <div class=wp-dialog-head>
+        <h1 id="${dlgId}-t">${t`Quick Edit`} · ${title}</h1>
+        <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
+      </div>
+      <div class=wp-dialog-body>
+        <form method=post class=wp-form>${node.cms.formFields(node)}
+          <label>${t`Title`} <input name=qe_title value="${title}" required autofocus></label>
+          <div class=wp-grid-2>
+            <label>${t`Status`}
+              <select name=qe_status>
+                <option value=published${status === "published" ? " selected" : ""}>Published</option>
+                <option value=draft${status === "draft" ? " selected" : ""}>Draft</option>
+                <option value=pending${status === "pending" ? " selected" : ""}>Pending Review</option>
+              </select>
+            </label>
+            <label>${t`Author`}
+              <select name=qe_author>
+                <option value="0">—</option>
+                ${userRows.map((u) => html`<option value="${u.id}"${Number(u.id) === authorId ? " selected" : ""}>${u.username}</option>`)}
+              </select>
+            </label>
+          </div>
+          <label>${t`Publish date`} <input type=datetime-local name=qe_online_start value="${onlineStartVal}"></label>
+          <div class=wp-grid-2>
+            <label>${t`Page password`} <input type=password name=qe_password autocomplete=new-password placeholder="${isProtected ? "•••••• (leave blank to keep)" : "Optional visitor password"}"></label>
+            <label>${t`Password hint`} <input name=qe_password_hint value="${pwHint}" placeholder="Optional hint"></label>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:1rem">
+            <label style="display:inline-flex;align-items:center;gap:.4rem"><input type=checkbox name=qe_sticky value=1${sticky ? " checked" : ""}> ${t`Pin to top`}</label>
+            ${isProtected ? html.async`<label style="display:inline-flex;align-items:center;gap:.4rem"><input type=checkbox name=qe_remove_password value=1> ${t`Remove password`}</label>` : ""}
+          </div>
+          <div class=wp-dialog-foot>
+            <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
+            <button name=quick_edit value="${p.id}">${t`Update`}</button>
+          </div>
+        </form>
+      </div>
+    </dialog>`);
   }
 
+  const qs = (st: string) => `?status=${st}${catFilter ? `&cat=${encodeURIComponent(catFilter)}` : ""}${search ? `&q=${encodeURIComponent(search)}` : ""}`;
   const tabs = ([
     ["all", "All", counts.all],
     ["published", "Published", counts.published],
@@ -251,7 +334,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ["pending", "Pending", counts.pending],
     ["sticky", "Pinned", counts.sticky],
   ] as const).map(([key, label, n]) =>
-    html`<a href="?status=${key}${search ? `&q=${encodeURIComponent(search)}` : ""}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
+    html`<a href="${qs(key)}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
 
   return html.async`<div class=wp-split>
@@ -262,8 +345,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <nav class=wp-tabs>${tabs}</nav>
         <form method=get>
           <input type=hidden name=status value="${filter}">
+          ${allCategories.length ? html`<select name=cat aria-label="Category">
+            <option value="">All categories</option>
+            ${allCategories.map((c) => html`<option value="${c.slug}"${catFilter === String(c.slug) ? " selected" : ""}>${c.name}</option>`)}
+          </select>` : ""}
           <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search posts & pages`}…">
-          <button>${t`Search`}</button>
+          <button>${t`Filter`}</button>
         </form>
       </div>
       <form id=wp-bulk-form method=post class=wp-toolbar style="padding-top:0">${node.cms.formFields(node)}
@@ -286,6 +373,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         </tr></thead>
         <tbody>${items}</tbody>
       </table>
+      ${totalPages > 1 ? html.async`<div class=wp-toolbar style="padding:.65rem 1rem;margin:0">
+        <small>${t`Page`} ${curPage} / ${totalPages} (${pageSlice.length})</small>
+        <div style="display:flex;gap:.5rem">
+          ${curPage > 1 ? html`<a href="${qs(filter)}&p=${curPage - 1}">← Previous</a>` : ""}
+          ${curPage < totalPages ? html`<a href="${qs(filter)}&p=${curPage + 1}">Next →</a>` : ""}
+        </div>
+      </div>` : ""}
+      ${dialogs}
     </div>
 
     <div class="u2-card -side">
