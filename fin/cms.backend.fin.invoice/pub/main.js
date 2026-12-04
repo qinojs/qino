@@ -15,7 +15,6 @@ initNode("backend.fin.invoice", (el) => {
     else if (form.dataset.record) execute(e.submitter, { record: { ...fields(form), id: form.dataset.record } });
     else if (form.dataset.send) execute(e.submitter, { send: { ...fields(form), id: form.dataset.send } });
     else if (form.dataset.sent) execute(e.submitter, { sent: { ...fields(form), id: form.dataset.sent } });
-    else if (form.dataset.note) execute(e.submitter, { note: { ...fields(form), id: form.dataset.note } });
     else if (form.dataset.attach) {
       e.preventDefault();
       files(form.elements.file).then(([file]) => execute(e.submitter, { attach: { id: form.dataset.attach, file } }));
@@ -31,6 +30,7 @@ initNode("backend.fin.invoice", (el) => {
   });
 
   if (form) editor(form);
+  el.querySelectorAll("form[data-note]").forEach(note);
   el.querySelectorAll("iframe[data-sheets]").forEach(sheets);
 
   /** A printed document's A4 sheets, scaled down to the card's width and shown whole. */
@@ -49,6 +49,24 @@ initNode("backend.fin.invoice", (el) => {
     frame.addEventListener("load", fit);
     new ResizeObserver(fit).observe(frame);
     fit();
+  }
+
+  /** The internal note: saved a moment after each change, the page stays. */
+  function note(form) {
+    const state = form.querySelector("[data-state]");
+    let timer, saving = Promise.resolve();
+    const save = () => {
+      saving = saving.then(async () => {
+        state.textContent = "…";
+        try {
+          const answer = await node.api.post({ note: { ...fields(form), id: form.dataset.note } });
+          state.textContent = answer?.ok === false ? answer.message : "✓";
+        } catch (e) {
+          state.textContent = e?.message || String(e);
+        }
+      });
+    };
+    form.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(save, 600); });
   }
 
   /** A draft: saved a moment after each change, and the preview drawn from what was saved. */

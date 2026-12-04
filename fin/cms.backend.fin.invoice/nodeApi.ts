@@ -61,7 +61,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     if (vars.note) {
       const { id, internalNote } = vars.note as Record<string, string>;
       await update(app, Number(id), { internalNote: internalNote ?? null });
-      return { ok: true, message: await t`Saved.` };
+      return { ok: true };
     }
     // when it was sent, by hand: by post, from elsewhere; empty, not yet
     if (vars.sent) {

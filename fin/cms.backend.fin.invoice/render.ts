@@ -414,7 +414,7 @@ async function detail(node: Node, id: number) {
         <input type=date name=date value="${row.sent}"> <button>${t`Save`}</button>
       </form>`) : ""}
       ${field(t`Internal note`, html.async`<form data-note="${id}">
-        <textarea name=internalNote rows=2>${row.internal_note}</textarea> <button>${t`Save`}</button>
+        <textarea name=internalNote rows=2>${row.internal_note}</textarea> <span data-state></span>
       </form>`)}
       ${listing.length ? field(t`Reminded`, html.join(listing.map((r) =>
         html`<a href="${backend.toUrl(pageUrl, { id: r.id })}">${r.number || `#${r.id}`}</a>
