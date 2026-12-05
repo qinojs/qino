@@ -10,7 +10,7 @@ export const css = `
 .-media td { height:calc(var(--rem) * 3.8); vertical-align:middle; } /* room for the slot line, present or not */
 /* no button around the preview: that breaks dragging the image into a text field */
 .-media .-preview { position:relative; width:calc(var(--rem) * 5.4); cursor:pointer; }
-.-media .-preview > :not(.-hint) { display:block; width:100%; height:calc(var(--rem) * 3.4); object-fit:contain; background:var(--cms-light); }
+.-media .-preview > :not(.-hint) { display:block; width:100%; height:calc(var(--rem) * 3.4); object-fit:contain; background:var(--color-area); }
 /* what a click does, over the faded file on hover, always on an empty slot; the pointer passes, so it still drags */
 .-media .-hint { position:absolute; inset:0; display:none; place-content:center; justify-items:center; font-size:.7em; line-height:1.4; pointer-events:none; }
 .-media .-preview:hover > img { opacity:.25; }

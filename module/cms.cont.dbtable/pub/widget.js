@@ -27,7 +27,7 @@ export const css = `
   .-fields > .-th { align-items:end; font-size:.85em; color:#777;
     > * { padding:.2em .25em; }
     > .-flag { writing-mode:vertical-rl; rotate:180deg; justify-self:center; white-space:nowrap; } }
-  .-field { border-top:1px solid var(--cms-light);
+  .-field { border-top:1px solid var(--color-area);
     > * { padding:.25em; }
     > .-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
     > select { width:100%; }

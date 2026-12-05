@@ -12,7 +12,7 @@ export const css = `
 .-fields {
   .-list { display:flex; flex-direction:column; gap:.2em; }
 
-  .-field { border:1px solid var(--cms-light); }
+  .-field { border:1px solid var(--color-area); }
 
   .-head {
     display:flex; align-items:center; gap:.2em;

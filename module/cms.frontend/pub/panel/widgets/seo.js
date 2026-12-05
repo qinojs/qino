@@ -4,7 +4,7 @@ import { unhee } from '@qino/pub/html.js';
 import { t } from '../../js/t.js';
 
 export const css = `
-.-seo :invalid, .-seo .-invalid.-invalid { border-bottom-color:var(--cms-access-3); }
+.-seo :invalid, .-seo .-invalid.-invalid { border-bottom-color:var(--red); }
 .-seo input, .-seo textarea { display:block; width:100%; }
 .-seo textarea { height:calc(var(--rem) * 2.8125); }
 `;

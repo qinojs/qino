@@ -8,12 +8,12 @@
   & > u2-tree.-root::part(row) { display: none; }
   & > u2-tree.-root { margin-inline-start: calc(var(--rem) * -1); }
 
-  & input { color:#000; border:0; background:transparent; padding:0; margin:0; font:inherit; }
+  & input { color: inherit; border: 0; background: transparent; padding: 0; margin: 0; font: inherit; }
   & .-title {
-    border:none;
-    min-width:8.75em;
-    color:var(--cms-dark);
-    text-decoration:none;
+    border: none;
+    min-width: 8.75em;
+    color: var(--color-text);
+    text-decoration: none;
   }
   & .-title > span:first-child {
     overflow: hidden;
@@ -33,7 +33,7 @@
     &.-invisible { opacity:.2; }
   }
   & .-new { animation: blink-animation .2s infinite alternate; }
-  & .-type-c { font-size:10px; }
+  & .-type-c { font-size: .77em; }
   & .-private::after,
     & .-offline::after {
     font-family:'Material Icons';
@@ -44,8 +44,8 @@
   & .-private::after { content:'lock'; }
   & .-offline::after { content:'schedule'; }
   & .-col1, & .-col2 {
-    font-size:11px;
-    opacity:.7;
+    font-size: .85em;
+    opacity: .7;
   }
   & .-col1 { margin-left:.7em; }
   & .-title:hover,

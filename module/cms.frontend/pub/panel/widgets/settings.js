@@ -42,7 +42,7 @@ export default async function (widget, { node, dialogs, signal }) {
       <div style="display:flex;">
         <input ${editmode ? html.raw(`cmstxt=${vs.title_id}`) : ''} value="${unhee(vs.title)}" placeholder="no title"
               class=u2-unstyle style="flex:1;font-size:1.2em">
-        <svg class=-img fill="var(--cms-dark)" width=46 height=46 style="margin-top:-.9em">
+        <svg class=-img fill="var(--color-text)" width=46 height=46 style="margin-top:-.9em">
           <use href="${(icon ?? FALLBACK_ICON()) + '#main'}" />
         </svg>
       </div>

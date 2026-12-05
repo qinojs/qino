@@ -9,8 +9,8 @@ dialog.-fullscreen {
     max-width: none; max-height: none;
     margin: 0; padding: 0; border: 0;
     border-radius: 0; min-width: 0; box-shadow: none;
-    background: #fff;
-    color: var(--cms-dark, #222);
+    background: var(--color-bg, #fff);
+    color: var(--color-text, #222);
     display: flex;
     flex-flow: column;
 

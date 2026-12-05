@@ -48,7 +48,7 @@ html {
   padding-block: .5rem;
   grid-row:2/-1;
   box-shadow: var(--shadow);
-  background:rgba(255,255,255,.4);
+  background: color-mix(in oklch, var(--color-bg) 40%, transparent);
   overflow:auto;
 }
 
@@ -68,7 +68,7 @@ html {
     --size:1.4em;
   }
 }
-#nav .-item:where(:hover, .-active) { background:#fff; }
+#nav .-item:where(:hover, .-active) { background: var(--color-bg); }
 #nav ul { padding-inline-start:0; }
 /* each level one step further in: 3.3rem on the second, 4.4rem on the third … */
 #nav ul ul .-item { padding-left:calc(1.1rem * (var(--level) + 1)); }
@@ -83,7 +83,7 @@ html {
   padding:2rem;
   box-sizing:border-box;
   overflow:auto;
-  background:rgba(255,255,255,.2);
+  background: color-mix(in oklch, var(--color-bg) 20%, transparent);
   position: relative;
   z-index: 0;
   > * {
@@ -112,11 +112,11 @@ html {
     right:.3125rem;
     background: linear-gradient(
       to bottom,
-      var(--cms-dark), var(--cms-dark) 20%,
-      white 20%, white 40%,
-      var(--cms-dark) 40%, var(--cms-dark) 60%,
-      white 60%, white 80%,
-      var(--cms-dark) 80%, var(--cms-dark) 100%
+      var(--color-text), var(--color-text) 20%,
+      var(--color-bg) 20%, var(--color-bg) 40%,
+      var(--color-text) 40%, var(--color-text) 60%,
+      var(--color-bg) 60%, var(--color-bg) 80%,
+      var(--color-text) 80%, var(--color-text) 100%
       );
   }
   #nav > ul {
@@ -128,7 +128,7 @@ html {
     overflow:auto;
     transform: translateY(-101%);
     transition:transform .2s;
-    background:#fff;
+    background: var(--color-bg);
     z-index:1;
     box-shadow: 0 0 .625rem rgba(0,0,0,.4);
   }

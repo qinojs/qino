@@ -278,7 +278,7 @@ function css(){
     position:relative;
     display:flex;
     flex-flow:column;
-    border:1px solid var(--cms-light);
+    border:1px solid var(--color-area);
     border-width:0 1px;
     flex:0 1 auto;
     min-width:160px;
@@ -311,7 +311,7 @@ function css(){
     > li {
       display:block;
       background:#fff;
-      border-top:1px solid var(--cms-light);
+      border-top:1px solid var(--color-area);
       padding:5px 10px;
       position:relative;
 
@@ -370,7 +370,7 @@ function css(){
     right:100%;
     top:0;
     padding:20px;
-    background:var(--cms-dark);
+    background:var(--color-text);
     color:#fff;
     line-height:1.8;
     min-height:80px;
@@ -386,7 +386,7 @@ function css(){
       width:100%;
 
       &:hover {
-        color:var(--cms-dark);
+        color:var(--color-text);
         background:#fff;
       }
     }
@@ -416,7 +416,7 @@ function css(){
     left:-6px;
     width:12px;
     height:12px;
-    background:var(--cms-dark);
+    background:var(--color-text);
     transform:rotate(45deg);
     opacity:0;
     transition:opacity .3s, visibility .3s;

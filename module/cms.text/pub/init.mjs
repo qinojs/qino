@@ -44,12 +44,12 @@ const showEditor = async el => {
   for (const row of data) {
     const sourceLang = data.find((item) => item.text !== false && item.lang !== row.lang)?.lang ?? null;
     const text = (row.text===false?'':row.text);
-    const style = 'border:2px solid var(--cms-dark); padding:.2rem; display:block; '+(row.lang===activeLang?'border-color:var(--cms-access-2)':'');
+    const style = 'border:2px solid var(--color-text); padding:.2rem; display:block; '+(row.lang===activeLang?'border-color:var(--orange)':'');
     const tag = el.tagName === 'TD' ? 'div' : el.tagName;
     parts.push(html.async`
         <div class=-language style="padding:1rem; min-width:20rem; border-right:1px solid">
             <div style="display:flex; align-items:center; margin-bottom:.5rem">
-                <h2 style="text-transform:uppercase; margin:0 auto 0 0;${row.lang===activeLang?'color:var(--cms-access-2)':''}">${row.lang}</h2>
+                <h2 style="text-transform:uppercase; margin:0 auto 0 0;${row.lang===activeLang?'color:var(--orange)':''}">${row.lang}</h2>
                 ${sourceLang ? html.async`<button class=-translate data-source-lang="${sourceLang}">${t`translate from ${sourceLang}`}</button>` : ''}
                 <button class=-history style="margin-left:.2em">${t`history`}</button>
                 <!--button class=-continueAi style="margin-left:.2em" title="Is this useful? Feedback welcome!">AI extend (beta)</button-->
@@ -90,7 +90,7 @@ const showEditor = async el => {
                     <h2 style="margin:0 auto 0 0" title="${row.email}">${date}</h2>
                     <button class=-restore value=${i} style="white-space:nowrap">${t`restore`}</button>
                 </div>
-                <div style="min-height:2em; flex:1; border:.125rem solid var(--cms-dark); overflow:auto; padding:.2rem; max-height:70vh;">${html.raw(row.text ?? '')}</div>
+                <div style="min-height:2em; flex:1; border:.125rem solid var(--color-text); overflow:auto; padding:.2rem; max-height:70vh;">${html.raw(row.text ?? '')}</div>
             </div>`;
     });
     const hDialog = await showDialog(parts);

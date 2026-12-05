@@ -38,13 +38,6 @@ u2-ico[icon]:not(:has(> svg)) {
   --u2-ico-dir:;
   --u2-ico-font: 'Material Icons';
   --color: var(--cms-color);
-  /* legacy --cms-* aliases mapped to u2 tokens for modules still referencing them */
-  --cms-dark: var(--color-text);
-  --cms-light: var(--color-area);
-  --cms-access-0: var(--gray);
-  --cms-access-1: var(--green);
-  --cms-access-2: var(--orange);
-  --cms-access-3: var(--red);
   color: var(--color-text);
   --rem: 13px; /* our own root unit: rem would follow the customer page's html font-size */
   font-size: var(--rem);

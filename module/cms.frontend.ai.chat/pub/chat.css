@@ -19,7 +19,7 @@
     display: flex;
     padding: .4rem;
     border-radius: 50%;
-    background: var(--cms-light, #eee);
+    background: var(--color-area, #eee);
     &[hidden] { display: none }
   }
   & .-user { align-self: flex-end; max-width: 80%; white-space: pre-wrap; background: color-mix(in oklch, var(--accent) 10%, #fff); padding: .3rem; border-radius: .4rem; margin-left: 1.5rem }

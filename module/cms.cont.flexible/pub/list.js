@@ -14,7 +14,7 @@ export const css = `
   .-row {
     display:flex; align-items:center; gap:.2em;
     padding:.4em;
-    border:1px solid var(--cms-light);
+    border:1px solid var(--color-area);
 
     > input {
       flex:1 1 auto; min-width:calc(var(--rem) * 3);

@@ -13,8 +13,8 @@ const loadingMjs = () => import('@qino/pub/c1/loading.mjs');
 const EDITOR_CSS = `
 .-accordion {
     position: relative;
-    background-color: var(--cms-light);
-    color: var(--cms-dark);
+    background-color: var(--color-area);
+    color: var(--color-text);
     padding: .8em 1.2em .7em 1.2em;
     cursor: pointer;
     margin-top: 1em;
@@ -37,7 +37,7 @@ const EDITOR_CSS = `
     &:first-child { margin-top: 0; }
     &:focus {
         color: #fff;
-        background-color: var(--cms-dark);
+        background-color: var(--color-text);
         &::after { content: 'expand_less'; }
     }
     &.-title:first-child {
@@ -47,7 +47,7 @@ const EDITOR_CSS = `
     }
 
     & + div {
-        border: 1px solid var(--cms-light);
+        border: 1px solid var(--color-area);
         transition-duration: .2s;
         transition-property: max-height, padding;
         max-height: 0;

@@ -124,7 +124,7 @@ cms.fileBrowser = class {
             padding:0;
             margin:0;
             border:1px solid #ddd;
-            background:var(--cms-light) 50%/cover no-repeat;
+            background:var(--color-area) 50%/cover no-repeat;
             font-size:.7rem;
             cursor:pointer;
           }
@@ -139,7 +139,7 @@ cms.fileBrowser = class {
             position:relative;
             height:7.5rem;
             border:1px solid #ddd;
-            background:var(--cms-light) 50%/contain no-repeat;
+            background:var(--color-area) 50%/contain no-repeat;
             cursor:pointer;
             transition:transform .15s linear;
             &:hover {

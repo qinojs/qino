@@ -30,10 +30,10 @@ async function publish(pid, subPages){
 // frontend integration
 const css =
 '#qgCmsFrontend1 [itemid=publish].-HasChanges > .-title, #panel [itemid=publish].-HasChanges > .-title { '+
-'  background:var(--cms-access-2); '+
+'  background:var(--orange); '+
 '} '+
 '#qgCmsFrontend1 [itemid=publish].-HasChanges > .-title::before, #panel [itemid=publish].-HasChanges > .-title::before { '+
-'  border-right-color:var(--cms-access-2); '+
+'  border-right-color:var(--orange); '+
 '} '+
 '#qgCmsFrontend1 [itemid=publish].-HasChanges .qgCms_vers_page_changed, #panel [itemid=publish].-HasChanges .qgCms_vers_page_changed { '+
 '  display:block; '+
@@ -57,7 +57,7 @@ const el = dom.el('<div class=-item itemid=publish>'+
       '<br><br><br>'+
       '<h3>Publish</h3>'+
       '<div>Make your draft public!</div>'+
-      '<div class=qgCms_vers_page_changed hidden style="color:var(--cms-access-2);">You have unpublished changes!</div>'+
+      '<div class=qgCms_vers_page_changed hidden style="color:var(--orange);">You have unpublished changes!</div>'+
       '<br>'+
       '<div style="text-align:right">'+
         '<button class=-versionPublish style="width:12.5rem">Publish</button><br><br>'+
