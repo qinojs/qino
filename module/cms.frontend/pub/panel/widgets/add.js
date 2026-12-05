@@ -36,7 +36,7 @@ export default async function (widget, { signal }) {
       <h3>${t`Modules`}</h3>
       <input class=-search placeholder="${t`Search`}..." style="width:50%">
     </header>
-    <div class="add-modules -module-boxes">
+    <div class="add-modules -module-boxes u2-grid">
       ${conts.map((m) => html`<div itemid="${m.name}" title="${m.description}">
         <div class=-title title="${m.name}">${label(m.name)}</div>
         ${svg(m.icon)}
@@ -44,7 +44,7 @@ export default async function (widget, { signal }) {
     </div>
     ${models.length ? html.async`
       <div class=-standalone><br><br><h3>Templates</h3></div>
-      <div class="add-models -module-boxes">
+      <div class="add-models -module-boxes u2-grid">
         ${models.map((n) => html`<div itemid="${n.id}">
           ${svg(icons[n.module])}
           <div class=-title title="${n.id}">${n.title}</div>
@@ -56,7 +56,7 @@ export default async function (widget, { signal }) {
   widget.on('input', '.-search', (inp) => {
     const q = inp.value.toLowerCase();
     for (const b of widget.querySelectorAll('.-module-boxes > *')) {
-      b.style.display = b.textContent.toLowerCase().includes(q) ? 'flex' : 'none';
+      b.style.display = b.textContent.toLowerCase().includes(q) ? '' : 'none';
     }
   });
 

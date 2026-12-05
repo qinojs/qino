@@ -103,42 +103,28 @@
       font-size: 1.2em;
       background: var(--color-area);
       & > .-title { flex: 1; }
+      & > .-icon { font-family: 'Material Icons'; }
     }
     &[open] > summary { color: var(--color-bg); background: var(--color-darker); margin: 0; }
     & > :not(summary) { padding: 1em; max-height: 90vh; overflow: auto; }
     & > [widget=options] { position: relative; } /* phpfile */
   }
 
-  & .-module-boxes {
-    display: grid;
-    grid-gap: calc(var(--rem) * .2);
-    grid-template-columns: repeat(auto-fill, minmax(calc(var(--rem) * 10), 1fr) ) ;
-  }
-  & .-module-boxes > div {
-    display:flex;
-    flex-direction: column;
-    cursor:move;
-    padding:calc(var(--rem) * .625);
-    text-transform:uppercase;
-    font-size:10px;
-    background-color: var(--color-area);
-    color: var(--color-text);
-  }
-  & .-module-boxes > div:hover {
-    box-shadow:0 0 calc(var(--rem) * .375) rgba(0,0,0,.4);
-    background-color: var(--color-darker);
-    color: var(--color-bg);
-  }
-  & .-module-boxes .-img {
-    width:calc(var(--rem) * 3);
-    height:calc(var(--rem) * 3);
-    display:block;
-    margin:calc(var(--rem) * 1.4) auto calc(var(--rem) * 1.4) auto;
-    flex:auto;
-    fill:currentColor;
-  }
-  & .-module-boxes .-title {
-    hyphens: auto;
+  & .-module-boxes.u2-grid {
+    --u2-Gap: .2em;
+    --u2-Items-width: 10em;
+    & > div {
+      display: grid;
+      justify-items: center;
+      cursor: move;
+      padding: .8em;
+      text-transform: uppercase;
+      font-size: .77em;
+      background: var(--color-area);
+      &:hover { box-shadow: var(--shadow); background: var(--color-darker); color: var(--color-bg); }
+    }
+    & .-img { width: calc(var(--rem) * 3); height: calc(var(--rem) * 3); margin-block: calc(var(--rem) * 1.4); fill: currentColor; }
+    & .-title { justify-self: start; }
   }
 
 }
