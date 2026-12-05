@@ -106,6 +106,8 @@
     & > [widget=options] { position: relative; } /* phpfile */
   }
 
+  & .-standalone > header { align-items: center; margin-bottom: 1em; }
+
   & .-module-boxes.u2-grid {
     --u2-Gap: .2em;
     --u2-Items-width: 10em;

@@ -28,7 +28,7 @@ export default async function (widget, { dialogs, signal }) {
 
   await widget.html`<div class=-moreWidget>
     <div class=-standalone>
-      <header class="u2-flex -Between" style="align-items:center; margin-bottom:.75rem">
+      <header class="u2-flex -Between">
         <h3>${t`Logged in as:`} ${me.name}</h3>
         <div class=u2-flex style="--u2-Gap:.4rem">
           <button class=-tour>${t`Start CMS tour`}</button>

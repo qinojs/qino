@@ -32,7 +32,7 @@ export default async function (widget, { signal }) {
   const conts = modules.filter((m) => m.kind === 'cont' && m.name !== 'cms.cont.flexible');
 
   await widget.html`<div class="-add -standalone">
-    <header class="u2-flex -Between" style="align-items:center; margin-bottom:1em">
+    <header class="u2-flex -Between">
       <h3>${t`Modules`}</h3>
       <input class=-search placeholder="${t`Search`}..." style="width:50%">
     </header>
