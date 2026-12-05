@@ -8,9 +8,6 @@
   transition:all .12s ease-in-out;
   will-change:transform, opacity;
 
-  &.-open {
-    opacity:1;
-  }
   &.-sidebar-open {
     transform:translateX(0%);
   }
@@ -104,7 +101,7 @@
       & > .-title { flex: 1; }
       & > .-icon { font-family: 'Material Icons'; }
     }
-    &[open] > summary { color: var(--color-bg); background: var(--color-darker); margin: 0; }
+    &[open] > summary { color: var(--color-bg); background: var(--color-darker); }
     & > :not(summary) { padding: 1em; max-height: 90vh; overflow: auto; }
     & > [widget=options] { position: relative; } /* phpfile */
   }
