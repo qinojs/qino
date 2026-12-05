@@ -49,6 +49,8 @@ export async function walk(
   row: (r: TreeRow) => HtmlString | Promise<HtmlString>,
   opt: { type?: string; readable?: boolean } = {},
 ): Promise<HtmlString> {
+  const treeMod = node.app.modules.get("cms.backend.cms.tree");
+  if (treeMod) ctx.res.html.styles.add(treeMod.modUrl + "pub/main.css");
   const state = treeState(ctx, vars), type = opt.type ?? state.type;
   const self = await (await node.page()).url(), startHint = await node.app.t`Set as start point`;
   const rows: (HtmlString | Promise<HtmlString>)[] = [];
