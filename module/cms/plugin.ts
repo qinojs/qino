@@ -28,6 +28,10 @@ export const settingsSchema = {
             type: "string",
             description: "Name of the active frontend module, e.g. cms.frontend.",
         },
+        ui: {
+            type: "string",
+            description: "Name of the active CMS UI module, e.g. cms.ui.clean: its pub/ui.css goes on top of the default UI. Empty = the default UI.",
+        },
         models: {
             type: "string",
             description: "Default module list for new content.",

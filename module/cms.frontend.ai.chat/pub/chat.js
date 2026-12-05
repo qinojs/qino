@@ -63,7 +63,7 @@ const field = h("textarea", { name: "content", rows: 3, required: true, placehol
 const button = h("button", {}, sendLabel);
 const ask = h("form", { className: "-ask" }, field, button);
 // one title bar, in the panel as in its own window, where it is what moves it (u2-movable)
-const bar = h("div", { className: "-bar" }, h("span", {}, label), fresh, detach);
+const bar = h("div", { className: "-bar" }, h("h3", {}, label), fresh, detach);
 bar.setAttribute("u2-movable-handler", "");
 const box = h("div", { className: "-chat" }, bar,
   h("div", { className: "-scroll" }, log, down), pick, ask); // the arrow over the log, out of its layout

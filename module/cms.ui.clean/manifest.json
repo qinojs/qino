@@ -1,13 +1,10 @@
 {
   "name": "cms.ui.clean",
-  "description": "Minimal, high-contrast CMS UI built directly on u2.",
+  "description": "Clean theme for the CMS UI: calm, high-contrast slate-blue on top of the default UI.",
   "files": [
     "manifest.json",
     "plugin.ts",
-    "pub/base.css",
-    "pub/backend.css",
-    "pub/panel.css",
-    "pub/shadow.js",
+    "pub/ui.css",
     "pub/module.svg"
   ],
   "dependencies": [

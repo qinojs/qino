@@ -1,0 +1,13 @@
+{
+  "name": "cms.ui.wordpress",
+  "description": "WordPress-style theme for the CMS UI: wp-admin colors, menu, admin bar, postboxes and a block-editor-like panel.",
+  "files": [
+    "manifest.json",
+    "plugin.ts",
+    "pub/ui.css",
+    "pub/module.svg"
+  ],
+  "dependencies": [
+    "u2"
+  ]
+}

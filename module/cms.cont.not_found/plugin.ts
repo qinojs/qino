@@ -1,5 +1,5 @@
 import { html, safeEqual, sql, sqlSearch } from "@qino/qino";
-import { cmsCtx } from "@qino/qino/cms";
+import { addUiStyles, cmsCtx } from "@qino/qino/cms";
 
 import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -56,7 +56,7 @@ async function renderEditBox(node: Node, ctx: Ctx) {
   // Only show when the rendered page differs from the request target (i.e. we're on the real 404 page)
   if (cmsCtx(ctx).mainNode === await node.cms.nodeFromRequest()) return "";
 
-  ctx.res.html.styles.add(ctx.req.moduleUrl + "cms/pub/css/ui.css");
+  await addUiStyles(ctx);
   const frontend = String(await ctx.app.settings.cms.frontend || "cms.frontend");
   ctx.res.html.scripts.add(ctx.req.moduleUrl + frontend + "/pub/inline/inline.js");
 

@@ -1,6 +1,6 @@
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { $item, Access, AccessError, ValidationError, fs, hee, s, unixTime } from "@qino/qino";
-import { cms, cmsCtx, policyCss, policyOf } from "@qino/qino/cms";
+import { addUiStyles, cms, cmsCtx, policyCss, policyOf, uiModule } from "@qino/qino/cms";
 import { editorUrl } from "@qino/qino/fileEditor";
 import { send } from "@qino/qino/messaging.email";
 
@@ -246,6 +246,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
       const moduleUrl = ctx.req.moduleUrl;
       const qino = html.jsData.qino ??= {};
       qino.cms ??= {};
+      qino.cms.uiModule = await uiModule(app); // root.js adopts its ui.css into the shadow root
 
       if ((await cms(app).nodeByPath(["system", "not-found"]))?.id !== node.id) {
         const lastKey = inBackend ? "last_backend_page" : "last_frontend_page";
@@ -271,7 +272,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
           html.content += String(await app.t.with("cms", () => panel.default?.()) ?? "");
 
           html.scripts.add(moduleUrl + "cms/pub/js/cms.js");
-          html.styles.add(moduleUrl + "cms/pub/css/ui.css");
+          await addUiStyles(ctx);
 
           html.inlineStyles.add(policyCss(policyOf(ctx.app))); // the site's allowlist, so editor and output agree
           html.styles.add(moduleUrl + name + "/pub/inline/page.css");

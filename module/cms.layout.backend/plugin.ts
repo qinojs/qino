@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { fs, html, moduleIcon } from "@qino/qino";
+import { addUiStyles } from "@qino/qino/cms";
 import * as u2 from "@qino/qino/u2";
 import { imageUrl } from "@qino/qino/user.image";
 
@@ -53,7 +54,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
     "u2/auto.js", // fetches additional elements used by backend modules
   ]);
 
-  resHtml.styles.add(ctx.req.moduleUrl + "cms/pub/css/ui.css");
+  await addUiStyles(ctx);
   const page = await node.page();
 
   // Create default cont if none exists
@@ -70,7 +71,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
     for (const child of nodes) {
       const active = await page.in(child);
       const subs = [...(await child.children({ access: 1, visible: true })).values()];
-      const sub = active && subs.length ? await nav(subs, level + 1) : "";
+      const sub = active && subs.length ? html`<ul>${await nav(subs, level + 1)}</ul>` : "";
       const mod = level === 1 ? app.modules.get(String((await child.conts())[0]?.vs?.module ?? "")) : undefined;
       const use = moduleIcon(mod);
       const icon = use ? html`<svg width=24 height=24 style="flex-shrink:0; height:1.5em; vertical-align:-23.8%">${use}</svg> ` : "";
@@ -80,7 +81,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
       const classes = `-item ${active ? "-active" : ""} ${subs.length ? "-hasSub" : ""}`;
       const item = html`<li><a class="${classes}" style="--level:${level}" href="${await child.url()}">${icon}${
         await (await child.title()).string()}${subIcon}</a>${sub}`;
-      out.push(level === 1 ? item : html`<ul>${item}</ul>`);
+      out.push(item);
     }
     return html.join(out);
   }

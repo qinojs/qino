@@ -1,0 +1,387 @@
+/* WordPress: the CMS UI in the look of wp-admin ("Default" color scheme) — dark admin menu with a blue
+   current item, a dark admin bar, white postboxes on #f0f0f1, and a block-editor-like panel.
+   Loaded after cms/pub/css/ui.css, in the backend page and in the panel's shadow root alike, and only
+   overrides: tokens first, then the backend shell, then the panel. wp-admin has no dark mode: light only. */
+
+:root, :host, qino-cms {
+  --cms-color: #2271b1;
+  --cms-background: #f0f0f1;
+}
+
+/* everything else only inside the CMS UI: never on the website */
+:host, .qgCMS {
+  color-scheme: light;
+  --wp-blue: #2271b1;
+  --wp-blue-dark: #135e96;
+  --wp-menu: #1d2327;
+  --wp-menu-sub: #2c3338;
+  --wp-menu-text: #f0f0f1;
+  --wp-menu-hover: #72aee6;
+  --link: var(--wp-blue);
+  --radius: 4px;
+  --gap: var(--rem);
+  --shadow-x: 0;
+  --shadow-y: 1px;
+  --shadow-blur: 1px;
+  --shadow-color: rgb(0 0 0 / .04);
+  --color-bg: #fff;
+  --color-text: #3c434a;
+  --color-area: #f6f7f7;
+  --color-line: #c3c4c7;
+  --gray: #646970;
+  /* wp-admin's status colors for u2's red/green/orange, dark enough for white badge text */
+  --red: #d63638;
+  --green: #008a20;
+  --orange: #996800;
+
+  --rem: 13px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  line-height: 1.4;
+  color: var(--color-text);
+
+  & a { color: var(--link); }
+  & a:hover { color: var(--wp-blue-dark); }
+  & :is(h1, h2, h3) { color: #1d2327; }
+  & h1 { font-size: 23px; font-weight: 400; }
+  & svg:has(> use) { fill: currentColor; }
+
+  /* .button-primary */
+  & :is(button, .btn):not(.u2-unstyle) {
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--wp-blue);
+    border-radius: 3px;
+    background: var(--wp-blue);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 400;
+    box-shadow: none;
+    &:hover { background: var(--wp-blue-dark); border-color: var(--wp-blue-dark); }
+    &:focus-visible { outline: 0; box-shadow: 0 0 0 1px #fff, 0 0 0 3px var(--wp-blue); }
+  }
+  /* .button-secondary: every dialog button after the first (Cancel …) */
+  & .u2x-modal .-buttons > button:not(:first-child) {
+    background: #f6f7f7;
+    color: var(--wp-blue);
+    &:hover { background: #f0f0f1; color: var(--wp-blue-dark); border-color: var(--wp-blue-dark); }
+  }
+  /* inputs: grey border, blue ring on focus */
+  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select) {
+    min-height: 30px;
+    padding: 0 8px;
+    border: 1px solid #8c8f94;
+    border-radius: 4px;
+    background-color: #fff;
+    color: #2c3338;
+    box-shadow: none;
+    &:focus { border-color: var(--wp-blue); box-shadow: 0 0 0 1px var(--wp-blue); outline: 2px solid transparent; }
+  }
+  & textarea { padding-block: 2px; }
+  /* file inputs stay bare, their button a secondary one */
+  & input[type=file] { padding: 0; border: 0; background: none; box-shadow: none; }
+  & input[type=file]::file-selector-button {
+    min-height: 30px;
+    margin-inline-end: 8px;
+    padding: 0 10px;
+    border: 1px solid var(--wp-blue);
+    border-radius: 3px;
+    background: #f6f7f7;
+    color: var(--wp-blue);
+    font: inherit;
+    cursor: pointer;
+  }
+  & input:is([type=checkbox], [type=radio]) { border-color: #8c8f94; background-color: #fff; accent-color: #3582c4; }
+  /* the count bubble of the admin menu */
+  & .u2-badge { border-radius: 9px; color: #fff; font-size: 11px; font-weight: 600; }
+
+  & .qgSettingsEditor {
+    & > ul { background: transparent; }
+    & .-row { border-color: #f0f0f1; }
+    & .-row:hover { background: #f6f7f7; }
+  }
+
+  /* .postbox */
+  & .u2-card {
+    border: 1px solid var(--color-line);
+    border-radius: 0;
+    background: #fff;
+    box-shadow: 0 1px 1px rgb(0 0 0 / .04);
+    & > .-head {
+      background: #fff;
+      color: #1d2327;
+      border-block-end: 1px solid var(--color-line);
+      margin-bottom: 0;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    & > a.-head {
+      text-decoration: none;
+      &::after { content: "›"; float: right; color: #787c82; font-weight: 400; }
+      &:hover { color: var(--wp-blue); &::after { color: var(--wp-blue); } }
+    }
+  }
+
+  /* .widefat .striped */
+  & .u2-table {
+    & > thead > tr { background: #fff; color: #2c3338; border-block-end: 1px solid var(--color-line); }
+    & > thead > tr > th { font-weight: 400; }
+    &.-Sticky > thead > tr > th { background-color: #fff; }
+    & > tbody > tr > * { border-top-color: transparent; }
+    & > tbody > tr:nth-child(odd) { background: #f6f7f7; }
+    &.cmsBeTree > tbody > tr.-isCont { background: #f0f6fc; }
+  }
+}
+
+/* the block editor's snackbar */
+#cmsConsole {
+  bottom: calc(var(--rem) * 1.5);
+  padding: 12px 24px;
+  border-radius: 2px;
+  background: #1e1e1e;
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 2px 4px rgb(0 0 0 / .3);
+  &.-new { transform: none; }
+}
+
+
+/* backend shell (cms.layout.backend): admin bar on top, admin menu on the left */
+
+html.qgCMS {
+  #container {
+    grid-template-columns: 160px minmax(0, 1fr);
+    grid-template-rows: 32px minmax(0, 1fr);
+    height: 100dvh;
+  }
+
+  #logo, #toolbar {
+    background: var(--wp-menu);
+    color: var(--wp-menu-text);
+    box-shadow: none;
+  }
+
+  #logo {
+    justify-content: start;
+    padding: 0 10px;
+    & svg {
+      height: 18px;
+      & path[fill="#282929"], & path[fill="#d01f2b"], & path[fill="#ad1a24"] { fill: rgb(240 246 252 / .6); }
+      & path[fill="#fffffe"] { fill: var(--wp-menu); }
+    }
+    &:hover svg :is(path[fill="#282929"], path[fill="#d01f2b"], path[fill="#ad1a24"]) { fill: var(--wp-menu-hover); }
+  }
+
+  /* #wpadminbar */
+  #toolbar {
+    padding-inline: 8px;
+    font-size: 13px;
+    & u2-breadcrumb {
+      --u2-breadcrumb-separator: "›";
+      & a { color: var(--wp-menu-text); }
+      & a:hover { color: var(--wp-menu-hover); text-decoration: none; }
+      & > [aria-current] { color: var(--wp-menu-text); }
+    }
+    & nav a {
+      padding: 0 8px;
+      line-height: 32px;
+      color: var(--wp-menu-text);
+      &:hover { background: var(--wp-menu-sub); color: var(--wp-menu-hover); text-decoration: none; }
+    }
+    & [shape=circle] { background: transparent; color: var(--wp-menu-text); border: 0; font-size: 13px; }
+    & [shape=circle]:hover { color: var(--wp-menu-hover); }
+    & .-avatar { width: 18px; height: 18px; border-radius: 0; }
+  }
+
+  /* #adminmenu */
+  #nav {
+    color-scheme: dark;
+    padding: 0 0 12px;
+    background: var(--wp-menu);
+    color: var(--wp-menu-text);
+    box-shadow: none;
+    & :is(ul, li) { margin: 0; }
+    & .-item {
+      gap: 8px;
+      padding: 0 8px 0 10px;
+      min-height: 34px;
+      margin: 0;
+      color: var(--wp-menu-text);
+      font-size: 14px;
+      line-height: 1.3;
+      & > svg { width: 20px; height: 20px; flex-shrink: 0; margin: 0; fill: rgb(240 246 252 / .6); }
+      & > .-subIcon { display: none; }
+    }
+    & .-item:hover { background: var(--wp-menu-sub); color: var(--wp-menu-hover); & > svg { fill: var(--wp-menu-hover); } }
+    & .-item:focus-visible { outline: 2px solid var(--wp-menu-hover); outline-offset: -2px; }
+    /* the current item: blue, with the notch pointing at the page */
+    & .-item.-active {
+      background: var(--wp-blue);
+      color: #fff;
+      & > svg { fill: #fff; }
+      &::after {
+        content: "";
+        position: absolute;
+        inset-inline-end: 0;
+        top: 50%;
+        border: 8px solid transparent;
+        border-inline-end-color: var(--cms-background);
+        translate: 0 -50%;
+      }
+    }
+    /* .wp-submenu */
+    & ul ul {
+      padding: 7px 0 8px;
+      background: var(--wp-menu-sub);
+      & .-item {
+        min-height: 0;
+        padding: 5px 12px 5px calc(12px * (var(--level) - 1)); /* deeper levels step in */
+        color: rgb(240 246 252 / .7);
+        font-size: 13px;
+        & > svg { display: none; }
+      }
+      & .-item:hover { background: none; color: var(--wp-menu-hover); }
+      & .-item.-active { background: none; color: #fff; font-weight: 600; &::after { display: none; } }
+    }
+  }
+
+  #content {
+    gap: 20px;
+    padding: 20px;
+    background: none;
+    & > .u2-flex { width: 100%; gap: 20px; }
+  }
+
+  /* the panel's rail lies on top at the right edge: keep the bar and the content clear of it */
+  body:has(qino-cms) :is(#toolbar, #content) {
+    margin-inline-end: 3.5rem;
+    @media (max-width: 64rem) { margin-inline-end: calc(var(--rem) * 2.5); }
+  }
+
+  @media (max-width: 56.25rem) {
+    #container { grid-template-columns: minmax(0, 1fr); grid-template-rows: 46px minmax(0, 1fr); }
+    #logo { display: none; }
+    #nav {
+      inset: 0 auto auto 0;
+      z-index: 20;
+      width: 46px;
+      height: 46px;
+      margin: 0;
+      padding: 0;
+      &::before { content: "☰"; inset: 0; display: grid; place-items: center; background: none; color: var(--wp-menu-text); font-size: 20px; }
+      & > ul {
+        inset: 46px auto 0 0;
+        width: min(190px, 80vw);
+        background: var(--wp-menu);
+        transform: translateX(-105%);
+        box-shadow: none;
+      }
+      &:where(:hover, :focus-within) > ul { transform: translateX(0); }
+    }
+    #toolbar { padding-inline-start: 54px; }
+    #content { padding: 10px; }
+  }
+
+  @media (forced-colors: active) {
+    .u2-card, #nav, #toolbar { border: 1px solid CanvasText; }
+    #nav .-item.-active { outline: 2px solid Highlight; }
+  }
+}
+
+
+/* panel (cms.frontend, in the shadow root): a block-editor settings sidebar */
+
+:host {
+  #panel {
+    & > .-sidebar {
+      color-scheme: dark;
+      background: var(--wp-menu);
+      box-shadow: none;
+      border-inline-start: 1px solid #e0e0e0;
+    }
+    & > .-sidebar > .-item { border-bottom: 0; }
+    & > .-sidebar > .-item > .-title {
+      position: relative;
+      color: var(--wp-menu-text);
+      &:hover { background: var(--wp-menu-sub); color: var(--wp-menu-hover); }
+      &::before { display: none; }
+      & > .-text { font-size: 13px; font-weight: 400; letter-spacing: 0; padding: 12px 8px; }
+    }
+    & > .-sidebar > .-item.-open > .-title { background: var(--wp-blue); color: #fff; }
+    & > .-sidebar > .-item > .-content {
+      color-scheme: light;
+      color: #1e1e1e;
+      border-inline-start: 1px solid #e0e0e0;
+      box-shadow: none;
+      width: calc(var(--rem) * 40);
+      padding: 0 16px 16px;
+    }
+
+    /* the sidebar header: title and tools in a 60px bar */
+    & .-standalone > header {
+      min-height: 60px;
+      margin: 0 -16px 16px;
+      padding: 0 16px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    & :is(h1, h3) { font-size: 15px; font-weight: 600; color: #1e1e1e; }
+
+    /* .components-panel__body: flat rows split by hairlines, a chevron on the right */
+    & details {
+      margin: 0 -16px;
+      border: 0;
+      border-top: 1px solid #e0e0e0;
+      &:last-child { border-bottom: 1px solid #e0e0e0; }
+      & > summary {
+        padding: 16px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #1e1e1e;
+        background: none;
+        &::after { content: ""; width: 7px; height: 7px; margin-inline-start: auto; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -2px; }
+        &:hover { background: #f0f0f0; }
+        &:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.5px var(--wp-blue); }
+      }
+      &[open] > summary { background: none; color: #1e1e1e; &::after { rotate: -135deg; translate: 0 2px; } }
+      & > :not(summary) { padding: 0 16px 16px; }
+    }
+
+    /* the block inserter grid */
+    & .-module-boxes.u2-grid {
+      --u2-Gap: 8px;
+      --u2-Items-width: 96px;
+      padding-block: 16px;
+      & > div {
+        padding: 8px;
+        background: none;
+        border-radius: 2px;
+        color: #1e1e1e;
+        text-transform: none;
+        font-size: 13px;
+        transition: color .1s, box-shadow .1s;
+        &:hover { background: none; color: var(--wp-blue); box-shadow: inset 0 0 0 1.5px var(--wp-blue); }
+      }
+      & .-img { order: -1; width: 24px; height: 24px; margin-block: 8px; } /* icon above the name */
+      & .-title { justify-self: center; }
+    }
+  }
+
+  #tree {
+    & u2-tree::part(row) { padding-block: 2px; }
+    & u2-tree::part(row):hover { background: #f0f6fc; }
+    & u2-tree[aria-selected="true"]::part(row) { background: #f0f6fc; box-shadow: inset 3px 0 var(--wp-blue); }
+    & .-title { color: #1d2327; }
+    & .-title:hover { font-weight: inherit; color: var(--wp-blue); text-decoration: none; }
+    & [aria-selected="true"] > .-title { color: var(--wp-blue); font-weight: 600; }
+    & [aria-selected="true"] > .-title::after { content: ""; }
+  }
+
+  /* .components-toggle-control */
+  .qgCMS_editmode_switch {
+    & div { background: #fff; border: 1px solid #1e1e1e; box-shadow: none; }
+    & i { background: #1e1e1e; }
+    &.-active div { background: var(--wp-blue); border-color: var(--wp-blue); }
+    &.-active i { background: #fff; }
+  }
+}

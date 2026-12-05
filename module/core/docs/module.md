@@ -73,7 +73,9 @@ The name is the api tree key, the locale namespace, the settings key, the `/m/<n
 and what `dependencies` refer to. It cannot be renamed later.
 
 - **Role prefixes** say where a module plugs in — `CMS.getModules()` looks for `cms.cont.`,
-  `getLayouts()` for `cms.layout.`. Qino defines and reserves them.
+  `getLayouts()` for `cms.layout.`. A `cms.ui.` module is a look for the CMS UI: its `pub/ui.css`
+  goes on top of the default one wherever the site chose it (settings `cms.ui`). Qino defines and
+  reserves them.
 - **The vendor segment** follows the role prefix and belongs to the publisher, so two stores don't
   collide: `cms.cont.acme.blog` vs `cms.cont.other.blog`.
 

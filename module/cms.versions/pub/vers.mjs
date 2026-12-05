@@ -2,6 +2,7 @@ import { debounce, Eventer, dom } from '@qino/pub/c1.js';
 import { api } from '@qino/pub/api.js';
 import { ctx } from '@qino/pub/qino.js';
 import { hee } from '@qino/pub/html.js';
+import { t } from '@qino/pub/t.js';
 
 // scoped query helpers
 const find    = (el, sel) => el.querySelector(':scope '+sel);
@@ -22,12 +23,13 @@ const CmsVersViewer = function(){
     <div id=qgCms_vers tabindex=-1 class=qgCMS popover=manual>
       <div class=-preview></div>
       <div class=-control>
-        <div class=-head>Verlauf</div>
+        <div class=-head></div>
         <ul class=-list></ul>
       </div>
       <style id=x>${css()}</style>
     </div>`
   );
+  t.in('cms')`History`.then((text) => find(this.container, '.-control > .-head').textContent = text);
   this.preview = find(this.container, '.-preview');
   this.iframe1 = document.createElement('iframe');
   this.iframe2 = document.createElement('iframe');
@@ -225,7 +227,7 @@ document.addEventListener('keydown',e=>{
   }
 });
 
-cms.contextMenueContent.addItem('Verlauf', {
+cms.contextMenueContent.addItem(t.in('cms')`History`, {
   icon: moduleUrl+'cms.versions/pub/undo.svg',
   selector: '[qcms-edit], #qgCmsContPosMenu',
   onshow() {
@@ -241,9 +243,10 @@ cms.contextMenueContent.addItem('Verlauf', {
 const sidebarItem = dom.el(`
   <div class=-item itemid=history>
     <div class=-title>
-      <div class=-text>Verlauf</div>
+      <div class=-text></div>
     </div>
   </div>`);
+t.in('cms')`History`.then((text) => sidebarItem.querySelector('.-text').textContent = text); // a panel title: the cms namespace
 panelEl('#qgCmsFrontend1 > .-sidebar > [itemid="more"], #panel > .-sidebar > [itemid="more"]')?.after(sidebarItem)
 sidebarItem.addEventListener('mousedown', e=>{
   e.stopPropagation();
@@ -272,7 +275,7 @@ function css(){
   width:auto; height:auto;       /* override [popover] UA fit-content */
   margin:0; border:0; padding:0; /* reset [popover] UA box */
   overflow:visible;              /* reset [popover] UA overflow:auto */
-  background:#fff;
+  background:var(--color-bg);
 
   > .-control {
     position:relative;
@@ -310,7 +313,7 @@ function css(){
 
     > li {
       display:block;
-      background:#fff;
+      background:var(--color-bg);
       border-top:1px solid var(--color-area);
       padding:5px 10px;
       position:relative;
@@ -319,7 +322,7 @@ function css(){
       &.-loading:after {
         content:"|";
         position:absolute;
-        color:#000;
+        color:currentColor;
         top:5px;
         right:10px;
         animation:spin .5s linear infinite;
@@ -371,7 +374,7 @@ function css(){
     top:0;
     padding:20px;
     background:var(--color-text);
-    color:#fff;
+    color:var(--color-bg);         /* inverted: dark on light and the other way round */
     line-height:1.8;
     min-height:80px;
     min-width:220px;
@@ -387,7 +390,7 @@ function css(){
 
       &:hover {
         color:var(--color-text);
-        background:#fff;
+        background:var(--color-bg);
       }
     }
     .-txt {
@@ -397,8 +400,8 @@ function css(){
       > [mark] {
         padding:.3125rem 0 .3125rem .5rem;
         margin:.5rem 0;
-        border-left:1px solid #fff;
-        background:#555;
+        border-left:1px solid;
+        background:color-mix(in srgb, currentColor 15%, transparent);
         cursor:default;
       }
     }

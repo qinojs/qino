@@ -28,6 +28,7 @@
     "cms.cont.wp.reviews": {},
     "cms.cont.wp.share": {},
     "cms.cont.wp.taxonomy": {},
+    "cms.ui.wordpress": {},
     "starter.wp": {},
     "wp.acf": {},
     "wp.adminbar": {},

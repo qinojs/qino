@@ -1,0 +1,358 @@
+/* Clean: a calm, high-contrast theme for the CMS UI — slate-blue on layered neutral surfaces.
+   Loaded after cms/pub/css/ui.css, in the backend page and in the panel's shadow root alike, and only
+   overrides: tokens first, then the backend shell, then the panel. */
+
+:root, :host, qino-cms {
+  --cms-color: light-dark(#2d4f7c, #4a7bb7); /* resolves where used: outlines on a dark site stay visible */
+  --cms-background: light-dark(#e8ecf2, #0d1117);
+}
+
+/* everything else only inside the CMS UI: never on the website */
+:host, .qgCMS {
+  color-scheme: light dark;
+  --rail: #131922;
+  --link: light-dark(var(--color), #7aa7dc);
+  --radius: calc(var(--rem) * .375);
+  --gap: calc(var(--rem) * .9);
+  --control-padding-x: .65em;
+  --control-padding-y: .4em;
+  --shadow-x: 0;
+  --shadow-y: 1px;
+  --shadow-blur: 3px;
+  --shadow-color: light-dark(rgb(15 23 42 / .1), rgb(0 0 0 / .45));
+  /* layered neutral surfaces: no pitch-black dark mode, no baby-blue areas */
+  --color-bg: light-dark(#ffffff, #151b23);
+  --color-text: light-dark(#111827, #e6edf5);
+  --color-area: light-dark(#f1f4f8, #1c2430);
+  --color-line: light-dark(#cfd7e3, #2d3748);
+  --gray: light-dark(#5a6578, #8b98ab);
+  /* u2 derives red/green/… from --color's lightness: ours is dark, so lift them, more on dark surfaces */
+  --palette-base: light-dark(oklch(from var(--color) .55 max(c, .15) h), oklch(from var(--color) .72 max(c, .15) h));
+
+  --rem: 13.5px;
+  -webkit-font-smoothing: antialiased;
+
+  & a { color: var(--link); }
+  & a:hover { text-underline-offset: .18em; }
+  & svg:has(> use) { fill: currentColor; }
+  & :is(button, .btn):not(.u2-unstyle) { color: #fff; font-weight: 500; }
+  /* secondary: every dialog button after the first (Cancel …) */
+  & .u2x-modal .-buttons > button:not(:first-child) {
+    background: var(--color-area);
+    color: var(--color-text);
+    border: 1px solid var(--color-line);
+  }
+  & input:is([type=checkbox], [type=radio]) { background-color: var(--color-bg); }
+  /* fields on our surfaces, not the browser's grey Field */
+  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=file]), textarea, select) { background-color: light-dark(var(--color-bg), var(--color-area)); }
+  & input[type=color] { box-shadow: 0 0 0 1px var(--color-line); } /* a black swatch stays visible on dark surfaces */
+  /* file inputs stay bare, their button a quiet one */
+  & input[type=file] { padding: 0; border: 0; background: none; box-shadow: none; }
+  & input[type=file]::file-selector-button {
+    margin-inline-end: .6em;
+    padding: var(--control-padding-y) var(--control-padding-x);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius);
+    background: var(--color-area);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+  & .u2-badge { color: light-dark(#fff, #0d1117); } /* the status colors are light on dark surfaces: dark text there */
+
+  & .qgSettingsEditor {
+    & > ul { background: transparent; }
+    & .-row { border-color: color-mix(in oklab, var(--color-line), transparent 45%); }
+    & .-row:hover { background: var(--color-area); }
+    @media (prefers-color-scheme: dark) {
+      & :is(.-toggle, .-rem) > a { filter: invert(1); }
+    }
+  }
+
+  & .u2-card {
+    border: 1px solid var(--color-line);
+    border-radius: calc(var(--rem) * .5);
+    overflow: clip; /* not hidden: a scroll container loses its min-content width and gets squeezed in flex rows */
+    & > .-head {
+      background: var(--color-area);
+      color: var(--color-text);
+      border-block-end: 1px solid var(--color-line);
+      margin-bottom: 0;
+      padding: calc(var(--rem) * .72) calc(var(--rem) * 1.05);
+      font-weight: 600;
+      font-size: calc(var(--rem) * .94);
+      letter-spacing: -.01em;
+    }
+    & > a.-head {
+      transition: background-color .14s, color .14s;
+      &::after { content: "→"; font-weight: 400; color: var(--gray); }
+      &:hover { background: var(--color); color: #fff; text-decoration: none; &::after { color: #fff; } }
+    }
+  }
+
+  & .u2-table {
+    & > thead > tr {
+      background: var(--color-area);
+      color: var(--gray);
+      border-block-end: 1px solid var(--color-line);
+    }
+    & > thead > tr > th {
+      font-size: calc(var(--rem) * .76);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    &.-Sticky > thead > tr > th { background-color: var(--color-area); }
+    & > tbody > tr > * { border-top-color: color-mix(in oklab, var(--color-line), transparent 45%); }
+    &.cmsBeTree > tbody > tr.-isCont { background: var(--color-area); }
+  }
+}
+
+#cmsConsole {
+  padding: calc(var(--rem) * .42) calc(var(--rem) * 1.15);
+  bottom: var(--rem);
+  border-radius: 999px;
+  background: var(--rail);
+  box-shadow: 0 8px 24px rgb(0 0 0 / .28);
+  &.-new { transform: scale(1.05); }
+}
+
+
+/* backend shell (cms.layout.backend) */
+
+html.qgCMS {
+  #container {
+    grid-template-columns: 15.25rem minmax(0, 1fr);
+    grid-template-rows: 3.4rem minmax(0, 1fr);
+    height: 100dvh;
+  }
+
+  #logo, #nav {
+    color-scheme: dark;
+    background: var(--rail);
+    color: #e2e8f0;
+    box-shadow: none;
+  }
+
+  #logo {
+    justify-content: start;
+    padding: 0 1.2rem;
+    border-block-end: 1px solid rgb(255 255 255 / .08);
+    & svg {
+      height: 1.7rem;
+      & path[fill="#282929"] { fill: #f1f5f9; }
+      & path[fill="#fffffe"] { fill: var(--rail); }
+      & path[fill="#d01f2b"] { fill: #7aa7dc; }
+      & path[fill="#ad1a24"] { fill: var(--color); }
+    }
+  }
+
+  #nav {
+    padding: .7rem .6rem 1.4rem;
+    border-inline-end: 1px solid rgb(255 255 255 / .08);
+    & ul { margin: 0; }
+    & ul ul {
+      margin: .15rem 0 .15rem 1.1rem;
+      padding-inline-start: .55rem;
+      border-inline-start: 1px solid rgb(255 255 255 / .12);
+    }
+    & ul ul .-item { padding-left: .72rem; }
+    & .-item {
+      gap: .6rem;
+      padding: .46rem .72rem;
+      margin-block: 1px;
+      border-radius: var(--radius);
+      color: #9fb0c7;
+      font-size: .92rem;
+      font-weight: 500;
+      & > svg { width: 1.1rem; height: 1.1rem; flex-shrink: 0; margin: 0; opacity: .82; }
+      & > .-subIcon { --size: 1.15em; opacity: .65; }
+    }
+    & .-item:hover { background: rgb(255 255 255 / .07); color: #f8fafc; }
+    & .-item:focus-visible { outline: 2px solid #7aa7dc; outline-offset: -2px; }
+    & .-item.-active { background: var(--color); color: #fff; font-weight: 600; }
+    & .-item.-active.-hasSub { background: rgb(255 255 255 / .1); }
+    & .-item:is(.-active, :hover) > svg { opacity: 1; }
+  }
+
+  #toolbar {
+    padding-inline: 1.4rem;
+    background: var(--color-bg);
+    color: var(--color-text);
+    border-block-end: 1px solid var(--color-line);
+    & u2-breadcrumb {
+      --u2-breadcrumb-separator: "›";
+      --u2-breadcrumb-separator-margin-inline: .55rem;
+      font-size: .94rem;
+      & a { color: var(--gray); font-weight: 500; }
+      & a:hover { color: var(--color-text); text-decoration: none; }
+      & > [aria-current] { color: var(--color-text); font-weight: 600; }
+    }
+    & nav a {
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: .78rem;
+      letter-spacing: .04em;
+      padding: .22rem .5rem;
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius);
+      color: var(--color-text);
+      background: var(--color-area);
+      &:hover { text-decoration: none; border-color: var(--color); }
+    }
+    & [shape=circle] {
+      font-size: .86rem;
+      font-weight: 500;
+      padding: .22rem .6rem;
+      border-radius: 999px;
+      background: var(--color-area);
+      border: 1px solid var(--color-line);
+    }
+    & [shape=circle]:has(.-avatar) { padding: 0; border: 0; background: transparent; }
+    & .-avatar { width: 2rem; height: 2rem; }
+  }
+
+  #content {
+    gap: 1.2rem;
+    padding: 1.4rem;
+    background: none;
+    & > .u2-flex { width: 100%; gap: 1.2rem; }
+  }
+
+  /* the panel's rail lies on top at the right edge: keep the bar and the content clear of it */
+  body:has(qino-cms) :is(#toolbar, #content) {
+    margin-inline-end: 3.5rem;
+    @media (max-width: 64rem) { margin-inline-end: calc(var(--rem) * 2.5); }
+  }
+
+  @media (max-width: 56.25rem) {
+    #container { grid-template-columns: minmax(0, 1fr); }
+    #logo { display: none; }
+    #nav {
+      inset: 0 auto auto 0;
+      z-index: 20;
+      width: 2.2rem;
+      height: 2.2rem;
+      margin: .6rem;
+      padding: 0;
+      border-radius: var(--radius);
+      &::before { content: "☰"; inset: 0; display: grid; place-items: center; background: none; font-size: 1.1rem; }
+      & > ul {
+        inset: 3.4rem auto 0 0; /* below the bar: the toggle stays visible */
+        width: min(17rem, 80vw);
+        padding: 1rem .6rem;
+        background: var(--rail);
+        transform: translateX(-105%);
+        box-shadow: 0 12px 32px rgb(0 0 0 / .45);
+      }
+      &:where(:hover, :focus-within) > ul { transform: translateX(0); }
+    }
+    #toolbar { padding-inline-start: 3.4rem; }
+    #content { padding: 1rem; }
+  }
+
+  @media (forced-colors: active) {
+    .u2-card, #nav, #toolbar { border: 1px solid CanvasText; }
+    #nav .-item.-active { outline: 2px solid Highlight; }
+  }
+}
+
+
+/* panel (cms.frontend, in the shadow root) */
+
+:host {
+  #panel {
+    & > .-sidebar {
+      color-scheme: dark;
+      background: var(--rail);
+      border-inline-start: 1px solid rgb(255 255 255 / .08);
+      box-shadow: -4px 0 20px rgb(0 0 0 / .24);
+    }
+    & > .-sidebar > .-item { border-bottom: 1px solid rgb(255 255 255 / .07); }
+    /* a crisp accent bar on the left instead of the arrow */
+    & > .-sidebar > .-item > .-title {
+      color: #9fb0c7;
+      position: relative;
+      &:hover { background: rgb(255 255 255 / .07); color: #f8fafc; }
+      &::before {
+        inset: 0 auto 0 0;
+        width: 3px;
+        border: 0;
+        background: #7aa7dc;
+      }
+      & > .-text { font-size: .9em; font-weight: 600; letter-spacing: .04em; padding: .9em .65em; }
+    }
+    & > .-sidebar > .-item.-open > .-title { background: rgb(255 255 255 / .11); color: #fff; }
+    & > .-sidebar > .-item > .-content {
+      color-scheme: light dark;
+      color: var(--color-text);
+      border-inline-start: 1px solid var(--color-line);
+      box-shadow: -12px 0 36px rgb(0 0 0 / .18);
+      width: calc(var(--rem) * 44);
+      padding: calc(var(--rem) * 1.4) calc(var(--rem) * 1.6);
+    }
+
+    & :is(h1, h3) { font-size: 1.3em; font-weight: 700; letter-spacing: -.01em; }
+    & .-standalone > header {
+      border-bottom: 1px solid var(--color-line);
+      padding-bottom: .55em;
+      margin-bottom: .9em;
+    }
+
+    /* quiet accordions, an accent edge when open */
+    & details {
+      margin-top: calc(var(--rem) * .45);
+      border-color: var(--color-line);
+      border-radius: var(--radius);
+      & > summary {
+        font-size: .92em;
+        font-weight: 600;
+        padding: .58em .85em;
+        border-radius: inherit;
+        transition: background-color .14s;
+        &::after { width: 1em; height: 1em; line-height: 1; text-align: center; color: var(--gray); } /* u2's float arrow is a flex item here, sized in the site's rem */
+      }
+      &:hover { border-color: var(--color); }
+      &[open] > summary {
+        background: var(--color-area);
+        color: var(--color-text);
+        border-inline-start: 3px solid var(--color);
+        border-end-start-radius: 0;
+        border-end-end-radius: 0;
+      }
+    }
+
+    & .-module-boxes.u2-grid {
+      --u2-Gap: calc(var(--rem) * .5);
+      --u2-Items-width: calc(var(--rem) * 7.1);
+      & > div {
+        color: var(--color-text);
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius);
+        padding: calc(var(--rem) * .7) calc(var(--rem) * .5);
+        text-transform: none;
+        font-size: .82em;
+        font-weight: 500;
+        transition: border-color .12s, background-color .12s, color .12s, transform .12s;
+        &:hover { background: var(--color); color: #fff; border-color: var(--color); transform: translateY(-1px); }
+      }
+      & .-img { order: -1; width: calc(var(--rem) * 1.85); height: calc(var(--rem) * 1.85); margin-block: calc(var(--rem) * .2) calc(var(--rem) * .45); opacity: .85; } /* icon above the name */
+      & .-title { justify-self: center; text-align: center; }
+    }
+  }
+
+  #tree {
+    & u2-tree::part(row) { border-radius: var(--radius); padding-block: calc(var(--rem) * .15); padding-inline-end: calc(var(--rem) * .35); }
+    & u2-tree::part(row):hover, & u2-tree[aria-selected="true"]::part(row) { background: var(--color-area); }
+    & .-title { color: var(--color-text); }
+    & .-title:hover { font-weight: inherit; color: var(--link); text-decoration: none; }
+    & [aria-selected="true"] > .-title { color: var(--link); font-weight: 600; }
+    & [aria-selected="true"] > .-title::after { content: ""; }
+  }
+
+  .qgCMS_editmode_switch {
+    & div { background: #222c3c; border: 1px solid rgb(255 255 255 / .16); box-shadow: none; }
+    & i { background: #cbd5e1; }
+    &.-active div { background: var(--color); border-color: #7aa7dc; }
+    &.-active i { background: #fff; }
+  }
+}

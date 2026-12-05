@@ -59,3 +59,4 @@ addStyle('@qino/u2/css/classless/classless.css');
 addStyle('@qino/u2/css/classless/more.css');
 addStyle('cms/pub/css/ui.css');
 addStyle('cms.frontend/pub/css/off.css').then(() => root.host.hidden = false);
+if (globalThis.qino?.cms?.uiModule) addStyle(globalThis.qino.cms.uiModule + '/pub/ui.css'); // the site's chosen CMS UI on top

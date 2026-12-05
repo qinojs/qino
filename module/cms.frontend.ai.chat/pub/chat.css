@@ -5,25 +5,25 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: .5rem;
-  & > .-bar { display: flex; align-items: center; gap: .5rem; & > span { flex: 1; font-weight: bold } }
-  & > .-ask { display: flex; gap: .5rem }
+  gap: calc(var(--rem) * .5);
+  & > .-bar { display: flex; align-items: center; gap: calc(var(--rem) * .5); & > h3 { flex: 1 } }
+  & > .-ask { display: flex; gap: calc(var(--rem) * .5) }
   & > .-scroll { flex: 1; min-height: 0; position: relative; display: flex }
-  & .-log { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: .5rem }
+  & .-log { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: calc(var(--rem) * .5) }
   & > .-pick { align-self: center }
   & .-down { /* over the log's end, out of its layout */
     position: absolute;
-    inset: auto 0 .5rem;
+    inset: auto 0 calc(var(--rem) * .5);
     margin-inline: auto;
     inline-size: max-content;
     display: flex;
-    padding: .4rem;
+    padding: calc(var(--rem) * .4);
     border-radius: 50%;
     background: var(--color-area, #eee);
     &[hidden] { display: none }
   }
-  & .-user { align-self: flex-end; max-width: 80%; white-space: pre-wrap; background: color-mix(in oklch, var(--accent) 10%, #fff); padding: .3rem; border-radius: .4rem; margin-left: 1.5rem }
-  & .-assistant { background: color-mix(in oklch, var(--gray) 10%, #fff); padding: .3rem; border-radius: .4rem; margin-right: 1.5rem;
+  & .-user { align-self: flex-end; max-width: 80%; white-space: pre-wrap; background: color-mix(in oklch, var(--accent) 10%, var(--color-bg)); padding: calc(var(--rem) * .3); border-radius: calc(var(--rem) * .4); margin-left: calc(var(--rem) * 1.5) }
+  & .-assistant { background: color-mix(in oklch, var(--gray) 10%, var(--color-bg)); padding: calc(var(--rem) * .3); border-radius: calc(var(--rem) * .4); margin-right: calc(var(--rem) * 1.5);
     & > :first-child { margin-top: 0 }
     & > :last-child { margin-bottom: 0 } }
   & .-note { opacity: .6; font-size: .8em }
@@ -33,21 +33,21 @@
 }
 .-ai-chat-float {
   position: fixed;
-  inset: auto 1rem 1rem auto;
+  inset: auto var(--rem) var(--rem) auto;
   z-index: 2147483000;
   display: flex;
   flex-direction: column;
-  gap: .5rem;
-  inline-size: min(26rem, calc(100vw - 2rem));
-  block-size: min(34rem, calc(100vh - 2rem));
-  padding: .5rem;
+  gap: calc(var(--rem) * .5);
+  inline-size: min(calc(var(--rem) * 26), calc(100vw - var(--rem) * 2));
+  block-size: min(calc(var(--rem) * 34), calc(100vh - var(--rem) * 2));
+  padding: calc(var(--rem) * .5);
   box-sizing: border-box;
   margin: 0;
   border: 0;
   resize: both;
   overflow: hidden;
   color-scheme: light;
-  box-shadow: 0 0 .875rem rgba(0,0,0,.5);
+  box-shadow: 0 0 calc(var(--rem) * .875) rgba(0,0,0,.5);
   &:not(:popover-open) { display: none }
   & .-bar { cursor: move }
 }
