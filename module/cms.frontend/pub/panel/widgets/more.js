@@ -8,7 +8,6 @@ import { ctx } from '@qino/pub/qino.js';
 export const css = `
 .-moreWidget .-feedbackform textarea { width:100%; height:12.5rem; margin-bottom:.5em; }
 .-moreWidget .-feedbackform button { width:100%; }
-.-moreWidget .-pwchange table { width:13.4375rem; }
 .-moreWidget .-pwchange input { width:100%; }
 .-moreWidget .-thanks { color:#4c4; display:block; margin:.5em 0; }
 `;
@@ -42,22 +41,18 @@ export default async function (widget, { dialogs, signal }) {
     </div>
     <details open>
       <summary><span class=-title>${t`Feedback / Support`}</span></summary>
-      <div>
-        <form class=-feedbackform>
-          <textarea name=msg required placeholder="${t`Message to:`} ${me.email}">${draft}</textarea>
-          <button>${t`send`}</button>
-        </form>
-      </div>
+      <form class=-feedbackform>
+        <textarea name=msg required placeholder="${t`Message to:`} ${me.email}">${draft}</textarea>
+        <button>${t`send`}</button>
+      </form>
     </details>
     <details>
       <summary><span class=-title>${t`Change password`}</span></summary>
-      <div>
-        <form class="-pwchange u2-stack" style="--u2-Gap:.4rem; width:13.4375rem">
-          <input type=password name=new autocomplete=new-password placeholder="${t`new password`}">
-          <input type=password name=new2 autocomplete=new-password placeholder="${t`repeat new password`}">
-          <div><button>${t`change`}</button></div>
-        </form>
-      </div>
+      <form class="-pwchange u2-stack" style="--u2-Gap:.4rem; width:13.4375rem">
+        <input type=password name=new autocomplete=new-password placeholder="${t`new password`}">
+        <input type=password name=new2 autocomplete=new-password placeholder="${t`repeat new password`}">
+        <div><button>${t`change`}</button></div>
+      </form>
     </details>
     <details>
       <summary><span class=-title>${t`CMS settings`}</span></summary>

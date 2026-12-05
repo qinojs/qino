@@ -70,7 +70,6 @@
     z-index:-2;
     width:calc(var(--rem) * 50); /* min-width => bigger if content bigger (not working with max-width) */
     padding:calc(var(--rem) * 1.875);
-    box-sizing:border-box;
     max-width:calc(100vw - 100%);
     overflow:auto;
     overscroll-behavior: none;
@@ -127,27 +126,16 @@
     & .-title { justify-self: start; }
   }
 
-}
+  @media (max-width: 53.75rem) {
+    & > .-sidebar, & > .-sidebar > .-item > .-content { box-shadow: none; }
+  }
+  @media (max-width: 64rem) {
+    & > .-sidebar > .-item {
+      width: calc(var(--rem) * 2.5);
+      & > .-content { padding: 0; }
+      & > .-title > .-text { font-size: 1em; }
+    }
+    & .-standalone { padding: calc(var(--rem) * .625); }
+  }
 
-@media (max-width:53.75rem) {
-  #panel > .-sidebar {
-    box-shadow:none;
-  }
-  #panel > .-sidebar > .-item > .-content {
-    box-shadow:none;
-  }
-}
-@media (max-width:64rem) {
-  #panel > .-sidebar > .-item > .-content {
-    padding:0;
-  }
-  #panel .-standalone {
-    padding:calc(var(--rem) * .625);
-  }
-  #panel > .-sidebar > .-item {
-    width:calc(var(--rem) * 2.5);
-  }
-  #panel > .-sidebar > .-item > .-title > .-text {
-    font-size:1em;
-  }
 }

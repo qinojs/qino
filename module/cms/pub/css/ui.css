@@ -46,7 +46,6 @@ u2-ico[icon]:not(:has(> svg)) {
   --cms-access-2: var(--orange);
   --cms-access-3: var(--red);
   color: var(--color-text);
-  accent-color: var(--color);
   --rem: 13px; /* our own root unit: rem would follow the customer page's html font-size */
   font-size: var(--rem);
   text-align:left;
@@ -55,7 +54,6 @@ u2-ico[icon]:not(:has(> svg)) {
   & a:hover { text-decoration:underline; }
   & small { color: var(--gray); }
 
-  & table { font-size:inherit; }
   & :is(input, textarea, select):not([type=range]):user-invalid { border-color: var(--red); }
 
   & .-access-0 { color: var(--gray); }
@@ -70,9 +68,9 @@ u2-ico[icon]:not(:has(> svg)) {
   /* tables */
   & .u2-table {
     --u2-Gap: .9rem;
-    & > tbody > tr:is(:hover, .active) { background-color: var(--color-area, #fafafa); }
+    & > tbody > tr:is(:hover, .active) { background-color: var(--color-area); }
     & > tbody > tr > * {
-      border-top: 1px solid var(--gray-lighter, #ddd);
+      border-top: 1px solid var(--gray-lighter);
       vertical-align: middle;
     }
     &.-noborder > tbody > tr > * { border-top: 0; }
@@ -81,7 +79,7 @@ u2-ico[icon]:not(:has(> svg)) {
       font-weight: 600;
       & > tr > * { vertical-align: bottom; }
     }
-    &.-Sticky > thead > tr > th { background-color: var(--color-bg, Canvas); }
+    &.-Sticky > thead > tr > th { background-color: var(--color-bg); }
     & :where(img, audio, video, svg) {
       display: block;
       margin: auto;
@@ -152,7 +150,7 @@ u2-ico[icon]:not(:has(> svg)) {
   }
 
   u2-alert {
-    background: color-mix(in oklch, var(--color), var(--color-bg, #fff) 88%);
+    background: color-mix(in oklch, var(--color), var(--color-bg) 88%);
     border-radius: var(--radius);
   }
   u2-code {
