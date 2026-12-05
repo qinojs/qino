@@ -2,6 +2,7 @@
 import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '../../js/t.js';
+import { section } from '../widget.js';
 
 const MODELS = ['cms', 'models'];
 
@@ -43,16 +44,9 @@ export default async function (widget, { node, superuser, signal }) {
     <textarea class=-childXML rows=4>${settings?.childXML}</textarea>
   </div>`;
 
-  // Nested widgets, framed with native <details> so the panel's toggle handler persists state.
+  // Nested widgets, framed like the panel's so the toggle handler persists their state.
   for (const [name, title] of [['sets', await t`Settings`], ['txts', await t`Texts`]]) {
-    const det = document.createElement('details');
-    det.open = !!cms.panel.widgets.has(name)?.get({ silent: true });
-    det.innerHTML = `<summary><span class=-title>${title}</span></summary>`;
-    const child = widget.widget(new URL(`./${name}.js`, import.meta.url), { node });
-    child.className = '-content';
-    child.setAttribute('widget', name); // key for the saved open state
-    det.append(child);
-    widget.append(det);
+    widget.append(section(title, name, widget.widget(new URL(`./${name}.js`, import.meta.url), { node })));
   }
 
   widget.on('change', '.-visible', (inp) => ref.patch({ visible: inp.checked }));

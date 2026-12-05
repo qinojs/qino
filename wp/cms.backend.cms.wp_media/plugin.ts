@@ -124,7 +124,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const content = !resolved.length
     ? html.async`<p><small>${t`No media files found. Upload a file or adjust filters.`}</small></p>`
     : view === "grid"
-    ? html.async`<div class=wp-media-grid>${resolved.map(({ f, url, thumb }) => html`<div class=wp-media-tile>
+    ? html.async`<div class=u2-grid>${resolved.map(({ f, url, thumb }) => html`<div class=wp-media-tile>
         <div class=-thumb>${thumb}</div>
         <div class=-meta>
           <div class=-name title="${f.name}">${f.name || `#${f.id}`}</div>
@@ -153,7 +153,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </table>`;
 
   return html.async`<div class=u2-card style="flex:1">
-    <div class="-head wp-head-flex">
+    <div class="-head u2-flex">
       <span>${t`Media Library`} (${resolved.length})</span>
       <button type=button class=wp-head-btn command=show-modal commandfor=wp-media-upload>${t`+ Upload Media`}</button>
     </div>

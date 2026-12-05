@@ -111,3 +111,15 @@ export function widget(src, context = {}) {
   states.set(el, { el, src: new URL(src, import.meta.url).href, context, gen: 0, abort: null, cleanup: null });
   return el; // runs on connect
 }
+
+/** Frame widget `child` as a panel accordion; `name` keys its saved open state. */
+export function section(title, name, child) {
+  const el = document.createElement('details');
+  el.open = !!cms.panel.widgets.has(name)?.get({ silent: true });
+  el.innerHTML = '<summary><span class=-title></span></summary>';
+  el.firstElementChild.firstElementChild.textContent = title;
+  child.className = '-content';
+  child.setAttribute('widget', name);
+  el.append(child);
+  return el;
+}

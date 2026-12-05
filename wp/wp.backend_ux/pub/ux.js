@@ -20,7 +20,7 @@ if (cfg) {
     dlg.className = "wp-palette-dialog";
     dlg.setAttribute("closedby", "any");
     dlg.setAttribute("aria-label", "Quick Jump");
-    dlg.innerHTML = `<input type="search" placeholder="Jump to backend, page, or user… (↑↓ Enter · Esc)"><ul></ul>`;
+    dlg.innerHTML = `<div><input type="search" placeholder="Jump to backend, page, or user… (↑↓ Enter · Esc)"><ul></ul></div>`;
     const input = dlg.querySelector("input");
     const list = dlg.querySelector("ul");
     let activeIdx = 0;
@@ -116,7 +116,8 @@ if (cfg) {
 
       const body = document.createElement("div");
       const grid = document.createElement("div");
-      grid.className = "wp-glance-grid";
+      grid.className = "u2-grid";
+      grid.style.cssText = "--u2-Items-width:8.5rem; --u2-Gap:.6rem; margin-top:.5rem";
       for (const s of res.stats) {
         const a = document.createElement("a");
         a.className = "wp-glance-stat";

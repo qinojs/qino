@@ -95,12 +95,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     matched.slice((curPage - 1) * perPage, curPage * perPage).map(async (item) => ({ ...item, url: await item.p.url() })),
   );
 
+  const LEVEL_COLOR: Record<string, string> = { good: "var(--green)", warn: "var(--orange)", bad: "var(--red)", muted: "var(--gray)" };
   const rows = [];
   const dialogs = [];
   for (const { p, customTitle, pageTitle, title, desc, url, seoUrl, searchable, level, issues } of visible) {
     const dlgId = `wp-seo-${p.id}`;
     rows.push(html.async`<tr>
-      <td style="width:3rem;text-align:center"><span class="wp-dot -${level}" title="${level}"></span>
+      <td style="width:3rem;text-align:center"><span class=u2-badge style="--color:${LEVEL_COLOR[level]}" title="${level}"></span>
       <td>
         <div class=wp-serp>
           <div class=-url>${origin}/${seoUrl}</div>
@@ -155,9 +156,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   return html.async`<div class=u2-card style="flex:1">
     <div class=-head>${t`SEO Audit & Google SERP Preview`}
       <span style="margin-inline-start:1rem;font-weight:400;font-size:.85em">
-        <span class="wp-dot -good"></span> ${good} &nbsp;
-        <span class="wp-dot -warn"></span> ${warn} &nbsp;
-        <span class="wp-dot -bad"></span> ${bad}
+        <span class=u2-badge style="--color:var(--green)"></span> ${good} &nbsp;
+        <span class=u2-badge style="--color:var(--orange)"></span> ${warn} &nbsp;
+        <span class=u2-badge style="--color:var(--red)"></span> ${bad}
       </span>
     </div>
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}

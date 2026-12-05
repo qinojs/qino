@@ -4,19 +4,10 @@ import { api } from '@qino/pub/api.js';
 import { t } from '../../js/t.js';
 import { ctx } from '@qino/pub/qino.js';
 
-import { widget as mount } from '../widget.js';
+import { widget as mount, section } from '../widget.js';
 import { modules as moduleList, shortName } from './modules.js';
 
 const FALLBACK_ICON = () => ctx.moduleUrl + 'cms.frontend/pub/img/module_default.svg';
-
-/** The panel's accordion section. The widget fills in title and badges as it announces them. */
-function section(title, open) {
-  const el = document.createElement('details');
-  el.open = open;
-  el.innerHTML = '<summary><span class=-title></span></summary>';
-  el.firstElementChild.firstElementChild.textContent = title;
-  return el;
-}
 
 function announce(head, { head: title, badge }) {
   if (title) head.firstElementChild.textContent = title;
@@ -75,12 +66,10 @@ export default async function (widget, { node, dialogs, signal }) {
 
   // Every accordion below is a widget module named by the list.
   for (const w of widgets) {
-    const det = section(w.title ?? w.name, !!cms.panel.widgets.has(w.name)?.get({ silent: true }));
     const child = mount(w.src, { node: { id: node.id }, dialogs, ...w.context });
-    child.className = '-content';
-    child.setAttribute('widget', w.name);
+    const det = section(w.title ?? w.name, w.name, child);
+    // the widget fills in title and badges as it announces them
     child.addEventListener('qcms-widget-head', ({ detail }) => announce(det.firstElementChild, detail));
-    det.append(child);
     widget.append(det);
   }
 

@@ -58,7 +58,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const presetCards = Object.entries(PRESETS).map(([key, p]) => html`<button name=apply_preset value="${key}" class="u2-unstyle wp-preset-card${activePreset === key ? " -active" : ""}">
     <strong>${p.label}</strong>
-    <span class=wp-preset-swatches>
+    <span class="wp-preset-swatches u2-flex" style="--u2-Gap:.25rem">
       <span style="background:${p.bg || "#ffffff"}"></span>
       <span style="background:${p.fg || "#111827"}"></span>
       <span style="background:${p.primary || "#2271b1"}"></span>
@@ -71,7 +71,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const picker = HEX.test(cur) ? cur : HEX.test(fallback) ? fallback : swatch;
     return html.async`<div class=wp-field>
       <span>${label}</span>
-      <div class=wp-color-row>
+      <div class="wp-color-row u2-flex" style="--u2-Gap:.4rem; align-items:center">
         <input type=color value="${picker}">
         <input name="${field}" value="${cur}" placeholder="${fallback || "default"}">
       </div>
@@ -86,7 +86,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <input type=hidden name=preset value="${activePreset}">
         <div class=wp-field>
           <span>${t`Style Presets (1-click)`}</span>
-          <div class=wp-preset-grid>${presetCards}</div>
+          <div class=u2-grid style="--u2-Items-width:9.5rem; --u2-Gap:.5rem">${presetCards}</div>
         </div>
         ${colorField(t`Primary color`, "primary", primary, base.primary, "#2271b1")}
         ${colorField(t`Accent color`, "accent", accent, base.accent, "#d97706")}
