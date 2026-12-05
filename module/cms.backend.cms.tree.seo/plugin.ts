@@ -22,7 +22,7 @@ async function renderTree(node: Node, { ctx }: { ctx: Ctx }) {
   const t = node.app.t;
   const path = await breadcrumb(node, ctx);
 
-  return html.async`<div class=u2-card style="flex:0 1 auto">
+  return html.async`<div class=u2-card>
   <div class=-head>${t`SEO`} (${ctx.lang})</div>
   <div>${path}</div>
   <table class="u2-table cmsBeTree">

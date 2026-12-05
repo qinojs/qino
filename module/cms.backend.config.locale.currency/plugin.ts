@@ -57,7 +57,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const updated = await set.updated;
   const state = updated ? `${await t`last`} ${showTime(Number(updated))} · ${await set.source}` : await t`never fetched`;
 
-  return html.async`<div class=u2-card style="flex:0 1 auto">
+  return html.async`<div class=u2-card>
   <div class=-head>
     ${t`Exchange rates`}
   </div>

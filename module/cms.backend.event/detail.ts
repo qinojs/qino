@@ -73,7 +73,7 @@ export default async function (panel: Node, id: number, picker: () => Promise<{ 
       </div>
     </section>
     ${renderAccess(event, write)}
-    ${write ? html`<div data-event-widget="${id}" data-widget-src="${panel.app.modules.get("cms.cont.event")!.modUrl}pub/widget.js"></div>` : html.async`<section class=u2-card style="flex:0 1 auto">
+    ${write ? html`<div data-event-widget="${id}" data-widget-src="${panel.app.modules.get("cms.cont.event")!.modUrl}pub/widget.js"></div>` : html.async`<section class=u2-card>
       <div class=-head>${t`Dates`}</div>
       ${dates.length ? html`<ul>${formatDates(dates, ctx.lang, await zoneOf(panel.app, row)).map((date) => html`<li>${date}</li>`)}</ul>` : html.async`<p>${t`No date yet`}</p>`}
     </section>`}

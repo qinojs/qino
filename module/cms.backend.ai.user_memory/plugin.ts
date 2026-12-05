@@ -137,17 +137,17 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (usr) {
     const vars = { usr }, username = await db.one`SELECT username FROM usr WHERE id = ${usr}`;
     return html.async`<div class=u2-flex>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card>
       <div class=-head><a href="${pageUrl(node)}">${t`User memories`}</a> › ${t`User`} ${usr} ${colored(username)}</div>
       <table class=u2-table cms-part=memories>${memories(node, { vars })}</table>
     </div>
-    <div class=u2-card style="flex:0 1 auto"><div class=-head>${t`Sessions`}</div><table class=u2-table cms-part=sessions>${sessions(node, { vars })}</table></div>
+    <div class=u2-card><div class=-head>${t`Sessions`}</div><table class=u2-table cms-part=sessions>${sessions(node, { vars })}</table></div>
   </div>`;
   }
   return html.async`<div class=u2-flex>
-    <div class=u2-card style="flex:0 1 auto"><div class=-head>${t`Users`}</div><table class=u2-table cms-part=users>${users(node)}</table></div>
-    <div class=u2-card style="flex:0 1 auto"><div class=-head>${t`Latest memories`}</div><table class=u2-table cms-part=list>${list(node)}</table></div>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card><div class=-head>${t`Users`}</div><table class=u2-table cms-part=users>${users(node)}</table></div>
+    <div class=u2-card><div class=-head>${t`Latest memories`}</div><table class=u2-table cms-part=list>${list(node)}</table></div>
+    <div class=u2-card>
       <div class=-head>${t`Try decide`}</div>
       <form class=u2-flex data-try>
         <input name=content required placeholder="${t`A memory, e.g. always answer in German`}">

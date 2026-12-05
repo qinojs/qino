@@ -72,7 +72,7 @@ async function check(node: Node, { vars }: { vars: Record<string, unknown> }) {
 function render(node: Node) {
   const t = node.app.t;
   return html.async`
-<div class=u2-card style="flex:0 1 auto">
+<div class=u2-card>
   <div class=-head>${t`Health`}</div>
   <div>
     <label><input type=checkbox data-all> ${t`All checks`}</label>

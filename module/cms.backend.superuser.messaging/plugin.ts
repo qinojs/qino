@@ -49,7 +49,7 @@ async function renderOverview(node: Node, ctx: Ctx, url: URL) {
   ]);
 
   return html.async`<div class=u2-flex>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card>
       <div class=-head>${t`Messages`}</div>
       <div>
         <form method=get data-filter>
@@ -360,7 +360,7 @@ async function userCard(node: Node, url: URL, usrId: number) {
     SELECT u.id, u.username, u.given_name, u.family_name
     FROM usr u
     ORDER BY u.family_name, u.given_name, u.username, u.id`;
-  return html.async`<div class=u2-card style="flex-grow:0">
+  return html.async`<div class=u2-card>
     <div class=-head>${app.t`User`}</div>
     <form class=-body method=get action="${url.pathname}">
       ${hidden(url, ["usr", "msg"])}

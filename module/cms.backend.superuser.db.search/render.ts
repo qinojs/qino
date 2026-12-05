@@ -25,7 +25,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
     : html.async`<small>${results.length} ${t`tables with hits`} · ${total.toFixed(1)} ms</small>`;
 
   return html.async`<div>
-  <div class=u2-card style="flex-grow:0">
+  <div class=u2-card>
     <div class=-head>${t`Search database`}</div>
     <div>
       <form action="${self}">${backend.toFields(self)}

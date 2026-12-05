@@ -1,7 +1,6 @@
 [qcms-mod="backend.system"] {
   .u2-card {
-    flex-basis:28rem;
-    flex-grow:0;
+    flex:0 1 28rem;
   }
   .healthy_container {
     display:grid; gap:.5rem;

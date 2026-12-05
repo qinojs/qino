@@ -51,7 +51,7 @@ async function render(node: Node) {
     ORDER BY e.id DESC LIMIT ${LIMIT}`,
   ]);
   return html.async`<div class=u2-flex>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card>
       <div class=-head>${t`Providers`}</div>
       <table class=u2-table>
         <thead><tr>
@@ -70,7 +70,7 @@ async function render(node: Node) {
           <td>${cost(row.estimated_cost)}`) : html.async`<tr><td colspan=6>${t`No calls yet`}`}</tbody>
       </table>
     </div>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card>
       <div class=-head>${t`Models`}</div>
       <table class=u2-table>
         <thead><tr>
@@ -92,7 +92,7 @@ async function render(node: Node) {
       </table>
       <small>${t`Calls and errors count recent ones more (they halve daily); usage is the total. Cost is estimated from current prices and provider-reported units; not an invoice.`}</small>
     </div>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card>
       <div class=-head>${t`Recent errors`}</div>
       <table class=u2-table>
         <thead><tr>

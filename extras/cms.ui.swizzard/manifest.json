@@ -1,0 +1,13 @@
+{
+  "name": "cms.ui.swizzard",
+  "description": "Swizzard theme for the CMS UI: white menu with a cyan current item, dark card and table heads, a dark icon rail.",
+  "files": [
+    "manifest.json",
+    "plugin.ts",
+    "pub/ui.css",
+    "pub/module.svg"
+  ],
+  "dependencies": [
+    "u2"
+  ]
+}

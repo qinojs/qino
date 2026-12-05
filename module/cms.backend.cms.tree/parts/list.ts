@@ -54,8 +54,7 @@ export function list(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown
     const onlineStart = subPage.vs.online_start;
     const ok = !onlineStart || Number(onlineStart) < unixTime();
     const date = onlineStart ? u2.el.time(onlineStart) : "---";
-    if (access <= 2) return html`<span style="color:${ok ? "#8a8" : "#a88"}">${date}</span>`;
-    return html`<span style="color:${ok ? "green" : "red"}">${date}</span>`;
+    return html`<span style="color:var(${ok ? "--green" : "--red"})${dim(access)}">${date}</span>`;
   }
 
   async function renderOnlineEnd(subPage: Node, access: number, numNotInherit: number) {
@@ -68,15 +67,14 @@ export function list(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown
 
     const badge = notInheritBadge(numNotInherit, access, "&quot;online until&quot;");
 
-    if (access <= 2) return html`<span style="color:#8a8">${date}</span>${badge}`;
+    if (access <= 2) return html`<span style="color:var(--green)${dim(access)}">${date}</span>${badge}`;
 
     const now = unixTime();
     const endTs = Number(onlineEnd ?? 0);
     const maxSec = 60 * 60 * 24 * 7;
     const diff = Math.min(Math.max(endTs - now, 0), maxSec);
-    const r = onlineEnd ? 256 - Math.floor(256 * diff / maxSec) : 0;
-    const g = onlineEnd ? Math.floor(256 * diff / maxSec) - 128 : 128;
-    return html`<span style="color:rgb(${r},${g},0)">${date}</span>${badge}`;
+    const color = onlineEnd ? `color-mix(in oklab, var(--green) ${Math.round(100 * diff / maxSec)}%, var(--red))` : "var(--green)"; // red as the end nears
+    return html`<span style="color:${color}">${date}</span>${badge}`;
   }
 
   async function renderAccess(subPage: Node, access: number, numNotInherit: number) {
@@ -84,8 +82,8 @@ export function list(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown
     const v = subPage.vs.access;
     const label = v == null ? await t`inherited` : (v ? await t`yes` : await t`no`);
     const badge = notInheritBadge(numNotInherit, access, "access");
-    if (access <= 2) return html`<span style="color:#666">${label}</span>${badge}`;
-    const color = v == null ? "#aaa" : (v ? "green" : "red");
+    if (access <= 2) return html`<span style="color:var(--gray)">${label}</span>${badge}`;
+    const color = v == null ? "var(--gray)" : (v ? "var(--green)" : "var(--red)");
     return html`<button class=u2-unstyle data-toggle=access data-pid="${subPage.id}" data-v="${v == null ? "" : v ? 1 : 0}" style="color:${color}">${label}</button>${badge}`;
   }
 
@@ -96,8 +94,11 @@ export function list(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown
   }
 }
 
+/** Read-only values are shown faded. */
+const dim = (access: number) => access <= 2 ? "; opacity:.6" : "";
+
 /** Warning badge counting contents that override an inherited value. */
 function notInheritBadge(num: number, access: number, what: string) {
   if (!num || access <= 2) return "";
-  return html` <span title="Contents where ${html.raw(what)} is not inherited!" style="display:inline-block; background:yellow; border-radius:50%; padding:0 .1875rem">${num}</span>`;
+  return html` <span class=u2-badge title="Contents where ${html.raw(what)} is not inherited!" style="--color:var(--orange)">${num}</span>`;
 }

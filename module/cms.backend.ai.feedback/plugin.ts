@@ -136,18 +136,18 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const filter = (kind: string, text: unknown) =>
     html`<a href="${backend.toUrl(url, kind ? { kind } : {})}" ${(query.kind ?? "") === kind ? "aria-current=true" : ""}>${text}</a>`;
   return html.async`<div class=u2-flex>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card>
       <div class=-head>${t`Topics`} <small>${filter("", "all")}${kinds.map((kind) => html` · ${filter(kind, kind)}`)}</small></div>
       <table class=u2-table cms-part=topics>${topics(node, { vars: only.kind ? { kind: only.kind } : {} })}</table>
     </div>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card>
       <div class=-head>
         ${query.about != null ? html.async`<a href="${url}">${t`Feedback`}</a> › ${query.kind ? html`${colored(query.kind)} ` : ""}${topic(query.about === "-" ? "" : query.about)}` : t`Feedback`}
         <a href="${toggle}"><small>${query.done ? t`only open` : t`with done`}</small></a>
       </div>
       <table class=u2-table cms-part=reports>${reports(node, { vars })}</table>
     </div>
-    <div class=u2-card style="flex:0 1 auto"><div class=-head title="${t`In the latest messages of all sessions`}">${t`Failed tool calls`}</div><table class=u2-table cms-part=failed>${failed(node)}</table></div>
+    <div class=u2-card><div class=-head title="${t`In the latest messages of all sessions`}">${t`Failed tool calls`}</div><table class=u2-table cms-part=failed>${failed(node)}</table></div>
   </div>`;
 }
 

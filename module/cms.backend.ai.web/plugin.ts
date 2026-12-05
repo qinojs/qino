@@ -69,7 +69,7 @@ async function render(node: Node) {
   const reader = String(await app.settings["ai.web"].reader);
   const keys = await Promise.all(services().map(async (s) => ({ ...s, value: String(await app.settings.core.keys[s.key] ?? "") })));
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Settings`}</div>
     <table class=u2-table>
       <tr>
@@ -90,7 +90,7 @@ async function render(node: Node) {
           <small class=u2-badge style="--color:var(${k.value ? "--green" : "--gray"})">${k.value ? `…${k.value.slice(-4)}` : t`no key`}</small>`)}</tbody>
     </table>
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Try`}</div>
     <form data-search class=u2-flex>
       <input name=query required placeholder="${t`Search the web`}">
@@ -108,7 +108,7 @@ async function render(node: Node) {
     </form>
     <output data-tried style="display:block; white-space:pre-wrap; max-height:20rem; overflow:auto"></output>
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Pages read`}</div>
     <form data-find class=u2-flex>
       <input type=search name=search placeholder="${t`Find by meaning`}">

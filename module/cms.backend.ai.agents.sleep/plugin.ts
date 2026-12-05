@@ -89,7 +89,7 @@ export async function plan(node: Node, { vars = {} }: { vars?: Vars } = {}): Pro
   const { db, t } = node.app, id = Number(vars.sleep) || 0, url = await pageUrl(node);
   const head = html.async`<div class=-head><a href="${url}">${t`Agent sleep`}</a> › ${t`Sleep`} ${id}</div>`;
   const n = await db.row`SELECT id, agent_id, time, until, stage, expected, plan, error FROM ai_agent_sleep WHERE id = ${id}`;
-  if (!n) return html.async`<div class=u2-card style="flex:0 1 auto">${head}<div>${t`No such sleep`}</div></div>`;
+  if (!n) return html.async`<div class=u2-card>${head}<div>${t`No such sleep`}</div></div>`;
   const plan = json(n.plan) ?? {};
   const thoughts = await db.query`SELECT item, output FROM ai_agent_sleep_thought WHERE sleep_id = ${id} ORDER BY item`;
   // the memories the plan and the thoughts name, as they are now (gone once forgotten or merged)
@@ -98,7 +98,7 @@ export async function plan(node: Node, { vars = {} }: { vars?: Vars } = {}): Pro
   const known = new Map((await db.query`SELECT id, content FROM ai_agent_memory WHERE ${sql.in("id", [0, ...ids])}`).map((m) => [Number(m.id), String(m.content)]));
   const memory = (mid: unknown) => html`<li><code>${mid}</code> ${known.get(Number(mid)) ?? html`<i>${"–"}</i>`}`;
   const list = (title: unknown, items: unknown[]) => items.length ? html.async`<b>${title}</b><ul>${items}</ul>` : "";
-  return html.async`<div class=u2-card style="flex:0 1 auto">
+  return html.async`<div class=u2-card>
     ${head}
     <table class=u2-table>
       <tr>
@@ -116,7 +116,7 @@ export async function plan(node: Node, { vars = {} }: { vars?: Vars } = {}): Pro
     </table>
     ${n.stage === "planned" ? html.async`<div><button type=button data-apply=${id}>${t`Apply the plan`}</button></div>` : ""}
     </div>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card>
       <div class=-head>${t`Plan`}</div>
       ${n.plan ? html.async`
         ${list(t`Add`, (plan.add ?? []).map((a: any) => html`<li>${a.content} <small>session ${a.session}</small>`))}
@@ -125,7 +125,7 @@ export async function plan(node: Node, { vars = {} }: { vars?: Vars } = {}): Pro
         ${list(t`Weaken`, (plan.weaken ?? []).map(memory))}
         ${list(t`Forget`, (plan.forget ?? []).map(memory))}` : html.async`<div>${t`No plan yet`}</div>`}
     </div>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card>
       <div class=-head>${t`Thoughts`}</div>
       ${thoughts.length ? thoughts.map((r) => {
         const [, , session, thinker] = String(r.item).split(":"), o = json(r.output);
@@ -143,8 +143,8 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
   const t = node.app.t, id = Number(ctx.req.query.sleep) || 0;
   if (id) return html.async`<div class=u2-flex cms-part=plan>${plan(node, { vars: { sleep: id } })}</div>`;
   return html.async`<div class=u2-flex>
-    <div class=u2-card style="flex:0 1 auto"><div class=-head>${t`Agents`}</div><table class=u2-table cms-part=agents>${agents(node)}</table></div>
-    <div class=u2-card style="flex:0 1 auto"><div class=-head>${t`Sleeps`}</div><table class=u2-table cms-part=sleeps>${sleeps(node)}</table></div>
+    <div class=u2-card><div class=-head>${t`Agents`}</div><table class=u2-table cms-part=agents>${agents(node)}</table></div>
+    <div class=u2-card><div class=-head>${t`Sleeps`}</div><table class=u2-table cms-part=sleeps>${sleeps(node)}</table></div>
   </div>`;
 }
 

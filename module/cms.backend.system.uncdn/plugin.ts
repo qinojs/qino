@@ -81,7 +81,7 @@ async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown
       <button data-delete="" u2-confirm><u2-ico icon=delete>✕</u2-ico> ${t`Delete all`}</button>
     </div>
   </div>
-  <div class=u2-card style="flex:1">
+  <div class=u2-card style="flex:0 1 30rem">
     <div class=-head>${t`Cached files`}</div>
     <div>
       ${tree.html ? html`<u2-tree aria-expanded=true><u2-ico slot=icon icon=folder>🗀</u2-ico>root ${tree}</u2-tree>` : html.async`<em>${t`No cached files yet.`}</em>`}

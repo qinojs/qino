@@ -24,7 +24,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
   const langs = node.app.languages.all;
   const head = html.join(langs.map((lang) => html`<th>${lang}`));
-  return html.async`<div class=u2-card style="flex:0 1 auto">
+  return html.async`<div class=u2-card>
   <div class=-head>${t`URLs`}</div>
   <div>
     <label><input type=checkbox data-toggle-contents${admin.showContents() ? " checked" : ""}> ${t`Show contents`}</label>

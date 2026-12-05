@@ -1,5 +1,6 @@
 {
   "modules": {
-    "cms.cont.jassen": {}
+    "cms.cont.jassen": {},
+    "cms.ui.swizzard": {}
   }
 }

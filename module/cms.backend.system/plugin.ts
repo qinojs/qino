@@ -131,11 +131,11 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   }
 
   const badge = (n: number, label: string, color: string) =>
-    n ? html`<span style="background:${color};color:#fff;border-radius:.1875rem;padding:1px .4375rem;margin-right:.25rem">${n} ${label}</span>` : "";
+    n ? html`<span class=u2-badge style="--color:${color}">${n} ${label}</span> ` : "";
 
   const statusHtml = (errors || warnings)
-    ? html`${badge(errors, await t`Errors`, "hsl(0,80%,45%)")}${badge(warnings, await t`Warnings`, "hsl(40,90%,40%)")}`
-    : html`<span style="color:green">&#10003; ${await t`All OK`}</span>`;
+    ? html`${badge(errors, await t`Errors`, "var(--red)")}${badge(warnings, await t`Warnings`, "var(--orange)")}`
+    : html`<span style="color:var(--green)">&#10003; ${await t`All OK`}</span>`;
 
   // DB top tables
   const tables = await dbTableStats(app.db).catch(() => []);

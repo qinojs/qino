@@ -36,12 +36,12 @@ async function mediaView(f: DbFile) {
     inner = html`<audio src="${url}" controls></audio>`;
   else if (ext === "pdf")
     inner = html`<iframe src="${url}" style="width:100%;min-width:40rem;height:40rem;border:0; padding:0"></iframe>`;
-  return inner ? html`<div class=u2-card style="flex:0 1 auto">${inner}</div>` : "";
+  return inner ? html`<div class=u2-card>${inner}</div>` : "";
 }
 
 async function textView(f: DbFile) {
   if (!TXT.has(f.extension)) return "";
-  return html`<div class=u2-card style="flex:0 1 auto"><div><u2-code trim><textarea readonly>${await
+  return html`<div class=u2-card><div><u2-code trim><textarea readonly>${await
     fs.text(f.path)}</textarea></u2-code></div></div>`;
 }
 

@@ -436,7 +436,7 @@ async function report(node: Node, ctx: Ctx, row: Row) {
   };
 
   return html.async`<div class=u2-flex style="flex-basis:100%">
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${str(row.title) || t`(no subject)`} ${status(app, row)} <a href="${to()}" class=-back>${t`Back`}</a></div>
     ${app.modules.linked("shorturl") ? "" : html.async`<u2-alert open variant=info>${t`Opens and clicks are only counted with the module shorturl.`}</u2-alert>`}
     <div class=-stats>

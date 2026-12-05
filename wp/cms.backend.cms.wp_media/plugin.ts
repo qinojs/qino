@@ -152,7 +152,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         </tr>`)}</tbody>
       </table>`;
 
-  return html.async`<div class=u2-card style="flex:1">
+  return html.async`<div class=u2-card style="flex:1 1 auto">
     <div class="-head u2-flex">
       <span>${t`Media Library`} (${resolved.length})</span>
       <button type=button class=wp-head-btn command=show-modal commandfor=wp-media-upload>${t`+ Upload Media`}</button>

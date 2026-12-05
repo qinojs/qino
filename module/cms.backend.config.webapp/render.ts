@@ -32,7 +32,7 @@ const card = (
   fields: (HtmlString | Promise<HtmlString>)[],
   footer?: HtmlString | Promise<HtmlString>,
   editable = true,
-) => html.async`<div class=u2-card style="flex-grow:auto">
+) => html.async`<div class=u2-card>
   <div class=-head>${title}${editable ? html` <small data-status aria-live=polite></small>` : ""}</div>
   <table class=u2-table>${fields}</table>
   ${footer ? html.async`<div class=-body>${footer}</div>` : ""}

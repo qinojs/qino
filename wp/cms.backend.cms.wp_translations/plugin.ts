@@ -108,7 +108,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     return html`<th>${l.toUpperCase()} <small style="font-weight:400;opacity:.75">(${pct}%)</small>`;
   });
 
-  return html.async`<div class=u2-card style="flex:1">
+  return html.async`<div class=u2-card>
     <div class=-head>${t`Page Translation Matrix`} (${pages.length} ${t`pages`} × ${langs.length} ${t`languages`})</div>
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     <div class=wp-toolbar>

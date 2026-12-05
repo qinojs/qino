@@ -67,7 +67,7 @@ async function render(node: Node) {
     <p style="font-size:.85em;color:#888;margin-top:.5em">Settings under <code>Settings → auth.webauthn</code>.</p>
   </div>
 </div>
-<div class=u2-card style="flex:1">
+<div class=u2-card>
   <div class=-head>Registered passkeys (${rows.length})</div>
   <div style="overflow:auto; padding:0">
     <table class=u2-table>

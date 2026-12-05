@@ -110,7 +110,7 @@ async function batches(app: App) {
     FROM ai_batch b LEFT JOIN ai_model_provider mp ON mp.id = b.model_provider_id LEFT JOIN ai_model m ON m.id = mp.model_id
     LEFT JOIN ai_provider p ON p.id = mp.provider_id ORDER BY b.id`;
   if (!rows.length) return "";
-  return html.async`<div class=u2-card style="flex:0 1 auto">
+  return html.async`<div class=u2-card>
     <div class=-head>${t`Batches`}</div>
     <table class=u2-table>
       <thead><tr>
@@ -314,7 +314,7 @@ async function model(node: Node, id: number) {
   // every score known, as in the list: intelligence first, the arenas' named "… quality"
   const known = metrics.map(String).sort((a, b) => Number(b === INTELLIGENCE) - Number(a === INTELLIGENCE) || a.localeCompare(b));
   const usable = offers.filter((o) => o.enabled);
-  const card = (title: unknown, body: unknown) => html.async`<div class=u2-card style="flex:0 1 auto"><div class=-head>${title}</div>${body}</div>`;
+  const card = (title: unknown, body: unknown) => html.async`<div class=u2-card><div class=-head>${title}</div>${body}</div>`;
   return html.async`<div class=u2-flex data-row=ai_model data-id="${m.id}" data-name="${m.name}" ${m.enabled ? "" : "data-off"}>
   ${card(html`<input name=name value="${m.name}" required style="color:${backend.uniqueColor(m.name)}">`, html.async`<table class=u2-table>
     <tr><th>${t`On`}<td>${checkbox(m.enabled)}

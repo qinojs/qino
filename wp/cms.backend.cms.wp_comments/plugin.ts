@@ -139,7 +139,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </tr>`;
   });
 
-  return html.async`<div class=u2-card style="flex:1">
+  return html.async`<div class=u2-card>
     <div class=-head>${t`Comments Moderation`}</div>
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     <div class=wp-toolbar>

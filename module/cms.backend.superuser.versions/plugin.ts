@@ -62,7 +62,7 @@ async function render(node: Node) {
         <td>${s.time_created}
         <td><button class=-del-space data-space="${s.space}" u2-confirm="${t`Delete space ${s.space} (draft + its history)?`}">✕</button>`);
   const spacesBox = html.async`
-<div class=u2-card style="flex-grow:0">
+<div class=u2-card>
   <div class=-head>${t`Spaces`}</div>
   <div style="padding:0">
     <table class=u2-table>
@@ -79,7 +79,7 @@ async function render(node: Node) {
   // ── maintenance ────────────────────────────────────────────────────────────
   const thinnable = await thinHistory(db, true);
   const maintenanceBox = html.async`
-<div class=u2-card style="flex-grow:0">
+<div class=u2-card>
   <div class=-head>${t`Maintenance`}</div>
   <div>
     <p>${t`Thinnable entries`}: <strong>${thinnable}</strong></p>

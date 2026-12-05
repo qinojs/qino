@@ -52,7 +52,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
   });
 
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex-grow:0">
+  <div class=u2-card>
     <div class=-head>${t`Add group`}</div>
     <form method=post style="padding:0">
       <input type=hidden name=csrfToken value="${ctx.csrfToken}">
@@ -67,7 +67,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
     </form>
   </div>
 
-  <div class=u2-card style="flex:1">
+  <div class=u2-card>
     <div class=-head>${t`Groups`}</div>
     <div style="overflow:auto; padding:0">
       <table class=u2-table>
@@ -113,7 +113,7 @@ async function renderDetail(node: Node, id: number) {
   });
 
   return html.async`<div class=u2-flex itemid="${id}">
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Group`} ${vs.id}</div>
     <div style="overflow:auto; padding:0">
       <table class="u2-table -detail">

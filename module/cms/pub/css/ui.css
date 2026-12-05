@@ -113,8 +113,7 @@ u2-ico[icon]:not(:has(> svg)) {
 
   & .u2-card {
     background: var(--color-bg);
-    flex-grow: 1;
-    min-width: 0;
+    min-width: 0; /* flex: initial — a card is as wide as its content; set flex where it should grow */
     & > .-head {
       align-items: center;
       justify-content: space-between;

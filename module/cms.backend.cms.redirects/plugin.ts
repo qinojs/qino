@@ -35,7 +35,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   /* No own stylesheet (cms.layout.backend styles .u2-card and .u2-table). flex-grow:0 overrides
      the layout's `.u2-card { flex-grow:1 }`, so the table isn't stretched. */
   return html.async`<div class=u2-flex>
-    <div class=u2-card style="flex-grow:0">
+    <div class=u2-card>
         <div class=-head>${t`New direct link`}</div>
         <div>
             <form data-create>
@@ -48,7 +48,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         </div>
     </div>
 
-    <div class=u2-card style="flex-grow:0">
+    <div class=u2-card>
         <div class=-head>${t`Direct links`}</div>
         <div><input type=search data-search value="${search}" placeholder="${t`Search`}…"></div>
         <table class=u2-table cms-part=list>${list(node, { vars: { search } })}</table>

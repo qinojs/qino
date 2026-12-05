@@ -420,13 +420,13 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     const s = await node.app.db.row`SELECT agent_id, usr_id FROM ai_session WHERE id = ${sessionId}`, agentId = s?.agent_id;
     const vars = { session: sessionId };
     return html.async`<div class=u2-flex>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card>
       <div class=-head>
         <a href="${url}">${t`Agents`}</a> › ${agentId ? html.async`<a href="${backend.toUrl(url, { agent: agentId })}" style="color:${uniqueColor(agentId)}">${t`Agent`} ${agentId}</a> › ` : ""}${t`Session`} ${sessionId}
       </div>
       <div cms-part=session style="display:contents">${session(node, { vars })}</div>
     </div>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card>
       <div class=-head>${t`Conversation`} <button type=button data-raw title="${t`What the model is given at the next turn`}">${t`Raw`}</button></div>
       <div cms-part=conversation>${conversation(node, { vars })}</div>
       ${s && Number(s.usr_id) === ctx.userId ? html.async`<form class=u2-flex data-ask>
@@ -437,9 +437,9 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   </div>`;
   }
   if (!id) return html.async`<div class=u2-flex>
-    <div class=u2-card style="flex:0 1 auto"><div class=-head>${t`New agent`}</div>${form(node)}</div>
-    <div class=u2-card style="flex:0 1 auto"><div class=-head>${t`Agents`}</div><table class=u2-table cms-part=agents>${agents(node)}</table></div>
-    <div class=u2-card style="flex:0 1 auto"><div class=-head>${t`Sessions`}</div><div style="max-height:60vh; overflow:auto; padding:0"><table class=u2-table cms-part=sessions>${sessions(node)}</table></div></div>
+    <div class=u2-card><div class=-head>${t`New agent`}</div>${form(node)}</div>
+    <div class=u2-card><div class=-head>${t`Agents`}</div><table class=u2-table cms-part=agents>${agents(node)}</table></div>
+    <div class=u2-card><div class=-head>${t`Sessions`}</div><div style="max-height:60vh; overflow:auto; padding:0"><table class=u2-table cms-part=sessions>${sessions(node)}</table></div></div>
   </div>`;
   const vars = { agent: id };
   const row = await node.app.db.row`SELECT id, name, system, tools, prefer FROM ai_agent WHERE id = ${id}`;
@@ -447,17 +447,17 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     id, name: String(row.name ?? ""), system: String(row.system ?? ""), tools: JSON.parse(String(row.tools || "[]")), prefer: JSON.parse(String(row.prefer || "{}")),
   } : undefined;
   return html.async`<div class=u2-flex>
-    <div class=u2-card style="flex:0 1 auto; max-width:50rem">
+    <div class=u2-card style="max-width:50rem">
       <div class=-head><a href="${url}">${t`Agents`}</a> › <span style="color:${uniqueColor(id)}">${t`Agent`} ${id}</span> ${row?.name}</div>
       ${edit ? form(node, edit) : ""}
       <div cms-part=agent>${agent(node, { vars })}</div>
     </div>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card>
       <div class=-head>${t`Sessions`} <button type=button data-new-session>${t`New session`}</button></div>
       <div style="max-height:60vh; overflow:auto; padding:0"><table class=u2-table cms-part=sessions>${sessions(node, { vars })}</table></div>
     </div>
-    <div class=u2-card style="flex:0 1 auto"><div class=-head>${t`Memories`}</div><div style="max-height:60vh; overflow:auto; padding:0"><table class=u2-table cms-part=memories>${memories(node, { vars })}</table></div></div>
-    <div class=u2-card style="flex:0 1 auto">
+    <div class=u2-card><div class=-head>${t`Memories`}</div><div style="max-height:60vh; overflow:auto; padding:0"><table class=u2-table cms-part=memories>${memories(node, { vars })}</table></div></div>
+    <div class=u2-card>
       <div class=-head>${t`Tools`}</div>
       <div style="max-height:60vh; overflow:auto; padding:0">
         <table class=u2-table cms-part=tools>${tools(node, { vars })}</table>

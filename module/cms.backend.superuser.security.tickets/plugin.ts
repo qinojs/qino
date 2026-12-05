@@ -59,7 +59,7 @@ export async function render(node: Node): Promise<HtmlString> {
     </div>
   </div>
 
-  <div class=u2-card style="flex-grow:0">
+  <div class=u2-card>
     <div class=-head>${t`Open by kind`}</div>
     <div>
       ${byPurpose.size

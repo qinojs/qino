@@ -41,7 +41,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   return html.async`<div class=u2-flex>
-    <div class=u2-card style="flex-grow:0">
+    <div class=u2-card>
         <div class=-head>${t`Forms`}</div>
         <table class=u2-table>
           <tr><th>${t`Form`}<th>${t`Entries`}<th>

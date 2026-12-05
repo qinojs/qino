@@ -153,7 +153,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     html`<a href="${link(key)}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
 
-  return html.async`<div class=u2-card style="flex:1">
+  return html.async`<div class=u2-card>
     <div class=-head>${t`SEO Audit & Google SERP Preview`}
       <span style="margin-inline-start:1rem;font-weight:400;font-size:.85em">
         <span class=u2-badge style="--color:var(--green)"></span> ${good} &nbsp;

@@ -176,7 +176,7 @@ async function tableRows(node: Node) {
 export async function render(node: Node): Promise<HtmlString> {
   const db = node.app.db;
   const freeBytes = await sqliteFreeBytes(db);
-  return html`<div class=u2-card style="flex-grow:0">
+  return html`<div class=u2-card>
     <div class=-head>Database cleanup</div>
     <div>
       <small>Maintenance can take a long time, lock tables and require additional disk space. Tables outside the schema can belong to modules that are currently not loaded.${freeBytes ? html` SQLite has <u2-bytes>${freeBytes}</u2-bytes> reusable free pages.` : ""}</small>
