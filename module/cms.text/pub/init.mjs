@@ -145,15 +145,17 @@ setTimeout(() => {
 /* translate whole page */
 const addTranslateWidget = async el=>{
   el.insertAdjacentHTML('beforeend', await html.async`
-        <div class="-widgetHead -open" tabindex=0><span class=-title>${t`Translate`}</span></div>
-        <div>
+        <details open>
+          <summary><span class=-title>${t`Translate`}</span></summary>
+          <div>
             <form class=-content>
-        <b>${activeLang}</b> ${t`texts on this page:`} <br>
-                <button name=auto>${t`Auto-translate`}</button><br>
-                <button name=clean>${t`Delete translations`}</button><br>
-                <!--input name=subpages type=checkbox> including subpages<br-->
+              <b>${activeLang}</b> ${t`texts on this page:`} <br>
+              <button name=auto>${t`Auto-translate`}</button><br>
+              <button name=clean>${t`Delete translations`}</button><br>
+              <!--input name=subpages type=checkbox> including subpages<br-->
             </form>
-        </div>
+          </div>
+        </details>
     `);
   el.lastElementChild.querySelector('form').addEventListener('submit',async e=>{
     e.preventDefault();

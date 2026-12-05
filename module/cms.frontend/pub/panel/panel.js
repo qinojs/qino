@@ -91,16 +91,10 @@ widgets.addEventListener("setIn", e => {
   if (e.target.parent !== widgets) return;
   if (e.value) loadWidget(e.target.key);
 });
-el.addEventListener("click", (e) => {
-  if (e.button !== 0) return;
-  const wHead = e.target.closest(".-widgetHead");
-  if (!wHead) return;
-  e.preventDefault();
-  const value = wHead.classList.toggle("-open");
-  const name = wHead.nextElementSibling.getAttribute("widget");
-  if (!name) return;
-  widgets.item(name).set(value);
-});
+el.addEventListener("toggle", (e) => {
+  const name = e.target.querySelector?.(":scope > [widget]")?.getAttribute("widget");
+  if (name) widgets.item(name).set(e.target.open);
+}, true);
 
 on(findEl(el, "> .-sidebar > .-sensor"), "mouseenter touchstart", () => el.classList.add("-sidebar-open"));
 

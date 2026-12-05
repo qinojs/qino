@@ -40,40 +40,48 @@ export default async function (widget, { dialogs, signal }) {
         </div>
       </header>
     </div>
-    <div class="-widgetHead -open"><span class=-title>${t`Feedback / Support`}</span></div>
-    <div>
-      <form class=-feedbackform>
-        <textarea name=msg required placeholder="${t`Message to:`} ${me.email}">${draft}</textarea>
-        <button>${t`send`}</button>
-      </form>
-    </div>
-    <div class=-widgetHead><span class=-title>${t`Change password`}</span></div>
-    <div>
-      <form class="-pwchange u2-stack" style="--u2-Gap:.4rem; width:13.4375rem">
-        <input type=password name=new autocomplete=new-password placeholder="${t`new password`}">
-        <input type=password name=new2 autocomplete=new-password placeholder="${t`repeat new password`}">
-        <div><button>${t`change`}</button></div>
-      </form>
-    </div>
-    <div class=-widgetHead><span class=-title>${t`CMS settings`}</span></div>
-    <div>
-      <table class="u2-table -NoSideGaps">
-        <tr>
-          <td>${t`Language`}
-          <td><select class=-changelang>
-            <option value="" ${lang ? '' : 'selected'}>auto (${t`like website`})
-            ${langs.all.map((l) => html`<option ${l === lang ? 'selected' : ''}>${l}`)}
-          </select>
-        <tr>
-          <td>${t`Show content in structure?`}
-          <td><input class=-treeShowC type=checkbox ${treeShowC ? 'checked' : ''}>
-      </table>
-    </div>
-    <div class=-widgetHead><span class=-title>${t`About`}</span></div>
-    <div>
-      <a href="https://vanilla-cms.org/de/home" target=_blank>vanilla-cms.org</a><br>
-      Feedback welcome!
-    </div>
+    <details open>
+      <summary><span class=-title>${t`Feedback / Support`}</span></summary>
+      <div>
+        <form class=-feedbackform>
+          <textarea name=msg required placeholder="${t`Message to:`} ${me.email}">${draft}</textarea>
+          <button>${t`send`}</button>
+        </form>
+      </div>
+    </details>
+    <details>
+      <summary><span class=-title>${t`Change password`}</span></summary>
+      <div>
+        <form class="-pwchange u2-stack" style="--u2-Gap:.4rem; width:13.4375rem">
+          <input type=password name=new autocomplete=new-password placeholder="${t`new password`}">
+          <input type=password name=new2 autocomplete=new-password placeholder="${t`repeat new password`}">
+          <div><button>${t`change`}</button></div>
+        </form>
+      </div>
+    </details>
+    <details>
+      <summary><span class=-title>${t`CMS settings`}</span></summary>
+      <div>
+        <table class="u2-table -NoSideGaps">
+          <tr>
+            <td>${t`Language`}
+            <td><select class=-changelang>
+              <option value="" ${lang ? '' : 'selected'}>auto (${t`like website`})
+              ${langs.all.map((l) => html`<option ${l === lang ? 'selected' : ''}>${l}`)}
+            </select>
+          <tr>
+            <td>${t`Show content in structure?`}
+            <td><input class=-treeShowC type=checkbox ${treeShowC ? 'checked' : ''}>
+        </table>
+      </div>
+    </details>
+    <details>
+      <summary><span class=-title>${t`About`}</span></summary>
+      <div>
+        <a href="https://vanilla-cms.org/de/home" target=_blank>vanilla-cms.org</a><br>
+        Feedback welcome!
+      </div>
+    </details>
   </div>`;
 
   widget.on('click', '.-tour', () => import('../intro.js').then(({ start }) => start()));

@@ -87,56 +87,26 @@
   }
 
   /* accordion */
-  & qcms-widget { display:block; }
-  & .-widgetHead > .-icon { font-family:'Material Icons'; }
-  & .-widgetHead {
-    display:flex;
-    align-items:center;
-    gap:.3em;
-    padding:.6em .8em .5em .8em;
-    cursor:pointer;
-    margin-top:calc(var(--rem) * .22);
-    transition:all .1s;
-    font-size:calc(var(--rem) * 1.2);
-    background-color: var(--color-area);
-  }
-  & .-widgetHead > .-title {
-    flex:1;
-  }
-  & .-widgetHead::after {
-    font-family:'Material Icons';
-    content:'expand_more';
-    display: flex;
-    align-items: center;
-    padding-left:.5em;
-    font-size:15px;
-  }
-  & .-widgetHead:first-child {
-    margin-top:0;
-  }
-  & .-widgetHead.-open {
-    color: var(--color-bg);
-    background-color: var(--color-darker);
-  }
-  & .-widgetHead.-open::after {
-    content:'expand_less';
-  }
-
-  & .-widgetHead + :is(div, qcms-widget) {
-    border:1px solid var(--color-area);
-    transition-duration: .13s;
-    transition-property: max-height, padding;
-    max-height:0;
-    padding:0 calc(var(--rem) * .9375);
-    overflow:hidden;
-  }
-  & .-widgetHead.-open + :is(div, qcms-widget) {
-    max-height:90vh;
-    padding:calc(var(--rem) * .9375);
-    overflow:auto;
-  }
-  & .-widgetHead + [widget=options] { /* phpfile */
-    position:relative;
+  & qcms-widget { display: block; }
+  & details {
+    margin-top: .25em;
+    padding: 0;
+    border: 1px solid var(--color-area);
+    &:first-child { margin-top: 0; }
+    & > summary {
+      display: flex;
+      align-items: center;
+      gap: .3em;
+      padding: .6em .8em;
+      margin: 0;
+      cursor: pointer;
+      font-size: 1.2em;
+      background: var(--color-area);
+      & > .-title { flex: 1; }
+    }
+    &[open] > summary { color: var(--color-bg); background: var(--color-darker); margin: 0; }
+    & > :not(summary) { padding: 1em; max-height: 90vh; overflow: auto; }
+    & > [widget=options] { position: relative; } /* phpfile */
   }
 
   & .-module-boxes {

@@ -26,19 +26,21 @@ export default async function (widget, { node, dialogs, signal }) {
     <td class=-remove><u2-ico inline icon=delete>✕</u2-ico>`;
 
   await widget.html`<div class=-files>
-    ${SCOPES.map(([scope, title]) => html`<div scope="${scope}">
-      <div class="-widgetHead -open"><span class=-title>${title}</span></div>
+    ${SCOPES.map(([scope, title]) => html`<details open scope="${scope}">
+      <summary><span class=-title>${title}</span></summary>
       <div class=-content>
         <table class="u2-table -NoSideGaps">
           <tr><th colspan=3><input class=-create placeholder=create>
           ${list[scope].map(row)}
         </table>
       </div>
-    </div>`)}
+    </details>`)}
   </div>
   ${list.settings
-    ? html`<div class="-widgetHead -open"><span class=-title>Global Settings</span></div>
-      <div class=-content><settings-editor source="/api/core/settings/${list.settings}"></settings-editor></div>`
+    ? html`<details open>
+      <summary><span class=-title>Global Settings</span></summary>
+      <div class=-content><settings-editor source="/api/core/settings/${list.settings}"></settings-editor></div>
+    </details>`
     : ''}`;
 
   const scopeOf = (inner) => inner.closest('[scope]').getAttribute('scope');

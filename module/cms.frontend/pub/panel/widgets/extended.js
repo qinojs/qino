@@ -43,14 +43,16 @@ export default async function (widget, { node, superuser, signal }) {
     <textarea class=-childXML rows=4>${settings?.childXML}</textarea>
   </div>`;
 
-  // Nested widgets, framed here with the same markup as the panel, so its click handler works.
+  // Nested widgets, framed with native <details> so the panel's toggle handler persists state.
   for (const [name, title] of [['sets', await t`Settings`], ['txts', await t`Texts`]]) {
-    const open = cms.panel.widgets.has(name)?.get({ silent: true });
-    widget.insertAdjacentHTML('beforeend', `<div class="-widgetHead ${open ? '-open' : ''}"><span class=-title>${title}</span></div>`);
+    const det = document.createElement('details');
+    det.open = !!cms.panel.widgets.has(name)?.get({ silent: true });
+    det.innerHTML = `<summary><span class=-title>${title}</span></summary>`;
     const child = widget.widget(new URL(`./${name}.js`, import.meta.url), { node });
     child.className = '-content';
     child.setAttribute('widget', name); // key for the saved open state
-    widget.append(child);
+    det.append(child);
+    widget.append(det);
   }
 
   widget.on('change', '.-visible', (inp) => ref.patch({ visible: inp.checked }));

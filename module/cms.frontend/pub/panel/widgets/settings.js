@@ -9,12 +9,12 @@ import { modules as moduleList, shortName } from './modules.js';
 
 const FALLBACK_ICON = () => ctx.moduleUrl + 'cms.frontend/pub/img/module_default.svg';
 
-/** The panel's accordion head. The widget fills in title and badges as it announces them. */
-function head(title) {
-  const el = document.createElement('div');
-  el.className = '-widgetHead';
-  el.innerHTML = '<span class=-title></span>';
-  el.firstElementChild.textContent = title;
+/** The panel's accordion section. The widget fills in title and badges as it announces them. */
+function section(title, open) {
+  const el = document.createElement('details');
+  el.open = open;
+  el.innerHTML = '<summary><span class=-title></span></summary>';
+  el.firstElementChild.firstElementChild.textContent = title;
   return el;
 }
 
@@ -75,14 +75,13 @@ export default async function (widget, { node, dialogs, signal }) {
 
   // Every accordion below is a widget module named by the list.
   for (const w of widgets) {
-    const h = head(w.title ?? w.name);
-    h.classList.toggle('-open', !!cms.panel.widgets.has(w.name)?.get({ silent: true }));
-    widget.append(h);
+    const det = section(w.title ?? w.name, !!cms.panel.widgets.has(w.name)?.get({ silent: true }));
     const child = mount(w.src, { node: { id: node.id }, dialogs, ...w.context });
     child.className = '-content';
     child.setAttribute('widget', w.name);
-    child.addEventListener('qcms-widget-head', ({ detail }) => announce(h, detail));
-    widget.append(child);
+    child.addEventListener('qcms-widget-head', ({ detail }) => announce(det.firstElementChild, detail));
+    det.append(child);
+    widget.append(det);
   }
 
   widget.on('change', '.-changemodule', async (sel) => {
