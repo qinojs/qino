@@ -14,8 +14,11 @@ function fakeDb({ link, usr, handle }: { link?: number; usr?: number; handle?: n
   return {
     inserted,
     execs,
-    row: (...a: any[]) => Promise.resolve(fakeRender(a[0], a.slice(1))[0].includes("oauth_provider_usr") && link ? { usr_id: link } : null),
-    one: (...a: any[]) => Promise.resolve((fakeRender(a[0], a.slice(1))[0].includes("username") ? handle : usr) ?? null),
+    row: () => Promise.resolve(null),
+    one: (...a: any[]) => {
+      const sql = fakeRender(a[0], a.slice(1))[0];
+      return Promise.resolve((sql.includes("oauth_provider_usr") ? link : sql.includes("username") ? handle : usr) ?? null);
+    },
     exec: (...a: any[]) => { execs.push(fakeRender(a[0], a.slice(1))[0]); return Promise.resolve({ affectedRows: 1 }); },
     table: (name: string) => ({
       insert: (row: Record<string, unknown>) => { inserted.push([name, row]); return Promise.resolve(99); },

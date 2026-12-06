@@ -131,9 +131,9 @@ async function planDetail(node: Node, id: number): Promise<HtmlString> {
   const app = node.app;
   const t = app.t;
   const pageUrl = node.page().then((page) => page.url());
-  const p = (await plans(app)).find((row) => Number(row.id) === id);
+  const p = await app.db.row`SELECT * FROM subscription_plan WHERE id = ${id}`;
   if (!p) return html.async`<div class=u2-card><div>${t`No plan`} ${id}</div></div>`;
-  const used = (await subscriptions(app)).filter((s) => Number(s.plan_id) === id).length;
+  const used = Number(await app.db.one`SELECT COUNT(*) FROM subscription WHERE plan_id = ${id}`);
   return html.async`<div class=u2-flex>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head><a href="${pageUrl}">${t`Subscriptions`}</a> › ${p.name}</div>
@@ -158,7 +158,7 @@ async function detail(node: Node, id: number): Promise<HtmlString> {
   const app = node.app;
   const t = app.t;
   const pageUrl = node.page().then((page) => page.url());
-  const [s] = (await subscriptions(app)).filter((row) => Number(row.id) === id);
+  const s = (await subscriptions(app)).find((row) => Number(row.id) === id);
   if (!s) return html.async`<div class=u2-card><div>${t`No subscription`} ${id}</div></div>`;
   const [billed, catalog] = await Promise.all([periods(app, id), plans(app)]);
   const locked = billed.length ? " disabled" : "";

@@ -234,10 +234,10 @@ async function journal(node: Node, url: URL, from: string, to: string) {
       WHERE x.entry_id = e.id AND y.number = ${q("account")})` : null,
   ].filter(term => term != null);
   const page = Math.max(0, Number(q("page")) || 0);
+  const cond = sql.join(where, " AND ");
   const [shown, count] = await Promise.all([
-    app.db.query`SELECT e.* FROM accounting_entry e WHERE ${sql.join(where, " AND ")}
-      ORDER BY e.date DESC, e.id DESC LIMIT ${PER_PAGE} OFFSET ${page * PER_PAGE}`,
-    app.db.one`SELECT COUNT(*) FROM accounting_entry e WHERE ${sql.join(where, " AND ")}`.then(Number),
+    app.db.query`SELECT e.* FROM accounting_entry e WHERE ${cond} ORDER BY e.date DESC, e.id DESC LIMIT ${PER_PAGE} OFFSET ${page * PER_PAGE}`,
+    app.db.one`SELECT COUNT(*) FROM accounting_entry e WHERE ${cond}`.then(Number),
   ]);
   if (!shown.length) return html.async`<p>${t`No entries`}`;
   const lines = await app.db.query`

@@ -32,7 +32,7 @@ const ownerCell = (node: Node, d: Row, names: Map<number, string>) =>
   ours(d) ? node.app.t`Ours` : d.usr_id == null ? "" : rowLink(node, "cms.backend.fin.party", d.usr_id, names.get(Number(d.usr_id)));
 
 function aliasSelect(all: Row[], current: unknown, except = "") {
-  return html.async`<select name=aliasOf><option value="">—${all.filter((d) => !d.alias_of && d.name !== except).map((d) =>
+  return html`<select name=aliasOf><option value="">—${all.filter((d) => !d.alias_of && d.name !== except).map((d) =>
     html`<option${selected(d.name === current)}>${d.name}`)}</select>`;
 }
 
@@ -59,8 +59,8 @@ const overbilledBadge = (app: App, kind: Kind | undefined) =>
 function billing(app: App, d: Row, subs: Row[]) {
   const live = subs.filter(running);
   return html.async`${live.map((s) => html.async`<div><small>${kindWord(app, kindOf(s))}</small> ${s.label} <small>${price(app, s)}</small></div>`)}
-    ${unbilled(d, subs).map((kind) => notBilledBadge(app, kind))}
-    ${overbilled(d, subs).map((kind) => overbilledBadge(app, kind))}`;
+    ${unbilled(d, live).map((kind) => notBilledBadge(app, kind))}
+    ${overbilled(d, live).map((kind) => overbilledBadge(app, kind))}`;
 }
 
 /** The fields of a domain: where it is registered and hosted; an alias has no host. */

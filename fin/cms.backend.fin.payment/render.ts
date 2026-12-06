@@ -80,10 +80,10 @@ async function list(node: Node, url: URL) {
     q("provider") ? sql`provider = ${q("provider")}` : null,
   ].filter(term => term != null);
   const page = Math.max(0, Number(q("page")) || 0);
+  const cond = sql.join(where, " AND ");
   const [rows, total] = await Promise.all([
-    app.db.query`SELECT * FROM payment WHERE ${sql.join(where, " AND ")}
-      ORDER BY id DESC LIMIT ${PER_PAGE} OFFSET ${page * PER_PAGE}`,
-    app.db.one`SELECT COUNT(*) FROM payment WHERE ${sql.join(where, " AND ")}`.then(Number),
+    app.db.query`SELECT * FROM payment WHERE ${cond} ORDER BY id DESC LIMIT ${PER_PAGE} OFFSET ${page * PER_PAGE}`,
+    app.db.one`SELECT COUNT(*) FROM payment WHERE ${cond}`.then(Number),
   ]);
   if (!rows.length) return html.async`<p>${t`No payments`}`;
   const pageUrl = await (await node.page()).url();

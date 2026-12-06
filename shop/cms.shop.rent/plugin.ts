@@ -5,11 +5,10 @@ import { factorAt, free, moments, rules, step } from "./mod.ts";
 
 import type { App } from "@qino/qino";
 import type { Line, Order, Solution } from "@qino/qino/cms.shop";
+import type { Range } from "./mod.ts";
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 export { calendar } from "./calendar.ts";
-
-import type { Range } from "./mod.ts";
 
 // This module's column on the product row; the accessor comes from the table.
 declare module "@qino/qino/cms.shop" {

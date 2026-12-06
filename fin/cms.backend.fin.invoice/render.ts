@@ -105,10 +105,10 @@ async function list(node: Node, url: URL) {
     q("overdue") ? sql`status = 'open' AND type IN ('invoice', 'reminder') AND due < ${today()}` : null,
   ].filter(term => term != null);
   const page = Math.max(0, Number(q("page")) || 0);
+  const cond = sql.join(where, " AND ");
   const [rows, total] = await Promise.all([
-    app.db.query`SELECT * FROM invoice WHERE ${sql.join(where, " AND ")}
-      ORDER BY id DESC LIMIT ${PER_PAGE} OFFSET ${page * PER_PAGE}`,
-    app.db.one`SELECT COUNT(*) FROM invoice WHERE ${sql.join(where, " AND ")}`.then(Number),
+    app.db.query`SELECT * FROM invoice WHERE ${cond} ORDER BY id DESC LIMIT ${PER_PAGE} OFFSET ${page * PER_PAGE}`,
+    app.db.one`SELECT COUNT(*) FROM invoice WHERE ${cond}`.then(Number),
   ]);
   if (!rows.length) return html.async`<p>${t`No invoices`}`;
   const pageUrl = await (await node.page()).url();
@@ -150,7 +150,7 @@ const typeName = (app: App, type: unknown) =>
 
 /** Open past its due date — what claims something: an invoice, a reminder's fees. */
 const overdue = (row: Row) =>
-  row.status === "open" && ["invoice", "reminder"].includes(String(row.type)) && !!row.due && String(row.due) < today();
+  row.status === "open" && (row.type === "invoice" || row.type === "reminder") && !!row.due && String(row.due) < today();
 
 /** A reminder without fees asks nothing of its own and is `paid` once issued — shown so, it would
  *  read as if what it reminds of were paid. */
@@ -368,7 +368,7 @@ async function detail(node: Node, id: number) {
   // else asks for what it is owed, with what it lists
   const credit = row.type === "credit_note";
   const open = credit ? Math.abs(Number(row.total) - Number(row.paid)) : await owed(app, row);
-  const claims = ["invoice", "reminder"].includes(String(row.type)) && row.direction === "out";
+  const claims = (row.type === "invoice" || row.type === "reminder") && row.direction === "out";
   const reminders = app.modules.linked("fin.invoice.reminder");
   const remindable = claims && reminders && row.status === "open";
   const [items, payments, ways, listed, listing] = await Promise.all([
@@ -532,8 +532,7 @@ async function detail(node: Node, id: number) {
         ${t`To credit`} ${money(open, row.currency)}</button>`
       : ""}
   </div>
-  ${row.direction === "in" ? original(node, row) : ""}
-  ${row.direction === "in" ? "" : html.async`<div class=u2-card style="flex:1 1 55rem">
+  ${row.direction === "in" ? original(node, row) : html.async`<div class=u2-card style="flex:1 1 55rem">
     <div class=-head>${t`Document`}</div>
     <iframe data-sheets srcdoc="${preview}" style="width:100%; height:70rem; border:0; padding:0"></iframe>
   </div>`}

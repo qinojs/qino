@@ -101,10 +101,10 @@ async function lines(node: Node, url: URL) {
     q("state") === "open" ? sql`payment_id IS NULL` : q("state") === "assigned" ? sql`payment_id IS NOT NULL` : null,
   ].filter(term => term != null);
   const page = Math.max(0, Number(q("page")) || 0);
+  const cond = sql.join(where, " AND ");
   const [rows, total] = await Promise.all([
-    app.db.query`SELECT * FROM bank_tx WHERE ${sql.join(where, " AND ")}
-      ORDER BY date DESC, id DESC LIMIT ${PER_PAGE} OFFSET ${page * PER_PAGE}`,
-    app.db.one`SELECT COUNT(*) FROM bank_tx WHERE ${sql.join(where, " AND ")}`.then(Number),
+    app.db.query`SELECT * FROM bank_tx WHERE ${cond} ORDER BY date DESC, id DESC LIMIT ${PER_PAGE} OFFSET ${page * PER_PAGE}`,
+    app.db.one`SELECT COUNT(*) FROM bank_tx WHERE ${cond}`.then(Number),
   ]);
   if (!rows.length) return html.async`<p>${t`No lines`}`;
   const paid = rows.map((row) => Number(row.payment_id)).filter(Boolean);

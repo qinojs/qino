@@ -32,6 +32,7 @@ function fakeApp(opts: { tree: Record<number, { type: string; basis: number }>; 
       for (const [key, rows] of Object.entries(links)) if (text.includes(key)) return Promise.resolve(rows);
       return Promise.resolve([]);
     },
+    one: (...a: any[]) => db.row(...a).then((r: any) => r?.basis),
     col: (...a: any[]) => db.query(...a).then((rows: any[]) => rows.map((r) => Object.values(r)[0])),
   };
   const app: any = { db };

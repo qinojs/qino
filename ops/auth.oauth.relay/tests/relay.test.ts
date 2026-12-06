@@ -14,7 +14,7 @@ const ctxWith = (query: Record<string, string>, body: Record<string, string> | n
     req: { query, body },
     app: {
       settings: { "auth.oauth.relay": { hosts } },
-      db: { query: () => Promise.resolve(keys.map((client_secret) => ({ client_secret }))) },
+      db: { col: () => Promise.resolve(keys) },
     },
   }) as any;
 

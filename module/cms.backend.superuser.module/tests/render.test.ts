@@ -29,7 +29,7 @@ function fixture(query = {}) {
       failures: () => new Map(),
     },
     stores: { all: () => [] },
-    db: { query: () => Promise.resolve([]) },
+    db: { col: () => Promise.resolve([]) },
   };
   const ctx = {
     req: { query, url: { toURL: () => new URL("http://test/backend/superuser/module") } },
