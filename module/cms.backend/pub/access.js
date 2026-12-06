@@ -125,7 +125,7 @@ new SelectorObserver({ on: async (el) => {
         });
       } else if (input.matches("[data-date]")) {
         if (!input.checkValidity()) return;
-        const field = input.dataset.date, value = String(Math.floor(new Date(input.value).getTime() / 1000));
+        const field = input.dataset.date, value = String(Math.floor(Date.parse(input.value) / 1000));
         execute(async () => { vs = await ref.patch({ [field]: value }); });
       } else if (input.matches("[data-grant]")) {
         const id = Number(input.dataset.grant), access = Number(input.value);

@@ -46,7 +46,7 @@ initNode("backend.newsletter", (el) => {
 
   // the picker is local time; the server gets the moment
   form.addEventListener("submit", (event) => {
-    form.at.value = form.when.value ? String(Math.floor(new Date(form.when.value).getTime() / 1000)) : "";
+    form.at.value = form.when.value ? String(Math.floor(Date.parse(form.when.value) / 1000)) : "";
     if (event.submitter?.name === "schedule" && !(Number(form.at.value) > Date.now() / 1000)) {
       event.preventDefault();
       form.when.focus();

@@ -122,7 +122,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       }
       const sched = String(vars.qe_online_start ?? "").trim();
       if (sched) {
-        const ts = Math.floor(new Date(sched).getTime() / 1000);
+        const ts = Math.floor(Date.parse(sched) / 1000);
         if (!Number.isNaN(ts)) await target.set("online_start", ts);
       }
       if (vars.qe_remove_password) {

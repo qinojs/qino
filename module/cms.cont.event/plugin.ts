@@ -20,14 +20,14 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const [event = {}, dates] = await Promise.all([get(node), list(node)]), zone = await zoneOf(node.app, event);
   if (cmsCtx(ctx).requestedNode?.id === node.id) await structured(node, ctx, event, dates, zone);
   // what is stored is checked (cms.event set()): codes, language and links are valid or empty
-  const money = (value: unknown) => new Intl.NumberFormat(ctx.lang, event.currency ? { style: "currency", currency: String(event.currency) } : {}).format(Number(value));
+  const money = new Intl.NumberFormat(ctx.lang, event.currency ? { style: "currency", currency: String(event.currency) } : {});
   const location = await node.cms.text(node, "location", { if: true });
   const address = [event.address_street, [event.address_postal_code, event.address_locality].filter(Boolean).join(" "), event.address_country].filter(Boolean);
   const status = statusText(node.app, event.status);
   const facts = [
     location || address.length ? html.async`<dt>${t`Location`}</dt><dd>${location}${address.length ? html`<div>${address.map((line) => html`<div>${line}</div>`)}</div>` : ""}</dd>` : "",
     event.online_url ? html.async`<dt>${t`Online`}</dt><dd><a href="${event.online_url}">${t`Take part online`}</a></dd>` : "",
-    event.price != null ? html.async`<dt>${t`Price`}</dt><dd>${money(event.price)}</dd>` : "",
+    event.price != null ? html.async`<dt>${t`Price`}</dt><dd>${money.format(Number(event.price))}</dd>` : "",
     event.performer ? html.async`<dt>${t`Instructors / performers`}</dt><dd>${event.performer}</dd>` : "",
     event.language ? html.async`<dt>${t`Event language`}</dt><dd>${new Intl.DisplayNames(ctx.lang, { type: "language" }).of(String(event.language))}</dd>` : "",
   ].filter(Boolean);
@@ -39,7 +39,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     ${node.cms.text(node, "title", { tag: "h2" })}
     ${image ? cms_image(image, { alt: (await node.showTitle()).plain(), width: 1200, if: 1, editable: edit ? await image.url() : null }) : ""}
     ${status ? html.async`<p><strong>${status}</strong></p>` : ""}
-    ${dates.length ? html`<ul>${dates.map((date, i) => html`<li>${times[i]}${date.price != null ? ` · ${money(date.price)}` : ""}</li>`)}</ul>` : ""}
+    ${dates.length ? html`<ul>${dates.map((date, i) => html`<li>${times[i]}${date.price != null ? ` · ${money.format(Number(date.price))}` : ""}</li>`)}</ul>` : ""}
     ${facts.length ? html.async`<dl>${facts}</dl>` : ""}
     ${node.cms.text(node, "main")}
     ${dates.length ? html.async`<p><a href="${feedUrl(ctx, node)}" rel=nofollow download>${t`Add to calendar`}</a></p>` : ""}

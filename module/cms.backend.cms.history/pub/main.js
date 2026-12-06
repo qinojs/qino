@@ -10,7 +10,7 @@ initNode("backend.cms.history", (el, { signal }) => {
   const filterVars = () => {
     const f = Object.fromEntries(new FormData(form));
     // datetime-local is in the browser's TZ → send UTC unix seconds
-    for (const k of ["from", "to"]) if (f[k]) f[k] = String(Math.floor(new Date(f[k]).getTime() / 1000));
+    for (const k of ["from", "to"]) if (f[k]) f[k] = String(Math.floor(Date.parse(f[k]) / 1000));
     return f;
   };
 

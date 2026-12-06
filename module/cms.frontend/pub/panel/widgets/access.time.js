@@ -10,7 +10,7 @@ export const css = `
 
 // unix seconds ↔ the local-time string a datetime-local input speaks
 const toLocal = (ts) => new Date((ts - new Date(ts * 1000).getTimezoneOffset() * 60) * 1000).toISOString().slice(0, 16);
-const toTs = (v) => String(Math.floor(new Date(v).getTime() / 1000));
+const toTs = (v) => String(Math.floor(Date.parse(v) / 1000));
 
 export default async function (widget, { node, signal }) {
   const ref = api.cms.node(node.id);

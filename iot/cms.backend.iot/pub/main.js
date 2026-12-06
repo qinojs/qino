@@ -112,7 +112,7 @@ initNode("backend.iot", (el) => {
   const input = (form, save) => {
     if (form.hasAttribute("data-measurement")) {
       const value = form.elements.value.valueAsNumber;
-      const time = form.elements.time.value ? new Date(form.elements.time.value).getTime() : Date.now();
+      const time = form.elements.time.value ? Date.parse(form.elements.time.value) : Date.now();
       if (!Number.isFinite(value) || !Number.isFinite(time)) throw new Error("Enter a valid value and time");
       return { measurement: { id: Number(form.dataset.id), value, time } };
     }

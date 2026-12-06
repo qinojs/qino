@@ -115,7 +115,7 @@ const shape = async (node: Node) => ({
 });
 
 /** online_start / online_end: ISO string or Unix timestamp; "" removes the limit (inherit). */
-const onlineTime = (v: string) => v === "" ? null : v.includes("T") ? Math.floor(new Date(v).getTime() / 1000) : v;
+const onlineTime = (v: string) => v === "" ? null : v.includes("T") ? Math.floor(Date.parse(v) / 1000) : v;
 const onlineDesc = (sample: string) => `ISO string ("${sample}"), Unix timestamp, "0" for always, "" to inherit.`;
 
 

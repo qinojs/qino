@@ -8,7 +8,7 @@ initNode("backend.superuser.requests.log", (el) => {
   const reloadList = () => {
     const filter = Object.fromEntries(new FormData(filterForm));
     // datetime-local is in the browser's TZ → convert to UTC unix seconds here
-    if (filter.to) filter.to = String(Math.floor(new Date(filter.to).getTime() / 1000));
+    if (filter.to) filter.to = String(Math.floor(Date.parse(filter.to) / 1000));
     cms.reloadPart(nid, "list", { filter });
   };
   // "to" can't lie in the future: cap it at now (local time, as datetime-local expects)
