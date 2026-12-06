@@ -142,3 +142,10 @@ need to check ownership. A factor that needs real columns has its own table, lik
 - **A wait reveals that the address exists.** Counting per account requires a known user — four
   wrong tries reveal that, but the owner learns why they can't get in.
 - **Nothing prevents locking yourself out.** Check with `userFactors(app, usrId)`.
+- **Argon2id instead of bcrypt** ([`pwHash`/`pwVerify`](../core/lib/auth/login.ts)), once no site
+  runs on Deno: Bun (`Bun.password`) and Node 26 (`crypto.argon2`, raw bytes — the PHC string is
+  ours to build) have it, Deno has not, so a database moving to Deno would lock out every user
+  already rehashed. Memory-hard against GPU cracking, no 72-byte cut, and native instead of
+  bcryptjs blocking the event loop. Rehash on login (verify the bcrypt hash, store Argon2id), pick
+  the algorithm by prefix, and the timing dummy becomes Argon2id too. Memory (19 MiB per check
+  with OWASP's minimum) is held only for the check and bounded by the thread pool.
