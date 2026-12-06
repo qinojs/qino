@@ -6,6 +6,7 @@
     "cms.versions"
   ],
   "files": [
+    "README.md",
     "lib/service.ts",
     "manifest.json",
     "plugin.ts",
