@@ -21,7 +21,7 @@ export async function provider(node: Node): Promise<HtmlString> {
   const http = root.http;
   const secret = async (name: string) => await twilio[name] ? "••••••" : "";
   const apiKeySecret = await secret("apiKeySecret"), authToken = await secret("authToken");
-  const httpToken = Boolean(await http.token);
+  const httpToken = !!await http.token;
 
   return html.async`<div class=-head>${t`Provider`}</div>
   <form class=-body>

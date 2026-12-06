@@ -83,7 +83,7 @@ export const api: ApiTree = {
       input: s.object({ password: s.string(), hint: s.optional(s.string()) }),
       execute: async ({ pageId, password, hint }: { pageId: number; password: string; hint?: string }, ctx: Ctx) => {
         await setPagePassword(ctx.app, pageId, password, hint ?? "");
-        return { ok: true, protected: Boolean(password) };
+        return { ok: true, protected: !!password };
       },
     },
     get: {
@@ -91,7 +91,7 @@ export const api: ApiTree = {
       access: Access.SUPERUSER,
       execute: async ({ pageId }: { pageId: number }, ctx: Ctx) => {
         const row = await ctx.app.db.row`SELECT hint, updated FROM wp_page_password WHERE page_id = ${pageId}`;
-        return { protected: Boolean(row), hint: row?.hint ?? "" };
+        return { protected: !!row, hint: row?.hint ?? "" };
       },
     },
   },

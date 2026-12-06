@@ -254,7 +254,7 @@ async function loadConfig(host: Host) {
   return {
     vars,
     repo: vars.RESTIC_REPOSITORY ?? "",
-    configured: Boolean(vars.RESTIC_REPOSITORY && vars.RESTIC_PASSWORD),
+    configured: !!(vars.RESTIC_REPOSITORY && vars.RESTIC_PASSWORD),
     retention: {
       keepDaily: Math.max(1, keepNum(vars.BACKUP_KEEP_DAILY, DEFAULT_RETENTION.keepDaily)),
       keepWeekly: keepNum(vars.BACKUP_KEEP_WEEKLY, DEFAULT_RETENTION.keepWeekly),
@@ -572,7 +572,7 @@ async function dump(host: Host, args: Args) {
   const id = checkId(args.id);
   const name = checkName(args.name);
   const [target] = validatePaths(host.www, name, [String(args.path ?? "")]);
-  const isDir = Boolean(args.isDir);
+  const isDir = !!args.isDir;
 
   await mkdir(host.downloads, { recursive: true });
   const token = randomBytes(12).toString("hex");

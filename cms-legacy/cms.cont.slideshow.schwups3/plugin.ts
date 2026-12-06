@@ -32,7 +32,7 @@ async function render(node: Node) {
   const style = `min-height:${await s["min-height"] ?? ""}; max-height:${await s["max-height"] ?? ""}; --c1-aspectRatio:${await s["aspect-ratio"] ?? ""};`;
   return html.async`<div>
 	<div class=c1-aspectRatio style="${style}">
-		<b1-slider class=-inner${html.raw(controls)} mode="${String(await s.mode || "slide")}" play>${slides}</b1-slider>
+		<b1-slider class=-inner${html.raw(controls)} mode="${await s.mode || "slide"}" play>${slides}</b1-slider>
 		<div class=-spacer></div>
 	</div>
 </div>`;

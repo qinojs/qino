@@ -12,7 +12,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
   if (!await db.one`SELECT id FROM flow WHERE id = ${id}`) return { ok: false, message: await t`No such flow` };
   try {
     if (vars.set === "active" || vars.set === "test") {
-      await db.table("flow").update(id, { [vars.set]: Boolean(vars.value) });
+      await db.table("flow").update(id, { [vars.set]: !!vars.value });
       return { ok: true, message: await t`Saved` };
     }
     if (vars.save) {

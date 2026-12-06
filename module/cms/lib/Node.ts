@@ -734,14 +734,12 @@ export class Node {
     /* Access */
     async changeUser(user: Usr | number, access: number): Promise<this> {
         const vs = { page_id: String(this), usr_id: String(user), access };
-        if (!access) await this.db.table("page_access_usr").delete(vs);
-        else await this.db.table("page_access_usr").ensure(vs);
+        await this.db.table("page_access_usr")[access ? "ensure" : "delete"](vs);
         return this;
     }
     async changeGroup(grp: DbRow | number, access: number): Promise<this> {
         const vs = { page_id: String(this), grp_id: String(grp), access };
-        if (!access) await this.db.table("page_access_grp").delete(vs);
-        else await this.db.table("page_access_grp").ensure(vs);
+        await this.db.table("page_access_grp")[access ? "ensure" : "delete"](vs);
         return this;
     }
 

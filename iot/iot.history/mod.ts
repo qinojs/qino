@@ -40,7 +40,7 @@ export async function history(app: App, id: number, period: Period): Promise<{ d
   let previous: Sample | undefined;
   const measured = samples.map((sample) => {
     const gap = sample.value === null || !previous || previous.value === null || sample.time <= previous.time ||
-      Boolean(maxGap && sample.time - previous.time > maxGap) || Boolean(consumption && sample.value < previous.value);
+      !!(maxGap && sample.time - previous.time > maxGap || consumption && sample.value < previous.value);
     const value = consumption ? gap ? null : sample.value! - previous!.value! : sample.value;
     previous = sample;
     return { time: sample.time, value, ...(consumption || maxGap ? { gap } : {}) };

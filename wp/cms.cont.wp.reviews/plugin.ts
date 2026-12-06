@@ -36,7 +36,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ? await db.query`SELECT * FROM wp_product_review WHERE product_id = ${page.id} ORDER BY id DESC`
     : await db.query`SELECT * FROM wp_product_review WHERE product_id = ${page.id} AND approved = ${true} ORDER BY id DESC`;
 
-  const approved = rows.filter((r) => Boolean(r.approved));
+  const approved = rows.filter((r) => r.approved);
   const avgNum = approved.length ? approved.reduce((s, r) => s + Number(r.rating), 0) / approved.length : 0;
   const avg = approved.length ? avgNum.toFixed(1) : "—";
 

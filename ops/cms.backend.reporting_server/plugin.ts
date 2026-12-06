@@ -28,7 +28,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (ctx.req.appPath !== "reporting") return;
     if (ctx.req.method !== "POST") throw new Output("POST only", { status: 405 });
     return (async () => {
-      const open = Boolean(await app.settings[name].open);
+      const open = !!await app.settings[name].open;
       const failed = await intake(app, ctx.req.header("authorization") ?? "", ctx.req.body, ctx.req.clientIp, open);
       if (failed) throw new Output({ error: failed }, { status: 403 });
       throw new Output({ ok: true });

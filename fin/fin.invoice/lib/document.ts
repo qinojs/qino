@@ -32,7 +32,7 @@ export async function document(
     const money = moneyFormat(locale, String(invoice.currency));
     const day = dayFormat(locale);
     const qty = new Intl.NumberFormat(locale);
-    const sum = totals(lines.map(lineOf), Boolean(invoice.tax_included));
+    const sum = totals(lines.map(lineOf), !!invoice.tax_included);
     // no tax: no tax rows; one rate: it shows below the lines, a column only where rates differ
     const taxed = sum.rates.some((r) => r.rate);
     const perLine = sum.rates.length > 1;

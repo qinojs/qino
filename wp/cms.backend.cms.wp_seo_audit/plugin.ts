@@ -43,7 +43,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       const seoDesc = String(vars.seo_desc ?? "").trim();
       if (seoTitle || (await target.texts()).has("_title")) await target.text("_title", ctx.lang, seoTitle);
       if (seoDesc || (await target.texts()).has("_description")) await target.text("_description", ctx.lang, seoDesc);
-      await target.set("searchable", Boolean(vars.seo_searchable));
+      await target.set("searchable", !!vars.seo_searchable);
       notice = `Saved SEO settings for page #${pid}.`;
     }
   }
@@ -66,8 +66,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ]);
     const pageTitle = pageTitleObj.plain() || String(p.vs.name || `#${p.id}`);
     const title = customTitle || pageTitle;
-    const searchable = Boolean(p.vs.searchable);
-    const { level, issues } = scorePage(title, desc, Boolean(img), searchable);
+    const searchable = !!p.vs.searchable;
+    const { level, issues } = scorePage(title, desc, !!img, searchable);
     return { p, customTitle, pageTitle, title, desc, seoUrl, searchable, level, issues };
   }));
 

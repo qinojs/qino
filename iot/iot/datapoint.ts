@@ -16,7 +16,7 @@ export type Datapoint = {
 };
 
 const decode = (row: Datapoint): Datapoint => ({
-  ...row, path: row.path ?? "", id: Number(row.id), provider: Number(row.provider), record: Boolean(row.record),
+  ...row, path: row.path ?? "", id: Number(row.id), provider: Number(row.provider), record: !!row.record,
   mapping: typeof row.mapping === "string" ? JSON.parse(row.mapping) : row.mapping,
   time: row.time === null ? null : Number(row.time), value: row.value === null ? null : Number(row.value),
 });

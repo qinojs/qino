@@ -145,8 +145,7 @@ export class Db extends Emitter<DbEvents> {
   /** Delay a side effect that can't be rolled back (file unlink) until the outer transaction commits. */
   async afterCommit(fn: () => unknown): Promise<void> {
     const hooks = this.#tx.getStore()?.hooks;
-    if (hooks) hooks.push(fn);
-    else await fn();
+    hooks ? hooks.push(fn) : await fn();
   }
 
   /** Move the id counter past `value`, so that id is never generated again. */

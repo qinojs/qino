@@ -35,7 +35,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const valid = KINDS.some((k) => k.key === kind);
     const sessKey = `${page.id}_${kind}`;
     if (valid) {
-      const already = Boolean(ctx.sess?.data.wpReact[sessKey]());
+      const already = !!ctx.sess?.data.wpReact[sessKey]();
       if (already) {
         await db.exec`UPDATE wp_reaction SET count = CASE WHEN count > 0 THEN count - 1 ELSE 0 END WHERE page_id = ${page.id} AND kind = ${kind}`;
         if (ctx.sess) ctx.sess.data.wpReact[sessKey](false);
@@ -53,7 +53,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   return html`<form method=post class="wp-reactions u2-width">${node.cms.formFields(node)}
     ${KINDS.map((k, i) => {
-      const reacted = Boolean(ctx.sess?.data.wpReact[`${page.id}_${k.key}`]());
+      const reacted = !!ctx.sess?.data.wpReact[`${page.id}_${k.key}`]();
       return html`<button name=wp_react value="${k.key}"${reacted ? html` aria-pressed=true` : ""}>${html.raw(k.svg)}<span>${labels[i]}</span><span class=-count>${map.get(k.key) ?? 0}</span></button>`;
     })}
   </form>`;

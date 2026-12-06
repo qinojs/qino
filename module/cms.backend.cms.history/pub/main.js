@@ -47,8 +47,7 @@ initNode("backend.cms.history", (el, { signal }) => {
     // response is newest-first; insert reversed so the newest ends up on top
     for (const row of rows.reverse()) {
       const existing = list.querySelector(`tr[data-key="${CSS.escape(row.dataset.key)}"]`);
-      if (existing) existing.replaceWith(row);
-      else list.prepend(row);
+      existing ? existing.replaceWith(row) : list.prepend(row);
     }
     updateStatus();
   };

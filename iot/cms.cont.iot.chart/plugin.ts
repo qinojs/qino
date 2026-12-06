@@ -18,7 +18,7 @@ async function plot(node: Node, { vars: period = {} }: { vars?: { start?: string
   const end = period.end ?? new Date().toISOString();
   const until = Number.isFinite(Date.parse(end)) ? Date.parse(end) : Date.now();
   const start = period.start ?? new Date(until - Number(node.settings.hours() ?? 24) * 3600_000).toISOString();
-  const consumption = Boolean(node.settings.consumption()), maxGap = Number(node.settings.maxGap() ?? 0);
+  const consumption = !!node.settings.consumption(), maxGap = Number(node.settings.maxGap() ?? 0);
   const span = (seconds: number, label: Promise<string>) => html.async`<button type=button data-span=${seconds}>${label}</button>`;
   // The browser converts between ISO and its local time; see pub/main.js.
   const form = html.async`<form data-period data-start="${start}" data-end="${end}">

@@ -56,7 +56,7 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
 
     const meta = metas.get(child.id);
     const authorId = Number(meta?.author_id ?? 0);
-    const sticky = Boolean(meta?.sticky);
+    const sticky = !!meta?.sticky;
     const created = Number(child.vs.online_start) || Number(meta?.updated_at) || 0;
     const terms = termsByPage.get(child.id) ?? [];
 

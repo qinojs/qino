@@ -354,7 +354,7 @@ export async function creditNote(app: App, id: number): Promise<number> {
 const copyOf = (invoice: Row, lines: Line[]) => ({
   currency: String(invoice.currency),
   lines,
-  taxIncluded: Boolean(invoice.tax_included),
+  taxIncluded: !!invoice.tax_included,
   party: JSON.parse(String(invoice.party ?? "{}")) ?? undefined,
   usrId: invoice.usr_id == null ? undefined : Number(invoice.usr_id),
   ref: invoice.ref == null ? undefined : String(invoice.ref),
@@ -539,7 +539,7 @@ async function write(app: App, id: number, values: Partial<Values>, invoice?: Ro
   for (const key of ["ref", "text", "date", "due", "number", "lang", "term"] as const) {
     if (values[key] !== undefined) fields[key] = values[key];
   }
-  const taxIncluded = values.taxIncluded ?? Boolean(invoice?.tax_included);
+  const taxIncluded = values.taxIncluded ?? !!invoice?.tax_included;
   const stored = values.lines ?? (values.taxIncluded == null ? undefined : (await lines(app, id)).map(lineOf));
   // a line without a rate takes the default one (fin.invoice.taxRate); without a category it is
   // taxed normally (S), or not subject to tax (O) where it has no rate

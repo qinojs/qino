@@ -129,7 +129,7 @@ export class CardTableCanvas {
       }
       soundCard();
     }
-    if (prevPileLen > 0 && state.pile.length === 0 && state.lastTrick && state.lastTrick !== prevLast) {
+    if (prevPileLen > 0 && !state.pile.length && state.lastTrick && state.lastTrick !== prevLast) {
       this.#trickAnim = { start: now, toId: state.lastTrick.winnerId };
       soundTrick();
     }
@@ -572,7 +572,7 @@ export class CardTableCanvas {
   #drawStatusPill(ctx, state) {
     if (state.round <= 0) return;
     let statusMsg = state.banner || "";
-    let highlight = Boolean(state.banner);
+    let highlight = !!state.banner;
     if (state.trickComplete) {
       statusMsg = "Stich fertig — tippe auf den Stapel";
       highlight = true;
@@ -755,7 +755,7 @@ export class CardTableCanvas {
   }
 
   #inRect(px, py, r) {
-    return Boolean(r && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
+    return !!(r && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
   }
 
   #bindEvents() {

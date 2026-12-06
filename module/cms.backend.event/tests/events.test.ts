@@ -170,7 +170,7 @@ test("event management uses CMS categories, checks both permission levels and pa
       assertStringIncludes(publicList, `cms_event_${category.id}_page=2`);
       // the next date first
       const dates = [...publicList.matchAll(/<time datetime="([^"]+)"/g)].map((m) => m[1]);
-      assertEquals(dates, [...dates].sort());
+      assertEquals(dates, dates.toSorted());
       assertEquals(dates.includes("2020-01-01"), false);
     });
   } finally {

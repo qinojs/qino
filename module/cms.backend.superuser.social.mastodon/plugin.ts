@@ -36,7 +36,7 @@ async function render(node: Node) {
   const note = await act(node.app, postedVars(node.id));
   const settings = node.app.settings["social.mastodon"];
   const url = String(await settings.url ?? "");
-  const configured = Boolean(await settings.accessToken);
+  const configured = !!await settings.accessToken;
   const base = URL.parse(url);
   const applications = base?.protocol === "https:" ? new URL("/settings/applications", base).href : "https://mastodon.social/settings/applications";
   return html.async`<div class=u2-card>

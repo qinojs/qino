@@ -39,7 +39,7 @@ async function render(node: Node) {
   const settings = node.app.settings["social.bluesky"];
   const url = String(await settings.url ?? "https://bsky.social");
   const handle = String(await settings.handle ?? "");
-  const configured = Boolean(await settings.appPassword);
+  const configured = !!await settings.appPassword;
   return html.async`<div class=u2-card>
     <div class=-head>${t`Bluesky`}</div>
     <form class=-body method=post>

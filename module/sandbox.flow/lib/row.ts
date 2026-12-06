@@ -7,7 +7,7 @@ export const toFlow = (row: Record<string, any>): Flow => ({
   on: { host: String(row.host), event: String(row.event) },
   owner: Number(row.usr_id),
   tools: JSON.parse(row.tools || "[]"),
-  test: Boolean(row.test),
+  test: !!row.test,
   code: String(row.code ?? ""),
   state: JSON.parse(row.state || "{}"),
 });

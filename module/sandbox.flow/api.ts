@@ -70,7 +70,7 @@ const row = async (ctx: Ctx, id: number) => (await ctx.app.db.row`SELECT * FROM 
 
 const show = (row: Record<string, unknown>) => {
   const { owner: _, ...flow } = toFlow(row);
-  return { id: Number(row.id), ...flow, active: Boolean(row.active) };
+  return { id: Number(row.id), ...flow, active: !!row.active };
 };
 
 export const api: ApiTree = {

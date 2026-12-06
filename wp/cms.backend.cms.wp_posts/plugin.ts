@@ -101,7 +101,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       if (st === "published" || st === "draft" || st === "pending") {
         await upsertMeta(node.app, pid, {
           status: st === "pending" ? "pending_review" : "approved",
-          sticky: Boolean(vars.qe_sticky),
+          sticky: !!vars.qe_sticky,
           authorId: Number(vars.qe_author ?? 0),
         });
       }
@@ -197,7 +197,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   for (const p of allPages) {
     const meta = metas.get(p.id);
     const isPublic = await p.isPublic();
-    const sticky = Boolean(meta?.sticky);
+    const sticky = !!meta?.sticky;
     const status = meta?.status === "pending_review" ? "pending" : isPublic ? "published" : "draft";
     counts.all++;
     counts[status]++;

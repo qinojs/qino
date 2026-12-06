@@ -22,7 +22,7 @@ export function render(node: Node): Promise<HtmlString> {
 /** Bot identity and webhook state — both are live answers from Telegram. */
 export async function bot(node: Node): Promise<HtmlString> {
   const t = node.app.t;
-  const configured = Boolean(await node.app.settings["messaging.telegram"].botToken);
+  const configured = !!await node.app.settings["messaging.telegram"].botToken;
   const token = configured ? "" : html.async`<form>
     <u2-fields>
       ${t`Bot token`} <input type=password name=botToken autocomplete=off

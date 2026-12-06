@@ -27,7 +27,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
       pattern: vars.pattern.trim().replace(/^\/+/, ""),
       target: String(vars.target ?? "").trim(),
       status,
-      is_regex: Boolean(vars.is_regex),
+      is_regex: !!vars.is_regex,
       active: true,
       hits: 0,
       created: unixTime(),

@@ -94,9 +94,7 @@ export function shuffle<T>(items: readonly T[]): T[] {
   crypto.getRandomValues(rand);
   for (let i = out.length - 1; i > 0; i--) {
     const j = rand[i] % (i + 1);
-    const tmp = out[i];
-    out[i] = out[j];
-    out[j] = tmp;
+    [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
 }
@@ -153,10 +151,8 @@ export function scoreTrick(entries: readonly { card: Card; playerId: string }[],
 export function sortHand(hand: readonly Card[], deckId: DeckId): Card[] {
   const suits = DECKS[deckId].suits;
   const suitIdx = new Map(suits.map((s, i) => [s.id, i]));
-  return hand.toSorted((a, b) => {
-    const s = (suitIdx.get(a.suit) ?? 0) - (suitIdx.get(b.suit) ?? 0);
-    return s !== 0 ? s : (RANK_ORDER[a.rank] ?? 0) - (RANK_ORDER[b.rank] ?? 0);
-  });
+  return hand.toSorted((a, b) =>
+    ((suitIdx.get(a.suit) ?? 0) - (suitIdx.get(b.suit) ?? 0)) || ((RANK_ORDER[a.rank] ?? 0) - (RANK_ORDER[b.rank] ?? 0)));
 }
 
 /** Whether a card is legal to play in Tschau Sepp on top of `top` (respecting active wish suit and +2 chains). */

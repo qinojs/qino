@@ -5,7 +5,7 @@ const collapse = (keys: string[]) => keys.filter((k) => !keys.some((o) => o !== 
 
 // Directives falling back to default-src; omitted when equal to it. base-uri, form-action and
 // frame-ancestors have no fallback and are always sent.
-const fallsBack = new Set(["font-src", "img-src", "script-src", "style-src", "connect-src", "frame-src"]);
+const FALLS_BACK = new Set(["font-src", "img-src", "script-src", "style-src", "connect-src", "frame-src"]);
 
 /** Content-Security-Policy builder. Directives are typed fields; add a field for new ones. */
 export class ResCsp {
@@ -38,7 +38,7 @@ export class ResCsp {
       if (!keys.length) continue;
       const value = keys.join(" ");
       if (type === "default-src") fallback = value;
-      else if (value === fallback && fallsBack.has(type)) continue;
+      else if (value === fallback && FALLS_BACK.has(type)) continue;
       parts.push(type + " " + value);
     }
     if (this.reportTo) parts.push("report-uri " + this.reportTo);

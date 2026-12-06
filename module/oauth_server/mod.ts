@@ -41,9 +41,9 @@ export function resourceMetadata(ctx: Ctx): Record<string, unknown> {
 /** Authorization endpoint: authenticate the user, take their consent, hand out a code. */
 export async function authorize(ctx: Ctx): Promise<never> {
   const q = ctx.req.query;
-  const client = await ctx.app.db.row`SELECT * FROM oauth_client WHERE id = ${String(q.client_id ?? "")}`;
+  const client = await ctx.app.db.row`SELECT * FROM oauth_client WHERE id = ${q.client_id ?? ""}`;
   if (!client) return errorPage(ctx, `Unknown client_id: ${q.client_id ?? ""}`);
-  const redirectUri = String(q.redirect_uri ?? "");
+  const redirectUri = q.redirect_uri ?? "";
   const known = String(client.redirect_uris ?? "").split("\n").filter(Boolean);
   // exact match only (RFC 6749 §3.1.2.3) — no prefix, no wildcard
   if (!known.includes(redirectUri)) return errorPage(ctx, "redirect_uri is not registered for this client");

@@ -48,7 +48,7 @@ export async function onInvoice(app: App, invoice: Row, previous: string): Promi
   const total = Number(invoice.total);
   const out = invoice.direction === "out";
   const items = await linesOf(app, Number(invoice.id));
-  const { nets, rates } = split(items, Boolean(invoice.tax_included), out ? roles.revenue : roles.expense);
+  const { nets, rates } = split(items, !!invoice.tax_included, out ? roles.revenue : roles.expense);
   // a credit note's amounts are negative: it books revenue and tax back by itself
   const sign = out ? -1 : 1;
   const lines: Line[] = [
@@ -106,7 +106,7 @@ async function writeOff(app: App, invoice: Row) {
   const total = Number(invoice.total);
   const open = total - Number(invoice.paid);
   if (open <= 0 || !total || !roles.losses || !roles.receivable) return;
-  const { rates } = split(await linesOf(app, id), Boolean(invoice.tax_included), "");
+  const { rates } = split(await linesOf(app, id), !!invoice.tax_included, "");
   const parts = rates.map((r) => {
     const gross = round(open * (r.net + r.tax) / total);
     const tax = round(gross * r.tax / ((r.net + r.tax) || 1));

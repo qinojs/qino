@@ -57,7 +57,7 @@ export const adapter = (app: App, name: string): Adapter | undefined =>
   adapters(app).find((adapter) => adapter.name === name);
 
 const decode = (row: Provider): Provider => ({
-  ...row, id: Number(row.id), enabled: Boolean(row.enabled),
+  ...row, id: Number(row.id), enabled: !!row.enabled,
   config: typeof row.config === "string" ? JSON.parse(row.config) : row.config,
 });
 

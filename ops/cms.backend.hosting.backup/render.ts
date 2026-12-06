@@ -210,7 +210,7 @@ export async function snapshots(node: Node, { vars = {} }: { vars?: Record<strin
   return renderSnapshots(node.app, name, status.snapshots.filter((s) => s.project === name), {
     isSelf: name === status.self,
     canBackup: status.configured && status.projects.includes(name),
-    running: Boolean(status.running),
+    running: !!status.running,
   });
 }
 

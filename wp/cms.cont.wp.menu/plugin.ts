@@ -159,7 +159,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
     node.settings.items(JSON.stringify(items));
   }
 
-  const mega = Boolean(node.settings.mega());
+  const mega = !!node.settings.mega();
   const ariaLabel = String(node.settings.ariaLabel() || "Navigation");
   const rendered = await renderItems(node, items);
 

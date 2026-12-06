@@ -44,10 +44,9 @@ async function rasterData(file: DbFile, options: Record<string, any>, mod: Modul
     }
     const { w, h } = imageSize(ow, oh, options);
     data = { w, h, vpos, hpos, preview: "" };
-    if (md5) {
+    if (md5 && ow) {
       setTimeout(async () => {
         try {
-          if (!ow) return;
 
           // const smallW = Math.max(Math.min(Math.round(w / FACTOR), MAX_HW), 1);
           // const smallH = Math.max(Math.min(Math.round(h / FACTOR), MAX_HW), 1);

@@ -25,7 +25,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const res = await importWxr(node.app, vars.xml, {
       parentPageId: Number(vars.parent_id) || 1,
       lang: String(vars.lang || ctx.lang),
-      downloadMedia: Boolean(vars.download_media),
+      downloadMedia: !!vars.download_media,
     });
     notice = `Imported ${res.imported} page(s), ${res.terms} term link(s), ${res.comments} comment(s)${res.media ? `, and ${res.media} media file(s)` : ""}.`;
   }

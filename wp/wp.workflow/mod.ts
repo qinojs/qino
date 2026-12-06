@@ -16,7 +16,7 @@ export async function upsertPageMeta(
   const vals = {
     author_id: patch.authorId ?? Number(row?.author_id ?? 0),
     status: patch.status ?? String(row?.status ?? "approved"),
-    sticky: patch.sticky ?? Boolean(row?.sticky),
+    sticky: patch.sticky ?? !!row?.sticky,
     updated_at: unixTime(),
   };
   await db.table("wp_page_meta").ensure({ page_id: pageId, ...vals });

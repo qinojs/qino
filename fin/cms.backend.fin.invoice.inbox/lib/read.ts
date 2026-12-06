@@ -89,7 +89,7 @@ export function valuesOf(read: Read, main = "") {
     number: read.number || undefined,
     date: date(read.date),
     due: date(read.due),
-    taxIncluded: Boolean(read.pricesIncludeTax),
+    taxIncluded: !!read.pricesIncludeTax,
     party: { name: s.name, address, ...s.vatID ? { vatID: s.vatID } : {}, ...iban },
     lines: (read.lines ?? []).map((line) => ({
       name: String(line.name),

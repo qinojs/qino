@@ -22,11 +22,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
   const chain = page.id > 0 ? [...(await page.path()).values()] : [];
 
-  const crumbs = chain.filter((n, idx) => {
-    if (n.id === 1 && !showHome) return false;
-    if (idx === chain.length - 1 && !showCurrent) return false;
-    return true;
-  });
+  const crumbs = chain.filter((n, idx) => (n.id !== 1 || showHome) && (idx < chain.length - 1 || showCurrent));
 
   if (!crumbs.length) return html`<nav aria-label="Breadcrumb"></nav>`;
 

@@ -34,7 +34,7 @@ async function getActiveRules(app: App) {
   const rows = await app.db.query`SELECT id, pattern, target, status, is_regex FROM wp_redirect_rule WHERE active = ${true}`;
   cached = [];
   for (const r of rows) {
-    const re = compileRule(String(r.pattern), Boolean(r.is_regex));
+    const re = compileRule(String(r.pattern), !!r.is_regex);
     if (!re) continue;
     cached.push({
       id: Number(r.id),
@@ -146,7 +146,7 @@ export const api: ApiTree = {
           pattern: pattern.trim().replace(/^\/+/, ""),
           target: (target ?? "").trim(),
           status: code,
-          is_regex: Boolean(is_regex),
+          is_regex: !!is_regex,
           active: true,
           hits: 0,
           created: unixTime(),

@@ -233,7 +233,7 @@ initNode("cont.jassen", (box, { signal }) => {
       trumpBtn.hidden = true;
     }
 
-    const roundFinished = next.round > 0 && (Boolean(next.winnerId) || (next.pile.length === 0 && next.players.every((p) => p.cardCount === 0)));
+    const roundFinished = next.round > 0 && (!!next.winnerId || (!next.pile.length && next.players.every((p) => p.cardCount === 0)));
     if (next.round === 0 || roundFinished) {
       overlay.hidden = false;
       const winner = next.players.find((p) => p.id === next.winnerId);
@@ -358,7 +358,7 @@ initNode("cont.jassen", (box, { signal }) => {
   }
 
   async function releaseWakeLock() {
-    try { await wakeLock?.release(); } catch { /* ignore */ }
+    await wakeLock?.release().catch(() => {});
     wakeLock = null;
   }
 

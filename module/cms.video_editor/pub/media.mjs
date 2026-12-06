@@ -178,7 +178,7 @@ export class MediaPool extends EventTarget {
       entry.image = img;
       mediaItem.width = img.naturalWidth;
       mediaItem.height = img.naturalHeight;
-      mediaItem.duration = mediaItem.duration || 5;
+      mediaItem.duration ||= 5;
       mediaItem.hasVideo = true;
       mediaItem.hasAudio = false;
       this.dispatchEvent(new CustomEvent("ready", { detail: { mediaId: mediaItem.id, what: "image" } }));

@@ -114,7 +114,7 @@ async function read(app: App, request: Read) {
     throw new ApiError(413, "History exceeds the sample limit; narrow the period or request bounded chart data");
   request.data = rows.map((row) => ({
     time: Number(row.time), value: row.value === null ? null : Number(row.value),
-    ...(row.gap === undefined ? {} : { gap: Boolean(row.gap) }),
+    ...(row.gap === undefined ? {} : { gap: !!row.gap }),
     ...(width ? { count: Number(row.count) } : {}),
     ...(width && row.min !== null ? { min: Number(row.min), max: Number(row.max) } : {}),
   }));

@@ -72,11 +72,7 @@ initNode("backend.system.api", (el) => {
         else if (!isNaN(val)) val = Number(val);
 
         if (r.pathParams.includes(field.name)) path = path.replace(":" + field.name, encodeURIComponent(val));
-        else if (r.hasQuery && !r.hasInput) {
-          query[field.name] = val;
-        } else {
-          body[field.name] = val;
-        }
+        else (r.hasQuery && !r.hasInput ? query : body)[field.name] = val;
       }
 
       const method = r.method.toUpperCase();

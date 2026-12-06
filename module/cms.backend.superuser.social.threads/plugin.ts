@@ -32,7 +32,7 @@ async function act(app: App, vars: Record<string, unknown> | undefined) {
 async function render(node: Node) {
   const t = node.app.t;
   const note = await act(node.app, postedVars(node.id));
-  const configured = Boolean(await node.app.settings["social.threads"].accessToken);
+  const configured = !!await node.app.settings["social.threads"].accessToken;
   return html.async`<div class=u2-card>
     <div class=-head>${t`Threads`}</div>
     <form class=-body method=post>

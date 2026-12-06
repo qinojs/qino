@@ -136,7 +136,7 @@ export class Query {
     const join = async (path: string[], where = "", order = ""): Promise<Join | undefined> => {
       const last = path.at(-1) ?? "", back = last.includes("-");
       const key = path.join(".") + (path.some((step) => step.includes("-")) ? JSON.stringify([where, order]) : "");
-      if (joins.has(key)) return joins.get(key);
+      const h = joins.get(key); if (h) return h;
       const up = await (back ? join(path.slice(0, -1)) : join(path.slice(0, -1), where, order));
       if (up && back) {
         const table = stepTo(app, up.table, last, tables);

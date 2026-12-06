@@ -143,7 +143,7 @@ function tableView(table: Table, playerId: string) {
     comboCount: table.comboCount,
     knockerId: table.knockerId,
     finishOrder: [...table.finishOrder],
-    hasLocation: Boolean(table.location),
+    hasLocation: !!table.location,
     round: table.round,
     turn: table.turn,
     turnPlayerId: table.players[table.turn]?.id ?? null,
@@ -547,7 +547,7 @@ export class JassHub {
     }
 
     // Flip one starter card onto the discard pile for Tschau Sepp and free table mode.
-    if ((table.mode === "tschau" || table.mode === "free") && table.drawPile.length > 0) {
+    if ((table.mode === "tschau" || table.mode === "free") && table.drawPile.length) {
       const starter = table.drawPile.pop()!;
       table.pile.push({ card: starter, playerId: "", playerName: "Stapel", x: 0, y: 0, rot: -0.04 });
     }
@@ -622,7 +622,7 @@ export class JassHub {
     }
 
     if (seat.hand.length === 1) table.banner = `Tschau! (${seat.name})`;
-    if (seat.hand.length === 0) {
+    if (!seat.hand.length) {
       table.winnerId = seat.id;
       seat.points++;
       table.banner = `Sepp! ${seat.name} gewinnt!`;
@@ -734,10 +734,10 @@ export class JassHub {
     table.passedIds = [];
     table.banner = played.length > 1 ? `${played.length}× ${candidate.rank}` : "";
 
-    if (seat.hand.length === 0 && !table.finishOrder.includes(seat.id)) {
+    if (!seat.hand.length && !table.finishOrder.includes(seat.id)) {
       table.finishOrder.push(seat.id);
     }
-    const remaining = table.players.filter((p) => p.hand.length > 0);
+    const remaining = table.players.filter((p) => p.hand.length);
     if (remaining.length <= 1) {
       if (remaining.length === 1 && !table.finishOrder.includes(remaining[0].id)) {
         table.finishOrder.push(remaining[0].id);
@@ -751,12 +751,12 @@ export class JassHub {
       }
       return;
     }
-    table.turn = this.#nextActiveSeat(table, seatIdx, (p) => p.hand.length > 0);
+    table.turn = this.#nextActiveSeat(table, seatIdx, (p) => !!p.hand.length);
   }
 
   #applyAloechlenPass(table: Table, seatIdx: number, seat: Seat) {
     if (!table.passedIds.includes(seat.id)) table.passedIds.push(seat.id);
-    const active = table.players.filter((p) => p.hand.length > 0);
+    const active = table.players.filter((p) => p.hand.length);
     const needPasses = active.filter((p) => p.id !== table.lastPlayerId);
     const allPassed = needPasses.every((p) => table.passedIds.includes(p.id));
     if (allPassed) {
@@ -764,11 +764,11 @@ export class JassHub {
       table.comboCount = 0;
       table.passedIds = [];
       table.banner = "Stapel abgeräumt";
-      const leaderIdx = table.players.findIndex((p) => p.id === table.lastPlayerId && p.hand.length > 0);
-      table.turn = leaderIdx >= 0 ? leaderIdx : this.#nextActiveSeat(table, seatIdx, (p) => p.hand.length > 0);
+      const leaderIdx = table.players.findIndex((p) => p.id === table.lastPlayerId && p.hand.length);
+      table.turn = leaderIdx >= 0 ? leaderIdx : this.#nextActiveSeat(table, seatIdx, (p) => !!p.hand.length);
     } else {
       // Prefer next active non-passed player
-      table.turn = this.#nextActiveSeat(table, seatIdx, (p) => p.hand.length > 0 && !table.passedIds.includes(p.id));
+      table.turn = this.#nextActiveSeat(table, seatIdx, (p) => !!p.hand.length && !table.passedIds.includes(p.id));
     }
   }
 
@@ -942,7 +942,7 @@ export class JassHub {
 
   #collectTrick(table: Table) {
     if (!table.pile.length) return;
-    const isLast = table.players.every((p) => p.hand.length === 0);
+    const isLast = table.players.every((p) => !p.hand.length);
     const { winnerIndex, points } = scoreTrick(table.pile, table.trump, isLast);
     const winnerEntry = table.pile[winnerIndex];
     const winner = table.players.find((p) => p.id === winnerEntry?.playerId);

@@ -132,7 +132,7 @@ export const api: ApiTree = {
       access, description: "Enable or disable one provider while retaining its configuration and datapoints",
       input: s.object({ enabled: s.boolean() }),
       execute: async ({ provider: id, enabled }: Params, ctx: Ctx) => {
-        await enable(ctx.app, Number(id), Boolean(enabled));
+        await enable(ctx.app, Number(id), !!enabled);
         return { ok: true };
       },
     },
