@@ -34,12 +34,12 @@ function openVideoEditor(fileId) {
   };
 
   const cleanup = () => {
-    window.removeEventListener("message", onMsg);
+    removeEventListener("message", onMsg);
     dialog.remove();
   };
 
   dialog.addEventListener("close", cleanup);
-  window.addEventListener("message", onMsg);
+  addEventListener("message", onMsg);
 
   dialog.append(iframe);
   document.body.append(dialog);

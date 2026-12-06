@@ -142,9 +142,8 @@ export async function resolveUser(ctx: Ctx, p: any, id: ReturnType<typeof identi
   if (id.email && domains.length && !domains.includes(id.email.split("@")[1] ?? "")) return 0;
 
   if (id.sub) {
-    const link = await db.row`SELECT usr_id FROM oauth_provider_usr WHERE provider = ${p.name} AND sub = ${id.sub}`;
-    if (link) {
-      const linked = Number(link.usr_id);
+    const linked = Number(await db.one`SELECT usr_id FROM oauth_provider_usr WHERE provider = ${p.name} AND sub = ${id.sub}`);
+    if (linked) {
       if (here && here !== linked) return 0;
       db.exec`UPDATE oauth_provider_usr SET last_used = ${unixTime()} WHERE provider = ${p.name} AND sub = ${id.sub}`.catch(() => {}); // background write
       return linked;

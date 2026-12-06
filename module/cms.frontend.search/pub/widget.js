@@ -14,7 +14,7 @@ export const css = `
 function mark(text, re) {
   if (!re) return html`${text}`;
   const parts = String(text ?? '').split(re);
-  return html.join(parts.map((part, i) => i % 2 ? html`<mark>${part}</mark>` : html`${part}`));
+  return html.join(parts.map((part, i) => i % 2 ? html`<mark>${part}</mark>` : part));
 }
 
 function pathLinks(path) {
@@ -62,7 +62,7 @@ export default async function (widget, { node, signal }) {
             <table class="u2-table -NoSideGaps -noborder"><tbody>${rows.map((row) => html.async`<tr>
               ${name === 'files' ? html`<td class=-preview><a href="${row.url}" aria-label="${row.title}">
                 ${row.thumb ? html`<img class=cms-thumb src="${row.thumb}" alt="" loading=lazy>` : ''}
-                <u2-ico icon=description aria-hidden=true${row.thumb ? html.raw(' hidden') : ''}></u2-ico>
+                <u2-ico icon=description aria-hidden=true${row.thumb ? ' hidden' : ''}></u2-ico>
               </a>` : ''}
               <td>
                 <a href="${row.url}" data-result><strong>${mark(row.title, re)}</strong></a>

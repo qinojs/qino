@@ -22,7 +22,7 @@ export async function renderDiff(app: App, db: Db): Promise<HtmlString> {
     if (!table) continue;
     const schemaFields = tableSchema.additionalProperties?.properties ?? {};
     const dbFields = table.fields ?? new Map();
-    for (const f of Object.keys(schemaFields)) {
+    for (const f in schemaFields) {
       if (!dbFields.has(f)) rows.push({ table: tableName, field: f, status: "field-missing-db" });
     }
     for (const f of dbFields.keys()) {

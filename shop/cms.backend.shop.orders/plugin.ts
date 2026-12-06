@@ -20,7 +20,7 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 }
 
 const option = (value: string, label: unknown, current: string) =>
-  html.async`<option value="${value}" ${value === current ? html`selected` : ""}>${label}`;
+  html.async`<option value="${value}" ${value === current ? "selected" : ""}>${label}`;
 const party = (p?: Party) => p ? [p.organization, p.name !== p.organization ? p.name : "", p.address?.streetAddress, [p.address?.postalCode, p.address?.addressLocality].filter(Boolean).join(" "), p.address?.addressCountry, p.email, p.telephone].filter(Boolean).map((v) => html`${v}<br>`) : "";
 const labels = async (app: App): Promise<Record<string, string>> =>
   ({ ordered: await shopT(app)`Ordered`, paid: await shopT(app)`Paid`, canceled: await shopT(app)`Canceled` });

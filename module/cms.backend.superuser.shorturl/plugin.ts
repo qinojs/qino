@@ -60,9 +60,9 @@ async function list(node: Node, { vars = {} }: { vars?: Record<string, unknown> 
   const th = (col: string, label: string) => html`<th data-sort="${col}" data-dir="${col === sort && dir === "DESC" ? "asc" : "desc"}">${label}${col === sort ? (dir === "ASC" ? " ↑" : " ↓") : ""}`;
 
   const pager = html`<tfoot><tr><td colspan=6>
-    <button data-page="${page - 1}"${page ? "" : html.raw(" disabled")}>‹</button>
+    <button data-page="${page - 1}"${page ? "" : " disabled"}>‹</button>
     ${from}–${to} / ${total}
-    <button data-page="${page + 1}"${to < total ? "" : html.raw(" disabled")}>›</button>`;
+    <button data-page="${page + 1}"${to < total ? "" : " disabled"}>›</button>`;
 
   return html.async`
 <thead><tr>${SORTABLE.map((col, i) => th(col, labels[i]))}

@@ -170,8 +170,8 @@ async function boot(el) {
 
   // Show native topbar close button when running inside the CMS iframe overlay
   if (window !== window.parent) el.querySelector("[data-act=close-overlay]").hidden = false;
-  window.addEventListener("beforeunload", (e) => { if (model.dirty) e.preventDefault(); });
-  window.addEventListener("pagehide", () => { playback.dispose(); pool.dispose(); });
+  addEventListener("beforeunload", (e) => { if (model.dirty) e.preventDefault(); });
+  addEventListener("pagehide", () => { playback.dispose(); pool.dispose(); });
 
   // ── Reactive UI updates + live VU meter ────────────────────────────────────
   let lastTimeStr = "";
@@ -200,7 +200,7 @@ async function boot(el) {
     playBtn.innerHTML = e.detail ? PAUSE_SVG : PLAY_SVG;
     if (!e.detail) { vuFill.style.transform = "scaleX(0)"; rateBadge.hidden = true; }
   });
-  window.addEventListener("resize", () => playback.scheduleRender());
+  addEventListener("resize", () => playback.scheduleRender());
   playback.addEventListener("rate", (e) => {
     rateBadge.hidden = e.detail === 1;
     rateBadge.textContent = `${e.detail}×`;
@@ -251,11 +251,11 @@ async function boot(el) {
     };
     const up = () => {
       model.endBatch();
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
     };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
   });
 
   // ── Media Bin & local file import ──────────────────────────────────────────
@@ -373,7 +373,7 @@ async function boot(el) {
   };
 
   // ── Keyboard shortcuts (incl. J/K/L shuttle & I/O markers) ─────────────────
-  window.addEventListener("keydown", (e) => {
+  addEventListener("keydown", (e) => {
     if (e.target.matches("input, textarea, select")) return;
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();

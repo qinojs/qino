@@ -86,7 +86,7 @@ async function editBox(node: Node, ctx: Ctx, state: { value: string; url?: strin
     "__last-child__": t`Last subpage`,
   };
   const options = Object.entries(labels).map(([key, label]) =>
-    html.async`<option value="${key}"${key === mode ? html.raw(" selected") : ""}>${label}`
+    html.async`<option value="${key}"${key === mode ? " selected" : ""}>${label}`
   );
 
   const title = target ? (await target.showTitle()).plain() : "";

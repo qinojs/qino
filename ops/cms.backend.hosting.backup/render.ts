@@ -136,7 +136,7 @@ function renderConfigCard(app: App, s: Status) {
         <tr><th>${t`Last run`}<td>${s.timer.last ? u2.el.time(s.timer.last) : "–"}
         <tr><th>${t`Tools`}<td><code>restic</code> ${s.tools.restic ?? "–"}<br><code>rclone</code> ${s.tools.rclone ?? "–"}<br><code>sqlite3</code> ${s.tools.sqlite3 ?? "–"}
     </table></u2-table>
-    <details${!s.configured ? html` open` : ""}>
+    <details${!s.configured ? " open" : ""}>
       <summary>${t`Configure target`}</summary>
       <form class=-config data-type=onedrive>
         <label>${t`Storage type`}
@@ -281,6 +281,6 @@ export async function browser(node: Node, { vars = {} }: { vars?: Record<string,
         <td><input type=checkbox value="${e.path}" aria-label="${e.name}">
         <td>${e.type === "dir" ? html`<button type=button class=u2-unstyle data-browse ${at(e.path)}>📁 ${e.name}/</button>` : e.name}
         <td class=-num>${e.type === "dir" ? "–" : bytes(e.size)}
-        <td class=-actions><button type=button data-download ${e.type === "dir" ? html`data-dir` : ""} ${at(e.path)}>${t`Download`}</button>`)}
+        <td class=-actions><button type=button data-download ${e.type === "dir" ? "data-dir" : ""} ${at(e.path)}>${t`Download`}</button>`)}
     </table></u2-table>` : html.async`<p>${t`Empty folder.`}</p>`}`;
 }

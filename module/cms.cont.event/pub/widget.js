@@ -23,7 +23,7 @@ export default async function (widget, {
   const row = (item = {}) => {
     const type = item.allDay ? "date" : "datetime-local";
     return html.async`<tr data-date="${item.id}">
-      <td><input type=checkbox name=allDay ${item.allDay ? html`checked` : ""} aria-label="${t`All day`}">
+      <td><input type=checkbox name=allDay ${item.allDay ? "checked" : ""} aria-label="${t`All day`}">
       <td><input name=start type="${type}" step=1 value="${item.localStart}" required aria-label="${t`Start`}">
       <td><input name=end type="${type}" step=1 value="${item.allDay ? shiftDate(item.localEnd, -1) : item.localEnd === item.localStart ? "" : item.localEnd}" aria-label="${t`End`}">
       <td><input name=name value="${item.name}" size=12 aria-label="${t`Name`}">
@@ -55,7 +55,7 @@ export default async function (widget, {
             <label for="${prefix}-zone">${t`Time zone`}</label>
             <select id="${prefix}-zone" name=time_zone data-event-field>
               <option value="">${t`Site default`}${event.time_zone ? "" : ` (${zone})`}
-              ${Intl.supportedValuesOf("timeZone").map((id) => html`<option ${id === event.time_zone ? html`selected` : ""}>${id}`)}
+              ${Intl.supportedValuesOf("timeZone").map((id) => html`<option ${id === event.time_zone ? "selected" : ""}>${id}`)}
             </select>
           </u2-fields>
         </details>
@@ -77,7 +77,7 @@ export default async function (widget, {
         <label for="${prefix}-status">${t`Status`}</label>
         <select id="${prefix}-status" name=status data-event-field>
           ${[["", t`As planned`], ["cancelled", t`Cancelled`], ["postponed", t`Postponed`], ["rescheduled", t`Rescheduled`]]
-            .map(([value, label]) => html.async`<option value="${value}" ${event.status === value ? html`selected` : ""}>${label}`)}
+            .map(([value, label]) => html.async`<option value="${value}" ${event.status === value ? "selected" : ""}>${label}`)}
         </select>
       </u2-fields>
       <small id="${prefix}-price-hint">${t`Empty: unspecified. 0: free.`}</small>

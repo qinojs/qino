@@ -232,7 +232,7 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
   const joinCode = String(ctx.req.query.jass ?? "").trim().toUpperCase().slice(0, 6);
 
   const deckOptions = DECK_IDS.map((id) =>
-    html`<option value=${id} ${id === deck ? html.raw("selected") : ""}>${DECKS[id].name}</option>`
+    html`<option value=${id} ${id === deck ? "selected" : ""}>${DECKS[id].name}</option>`
   );
 
   return html.async`<div class=cms-jassen
@@ -261,11 +261,11 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
         <label class=-field>
           <span>${t`Game mode`}</span>
           <select class=-mode-pick>
-            <option value=jass ${mode === "jass" ? html.raw("selected") : ""}>${t`Jassen (Schieber / Tricks)`}</option>
-            <option value=tschau ${mode === "tschau" ? html.raw("selected") : ""}>${t`Tschau Sepp`}</option>
-            <option value=aloechlen ${mode === "aloechlen" ? html.raw("selected") : ""}>${t`A-löchlen`}</option>
-            <option value=hoseabe ${mode === "hoseabe" ? html.raw("selected") : ""}>${t`Hose abe`}</option>
-            <option value=free ${mode === "free" ? html.raw("selected") : ""}>${t`Free card table (Draw & Pile)`}</option>
+            <option value=jass ${mode === "jass" ? "selected" : ""}>${t`Jassen (Schieber / Tricks)`}</option>
+            <option value=tschau ${mode === "tschau" ? "selected" : ""}>${t`Tschau Sepp`}</option>
+            <option value=aloechlen ${mode === "aloechlen" ? "selected" : ""}>${t`A-löchlen`}</option>
+            <option value=hoseabe ${mode === "hoseabe" ? "selected" : ""}>${t`Hose abe`}</option>
+            <option value=free ${mode === "free" ? "selected" : ""}>${t`Free card table (Draw & Pile)`}</option>
           </select>
         </label>
       </div>

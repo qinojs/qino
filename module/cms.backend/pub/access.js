@@ -27,22 +27,22 @@ new SelectorObserver({ on: async (el) => {
     if (!el.isConnected) return;
     const write = el.dataset.write === "true" && vs.myaccess >= 2, admin = write && vs.myaccess >= 3;
     const controls = (field, label) => html.async`<u2-buttongroup style="flex-wrap:wrap" role=group aria-label="${label}">
-      <button type=button data-mode=unlimited aria-pressed="${vs[field] === 0}" ${!write || vs[field] === 0 ? html`disabled` : ""}>${t`Unlimited`}</button>
-      <button type=button data-mode=inherit aria-pressed="${vs[field] === null}" ${!write || vs[field] === null ? html`disabled` : ""}>${t`Inherit`}</button>
-      <button type=button data-mode=date ${vs[field] ? html`hidden` : ""} ${!write ? html`disabled` : ""}>${t`Date`}</button>
-      <input id="${prefix}-${field}" type=datetime-local step=1 data-date="${field}" value="${vs[field] ? local(vs[field]) : ""}" aria-label="${label}" required ${!vs[field] ? html`hidden` : ""} ${!write ? html`disabled` : ""}>
+      <button type=button data-mode=unlimited aria-pressed="${vs[field] === 0}" ${!write || vs[field] === 0 ? "disabled" : ""}>${t`Unlimited`}</button>
+      <button type=button data-mode=inherit aria-pressed="${vs[field] === null}" ${!write || vs[field] === null ? "disabled" : ""}>${t`Inherit`}</button>
+      <button type=button data-mode=date ${vs[field] ? "hidden" : ""} ${!write ? "disabled" : ""}>${t`Date`}</button>
+      <input id="${prefix}-${field}" type=datetime-local step=1 data-date="${field}" value="${vs[field] ? local(vs[field]) : ""}" aria-label="${label}" required ${!vs[field] ? "hidden" : ""} ${!write ? "disabled" : ""}>
     </u2-buttongroup>`;
     el.innerHTML = await html.async`
       <div class="-head u2-flex -Between"><span>${t`Sharing`}</span><span data-access-summary></span></div>
       ${admin ? html.async`<div>
-        <label><input type=checkbox data-inherit ${access === null ? html`checked` : ""}> ${t`Inherit group permissions`}</label>
+        <label><input type=checkbox data-inherit ${access === null ? "checked" : ""}> ${t`Inherit group permissions`}</label>
         <div data-inherited hidden></div>
-        <div data-own ${access === null ? html`hidden` : ""}><label><input type=checkbox data-public ${vs.public ? html`checked` : ""}> ${t`Public read access`}</label></div>
+        <div data-own ${access === null ? "hidden" : ""}><label><input type=checkbox data-public ${vs.public ? "checked" : ""}> ${t`Public read access`}</label></div>
       </div>
       <div data-group-search hidden><search><input type=search data-search aria-label="${t`Search groups`}" placeholder="${t`Search groups`}"></search></div>
-      <div data-grants tabindex=0 style="padding:0;overflow:auto;max-block-size:24rem" ${access === null ? html`hidden` : ""}></div>`
+      <div data-grants tabindex=0 style="padding:0;overflow:auto;max-block-size:24rem" ${access === null ? "hidden" : ""}></div>`
         : html.async`<p>${access === null ? t`Inherited` : vs.public ? t`Public access` : t`Restricted access`}</p>`}
-      <div><details data-schedule ${vs.onlineStart || vs.onlineEnd ? html`open` : ""}>
+      <div><details data-schedule ${vs.onlineStart || vs.onlineEnd ? "open" : ""}>
         <summary>${t`Publication period`}</summary>
         <table class="u2-table -NoSideGaps" style="padding:0"><tbody>
           ${[["onlineStart", t`Visible from`], ["onlineEnd", t`Visible until`]].map(([field, label]) => html.async`<tr>
@@ -76,7 +76,7 @@ new SelectorObserver({ on: async (el) => {
         </tr></thead><tbody>
           ${data.rows.length ? data.rows.map((row) => html.async`<tr>
             <th scope=row>${row.label || "#" + row.id}</th>
-            ${levels.map((label, level) => html.async`<td style="text-align:center"><input type=radio name="${prefix}-group-${row.id}" data-grant="${row.id}" value="${level}" ${Number(row.access || 0) === level ? html`checked` : ""} aria-label="${row.label || "#" + row.id}: ${label}"></td>`)}
+            ${levels.map((label, level) => html.async`<td style="text-align:center"><input type=radio name="${prefix}-group-${row.id}" data-grant="${row.id}" value="${level}" ${Number(row.access || 0) === level ? "checked" : ""} aria-label="${row.label || "#" + row.id}: ${label}"></td>`)}
           </tr>`) : html.async`<tr><td colspan=5>${t`No entries found.`}</td></tr>`}
         </tbody></table>`;
       if (current === version) grants.innerHTML = rows;

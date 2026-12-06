@@ -41,8 +41,8 @@ const countryRows = (app: App) => cached(app, "country", async () => new Map((aw
 
 /** The countries the shop delivers to — every one of them while it has marked none. */
 export async function countries(app: App): Promise<string[]> {
-  const rows = await countryRows(app);
-  const marked = [...rows].filter(([, c]) => c.enabled).map(([id]) => id);
+  const rows = await countryRows(app), marked: string[] = [];
+  for (const [id, c] of rows) if (c.enabled) marked.push(id);
   return marked.length ? marked : [...rows.keys()];
 }
 
@@ -91,14 +91,11 @@ export async function currencyFor(app: App, id: string): Promise<Currency | unde
 export async function syncFactors(app: App): Promise<void> {
   const main = await mainCurrency(app);
   if (!main) return;
-  const rates = new Map<string, number>();
-  for (const row of await app.db.query`SELECT id, rate_to_usd FROM currency WHERE rate_to_usd IS NOT NULL`) {
-    rates.set(String(row.id), Number(row.rate_to_usd));
-  }
-  const base = rates.get(main.$id);
+  const rates = await app.db.indexCol`SELECT id, rate_to_usd FROM currency WHERE rate_to_usd IS NOT NULL`;
+  const base = Number(rates.get(main.$id));
   if (!base) return; // the main currency has no rate — nothing to relate the others to
   for (const row of await app.db.table("shop_currency").all<Currency>``) {
-    const rate = rates.get(row.$id);
+    const rate = Number(rates.get(row.$id));
     if (rate) row.factor = row.$id === main.$id ? 1 : rate / base;
   }
 }

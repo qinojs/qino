@@ -145,7 +145,7 @@ async function overview(node: Node, url: URL) {
   const to = url.searchParams.get("to") || year.to;
   const currency = await mainCurrency(app) ?? "";
   const [accounts, flows] = await Promise.all([balances(app, { from, to }), balances(app, { from, to, closings: false })]);
-  const selected = (number: unknown) => url.searchParams.get("account") === number ? html.raw(" selected") : "";
+  const selected = (number: unknown) => url.searchParams.get("account") === number ? " selected" : "";
   return html.async`<div class=u2-flex>
   <div class=u2-card style="flex:1 1 100%">
     <div class=-head>${t`Period`}</div>

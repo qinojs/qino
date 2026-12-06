@@ -430,11 +430,11 @@ export class TimelineUI {
       this.#showSnapLine(null);
       this.#model.endBatch();
       this.render();
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
+      removeEventListener("pointermove", onMove);
+      removeEventListener("pointerup", onUp);
     };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    addEventListener("pointermove", onMove);
+    addEventListener("pointerup", onUp);
   }
 
   #showSnapLine(timeSec) {

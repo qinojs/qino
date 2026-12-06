@@ -88,7 +88,7 @@ export function renderRows(rows: Row[], labels: Record<"root" | "orphan" | "shad
   const badge = (label: string, red?: boolean) =>
     html`<span class=u2-badge${red ? html.raw(' style="--color:var(--red)"') : ""}>${label}</span> `;
   return html`${rows.map((row) => html`<tr data-from="${row.request}">
-      <td><input data-request value="${row.root ? "/" : row.request}" size=16${row.root ? html.raw(" readonly") : ""}>
+      <td><input data-request value="${row.root ? "/" : row.request}" size=16${row.root ? " readonly" : ""}>
       <td><input type=qgcms-page data-target value="${row.redirect}" size=24>
       <td>${row.root ? badge(labels.root) : ""}${row.kind === "orphan" ? badge(labels.orphan, true) : ""}${
     row.shadowed ? badge(labels.shadowed, true) : ""}${row.kind === "external" ? badge(labels.external) : ""}${

@@ -142,7 +142,7 @@ export async function candidates(app: App, capability: string, input: unknown, {
     JOIN ai_provider p ON p.id = mp.provider_id
     WHERE c.capability = ${capability} AND (mp.enabled = ${true}${one && model ? sql` OR m.name = ${model}` : sql``})
       AND (m.context_length IS NULL OR m.context_length >= ${size})
-    ${needs.length ? sql`AND (SELECT COUNT(*) FROM ai_model_capability n WHERE n.model_id = m.id AND ${sql.in("n.capability", needs)}) = ${needs.length}` : sql.raw("")}`;
+    ${needs.length ? sql`AND (SELECT COUNT(*) FROM ai_model_capability n WHERE n.model_id = m.id AND ${sql.in("n.capability", needs)}) = ${needs.length}` : sql``}`;
   const metrics = [...new Set([capability, "intelligence", ...Object.keys(prefer ?? {})])].filter((k) => k !== "cost" && k !== "speed" && k !== "quality");
   const scores = new Map((rows.length
     ? await app.db.query`SELECT model_id, metric, value FROM ai_model_score WHERE ${sql.in("model_id", new Set(rows.map((r) => r.model_id)))} AND ${sql.in("metric", metrics)}`

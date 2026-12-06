@@ -43,8 +43,8 @@ function renderTable(app: App, result: TableSearch, re: RegExp | null) {
   const t = app.t;
   const how = result.parts.map((part) => `${part.mode}: ${part.fields.join(", ")}`).join(" · ");
   const fields = new Set(result.parts.flatMap((part) => part.fields));
-  const head = html.join(Object.keys(result.rows[0] ?? {}).map((field) => html`<th>${field}`));
-  const rows = html.join(result.rows.map((row) => renderRow(row, fields, re)));
+  const head = Object.keys(result.rows[0] ?? {}).map((field) => html`<th>${field}`);
+  const rows = result.rows.map((row) => renderRow(row, fields, re));
   const more = result.more ? html.async` · ${t`showing first`} ${LIMIT}` : "";
   const body = result.error
     ? html.async`<u2-alert open variant=danger>${result.error}</u2-alert>`
@@ -92,5 +92,5 @@ function snippet(text: string, re: RegExp | null) {
 function mark(text: string, re: RegExp | null) {
   if (!re) return html`${text}`;
   const parts = text.split(re);
-  return html.join(parts.map((part, i) => i % 2 ? html`<mark>${part}</mark>` : html`${part}`));
+  return html.join(parts.map((part, i) => i % 2 ? html`<mark>${part}</mark>` : part));
 }

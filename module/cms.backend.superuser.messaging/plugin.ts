@@ -274,9 +274,8 @@ async function renderMessage(node: Node, id: number, url: URL) {
 }
 
 /** Tracked links reached for this message, aggregated across every recipient. */
-async function linkTable(app: App, rows: Row[], urls: Map<unknown, unknown>) {
+function linkTable(app: App, rows: Row[], urls: Map<unknown, unknown>) {
   const t = app.t;
-  const empty = await t`No links yet.`;
   return html.async`<div class=u2-card style="flex:1 1 31.25rem">
     <div class=-head>${t`Links`}</div>
     <div style="overflow:auto; padding:0">
@@ -292,7 +291,7 @@ async function linkTable(app: App, rows: Row[], urls: Map<unknown, unknown>) {
               : row.code}
             <td>${row.loads}
             <td>${row.clicks}`)
-          : html`<tr><td colspan=3>${empty}`}
+          : html.async`<tr><td colspan=3>${t`No links yet.`}`}
       </table>
     </div>
   </div>`;
@@ -313,6 +312,7 @@ async function renderConversation(node: Node, usrId: number, url: URL) {
     userChannels(app, usrId),
     labels(app),
   ]);
+  const selected = selectedChannel(rows, reachable);
   const messages = await Promise.all(rows.toReversed().map((row) => chatMessage(app, row, view)));
 
   return html.async`<div class=u2-flex>
@@ -330,7 +330,7 @@ async function renderConversation(node: Node, usrId: number, url: URL) {
           <label>
             ${t`Channel`}:
             <select name=channel>
-              ${reachable.map((c) => html`<option value="${c.name}"${c.name === selectedChannel(rows, reachable) ? " selected" : ""}>${c.label}</option>`)}
+              ${reachable.map((c) => html`<option value="${c.name}"${c.name === selected ? " selected" : ""}>${c.label}</option>`)}
             </select>
           </label>
           <textarea name=text maxlength=4096 rows=3 required placeholder="${t`Message`}"></textarea>
@@ -530,7 +530,7 @@ export async function backendDashboardWidget(app: App, page?: Node): Promise<Htm
     const target = messageTarget(row, view);
     const title = cut(String(row.title || plain(row) || "#" + row.id), 70);
     const href = backend.toUrl(pageUrl, { msg: row.id });
-    return html`<tr${href ? html.raw(" u2-href") : ""}>
+    return html`<tr${href ? " u2-href" : ""}>
       <td style="white-space:nowrap">${direction(row, view)} ${view.badge(row.channel)}
       <td>${href ? html`<a href="${href}">${title}</a>` : title}${target ? html` <small>${target}</small>` : ""}
       <td style="white-space:nowrap">${u2.el.time(row.time, { narrow: true })}

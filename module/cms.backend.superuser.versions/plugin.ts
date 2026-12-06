@@ -22,7 +22,7 @@ async function render(node: Node) {
 
   // ── per-table history storage ────────────────────────────────────────────
   const rows = [];
-  for (const tbl of Object.keys(versedTables(db))) {
+  for (const tbl in versedTables(db)) {
     const versTable = await getVersTable(db, tbl);
     if (!versTable) continue;
     const [entries, rowsCount, spaces, status] = await Promise.all([

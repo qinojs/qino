@@ -130,8 +130,8 @@ async function detail(node: Node, ctx: Ctx, name: string, channel: string) {
       <input type=hidden name=csrfToken value="${ctx.csrfToken}">
       <u2-fields>
         ${t`Format`} <select name=format>${FORMATS.map((f) =>
-          html`<option value="${f}"${f === (row.format ?? "") ? html.raw(" selected") : ""}>${f || "text"}</option>`)}</select>
-        ${t`Main for this channel`} <input type=checkbox name=main${row.main ? html.raw(" checked") : ""}>
+          html`<option value="${f}"${f === (row.format ?? "") ? " selected" : ""}>${f || "text"}</option>`)}</select>
+        ${t`Main for this channel`} <input type=checkbox name=main${row.main ? " checked" : ""}>
       </u2-fields>
       <u2-code class=-editor${row.format ? html.raw(` language=${row.format === "html" ? "html" : "markdown"}`) : ""}><textarea name=text>${row.text}</textarea></u2-code>
       <div class=-actions>
@@ -159,7 +159,7 @@ async function preview(node: Node, row: Row, values: Computed) {
   const simulated = channel === "email";
 
   // the markup card stays in the document even with nothing to show: a format switch brings it back
-  return html.async`<div class="u2-card -markup" style="flex:1 1 55rem"${markup ? "" : html.raw(" hidden")}>
+  return html.async`<div class="u2-card -markup" style="flex:1 1 55rem"${markup ? "" : " hidden"}>
     <div class=-head>${t`HTML`}
       ${simulated ? html.async`<label>${t`Mail client`} <select class=-client></select></label>` : ""}</div>
     <div>

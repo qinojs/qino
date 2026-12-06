@@ -65,9 +65,9 @@ function field(path: string, node: Schema, values: Map<string, unknown>, transpo
   const title = node.description ?? "";
   const control = node.enum
     ? html`<select name="${path}" title="${title}">${node.enum.map((option) =>
-      html`<option value="${option}"${option === String(value ?? "") ? html.raw(" selected") : ""}>${option || "—"}</option>`)}</select>`
+      html`<option value="${option}"${option === String(value ?? "") ? " selected" : ""}>${option || "—"}</option>`)}</select>`
     : node.type === "boolean"
-    ? html`<input type=checkbox name="${path}" title="${title}"${bool(value ?? node.default) ? html.raw(" checked") : ""}>`
+    ? html`<input type=checkbox name="${path}" title="${title}"${bool(value ?? node.default) ? " checked" : ""}>`
     : node.type === "number"
     ? html`<input type=number name="${path}" title="${title}" value="${value}" placeholder="${node.default}">`
     : isSecret(path)
@@ -115,7 +115,7 @@ export async function sending(node: Node): Promise<HtmlString> {
           <span>${t`transport`}</span>
           <span><select name="transport.type" data-transport-type>
             ${(root.properties?.transport?.properties?.type?.enum ?? []).map((option) =>
-              html`<option value="${option}"${option === type ? html.raw(" selected") : ""}>${option}</option>`)}
+              html`<option value="${option}"${option === type ? " selected" : ""}>${option}</option>`)}
           </select></span>
         </label></div>
         ${transports.map(([key, sub]) => fields(leaves(sub, `transport.${key}`), values, true, key, type))}

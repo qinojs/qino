@@ -77,7 +77,7 @@ async function handleCssError(ctx: Ctx) {
       if (pos >= 0) {
         const lines = content.slice(0, pos).split("\n");
         report.line = lines.length;
-        report.col = lines[lines.length - 1].length;
+        report.col = lines.at(-1)!.length;
       }
     } catch { /* file not locally accessible */ }
   }

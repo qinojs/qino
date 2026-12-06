@@ -95,7 +95,7 @@ async function tableDetail(app: App, db: any, modules: Map<string, any>, tableNa
 
     const originsCell = html.join((origins[fname] ?? []).map(m => html`<small class=u2-badge>${m}</small>`), " ");
 
-    return html`<tr${props ? "" : html.raw(" class=-no-schema-row")}>
+    return html`<tr${props ? "" : " class=-no-schema-row"}>
       <td style="font-family:monospace">${fname}${keyBadge(field.vs?.Key ?? "")}
       <td style="font-family:monospace;font-size:.9em">${field.vs?.Type}
       <td>${field.vs?.Null === "YES" ? "NULL" : ""}

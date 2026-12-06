@@ -73,7 +73,7 @@ function fmtBytes(n: number) {
 type Binary = {
   id: string;
   label: string;
-  available: Promise<boolean>;
+  cap: keyof typeof FileTransformer.capabilities;
   install: Partial<Record<Platform, string>>;
   notes?: string;
   optional?: boolean;
@@ -84,7 +84,7 @@ const BINARIES: Binary[] = [
   {
     id: "imagemagick",
     label: "ImageMagick",
-    available: FileTransformer.capabilities.magick,
+    cap: "magick",
     install: {
       debian: "apt install imagemagick",
       alpine: "apk add imagemagick",
@@ -95,7 +95,7 @@ const BINARIES: Binary[] = [
   {
     id: "ffmpeg",
     label: "FFmpeg",
-    available: FileTransformer.capabilities.ffmpeg,
+    cap: "ffmpeg",
     install: {
       debian: "apt install ffmpeg",
       alpine: "apk add ffmpeg",
@@ -106,7 +106,7 @@ const BINARIES: Binary[] = [
   {
     id: "pngquant",
     label: "pngquant",
-    available: FileTransformer.capabilities.pngquant,
+    cap: "pngquant",
     install: {
       debian: "apt install pngquant",
       alpine: "apk add pngquant",
@@ -117,7 +117,7 @@ const BINARIES: Binary[] = [
   {
     id: "pandoc",
     label: "Pandoc",
-    available: FileTransformer.capabilities.pandoc,
+    cap: "pandoc",
     install: {
       debian: "apt install pandoc",
       alpine: "apk add pandoc",
@@ -128,7 +128,7 @@ const BINARIES: Binary[] = [
   {
     id: "pdftotext",
     label: "pdftotext (Poppler)",
-    available: FileTransformer.capabilities.pdftotext,
+    cap: "pdftotext",
     install: {
       debian: "apt install poppler-utils",
       alpine: "apk add poppler-utils",
@@ -139,7 +139,7 @@ const BINARIES: Binary[] = [
   {
     id: "tesseract",
     label: "Tesseract OCR",
-    available: FileTransformer.capabilities.tesseract,
+    cap: "tesseract",
     install: {
       debian: "apt install tesseract-ocr tesseract-ocr-deu",
       alpine: "apk add tesseract-ocr tesseract-ocr-data-deu",
@@ -150,7 +150,7 @@ const BINARIES: Binary[] = [
   {
     id: "librsvg",
     label: "librsvg (SVG rasterizer)",
-    available: FileTransformer.capabilities.rsvg,
+    cap: "rsvg",
     install: {
       debian: "apt install librsvg2-bin",
       alpine: "apk add librsvg",
@@ -161,7 +161,7 @@ const BINARIES: Binary[] = [
   {
     id: "inkscape",
     label: "Inkscape (SVG fallback)",
-    available: FileTransformer.capabilities.inkscape,
+    cap: "inkscape",
     install: {
       debian: "apt install inkscape",
       alpine: "apk add inkscape",
@@ -174,7 +174,7 @@ const BINARIES: Binary[] = [
   {
     id: "svgo",
     label: "svgo (SVG minifier)",
-    available: FileTransformer.capabilities.svgo,
+    cap: "svgo",
     install: {
       debian: "npm install -g svgo",
       alpine: "npm install -g svgo",
@@ -186,7 +186,7 @@ const BINARIES: Binary[] = [
   {
     id: "scour",
     label: "scour (SVG minifier)",
-    available: FileTransformer.capabilities.scour,
+    cap: "scour",
     install: {
       debian: "apt install scour",
       alpine: "apk add py3-scour",
@@ -198,7 +198,7 @@ const BINARIES: Binary[] = [
   {
     id: "libheif",
     label: "AVIF (libheif)",
-    available: FileTransformer.capabilities.avif,
+    cap: "avif",
     install: {
       debian: "apt install imagemagick-6.q16 libheif-dev",
       macos:  "brew install imagemagick libheif",
@@ -276,7 +276,7 @@ const PLATFORM_LABELS: Record<Platform, string> = {
 };
 
 async function renderBinary(bin: Binary, platform: Platform, root: boolean) {
-  const ok = await bin.available;
+  const ok = await FileTransformer.capabilities[bin.cap];
   const cls  = ok ? "-ok" : bin.optional ? "-optional" : "-missing";
   const icon = ok
     ? html`<u2-ico icon=check_circle inline>✓</u2-ico>`
@@ -354,7 +354,7 @@ async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown
     return JSON.stringify({ ok: true });
   }
 
-  const [platform, root] = await Promise.all([detectPlatform(), isRoot()]);
+  const platform = await detectPlatform(), root = isRoot();
 
   const t = node.app.t;
   const rows = BINARIES.map(bin => renderBinary(bin, platform, root));
@@ -386,15 +386,11 @@ async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown
 </div>`;
 }
 
-function renderCachePart(node: Node) {
-  return renderCache(node.app);
-}
-
 export const cms = {
   node: {
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,
-    parts: { cache: renderCachePart },
+    parts: { cache: (node: Node) => renderCache(node.app) },
   },
 };

@@ -117,7 +117,7 @@ async function start(node: Node, lists: Row[]) {
   ]);
   const members = lists.reduce((sum, l) => sum + Number(l.members), 0);
   const list = lists[0];
-  const step = (done: unknown, body: unknown) => html.async`<li${done ? html.raw(" class=-done") : ""}>${body}`;
+  const step = (done: unknown, body: unknown) => html.async`<li${done ? " class=-done" : ""}>${body}`;
   const to = (url: string, label: unknown) => url ? html.async`<a href="${url}">${label}</a>` : label;
   return html.async`<ol class=-start>
     ${step(list, list ? html.async`${t`A list:`} <a href="${self({ list: list.id })}">${list.name}</a>` : t`Create a list — on the right.`)}
@@ -313,7 +313,7 @@ async function editor(node: Node, ctx: Ctx, row: Row, notice: unknown) {
     here(node),
   ]);
   const members = row.reachable;
-  const selected = (on: boolean) => on ? html.raw(" selected") : "";
+  const selected = (on: boolean) => on ? " selected" : "";
 
   return html.async`<div class=u2-flex style="flex-basis:100%">
   <div class=u2-card style="flex:0 1 53rem">

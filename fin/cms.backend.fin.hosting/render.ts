@@ -9,7 +9,7 @@ import type { App, HtmlString, Row, Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 import type { Kind } from "@qino/qino/fin.hosting";
 
-const selected = (yes: boolean) => yes ? html.raw(" selected") : "";
+const selected = (yes: boolean) => yes ? " selected" : "";
 
 export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const url = ctx.req.url.toURL();

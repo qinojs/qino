@@ -56,7 +56,7 @@ function listRows(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown> }
     // editable rows open the edit dialog on click
     const edit = access >= 2
       ? html` data-pid="${page.id}" data-lang="${ctx.lang}" data-title="${title}"${
-        (await page.files()).has("share") ? html.raw(" data-share") : ""}` : "";
+        (await page.files()).has("share") ? " data-share" : ""}` : "";
     return html.async`<tr${edit}>
   ${lead(html.async`<a href="${page.url()}">${title}</a>${page.vs.searchable ? "" : html.async`
       <small>(${t`not searchable`})</small>`}`)}

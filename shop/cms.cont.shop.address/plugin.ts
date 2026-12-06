@@ -75,11 +75,11 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     for (const f of FIELDS) {
       const must = await req[kind][f] === true;
       const v = value(party, f) || (f === "addressCountry" && kind === "bill" ? where : "");
-      const attrs = html`name="${f}" autocomplete="${(kind === "bill" ? "billing " : "shipping ") + AUTOCOMPLETE[f]}" ${must ? html`required` : ""}`;
+      const attrs = html`name="${f}" autocomplete="${(kind === "bill" ? "billing " : "shipping ") + AUTOCOMPLETE[f]}" ${must ? "required" : ""}`;
       const input = !edit ? (f === "addressCountry" && v ? countryName.name(v, ctx.lang) : v)
-        : f === "honorificPrefix" ? html`<select ${attrs}><option>${salutations.map((s) => html`<option ${s === v ? html`selected` : ""}>${s}`)}</select>`
-        : f === "addressCountry" ? html`<select ${attrs}><option>${ids.map((id) => html`<option value="${id}" ${id === v ? html`selected` : ""}>${countryName.name(id, ctx.lang)}`)}</select>`
-        : html`<input ${f === "email" ? html`type=email` : ""} ${attrs} value="${v}">`;
+        : f === "honorificPrefix" ? html`<select ${attrs}><option>${salutations.map((s) => html`<option ${s === v ? "selected" : ""}>${s}`)}</select>`
+        : f === "addressCountry" ? html`<select ${attrs}><option>${ids.map((id) => html`<option value="${id}" ${id === v ? "selected" : ""}>${countryName.name(id, ctx.lang)}`)}</select>`
+        : html`<input ${f === "email" ? "type=email" : ""} ${attrs} value="${v}">`;
       rows.push(html`<label><span class=-label>${labels[f]}: ${edit && must ? "*" : ""}</span><span>${input}</span></label>`);
     }
     return rows;
@@ -94,10 +94,10 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     </div>
     ${goods && (edit || differs) ? html.async`<div class=-ship>
       <${html.raw(h)}><label>
-        ${edit ? html`<input type=checkbox name=ship_unlike_bill ${differs ? html`checked` : ""} class=c1-fakable><i></i> &nbsp;` : ""}
+        ${edit ? html`<input type=checkbox name=ship_unlike_bill ${differs ? "checked" : ""} class=c1-fakable><i></i> &nbsp;` : ""}
         ${node.cms.text(node, "ship_header", { tag: "span", initial: { de: "Lieferadresse", en: "Shipping address" } })}
       </label></${html.raw(h)}>
-      <div class=-tableWrapper ${differs ? "" : html`hidden`}>
+      <div class=-tableWrapper ${differs ? "" : "hidden"}>
         <div class=c1-fieldTable><div>${fields("ship", differs ? order?.party("ship") : undefined)}</div></div>
       </div>
     </div>` : ""}

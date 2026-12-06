@@ -56,7 +56,7 @@ export function dbSchema(merged: { properties: Record<string, any> }) {
     const properties: Record<string, any> = {
         vers_space: versSpaceSchema, // generic (Spaces.ts)
     };
-    for (const t of Object.keys(VERSED)) {
+    for (const t in VERSED) {
         const source = merged.properties[t];
         if (!source) throw new Error(`cms.versions: no schema for versioned table "${t}"`);
         properties[`_vers_${t}`] = shadowSchema(source);

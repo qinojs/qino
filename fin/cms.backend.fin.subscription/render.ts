@@ -9,7 +9,7 @@ import type { Node } from "@qino/qino/cms";
 
 const date = (value: unknown) => value ? String(value).slice(0, 10) : "";
 
-const selected = (yes: boolean) => yes ? html.raw(" selected") : "";
+const selected = (yes: boolean) => yes ? " selected" : "";
 
 export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const url = ctx.req.url.toURL();
@@ -161,7 +161,7 @@ async function detail(node: Node, id: number): Promise<HtmlString> {
   const [s] = (await subscriptions(app)).filter((row) => Number(row.id) === id);
   if (!s) return html.async`<div class=u2-card><div>${t`No subscription`} ${id}</div></div>`;
   const [billed, catalog] = await Promise.all([periods(app, id), plans(app)]);
-  const locked = billed.length ? html.raw(" disabled") : "";
+  const locked = billed.length ? " disabled" : "";
   return html.async`<div class=u2-flex>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head><a href="${pageUrl}">${t`Subscriptions`}</a> › ${s.label} ${s.detail}</div>

@@ -75,7 +75,7 @@ export class DbRow {
   $set(values: Record<string, unknown>): Promise<this>;
   $set(a: string | Record<string, unknown>, b?: unknown): any {
     if (typeof a === "string") return this.#assign(a, b);
-    for (const name of Object.keys(a)) this.#assign(name, a[name]);
+    for (const name in a) this.#assign(name, a[name]);
     return this.$save(); // the object form returns a promise
   }
 
@@ -100,9 +100,9 @@ export class DbRow {
     // the same type.
     for (const name in values) {
       const value = values[name];
-      if (typeof value !== "string" || !NUM_TYPES.has(this.#table.field(name)?.type ?? "")) continue;
+      if (!value || typeof value !== "string" || !NUM_TYPES.has(this.#table.field(name)?.type ?? "")) continue;
       const num = Number(value);
-      if (value !== "" && Number.isFinite(num)) values[name] = num;
+      if (Number.isFinite(num)) values[name] = num;
     }
     this.#exists = !!vs;
     this.#loadedAt = Date.now();
@@ -134,7 +134,7 @@ export class DbRow {
       const id = await this.#table.update(this.#id, values);
       if (id === undefined) this.#exists = false; // nothing matched — the row is gone
     } catch (e) {
-      for (const name of Object.keys(values)) this.#dirty.add(name); // keep them for a retry
+      for (const name in values) this.#dirty.add(name); // keep them for a retry
       throw e;
     }
     this.#stale = stale; // our own update-after event must not mark it stale

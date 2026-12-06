@@ -140,9 +140,9 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   // DB top tables
   const tables = await dbTableStats(app.db).catch(() => []);
   tables.sort((a, b) => b.bytes - a.bytes);
-  const dbRows = html.join(tables.slice(0, 3).map((tbl) =>
+  const dbRows = tables.slice(0, 3).map((tbl) =>
     html`<tr><td>${tbl.name}<td style="text-align:right"><u2-bytes>${tbl.bytes}</u2-bytes>`
-  ));
+  );
 
   // Cache size
   let cacheSize = 0, cacheCount = 0;
@@ -195,7 +195,7 @@ const kvTable = (rows: [string, string][]) =>
   html`<table class=u2-table><tbody>${rows.map(([k, v]) => html`<tr><td>${k}<td>${v}`)}</table>`;
 
 // Summary card with a "Details" button that lazy-loads the dialect-specific `db-details` part.
-function dbCard(title: string, summaryRows: HtmlString) {
+function dbCard(title: string, summaryRows: HtmlString[]) {
   return html`
 <div class=u2-card>
   <div class=-head>${title}</div>
@@ -220,7 +220,7 @@ async function mysqlBox(node: Node) {
     (name === "max_allowed_packet" || name === "innodb_buffer_pool_size")
       ? (Number(value) / 1024 / 1024).toFixed(1) + " MB" : value;
   const rows = RELEVANT.map((n) => html`<tr><td>${n}<td>${fmt(n, map.get(n) ?? "")}`);
-  return dbCard("MySQL", html.join(rows));
+  return dbCard("MySQL", rows);
 }
 
 async function postgresBox(node: Node) {
@@ -228,7 +228,7 @@ async function postgresBox(node: Node) {
   const NAMES = ["server_version", "max_connections", "shared_buffers", "work_mem"];
   const rows = await db.query`SELECT name, setting, unit FROM pg_settings WHERE ${sql.in("name", NAMES)} ORDER BY name`;
   const body = rows.map((r: Record<string, string>) => html`<tr><td>${r.name}<td>${r.setting + (r.unit ? " " + r.unit : "")}`);
-  return dbCard("PostgreSQL", html.join(body));
+  return dbCard("PostgreSQL", body);
 }
 
 async function sqliteBox(node: Node) {
@@ -236,7 +236,7 @@ async function sqliteBox(node: Node) {
   const PRAGMAS = ["journal_mode", "page_size", "foreign_keys"];
   const rows = [html`<tr><td>version<td>${await db.one`SELECT sqlite_version()`}`];
   for (const p of PRAGMAS) rows.push(html`<tr><td>${p}<td>${await db.one`PRAGMA ${sql.raw(p)}`}`);
-  return dbCard("SQLite", html.join(rows));
+  return dbCard("SQLite", rows);
 }
 
 // One health box, run on demand: nothing when the check passes.

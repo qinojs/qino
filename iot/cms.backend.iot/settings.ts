@@ -46,7 +46,7 @@ function form(node: Node, adapter: Linked, row?: Provider) {
         html`<input id="${prefix}-name" name=name value="${row?.name}" required maxlength=191>`)}
       ${rows.filter((_, index) => !hidden[index])}
       ${field(`${prefix}-enabled`, t`Enabled`, html`<input id="${prefix}-enabled" name=enabled type=checkbox
-        ${!row || row.enabled ? html.raw("checked") : ""}>`)}
+        ${!row || row.enabled ? "checked" : ""}>`)}
     </table>
     ${config.some(({ schema }) => schema.writeOnly)
       ? html.async`<p>${t`Leave secret fields empty to keep saved values.`}</p>` : ""}
@@ -96,7 +96,7 @@ export async function settings(node: Node): Promise<HtmlString> {
           <td>${count(points)}</td>
           <td>${count(orders)}</td>
           <td><input type=checkbox data-provider-enabled data-provider="${row.id}"
-            aria-label="${t`Enabled`} ${row.name}" ${row.enabled ? html.raw("checked") : ""}></td>
+            aria-label="${t`Enabled`} ${row.name}" ${row.enabled ? "checked" : ""}></td>
           <td>${adapter ? dialog(t`Edit`, row.name, form(node, adapter, row)) : t`The adapter is not linked.`}</td>
         </tr>`;
       })}</tbody>

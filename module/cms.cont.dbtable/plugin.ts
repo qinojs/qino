@@ -257,7 +257,7 @@ async function widgetApi(node: Node, vars: Record<string, unknown>) {
       // the fields were columns of the old table: they go, their labels with them
       const table = String(vars.table ?? "");
       if (table && !tables.includes(table)) return { error: "unknown table" };
-      for (const name of Object.keys(JSON.parse(String(node.vs.settings || "{}")).fields ?? {})) await node.textDelete(name + "_title");
+      for (const name in JSON.parse(String(node.vs.settings || "{}")).fields ?? {}) await node.textDelete(name + "_title");
       await node.settings.fields({});
       await node.settings.field_order("");
       await node.settings.table(table);

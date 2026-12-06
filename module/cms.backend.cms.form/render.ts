@@ -163,9 +163,9 @@ export async function list(node: Node, { vars = {} }: { vars?: Record<string, un
         ${total} ${t`entries`}
         ${total > PER_PAGE
     ? html`
-          <button data-page="${Math.max(0, page - 1)}" ${page ? "" : html.raw("disabled")}>←</button>
+          <button data-page="${Math.max(0, page - 1)}" ${page ? "" : "disabled"}>←</button>
           ${page + 1} / ${Math.ceil(total / PER_PAGE)}
-          <button data-page="${page + 1}" ${(page + 1) * PER_PAGE < total ? "" : html.raw("disabled")}>→</button>`
+          <button data-page="${page + 1}" ${(page + 1) * PER_PAGE < total ? "" : "disabled"}>→</button>`
     : ""}
     </tfoot>`;
 }
@@ -224,7 +224,7 @@ export async function formLine(app: App, node: Node, active: boolean, self: stri
   const url = await node.url().catch(() => ""); // the form itself: its page with #cmspid… to scroll to it
   // the whole row picks the form (u2-href takes its first link); ↗ opens it on its page
   return html.async`<tr u2-href>
-      <td><a href="${backend.toUrl(self, { form: node.id })}"${active ? html.raw(" aria-current=page") : ""}>${name}</a><br><small>${where}</small>
+      <td><a href="${backend.toUrl(self, { form: node.id })}"${active ? " aria-current=page" : ""}>${name}</a><br><small>${where}</small>
       <td class=-num>${Number(count)}
       <td>${url ? html.async`<a href="${url}" target=_blank title="${app.t`Show the form on its page`}"><u2-ico inline icon=open_in_new>↗</u2-ico></a>` : ""}`;
 }

@@ -44,8 +44,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   if (vars.create_group && typeof vars.title === "string" && vars.title.trim()) {
     const title = vars.title.trim();
     const slug = toSlug(String(vars.slug || title)) || `group-${Date.now()}`;
-    const existing = await db.row`SELECT fields_json FROM wp_field_group WHERE slug = ${slug}`;
-    await saveFieldGroup(node.app, slug, title, existing ? parseFields(existing.fields_json) : []);
+    const existing = await db.one`SELECT fields_json FROM wp_field_group WHERE slug = ${slug}`;
+    await saveFieldGroup(node.app, slug, title, existing ? parseFields(existing) : []);
     activeSlug = slug;
   }
 

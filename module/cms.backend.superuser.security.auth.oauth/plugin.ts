@@ -122,10 +122,10 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (b && safeEqual(b.csrfToken, ctx.csrfToken)) {
     if ("oauth_delete" in b) {
       const id = Number(b.oauth_delete);
-      const gone = id ? await db.row`SELECT name FROM oauth_provider WHERE id = ${id}` : undefined;
-      if (gone) {
+      const name = id ? await db.one`SELECT name FROM oauth_provider WHERE id = ${id}` : undefined;
+      if (name !== undefined) {
         await db.table("oauth_provider").delete(id);
-        await db.exec`DELETE FROM oauth_provider_usr WHERE provider = ${gone.name}`; // its links mean nothing without it
+        await db.exec`DELETE FROM oauth_provider_usr WHERE provider = ${name}`; // its links mean nothing without it
       }
     } else if ("oauth_unlink" in b) {
       await db.exec`DELETE FROM oauth_provider_usr WHERE provider = ${String(b.provider ?? "")} AND sub = ${String(b.sub ?? "")}`;

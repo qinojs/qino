@@ -101,8 +101,8 @@ export default async function render(node: Node, { ctx, vars = {}, listOnly = fa
     <div class=-head>${t`Events`}</div>
     <form data-event-filter method=get action="${self}">${backend.toFields(self)}
       <input type=search name=search value="${search}" aria-label="${t`Title`}" placeholder="${t`Title`}">
-      <select name=category aria-label="${t`Category`}"><option value="">${t`All categories`}</option>${categories.map((item) => html`<option value="${item.node.id}" ${category === item.node.id ? html`selected` : ""}>${item.title}</option>`)}</select>
-      <select name=sort aria-label="${t`Sort`}">${[["date", t`Date ascending`], ["date-desc", t`Date descending`], ["newest", t`Recently added`]].map(([value, label]) => html.async`<option value="${value}" ${sort === value ? html`selected` : ""}>${label}</option>`)}</select>
+      <select name=category aria-label="${t`Category`}"><option value="">${t`All categories`}</option>${categories.map((item) => html`<option value="${item.node.id}" ${category === item.node.id ? "selected" : ""}>${item.title}</option>`)}</select>
+      <select name=sort aria-label="${t`Sort`}">${[["date", t`Date ascending`], ["date-desc", t`Date descending`], ["newest", t`Recently added`]].map(([value, label]) => html.async`<option value="${value}" ${sort === value ? "selected" : ""}>${label}</option>`)}</select>
     </form>
     ${targets.length ? html.async`<form data-event-create aria-label="${t`Add event`}">
       <select name=parent required aria-label="${t`Category`}">${targets.map((item) => html`<option value="${item.node.id}">${item.title}</option>`)}</select>

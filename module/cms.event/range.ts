@@ -74,7 +74,7 @@ export async function overview(db: Db, query: Sql, order: Sql, { from }: { from?
       FIRST_VALUE(e.all_day) OVER (PARTITION BY e.event_id ORDER BY e.${END} DESC, e.id) AS period_end_all_day,
       ROW_NUMBER() OVER (PARTITION BY e.event_id ORDER BY e.${START}, e.id) AS date_rank
     FROM cms_event_date e JOIN event_nodes p ON p.id = e.event_id ${from ? sql`WHERE e.${END} >= ${ahead(from)}` : sql``}
-  ) SELECT p.*, ${sql.join(EVENT_FIELDS.map((f) => sql`ev.${sql.id(f)} AS ${sql.id(`event_${f}`)}`), ", ")},
+  ) SELECT p.*, ${sql.join(EVENT_FIELDS.map((f) => sql`ev.${sql.id(f)} AS ${sql.id(`event_${f}`)}`))},
       e.${START} AS date_start, e.${END} AS date_end, e.all_day AS date_all_day, e.name AS date_name, e.price AS date_price, e.date_count,
       e.period_start, e.period_end, e.period_start_all_day, e.period_end_all_day
     FROM event_nodes p JOIN cms_event ev ON ev.id = p.id LEFT JOIN event_dates e ON e.event_id = p.id AND e.date_rank <= ${3}

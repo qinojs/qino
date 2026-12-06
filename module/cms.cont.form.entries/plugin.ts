@@ -130,7 +130,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
       <u2-time datetime="${when.toISOString()}" type=relative>${when.toLocaleDateString(ctx.lang || undefined)}</u2-time>
       <dl>${lines}</dl>
       ${mayRelease && moderated
-      ? html.async`<label class=-release><input type=checkbox data-release="${row.id}"${row.released ? html.raw(" checked") : ""}> ${t`Released`}</label>`
+      ? html.async`<label class=-release><input type=checkbox data-release="${row.id}"${row.released ? " checked" : ""}> ${t`Released`}</label>`
       : ""}
     </article>`;
   };

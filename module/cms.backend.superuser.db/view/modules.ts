@@ -10,7 +10,7 @@ type FieldOrigins = Record<string, Record<string, string[]>>;
 function tableOrigins(index: ReturnType<typeof buildModuleTableIndex>) {
   const origins: Record<string, Set<string>> = {};
   for (const [modName, tables] of Object.entries(index)) {
-    for (const table of Object.keys(tables)) (origins[table] ??= new Set()).add(modName);
+    for (const table in tables) (origins[table] ??= new Set()).add(modName);
   }
   return Object.fromEntries(Object.entries(origins).map(([table, mods]) => [table, [...mods].sort()]));
 }

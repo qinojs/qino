@@ -52,19 +52,19 @@ export default async function (panel: Node, id: number, picker: () => Promise<{ 
           <tbody>
             <tr>
               <th scope=row>${t`Title`}</th>
-              ${langs.map(async (lang) => html.async`<td><input name=title lang="${lang}" form="event-${id}-${lang}" value="${await event.title(lang)}" size=28 required aria-label="${t`Title`}" ${!write ? html`disabled` : ""}></td>`)}
+              ${langs.map(async (lang) => html.async`<td><input name=title lang="${lang}" form="event-${id}-${lang}" value="${await event.title(lang)}" size=28 required aria-label="${t`Title`}" ${!write ? "disabled" : ""}></td>`)}
             </tr>
             <tr>
               <th scope=row>${t`Location`}</th>
-              ${langs.map(async (lang) => html.async`<td><input name=location lang="${lang}" form="event-${id}-${lang}" value="${await text("location", lang)}" size=28 aria-label="${t`Location`}" ${!write ? html`disabled` : ""}></td>`)}
+              ${langs.map(async (lang) => html.async`<td><input name=location lang="${lang}" form="event-${id}-${lang}" value="${await text("location", lang)}" size=28 aria-label="${t`Location`}" ${!write ? "disabled" : ""}></td>`)}
             </tr>
             <tr>
               <th scope=row>${t`Description`}</th>
-              ${langs.map(async (lang) => html.async`<td><u2-rte name=main lang="${lang}"><textarea name=main form="event-${id}-${lang}" rows=6 cols=28 aria-label="${t`Description`}" ${!write ? html`readonly` : ""}>${await text("main", lang)}</textarea></u2-rte>${write ? html`<output data-save-state role=status form="event-${id}-${lang}"></output>` : ""}</td>`)}
+              ${langs.map(async (lang) => html.async`<td><u2-rte name=main lang="${lang}"><textarea name=main form="event-${id}-${lang}" rows=6 cols=28 aria-label="${t`Description`}" ${!write ? "readonly" : ""}>${await text("main", lang)}</textarea></u2-rte>${write ? html`<output data-save-state role=status form="event-${id}-${lang}"></output>` : ""}</td>`)}
             </tr>
             <tr>
               <th scope=row><label for="event-${id}-category-select">${t`Category`}</label></th>
-              <td colspan="${langs.length}">${!movable ? parent?.showTitle() : write ? html`<select id="event-${id}-category-select" name=category form="event-${id}-category" required>${categories.filter((category) => category.write).map((category) => html`<option value="${category.node.id}" ${category.node.id === Number(event.vs.basis) ? html`selected` : ""}>${category.title}</option>`)}</select><output data-save-state role=status form="event-${id}-category"></output>`
+              <td colspan="${langs.length}">${!movable ? parent?.showTitle() : write ? html`<select id="event-${id}-category-select" name=category form="event-${id}-category" required>${categories.filter((category) => category.write).map((category) => html`<option value="${category.node.id}" ${category.node.id === Number(event.vs.basis) ? "selected" : ""}>${category.title}</option>`)}</select><output data-save-state role=status form="event-${id}-category"></output>`
                 : categories.find((category) => category.node.id === Number(event.vs.basis))?.title || t`Unassigned`}</td>
             </tr>
 

@@ -24,7 +24,7 @@ async function diffFile(ns: string, lang: string, file: string, map: Record<stri
     if (!(k in old)) added.push({ key: k, new: v });
     else if (old[k] !== v) changed.push({ key: k, old: old[k], new: v });
   }
-  for (const k of Object.keys(old)) if (!(k in map)) removed.push(k);
+  for (const k in old) if (!(k in map)) removed.push(k);
   return added.length || changed.length || removed.length ? { ns, lang, file, added, changed, removed } : null;
 }
 

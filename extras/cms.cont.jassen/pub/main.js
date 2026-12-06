@@ -411,7 +411,7 @@ initNode("cont.jassen", (box, { signal }) => {
     }
   }, { signal });
 
-  window.addEventListener("online", () => {
+  addEventListener("online", () => {
     if (state?.code) {
       openStream(state.code);
       run({ op: "state", code: state.code }).catch(() => {});

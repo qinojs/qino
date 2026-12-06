@@ -496,7 +496,7 @@ async function renderDetail(node: Node, ctx: Ctx, domain: string) {
             <th>HTTPS
             <th>IPv6
             <th>
-          <tbody>${history.length ? html.join(history) : html`<tr><td colspan=9>No checks yet.`}
+          <tbody>${history.length ? history : html`<tr><td colspan=9>No checks yet.`}
         </table>
       </u2-table>
     </div>
@@ -512,13 +512,13 @@ export async function backendDashboardWidget(app: App, node: Node): Promise<Html
   if (!rows.length) return ""; // no changes: no card
   const pageUrl = await nodeUrl(node, getCtx());
   return html.async`<table class=u2-table style="white-space:nowrap">${
-    html.join(rows.map((row) => {
+    rows.map((row) => {
       const fields = lines(row.changes);
       return html`<tr u2-href>
       <td><a href="${detailLink(pageUrl, row.domain)}">${row.domain}</a>
       <td><small title="${fields.join(", ")}">${fields.slice(0, 2).join(", ")}${fields.length > 2 ? ` +${fields.length - 2}` : ""}</small>
       <td>${changedCell(row)}`;
-    }))
+    })
   }</table>`;
 }
 

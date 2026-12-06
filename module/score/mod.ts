@@ -71,11 +71,11 @@ export function hit(db: Db, name: string, key: Key, weight = 1): Promise<void> {
 }
 
 async function bump(db: Db, t: Sql, key: Key, where: Sql, term: number, now: number) {
-  const row = await db.row<{ score: number }>`SELECT score FROM ${t} WHERE ${where}`;
-  const value = row ? logAdd(Number(row.score), term) : term;
+  const cur = await db.one<number>`SELECT score FROM ${t} WHERE ${where}`;
+  const value = cur != null ? logAdd(Number(cur), term) : term;
   const update = () => db.exec`UPDATE ${t} SET score = ${value}, time = ${now} WHERE ${where}`;
-  if (row) return void await update();
-  const cols = sql.join(Object.keys(key).map(sql.id), ", "), values = sql.join(Object.values(key).map((v) => sql`${v}`), ", ");
+  if (cur != null) return void await update();
+  const cols = sql.join(Object.keys(key).map(sql.id)), values = sql.join(Object.values(key).map((v) => sql`${v}`));
   // A parallel hit may have inserted the row; then this access is lost, which is fine.
   await db.exec`INSERT INTO ${t} (${cols}, score, time) VALUES (${values}, ${value}, ${now})`.catch(update);
 }

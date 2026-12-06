@@ -16,7 +16,7 @@ export async function ensureSpace(app: App, space: number): Promise<void> {
   // Atomic: a half-filled space would look complete (vers_space row exists).
   await db.transaction(async () => {
     // Seed each versioned table with live data
-    for (const tableName of Object.keys(versedTables(db))) {
+    for (const tableName in versedTables(db)) {
       const versTable = getVersTable(db, tableName);
       if (!versTable) continue;
       // Use the shadow table's column order (not positional *,0,?,0), which may differ from live.

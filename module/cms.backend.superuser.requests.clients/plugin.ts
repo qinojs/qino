@@ -41,11 +41,10 @@ async function latest(app: App, limit: number, { window = WINDOW, returning = fa
           LEFT JOIN sess              ON log.sess_id       = sess.id
           LEFT JOIN usr               ON sess.usr_id       = usr.id
        WHERE ${sql.in("log.id", groups.map((g) => g.last_id))}`,
-    db.query`SELECT client_id, COUNT(*) AS n FROM client_usr WHERE ${sql.in("client_id", groups.map((g) => g.client_id))} GROUP BY client_id`,
+    db.indexCol`SELECT client_id, COUNT(*) FROM client_usr WHERE ${sql.in("client_id", groups.map((g) => g.client_id))} GROUP BY client_id`,
   ]);
   const logById = new Map(logs.map((l) => [Number(l.id), l]));
-  const usersByClient = new Map(users.map((u) => [Number(u.client_id), Number(u.n)]));
-  return groups.map((g) => ({ ...logById.get(Number(g.last_id)), ...g, users: usersByClient.get(Number(g.client_id)) ?? 0 }));
+  return groups.map((g) => ({ ...logById.get(Number(g.last_id)), ...g, users: Number(users.get(String(g.client_id)) ?? 0) }));
 }
 
 const userName = (row: Row) => [row.given_name, row.family_name].filter(Boolean).join(" ") || row.username;

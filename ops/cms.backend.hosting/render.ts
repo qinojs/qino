@@ -179,7 +179,7 @@ function renderRow(app: App, p: Project, self: boolean, preview: string) {
     <td>${listen}
     <td class=-num>${bytes(p.memory)}
     <td class=-num>${bytes(p.cache)}
-    <td class=-num>${p.cpu == null ? "–" : html`${p.cpu} %`}
+    <td class=-num>${p.cpu == null ? "–" : `${p.cpu} %`}
     <td class=-num>${p.tasks ?? "–"}
     <td class=-num>${bytes(p.disk)}
     <td class=-num>${p.restarts ?? "–"}

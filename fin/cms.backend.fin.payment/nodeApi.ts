@@ -19,9 +19,9 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     }
     if (vars.refund) {
       const { id, amount } = vars.refund as { id: string; amount: string };
-      const row = await app.db.row`SELECT currency FROM payment WHERE id = ${Number(id)}`;
-      if (!row) return { ok: false, message: await t`No payment` };
-      await refund(app, Number(id), amount ? parseAmount(amount, String(row.currency)) : undefined);
+      const currency = await app.db.one`SELECT currency FROM payment WHERE id = ${Number(id)}`;
+      if (currency == null) return { ok: false, message: await t`No payment` };
+      await refund(app, Number(id), amount ? parseAmount(amount, String(currency)) : undefined);
       return { ok: true, message: await t`Paid back.` };
     }
     if (vars.record) {

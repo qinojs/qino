@@ -61,7 +61,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
     <nav class=u2-flex>
       <a href="${link(node)}"><u2-ico icon=arrow_back>←</u2-ico> ${t`Providers`}</a>
       ${tabs.map((name) => html.async`<a href="${link(node, { provider: row.id, show: name })}"
-        ${name === current ? html.raw("aria-current=page") : ""}>${labels[name]}</a>`)}
+        ${name === current ? "aria-current=page" : ""}>${labels[name]}</a>`)}
     </nav>
     <form class="u2-flex -filter" data-filter>
       ${current === "actions" ? "" : html.async`<input type=search name=q value="${vars.q}"
@@ -194,7 +194,7 @@ export function renderValues(app: App, values: Value[], points = new Map<string,
       <th>
     <tbody>${values.map(({ provider, entity, path, value }) => {
       const point = points.get(`${provider.id} ${entity.id} ${path}`);
-      return html.async`<tr ${point ? html.raw("u2-href") : ""}>
+      return html.async`<tr ${point ? "u2-href" : ""}>
         <td>${entity.name}${path ? ` · ${path}` : ""}
           <br><code style="color:${uniqueColor(entity.id)}">${entity.id}${path ? `/${path}` : ""}</code>
         <td>${text(value)}${!path && entity.unit ? ` ${entity.unit}` : ""}

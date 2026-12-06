@@ -124,7 +124,7 @@ export async function historicalViews(ctx: Ctx, space: number, log: number): Pro
     await dbState(db).baseline; // views have no UNION: every live row needs a capture first
     const tables: Record<string, string> = {};
     const drop = async () => { for (const v of Object.values(tables)) await db.query`DROP VIEW IF EXISTS ${sql.id(v)}`; };
-    try { for (const t of Object.keys(versedTables(db))) tables[t] = await ensureView(db, t, space, log); }
+    try { for (const t in versedTables(db)) tables[t] = await ensureView(db, t, space, log); }
     catch (e) { await drop(); throw e; } // don't leave a half-built set
     const scope: DbScope = ctx.state.dbScope = { tables, cache: {} };
     return { async [Symbol.asyncDispose]() { delete scope.tables; await drop(); } };

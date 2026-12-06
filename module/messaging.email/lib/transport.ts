@@ -95,7 +95,7 @@ function importUpyo(pkg: string): Promise<Record<string, unknown>> {
 }
 
 function clean(obj: Record<string, unknown>) {
-  for (const key of Object.keys(obj)) if (obj[key] === "" || obj[key] == null) delete obj[key];
+  for (const key in obj) if (obj[key] === "" || obj[key] == null) delete obj[key];
   return obj;
 }
 

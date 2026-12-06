@@ -57,13 +57,13 @@ async function form(app: App, module: string, head: unknown, list: Field[]): Pro
   const values = app.settings[module];
   const input = async (f: Field) => {
     const value = await values[f.key];
-    if (f.type === "check") return html`<input type=checkbox name=${f.key} value=1${value ? html` checked` : ""}>`;
+    if (f.type === "check") return html`<input type=checkbox name=${f.key} value=1${value ? " checked" : ""}>`;
     if (f.type === "css") {
       return html`<u2-code trim editable language=css><textarea name=${f.key} rows=12>${value}</textarea></u2-code>`;
     }
     const attrs = f.type === "number" ? html` type=number step=any min=0`
       : f.type === "list" ? html` pattern="[0-9., ]*"` : "";
-    return html`<input name=${f.key} value="${value}"${attrs}${f.required ? html` required` : ""}>`;
+    return html`<input name=${f.key} value="${value}"${attrs}${f.required ? " required" : ""}>`;
   };
   return html.async`<form class=u2-card data-settings=${module} style="flex:0 1 auto">
     <div class=-head>${head}</div>

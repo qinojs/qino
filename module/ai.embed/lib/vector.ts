@@ -83,7 +83,7 @@ export const json = (db: Db): Sql => dialects[db.dialect].json;
 
 /** The collection's rows of `table` (alias `e`) nearest to `value`; `where` applies before the limit. */
 export function nearest(db: Db, table: string, keys: string[], c: Collection, value: string, where: Sql | true, limit: number): Promise<Row[]> {
-  const cols = sql.join(keys.map((col) => sql`e.${sql.id(col)}`), ", ");
+  const cols = sql.join(keys.map((col) => sql`e.${sql.id(col)}`));
   // the id as a literal, so pg matches the collection's partial index (a parameter may not)
   const run = () => db.query`SELECT ${cols}, e.chunk, e.content, ${dialects[db.dialect].distance(value, c.dimensions)} AS distance
     FROM ${sql.id(table)} e WHERE e.collection_id = ${sql.raw(String(c.id))} AND (${where})

@@ -88,8 +88,8 @@ async function moduleList(app: App, cats: Awaited<ReturnType<typeof catalogs>>) 
   for (const mod of app.modules.failures().keys()) if (!rows.some((row) => row.mod === mod)) rows.push({ mod });
   // A module row neither a catalog nor an import explains (renamed or removed module). Only this
   // page can show and remove it.
-  for (const { name } of await app.db.query`SELECT name FROM module`.catch(() => []))
-    if (!rows.some((row) => row.mod === name)) rows.push({ mod: name });
+  for (const mod of await app.db.col<string>`SELECT name FROM module`.catch(() => []))
+    if (!rows.some((row) => row.mod === mod)) rows.push({ mod });
   return rows.sort((a, b) => a.mod.localeCompare(b.mod) || (a.store?.url ?? "").localeCompare(b.store?.url ?? ""));
 }
 

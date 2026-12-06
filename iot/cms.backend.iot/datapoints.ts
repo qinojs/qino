@@ -13,7 +13,7 @@ import type { Datapoint, Provider } from "@qino/qino/iot";
 
 /** Edit form, or creation form when given providers. Source, unit and datatype are fixed after creation. */
 export function datapointForm(app: App, point: Partial<Datapoint>, providers?: Provider[]): Promise<HtmlString> {
-  const t = app.t, fixed = point.id !== undefined, lock = fixed ? html.raw("readonly") : "";
+  const t = app.t, fixed = point.id !== undefined, lock = fixed ? "readonly" : "";
   const entry = (state = "", code?: number) => html.async`<tr>
     <td><input data-state value="${state}" aria-label="${t`State`}" ${lock}></td>
     <td><input data-code type=number min=-128 max=127 step=1 value="${code}" aria-label="${t`Code`}" ${lock}></td>
@@ -33,16 +33,16 @@ export function datapointForm(app: App, point: Partial<Datapoint>, providers?: P
         html`<input id="${id("name")}" name=name value="${point.name}" required maxlength=191>`)}
       ${field(id("unit"), t`Unit`,
         html`<input id="${id("unit")}" name=unit value="${point.unit}" maxlength=64 ${lock}>`)}
-      ${field(id("type"), t`Datatype`, html.async`<select id="${id("type")}" name=type ${fixed ? html.raw("disabled") : ""}>
-        <option value=number ${point.type !== "state" ? html.raw("selected") : ""}>${t`Number`}</option>
-        <option value=state ${point.type === "state" ? html.raw("selected") : ""}>${t`Discrete state`}</option>
+      ${field(id("type"), t`Datatype`, html.async`<select id="${id("type")}" name=type ${fixed ? "disabled" : ""}>
+        <option value=number ${point.type !== "state" ? "selected" : ""}>${t`Number`}</option>
+        <option value=state ${point.type === "state" ? "selected" : ""}>${t`Discrete state`}</option>
       </select>`)}
       ${field(id("interval"), t`Expected interval (seconds; 0 disables stale detection)`,
         html`<input id="${id("interval")}" name=interval type=number min=0 step=1 value="${point.interval ?? 0}">`)}
       ${field(id("record"), t`Record observations`,
-        html`<input id="${id("record")}" name=record type=checkbox ${point.record ? html.raw("checked") : ""}>`)}
+        html`<input id="${id("record")}" name=record type=checkbox ${point.record ? "checked" : ""}>`)}
     </table>
-    <fieldset data-mapping ${point.type === "state" ? "" : html.raw("hidden")}>
+    <fieldset data-mapping ${point.type === "state" ? "" : "hidden"}>
       <legend>${t`State mapping`}</legend>
       <p>${t`Map text states to integer codes. Boolean states use 0 and 1 automatically.`}</p>
       <table class=u2-table><tbody>
@@ -65,7 +65,7 @@ function entry(app: App, point: Datapoint) {
     <table class="u2-table -Fields -Flex">
       ${field(id("value"), html.async`${t`Value`} (${point.unit || point.type})`, html`<input id="${id("value")}"
         name=value type=number required step="${point.type === "state" ? "1" : "any"}"
-        ${point.type === "state" ? html.raw("min=-128 max=127") : ""}>`)}
+        ${point.type === "state" ? "min=-128 max=127" : ""}>`)}
       ${field(id("time"), t`Time (optional; empty means now)`,
         html`<input id="${id("time")}" name=time type=datetime-local step=0.001>`)}
     </table>
@@ -134,7 +134,7 @@ export async function measurements(
           <span style="color:${point.time === null ? "" : ageColor(point.time / 1000)}">
             ${u2.el.time(point.time === null ? null : new Date(point.time))}</span></td>
         <td><input type=checkbox data-record data-id="${point.id}" aria-label="${t`Record`} ${point.name}"
-          ${point.record ? html.raw("checked") : ""}></td>
+          ${point.record ? "checked" : ""}></td>
         <td>
           ${dialog(t`Settings`, point.name, datapointForm(app, point))}
           ${recording && point.record ? entry(app, point) : ""}
@@ -195,7 +195,7 @@ export async function detail(node: Node, { vars = {} }: { vars?: Record<string, 
       <tr>
         <th>${t`Record`}
         <td><input type=checkbox data-record data-id="${point.id}" aria-label="${t`Record`} ${point.name}"
-          ${point.record ? html.raw("checked") : ""}>
+          ${point.record ? "checked" : ""}>
     </table>
     <p class=u2-flex>
       ${dialog(t`Settings`, point.name, datapointForm(app, point))}

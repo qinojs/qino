@@ -87,8 +87,8 @@ function renderRows(app: App, rows: any[], ms: number) {
 
   const cols = Object.keys(rows[0]);
   const shown = rows.slice(0, MAX_ROWS);
-  const head = html.join(cols.map(c => html`<th>${c}`));
-  const body = html.join(shown.map(r => html`<tr>${cols.map(c => html`<td>${cell(r[c])}`)}`));
+  const head = cols.map(c => html`<th>${c}`);
+  const body = shown.map(r => html`<tr>${cols.map(c => html`<td>${cell(r[c])}`)}`);
   const more = rows.length > MAX_ROWS ? html.async` · ${app.t`showing first`} ${MAX_ROWS}` : "";
 
   return html.async`<div class="u2-card -result">
@@ -151,15 +151,15 @@ async function rowCounts(app: App): Promise<Record<string, number>> {
 
 // Reference list, clickable to insert into the editor.
 function renderHelper(app: App, tables: Table[]) {
-  const items = html.join(tables.map((t) => {
-    const fieldList = html.join(t.fields.map((f) =>
+  const items = tables.map((t) => {
+    const fieldList = t.fields.map((f) =>
       html`<button type=button class=-field data-field="${f.name}" title="${f.type}">${f.name}</button>`
-    ));
+    );
     return html`<details class=-table>
       <summary><button type=button class=-tname data-table="${t.name}">${t.name}</button> <small>${t.fields.length}</small></summary>
       <div class=-fields>${fieldList}</div>
     </details>`;
-  }));
+  });
 
   return html.async`<div class="u2-card -helper">
     <div class=-head>${app.t`Tables & fields`} (${tables.length})</div>

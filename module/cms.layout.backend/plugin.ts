@@ -105,7 +105,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
   // Content conts
   const contentHtml = await Promise.all((await node.conts()).map((c) => c.html()));
 
-  const pathHtml = html.join(await Promise.all([...await page.path()].filter(([id]) => id !== 1).map(([, p]) => node.cms.link(p))));
+  const pathHtml = await Promise.all([...await page.path()].filter(([id]) => id !== 1).map(([, p]) => node.cms.link(p)));
 
   return html`
   <div class=qgCMS id=container>

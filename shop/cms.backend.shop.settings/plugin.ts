@@ -74,9 +74,9 @@ async function general(node: Node, ctx: Ctx): Promise<HtmlString> {
   <div class=-head>${t`Shop`}</div>
   <table class=u2-table>
     <tr><th>${t`Where the shop stands`}
-      <td><select name=country><option>${ids.map((id) => html`<option value="${id}" ${id === here ? html`selected` : ""}>${name(id)}`)}</select>
+      <td><select name=country><option>${ids.map((id) => html`<option value="${id}" ${id === here ? "selected" : ""}>${name(id)}`)}</select>
     <tr><th>${t`Prices include VAT`}
-      <td><input type=checkbox name=taxIncluded ${await set.taxIncluded !== false ? html`checked` : ""}>
+      <td><input type=checkbox name=taxIncluded ${await set.taxIncluded !== false ? "checked" : ""}>
     ${identity ? html.async`<tr><th>${t`Address`}<td><a href="${identity.url()}">${identity.showTitle()}</a>` : ""}
   </table>
 </div>`;
@@ -96,7 +96,7 @@ async function offered(node: Node, kind: "payments" | "shippings", all: Method[]
     const cells = [];
     for (const lang of langs) cells.push(html`<td><input name="labels|${name}|${lang}" value="${await set.labels[name]?.[lang]}" placeholder="${own}" aria-label="${name} ${lang}">`);
     rows.push(html`<tr data-method="${name}" draggable=false>
-      <td><input type=checkbox ${!listed.length || listed.includes(name) ? html`checked` : ""} aria-label="${name}">
+      <td><input type=checkbox ${!listed.length || listed.includes(name) ? "checked" : ""} aria-label="${name}">
       <td>${name}${cells}
       <td><button type=button class=u2-unstyle u2-draghandle title="${reorder}"><u2-ico icon=drag_indicator>⠿</u2-ico></button>`);
   }

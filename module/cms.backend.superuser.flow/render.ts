@@ -23,8 +23,8 @@ export async function renderList(app: App, rows: Listed[]): Promise<HtmlString> 
       <td><code>${row.host}</code> <code>${row.event}</code>
       <td>${row.owner}
       <td>${row.last ? last(row.last) : "–"}
-      <td><input type=checkbox data-set=active${row.active ? html.raw(" checked") : ""}>
-      <td><input type=checkbox data-set=test${row.test ? html.raw(" checked") : ""}>
+      <td><input type=checkbox data-set=active${row.active ? " checked" : ""}>
+      <td><input type=checkbox data-set=test${row.test ? " checked" : ""}>
       <td><button data-delete class=u2-unstyle u2-confirm="${tConfirm}"><u2-ico icon=delete>✕</u2-ico></button>`);
   return html`<thead><tr>${labels.map((label) => html`<th>${label}`)}<th width=40>
 <tbody>${trs.length ? trs : html`<tr><td colspan=8>${tNone}`}`;
@@ -76,7 +76,7 @@ export async function renderDetail(
   <u2-fields>
     ${tDescription} <input name=description value="${row.description}">
     ${tWhen} <select name=on>${[...new Set([on, ...events])].map((e) =>
-      html`<option${e === on ? html.raw(" selected") : ""}>${e}</option>`)}</select>
+      html`<option${e === on ? " selected" : ""}>${e}</option>`)}</select>
     ${tTools} <textarea name=tools rows=3 placeholder="${tOnePerLine}">${tools.join("\n")}</textarea>
     ${tCode} <u2-code name=x trim language=js><textarea name=code rows=10>${row.code}</textarea></u2-code>
   </u2-fields>

@@ -177,7 +177,7 @@ async function evidenced(app: App, session: number, { missed = [], confirmed = [
 
 /** All thoughts in: the merger weighs them against the memories. Without a single one the sleep failed. */
 async function merge(app: App, sleep: number) {
-  const { agent_id: agent } = (await app.db.row`SELECT agent_id FROM ai_agent_sleep WHERE id = ${sleep}`)!;
+  const agent = Number(await app.db.one`SELECT agent_id FROM ai_agent_sleep WHERE id = ${sleep}`);
   const system = String(await app.db.one`SELECT system FROM ai_agent WHERE id = ${agent}` ?? "");
   const thoughts = new Map<string, Thoughts[]>();
   let error = "";

@@ -54,7 +54,7 @@ export async function pruneHistory(
         SELECT id, checked_at, result FROM monitor_domain_check
         WHERE domain = ${domain} AND id > ${cursor} ORDER BY id LIMIT ${PAGE}`;
       if (!page.length) break;
-      cursor = page[page.length - 1].id;
+      cursor = page.at(-1)!.id;
       const stale = [];
       for (const check of page) {
         const result = parseResult(check.result);

@@ -33,7 +33,7 @@ export async function thinHistory(db: Db, dryRun = false): Promise<number> {
   };
 
   let count = 0;
-  for (const t of Object.keys(versedTables(db))) {
+  for (const t in versedTables(db)) {
     const versTable = getVersTable(db, t);
     if (!versTable) continue;
     const pks = (await db.columns(t)).filter((c) => c.Key === "PRI").map((c) => c.Field);

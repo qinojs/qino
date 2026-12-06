@@ -123,7 +123,7 @@ async function feeLines(app: App, items: Row[], fee: number) {
   const name = await app.t`Reminder fee`;
   if (!sum) return [{ name, price: fee, taxRate: 0, taxCategory: "O" }];
   const shares = parts.map((part) => ({ ...part, price: round(fee * part.weight / sum) }));
-  shares[shares.length - 1].price += fee - shares.reduce((total, part) => total + part.price, 0);
+  shares.at(-1)!.price += fee - shares.reduce((total, part) => total + part.price, 0);
   return shares.filter((part) => part.price)
     .map(({ taxRate, taxCategory, price }) => ({ name, price, taxRate, taxCategory }));
 }

@@ -57,7 +57,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: { week?: unk
   ${node.cms.text(node, "title", { tag: "h2", class: "-title" })}
   ${node.cms.text(node, "main", { class: "-text", if: true })}
   <div class=-nav>
-    <button type=button data-to=${week - 1} ${week ? "" : html`disabled`}>${t`Earlier`}</button>
+    <button type=button data-to=${week - 1} ${week ? "" : "disabled"}>${t`Earlier`}</button>
     <button type=button data-to=${week + 1}>${t`Later`}</button>
   </div>
   <div class=-slots><table class=u2-table>

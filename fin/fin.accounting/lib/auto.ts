@@ -90,7 +90,7 @@ function split(items: Row[], taxIncluded: boolean, fallback: string) {
       const [account, code] = key.split("\0");
       return { account, code, amount: round(sum ? share / sum * net : 0) };
     });
-    parts[parts.length - 1].amount += net - parts.reduce((a, p) => a + p.amount, 0);
+    parts.at(-1)!.amount += net - parts.reduce((a, p) => a + p.amount, 0);
     nets.push(...parts);
   }
   // the tax of a rate carries the code of its lines; the first where they differ
@@ -113,7 +113,7 @@ async function writeOff(app: App, invoice: Row) {
     return { code: r.code, net: gross - tax, tax };
   });
   // the last rate takes the rounding, so the entry adds up
-  parts[parts.length - 1].net += open - parts.reduce((sum, p) => sum + p.net + p.tax, 0);
+  parts.at(-1)!.net += open - parts.reduce((sum, p) => sum + p.net + p.tax, 0);
   if (parts.some((p) => p.tax) && !roles.vatDue) return;
   const lines: Line[] = [
     ...parts.map((p) => ({ account: roles.losses, amount: p.net, taxCode: p.code })),

@@ -28,7 +28,7 @@ export default async function (widget, { node, signal }) {
   };
   await widget.html`<div>
     <label for="${prefix}-zone">${t`Display time zone`}</label>
-    <select id="${prefix}-zone" data-zone>${Intl.supportedValuesOf("timeZone").map((id) => html`<option ${id === timeZone ? html`selected` : ""}>${id}`)}</select>
+    <select id="${prefix}-zone" data-zone>${Intl.supportedValuesOf("timeZone").map((id) => html`<option ${id === timeZone ? "selected" : ""}>${id}`)}</select>
     <label for="${prefix}-duration">${t`Slot duration in minutes (0: whole appointment)`}</label>
     <input id="${prefix}-duration" setting=duration type=number min=0 value="${settings.duration ?? 0}">
     <label for="${prefix}-horizon">${t`Bookable days ahead`}</label>

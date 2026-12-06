@@ -93,7 +93,7 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
   <div class=-head>${t`Products`}</div>
   <form method=get action="${self}">${backend.toFields(self)}
     <input type=search name=search value="${q("search")}" placeholder="${t`Title, number`}">
-    <select name=category aria-label="${t`Category`}"><option value="">${options.map(([id, name]) => html`<option value="${id}" ${id === q("category") ? html`selected` : ""}>${name}`)}</select>
+    <select name=category aria-label="${t`Category`}"><option value="">${options.map(([id, name]) => html`<option value="${id}" ${id === q("category") ? "selected" : ""}>${name}`)}</select>
     <button>${t`Filter`}</button>
   </form>
   ${targets.length ? html.async`<form data-create>

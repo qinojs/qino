@@ -21,12 +21,12 @@ export function list(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown
       const titleLang = titleObj ? await titleObj.orFallback(ctx.lang) : null;
       const titleText = titleLang ? await titleLang.get() : "";
       const inputStyle = html.raw('style="flex:1; background:transparent; border:none; margin:0 .625rem 0 0; padding:0"');
-      const edit = access < 2 ? html.raw("disabled") : html`cmstxt="${titleObj?.id ?? 0}"`;
+      const edit = access < 2 ? "disabled" : html`cmstxt="${titleObj?.id ?? 0}"`;
       titleCell = html`<input value="${titleText}" ${inputStyle} ${edit}>`;
     }
 
     return html.async`
-<tr${page.vs.type === "c" ? html.raw(' class=-isCont') : ''}>
+<tr${page.vs.type === "c" ? ' class=-isCont' : ''}>
   ${lead(html.async`${titleCell}
       <a style="vertical-align:middle" href="${page.url()}" title=open><u2-ico icon=open_in_new>↗</u2-ico></a>`)}
   <td>${renderOnlineStart(page, access)}

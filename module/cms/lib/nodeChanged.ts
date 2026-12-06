@@ -62,7 +62,7 @@ export function initNodeChanged(app: App, signal: AbortSignal) {
                 ...(table === "page" && op === "update" ? { cols: Object.keys(e.data ?? {}) } : {}),
             });
             for (const nodeId of nodes) {
-                const start = fromBasis ? Number((await db.row`SELECT basis FROM page WHERE id = ${nodeId}`)?.basis) || nodeId : nodeId;
+                const start = fromBasis ? Number(await db.one`SELECT basis FROM page WHERE id = ${nodeId}`) || nodeId : nodeId;
                 const pageId = await containingPage(start);
                 // fires insert-after, but node_changed itself is filtered out above
                 await db.table("node_changed").insert({ log_id: logId, node_id: nodeId, page_id: pageId, data });

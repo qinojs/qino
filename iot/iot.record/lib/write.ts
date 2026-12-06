@@ -13,7 +13,7 @@ import type { Datapoint } from "@qino/qino/iot";
 export async function write(
   app: App, point: Datapoint, value: number | null, time: number, { reported = false } = {},
 ): Promise<void> {
-  if (!Number.isSafeInteger(time) || !Number.isFinite(new Date(time).getTime()))
+  if (!Number.isSafeInteger(time) || Math.abs(time) > 8.64e15)
     throw new ApiError(400, "Invalid measurement time");
   const state = point.type === "state" && value !== null && (!Number.isInteger(value) || value < -128 || value > 127);
   if (value !== null && !Number.isFinite(value) || state)

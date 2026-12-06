@@ -57,9 +57,9 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     for (const line of await order.lines()) {
       const pid = Number((line as unknown as Row).product_id);
       if (!pid) continue;
-      const prod = await app.db.row`SELECT stock FROM shop_product WHERE id = ${pid}`.catch(() => null);
-      if (prod && prod.stock != null && Number(prod.stock) <= threshold) {
-        low.push(`${line.name} (#${pid}): ${prod.stock} left`);
+      const stock = await app.db.one`SELECT stock FROM shop_product WHERE id = ${pid}`.catch(() => null);
+      if (stock != null && Number(stock) <= threshold) {
+        low.push(`${line.name} (#${pid}): ${stock} left`);
       }
     }
     if (low.length) {

@@ -71,11 +71,11 @@ function parsed(column: Column, value: unknown, row: Row): unknown {
 
 export function input(column: Column, row?: Row): HtmlString {
   const name = column.name!, value = row ? shown(column, row) : "";
-  const off = row && column.locked?.(row) ? html`disabled` : "";
-  if (column.type === "checkbox") return html`<input type=checkbox name="${name}" ${off} ${column.reload ? html`data-reload` : ""} ${row && Number(row[name]) ? html`checked` : ""} aria-label="${column.label}">`;
+  const off = row && column.locked?.(row) ? "disabled" : "";
+  if (column.type === "checkbox") return html`<input type=checkbox name="${name}" ${off} ${column.reload ? "data-reload" : ""} ${row && Number(row[name]) ? "checked" : ""} aria-label="${column.label}">`;
   if (column.type === "select") {
     const options = typeof column.options === "function" ? column.options(row) : column.options!;
-    return html`<select name="${name}" ${off} aria-label="${column.label}">${options.map(([v, label]) => html`<option value="${v}" ${v === value ? html`selected` : ""}>${label}`)}</select>`;
+    return html`<select name="${name}" ${off} aria-label="${column.label}">${options.map(([v, label]) => html`<option value="${v}" ${v === value ? "selected" : ""}>${label}`)}</select>`;
   }
   const type = { number: "number", money: "number", date: "date", page: "qgcms-page" }[String(column.type)] ?? "text";
   // a number is short: room for a rate or an amount, not a line of text
@@ -89,7 +89,7 @@ export async function renderRows(node: Node, spec: Rows): Promise<HtmlString> {
   await table.init();
   const columns = await Promise.all(spec.columns.map(async (c) => ({ ...c, label: await c.label }))); // texts are promises
   const sorted = (spec.order ?? []).map((c) => c[0] === "-" ? sql`${sql.id(c.slice(1))} DESC` : sql.id(c));
-  const order = sorted.length ? sql`ORDER BY ${sql.join(sorted, ", ")}` : sql``;
+  const order = sorted.length ? sql`ORDER BY ${sql.join(sorted)}` : sql``;
   const where = spec.where && table.valuesToFragment(spec.where);
   const filter = where?.parts.length ? sql`WHERE ${where}` : sql``;
   const rows = await node.app.db.query`SELECT * FROM ${sql.id(table)} ${filter} ${order} LIMIT ${LIMIT}`;

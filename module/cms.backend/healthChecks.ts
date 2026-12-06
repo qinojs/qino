@@ -29,8 +29,8 @@ export function healthChecks(app: App): HealthChecks {
 
   /** All page nodes whose module is part of the backend. */
   async function backendPages() {
-    const rows = await db.query`SELECT id FROM page WHERE module LIKE 'cms.backend%' OR module = 'cms.layout.backend'`;
-    return Promise.all(rows.map((r) => cms(app).node(Number(r.id))));
+    const ids = await db.col`SELECT id FROM page WHERE module LIKE 'cms.backend%' OR module = 'cms.layout.backend'`;
+    return Promise.all(ids.map((id) => cms(app).node(Number(id))));
   }
 }
 

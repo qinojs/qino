@@ -150,7 +150,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string
 
   return html.async`<div class=u2-width>${warnings}
   ${error ? html`<u2-alert open variant=error>${error}</u2-alert>` : ""}
-  <form method=post enctype="multipart/form-data"${successPage ? html.raw(" data-native") : ""}>
+  <form method=post enctype="multipart/form-data"${successPage ? " data-native" : ""}>
     ${cms.formFields(node)}
     <input type=text name=your_name autocomplete=off tabindex=-1 aria-hidden=true>
     ${fields}

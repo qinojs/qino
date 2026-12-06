@@ -83,11 +83,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   let blockUrl = "";
 
   if (slug) {
-    let seen = activeSlugs.get(ctx);
-    if (!seen) {
-      seen = new Set();
-      activeSlugs.set(ctx, seen);
-    }
+    const seen = activeSlugs.getOrInsertComputed(ctx, () => new Set());
     if (seen.has(slug)) {
       return edit ? html.async`<div class=wp-reusable><small>${t`Recursive reusable block reference skipped`}: <code>${slug}</code></small></div>` : html``;
     }
@@ -111,7 +107,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const blocks = await listBlocks(node.cms);
   const options = blocks.map((b) =>
-    html`<option value="${b.slug}"${b.slug === slug ? html` selected` : ""}>${b.title} (${b.slug})</option>`
+    html`<option value="${b.slug}"${b.slug === slug ? " selected" : ""}>${b.title} (${b.slug})</option>`
   );
   const dlgId = `wp-reusable-${node.id}`;
 

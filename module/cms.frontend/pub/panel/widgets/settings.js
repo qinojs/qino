@@ -40,7 +40,7 @@ export default async function (widget, { node, dialogs, signal }) {
     <div style="display:grid;grid-template-columns:auto 1fr; gap:.4em; align-items: baseline;">
       <h1 style="margin:0">${isPage ? t`Page` : t`Content`}:</h1>
       <div style="display:flex;">
-        <input ${editmode ? html.raw(`cmstxt=${vs.title_id}`) : ''} value="${unhee(vs.title)}" placeholder="no title"
+        <input ${editmode ? `cmstxt=${vs.title_id}` : ''} value="${unhee(vs.title)}" placeholder="no title"
               class=u2-unstyle style="flex:1;font-size:1.2em">
         <svg class=-img fill="var(--color-text)" width=46 height=46 style="margin-top:-.9em">
           <use href="${(icon ?? FALLBACK_ICON()) + '#main'}" />

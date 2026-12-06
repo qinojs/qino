@@ -23,7 +23,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const path = await breadcrumb(node, ctx);
 
   const langs = node.app.languages.all;
-  const head = html.join(langs.map((lang) => html`<th>${lang}`));
+  const head = langs.map((lang) => html`<th>${lang}`);
   return html.async`<div class=u2-card>
   <div class=-head>${t`URLs`}</div>
   <div>
@@ -57,7 +57,7 @@ function list(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown> }) {
           <output></output>
         </div>`}`;
     });
-    return html.async`<tr${page.vs.type === "c" ? html.raw(" class=-isCont") : ""}>
+    return html.async`<tr${page.vs.type === "c" ? " class=-isCont" : ""}>
   ${lead(title)}
   ${urls}`;
   });

@@ -19,8 +19,7 @@ export const signed = (keys: string[], data: string, sig: string): boolean =>
 
 /** The client secrets of this app's own providers: whoever shares one may use the relay. */
 const secrets = async (app: App): Promise<string[]> =>
-  (await app.db.query`SELECT client_secret FROM oauth_provider WHERE client_secret <> ''`)
-    .map((r) => String(r.client_secret));
+  (await app.db.col`SELECT client_secret FROM oauth_provider WHERE client_secret <> ''`).map(String);
 
 /** The app's own callback, carried by auth.oauth as `<random>.<base64url(url)>[.<signature>]` in the state. */
 function target(part: string) {

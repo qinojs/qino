@@ -79,7 +79,7 @@ async function overview(node: Node, url: URL) {
         ${STATUSES.map((s) => option(s, statusName(node.app, s), q("status")))}</select>
       <select name=type>${option("", t`Any type`, q("type"))}
         ${TYPES.map((type) => option(type, typeName(node.app, type), q("type")))}</select>
-      <label><input type=checkbox name=overdue value=1${q("overdue") ? html.raw(" checked") : ""}> ${t`overdue`}</label>
+      <label><input type=checkbox name=overdue value=1${q("overdue") ? " checked" : ""}> ${t`overdue`}</label>
     </form>
     <div style="overflow:auto; max-height:70vh; padding:0" data-list>${list(node, url)}</div>
   </div>
@@ -217,7 +217,7 @@ const lineRow = (app: App, i: string | number, line: Row, { currency, rate, taxe
     ${accounts ? html.async`<select name="account${i}" class=-account title="${app.t`Account`}">
       <option value="">${app.t`Default account`} ${accounts.fallback}
       ${accounts.list.map((a) => html`<option value="${a.number}"${
-      String(a.number) === String(line.account ?? "") ? html.raw(" selected") : ""}>${a.number} ${a.name}`)}
+      String(a.number) === String(line.account ?? "") ? " selected" : ""}>${a.number} ${a.name}`)}
     </select>` : ""}
   <td><input name="quantity${i}" inputmode=decimal placeholder=1 style="width:4rem"
     value="${line.quantity == null ? "" : Number(line.quantity)}">
@@ -229,7 +229,7 @@ const lineRow = (app: App, i: string | number, line: Row, { currency, rate, taxe
     <select name="taxCategory${i}" title="${app.t`Tax category`}">
       <option value="">${app.t`Automatic`}
       ${Object.entries(categories(app)).map(([code, label]) => html.async`<option value="${code}"${
-      code === line.tax_category ? html.raw(" selected") : ""}>${code} ${label}`)}
+      code === line.tax_category ? " selected" : ""}>${code} ${label}`)}
     </select>` : ""}
   <td><button type=button data-remove-line class=u2-unstyle title="${app.t`Remove`}">
     <u2-ico icon=delete>✕</u2-ico></button>`;
@@ -284,9 +284,9 @@ async function editor(node: Node, row: Row) {
         : html.async`${t`Payment term (days)`}
           <input type=number name=term min=0 value="${row.term}" placeholder="${term}">`}
       ${t`User`} <select name=usrId data-user><option value="">—${users.map((u) => html`<option value="${u.id}"${
-        Number(u.id) === Number(row.usr_id) ? html.raw(" selected") : ""}>${userLabel(u)}`)}</select>
+        Number(u.id) === Number(row.usr_id) ? " selected" : ""}>${userLabel(u)}`)}</select>
       ${t`Language`} <select name=lang>${languages.map((l) =>
-        html`<option${l === lang ? html.raw(" selected") : ""}>${l}`)}</select>
+        html`<option${l === lang ? " selected" : ""}>${l}`)}</select>
       ${t`Name`} <input name=name value="${party.name}">
       ${t`Street`} <input name=streetAddress value="${address.streetAddress}">
       ${t`Postal code`} <input name=postalCode size=8 value="${address.postalCode}">
@@ -296,7 +296,7 @@ async function editor(node: Node, row: Row) {
       ${t`VAT ID`} <input name=vatID value="${party.vatID}">
       ${t`Email address`} <input type=email name=email value="${party.email}">
       ${t`Prices include tax`}
-      <input type=checkbox name=taxIncluded value=1${row.tax_included ? html.raw(" checked") : ""}>
+      <input type=checkbox name=taxIncluded value=1${row.tax_included ? " checked" : ""}>
     </u2-fields>
     <div style="overflow:auto; max-height:70vh; padding:0">
       <table class=u2-table>

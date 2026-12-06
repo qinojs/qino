@@ -55,6 +55,6 @@ export function checkCollisions(r: Route) {
     seen.set(name, source);
   };
   for (const [name] of routeParams(r)) add(name, "path");
-  for (const k of Object.keys(shapeOf(r.verb.input))) add(k, "input");
-  for (const k of Object.keys(shapeOf(r.verb.query))) add(k, "query");
+  for (const k in shapeOf(r.verb.input)) add(k, "input");
+  for (const k in shapeOf(r.verb.query)) add(k, "query");
 }

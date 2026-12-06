@@ -8,7 +8,7 @@ import type { Node } from "@qino/qino/cms";
 /** All history rows of one space, or every history row (`space` undefined) — inside a transaction. */
 async function clearVersTables(db: Db, space?: number) {
   const where = space !== undefined ? sql` WHERE _vers_space = ${space}` : sql``;
-  for (const t of Object.keys(versedTables(db))) {
+  for (const t in versedTables(db)) {
     const versTable = await getVersTable(db, t);
     if (versTable) await db.exec`DELETE FROM ${sql.id(versTable)}${where}`;
   }

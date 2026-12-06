@@ -103,7 +103,7 @@ export async function healthChecks(app: App) {
   }
 
   const installedModules = app.modules.all();
-  for (const module of Object.keys(settings)) {
+  for (const module in settings) {
     if (installedModules.has(module)) continue;
     notice[`settings needed :${module}`] = () => ({
       info: "did you deinstall the module?",

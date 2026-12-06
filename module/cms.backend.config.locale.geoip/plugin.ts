@@ -29,7 +29,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const { app } = node;
   const t = app.t;
   const source = String(await app.settings["locale.geoip"].source ?? "dbip");
-  const options = NAMES.map((v) => html`<option value=${v} ${v === source ? html.raw("selected") : ""}>${LABELS[v] ?? v}`);
+  const options = NAMES.map((v) => html`<option value=${v} ${v === source ? "selected" : ""}>${LABELS[v] ?? v}`);
   const fetched = await geoip.fetched(app);
   const ip = ctx.req.clientIp;
   const own = countryName(await geoip.country(app, ip), ctx.lang);

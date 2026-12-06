@@ -26,7 +26,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const pathParts = await breadcrumb(node, ctx);
 
   const groups = await accessGroups(app);
-  const head = html.join(groups.map(g => html`<th style="width:1.875rem"><div>${g.name}</div>`));
+  const head = groups.map(g => html`<th style="width:1.875rem"><div>${g.name}</div>`);
 
   const listHtml = list(node, { ctx });
 

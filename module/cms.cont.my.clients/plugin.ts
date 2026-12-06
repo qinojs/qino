@@ -84,7 +84,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
       <td>${u2.el.time(lastSeen(link))}
       <td>${link.save_login ? t`Yes` : "–"}
       <td>${state}
-      <td><button type=button data-logout="${link.client_id}"${self ? html.raw(" data-self") : ""}>${t`Log out`}</button>
+      <td><button type=button data-logout="${link.client_id}"${self ? " data-self" : ""}>${t`Log out`}</button>
     `;
   });
 

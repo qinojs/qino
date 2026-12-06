@@ -89,7 +89,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
     <label>${t`Type`}
       <select data-type-filter>
         <option value="">${t`all`}
-        ${[...types].sort().map((ty) => html`<option value="${ty}" ${ty === selType ? html.raw("selected") : ""}>${ty || "–"}`)}
+        ${[...types].sort().map((ty) => html`<option value="${ty}" ${ty === selType ? "selected" : ""}>${ty || "–"}`)}
       </select>
     </label>
   </div>

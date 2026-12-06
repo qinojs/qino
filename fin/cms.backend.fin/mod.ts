@@ -95,7 +95,7 @@ export const WIDGET_ROWS = 20;
 
 /** An option of a filter, selected where it is the `current` value. */
 export const option = (value: string, label: unknown, current = ""): Promise<HtmlString> =>
-  html.async`<option value="${value}"${value === current ? html.raw(" selected") : ""}>${label}`;
+  html.async`<option value="${value}"${value === current ? " selected" : ""}>${label}`;
 
 /** A row of a detail table. */
 export const field = (label: unknown, value: unknown): Promise<HtmlString> => html.async`<tr><th>${label}<td>${value}`;

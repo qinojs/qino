@@ -12,7 +12,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const order = await cart(ctx, false);
   const active = (await order?.currencyRow() ?? await currencyFor(app, await country(app)))?.$id;
   return html.async`<label><span class=-label>${t`Currency`}:</span>
-  <select>${ids.map((id) => html`<option ${id === active ? html`selected` : ""}>${id}`)}</select>
+  <select>${ids.map((id) => html`<option ${id === active ? "selected" : ""}>${id}`)}</select>
 </label>`;
 }
 

@@ -35,8 +35,8 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
       const v = vars.save as Record<string, string>;
       const values = valuesOf(v);
       // a credit note is typed as what it gives back, stored negative
-      const draft = await app.db.row`SELECT type FROM invoice WHERE id = ${Number(v.id)}`;
-      if (draft?.type === "credit_note") for (const line of values.lines) line.quantity = -line.quantity;
+      if (await app.db.one`SELECT type FROM invoice WHERE id = ${Number(v.id)}` === "credit_note")
+        for (const line of values.lines) line.quantity = -line.quantity;
       await update(app, Number(v.id), values);
       return { ok: true, html: await document(app, Number(v.id)) };
     }

@@ -159,7 +159,7 @@ function render() {
     })),
   );
 
-  const routesHtml = html.join(routes.map((r, i) => routeHtml(r, i, toolJsonByName.get(r.name) ?? "{}")));
+  const routesHtml = routes.map((r, i) => routeHtml(r, i, toolJsonByName.get(r.name) ?? "{}"));
 
   return html`
 <div class=u2-card data-routes="${routesJson}" data-app-url="${appUrl}">

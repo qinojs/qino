@@ -291,7 +291,7 @@ export class CMS extends Emitter<CmsEvents> {
 
 function attrsHtml(attrs: Record<string, unknown>) {
   let s = "";
-  for (const [k, v] of Object.entries(attrs))
-    if (v !== false) s += v === true ? ` ${k}` : ` ${k}="${hee(v)}"`;
+  for (const k in attrs)
+    if (attrs[k] !== false) s += attrs[k] === true ? ` ${k}` : ` ${k}="${hee(attrs[k])}"`;
   return s;
 }

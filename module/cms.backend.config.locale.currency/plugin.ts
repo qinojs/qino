@@ -31,7 +31,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const every = String(await set.update ?? "never");
   const rows = await app.db.query`SELECT id, rate_to_usd FROM currency`;
   const options = EVERY.map((v) =>
-    html.async`<option value=${v} ${v === every ? html.raw("selected") : ""}>${label(t, v)}`
+    html.async`<option value=${v} ${v === every ? "selected" : ""}>${label(t, v)}`
   );
 
   // A rate the job would overwrite on its next run is shown, not offered for editing.

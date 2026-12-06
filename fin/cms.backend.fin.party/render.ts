@@ -77,7 +77,7 @@ async function overview(node: Node, url: URL) {
       <select name=role>${option("", t`All`, role)}${option("customer", t`Customers`, role)}${
     option("supplier", t`Suppliers`, role)}</select>
       <label title="${t`Without anything open and without an invoice for two years`}"><input type=checkbox name=former value=1${
-    q("former") ? html.raw(" checked") : ""}> ${t`former too`}</label>
+    q("former") ? " checked" : ""}> ${t`former too`}</label>
       <button>${t`Filter`}</button>
     </form>
     ${rows.length ? html.async`<div style="overflow:auto; max-height:70vh; padding:0">
