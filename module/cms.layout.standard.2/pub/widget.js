@@ -14,7 +14,7 @@ export default async function (widget, { node, signal }) {
 
   await widget.html`<div class=-layoutFiles>
     <label>${t`u2 release`}
-      <input setting=u2Version value="${layout.u2Version}" placeholder="${layout.u2Default}" pattern="\\d+\\.\\d+\\.\\d+">
+      <input setting=u2Version value="${layout.u2Version}" placeholder="${layout.u2Default}" pattern="\\d+\\.\\d+\\.\\d+|qino">
     </label>
     ${layout.files.length ? html.async`<p>${t`Edit the files of this layout:`}</p>` : ''}
     ${layout.files.map((f) => html`<a data-key="${f.key}" target=_blank href="${f.url}">${f.name}</a>`)}

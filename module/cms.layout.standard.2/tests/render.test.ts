@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { stat } from "node:fs/promises";
-import { App, fs, requestStorage } from "@qino/qino";
+import { App, fs, requestStorage, u2Root } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 import { moduleTemplate } from "@qino/qino/cms.templateParser";
 import { assert, assertEquals, assertStringIncludes, testContext } from "@qino/qino/tests";
@@ -79,6 +79,10 @@ test("standard.2: isolated install, navigation, starter content and CSS preceden
         await (await f.cm.layoutPage(NAME)).settings.u2Version("1.5."); // half typed in the panel: the pin
         await f.render();
         assert(pinned().endsWith("@1.6.0/"));
+        await (await f.cm.layoutPage(NAME)).settings.u2Version("qino"); // qino's own release
+        f.ctx.res.html.importMap.delete("@u2/"); // as in a fresh request
+        await f.render();
+        assertEquals(pinned(), u2Root);
         await fs.write(template.file, "<div id=own></div>");
         assertEquals(await f.render(), '<div id="own"></div>');
         await fs.write(template.file, "");

@@ -15,9 +15,10 @@ export { api } from "./api.ts";
 // The site moves on in the panel (u2Version on the global layout page), once its css is checked.
 const U2_VERSION = "1.6.0";
 
-/** The u2 release the layout loads: its global layout page's, else the pin. */
+/** The u2 release the layout loads: its global layout page's, else the pin; `qino`: qino's own (undefined). */
 const u2Version = (layout: Node) => {
   const version = String(layout.settings.u2Version() ?? "");
+  if (version === "qino") return;
   return /^\d+\.\d+\.\d+$/.test(version) ? version : U2_VERSION;
 };
 
@@ -31,7 +32,8 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   ctx.res.html.scripts.add(ctx.req.moduleUrl + "cms/pub/js/cms.js");
   if (await node.edit()) await codeFiles(node).create();
 
-  u2.pin(ctx, u2Version(await node.cms.layoutPage(node.module!.name)));
+  const version = u2Version(await node.cms.layoutPage(node.module!.name));
+  if (version) u2.pin(ctx, version); // else u2.assets() takes qino's: one release on the page
   u2.assets(ctx, U2_ASSETS);
   ctx.res.html.inlineStyles.add(await u2.identityCss(node.app));
 
@@ -77,8 +79,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   const name = "cms.layout.standard.2";
   app.on("ai.agent:turn", async (turn: { agent: number; parts: string[] }) => {
     if (await app.db.one`SELECT name FROM ai_agent WHERE id = ${turn.agent}` !== `${name}/designer`) return;
-    const version = u2Version(await cmsOf(app).layoutPage(name));
-    turn.parts.push(`## u2\nThis site loads u2 ${version}. Its index: ${u2.root(version)}SKILL.md`);
+    const root = u2.root(u2Version(await cmsOf(app).layoutPage(name)));
+    turn.parts.push(`## u2\nThis site loads u2 from ${root}. Its index: ${root}SKILL.md`);
   }, { signal });
 }
 

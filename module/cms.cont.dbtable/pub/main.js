@@ -15,11 +15,18 @@ export function init(root, { signal } = {}) {
   const id = root.dataset.id || undefined; // the page's ?id=, which fixed fields may name
   const call = (vars) => node.api.post({ ...vars, id });
   const part = (name, vars = {}) => node.html.part(name).post({ vars: { ...vars, id } });
-  const pager = () => root.querySelector('.-pager');
-  const page = () => Number(pager()?.dataset.page) || 1;
+  const at = () => root.querySelector('[cms-part] > [data-page]')?.dataset; // where the list stands
+  const page = () => Number(at()?.page) || 1;
+  // only the part comes anew; the pager stays (and keeps the focus), the list tells it where it stands
   const list = async (p = page()) => {
     const el = root.querySelector('[cms-part]');
     el.innerHTML = await part(el.getAttribute('cms-part'), { page: p });
+    const { page, pages, total } = at() ?? {}, pager = root.querySelector('.-pager');
+    if (!pager || !page) return;
+    pager.hidden = pages < 2;
+    pager.querySelector('u2-pagination').setAttribute('total', pages);
+    pager.querySelector('u2-pagination').setAttribute('current', page);
+    pager.querySelector('.-total').textContent = total;
   };
   const valueOf = (el) => el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.isContentEditable ? el.innerHTML : el.value;
 
@@ -114,11 +121,15 @@ export function init(root, { signal } = {}) {
     });
   };
 
+  // the pager's buttons load the page into the list; releases before 2.0.0-beta.5 make links, which must not navigate
+  root.addEventListener('u2-pagination-change', (e) => {
+    e.preventDefault();
+    list(e.detail.page);
+  });
+
   root.addEventListener('click', async (e) => {
     const target = e.target;
     if (target.closest('.-new')) return insert();
-    if (target.closest('.-pager .-prev')) return list(page() - 1);
-    if (target.closest('.-pager .-next')) return list(page() + 1);
 
     const file = target.closest('[data-upload], [data-clear]');
     const fileRow = file?.closest('[data-row]');

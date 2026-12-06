@@ -7,7 +7,7 @@
 		gap:.5rem 1rem;
 		.-search { width:16rem; max-width:100%; }
 	}
-	/* the table reaches the card's edges, the pager keeps its padding */
+	/* the table reaches the card's edges */
 	> [cms-part=list] { padding:0; }
 	.-scroll { overflow:auto; }
 	th[data-sort] { cursor:pointer; white-space:nowrap; }
@@ -18,10 +18,9 @@
 	.-action u2-ico { --size:1.2em; }
 	.-pager:not([hidden]) {
 		display:flex;
-		padding:var(--gap);
 		align-items:center;
 		gap:.5rem;
-		.-total { margin-left:auto; }
+		u2-pagination { flex:1; min-width:0; }
 	}
 	[data-f].-saving { opacity:.5; }
 	.-html { max-height:12rem; overflow:auto; }

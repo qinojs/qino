@@ -5,7 +5,8 @@ focus and print come from u2; the layout CSS only arranges the shell. No banner,
 header or hover menu.
 
 It pins its own u2 release (`U2_VERSION`), so a CMS update cannot change its look. The panel sets
-another one for the site (`u2Version` on the global layout page), once its CSS is checked against it.
+another one for the site (`u2Version` on the global layout page), once its CSS is checked against it;
+`qino` follows qino's own release, so the page loads u2 only once.
 Contents load that release through `u2.assets()` (import map entry `@u2/`); the panel keeps qino's own (`@qino/u2/`).
 
 | Content | Owner | Initial module |

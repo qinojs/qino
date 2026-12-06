@@ -71,12 +71,29 @@ const icon = (name: string, title: string) => `<u2-ico icon=${name} title="${hee
 /** The query as the current user narrowed it. */
 const query = async (node: Node, ctx: Ctx, id?: unknown) => Query.of(node, { user: await state(ctx, node), id: id ?? ctx.req.query.id });
 
+/** Where a page of the list stands: the page, of how many, of how many rows. */
+type Paging = { page: number; pages: number; total: number; limit: number };
+
+async function paging(node: Node, q: Query, page: unknown): Promise<Paging> {
+  const limit = Number(q.settings.limit) || 20, total = await q.count(node.db);
+  const pages = Math.max(1, Math.ceil(total / limit));
+  return { page: Math.min(pages, Math.max(1, Number(page) || 1)), pages, total, limit };
+}
+
+/** The pager: above the list and outside its part, so it stays in place as the list reloads and keeps the focus; the list tells it where it stands. */
+const pager = (node: Node, { page, pages, total }: Paging) => html.async`<div class=-pager ${pages < 2 ? "hidden" : ""}>
+	<u2-pagination total=${pages} current=${page}></u2-pagination>
+	<span>${node.app.t`Total`}: <span class=-total>${total}</span></span>
+</div>`;
+
+/** The part: a page of the list's rows. */
 async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string, unknown> }) {
   const q = await query(node, ctx, vars.id);
-  if (!q) return "";
+  return q ? table(node, q, await paging(node, q, vars.page)) : "";
+}
+
+async function table(node: Node, q: Query, { page, pages, total, limit }: Paging) {
   const t = node.app.t, edit = await node.edit();
-  const limit = Number(q.settings.limit) || 20, total = await q.count(node.db);
-  const pages = Math.max(1, Math.ceil(total / limit)), page = Math.min(pages, Math.max(1, Number(vars.page) || 1));
   const fields = q.shown(), detailPage = String(q.settings.detail_page ?? "");
   const detailUrl = detailPage ? await pageUrl(node, detailPage) : "";
   const del = q.settings.delete && q.primary ? `<td class=-action><button type=button class=u2-unstyle data-do=delete>${icon("delete", await t`Delete`)}</button>` : "";
@@ -105,16 +122,10 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string, 
     // buttons: a click on them is not one on the row's link
     body += del + copy + (href ? `<td class=-action><a href="${hee(href)}">${open}</a>` : "");
   }
-  return html.raw(`<div class=-scroll><table class=u2-table>
+  return html.raw(`<div class=-scroll data-page=${page} data-pages=${pages} data-total=${total}><table class=u2-table>
 	<thead><tr>${head}
 	<tbody>${body}
-</table></div>
-<div class=-pager data-page=${page} data-limit=${limit} data-total=${total}${pages < 2 ? " hidden" : ""}>
-	<button type=button class=-prev${page < 2 ? " disabled" : ""}>‹</button>
-	<span>${page} / ${pages}</span>
-	<button type=button class=-next${page >= pages ? " disabled" : ""}>›</button>
-	<span class=-total>${total}</span>
-</div>`);
+</table></div>`);
 }
 
 /** The fields asked for when adding a row, with their defaults. */
@@ -130,12 +141,12 @@ async function insert(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string
 }
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  u2.assets(ctx, ["class/table/table.css", "class/card/card.css", "class/unstyle/unstyle.css", "el/ico/ico.js", "el/ico/ico.css", "attr/href/href.js"]);
+  u2.assets(ctx, ["class/table/table.css", "class/card/card.css", "class/unstyle/unstyle.css", "el/ico/ico.js", "el/ico/ico.css", "el/pagination/pagination.js", "el/pagination/pagination.css", "attr/href/href.js"]);
   if (node.settings.search_reset()) await setState(ctx, node, (s) => delete s.search);
   const q = await query(node, ctx);
   const t = node.app.t;
   if (!q) return html.async`<div class=u2-card><div>${t`Choose the table in the widget.`}</div></div>`;
-  const user = await state(ctx, node);
+  const user = await state(ctx, node), page = await paging(node, q, 1);
 
   let filters = "";
   for (const f of q.shown("filter")) {
@@ -163,7 +174,8 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 		${q.shown("insert").some((f) => f.own) ? html.async`<button type=button class=-new>${t`New`}</button>` : ""}
 		${q.settings.export ? html.async`<a href="${exportUrl.pathname + exportUrl.search}" download>${t`Export`}</a>` : ""}
 	</div>
-	<div cms-part=list>${list(node, { ctx, vars: {} })}</div>
+	${pager(node, page)}
+	<div cms-part=list>${table(node, q, page)}</div>
 </div>`;
 }
 
