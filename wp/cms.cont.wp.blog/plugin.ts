@@ -89,7 +89,7 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
     };
   }));
 
-  const out = evaluated.filter((x): x is NonNullable<typeof x> => Boolean(x));
+  const out = evaluated.filter((x) => x !== null);
 
   // Sticky posts first, then newest date, then highest ID.
   out.sort((a, b) => Number(b.sticky) - Number(a.sticky) || b.created - a.created || b.node.id - a.node.id);
@@ -164,7 +164,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
         summary: p.excerpt,
         date_published: p.created ? new Date(p.created * 1000).toISOString() : undefined,
         authors: p.authorName ? [{ name: p.authorName }] : undefined,
-        tags: p.terms.map((t) => String(t.name)),
+        tags: p.terms.map((t) => t.name),
       })));
       throw new Output(JSON.stringify({
         version: "https://jsonfeed.org/version/1.1",
@@ -211,7 +211,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const perPage = Math.max(1, Number(node.settings.perPage()) || 10);
-  const layout = String(node.settings.layout() || "list") === "grid" ? "grid" : "list";
+  const layout = node.settings.layout() === "grid" ? "grid" : "list";
   const showReading = node.settings.showReadingTime() ?? true;
   const showFilters = node.settings.showFilters() ?? true;
   const pageNo = Math.max(1, Number(ctx.req.query.wp_blog_page) || 1);
@@ -251,7 +251,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       html`<a class=-badge href="${archive(term.taxonomy === "tag" ? "wp_tag" : "wp_cat", term.slug)}">${term.name}</a>`
     );
     return html.async`<article class="wp-blog-post${p.sticky ? " -sticky" : ""}${file ? " -has-cover" : ""}">
-      ${file ? html`<a class=-cover href="${url}">${cms_image(file, { alt: p.title, fit: fit(file) })}</a>` : ""}
+      ${file ? html.async`<a class=-cover href="${url}">${cms_image(file, { alt: p.title, fit: fit(file) })}</a>` : ""}
       <div class=-body>
         ${p.sticky ? html.async`<span class=-pinned>${t`Pinned`}</span>` : ""}
         <h2><a href="${url}">${p.title}</a>${p.draft ? html.async` <small class=-draft>${t`Draft`}</small>` : ""}</h2>

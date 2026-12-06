@@ -117,29 +117,18 @@ async function renderEditor(node: Node, items: MenuItem[]) {
   }));
   const groupOptions = items.map((it, i) => html`<option value="${i}">${it.label || `#${i + 1}`}</option>`);
 
-  const rows: ReturnType<typeof html.async>[] = [];
-  items.forEach((it, i) => {
-    const target = it.pageId ? `Page #${it.pageId}` : (it.href || t`Group`);
-    rows.push(html.async`<li class=wp-menu-row>
-      <span><b>${it.label}</b> <small style="opacity:.7">(${target}${it.target === "_blank" ? " · new tab" : ""})</small></span>
+  const row = (it: MenuItem, key: string, sub = false) => {
+    const target = it.pageId ? `Page #${it.pageId}` : (it.href || (sub ? t`Label` : t`Group`));
+    return html.async`<li class="wp-menu-row${sub ? " -sub" : ""}">
+      <span>${sub ? html`↳ ${it.label}` : html`<b>${it.label}</b>`} <small style="opacity:.7">(${target}${it.target === "_blank" ? " · new tab" : ""})</small></span>
       <form method=post style="display:flex;gap:.35rem">${node.cms.formFields(node)}
-        <button name=menu_move value="up|${i}" class=u2-unstyle title="${t`Move up`}">↑</button>
-        <button name=menu_move value="down|${i}" class=u2-unstyle title="${t`Move down`}">↓</button>
-        <button name=menu_del value="${i}" class=u2-unstyle title="${t`Remove`}">×</button>
+        <button name=menu_move value="up|${key}" class=u2-unstyle title="${t`Move up`}">↑</button>
+        <button name=menu_move value="down|${key}" class=u2-unstyle title="${t`Move down`}">↓</button>
+        <button name=menu_del value="${key}" class=u2-unstyle title="${t`Remove`}">×</button>
       </form>
-    </li>`);
-    (it.children ?? []).forEach((sub, j) => {
-      const subTarget = sub.pageId ? `Page #${sub.pageId}` : (sub.href || t`Label`);
-      rows.push(html.async`<li class="wp-menu-row -sub">
-        <span>↳ ${sub.label} <small style="opacity:.7">(${subTarget}${sub.target === "_blank" ? " · new tab" : ""})</small></span>
-        <form method=post style="display:flex;gap:.35rem">${node.cms.formFields(node)}
-          <button name=menu_move value="up|${i}:${j}" class=u2-unstyle title="${t`Move up`}">↑</button>
-          <button name=menu_move value="down|${i}:${j}" class=u2-unstyle title="${t`Move down`}">↓</button>
-          <button name=menu_del value="${i}:${j}" class=u2-unstyle title="${t`Remove`}">×</button>
-        </form>
-      </li>`);
-    });
-  });
+    </li>`;
+  };
+  const rows = items.flatMap((it, i) => [row(it, String(i)), ...(it.children ?? []).map((sub, j) => row(sub, `${i}:${j}`, true))]);
 
   const dlgId = `wp-menu-${node.id}`;
   return html.async`<div style="margin-top:.5rem">
@@ -176,7 +165,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
 
   return html.async`<nav class="wp-menu u2-width${mega ? " -mega" : ""}" aria-label="${ariaLabel}">
     ${rendered.length ? html`<ul>${rendered}</ul>` : (edit ? html.async`<p><small>${node.app.t.in("cms.cont.wp.menu")`Empty menu — open "Edit Menu" below to add links.`}</small></p>` : "")}
-    ${edit ? await renderEditor(node, items) : ""}
+    ${edit ? renderEditor(node, items) : ""}
   </nav>`;
 }
 

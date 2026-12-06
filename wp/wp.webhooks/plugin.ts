@@ -22,8 +22,10 @@ export function sanitizeWebhookData(data?: Record<string, unknown>): Record<stri
 }
 
 function matchesEvent(subscribed: string, event: string): boolean {
-  const parts = subscribed.split(",").map((p) => p.trim()).filter(Boolean);
-  return parts.includes("*") || parts.includes(event) || parts.some((p) => p.endsWith(".*") && event.startsWith(p.slice(0, -1)));
+  return subscribed.split(",").some((raw) => {
+    const p = raw.trim();
+    return p === "*" || p === event || (p.endsWith(".*") && event.startsWith(p.slice(0, -1)));
+  });
 }
 
 /** Dispatch an event to all matching active webhooks asynchronously. */

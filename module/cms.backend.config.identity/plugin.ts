@@ -18,13 +18,11 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 }
 
 export async function backendDashboardWidget(app: App): Promise<HtmlString> {
-  const identity = app.settings.identity;
-  const name = String(await identity.name ?? "");
-  const organization = String(await identity.organization.name ?? "");
-  const contact = String(await identity.contact.email ?? "");
+  const id = app.settings.identity;
+  const [name, org, contact] = await Promise.all([id.name, id.organization.name, id.contact.email]);
   return html`<div style="padding:1rem">
   <strong>${name || "—"}</strong>
-  ${organization ? html`<div>${organization}</div>` : ""}
+  ${org ? html`<div>${org}</div>` : ""}
   ${contact ? html`<div>${contact}</div>` : ""}
 </div>`;
 }

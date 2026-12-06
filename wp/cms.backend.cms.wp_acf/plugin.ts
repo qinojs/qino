@@ -110,7 +110,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const count = parseFields(g.fields_json).length;
     const isCurrent = slug === activeSlug;
     return html.async`<tr${isCurrent ? html` style="background:color-mix(in srgb,var(--wp-accent,#2271b1) 8%,transparent)"` : ""}>
-      <td><a href="${baseUrl}?group=${encodeURIComponent(slug)}"><b>${g.title}</b></a><br><small><code>${slug}</code> · ${count} ${t`fields`}</small>
+      <td><a href="${backend.toUrl(baseUrl, { group: slug })}"><b>${g.title}</b></a><br><small><code>${slug}</code> · ${count} ${t`fields`}</small>
       <td style="text-align:right"><form method=post>${node.cms.formFields(node)}<button name=delete_group value="${slug}" class=u2-unstyle title="${t`Delete group`}">×</button></form>
     </tr>`;
   });

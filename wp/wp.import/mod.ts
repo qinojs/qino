@@ -1,4 +1,4 @@
-import { unixTime } from "@qino/qino";
+import { unhee, unixTime } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 
 import { setPagePassword } from "../wp.password/mod.ts";
@@ -37,15 +37,12 @@ type WxrItem = {
 
 const stripCdata = (s: string) => s.replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1").trim();
 
-const decodeXml = (s: string) =>
-  s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
-
 function tagValue(xml: string, tag: string): string {
   const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i");
   const m = xml.match(re);
   if (!m) return "";
   const raw = m[1].trim();
-  return raw.startsWith("<![CDATA[") ? stripCdata(raw) : decodeXml(raw);
+  return raw.startsWith("<![CDATA[") ? stripCdata(raw) : unhee(raw);
 }
 
 /** Strip Gutenberg block comment delimiters (`<!-- wp:... -->`) while keeping clean HTML. */

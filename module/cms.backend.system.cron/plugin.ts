@@ -17,11 +17,10 @@ export async function install({ app }: { app: App }): Promise<void> {
 
 export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   const { active, running, failed } = counts(await status(app));
-  const [jobsLabel, runningLabel, failedLabel] = await Promise.all([app.t`jobs`, app.t`running`, app.t`failed`]);
-  return html`<div class=-body>
-    <b>${active}</b> ${jobsLabel}
-    ${running ? html` · <span class=u2-badge>${running} ${runningLabel}</span>` : ""}
-    ${failed ? html` · <span class=u2-badge style="--color:var(--red)">${failed} ${failedLabel}</span>` : ""}
+  return html.async`<div class=-body>
+    <b>${active}</b> ${app.t`jobs`}
+    ${running ? html.async` · <span class=u2-badge>${running} ${app.t`running`}</span>` : ""}
+    ${failed ? html.async` · <span class=u2-badge style="--color:var(--red)">${failed} ${app.t`failed`}</span>` : ""}
   </div>`;
 }
 

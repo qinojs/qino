@@ -22,9 +22,9 @@ export async function saveFieldGroup(app: App, slug: string, title: string, fiel
   const { db } = app;
   const cleanSlug = slug.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
   const vals = { title: title.trim(), fields_json: JSON.stringify(fields), updated: unixTime() };
-  const exists = await db.one`SELECT 1 FROM wp_field_group WHERE slug = ${cleanSlug}`;
-  await (exists
-    ? db.table("wp_field_group").update({ slug: cleanSlug }, vals)
+  const id = await db.one`SELECT id FROM wp_field_group WHERE slug = ${cleanSlug}`;
+  await (id != null
+    ? db.table("wp_field_group").update(Number(id), vals)
     : db.table("wp_field_group").insert({ slug: cleanSlug, ...vals }));
 }
 

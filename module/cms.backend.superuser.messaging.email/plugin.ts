@@ -34,7 +34,7 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   const [addressesLabel, sentLabel, receivedLabel, failingLabel] = labels;
   const failing = Number(totals?.failing ?? 0);
 
-  return html.async`<div class=-body>
+  return html`<div class=-body>
     <b>${Number(totals?.n ?? 0)}</b> ${addressesLabel}
     · ${Number(traffic?.outgoing ?? 0)} ${sentLabel}
     · ${Number(traffic?.incoming ?? 0)} ${receivedLabel}

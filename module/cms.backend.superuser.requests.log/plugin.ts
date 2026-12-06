@@ -110,7 +110,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
           : html`<span style="color:${uniqueColor(row.client_id)}">${row.client_id}</span>`}<br>
         <small style="color:${uniqueColor(info.browser)}">${info.browser} ${info.version}</small>
         ${info.bot ? html`<br><small class=u2-badge>bot</small>` : ""}
-    <td>${row.usr_id ? html`<span style="color:${uniqueColor(row.usr_id)}">${(row.given_name ?? "") + " " + (row.family_name ?? "")}</span><br><small>${row.username}</small>` : html`<small>guest</small>`}
+    <td>${row.usr_id ? html`<span style="color:${uniqueColor(row.usr_id)}">${row.given_name} ${row.family_name}</span><br><small>${row.username}</small>` : html`<small>guest</small>`}
     <td style="color:${uniqueColor(row.ip)}; white-space:nowrap">${row.ip}${badges(row.ip)}
     <td>${post ? html`<pre style="max-width:25rem; max-height:6rem; overflow:auto">${post}</pre>` : "-"}
     <td>${row.id}`);
@@ -325,7 +325,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
             <tr><th>${t`Session`}<td><a href="${searchLink(log.sess_id)}">${log.sess_id}</a>
             <tr>
               <th>${t`User`}
-              <td>${usr ? html`<a href="${searchLink("user:" + usr.id)}">${(usr.given_name ?? "") + " " + (usr.family_name ?? "")}</a> <small>#${usr.id}</small>
+              <td>${usr ? html`<a href="${searchLink("user:" + usr.id)}">${usr.given_name} ${usr.family_name}</a> <small>#${usr.id}</small>
                   <br><small>${usr.username}</small>` : "guest"}
             <tr><th>POST<td><div style="max-width:40rem; max-height:30rem; overflow:auto">${dumpData(log.post)}</div>
         </table>

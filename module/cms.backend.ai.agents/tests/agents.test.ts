@@ -93,7 +93,7 @@ test("cms.backend.ai.agents: agents, their sessions and memories, and a session'
     assert(!kept.includes("[object Promise]"));
 
     const talk = await as(() => conversation(node, { vars: { session: session.id } }));
-    for (const part of ["data-role=user", "color:white\">search_post</small>", "<button type=button class=u2-unstyle data-call=", "data-role=start", "<div data-text><small>lead</small></div>", "data-role=error", "known: <span style=\"color:", "prefer {&quot;cost&quot;:1}", "@ <span", "error · not sent"]) {
+    for (const part of ["data-role=user", '">search_post</small>', "<button type=button class=u2-unstyle data-call=", "data-role=start", "<div data-text><small>lead</small></div>", "data-role=error", "known: <span style=\"color:", "prefer {&quot;cost&quot;:1}", "@ <span", "error · not sent"]) {
       assertStringIncludes(talk, part);
     }
     // the dialog of the calls: each with its result

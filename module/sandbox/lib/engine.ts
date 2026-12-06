@@ -21,7 +21,7 @@ export const encode = (v: unknown) => JSON.stringify(v, (_, x) => x === undefine
 export const decode = (s: string) => {
   const gone = {}; // a reviver returning undefined would leave holes in arrays, so swap it in after
   const fix = (x: any): any => {
-    if (x === gone) return undefined;
+    if (x === gone) return;
     if (x && typeof x === "object") for (const k in x) x[k] = fix(x[k]);
     return x;
   };

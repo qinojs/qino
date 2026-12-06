@@ -60,8 +60,6 @@ export function resolveEmbed(rawUrl: string): { src: string; origin: string; pro
     const m = u.pathname.match(/\/video\/(\d+)/);
     if (m) return { src: `https://www.tiktok.com/embed/v2/${m[1]}`, origin: "https://www.tiktok.com", provider: "TikTok" };
   }
-
-  return undefined;
 }
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {

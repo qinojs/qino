@@ -21,8 +21,7 @@ const pendingPagesCache = new WeakMap<App, Set<number>>();
 async function getPendingPageIds(app: App): Promise<Set<number>> {
   let set = pendingPagesCache.get(app);
   if (set) return set;
-  const rows = await app.db.query<{ page_id: number }>`SELECT page_id FROM wp_page_meta WHERE status = ${"pending_review"}`;
-  set = new Set(rows.map((r) => Number(r.page_id)));
+  set = new Set((await app.db.col`SELECT page_id FROM wp_page_meta WHERE status = ${"pending_review"}`).map(Number));
   pendingPagesCache.set(app, set);
   return set;
 }

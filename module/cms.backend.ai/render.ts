@@ -183,9 +183,9 @@ async function modelList(node: Node, vars: Vars) {
   ]);
   const score = new Map(scores.map((s) => [`${s.model_id} ${s.metric}`, Number(s.value)]));
   const has = new Set(abilities.map((a) => `${a.model_id} ${a.capability}`));
-  const own = (model: number) => offers.filter((o) => o.model_id === model);
+  const own = Map.groupBy(offers, (o) => o.model_id);
   const on = (o: any) => o.enabled;
-  const bestOf = (model: number, column: "cost" | "speed") => best(own(model).filter(on), column);
+  const bestOf = (model: number, column: "cost" | "speed") => best((own.get(model) ?? []).filter(on), column);
 
   // by a score (default intelligence), or name, price, speed, context length; unknown last
   const sort = String(vars.sort || INTELLIGENCE);
@@ -203,7 +203,7 @@ async function modelList(node: Node, vars: Vars) {
   const span = 7 + caps.length + indexes.length;
 
   const modelRows = shown.map((model) => {
-    const offersOf = own(model.id), usable = offersOf.filter(on).length;
+    const offersOf = own.get(model.id) ?? [], active = offersOf.filter(on), usable = active.length;
     const cells = caps.map((capability) =>
       html`<td><input type=checkbox data-capability="${capability}" ${has.has(`${model.id} ${capability}`) ? "checked" : ""}>`);
     const all = scores.filter((s) => s.model_id === model.id);
@@ -221,8 +221,8 @@ async function modelList(node: Node, vars: Vars) {
           ${offerTable(app, model.id, offersOf, stats, providerList)}
           ${all.length ? html`<p>${all.map((s) => html`<span title="${s.metric}">${label(String(s.metric))} <b>${value(s.value, 3)}</b></span> `)}</p>` : ""}
         </template>
-      <td class=-num>${value(bestOf(model.id, "cost"), 3)}
-      <td class=-num>${value(bestOf(model.id, "speed"))}
+      <td class=-num>${value(best(active, "cost"), 3)}
+      <td class=-num>${value(best(active, "speed"))}
       <td>${remove(t`Remove this model?`)}`;
   });
 

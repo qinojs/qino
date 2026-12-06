@@ -21,17 +21,17 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
   if (words) {
     const db = node.app.db;
-    let rows;
+    let ids;
     if (db.dialect === "mysql") {
       const match = sql`MATCH (t.text) AGAINST (${words} IN BOOLEAN MODE)`;
-      rows = await db.query`SELECT p.id, MAX(${match}) score FROM page p INNER JOIN text_lang t ON p.title_id = t.text_id WHERE p.searchable AND ${match} GROUP BY p.id ORDER BY score DESC LIMIT 100`;
+      ids = await db.col`SELECT p.id, MAX(${match}) score FROM page p INNER JOIN text_lang t ON p.title_id = t.text_id WHERE p.searchable AND ${match} GROUP BY p.id ORDER BY score DESC LIMIT 100`;
     } else {
       const { where } = sqlSearch(words, ["t.text"]);
-      rows = await db.query`SELECT p.id FROM page p INNER JOIN text_lang t ON p.title_id = t.text_id WHERE p.searchable AND ${where} GROUP BY p.id LIMIT 100`;
+      ids = await db.col`SELECT p.id FROM page p INNER JOIN text_lang t ON p.title_id = t.text_id WHERE p.searchable AND ${where} GROUP BY p.id LIMIT 100`;
     }
-    for (const row of rows) {
-      if (!await (await node.cms.node(row.id)).isReadable()) continue;
-      pages.add(Number(row.id));
+    for (const id of ids.map(Number)) {
+      if (!await (await node.cms.node(id)).isReadable()) continue;
+      pages.add(id);
       if (pages.size >= 5) break;
     }
   }

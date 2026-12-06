@@ -144,7 +144,7 @@ export class CardTableCanvas {
     const rect = parent.getBoundingClientRect();
     const w = Math.max(260, Math.floor(rect.width));
     const h = Math.max(280, Math.floor(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const dpr = Math.min(devicePixelRatio || 1, 2.5);
     if (w === this.#width && h === this.#height && dpr === this.#dpr) return;
 
     this.#width = w;

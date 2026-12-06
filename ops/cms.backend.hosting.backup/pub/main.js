@@ -74,7 +74,7 @@ initNode("backend.hosting.backup", (el) => {
     step.querySelector("[data-auth-link]").href = url;
     step.hidden = false;
     form.elements.callbackUrl.value = "";
-    window.open(url, "_blank", "noopener");
+    open(url, "_blank", "noopener");
   });
 
   /** Send the pasted localhost redirect URL to the waiting server-side `rclone authorize`. */

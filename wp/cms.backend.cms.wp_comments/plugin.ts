@@ -3,6 +3,7 @@ import { backend } from "@qino/qino/cms.backend";
 import { cms as cmsOf } from "@qino/qino/cms";
 import { el } from "@qino/qino/u2";
 
+import { STATUSES } from "../wp.comments/mod.ts";
 import { publicAuthorName } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
@@ -24,7 +25,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const t = node.app.t.in(name);
   let notice = "";
 
-  if (vars.bulk_apply && typeof vars.bulk_action === "string" && ["approved", "pending", "spam", "trash"].includes(vars.bulk_action)) {
+  if (vars.bulk_apply && typeof vars.bulk_action === "string" && STATUSES.has(vars.bulk_action)) {
     const rawIds = Array.isArray(vars.cids) ? vars.cids : vars.cids ? [vars.cids] : [];
     const ids = rawIds.map(Number).filter((n) => n > 0);
     for (const id of ids) {
@@ -34,7 +35,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
   if (vars.set_status && vars.comment_id) {
     const status = String(vars.set_status);
-    if (["approved", "pending", "spam", "trash"].includes(status)) {
+    if (STATUSES.has(status)) {
       await db.table("wp_comment").update(Number(vars.comment_id), { status });
     }
   }
@@ -84,7 +85,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const [titleObj, url] = await Promise.all([p.showTitle(), p.url()]);
     return [pid, { title: String(titleObj.plain() || p.vs.name || `#${pid}`), url }] as const;
   }));
-  const pageInfo = new Map(resolvedPages.filter((x): x is NonNullable<typeof x> => Boolean(x)));
+  const pageInfo = new Map(resolvedPages.filter((x) => x !== null));
 
   const url = await (await node.page()).url();
   const tabs = ([

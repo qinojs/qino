@@ -98,7 +98,7 @@ function merge(input: unknown, previous: unknown, schema: Record<string, unknown
   if (!schema.properties || !input || typeof input !== "object") return input;
   const old = previous && typeof previous === "object" ? previous as Record<string, unknown> : {};
   const fields = schema.properties as Record<string, Record<string, unknown>>;
-  for (const key of Object.keys(input))
+  for (const key in input)
     if (fields[key]?.readOnly) throw new ApiError(400, "Read-only provider configuration cannot be submitted");
   return { ...old, ...Object.fromEntries(Object.entries(input).flatMap(([key, value]) => {
     const result = merge(value, old[key], fields[key] ?? {});

@@ -29,18 +29,11 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.on("html-ready", async ({ ctx }) => {
     if (cmsCtx(ctx).mainNode?.vs.module === "cms.layout.backend") return;
     const set = app.settings["wp.customizer"];
-    const presetKey = String(await set.preset || "none");
-    const base = PRESETS[presetKey] ?? PRESETS.none;
-
-    const [primary, accent, bg, fg, font, radius, width] = await Promise.all([
-      set.primary,
-      set.accent,
-      set.bg,
-      set.fg,
-      set.font,
-      set.radius,
-      set.width,
+    const [preset, primary, accent, bg, fg, font, radius, width] = await Promise.all([
+      set.preset, set.primary, set.accent, set.bg, set.fg, set.font, set.radius, set.width,
     ]);
+    const presetKey = String(preset || "none");
+    const base = PRESETS[presetKey] ?? PRESETS.none;
 
     const t = {
       primary: safeCss(primary) || base.primary,

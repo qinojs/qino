@@ -9,7 +9,7 @@ const t = translate.in("cms.cont.event");
 function shiftDate(value, days) {
   const date = new Date(value);
   date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().split("T")[0];
+  return date.toISOString().slice(0, 10);
 }
 
 /** An event's dates and details. `post` is its api, by default the node's own (the backend passes its own). */

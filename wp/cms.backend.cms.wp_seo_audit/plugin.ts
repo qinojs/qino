@@ -64,8 +64,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       p.cms.image(p, { use: "share" }),
       p.urlSeo(ctx.lang),
     ]);
-    const pageTitle = String(pageTitleObj.plain() || p.vs.name || `#${p.id}`);
-    const title = String(customTitle || pageTitle);
+    const pageTitle = pageTitleObj.plain() || String(p.vs.name || `#${p.id}`);
+    const title = customTitle || pageTitle;
     const searchable = Boolean(p.vs.searchable);
     const { level, issues } = scorePage(title, desc, Boolean(img), searchable);
     return { p, customTitle, pageTitle, title, desc, seoUrl, searchable, level, issues };

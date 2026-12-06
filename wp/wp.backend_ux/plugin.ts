@@ -87,7 +87,7 @@ export const api: ApiTree = {
         return {
           stats: [
             { label: "Published", count: Number(pages), url: postsUrl },
-            { label: "Drafts", count: Number(drafts), url: postsUrl ? `${postsUrl}?status=draft` : "" },
+            { label: "Drafts", count: Number(drafts), url: postsUrl && backend.toUrl(postsUrl, { status: "draft" }) },
             { label: "Comments", count: Number(comments), note: Number(pendingComments) ? `${pendingComments} pending` : "", url: commentsUrl },
             { label: "Terms", count: Number(terms), url: taxUrl },
             { label: "Media", count: Number(files), url: mediaUrl },
@@ -102,7 +102,7 @@ export const api: ApiTree = {
           pending: pendingList.map((c) => ({
             author: String(c.author_name || "Guest"),
             excerpt: String(c.body || "").slice(0, 90),
-            url: commentsUrl ? `${commentsUrl}?status=pending` : "",
+            url: commentsUrl && backend.toUrl(commentsUrl, { status: "pending" }),
           })),
         };
       },
@@ -140,7 +140,7 @@ export const api: ApiTree = {
               if (results.length >= 25) return;
               const cname = String(child.vs.name ?? "");
               if (cname === "backend" || cname === "system") continue;
-              const title = String((await child.showTitle()).plain() || cname || `#${child.id}`);
+              const title = (await child.showTitle()).plain() || cname || `#${child.id}`;
               if (title.toLowerCase().includes(q)) {
                 results.push({ kind: "page", title, url: backend.toUrl(await child.url(), { cms_editmode: 1 }) });
               }

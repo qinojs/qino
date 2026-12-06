@@ -53,12 +53,11 @@ export function termsOfPage(app: App, pageId: number, taxonomy?: string): Promis
 
 /** Find related page IDs ordered by number of shared terms. */
 export async function relatedPageIds(app: App, pageId: number, limit = 5): Promise<number[]> {
-  const rows = await app.db.query`SELECT tn2.page_id, COUNT(*) AS shared
+  return (await app.db.col`SELECT tn2.page_id, COUNT(*) AS shared
     FROM wp_term_node tn1
     JOIN wp_term_node tn2 ON tn2.term_id = tn1.term_id AND tn2.page_id != ${pageId}
     WHERE tn1.page_id = ${pageId}
     GROUP BY tn2.page_id
     ORDER BY shared DESC, tn2.page_id DESC
-    LIMIT ${limit}`;
-  return rows.map((r) => Number(r.page_id));
+    LIMIT ${limit}`).map(Number);
 }

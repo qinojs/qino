@@ -148,7 +148,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     if (src.exists()) {
       const parent = (await src.parent()) ?? await cm.node(1);
       const copy = await parent.createChild({ access: 0, visible: false, searchable: false, online_start: unixTime() });
-      const origTitle = String((await src.showTitle(ctx.lang)).plain() || src.vs.name || `#${pid}`);
+      const origTitle = (await src.showTitle(ctx.lang)).plain() || String(src.vs.name || `#${pid}`);
       await copy.title(ctx.lang, `${origTitle} (Copy)`);
       await upsertMeta(node.app, copy.id, { authorId: ctx.user?.id ?? 0, status: "approved", sticky: false });
       const srcMain = await src.cont("main").catch(() => undefined);
@@ -158,7 +158,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           if (child.vs.module === "cms.cont.text") {
             const val = await (await child.text("main", ctx.lang)).get();
             const dupText = await copyFlex.createCont({ module: "cms.cont.text" });
-            await dupText.text("main", ctx.lang, String(val ?? ""));
+            await dupText.text("main", ctx.lang, val);
           }
         }
       }
@@ -216,7 +216,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   if (search) {
     const kept = [];
     for (const m of matched) {
-      const title = String((await m.p.showTitle()).plain() || m.p.vs.name || `#${m.p.id}`);
+      const title = (await m.p.showTitle()).plain() || String(m.p.vs.name || `#${m.p.id}`);
       if (title.toLowerCase().includes(search)) kept.push(m);
     }
     pageSlice = kept;
@@ -227,7 +227,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const resolvedRows = await Promise.all(visibleRows.map(async (row) => {
     const [titleObj, url] = await Promise.all([row.p.showTitle(), row.p.url()]);
-    return { ...row, title: String(titleObj.plain() || row.p.vs.name || `#${row.p.id}`), url };
+    return { ...row, title: titleObj.plain() || String(row.p.vs.name || `#${row.p.id}`), url };
   }));
 
   const items = [];

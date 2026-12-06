@@ -30,10 +30,12 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const edit = await node.edit();
   if (edit) ctx.res.html.scripts.add(node.modUrl + "pub/edit.mjs");
 
-  const cols = Math.min(Math.max(1, Number(node.settings.cols()) || 2), 15);
-  const rows = Math.min(Math.max(1, Number(node.settings.rows()) || 2), 300);
-  const units = node.settings.units() === "%" ? "%" : "px";
-  const order = Array.from({ length: rows }, (_, i) => node.settings.direction() ? rows - 1 - i : i);
+  const s = node.settings;
+  const cols = Math.min(Math.max(1, Number(s.cols()) || 2), 15);
+  const rows = Math.min(Math.max(1, Number(s.rows()) || 2), 300);
+  const units = s.units() === "%" ? "%" : "px";
+  const reverse = s.direction();
+  const order = Array.from({ length: rows }, (_, i) => reverse ? rows - 1 - i : i);
   const colIds = Array.from({ length: cols }, (_, j) => j);
   // every cell at once: up to 300 × 15 texts
   const texts = await Promise.all(order.map((r) => Promise.all(colIds.map((j) => node.showText(`${r}_${j}`)))));
@@ -56,7 +58,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     throw new Output(asCsv ? csv(lines) : await xlsx(lines));
   }
 
-  const widths = colIds.map((j) => cssWidth(String(node.settings[`width_${j + 1}`]() ?? ""), units));
+  const widths = colIds.map((j) => cssWidth(String(s[`width_${j + 1}`]() ?? ""), units));
   const row = (cells: typeof texts[number], tag: "td" | "th") => `      <tr>\n` + cells.map((text, j) => {
     const attrs = (tag === "th" ? " scope=col" : "") + (widths[j] ? ` style="width:${widths[j]}"` : "") +
       (edit ? ` contenteditable cmstxt=${text.id}` : "");
@@ -65,7 +67,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
   // the title, editable in place; without one and outside edit mode no caption at all
   const caption = edit || (await node.showTitle()).plain() ? await node.cms.text(node, "title", { tag: "caption" }) : "";
-  const head = node.settings.header() ? texts.shift() : undefined;
+  const head = s.header() ? texts.shift() : undefined;
   return `<div>\n  <table class=u2-width>\n` +
     (caption ? `    ${caption}\n` : "") +
     (head ? `    <thead>\n${row(head, "th")}    </thead>\n` : "") +

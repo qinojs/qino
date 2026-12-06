@@ -155,7 +155,7 @@ initNode("cont.jassen", (box, { signal }) => {
       if (!includeJassModes || (c.id !== "obe" && c.id !== "unde" && c.id !== "")) {
         const ico = document.createElement("canvas");
         ico.className = "-suit-ico";
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(devicePixelRatio || 1, 2);
         ico.width = Math.round(20 * dpr);
         ico.height = Math.round(20 * dpr);
         const sctx = ico.getContext("2d");

@@ -169,7 +169,7 @@ async function boot(el) {
   setStatus("Ready");
 
   // Show native topbar close button when running inside the CMS iframe overlay
-  if (window !== window.parent) el.querySelector("[data-act=close-overlay]").hidden = false;
+  if (self !== parent) el.querySelector("[data-act=close-overlay]").hidden = false;
   addEventListener("beforeunload", (e) => { if (model.dirty) e.preventDefault(); });
   addEventListener("pagehide", () => { playback.dispose(); pool.dispose(); });
 
@@ -356,8 +356,8 @@ async function boot(el) {
       case "export-cms": openExportDialog("cms"); break;
       case "export-download": openExportDialog("download"); break;
       case "history": openHistoryDialog(); break;
-      case "open-tab": window.open(location.href, "_blank"); break;
-      case "close-overlay": window.parent?.postMessage({ type: "cms.video_editor:close" }, location.origin); break;
+      case "open-tab": open(location.href, "_blank"); break;
+      case "close-overlay": parent?.postMessage({ type: "cms.video_editor:close" }, location.origin); break;
     }
   });
 
@@ -516,7 +516,7 @@ async function boot(el) {
 
         await veApi.project(fileId).put({ project: model.toJSON() });
         model.markSaved();
-        window.parent?.postMessage({ type: "cms.video_editor:saved", fileId, url: result.url }, location.origin);
+        parent?.postMessage({ type: "cms.video_editor:saved", fileId, url: result.url }, location.origin);
         modal.close();
       } catch (err) {
         if (err?.name !== "AbortError") {

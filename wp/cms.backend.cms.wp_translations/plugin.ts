@@ -48,9 +48,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const [titleObj, labelObj] = await Promise.all([p.title(), p.showTitle(ctx.lang)]);
     const values = await Promise.all(langs.map(async (lang) => ({
       lang,
-      val: String(await titleObj.lang(lang).get()).trim(),
+      val: (await titleObj.lang(lang).get()).trim(),
     })));
-    const label = String(labelObj.plain() || p.vs.name || `#${p.id}`);
+    const label = labelObj.plain() || String(p.vs.name || `#${p.id}`);
     return { p, label, values };
   }));
 

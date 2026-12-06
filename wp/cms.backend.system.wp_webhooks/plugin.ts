@@ -24,8 +24,9 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
   let notice = "";
 
   if (vars.create_hook && typeof vars.url === "string" && vars.url.trim()) {
+    const label = String(vars.name || "Webhook").trim();
     await db.table("wp_webhook").insert({
-      name: String(vars.name || "Webhook").trim(),
+      name: label,
       url: vars.url.trim(),
       events: String(vars.events || "*").trim() || "*",
       secret: String(vars.secret || "").trim(),
@@ -34,7 +35,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
       last_error: "",
       last_at: 0,
     });
-    notice = `Created webhook "${String(vars.name || "Webhook").trim()}".`;
+    notice = `Created webhook "${label}".`;
   }
   if (vars.toggle_hook) {
     const id = Number(vars.toggle_hook);
@@ -68,8 +69,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
 
   const hookRows = hooks.map((h) => {
     const status = Number(h.last_status || 0);
-    const ok = status >= 200 && status < 300;
-    const statusBg = status ? (ok ? "green" : "red") : "gray";
+    const statusBg = status >= 200 && status < 300 ? "green" : "red";
     return html`<tr>
       <td>
         <b>${h.name}</b> ${h.active ? html`<small class=u2-badge style="--color:var(--green)">Active</small>` : html`<small class=u2-badge style="--color:var(--gray)">Paused</small>`}

@@ -24,7 +24,7 @@ function compileRule(pattern: string, isRegex: boolean): RegExp | undefined {
     const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "(.*)");
     return new RegExp(`^${escaped}$`);
   } catch {
-    return undefined;
+    return;
   }
 }
 

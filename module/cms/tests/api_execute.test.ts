@@ -44,7 +44,11 @@ class FakeNode {
 
   exists() { return this; }
   async access() { return this.accessLevel; }
-  set(key: string, value: unknown) { this.writes[key] = value; this.vs[key] = value; }
+  set(data: string | Record<string, unknown>, value?: unknown) {
+    const obj = typeof data === "string" ? { [data]: value } : data;
+    Object.assign(this.writes, obj);
+    Object.assign(this.vs, obj);
+  }
   async title(lang?: string, value?: string) {
     if (value !== undefined) {
       this.titleValue = `${lang}:${value}`;

@@ -49,7 +49,7 @@ test("cms.backend.cms.redirects: a target that is gone is marked, not hidden", (
 test("cms.backend.cms.redirects: a request a page url already answers is marked shadowed", () => {
   const out = String(renderRows([row({ request: "de/home", shadowed: true })], labels));
   assertEquals(out.includes("shadowed"), true);
-  assertEquals(out.includes('style="background:var(--red)"'), true); // the only styling: the house badge
+  assertEquals(out.includes('style="--color:var(--red)"'), true); // the only styling: the house badge
 });
 
 test("cms.backend.cms.redirects: the entry link is retargetable but not renamable or deletable", () => {

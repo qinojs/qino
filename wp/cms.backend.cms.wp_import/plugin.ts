@@ -40,7 +40,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   for (const child of (await root.children({ type: "p" })).values()) {
     const cname = String(child.vs.name ?? "");
     if (["backend", "system"].includes(cname)) continue;
-    const title = String((await child.showTitle()).plain() || cname || `#${child.id}`);
+    const title = (await child.showTitle()).plain() || cname || `#${child.id}`;
     topPages.push({ id: child.id, title });
   }
 

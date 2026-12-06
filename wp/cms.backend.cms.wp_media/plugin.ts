@@ -1,4 +1,4 @@
-import { fs, html } from "@qino/qino";
+import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
 import { listFiles, upsertFileMeta } from "../wp.media/mod.ts";
@@ -29,8 +29,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   if (vars.upload_media && ctx.req.files.media_file) {
     const uploaded = await ctx.req.files.media_file;
     if (uploaded && uploaded.size > 0) {
-      const bytes = await fs.bytes(uploaded.tmpPath);
-      const stored = await node.app.dbFiles.add(new File([bytes], uploaded.name, { type: uploaded.type }));
+      const stored = await node.app.dbFiles.add();
+      await stored.replaceFromUpload(uploaded);
       await stored.setVs({ access: 1 });
       const folderVal = String(vars.upload_folder ?? "").trim();
       const altVal = String(vars.upload_alt ?? "").trim();

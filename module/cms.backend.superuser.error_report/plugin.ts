@@ -68,7 +68,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     db.col<string>`SELECT DISTINCT prio FROM m_error_report ORDER BY prio`,
   ]);
   const opts    = (vals: string[], cur: string) => vals.map(v => html`<option ${v === cur ? "selected" : ""}>${v}</option>`);
-  const ranges: [string, string][] = [["", await t`all time`], ["1", await t`last 24h`], ["7", await t`last 7 days`], ["30", await t`last 30 days`]];
+  const ranges = [["", t`all time`], ["1", t`last 24h`], ["7", t`last 7 days`], ["30", t`last 30 days`]] as const;
   const range  = get.range ?? "30"; // default window keeps the group scan off the full table
 
   const filterForm = html.async`
@@ -82,7 +82,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <option value="">${t`All priorities`}</option>${opts(prios, get.prio ?? "")}
     </select>
     <select name=range>
-      ${ranges.map(([v, l]) => html`<option value="${v}" ${v === range ? "selected" : ""}>${l}</option>`)}
+      ${ranges.map(([v, l]) => html.async`<option value="${v}" ${v === range ? "selected" : ""}>${l}</option>`)}
     </select>
     <select name=order>
       <option value=max_id>${t`sort by date`}</option>
