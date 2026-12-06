@@ -8,12 +8,12 @@ import { live } from "./lib/live.ts";
 import * as memory from "./lib/memory.ts";
 import { ask, cancel, note, running } from "./lib/turn.ts";
 
+import type { App, Tool } from "@qino/qino";
+import type { Message, Part, TextOutput } from "@qino/qino/ai";
+
 export { IN_MIND, Memories } from "./lib/memory.ts";
 export { CALL, called } from "./lib/tools.ts";
 export { declare } from "./lib/declared.ts";
-
-import type { App, Tool } from "@qino/qino";
-import type { Message, Part, TextOutput } from "@qino/qino/ai";
 
 /** Someone anyone can talk to: a role, the tools of the api it may use, and how it chooses
  *  its model (ai's `prefer`, e.g. `{ quality: 2, cost: 1 }`). */

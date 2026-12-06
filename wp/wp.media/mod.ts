@@ -10,7 +10,7 @@ export function listFiles(
 ): Promise<Row[]> {
   const search = sqlSearch(q ?? "", ["f.name", "m.alt", "m.title", "m.caption", "m.copyright"]);
   const mime = type?.trim().toLowerCase().replace(/[!%_]/g, "!$&");
-  return app.db.query<Row>`SELECT f.id, f.name, f.mime, f.size, f.access,
+  return app.db.query`SELECT f.id, f.name, f.mime, f.size, f.access,
       m.alt, m.caption, m.title, m.description, m.copyright, m.folder,
       (SELECT COUNT(*) FROM page_file pf WHERE pf.file_id = f.id) AS uses
     FROM file f LEFT JOIN wp_file_meta m ON m.file_id = f.id

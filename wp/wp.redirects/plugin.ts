@@ -2,7 +2,7 @@ import { Access, Output, Redirect, s, unixTime } from "@qino/qino";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
 
-import type { ApiTree, App, Ctx, Row } from "@qino/qino";
+import type { ApiTree, App, Ctx } from "@qino/qino";
 
 export { dbSchema };
 
@@ -31,7 +31,7 @@ function compileRule(pattern: string, isRegex: boolean): RegExp | undefined {
 async function getActiveRules(app: App) {
   let cached = compiledRulesCache.get(app);
   if (cached) return cached;
-  const rows = await app.db.query<Row>`SELECT id, pattern, target, status, is_regex FROM wp_redirect_rule WHERE active = ${true}`;
+  const rows = await app.db.query`SELECT id, pattern, target, status, is_regex FROM wp_redirect_rule WHERE active = ${true}`;
   cached = [];
   for (const r of rows) {
     const re = compileRule(String(r.pattern), Boolean(r.is_regex));

@@ -71,12 +71,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       const target = await cm.node(pid);
       if (!target.exists()) continue;
       if (action === "publish") {
-        await target.set("access", 1);
-        await target.set("searchable", true);
+        await target.set({ access: 1, searchable: true });
         await upsertMeta(node.app, pid, { status: "approved" });
       } else if (action === "draft") {
-        await target.set("access", 0);
-        await target.set("searchable", false);
+        await target.set({ access: 0, searchable: false });
         await upsertMeta(node.app, pid, { status: "approved" });
       } else if (action === "pending") {
         await upsertMeta(node.app, pid, { status: "pending_review" });
@@ -98,8 +96,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       if (newTitle) await target.title(ctx.lang, newTitle);
       const st = String(vars.qe_status ?? "published");
       if (st === "published" || st === "draft") {
-        await target.set("access", st === "published" ? 1 : 0);
-        await target.set("searchable", st === "published");
+        await target.set({ access: st === "published" ? 1 : 0, searchable: st === "published" });
       }
       if (st === "published" || st === "draft" || st === "pending") {
         await upsertMeta(node.app, pid, {
@@ -125,8 +122,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   if (vars.publish_id) {
     const pid = Number(vars.publish_id);
     const target = await cm.node(pid);
-    await target.set("access", 1);
-    await target.set("searchable", true);
+    await target.set({ access: 1, searchable: true });
     await upsertMeta(node.app, pid, { status: "approved" });
     notice = `Published page #${pid}.`;
   }
@@ -172,11 +168,11 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const [metaRows, pwRows, userRows, termRows, allCategories, allPages] = await Promise.all([
-    db.query<Row>`SELECT * FROM wp_page_meta`,
-    db.query<Row>`SELECT page_id, hint FROM wp_page_password`.catch(() => [] as Row[]),
-    db.query<Row>`SELECT id, username FROM usr ORDER BY username`,
-    db.query<Row>`SELECT tn.page_id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id ORDER BY t.taxonomy, t.name`,
-    db.query<Row>`SELECT slug, name FROM wp_term WHERE taxonomy = ${"category"} ORDER BY name`,
+    db.query`SELECT * FROM wp_page_meta`,
+    db.query`SELECT page_id, hint FROM wp_page_password`.catch(() => [] as Row[]),
+    db.query`SELECT id, username FROM usr ORDER BY username`,
+    db.query`SELECT tn.page_id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id ORDER BY t.taxonomy, t.name`,
+    db.query`SELECT slug, name FROM wp_term WHERE taxonomy = ${"category"} ORDER BY name`,
     sitePages(node.app, 500),
   ]);
   const metas = new Map(metaRows.map((r) => [Number(r.page_id), r]));

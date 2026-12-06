@@ -158,11 +158,13 @@ const node = {
     execute: async ({ node, name, visible, searchable, onlineStart, onlineEnd }: any, ctx: Ctx) => {
       // node.child(name) is how code finds structure (system/layout …): a renamed page would take its place
       if (name !== undefined && !ctx.user?.superuser) throw new AccessError();
-      if (name !== undefined) await node.set("name", name);
-      if (visible !== undefined) await node.set("visible", visible ? 1 : 0);
-      if (searchable !== undefined) await node.set("searchable", searchable ? 1 : 0);
-      if (onlineStart !== undefined) await node.set("online_start", onlineTime(onlineStart));
-      if (onlineEnd !== undefined) await node.set("online_end", onlineTime(onlineEnd));
+      await node.set({
+        ...name !== undefined && { name },
+        ...visible !== undefined && { visible: visible ? 1 : 0 },
+        ...searchable !== undefined && { searchable: searchable ? 1 : 0 },
+        ...onlineStart !== undefined && { online_start: onlineTime(onlineStart) },
+        ...onlineEnd !== undefined && { online_end: onlineTime(onlineEnd) },
+      });
       return fns.nodeToJson(node);
     },
   },

@@ -48,8 +48,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const rows = edit
-    ? await db.query<Row>`SELECT * FROM wp_comment WHERE page_id = ${page.id} AND status IN (${"approved"}, ${"pending"}) ORDER BY created ASC, id ASC`
-    : await db.query<Row>`SELECT * FROM wp_comment WHERE page_id = ${page.id} AND status = ${"approved"} ORDER BY created ASC, id ASC`;
+    ? await db.query`SELECT * FROM wp_comment WHERE page_id = ${page.id} AND status IN (${"approved"}, ${"pending"}) ORDER BY created ASC, id ASC`
+    : await db.query`SELECT * FROM wp_comment WHERE page_id = ${page.id} AND status = ${"approved"} ORDER BY created ASC, id ASC`;
 
   const byId = new Map<number, Row>();
   const byParent = new Map<number, Row[]>();

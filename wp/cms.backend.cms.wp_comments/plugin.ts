@@ -6,7 +6,7 @@ import { el } from "@qino/qino/u2";
 import { publicAuthorName } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
-import type { App, Ctx, HtmlString, Row } from "@qino/qino";
+import type { App, Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
@@ -68,10 +68,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const filter = String(ctx.req.query.status ?? "all");
   const rows = filter === "all"
-    ? await db.query<Row>`SELECT * FROM wp_comment ORDER BY created DESC, id DESC LIMIT 100`
-    : await db.query<Row>`SELECT * FROM wp_comment WHERE status = ${filter} ORDER BY created DESC, id DESC LIMIT 100`;
+    ? await db.query`SELECT * FROM wp_comment ORDER BY created DESC, id DESC LIMIT 100`
+    : await db.query`SELECT * FROM wp_comment WHERE status = ${filter} ORDER BY created DESC, id DESC LIMIT 100`;
 
-  const counts = await db.query<Row>`SELECT status, COUNT(*) AS n FROM wp_comment GROUP BY status`;
+  const counts = await db.query`SELECT status, COUNT(*) AS n FROM wp_comment GROUP BY status`;
   const countOf = (st: string) => Number(counts.find((c) => c.status === st)?.n ?? 0);
   const totalAll = counts.reduce((s, c) => s + Number(c.n), 0);
 

@@ -2,7 +2,7 @@ import { Access, s, sqlSearch } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 import { backend } from "@qino/qino/cms.backend";
 
-import type { ApiTree, App, Ctx, Params, Row } from "@qino/qino";
+import type { ApiTree, App, Ctx, Params } from "@qino/qino";
 
 const EDITORIAL_GROUPS = [
   { name: "editor", cms_access: 2 },
@@ -81,7 +81,7 @@ export const api: ApiTree = {
         ]);
 
         const pendingList = has("wp_comment")
-          ? await db.query<Row>`SELECT id, author_name, body, page_id FROM wp_comment WHERE status = ${"pending"} ORDER BY created DESC LIMIT 3`
+          ? await db.query`SELECT id, author_name, body, page_id FROM wp_comment WHERE status = ${"pending"} ORDER BY created DESC LIMIT 3`
           : [];
 
         return {
@@ -151,7 +151,7 @@ export const api: ApiTree = {
 
           const userUrl = await backend.toModuleUrl(root, "cms.backend.users");
           const { where, order } = sqlSearch(q, ["username"], { exact: ["id"] });
-          const users = await ctx.app.db.query<Row>`SELECT id, username FROM usr WHERE ${where} ORDER BY ${order}, id DESC LIMIT 10`;
+          const users = await ctx.app.db.query`SELECT id, username FROM usr WHERE ${where} ORDER BY ${order}, id DESC LIMIT 10`;
           for (const u of users) {
             const url = userUrl({ id: u.id });
             if (url) results.push({ kind: "user", title: String(u.username), url });

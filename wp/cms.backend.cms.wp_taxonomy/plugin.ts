@@ -69,7 +69,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     notice = `Deleted term #${id}.`;
   }
 
-  const all = await db.query<Row>`SELECT t.*, (SELECT COUNT(*) FROM wp_term_node tn WHERE tn.term_id = t.id) AS count
+  const all = await db.query`SELECT t.*, (SELECT COUNT(*) FROM wp_term_node tn WHERE tn.term_id = t.id) AS count
     FROM wp_term t ORDER BY t.taxonomy, t.sort, t.name`;
 
   const taxFilter = String(ctx.req.query.tax ?? "all");

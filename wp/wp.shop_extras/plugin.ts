@@ -5,7 +5,7 @@ import { send } from "@qino/qino/messaging.email";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
 
-import type { ApiTree, App, Ctx, Row } from "@qino/qino";
+import type { ApiTree, App, Ctx } from "@qino/qino";
 import type { Order } from "@qino/qino/cms.shop";
 import type { Attachment } from "@qino/qino/messaging";
 
@@ -36,7 +36,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (!usrId || (order.status !== "paid" && order.status !== "canceled")) return;
     const lines = await order.lines();
     for (const line of lines) {
-      const productId = Number((line as unknown as Row).product_id);
+      const productId = Number(line.product_id);
       if (!productId) continue;
       for (const gid of await app.db.col`SELECT grp_id FROM wp_product_group WHERE product_id = ${productId}`) {
         const grpId = Number(gid);
@@ -55,7 +55,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 
     const low: string[] = [];
     for (const line of await order.lines()) {
-      const pid = Number((line as unknown as Row).product_id);
+      const pid = Number(line.product_id);
       if (!pid) continue;
       const stock = await app.db.one`SELECT stock FROM shop_product WHERE id = ${pid}`.catch(() => null);
       if (stock != null && Number(stock) <= threshold) {
@@ -80,7 +80,7 @@ export const api: ApiTree = {
         description: "List approved reviews and average rating for a product",
         access: Access.PUBLIC,
         execute: async ({ productId }: { productId: number }, ctx: Ctx) => {
-          const rows = await ctx.app.db.query<Row>`SELECT * FROM wp_product_review WHERE product_id = ${productId} AND approved = ${true} ORDER BY id DESC`;
+          const rows = await ctx.app.db.query`SELECT * FROM wp_product_review WHERE product_id = ${productId} AND approved = ${true} ORDER BY id DESC`;
           const avg = rows.length ? rows.reduce((sum, r) => sum + Number(r.rating), 0) / rows.length : 0;
           return { count: rows.length, average: Math.round(avg * 10) / 10, reviews: rows };
         },

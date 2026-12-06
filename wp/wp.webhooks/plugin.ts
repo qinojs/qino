@@ -31,7 +31,7 @@ function dispatch(app: App, event: string, payload: unknown): void {
   (async () => {
     let hooks = activeHooksCache.get(app);
     if (!hooks) {
-      hooks = await app.db.query<Row>`SELECT * FROM wp_webhook WHERE active = ${true}`;
+      hooks = await app.db.query`SELECT * FROM wp_webhook WHERE active = ${true}`;
       activeHooksCache.set(app, hooks);
     }
     for (const hook of hooks) {

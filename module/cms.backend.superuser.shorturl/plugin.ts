@@ -59,16 +59,14 @@ async function list(node: Node, { vars = {} }: { vars?: Record<string, unknown> 
   // clicking a column sorts by it; clicking the sorted one turns it around
   const th = (col: string, label: string) => html`<th data-sort="${col}" data-dir="${col === sort && dir === "DESC" ? "asc" : "desc"}">${label}${col === sort ? (dir === "ASC" ? " ↑" : " ↓") : ""}`;
 
-  const pager = html`<tfoot><tr><td colspan=6>
-    <button data-page="${page - 1}"${page ? "" : " disabled"}>‹</button>
-    ${from}–${to} / ${total}
-    <button data-page="${page + 1}"${to < total ? "" : " disabled"}>›</button>`;
-
   return html.async`
 <thead><tr>${SORTABLE.map((col, i) => th(col, labels[i]))}
     <th width=40>
 <tbody>${trs.length ? trs : html.async`<tr><td colspan=6>${t`No short links`}`}
-${total > PER_PAGE ? pager : ""}`;
+${total > PER_PAGE ? html`<tfoot><tr><td colspan=6>
+    <button data-page="${page - 1}"${page ? "" : " disabled"}>‹</button>
+    ${from}–${to} / ${total}
+    <button data-page="${page + 1}"${to < total ? "" : " disabled"}>›</button>` : ""}`;
 }
 
 // ── render ──────────────────────────────────────────────────────────────────

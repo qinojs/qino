@@ -8,7 +8,7 @@ import { el } from "@qino/qino/u2";
 import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
 import { publicAuthorName } from "../wp.workflow/mod.ts";
 
-import type { App, Ctx, Row } from "@qino/qino";
+import type { App, Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const settingsSchema = {
@@ -34,11 +34,11 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
 
   const ids = children.map((c) => c.id);
   const [metaRows, termRows] = await Promise.all([
-    db.query<Row>`SELECT page_id, author_id, sticky, updated_at FROM wp_page_meta WHERE ${sql.in("page_id", ids)}`,
-    db.query<Row>`SELECT tn.page_id, t.id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id
+    db.query`SELECT page_id, author_id, sticky, updated_at FROM wp_page_meta WHERE ${sql.in("page_id", ids)}`,
+    db.query`SELECT tn.page_id, t.id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id
       WHERE ${sql.in("tn.page_id", ids)} ORDER BY t.taxonomy, t.sort, t.name`,
   ]);
-  const userRows = await db.query<Row>`SELECT id, given_name, family_name, username FROM usr WHERE ${sql.in("id", new Set(metaRows.map((r) => Number(r.author_id))))}`;
+  const userRows = await db.query`SELECT id, given_name, family_name, username FROM usr WHERE ${sql.in("id", new Set(metaRows.map((r) => Number(r.author_id))))}`;
 
   const metas = new Map(metaRows.map((r) => [Number(r.page_id), r]));
   const users = new Map(userRows.map((u) => [Number(u.id), publicAuthorName(u)]));
@@ -103,8 +103,8 @@ async function getBlogParentIds(app: App): Promise<Set<number>> {
   let set = blogParentsCache.get(app);
   if (set) return set;
   const cm = cmsOf(app);
-  const rows = await app.db.query<{ id: number }>`SELECT id FROM page WHERE module = ${"cms.cont.wp.blog"}`;
-  const pageIds = await Promise.all(rows.map(async (r) => (await (await cm.node(Number(r.id))).page()).id));
+  const ids = await app.db.col<number>`SELECT id FROM page WHERE module = ${"cms.cont.wp.blog"}`;
+  const pageIds = await Promise.all(ids.map(async (id) => (await (await cm.node(Number(id))).page()).id));
   set = new Set(pageIds.filter((id) => id > 0));
   blogParentsCache.set(app, set);
   return set;

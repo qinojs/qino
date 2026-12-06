@@ -1,6 +1,6 @@
 import { unixTime } from "@qino/qino";
 
-import type { App, Row } from "@qino/qino";
+import type { App } from "@qino/qino";
 
 export type FieldDef = {
   key: string;
@@ -29,7 +29,7 @@ export async function saveFieldGroup(app: App, slug: string, title: string, fiel
 }
 
 export async function getPageFields(app: App, pageId: number, groupSlug: string): Promise<Record<string, string>> {
-  const rows = await app.db.query<Row>`SELECT field_key, value FROM wp_field_value WHERE page_id = ${pageId} AND group_slug = ${groupSlug}`;
+  const rows = await app.db.query`SELECT field_key, value FROM wp_field_value WHERE page_id = ${pageId} AND group_slug = ${groupSlug}`;
   const out: Record<string, string> = {};
   for (const r of rows) out[String(r.field_key)] = String(r.value ?? "");
   return out;

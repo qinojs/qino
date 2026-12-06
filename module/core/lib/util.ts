@@ -3,10 +3,11 @@ import { fs } from "./fs.ts";
 import denoJson from "../../../deno.json" with { type: "json" };
 // html`` is the same file in the browser (SSR): one implementation, two runtimes.
 import { hee, html, HtmlString, unhee } from "../pub/js/html.js";
-export { hee, html, HtmlString, unhee };
 
 import type { Sql } from "../deps.ts";
 import type { Manifest } from "./ModuleManager.ts";
+
+export { hee, html, HtmlString, unhee };
 
 /** CDN roots with version pin. */
 export const u2Root: string = denoJson.imports["@qino/u2/"];

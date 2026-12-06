@@ -5,7 +5,7 @@ import { el } from "@qino/qino/u2";
 import { deliver } from "../wp.webhooks/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
-import type { App, Ctx, HtmlString, Row } from "@qino/qino";
+import type { App, Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
@@ -62,8 +62,8 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
   }
 
   const [hooks, logs] = await Promise.all([
-    db.query<Row>`SELECT * FROM wp_webhook ORDER BY id DESC`,
-    db.query<Row>`SELECT * FROM wp_webhook_log ORDER BY id DESC LIMIT 50`,
+    db.query`SELECT * FROM wp_webhook ORDER BY id DESC`,
+    db.query`SELECT * FROM wp_webhook_log ORDER BY id DESC LIMIT 50`,
   ]);
 
   const hookRows = hooks.map((h) => {

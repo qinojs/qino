@@ -4,7 +4,7 @@ import { el } from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
 
-import type { App, Ctx, HtmlString, Row } from "@qino/qino";
+import type { App, Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
@@ -48,8 +48,8 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
   }
 
   const [rules, logs] = await Promise.all([
-    db.query<Row>`SELECT * FROM wp_redirect_rule ORDER BY id DESC`,
-    db.query<Row>`SELECT * FROM wp_404_log ORDER BY hits DESC, last_seen DESC LIMIT 100`,
+    db.query`SELECT * FROM wp_redirect_rule ORDER BY id DESC`,
+    db.query`SELECT * FROM wp_404_log ORDER BY hits DESC, last_seen DESC LIMIT 100`,
   ]);
 
   const ruleRows = rules.map((r) => html`<tr>

@@ -4,7 +4,7 @@ import { backend } from "@qino/qino/cms.backend";
 import { parseFields, saveFieldGroup } from "../wp.acf/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
-import type { App, Ctx, HtmlString, Row } from "@qino/qino";
+import type { App, Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 import type { FieldDef } from "../wp.acf/mod.ts";
 
@@ -99,7 +99,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
   }
 
-  const groups = await db.query<Row>`SELECT * FROM wp_field_group ORDER BY title`;
+  const groups = await db.query`SELECT * FROM wp_field_group ORDER BY title`;
   if (!activeSlug && groups.length) activeSlug = String(groups[0].slug);
   const active = groups.find((g) => String(g.slug) === activeSlug);
   const activeFields = active ? parseFields(active.fields_json) : [];

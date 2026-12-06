@@ -3,7 +3,7 @@ import { jsonLd } from "@qino/qino/seo";
 
 import { publicAuthorName } from "../wp.workflow/mod.ts";
 
-import type { Ctx, Row } from "@qino/qino";
+import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const settingsSchema = {
@@ -18,7 +18,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const authorId = Number(await db.one`SELECT author_id FROM wp_page_meta WHERE page_id = ${page.id}`) || 0;
   if (!authorId) return html``;
 
-  const user = await db.row<Row>`SELECT * FROM usr WHERE id = ${authorId}`;
+  const user = await db.row`SELECT * FROM usr WHERE id = ${authorId}`;
   if (!user) return html``;
 
   const fullName = publicAuthorName(user);

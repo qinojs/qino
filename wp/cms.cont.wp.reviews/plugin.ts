@@ -2,7 +2,7 @@ import { html, unixTime } from "@qino/qino";
 import { jsonLd } from "@qino/qino/seo";
 import { el } from "@qino/qino/u2";
 
-import type { Ctx, Row } from "@qino/qino";
+import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
@@ -33,8 +33,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const rows = edit
-    ? await db.query<Row>`SELECT * FROM wp_product_review WHERE product_id = ${page.id} ORDER BY id DESC`
-    : await db.query<Row>`SELECT * FROM wp_product_review WHERE product_id = ${page.id} AND approved = ${true} ORDER BY id DESC`;
+    ? await db.query`SELECT * FROM wp_product_review WHERE product_id = ${page.id} ORDER BY id DESC`
+    : await db.query`SELECT * FROM wp_product_review WHERE product_id = ${page.id} AND approved = ${true} ORDER BY id DESC`;
 
   const approved = rows.filter((r) => Boolean(r.approved));
   const avgNum = approved.length ? approved.reduce((s, r) => s + Number(r.rating), 0) / approved.length : 0;

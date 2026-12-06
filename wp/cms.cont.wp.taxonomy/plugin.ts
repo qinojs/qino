@@ -4,7 +4,7 @@ import { el } from "@qino/qino/u2";
 
 import { assignTerm, ensureTerm, relatedPageIds, termsOfPage, unassignTerm } from "../wp.taxonomy/mod.ts";
 
-import type { Ctx, Row } from "@qino/qino";
+import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const settingsSchema = {
@@ -54,10 +54,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   if (mode === "cloud") {
     const activeSlug = String(ctx.req.query.wp_term ?? "").trim();
     const showAll = ctx.req.query.wp_all_terms === "1";
-    const rows = await db.query<Row>`SELECT t.slug, t.name, COUNT(tn.page_id) AS count
-      FROM wp_term t LEFT JOIN wp_term_node tn ON tn.term_id = t.id
+    const rows = await db.query`SELECT t.slug, t.name, COUNT(tn.page_id) AS count
+      FROM wp_term t JOIN wp_term_node tn ON tn.term_id = t.id
       WHERE t.taxonomy = ${taxonomy}
-      GROUP BY t.id HAVING count > 0 ORDER BY count DESC, t.name`;
+      GROUP BY t.id, t.slug, t.name ORDER BY count DESC, t.name`;
     const shown = showAll ? rows : rows.slice(0, 24);
     const base = archiveUrl || ctx.req.url.pathname;
     return html.async`<nav class="wp-taxonomy-cloud u2-width" aria-label="${t`Topics`}">

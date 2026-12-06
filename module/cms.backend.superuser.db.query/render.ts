@@ -77,8 +77,7 @@ async function runQuery(app: App, text: string) {
     const insert = res.insertId ? ` · insertId ${res.insertId}` : "";
     return await html.async`<u2-alert open variant=success class=-result>${res.affectedRows} ${app.t`rows affected`}${insert} · ${ms} ms</u2-alert>`;
   } catch (e) {
-    const msg = errMsg(e);
-    return html.async`<u2-alert open variant=danger class=-result>${msg}</u2-alert>`;
+    return html`<u2-alert open variant=danger class=-result>${errMsg(e)}</u2-alert>`;
   }
 }
 

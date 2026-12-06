@@ -15,15 +15,16 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     node.parent(), eventInfo(node), eventDates(node), eventPerformers(node),
   ]);
   const labels = words(ctx.lang);
-  const date = new Intl.DateTimeFormat(ctx.lang, { dateStyle: "long", timeStyle: "short" });
   const facts: HtmlString[] = [];
 
   if (dates.length) {
+    const date = new Intl.DateTimeFormat(ctx.lang, { dateStyle: "long", timeStyle: "short" });
+    const day = new Intl.DateTimeFormat(ctx.lang, { dateStyle: "long" });
     const value = dates.map((row) => {
       const start = eventDate(row.start_date);
       const end = eventDate(row.end_date);
       if (Number.isNaN(+start)) return "";
-      const from = row.all_day ? new Intl.DateTimeFormat(ctx.lang, { dateStyle: "long" }).format(start) : date.format(start);
+      const from = (row.all_day ? day : date).format(start);
       return !Number.isNaN(+end) && +end !== +start ? `${from} – ${date.format(end)}` : from;
     }).filter(Boolean).join("<br>");
     facts.push(html`<dt>${labels.dates}</dt><dd>${html.raw(value)}</dd>`);
@@ -36,14 +37,13 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (performers.length) facts.push(html`<dt>${labels.performers}</dt><dd>${performers.join(", ")}</dd>`);
 
   const external = String(info.external_link ?? "").trim();
-  const target = external || await node.url();
   const image = await node.hasFile("stundenplan");
   return html.async`<div>
   ${parent ? html.async`<p class=-category><a href="${parent.url()}">${parent.showTitle()}</a></p>` : ""}
   ${cmsText(node, "title", "h1")}
   ${cmsText(node, "subtitle")}
   ${facts.length ? html`<dl class=-facts>${facts}</dl>` : ""}
-  ${external ? html`<p><a href="${target}">${target}</a></p>` : ""}
+  ${external ? html`<p><a href="${external}">${external}</a></p>` : ""}
   ${cmsText(node, "main")}
   ${image ? html`<p><img src="${await image.url({ w: 1400, q: 82 })}" alt=""></p>` : ""}
   ${cmsText(node, "price_included")}

@@ -122,7 +122,7 @@ export async function list(node: Node, { vars = {} }: { vars?: Record<string, un
     html`<th data-sort="${col}" data-dir="${col === sort && dir === "DESC" ? "asc" : "desc"}">${label}${col === sort ? (dir === "ASC" ? " ↑" : " ↓") : ""}`;
 
   /* The caption shows the result of the last write and the "only broken" count. */
-  return html.async`${
+  return html`${
     message
       ? html`<caption><u2-alert open variant=warning>${message}</u2-alert>`
       : bad
