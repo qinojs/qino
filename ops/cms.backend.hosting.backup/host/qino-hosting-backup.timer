@@ -2,6 +2,8 @@
 Description=Daily Qino hosting backup
 
 [Timer]
+# not the helper of the same name, which runs all the time: a timer only starts a unit that is not active
+Unit=qino-hosting-backup-run.service
 OnCalendar=*-*-* 02:30
 RandomizedDelaySec=15m
 Persistent=true
