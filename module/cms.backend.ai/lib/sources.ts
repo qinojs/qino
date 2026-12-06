@@ -255,11 +255,10 @@ export async function importBenchmarks(app: App, told = new Map<number, string>(
   const arenas = await Promise.all(Object.entries(ARENAS).map(async ([metric, path]) => {
     const list = await load(path).catch(() => []);
     // the arena's names without the setting in brackets, longest first: GPT Image 1 Mini before GPT Image 1
-    const bare = list.map((m) => [String(m.name).replace(/\s*\([^)]*\)/g, "").trim(), m] as const).filter(([name]) => name).sort((a, b) => b[0].length - a[0].length);
+    const bare = list.map((m) => [String(m.name).replace(/\s*\([^)]*\)/g, "").trim(), m] as const).filter(([n]) => n)
+      .sort((a, b) => b[0].length - a[0].length).map(([n, m]) => [new RegExp(`\\b${RegExp.escape(n)}(?!\\w|\\.\\d)`, "i"), m] as const);
     return [metric, byName(list), bare] as const;
   }));
-  const within = (text: string | undefined, bare: (readonly [string, any])[]) =>
-    text && bare.find(([name]) => new RegExp(`\\b${RegExp.escape(name)}(?!\\w|\\.\\d)`, "i").test(text))?.[1];
   // unmeasured, a model's value is the median of its reasoning levels' (claude-opus-5-5-high …)
   const measure = (m: any, get: (m: any) => unknown) => {
     const own = get(m);
@@ -277,7 +276,8 @@ export async function importBenchmarks(app: App, told = new Map<number, string>(
     for (const [model, list] of names) {
       const find = (map: Map<string, any>) => list.map((name) => map.get(key(name))).find(Boolean);
       const m = find(llms);
-      const ranked = arenas.map(([metric, map, bare]) => [metric, find(map) ?? within(told.get(model), bare)] as const);
+      const text = told.get(model);
+      const ranked = arenas.map(([metric, map, bare]) => [metric, find(map) ?? (text && bare.find(([re]) => re.test(text))?.[1])] as const);
       const scores = [
         ...m ? indexes.map((name) => [indexName(name), measure(m, (x) => x.evaluations?.[name])]) : [],
         ...m ? [[SPEED, measure(m, (x) => x.performance?.median_output_tokens_per_second)]] : [],

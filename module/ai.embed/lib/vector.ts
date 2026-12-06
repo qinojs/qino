@@ -67,9 +67,9 @@ export async function encode(db: Db, table: string, values: number[]): Promise<s
   if (db.dialect === "mysql") {
     const length = await width(db, table);
     if (length < out.length) return;
-    out.length = length;
+    while (out.length < length) out.push(0);
   }
-  return JSON.stringify(Array.from(out, (v) => v ?? 0));
+  return JSON.stringify(out);
 }
 
 /** A vector for INSERT, from `encode` or a value selected with `stored`. */

@@ -18,8 +18,8 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
   const results = term ? await search(app.db, term) : [];
   const total = performance.now() - t0;
 
-  const terms = words(term);
-  const tables = await Promise.all(results.map((result) => renderTable(app, result, terms)));
+  const terms = words(term), re = terms.length ? new RegExp(`(${terms.map(RegExp.escape).join("|")})`, "ig") : null;
+  const tables = await Promise.all(results.map((result) => renderTable(app, result, re)));
   const summary = !term
     ? html.async`<small>${t`Indexed fields are searched by word prefix (fulltext where available); tables with fewer than ${SMALL_ROWS} rows are scanned for substrings.`}</small>`
     : html.async`<small>${results.length} ${t`tables with hits`} · ${total.toFixed(1)} ms</small>`;
@@ -39,12 +39,12 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
 </div>`;
 }
 
-function renderTable(app: App, result: TableSearch, terms: string[]) {
+function renderTable(app: App, result: TableSearch, re: RegExp | null) {
   const t = app.t;
   const how = result.parts.map((part) => `${part.mode}: ${part.fields.join(", ")}`).join(" · ");
-  const fields = result.parts.flatMap((part) => part.fields);
+  const fields = new Set(result.parts.flatMap((part) => part.fields));
   const head = html.join(Object.keys(result.rows[0] ?? {}).map((field) => html`<th>${field}`));
-  const rows = html.join(result.rows.map((row) => renderRow(row, fields, terms)));
+  const rows = html.join(result.rows.map((row) => renderRow(row, fields, re)));
   const more = result.more ? html.async` · ${t`showing first`} ${LIMIT}` : "";
   const body = result.error
     ? html.async`<u2-alert open variant=danger>${result.error}</u2-alert>`
@@ -65,32 +65,32 @@ function renderTable(app: App, result: TableSearch, terms: string[]) {
   </div>`;
 }
 
-function renderRow(row: Row, fields: string[], terms: string[]) {
+function renderRow(row: Row, fields: Set<string>, re: RegExp | null) {
   const cells = Object.entries(row).map(([field, value]) =>
-    html`<td>${cell(value, fields.includes(field) ? terms : [])}`
+    html`<td>${cell(value, fields.has(field) ? re : null)}`
   );
   return html`<tr>${cells}`;
 }
 
-function cell(value: unknown, terms: string[]) {
+function cell(value: unknown, re: RegExp | null) {
   if (value == null) return html`<small>NULL</small>`;
   if (value instanceof Date) return value.toISOString();
   const text = typeof value === "object" ? JSON.stringify(value) : String(value);
-  return mark(snippet(text, terms), terms);
+  return mark(snippet(text, re), re);
 }
 
 /** Cut a window around the first hit so long texts stay readable. */
-function snippet(text: string, terms: string[]) {
+function snippet(text: string, re: RegExp | null) {
   if (text.length <= MAX_CELL) return text;
-  const at = terms.length ? text.toLowerCase().indexOf(terms[0]) : -1;
+  const at = re ? text.search(re) : -1;
   if (at < 0) return text.slice(0, MAX_CELL) + "…";
   const from = Math.max(0, at - MAX_CELL / 4);
   return (from ? "…" : "") + text.slice(from, from + MAX_CELL) + "…";
 }
 
 /** Wrap every search word in <mark>; the parts stay escaped by html``. */
-function mark(text: string, terms: string[]) {
-  if (!terms.length) return html`${text}`;
-  const parts = text.split(new RegExp(`(${terms.map(RegExp.escape).join("|")})`, "ig"));
+function mark(text: string, re: RegExp | null) {
+  if (!re) return html`${text}`;
+  const parts = text.split(re);
   return html.join(parts.map((part, i) => i % 2 ? html`<mark>${part}</mark>` : html`${part}`));
 }

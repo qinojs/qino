@@ -51,11 +51,10 @@ const mask = (v: string) => v.length > 16 ? clip(v, 6) : "-----";
 export function redactQuery(href: string): string {
   const q = href.indexOf("?");
   if (q < 0 || !SECRET.test(href.slice(q))) return href;
-  try {
-    const url = new URL(href);
-    for (const [k, v] of [...url.searchParams]) if (SECRET.test(k)) url.searchParams.set(k, mask(v));
-    return url.href;
-  } catch { return href; }
+  const url = URL.parse(href);
+  if (!url) return href;
+  for (const [k, v] of [...url.searchParams]) if (SECRET.test(k)) url.searchParams.set(k, mask(v));
+  return url.href;
 }
 
 const EMPTY_URL = md5(""); // most requests have no referer

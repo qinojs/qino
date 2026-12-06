@@ -1,4 +1,4 @@
-import { html, sql } from "@qino/qino";
+import { errMsg, html, sql } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import { collection, collections, create, drop, embeddings, indexFiles, search } from "@qino/qino/ai.embed";
 import { sync } from "@qino/qino/cms.embed";
@@ -87,7 +87,7 @@ async function api(node: Node, vars: any) {
     else if ("files" in vars) await settings.files(!!vars.files);
     else return null;
     return { ok: true };
-  } catch (e) { return { ok: false, message: e instanceof Error ? e.message : String(e) }; }
+  } catch (e) { return { ok: false, message: errMsg(e) }; }
 }
 
 export const cms = { node: { js: ["pub/main.js"], render, api } };

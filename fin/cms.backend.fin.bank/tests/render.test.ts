@@ -52,7 +52,7 @@ test("a statement is read, its unclaimed line suggests the invoice of its amount
 });
 
 test("a ZIP of camt files, as the UBS sends them, is read like its files", async () => {
-  await withApp(async (app, as, node) => {
+  await withApp(async (_, as, node) => {
     const { zipSync } = await import("fflate");
     const zip = zipSync({ "statement.xml": new TextEncoder().encode(camt) });
     const read = await as("http://qino.test/backend/bank", () =>

@@ -93,13 +93,11 @@ export const normalizeDomain = (value: string): string => {
   if (!input) return "";
   const scheme = input.match(/^([a-z][a-z0-9+.-]*):\/\//i)?.[1].toLowerCase();
   if (scheme && scheme !== "http" && scheme !== "https") return "";
-  try {
-    const url = new URL(scheme ? input : "https://" + input);
-    if (url.username || url.password) return "";
-    return url.hostname.length <= 191 && /^([a-z0-9](-*[a-z0-9])*\.)+([a-z]{2,}|xn--[a-z0-9-]+)$/i.test(url.hostname)
-      ? url.hostname
-      : ""; // labels + real TLD
-  } catch { return ""; }
+  const url = URL.parse(scheme ? input : "https://" + input);
+  if (!url || url.username || url.password) return "";
+  return url.hostname.length <= 191 && /^([a-z0-9](-*[a-z0-9])*\.)+([a-z]{2,}|xn--[a-z0-9-]+)$/i.test(url.hostname)
+    ? url.hostname
+    : ""; // labels + real TLD
 };
 
 // Sort key with reversed labels, so subdomains follow their parent.

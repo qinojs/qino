@@ -1,4 +1,4 @@
-import { addContact, contactKey, contactOwner, getCtx, hee, html, modulePlaceholders, Output, placeholderNames, safeEqual, sql, sqlSearch, unixTime } from "@qino/qino";
+import { addContact, contactKey, contactOwner, errMsg, getCtx, hee, html, modulePlaceholders, Output, placeholderNames, safeEqual, sql, sqlSearch, unixTime } from "@qino/qino";
 import * as u2 from "@qino/qino/u2";
 import { backend } from "@qino/qino/cms.backend";
 import { record, release, template, templated, unsubscribeCode } from "@qino/qino/messaging";
@@ -298,7 +298,7 @@ async function test(app: App, row: Row, address: string) {
     text: String(row.text ?? ""),
     format: "html",
     template: row.template == null ? null : String(row.template),
-  }, { onError: (message) => error = message }).catch((e) => (error = String(e?.message ?? e), 0));
+  }, { onError: (message) => error = message }).catch((e) => (error = errMsg(e), 0));
   return sent
     ? html.async`<u2-alert open variant=success>${t`Test sent to ${address}.`}</u2-alert>`
     : html.async`<u2-alert open variant=error>${t`Test not sent.`} ${error}</u2-alert>`;

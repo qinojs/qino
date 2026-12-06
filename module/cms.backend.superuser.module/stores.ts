@@ -74,7 +74,7 @@ function catalogs(app: App) {
   return Promise.all(app.stores.all().map((store) =>
     store.names().then(
       (names) => ({ store, names, error: "" }),
-      (e) => ({ store, names: [] as string[], error: String(e?.message ?? e) }),
+      (e) => ({ store, names: [] as string[], error: errMsg(e) }),
     )
   ));
 }

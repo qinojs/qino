@@ -1,4 +1,4 @@
-import { sql, unixTime } from "@qino/qino";
+import { errMsg, sql, unixTime } from "@qino/qino";
 import { subscriptions, update } from "@qino/qino/fin.subscription";
 
 import type { App, Row } from "@qino/qino";
@@ -30,13 +30,10 @@ export const ours = (d: Row): boolean => d.usr_id != null && Number(d.usr_id) ==
 /** A domain as stored — lower case, punycode, without scheme, path or trailing dot — or "". */
 export function normalize(value: string): string {
   const input = String(value ?? "").trim().replace(/^https?:\/\//i, "").replace(/[/?#].*$/, "").replace(/\.$/, "");
-  try {
-    const url = new URL(`https://${input}`);
-    const host = url.hostname;
-    return !url.username && !url.password && !url.port && host.length <= 191 && /^([a-z0-9](-*[a-z0-9])*\.)+([a-z]{2,}|xn--[a-z0-9-]+)$/.test(host) ? host : "";
-  } catch {
-    return "";
-  }
+  const url = URL.parse(`https://${input}`);
+  if (!url || url.username || url.password || url.port) return "";
+  const host = url.hostname;
+  return host.length <= 191 && /^([a-z0-9](-*[a-z0-9])*\.)+([a-z]{2,}|xn--[a-z0-9-]+)$/.test(host) ? host : "";
 }
 
 /** The registered domain, then the labels below it outward: example.ch, then shop.example.ch under it. */
@@ -259,7 +256,7 @@ async function take(app: App, field: "registrar" | "host", source: Source): Prom
   try {
     list = await source.domains();
   } catch (e) {
-    return { name: source.name, found: 0, added: 0, gone: 0, error: e instanceof Error ? e.message : String(e) };
+    return { name: source.name, found: 0, added: 0, gone: 0, error: errMsg(e) };
   }
   const seen = new Set<string>(), aliases = new Map<string, string>(), failed: string[] = [];
   let added = 0;

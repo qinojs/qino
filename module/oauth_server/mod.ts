@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { Output, Redirect, randB64, safeEqual, unixTime } from "@qino/qino";
+import { Output, Redirect, randB64, safeEqual, sha256b64url, unixTime } from "@qino/qino";
 
 import { consume, mint } from "./lib/tokens.ts";
 import { consentPage, errorPage, loginPage } from "./lib/view.ts";
@@ -98,7 +97,7 @@ async function redeemCode(ctx: Ctx, b: Record<string, unknown>) {
   if (String(row.client_id) !== String(b.client_id ?? "")) clientMismatch(ctx);
   if (String(row.redirect_uri) !== String(b.redirect_uri ?? "")) throw fail("invalid_grant", "redirect_uri mismatch");
   const verifier = String(b.code_verifier ?? "");
-  if (!verifier || !safeEqual(s256(verifier), String(row.challenge))) {
+  if (!verifier || !safeEqual(await sha256b64url(verifier), String(row.challenge))) {
     ctx.app.fire("suspicious", { ctx, reason: "oauth PKCE verification failed" }).catch(() => {});
     throw fail("invalid_grant", "PKCE verification failed");
   }
@@ -182,5 +181,3 @@ function validRedirectUri(raw: unknown) {
 
 const fail = (error: string, description = "", status = 400) =>
   new Output({ error, ...(description && { error_description: description }) }, { status, headers: { "Cache-Control": "no-store" } });
-
-const s256 = (v: string) => createHash("sha256").update(v).digest("base64url");

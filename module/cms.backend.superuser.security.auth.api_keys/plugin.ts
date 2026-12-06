@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { getCtx, html, NotFoundError, randB64, requireStepUp, safeEqual, sql, unixTime } from "@qino/qino";
+import { getCtx, html, NotFoundError, randB64, requireStepUp, safeEqual, sha256hex, sql, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import * as u2 from "@qino/qino/u2";
 
@@ -31,7 +30,7 @@ async function api(node: Node, vars: Record<string, unknown>) {
     usr_id: usrId,
     name: String(data.name || "API Key"),
     prefix: token.slice(0, 9),
-    hash: createHash("sha256").update(token).digest("hex"),
+    hash: await sha256hex(token),
     created: unixTime(),
     expires: null,
   });

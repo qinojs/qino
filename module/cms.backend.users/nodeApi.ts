@@ -6,6 +6,8 @@ import { adoptUsername } from "./plugin.ts";
 import type { Usr } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
+const ALLOWED = new Set(["active", "username", "given_name", "family_name", "organization", "superuser", "pw"]);
+
 export default async function (node: Node, vars:any): Promise<any> {
   const ctx = getCtx(); // access to the page is the right to use it (node.api runs under nodeRead)
 
@@ -64,9 +66,8 @@ export default async function (node: Node, vars:any): Promise<any> {
   if ("save" in vars) {
     const targetUsr = await target(vars.save);
     if (!targetUsr) return false;
-    const allowed = new Set(["active", "username", "given_name", "family_name", "organization", "superuser", "pw"]);
     const name = String(vars.name ?? "");
-    if (!allowed.has(name) || (name === "superuser" && !isSuperuser)) return false;
+    if (!ALLOWED.has(name) || (name === "superuser" && !isSuperuser)) return false;
     if (name === "pw" && !String(vars.value ?? "")) return false;
     const value = name === "pw" ? await pwHash(String(vars.value)) : name === "username" ? String(vars.value ?? "").trim() : vars.value;
     await targetUsr.$set({ [name]: value });

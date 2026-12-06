@@ -1,4 +1,4 @@
-import { unixTime } from "@qino/qino";
+import { errMsg, unixTime } from "@qino/qino";
 import { today } from "@qino/qino/fin";
 import qrcode from "nayuki-qr-code-generator";
 
@@ -115,7 +115,7 @@ export async function create(
   });
   const payment = (await get(app, id))!;
   const { redirect, ...state } = await selected.start(app, payment, await urls(app, id)).catch(async (e) => {
-    await apply(app, payment, { status: "failed", data: { error: String(e?.message ?? e) } });
+    await apply(app, payment, { status: "failed", data: { error: errMsg(e) } });
     throw e;
   });
   await apply(app, payment, state);

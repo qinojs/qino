@@ -1,3 +1,4 @@
+import { errMsg } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import { KINDS, link, prune, remove, removeSource, save, saveSource, sync, unlink } from "@qino/qino/fin.hosting";
 
@@ -7,8 +8,7 @@ import type { Kind } from "@qino/qino/fin.hosting";
 /** Node access is the permission — whoever may open this page may keep the domains. A refusal of
  *  fin.hosting (no domain, an alias of an alias, held) comes back as the message. */
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
-  const app = node.app;
-  const t = app.t;
+  const app = node.app, t = app.t, self = async () => (await node.page()).url();
   try {
     if (vars.save) {
       const v = vars.save as Record<string, string>;
@@ -21,7 +21,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
         registrar: v.registrar ?? null,
       });
       if (v.id) return { ok: true, message: await t`Saved.` };
-      return { ok: true, url: backend.toUrl(await (await node.page()).url(), { id: name }) };
+      return { ok: true, url: backend.toUrl(await self(), { id: name }) };
     }
     if (vars.sync) {
       const report = await sync(app);
@@ -34,11 +34,11 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     if (vars.source) {
       const v = vars.source as Record<string, string>;
       await saveSource(app, { name: v.name, type: v.type, url: v.url, user: v.user, secret: v.secret });
-      return { ok: true, url: await (await node.page()).url() };
+      return { ok: true, url: await self() };
     }
     if (typeof vars.removeSource === "string") {
       await removeSource(app, vars.removeSource);
-      return { ok: true, url: await (await node.page()).url() };
+      return { ok: true, url: await self() };
     }
     if (vars.prune) {
       const names = await prune(app);
@@ -46,7 +46,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     }
     if (typeof vars.remove === "string") {
       await remove(app, vars.remove);
-      return { ok: true, url: await (await node.page()).url() };
+      return { ok: true, url: await self() };
     }
     if (vars.link) {
       const v = vars.link as Record<string, string>;
@@ -59,7 +59,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
       return { ok: true };
     }
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message.replace(/^fin\.hosting: /, "") : String(e) };
+    return { ok: false, message: errMsg(e).replace(/^fin\.hosting: /, "") };
   }
   return null;
 }

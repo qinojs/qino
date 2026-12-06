@@ -1,4 +1,4 @@
-import { sql, unhee } from "@qino/qino";
+import { errMsg, sql, unhee } from "@qino/qino";
 import { collection, index, search } from "@qino/qino/ai.embed";
 import { cms } from "@qino/qino/cms";
 
@@ -33,7 +33,7 @@ export async function sync(app: App): Promise<{ nodes: number; errors: string[] 
     if (text) entry.parts.push(Number(row.n) ? text : `# ${text}`);
   }
   for (const { node_id, lang, parts } of nodes.values()) {
-    await index(app, "node_text", { node_id, lang }, parts.join("\n\n")).catch((e) => errors.push(`node ${node_id} ${lang}: ${e instanceof Error ? e.message : e}`));
+    await index(app, "node_text", { node_id, lang }, parts.join("\n\n")).catch((e) => errors.push(`node ${node_id} ${lang}: ${errMsg(e)}`));
   }
 
   // what nodes no longer have; deleted nodes take their vectors along by themselves

@@ -1,4 +1,3 @@
-// deno-lint-ignore-file no-explicit-any
 import { getCtx } from "./ctx/Ctx.ts";
 import { tableRef, scopeCache } from "./db/dbScope.ts";
 import { sql } from "../deps.ts";
@@ -102,7 +101,7 @@ export class DbTextLang {
     return this.value;
   }
 
-  async set(value: any): Promise<void> {
+  async set(value: unknown): Promise<void> {
     await this.text.manager.db.table("text_lang").ensure({ text_id: this.text.id, lang: this.lang, text: value });
     this.value = null;
   }

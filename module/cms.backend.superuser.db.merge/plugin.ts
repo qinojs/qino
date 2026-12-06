@@ -1,4 +1,4 @@
-import { hee, html } from "@qino/qino";
+import { errMsg, hee, html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
 import { duplicates, empty, keyOf, merge, references } from "./lib/merge.ts";
@@ -108,7 +108,7 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
   }
   if (vars.merge) {
     const { table } = await config(node);
-    const result = await merge(node.app.db, table, vars.into, vars.merge).catch((e) => ({ error: String(e?.message ?? e) }));
+    const result = await merge(node.app.db, table, vars.into, vars.merge).catch((e) => ({ error: errMsg(e) }));
     if ("error" in result) return result;
     const moved = Object.entries(result.moved).map(([ref, n]) => `${n} × ${ref}`).join(", ") || "no references";
     return { message: hee(`#${vars.merge} merged into #${vars.into}: ${moved} moved${result.dropped ? `, ${result.dropped} duplicates dropped` : ""}` +

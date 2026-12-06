@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { randB64, unixTime } from "@qino/qino";
+import { randB64, sha256hex, unixTime } from "@qino/qino";
 
 import type { App } from "@qino/qino";
 
@@ -7,9 +6,6 @@ type Kind = "code" | "access" | "refresh";
 
 /** 256 random bits, base64url. Tokens start with `qo_`, so the `authenticate` hook recognizes them. */
 const mark = (kind: Kind) => kind === "code" ? "" : "qo_";
-
-/** SHA-256 hex, the only stored form (unique index). A 256-bit random secret needs no slow hash. */
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /** Issue a secret and store only its hash. Returned exactly once — it can never be read back. */
 export async function mint(app: App, g: {
@@ -23,7 +19,7 @@ export async function mint(app: App, g: {
   const token = mark(g.kind) + randB64(32);
   const now = unixTime();
   await app.db.table("oauth_token").insert({
-    hash: hashToken(token),
+    hash: await sha256hex(token),
     kind: g.kind,
     client_id: g.clientId,
     usr_id: g.usrId,
@@ -41,7 +37,7 @@ export async function verify(app: App, kind: Kind, token: string) {
   if (!token.startsWith(mark(kind))) return;
   const row = await app.db.row`SELECT t.* FROM oauth_token t
     JOIN usr u ON u.id = t.usr_id AND u.active = ${true}
-    WHERE t.hash = ${hashToken(token)} AND t.kind = ${kind}`;
+    WHERE t.hash = ${await sha256hex(token)} AND t.kind = ${kind}`;
   if (!row || Number(row.expires) < unixTime()) return;
   return row;
 }

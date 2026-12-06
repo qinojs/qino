@@ -58,11 +58,7 @@ export function renderOverview(app: App, s: Status): Promise<HtmlString> {
   const t = app.t;
   const byProject = new Map<string, Snapshot[]>();
   for (const name of s.projects) byProject.set(name, []);
-  for (const snap of s.snapshots) {
-    const list = byProject.get(snap.project) ?? [];
-    list.push(snap);
-    byProject.set(snap.project, list);
-  }
+  for (const snap of s.snapshots) byProject.getOrInsertComputed(snap.project, () => []).push(snap);
   const missingTools = Object.entries(s.tools).filter(([, v]) => !v).map(([k]) => k);
 
   return html.async`<div class=u2-card>
