@@ -11,11 +11,9 @@ type Session = any;
 
 async function config(app: App) {
   const settings = app.settings["social.bluesky"];
-  const url = String(await settings.url ?? "https://bsky.social").trim();
-  const handle = String(await settings.handle ?? "").trim();
-  const password = String(await settings.appPassword ?? "").trim();
+  const [url, handle, password] = (await Promise.all([settings.url, settings.handle, settings.appPassword])).map((v) => String(v ?? "").trim());
   if (!handle || !password) throw new Error("social.bluesky: configure handle and appPassword");
-  const base = new URL(url);
+  const base = new URL(url || "https://bsky.social");
   if (base.protocol !== "https:") throw new Error("social.bluesky: url must use HTTPS");
   if (base.username || base.password) throw new Error("social.bluesky: url must not contain credentials");
   base.pathname = "/";

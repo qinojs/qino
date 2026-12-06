@@ -114,7 +114,7 @@ export async function renderRows(node: Node, spec: Rows): Promise<HtmlString> {
   </table></div>`;
   return html.async`<div class=u2-card style="flex:0 1 auto" data-rows="${spec.table}" data-vars="${JSON.stringify(spec.vars ?? {})}">
   <div class=-head>${spec.title}</div>
-  ${total > rows.length ? html.async`<div>${rows.length} / ${total}</div>` : ""}
+  ${total > rows.length ? html`<div>${rows.length} / ${total}</div>` : ""}
   ${rows.length > SEARCH ? html.async`<div><input type=search class=-search placeholder="${t`Search`}" aria-label="${t`Search`}"></div>` : ""}
   ${body}
 </div>`;

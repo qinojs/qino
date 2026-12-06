@@ -29,12 +29,9 @@ async function prefixed(type: string, sending: Promise<string | undefined>) {
 }
 
 async function twilio(settings: Record<string, unknown>, to: string, text: string) {
-  const accountSid = String(await settings.accountSid ?? "");
-  const apiKeySid = String(await settings.apiKeySid ?? "");
-  const apiKeySecret = String(await settings.apiKeySecret ?? "");
-  const authToken = String(await settings.authToken ?? "");
-  const from = String(await settings.from ?? "");
-  const messagingServiceSid = String(await settings.messagingServiceSid ?? "");
+  const [accountSid, apiKeySid, apiKeySecret, authToken, from, messagingServiceSid] = (await Promise.all([
+    settings.accountSid, settings.apiKeySid, settings.apiKeySecret, settings.authToken, settings.from, settings.messagingServiceSid,
+  ])).map((v) => String(v ?? ""));
   const username = apiKeySid || accountSid;
   const password = apiKeySid ? apiKeySecret : authToken;
   if (!accountSid || !username || !password || (!from && !messagingServiceSid))
@@ -53,8 +50,7 @@ async function twilio(settings: Record<string, unknown>, to: string, text: strin
 }
 
 async function http(settings: Record<string, unknown>, to: string, text: string) {
-  const url = String(await settings.url ?? "");
-  const token = String(await settings.token ?? "");
+  const [url, token] = (await Promise.all([settings.url, settings.token])).map((v) => String(v ?? ""));
   if (!url) throw new ChannelError("messaging.sms: HTTP provider needs a URL");
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;

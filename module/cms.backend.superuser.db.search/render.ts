@@ -47,8 +47,8 @@ function renderTable(app: App, result: TableSearch, re: RegExp | null) {
   const rows = result.rows.map((row) => renderRow(row, fields, re));
   const more = result.more ? html.async` · ${t`showing first`} ${LIMIT}` : "";
   const body = result.error
-    ? html.async`<u2-alert open variant=danger>${result.error}</u2-alert>`
-    : html.async`<u2-table style="padding:0;max-height:60vh;overflow:auto">
+    ? html`<u2-alert open variant=danger>${result.error}</u2-alert>`
+    : html`<u2-table style="padding:0;max-height:60vh;overflow:auto">
       <table class="u2-table -Sticky">
         <thead><tr>${head}
         <tbody>${rows}

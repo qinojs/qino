@@ -153,7 +153,7 @@ export function scoreTrick(entries: readonly { card: Card; playerId: string }[],
 export function sortHand(hand: readonly Card[], deckId: DeckId): Card[] {
   const suits = DECKS[deckId].suits;
   const suitIdx = new Map(suits.map((s, i) => [s.id, i]));
-  return [...hand].sort((a, b) => {
+  return hand.toSorted((a, b) => {
     const s = (suitIdx.get(a.suit) ?? 0) - (suitIdx.get(b.suit) ?? 0);
     return s !== 0 ? s : (RANK_ORDER[a.rank] ?? 0) - (RANK_ORDER[b.rank] ?? 0);
   });

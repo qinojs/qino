@@ -31,8 +31,8 @@ export function render(node: Node): Promise<HtmlString> {
 export async function list(node: Node): Promise<HtmlString> {
   const { app } = node, t = app.t;
   const rows = await listProcesses(app.db);
-  // labels resolved here (plain html`` in row() doesn't await app.t)
-  const [lKill, lProcesses] = await Promise.all([t`Kill`, t`processes`]);
+  // resolved here: plain html`` in row() doesn't await app.t
+  const lKill = await t`Kill`;
 
   return html.async`<table class="u2-table -Sticky">
     <thead><tr>
@@ -46,7 +46,7 @@ export async function list(node: Node): Promise<HtmlString> {
       <th>${t`Query`}
       <th width=10>
     <tbody>${rows.map((p) => row(p, lKill))}
-    <tfoot><tr><td colspan=9>${rows.length} ${lProcesses}
+    <tfoot><tr><td colspan=9>${rows.length} ${t`processes`}
   </table>`;
 }
 

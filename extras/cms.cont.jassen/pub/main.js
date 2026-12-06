@@ -243,7 +243,7 @@ initNode("cont.jassen", (box, { signal }) => {
         ? `Präsident: ${winner.name}!`
         : winner ? `${winner.name} gewinnt!` : `Runde ${next.round} beendet`;
       overlayPlayers.innerHTML = "";
-      const list = roundFinished ? [...next.players].sort((a, b) => b.points - a.points) : next.players;
+      const list = roundFinished ? next.players.toSorted((a, b) => b.points - a.points) : next.players;
       for (const p of list) {
         const li = document.createElement("li");
         const left = document.createElement("span");

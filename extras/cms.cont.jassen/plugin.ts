@@ -46,7 +46,7 @@ async function playerOf(ctx: Ctx, nameOverride?: string): Promise<{ id: string; 
   const store = ctx.sess.data[NAME];
   let id = store.id() as string | undefined;
   if (!id) {
-    id = `p_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+    id = `p_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
     await store.id(id);
   }
   let name = (store.name() as string | undefined) ?? "";
@@ -90,6 +90,7 @@ export const api: ApiTree = {
         };
         const tables = hub(ctx.app);
         const nodeId = Number(input.nodeId ?? 0);
+        const code = String(input.code ?? "");
         const player = await playerOf(ctx, input.name);
 
         switch (input.op) {
@@ -112,29 +113,29 @@ export const api: ApiTree = {
           case "join":
             return {
               player,
-              table: tables.join(String(input.code ?? ""), player, { lat: input.lat, lon: input.lon }),
+              table: tables.join(code, player, { lat: input.lat, lon: input.lon }),
             };
           case "leave":
-            return tables.leave(String(input.code ?? ""), player.id);
+            return tables.leave(code, player.id);
           case "state":
-            return { player, table: tables.state(String(input.code ?? ""), player.id) };
+            return { player, table: tables.state(code, player.id) };
           case "rename":
-            return { player, table: tables.rename(String(input.code ?? ""), player.id, String(input.name ?? "")) };
+            return { player, table: tables.rename(code, player.id, String(input.name ?? "")) };
           case "location":
             return {
               player,
-              table: tables.shareLocation(String(input.code ?? ""), player.id, Number(input.lat), Number(input.lon)),
+              table: tables.shareLocation(code, player.id, Number(input.lat), Number(input.lon)),
             };
           case "addBot":
-            return { player, table: tables.addBot(String(input.code ?? ""), player.id) };
+            return { player, table: tables.addBot(code, player.id) };
           case "removeBots":
-            return { player, table: tables.removeBots(String(input.code ?? ""), player.id) };
+            return { player, table: tables.removeBots(code, player.id) };
           case "quickStart":
-            return { player, table: tables.quickStart(String(input.code ?? ""), player.id) };
+            return { player, table: tables.quickStart(code, player.id) };
           case "configure":
             return {
               player,
-              table: tables.configure(String(input.code ?? ""), player.id, {
+              table: tables.configure(code, player.id, {
                 deck: isDeckId(input.deck) ? input.deck : undefined,
                 mode: asMode(input.mode),
                 trump: input.trump,
@@ -145,7 +146,7 @@ export const api: ApiTree = {
           case "deal":
             return {
               player,
-              table: tables.deal(String(input.code ?? ""), player.id, {
+              table: tables.deal(code, player.id, {
                 dealCount: input.dealCount,
                 trump: input.trump,
               }),
@@ -153,23 +154,23 @@ export const api: ApiTree = {
           case "play":
             return {
               player,
-              table: tables.play(String(input.code ?? ""), player.id, String(input.cardId ?? ""), {
+              table: tables.play(code, player.id, String(input.cardId ?? ""), {
                 wishSuit: input.wishSuit,
               }),
             };
           case "pass":
-            return { player, table: tables.pass(String(input.code ?? ""), player.id) };
+            return { player, table: tables.pass(code, player.id) };
           case "swap":
             return {
               player,
-              table: tables.swap(String(input.code ?? ""), player.id, String(input.cardId ?? ""), Number(input.tableIndex ?? -1)),
+              table: tables.swap(code, player.id, String(input.cardId ?? ""), Number(input.tableIndex ?? -1)),
             };
           case "draw":
-            return { player, table: tables.draw(String(input.code ?? ""), player.id) };
+            return { player, table: tables.draw(code, player.id) };
           case "takePile":
-            return { player, table: tables.takePile(String(input.code ?? ""), player.id) };
+            return { player, table: tables.takePile(code, player.id) };
           case "clearPile":
-            return { player, table: tables.clearPile(String(input.code ?? ""), player.id) };
+            return { player, table: tables.clearPile(code, player.id) };
           default:
             throw new ApiError(400, `Unknown operation: ${input.op}`);
         }

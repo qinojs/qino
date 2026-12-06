@@ -73,8 +73,8 @@ export function renderOverview(app: App, s: Status): Promise<HtmlString> {
       </span>
     </div>
     ${s.running ? renderProgress(app, s.running) : ""}
-    ${!s.running && s.lastRun?.errors.length ? html.async`<u2-alert type=error>${s.lastRun.errors.map((e) => `${e.name}: ${e.error}`).join("\n")}</u2-alert>` : ""}
-    ${s.repoError ? html.async`<u2-alert type=error>${s.repoError}</u2-alert>` : ""}
+    ${!s.running && s.lastRun?.errors.length ? html`<u2-alert type=error>${s.lastRun.errors.map((e) => `${e.name}: ${e.error}`).join("\n")}</u2-alert>` : ""}
+    ${s.repoError ? html`<u2-alert type=error>${s.repoError}</u2-alert>` : ""}
     ${missingTools.length ? html.async`<u2-alert type=warning>${t`Missing host tools:`} <code>${missingTools.join(", ")}</code> — ${t`run host/setup.sh as root.`}</u2-alert>` : ""}
     <u2-table><table class="u2-table -projects">
       <thead><tr>

@@ -560,8 +560,8 @@ export class JassHub {
   #swapRankCards(winner: Seat, loser: Seat, count: number, deckId: DeckId) {
     if (winner.hand.length < count || loser.hand.length < count) return;
     const byRankAsc = (a: Card, b: Card) => rankOrder(a.rank) - rankOrder(b.rank);
-    const giveToLoser = [...winner.hand].sort(byRankAsc).slice(0, count);
-    const giveToWinner = [...loser.hand].sort(byRankAsc).slice(-count);
+    const giveToLoser = winner.hand.toSorted(byRankAsc).slice(0, count);
+    const giveToWinner = loser.hand.toSorted(byRankAsc).slice(-count);
     winner.hand = sortHand([...winner.hand.filter((c) => !giveToLoser.includes(c)), ...giveToWinner], deckId);
     loser.hand = sortHand([...loser.hand.filter((c) => !giveToWinner.includes(c)), ...giveToLoser], deckId);
   }
@@ -972,7 +972,7 @@ export class JassHub {
         const playable = current.hand.filter((c) => canPlayAloechlen(current.hand, c, topRank, table.comboCount));
         if (playable.length) {
           // Bots play lowest valid card
-          const chosen = [...playable].sort((a, b) => rankOrder(a.rank) - rankOrder(b.rank))[0];
+          const chosen = playable.toSorted((a, b) => rankOrder(a.rank) - rankOrder(b.rank))[0];
           this.#applyAloechlenPlay(table, seatIdx, current, chosen);
         } else if (table.pile.length) {
           this.#applyAloechlenPass(table, seatIdx, current);

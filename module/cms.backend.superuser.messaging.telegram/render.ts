@@ -44,7 +44,6 @@ export async function bot(node: Node): Promise<HtmlString> {
   const url = webhookUrl();
   const registered = hook.url === url;
   const status = registered ? t`registered` : hook.url ? t`registered elsewhere` : t`not registered`;
-  const [pending, remove] = await Promise.all([t`pending`, t`Remove`]);
   return html.async`<div class=-head>${t`Bot`}</div>
   <div>
     ${token}
@@ -53,12 +52,12 @@ export async function bot(node: Node): Promise<HtmlString> {
       ${t`Webhook`} <input value="${url}" readonly>
     </u2-fields>
     <p><span class=u2-badge>${status}</span> ${registered ? "" : hook.url}
-      ${hook.pending_update_count ? html` · ${hook.pending_update_count} ${pending}` : ""}
+      ${hook.pending_update_count ? html.async` · ${hook.pending_update_count} ${t`pending`}` : ""}
       ${hook.last_error_message ? html`<br><small>${hook.last_error_message}</small>` : ""}
     </p>
     <div>
       <button type=button data-webhook-set>${registered ? t`Register again` : t`Register webhook`}</button>
-      ${hook.url ? html`<button type=button data-webhook-delete>${remove}</button>` : ""}
+      ${hook.url ? html.async`<button type=button data-webhook-delete>${t`Remove`}</button>` : ""}
     </div>
     <small>${t`Telegram only delivers to a public HTTPS address — registering from a local installation fails.`}</small>
   </div>`;

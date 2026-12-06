@@ -22,9 +22,9 @@ export async function lineImage(line: Line): Promise<HtmlString | ""> {
 
 /** An order as a table: its lines, what the shop added, tax and total. For the backend and the customer. */
 export async function orderTable(order: Order): Promise<HtmlString> {
-  const t = shopT(order.$app), currency = await order.currencyRow();
+  const t = shopT(order.$app);
+  const [currency, { rates, total }, lines, extras] = await Promise.all([order.currencyRow(), order.totals(), order.lines(), order.extras()]);
   const money = (v: number) => currency?.show(v) ?? v;
-  const { rates, total } = await order.totals();
   return html.async`<table class=u2-table>
   <thead><tr>
     <th>
@@ -32,13 +32,13 @@ export async function orderTable(order: Order): Promise<HtmlString> {
     <th>${t`Quantity`}
     <th>${t`Price`}
     <th>${t`Total`}
-  <tbody>${(await order.lines()).map(async (l) => html.async`<tr>
+  <tbody>${lines.map((l) => html.async`<tr>
     <td class=-image>${lineImage(l)}
-    <td>${l.name}<div class=-description>${descriptionHtml(await l.describe())}</div>
+    <td>${l.name}<div class=-description>${l.describe().then(descriptionHtml)}</div>
     <td>${Number(l.quantity)}
     <td>${money(Number(l.price))}
     <td>${money(l.total())}`)}
-  <tbody>${(await order.extras()).map((x) => html`<tr>
+  <tbody>${extras.map((x) => html`<tr>
     <td colspan=4>${x.name}
     <td>${money(x.price)}`)}
   <tfoot>

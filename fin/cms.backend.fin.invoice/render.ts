@@ -413,7 +413,7 @@ async function detail(node: Node, id: number) {
       ${row.direction === "out" ? field(t`Sent`, html.async`<form data-sent="${id}">
         <input type=date name=date value="${row.sent}"> <button>${t`Save`}</button>
       </form>`) : ""}
-      ${field(t`Internal note`, html.async`<form data-note="${id}">
+      ${field(t`Internal note`, html`<form data-note="${id}">
         <textarea name=internalNote rows=2>${row.internal_note}</textarea> <span data-state></span>
       </form>`)}
       ${listing.length ? field(t`Reminded`, html.join(listing.map((r) =>

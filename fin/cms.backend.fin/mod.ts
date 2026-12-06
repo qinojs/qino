@@ -74,9 +74,9 @@ export async function sources(app: App, id: string): Promise<HtmlString> {
   const listed: [string, string][] = [["bank", money], ...books ? await books.moneyBy(app) : []];
   const all = new Map(listed.filter(([source]) => !provider(app, source)));
   const numbers = [...new Set(all.values())].filter(Boolean);
-  const names = new Map((numbers.length
-    ? await app.db.query`SELECT number, name FROM accounting_account WHERE ${sql.in("number", numbers)}`
-    : []).map((row) => [String(row.number), String(row.name)]));
+  const names = numbers.length
+    ? await app.db.indexCol<string>`SELECT number, name FROM accounting_account WHERE ${sql.in("number", numbers)}`
+    : new Map<string, string>();
   return html`<datalist id="${id}">${[...all].map(([source, number]) =>
     html`<option value="${source}">${number} ${names.get(number)}`)}</datalist>`;
 }

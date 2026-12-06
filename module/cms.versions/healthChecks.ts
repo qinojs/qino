@@ -4,6 +4,7 @@ import { versedTables } from "./lib/Vers.ts";
 import { thinHistory } from "./maintenance.ts";
 
 import type { App, Db } from "@qino/qino";
+import type { HealthChecks } from "@qino/qino/cms.backend.system";
 
 /** Historical views from before each had a name of its own (`_vers_<log>_space_<n>_<table>`): they
  *  were never dropped. Their names are no longer made, so none is in use. */
@@ -15,7 +16,6 @@ async function strayViews(db: Db): Promise<string[]> {
   const tables = new Set(Object.keys(versedTables(db)));
   return all.filter((name) => tables.has(name.match(/^_vers_[1-9]\d*_space_\d+_(.+)$/)?.[1] ?? ""));
 }
-import type { HealthChecks } from "@qino/qino/cms.backend.system";
 
 export function healthChecks(app: App): HealthChecks {
   return {

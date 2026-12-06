@@ -37,13 +37,11 @@ export async function duplicates(db: Db, table: string, same: string[], where = 
 }
 
 /** The columns pointing at this table, with how many rows point at the row with `id`. */
-export async function references(db: Db, table: string, id: unknown): Promise<{ field: DbField; count: number }[]> {
-  const out = [];
-  for (const field of db.table(table).children) {
-    const count = Number(await db.one`SELECT COUNT(*) FROM ${sql.id(field.table)} WHERE ${sql.id(field)} = ${id}`);
-    out.push({ field, count });
-  }
-  return out;
+export function references(db: Db, table: string, id: unknown): Promise<{ field: DbField; count: number }[]> {
+  return Promise.all(db.table(table).children.map(async (field) => ({
+    field,
+    count: Number(await db.one`SELECT COUNT(*) FROM ${sql.id(field.table)} WHERE ${sql.id(field)} = ${id}`),
+  })));
 }
 
 /** The unique keys of a table that contain `column`, as lists of columns. */

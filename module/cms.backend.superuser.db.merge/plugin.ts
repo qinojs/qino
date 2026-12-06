@@ -25,9 +25,8 @@ const settingsSchema = {
 const show = (v: unknown) => v == null ? html`<i>NULL</i>` : v === "" ? html`<i>""</i>` : String(v);
 
 async function config(node: Node) {
-  const table = String(await node.settings.table ?? "");
-  const same = String(await node.settings.same ?? "").split(",").filter(Boolean);
-  return { table, same, where: String(await node.settings.where ?? "") };
+  const [table, same, where] = (await Promise.all([node.settings.table, node.settings.same, node.settings.where])).map((v) => String(v ?? ""));
+  return { table, same: same.split(",").filter(Boolean), where };
 }
 
 /** One group of duplicates side by side: the kept row is chosen per group, the oldest by default. */
@@ -35,7 +34,7 @@ async function group(node: Node, table: string, rows: Row[], same: string[], n: 
   const db = node.app.db, key = keyOf(db, table)!;
   const refs = await Promise.all(rows.map((r) => references(db, table, r[key])));
   const columns = Object.keys(rows[0]);
-  return html.async`<table class=u2-table data-group=${n}>
+  return html`<table class=u2-table data-group=${n}>
     <thead><tr>
       <th>
       ${rows.map((r, i) => html`<th><label><input type=radio name=keep-${n} value="${r[key]}"${i ? "" : " checked"}> keep #${r[key]}</label>`)}
@@ -57,10 +56,10 @@ async function group(node: Node, table: string, rows: Row[], same: string[], n: 
 }
 
 async function groups(node: Node): Promise<HtmlString> {
-  const { table, same, where } = await config(node);
-  if (!table || !keyOf(node.app.db, table)) return html`<p>Choose a table with a single key column.</p>`;
+  const db = node.app.db, { table, same, where } = await config(node);
+  if (!table || !keyOf(db, table)) return html`<p>Choose a table with a single key column.</p>`;
   if (!same.length) return html`<p>Choose the fields duplicates share.</p>`;
-  const found = await duplicates(node.app.db, table, same, where);
+  const found = await duplicates(db, table, same, where);
   if (!found.length) return html`<p>No duplicates.</p>`;
   return html.async`<p>${found.length} groups${found.length === 50 ? " (the first 50)" : ""}. Merging moves every reference to
     the kept row, fills its empty fields and deletes the other. Marked: fields the rows disagree on.</p>
@@ -95,10 +94,11 @@ async function render(node: Node): Promise<HtmlString> {
 
 /** What the page asks: keep its choice, merge one row into another. */
 async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
+  const db = node.app.db;
   if (vars.configure) {
     const table = String(vars.table ?? "");
-    if (table && !keyOf(node.app.db, table)) return { error: "unknown table" };
-    const columns = table ? (await node.app.db.columns(table)).map((c) => String(c.Field)) : [];
+    if (table && !keyOf(db, table)) return { error: "unknown table" };
+    const columns = table ? (await db.columns(table)).map((c) => String(c.Field)) : [];
     const same = [vars.same ?? []].flat().map(String).filter((c) => columns.includes(c));
     const before = (await config(node)).table; // another table: its fields start unchosen
     await node.settings.table(table);
@@ -108,7 +108,7 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
   }
   if (vars.merge) {
     const { table } = await config(node);
-    const result = await merge(node.app.db, table, vars.into, vars.merge).catch((e) => ({ error: errMsg(e) }));
+    const result = await merge(db, table, vars.into, vars.merge).catch((e) => ({ error: errMsg(e) }));
     if ("error" in result) return result;
     const moved = Object.entries(result.moved).map(([ref, n]) => `${n} × ${ref}`).join(", ") || "no references";
     return { message: hee(`#${vars.merge} merged into #${vars.into}: ${moved} moved${result.dropped ? `, ${result.dropped} duplicates dropped` : ""}` +
