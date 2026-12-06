@@ -42,7 +42,7 @@ export async function ensureReusableBlock(
     await block.title("en", (title || slug).trim());
     const flex = await block.cont("main", "cms.cont.flexible");
     const text = await flex.createCont({ module: "cms.cont.text" });
-    await (await text.text("main")).lang("en").set(
+    await text.text("main", "en",
       initialHtml ?? `<p><strong>${title || slug}</strong> — Edit this synced block once to update it everywhere.</p>`,
     );
   }

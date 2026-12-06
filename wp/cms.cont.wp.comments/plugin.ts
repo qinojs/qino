@@ -55,10 +55,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const byParent = new Map<number, Row[]>();
   for (const r of rows) {
     byId.set(Number(r.id), r);
-    const pid = Number(r.parent_id) || 0;
-    const list = byParent.get(pid) ?? [];
-    list.push(r);
-    byParent.set(pid, list);
+    byParent.getOrInsertComputed(Number(r.parent_id) || 0, () => []).push(r);
   }
 
   const replyTo = Math.max(0, Number(ctx.req.query.wp_reply) || 0);

@@ -216,15 +216,13 @@ export async function importWxr(
     if (item.slug) {
       await page.urlSet(targetLang, { url: `${targetLang}/${item.slug}`, custom: 1 }).catch(() => {});
     }
-    if (item.excerpt) {
-      await (await page.text("_description")).lang(targetLang).set(item.excerpt);
-    }
+    if (item.excerpt) await page.text("_description", targetLang, item.excerpt);
     if (item.content) {
       let body = item.content;
       for (const [oldUrl, localUrl] of urlRewrites) body = body.replaceAll(oldUrl, localUrl);
       const flex = await page.cont("main", "cms.cont.flexible");
       const textBlock = await flex.createCont({ module: "cms.cont.text" });
-      await (await textBlock.text("main")).lang(targetLang).set(body);
+      await textBlock.text("main", targetLang, body);
     }
     const thumbFileId = item.thumbnailId ? fileByOrigId.get(item.thumbnailId) : undefined;
     if (thumbFileId) {

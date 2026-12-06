@@ -14,8 +14,8 @@ const settingsSchema = {
 
 /** Resolve a pasted URL to a safe iframe embed URL and its CSP frame-src origin. */
 export function resolveEmbed(rawUrl: string): { src: string; origin: string; provider: string } | undefined {
-  let u: URL;
-  try { u = new URL(rawUrl.trim()); } catch { return undefined; }
+  const u = URL.parse(rawUrl.trim());
+  if (!u) return;
   const host = u.hostname.replace(/^www\./, "").toLowerCase();
 
   // YouTube (watch, youtu.be, shorts, embed) -> youtube-nocookie.com

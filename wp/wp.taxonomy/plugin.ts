@@ -1,4 +1,5 @@
 import { Access, s } from "@qino/qino";
+import { cms } from "@qino/qino/cms";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
 import { assignTerm, ensureTerm, relatedPageIds, termsOfPage, unassignTerm } from "./mod.ts";
@@ -6,6 +7,8 @@ import { assignTerm, ensureTerm, relatedPageIds, termsOfPage, unassignTerm } fro
 import type { ApiTree, Ctx } from "@qino/qino";
 
 export { dbSchema };
+
+const readable = async ({ pageId }: Record<string, unknown>, ctx: Ctx) => (await cms(ctx.app).node(Number(pageId))).isReadable();
 
 export const api: ApiTree = {
   terms: {
@@ -51,6 +54,7 @@ export const api: ApiTree = {
       get: {
         description: "List terms assigned to a page",
         access: Access.PUBLIC,
+        guard: readable,
         execute: ({ pageId }: { pageId: number }, ctx: Ctx) => termsOfPage(ctx.app, pageId),
       },
       post: {
@@ -75,6 +79,7 @@ export const api: ApiTree = {
         get: {
           description: "List related page IDs sharing terms with this page",
           access: Access.PUBLIC,
+          guard: readable,
           execute: ({ pageId }: { pageId: number }, ctx: Ctx) => relatedPageIds(ctx.app, pageId),
         },
       },

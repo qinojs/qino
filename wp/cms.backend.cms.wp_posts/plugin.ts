@@ -52,7 +52,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     if (body) {
       const flex = await created.cont("main", "cms.cont.flexible");
       const textBlock = await flex.createCont({ module: "cms.cont.text" });
-      await (await textBlock.text("main")).lang(ctx.lang).set(`<p>${body}</p>`);
+      await textBlock.text("main", ctx.lang, `<p>${body}</p>`);
     }
     const cat = String(vars.category ?? "").trim();
     if (cat) {
@@ -172,9 +172,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         const copyFlex = await copy.cont("main", "cms.cont.flexible");
         for (const child of (await srcMain.children()).values()) {
           if (child.vs.module === "cms.cont.text") {
-            const val = await (await child.text("main")).lang(ctx.lang).get();
+            const val = await (await child.text("main", ctx.lang)).get();
             const dupText = await copyFlex.createCont({ module: "cms.cont.text" });
-            await (await dupText.text("main")).lang(ctx.lang).set(String(val ?? ""));
+            await dupText.text("main", ctx.lang, String(val ?? ""));
           }
         }
       }
@@ -199,14 +199,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const catsByPage = new Map<number, Set<string>>();
   for (const tr of termRows) {
     const pid = Number(tr.page_id);
-    const list = termsByPage.get(pid) ?? [];
-    list.push(String(tr.name));
-    termsByPage.set(pid, list);
-    if (tr.taxonomy === "category") {
-      const set = catsByPage.get(pid) ?? new Set<string>();
-      set.add(String(tr.slug));
-      catsByPage.set(pid, set);
-    }
+    termsByPage.getOrInsertComputed(pid, () => []).push(String(tr.name));
+    if (tr.taxonomy === "category") catsByPage.getOrInsertComputed(pid, () => new Set()).add(String(tr.slug));
   }
 
   const filter = String(ctx.req.query.status ?? "all");

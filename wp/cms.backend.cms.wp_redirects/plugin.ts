@@ -36,10 +36,13 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
   if (vars.delete_rule) await db.table("wp_redirect_rule").delete(Number(vars.delete_rule));
   if (vars.delete_404) await db.exec`DELETE FROM wp_404_log WHERE id = ${Number(vars.delete_404)}`;
   if (vars.clear_404) await db.exec`DELETE FROM wp_404_log`;
-  if (vars.promote_id && typeof vars.promote_target === "string" && vars.promote_target.trim()) {
-    const row = await db.row`SELECT path FROM wp_404_log WHERE id = ${Number(vars.promote_id)}`;
+  if (vars.promote_id && typeof vars.promote_target === "string") {
+    const target = vars.promote_target.trim();
+    const row = target && (!/^[a-z][a-z0-9+.-]*:/i.test(target) || /^https?:/i.test(target))
+      ? await db.row`SELECT path FROM wp_404_log WHERE id = ${Number(vars.promote_id)}`
+      : undefined;
     if (row) {
-      await db.exec`INSERT INTO page_redirect (request, redirect) VALUES (${String(row.path)}, ${vars.promote_target.trim()})`.catch(() => {});
+      await db.exec`INSERT INTO page_redirect (request, redirect) VALUES (${String(row.path)}, ${target})`.catch(() => {});
       await db.exec`DELETE FROM wp_404_log WHERE id = ${Number(vars.promote_id)}`;
     }
   }

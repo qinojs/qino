@@ -120,6 +120,7 @@ export const api: ApiTree = {
       get: {
         description: "Get editorial metadata (author, status, sticky) for a page",
         access: Access.USER,
+        guard: async ({ pageId }: Record<string, unknown>, ctx: Ctx) => (await cms(ctx.app).node(Number(pageId))).isReadable(),
         execute: async ({ pageId }: { pageId: number }, ctx: Ctx) => {
           const row = await ctx.app.db.row`SELECT * FROM wp_page_meta WHERE page_id = ${pageId}`;
           return row ?? { page_id: pageId, author_id: 0, status: "draft", sticky: false };
@@ -151,6 +152,7 @@ export const api: ApiTree = {
       description: "Acquire or refresh an edit lock on a page",
       access: Access.USER,
       input: s.object({ pageId: s.number(), takeover: s.optional(s.boolean()) }),
+      guard: async ({ pageId }, ctx) => await (await cms(ctx.app).node(Number(pageId))).access() >= 2,
       execute: async ({ pageId, takeover }: { pageId: number; takeover?: boolean }, ctx: Ctx) => {
         const usrId = ctx.user?.id ?? 0;
         const now = unixTime();
@@ -168,6 +170,7 @@ export const api: ApiTree = {
       description: "Release an edit lock held by the current user",
       access: Access.USER,
       input: s.object({ pageId: s.number() }),
+      guard: async ({ pageId }, ctx) => await (await cms(ctx.app).node(Number(pageId))).access() >= 2,
       execute: async ({ pageId }: { pageId: number }, ctx: Ctx) => {
         await ctx.app.db.exec`DELETE FROM wp_edit_lock WHERE page_id = ${pageId} AND usr_id = ${ctx.user?.id ?? 0}`;
         return { ok: true };

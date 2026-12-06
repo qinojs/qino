@@ -1,4 +1,5 @@
 import { Access, s } from "@qino/qino";
+import { cms } from "@qino/qino/cms";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
 import { STATUSES, submitComment } from "./mod.ts";
@@ -16,6 +17,8 @@ export const settingsSchema = {
   },
 };
 
+const readable = async ({ pageId }: Record<string, unknown>, ctx: Ctx) => (await cms(ctx.app).node(Number(pageId))).isReadable();
+
 export const api: ApiTree = {
   list: {
     ":pageId": {
@@ -23,6 +26,7 @@ export const api: ApiTree = {
       get: {
         description: "List approved comments for a page",
         access: Access.PUBLIC,
+        guard: readable,
         execute: ({ pageId }: { pageId: number }, ctx: Ctx) =>
           ctx.app.db.query`SELECT id, page_id, parent_id, usr_id, author_name, body, created
             FROM wp_comment WHERE page_id = ${pageId} AND status = ${"approved"} ORDER BY created ASC, id ASC`,
@@ -30,6 +34,7 @@ export const api: ApiTree = {
       post: {
         description: "Post a comment or threaded reply on a page",
         access: Access.PUBLIC,
+        guard: readable,
         input: s.object({
           author_name: s.string(),
           author_email: s.optional(s.string()),

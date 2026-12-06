@@ -41,12 +41,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     if (target.exists()) {
       const seoTitle = String(vars.seo_title ?? "").trim();
       const seoDesc = String(vars.seo_desc ?? "").trim();
-      if (seoTitle || (await target.texts()).has("_title")) {
-        await (await target.text("_title")).lang(ctx.lang).set(seoTitle);
-      }
-      if (seoDesc || (await target.texts()).has("_description")) {
-        await (await target.text("_description")).lang(ctx.lang).set(seoDesc);
-      }
+      if (seoTitle || (await target.texts()).has("_title")) await target.text("_title", ctx.lang, seoTitle);
+      if (seoDesc || (await target.texts()).has("_description")) await target.text("_description", ctx.lang, seoDesc);
       await target.set("searchable", Boolean(vars.seo_searchable));
       notice = `Saved SEO settings for page #${pid}.`;
     }

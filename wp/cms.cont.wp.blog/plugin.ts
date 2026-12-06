@@ -44,10 +44,9 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
   const users = new Map(userRows.map((u) => [Number(u.id), publicAuthorName(u)]));
   const termsByPage = new Map<number, TermBadge[]>();
   for (const tr of termRows) {
-    const pid = Number(tr.page_id);
-    const list = termsByPage.get(pid) ?? [];
-    list.push({ id: Number(tr.id), taxonomy: String(tr.taxonomy), slug: String(tr.slug), name: String(tr.name) });
-    termsByPage.set(pid, list);
+    termsByPage.getOrInsertComputed(Number(tr.page_id), () => []).push({
+      id: Number(tr.id), taxonomy: String(tr.taxonomy), slug: String(tr.slug), name: String(tr.name),
+    });
   }
 
   const catCounts = new Map<string, { slug: string; name: string; count: number }>();
@@ -61,13 +60,8 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
     const created = Number(child.vs.online_start) || Number(meta?.updated_at) || 0;
     const terms = termsByPage.get(child.id) ?? [];
 
-    for (const tm of terms) {
-      if (tm.taxonomy === "category") {
-        const cur = catCounts.get(tm.slug) ?? { slug: tm.slug, name: tm.name, count: 0 };
-        cur.count++;
-        catCounts.set(tm.slug, cur);
-      }
-    }
+    for (const tm of terms)
+      if (tm.taxonomy === "category") catCounts.getOrInsertComputed(tm.slug, () => ({ slug: tm.slug, name: tm.name, count: 0 })).count++;
 
     if (filters.cat && !terms.some((t) => t.taxonomy === "category" && t.slug === filters.cat)) return null;
     if (filters.tag && !terms.some((t) => t.taxonomy === "tag" && t.slug === filters.tag)) return null;

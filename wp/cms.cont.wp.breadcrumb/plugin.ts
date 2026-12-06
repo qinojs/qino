@@ -20,13 +20,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const sep = String(node.settings.separator() ?? "/");
   const emitSchema = node.settings.schema() ?? true;
 
-  const chain: Node[] = [];
-  let cur: Node | undefined = page;
-  while (cur && cur.id > 0) {
-    chain.unshift(cur);
-    if (cur.id === 1) break;
-    cur = await cur.parent();
-  }
+  const chain = page.id > 0 ? [...(await page.path()).values()] : [];
 
   const crumbs = chain.filter((n, idx) => {
     if (n.id === 1 && !showHome) return false;

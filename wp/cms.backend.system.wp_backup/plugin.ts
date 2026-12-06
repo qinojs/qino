@@ -8,7 +8,11 @@ import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
 
-const SKIP_TABLES = new Set(["sess", "request_log"]);
+// Exclude volatile session/request logs and credential/secret tables from browser-downloadable snapshots.
+const SKIP_TABLES = new Set([
+  "sess", "log", "log_url", "log_ip", "log_user_agent",
+  "usr", "api_key", "oauth_token", "oauth_client", "usr_auth_factor", "usr_auth_attempt", "ticket", "qg_setting",
+]);
 
 export async function install({ app }: { app: App }): Promise<void> {
   await backend.install(app, name, { en: "Site Backup", de: "Site-Backup" });

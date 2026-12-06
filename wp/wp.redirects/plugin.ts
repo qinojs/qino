@@ -1,4 +1,4 @@
-import { Access, Output, s, unixTime } from "@qino/qino";
+import { Access, Output, Redirect, s, unixTime } from "@qino/qino";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
 
@@ -94,17 +94,14 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       for (let i = 1; i < match.length; i++) target = target.replaceAll(`$${i}`, match[i] ?? "");
       if (!target) continue;
       const location = /^https?:\/\//i.test(target) ? target : ctx.req.appUrl + target.replace(/^\/+/, "");
-      ctx.res.status = rule.status;
-      ctx.res.headers.set("Location", location);
-      throw new Output("", { status: rule.status });
+      throw new Redirect(location, rule.status);
     }
   }, { signal });
 
   // 3. Non-blocking 404 hit log after response is ready (capped to max404Entries).
-  app.on("response-ready", ({ request, res }) => {
+  app.on("response-ready", ({ request, res, ctx }) => {
     if (res.status !== 404) return;
-    const url = new URL(request.url);
-    const path = url.pathname.replace(/^\/+/, "").slice(0, 255);
+    const path = (ctx ? ctx.req.appPath : new URL(request.url).pathname).replace(/^\/+/, "").slice(0, 255);
     if (!path || path.startsWith("api/") || path.startsWith("favicon.ico")) return;
     const referer = (request.headers.get("referer") ?? "").slice(0, 500);
 
@@ -120,7 +117,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
         const max = Math.max(50, Number(await set.max404Entries) || 1000);
         const count = Number(await app.db.one`SELECT count(*) FROM wp_404_log`) || 0;
         if (count > max) {
-          await app.db.exec`DELETE FROM wp_404_log WHERE id IN (SELECT id FROM wp_404_log ORDER BY last_seen ASC LIMIT ${count - max})`.catch(() => {});
+          await app.db.exec`DELETE FROM wp_404_log WHERE id IN (SELECT id FROM (SELECT id FROM wp_404_log ORDER BY last_seen ASC LIMIT ${count - max}) x)`.catch(() => {});
         }
       }
     })().catch(() => {});
@@ -189,9 +186,11 @@ export const api: ApiTree = {
         access: Access.SUPERUSER,
         input: s.object({ id: s.number(), redirect: s.string() }),
         execute: async ({ id, redirect }: { id: number; redirect: string }, ctx: Ctx) => {
+          const target = redirect.trim();
+          if (!target || (/^[a-z][a-z0-9+.-]*:/i.test(target) && !/^https?:/i.test(target))) return { ok: false };
           const row = await ctx.app.db.row`SELECT path FROM wp_404_log WHERE id = ${id}`;
           if (!row) return { ok: false };
-          await ctx.app.db.exec`INSERT INTO page_redirect (request, redirect) VALUES (${String(row.path)}, ${redirect.trim()})`;
+          await ctx.app.db.exec`INSERT INTO page_redirect (request, redirect) VALUES (${String(row.path)}, ${target})`;
           await ctx.app.db.exec`DELETE FROM wp_404_log WHERE id = ${id}`;
           return { ok: true };
         },

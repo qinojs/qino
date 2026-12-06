@@ -11,7 +11,7 @@ export const settingsSchema = {
 };
 
 const INVALIDATE_TABLES = new Set([
-  "page", "page_text", "text", "text_lang", "page_url", "page_file", "page_redirect", "setting",
+  "page", "page_text", "text", "text_lang", "page_url", "page_file", "page_redirect",
   "wp_term", "wp_term_node", "wp_comment", "wp_page_meta", "wp_field_group", "wp_field_value", "wp_product_review", "wp_page_password",
 ]);
 const NO_CACHE_PATH = /(^|\/)(api|backend|dbFile|login|logout|register|account|system|cart|checkout)(\/|$)/i;
@@ -37,11 +37,7 @@ const caches = new WeakMap<App, Map<string, Entry>>();
 type Entry = { body: string; etag: string; personal: boolean; csp: [string, string][]; expires: number };
 // The csp the page was rendered with: on a hit, core sets one that lacks its sources and hashes.
 const hits = new WeakMap<Ctx, [string, string][]>();
-const storeOf = (app: App) => {
-  let map = caches.get(app);
-  if (!map) caches.set(app, map = new Map());
-  return map;
-};
+const storeOf = (app: App) => caches.getOrInsertComputed(app, () => new Map());
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   const clear = () => storeOf(app).clear();
@@ -111,13 +107,16 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     res.headers.set("X-WP-Cache", "MISS");
   }, { signal });
 
-  // Invalidate cache when CMS tables change.
+  // Invalidate cache when CMS tables change (qg_setting only on update/delete: SettingItem inserts lazily on read).
   const onMutate = (e: { table: { name: string } }) => {
     if (INVALIDATE_TABLES.has(e.table.name)) clear();
   };
+  const onChange = (e: { table: { name: string } }) => {
+    if (e.table.name === "qg_setting" || INVALIDATE_TABLES.has(e.table.name)) clear();
+  };
   app.db.on("table:insert-after", onMutate, { signal });
-  app.db.on("table:update-after", onMutate, { signal });
-  app.db.on("table:delete-after", onMutate, { signal });
+  app.db.on("table:update-after", onChange, { signal });
+  app.db.on("table:delete-after", onChange, { signal });
 }
 
 export const api: ApiTree = {

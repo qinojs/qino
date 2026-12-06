@@ -24,11 +24,11 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       .split(",")
       .map((p) => p.trim().replace(/^\/+/, ""))
       .filter(Boolean);
-    if (allow.some((prefix) => path === prefix || path.startsWith(prefix))) return;
+    if (allow.some((prefix) => path.startsWith(prefix))) return;
 
     const [title, message, retryAfter] = await Promise.all([set.title, set.message, set.retryAfter]);
     ctx.res.headers.set("Retry-After", String(Number(retryAfter) || 3600));
     ctx.res.headers.set("Cache-Control", "no-store");
-    await u2.page(ctx, String(title || "Maintenance"), html`<p>${message || ""}</p>`, { status: 503 });
+    await u2.page(ctx, String(title || "Maintenance"), html`<p>${message}</p>`, { status: 503 });
   }, { signal });
 }

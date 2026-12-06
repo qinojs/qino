@@ -1,4 +1,5 @@
 import { Access, s } from "@qino/qino";
+import { cms } from "@qino/qino/cms";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
 import { getPageFields, parseFields, saveFieldGroup, setPageFields } from "./mod.ts";
@@ -31,6 +32,7 @@ export const api: ApiTree = {
         description: "Read custom field values for a page and group",
         access: Access.PUBLIC,
         input: s.object({ group: s.string() }),
+        guard: async ({ pageId }: Record<string, unknown>, ctx: Ctx) => (await cms(ctx.app).node(Number(pageId))).isReadable(),
         execute: ({ pageId, group }: { pageId: number; group: string }, ctx: Ctx) => getPageFields(ctx.app, pageId, group),
       },
       put: {

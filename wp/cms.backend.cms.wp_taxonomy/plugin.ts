@@ -25,9 +25,7 @@ function orderHierarchical(terms: Row[]): { term: Row; depth: number }[] {
   for (const t of terms) {
     const pid = Number(t.parent_id) || 0;
     const key = pid && ids.has(pid) && pid !== Number(t.id) ? pid : 0;
-    const list = byParent.get(key) ?? [];
-    list.push(t);
-    byParent.set(key, list);
+    byParent.getOrInsertComputed(key, () => []).push(t);
   }
   const out: { term: Row; depth: number }[] = [];
   const visit = (parentId: number, depth: number) => {

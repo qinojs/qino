@@ -1,15 +1,11 @@
 import { createHmac } from "node:crypto";
-import { unixTime } from "@qino/qino";
+import { errMsg, safeFetch, unixTime } from "@qino/qino";
 
 import type { App, Row } from "@qino/qino";
 
 export function isSafeWebhookUrl(raw: string): boolean {
-  try {
-    const u = new URL(raw);
-    return u.protocol === "https:" || u.protocol === "http:";
-  } catch {
-    return false;
-  }
+  const p = URL.parse(raw)?.protocol;
+  return p === "https:" || p === "http:";
 }
 
 /** Compute HMAC-SHA256 signature header for a webhook payload. */
@@ -33,7 +29,7 @@ export async function deliver(app: App, hook: Row, event: string, payload: unkno
     error = "Invalid webhook URL (must be http:// or https://)";
   } else {
     try {
-      const res = await fetch(targetUrl, {
+      const res = await safeFetch(targetUrl, {
         method: "POST",
         headers,
         body,
@@ -42,14 +38,14 @@ export async function deliver(app: App, hook: Row, event: string, payload: unkno
       status = res.status;
       if (!res.ok) error = `HTTP ${res.status}`;
     } catch (e) {
-      error = e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300);
+      error = errMsg(e).slice(0, 300);
     }
   }
 
   const now = unixTime();
   await app.db.exec`UPDATE wp_webhook SET last_status = ${status}, last_error = ${error}, last_at = ${now} WHERE id = ${Number(hook.id)}`.catch(() => {});
   await app.db.exec`INSERT INTO wp_webhook_log (webhook_id, event, status, error, created) VALUES (${Number(hook.id)}, ${event}, ${status}, ${error}, ${now})`.catch(() => {});
-  // Keep delivery log bounded to the latest 500 entries.
-  app.db.exec`DELETE FROM wp_webhook_log WHERE id NOT IN (SELECT id FROM wp_webhook_log ORDER BY id DESC LIMIT 500)`.catch(() => {});
+  // Keep delivery log bounded to the latest 500 entries (derived table for MySQL compatibility).
+  app.db.exec`DELETE FROM wp_webhook_log WHERE id NOT IN (SELECT id FROM (SELECT id FROM wp_webhook_log ORDER BY id DESC LIMIT 500) x)`.catch(() => {});
   return { status, error };
 }

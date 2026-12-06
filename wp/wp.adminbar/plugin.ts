@@ -8,7 +8,17 @@ export const settingsSchema = {
   },
 };
 
+const PANEL_MODS = [
+  "cms.backend", "cms.backend.cms.wp_posts", "cms.backend.cms.wp_taxonomy", "cms.backend.cms.wp_acf",
+  "cms.backend.cms.wp_media", "cms.backend.cms.wp_comments", "cms.backend.cms.wp_seo_audit", "cms.backend.config.wp_customizer",
+] as const;
+const panelCache = new WeakMap<App, Map<string, number>>();
+
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
+  const clearPanels = (e: { table: { name: string } }) => { if (e.table.name === "page") panelCache.delete(app); };
+  app.db.on("table:insert-after", clearPanels, { signal });
+  app.db.on("table:update-after", clearPanels, { signal });
+  app.db.on("table:delete-after", clearPanels, { signal });
   app.on("html-ready", async ({ ctx }) => {
     const c = cmsCtx(ctx);
     if (!ctx.user || !c.mainNode?.exists() || c.mainNode.vs.module === "cms.layout.backend") return;
@@ -18,9 +28,17 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (await page.access() < 2) return;
 
     const cm = cms(app);
+    let ids = panelCache.get(app);
+    if (!ids) {
+      const entries = await Promise.all(PANEL_MODS.map(async (mod) => {
+        const n = await cm.nodeByModule(mod);
+        return [mod, n ? (await n.page()).id : 0] as const;
+      }));
+      panelCache.set(app, ids = new Map(entries));
+    }
     const urlOf = async (mod: string) => {
-      const n = await cm.nodeByModule(mod);
-      return n ? await (await n.page()).url() : "";
+      const id = ids.get(mod);
+      return id ? await (await cm.node(id)).url() : "";
     };
 
     const ident = app.settings.identity;

@@ -1,4 +1,4 @@
-import { Access, html, isTrustedOrigin, Output, pwVerify, s, safeEqual } from "@qino/qino";
+import { Access, html, isTrustedOrigin, pwVerify, Redirect, s, safeEqual } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import * as u2 from "@qino/qino/u2";
 
@@ -57,10 +57,9 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       const valid = isTrustedOrigin(ctx.req) && safeEqual(body.csrfToken, ctx.csrfToken);
       if (valid && await pwVerify(attempt, String(lock.password_hash))) {
         if (ctx.sess) ctx.sess.data.wpPassword[String(page.id)](true);
-        ctx.res.status = 303;
-        ctx.res.headers.set("Location", ctx.req.url.pathname + ctx.req.url.search);
-        throw new Output("", { status: 303 });
+        throw new Redirect(ctx.req.url.pathname + ctx.req.url.search, 303);
       }
+      ctx.app.fire("suspicious", { ctx, weight: 2, reason: "wp.password: wrong password" }).catch(() => {});
       error = await t`Incorrect password.`;
     }
 

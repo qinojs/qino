@@ -1,4 +1,4 @@
-import { Access, hee, s, unixTime } from "@qino/qino";
+import { Access, ApiError, hee, s, unixTime } from "@qino/qino";
 import { cmsCtx } from "@qino/qino/cms";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
@@ -53,9 +53,12 @@ export const api: ApiTree = {
         choices: s.record(s.boolean()),
       }),
       execute: async ({ version, choices }: { version: string; choices: Record<string, boolean> }, ctx) => {
+        if (!await ctx.app.settings["wp.consent"].logConsent) return { ok: true };
+        const json = JSON.stringify(choices);
+        if (json.length > 2000) throw new ApiError(422, "Too large");
         await ctx.app.db.table("wp_consent_log").insert({
           version: version.slice(0, 32) || "1",
-          choices: JSON.stringify(choices),
+          choices: json,
           created: unixTime(),
         });
         return { ok: true };
