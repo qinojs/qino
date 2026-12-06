@@ -90,15 +90,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const blogNode = await cmsOf(node.app).nodeByModule("cms.cont.wp.blog").catch(() => undefined);
   const blogUrl = blogNode ? await (await blogNode.page()).url() : "";
 
-  const catCount = all.filter((r) => r.taxonomy === "category").length;
-  const tagCount = all.filter((r) => r.taxonomy === "tag").length;
   const categories = all.filter((r) => r.taxonomy === "category");
+  const tagCount = all.filter((r) => r.taxonomy === "tag").length;
 
   const url = await (await node.page()).url();
   const link = (tax: string, p?: number) => backend.toUrl(url, { tax, ...search && { q: search }, ...p && { p } });
   const tabs = ([
     ["all", "All", all.length],
-    ["category", "Categories", catCount],
+    ["category", "Categories", categories.length],
     ["tag", "Tags", tagCount],
   ] as const).map(([key, label, n]) =>
     html`<a href="${link(key)}" class="${taxFilter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
@@ -132,7 +131,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
             ${sameTaxParents.map((p) => html`<option value="${p.id}"${Number(p.id) === pid ? " selected" : ""}>${p.name}</option>`)}
           </select>
         </label>
-        <label>${t`Description`} <textarea name=edit_description rows=3>${term.description ?? ""}</textarea></label>
+        <label>${t`Description`} <textarea name=edit_description rows=3>${term.description}</textarea></label>
       </form>
       <footer style="justify-content:flex-end">
         <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
@@ -180,7 +179,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <nav class=wp-tabs>${tabs}</nav>
         <form method=get>${backend.toFields(url)}
           <input type=hidden name=tax value="${taxFilter}">
-          <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search terms`}…">
+          <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search terms`}…">
           <button>${t`Search`}</button>
         </form>
       </div>

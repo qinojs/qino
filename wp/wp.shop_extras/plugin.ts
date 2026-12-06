@@ -33,16 +33,15 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // 2. Paid Memberships glue: grant/revoke usr_grp memberships when an order is paid or canceled.
   on("shop:status", async ({ order }: { order: Order }) => {
     const usrId = Number(order.usr_id);
-    if (!usrId) return;
+    if (!usrId || (order.status !== "paid" && order.status !== "canceled")) return;
     const lines = await order.lines();
     for (const line of lines) {
       const productId = Number((line as unknown as Row).product_id);
       if (!productId) continue;
-      const mappings = await app.db.query<Row>`SELECT grp_id FROM wp_product_group WHERE product_id = ${productId}`;
-      for (const m of mappings) {
-        const grpId = Number(m.grp_id);
+      for (const gid of await app.db.col`SELECT grp_id FROM wp_product_group WHERE product_id = ${productId}`) {
+        const grpId = Number(gid);
         if (order.status === "paid") await app.db.table("usr_grp").ensure({ usr_id: usrId, grp_id: grpId });
-        else if (order.status === "canceled") await app.db.table("usr_grp").delete({ usr_id: usrId, grp_id: grpId });
+        else await app.db.table("usr_grp").delete({ usr_id: usrId, grp_id: grpId });
       }
     }
   });

@@ -39,8 +39,8 @@ export async function loginFromRequest(ctx: Ctx): Promise<void> {
   if (!ctx.userId && ctx.clientId) {
     const uid = Number(ctx.client.usr_id) || 0;
     if (uid) {
-      const row = await ctx.app.db.row`SELECT username FROM usr WHERE id = ${uid}`;
-      if (row?.username) await tryLogin(ctx, row.username);
+      const username = await ctx.app.db.one<string>`SELECT username FROM usr WHERE id = ${uid}`;
+      if (username) await tryLogin(ctx, username);
     }
   }
 }

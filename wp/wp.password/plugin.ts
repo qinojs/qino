@@ -14,8 +14,7 @@ const protectedPagesCache = new WeakMap<App, Set<number>>();
 async function getProtectedPageIds(app: App): Promise<Set<number>> {
   let set = protectedPagesCache.get(app);
   if (set) return set;
-  const rows = await app.db.query<{ page_id: number }>`SELECT page_id FROM wp_page_password`;
-  set = new Set(rows.map((r) => Number(r.page_id)));
+  set = new Set((await app.db.col`SELECT page_id FROM wp_page_password`).map(Number));
   protectedPagesCache.set(app, set);
   return set;
 }
@@ -41,13 +40,11 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const page = await node.page();
     if (!protectedIds.has(page.id)) return;
 
+    // Editors/admins and already-unlocked sessions bypass the visitor password gate.
+    if (ctx.sess?.data.wpPassword[String(page.id)]() || await page.access() >= 2) return;
+
     const lock = await app.db.row`SELECT password_hash, hint FROM wp_page_password WHERE page_id = ${page.id}`;
     if (!lock) return;
-
-    // Editors/admins bypass the visitor password gate.
-    if (await page.access() >= 2) return;
-
-    if (ctx.sess?.data.wpPassword[String(page.id)]()) return;
 
     const t = app.t.in("wp.password");
     let error = "";

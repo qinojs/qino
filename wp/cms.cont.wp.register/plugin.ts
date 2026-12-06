@@ -18,6 +18,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const t = node.app.t.in("cms.cont.wp.register");
   if (ctx.user) return html.async`<div class=wp-register><p>${t`You are already signed in.`}</p></div>`;
 
+  const minLen = Number(node.settings.minPasswordLength()) || 10;
+  const requireApproval = node.settings.requireApproval() ?? true;
   let error = "";
   let done = false;
 
@@ -29,7 +31,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       const email = String(vars.email ?? "").trim().toLowerCase();
       const username = String(vars.username ?? "").trim() || email;
       const password = String(vars.password ?? "");
-      const minLen = Number(node.settings.minPasswordLength()) || 10;
 
       if (!EMAIL_RE.test(email)) error = "Please enter a valid email address.";
       else if (password.length < minLen) error = `Password must be at least ${minLen} characters.`;
@@ -39,7 +40,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         if (taken || emailTaken) {
           error = "An account with this username or email already exists.";
         } else {
-          const requireApproval = node.settings.requireApproval() ?? true;
           const usrId = Number(await db.table("usr").insert({
             username,
             pw: await pwHash(password),
@@ -54,8 +54,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           });
           const grpName = String(node.settings.defaultGroup() || "").trim();
           if (grpName) {
-            const grp = await db.row`SELECT id FROM grp WHERE name = ${grpName}`;
-            if (grp) await db.exec`INSERT INTO usr_grp (usr_id, grp_id) VALUES (${usrId}, ${Number(grp.id)})`.catch(() => {});
+            const grpId = await db.one`SELECT id FROM grp WHERE name = ${grpName}`;
+            if (grpId) await db.exec`INSERT INTO usr_grp (usr_id, grp_id) VALUES (${usrId}, ${Number(grpId)})`.catch(() => {});
           }
           done = true;
         }
@@ -64,13 +64,11 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   if (done) {
-    const requireApproval = node.settings.requireApproval() ?? true;
     return html.async`<div class=wp-register><u2-alert open variant=success>${
       requireApproval ? t`Registration submitted. An administrator will review your account.` : t`Account created. You can now sign in.`
     }</u2-alert></div>`;
   }
 
-  const minLen = Number(node.settings.minPasswordLength()) || 10;
   return html.async`<div class="wp-register u2-width">
     <form method=post class=-card>${node.cms.formFields(node)}
       <h2>${t`Create an Account`}</h2>

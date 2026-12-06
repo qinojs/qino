@@ -1,4 +1,4 @@
-import { html } from "@qino/qino";
+import { html, sql } from "@qino/qino";
 import { text as seoText } from "@qino/qino/cms.seo";
 import { el } from "@qino/qino/u2";
 
@@ -95,20 +95,15 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ? await db.row`SELECT name, description FROM wp_term WHERE taxonomy = ${activeTax} AND slug = ${activeSlug}`
     : null;
 
-  const rows = activeSlug
-    ? await db.query<Row>`SELECT DISTINCT tn.page_id FROM wp_term_node tn
-        JOIN wp_term t ON t.id = tn.term_id
-        WHERE t.taxonomy = ${activeTax} AND t.slug = ${activeSlug}
-        ORDER BY tn.page_id DESC LIMIT ${limit + 1} OFFSET ${offset}`
-    : await db.query<Row>`SELECT DISTINCT tn.page_id FROM wp_term_node tn
-        JOIN wp_term t ON t.id = tn.term_id
-        WHERE t.taxonomy = ${activeTax}
-        ORDER BY tn.page_id DESC LIMIT ${limit + 1} OFFSET ${offset}`;
+  const pageIds = await db.col`SELECT DISTINCT tn.page_id FROM wp_term_node tn
+    JOIN wp_term t ON t.id = tn.term_id
+    WHERE t.taxonomy = ${activeTax}${activeSlug ? sql` AND t.slug = ${activeSlug}` : sql``}
+    ORDER BY tn.page_id DESC LIMIT ${limit + 1} OFFSET ${offset}`;
 
-  const hasNext = rows.length > limit;
+  const hasNext = pageIds.length > limit;
   const articles = [];
-  for (const r of rows.slice(0, limit)) {
-    const p = await node.cms.node(Number(r.page_id));
+  for (const pid of pageIds.slice(0, limit)) {
+    const p = await node.cms.node(Number(pid));
     if (!p.exists() || !await p.isReadable()) continue;
     const [titleObj, url, excerpt] = await Promise.all([p.showTitle(), p.url(), seoText(p, "_description")]);
     const title = titleObj.plain() || `#${p.id}`;
@@ -121,7 +116,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const pageHref = (n: number) => {
-    const u = new URL(ctx.req.url.href);
+    const u = ctx.req.url.toURL();
     u.searchParams.set("wp_page", String(n));
     return u.pathname + u.search;
   };

@@ -115,7 +115,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <nav class=wp-tabs>${tabs}</nav>
       <form method=get>${backend.toFields(url)}
         <input type=hidden name=show value="${filter}">
-        <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search pages`}…">
+        <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search pages`}…">
         <button>${t`Search`}</button>
       </form>
     </div>
@@ -128,7 +128,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 }
 
 export async function backendDashboardWidget(app: App): Promise<HtmlString> {
-  return html.async`<div class=-body><b>${app.languages.all.length}</b> ${app.t`languages`} (${app.languages.all.join(", ")})</div>`;
+  const langs = app.languages.all;
+  return html.async`<div class=-body><b>${langs.length}</b> ${app.t`languages`} (${langs.join(", ")})</div>`;
 }
 
 export const cms = { node: { render } };

@@ -75,8 +75,8 @@ export async function index(app: App, name: string, key: Key, input: Input, opti
   const changed = contents.map((_, i) => i).filter(i => old.get(i) !== hashes[i]);
   if (!changed.length && old.size <= contents.length) return [];
   await fit(db, table, c);
-  const known = new Map<string, unknown>((await db.query`SELECT hash, ${stored(db)} AS embedding FROM ${t} e
-    WHERE collection_id = ${c.id} AND ${sql.in("hash", changed.map((i) => hashes[i]))}`).map((row) => [row.hash, row.embedding]));
+  const known = changed.length ? await db.indexCol`SELECT hash, ${stored(db)} AS embedding FROM ${t} e
+    WHERE collection_id = ${c.id} AND ${sql.in("hash", changed.map((i) => hashes[i]))}` : new Map();
   const missing = changed.filter((i) => !known.has(hashes[i]));
   const fresh = missing.length ? await vectors(app, c, text ? { texts: missing.map((i) => contents[i]), purpose: "index" } : { images: contents, purpose: "index" }) : [];
   for (const [n, i] of missing.entries()) known.set(hashes[i], await encode(db, table, fresh[n]));
@@ -96,10 +96,10 @@ export async function index(app: App, name: string, key: Key, input: Input, opti
 export async function embedded(app: App, name: string, key: Key, options: Options = {}): Promise<number[][]> {
   const c = await collection(app, options.collection), db = app.db, { table, keys } = tableOf(db, name);
   if (!c) return [];
-  const rows = await db.query`SELECT ${json(db)} AS embedding FROM ${sql.id(table)} e
+  const rows = await db.col`SELECT ${json(db)} AS embedding FROM ${sql.id(table)} e
     WHERE ${match(keys, key)} AND e.collection_id = ${c.id} ORDER BY e.chunk`;
   // MariaDB pads to its column length: the collection's own length is what compares
-  return rows.map((row) => (JSON.parse(String(row.embedding)) as number[]).slice(0, c.dimensions));
+  return rows.map((row) => (JSON.parse(String(row)) as number[]).slice(0, c.dimensions));
 }
 
 /** Remove the vectors under `key` from every collection; a part of the key removes all it covers. */

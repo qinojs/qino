@@ -2,7 +2,7 @@ import { html } from "@qino/qino";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
 
-import type { Ctx, Row } from "@qino/qino";
+import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 export { dbSchema };
@@ -48,8 +48,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
   }
 
-  const rows = await db.query<Row>`SELECT kind, count FROM wp_reaction WHERE page_id = ${page.id}`;
-  const map = new Map(rows.map((r) => [String(r.kind), Number(r.count)]));
+  const map = await db.indexCol<number>`SELECT kind, count FROM wp_reaction WHERE page_id = ${page.id}`;
   const labels = await Promise.all(KINDS.map((k) => t`${k.label}`));
 
   return html`<form method=post class="wp-reactions u2-width">${node.cms.formFields(node)}

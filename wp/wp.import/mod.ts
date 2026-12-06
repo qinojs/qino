@@ -150,7 +150,7 @@ export async function importWxr(
   const items = parseWxr(xml);
   const cm = cms(app);
   const parent = await cm.node(parentPageId);
-  const targetLang = lang || app.languages.all[0] || "en";
+  const targetLang = lang || app.languages.def;
   const hasComments = !!app.modules.get("wp.comments");
 
   // Optional attachment download into Qino dbFiles (with URL rewrite map + featured image map).
@@ -263,23 +263,22 @@ export async function importWxr(
 
 /** Export public/all CMS pages as portable JSON. */
 export async function exportPagesJson(app: App, lang?: string): Promise<Record<string, unknown>[]> {
-  const targetLang = lang || app.languages.all[0] || "en";
+  const targetLang = lang || app.languages.def;
   const cm = cms(app);
   const out: Record<string, unknown>[] = [];
-  const walk = async (parentId: number) => {
-    const parent = await cm.node(parentId);
+  const walk = async (parent: Node) => {
     for (const child of (await parent.children({ type: "p" })).values()) {
       out.push({
         id: child.id,
-        parent_id: parentId,
+        parent_id: parent.id,
         title: String(await (await child.title()).lang(targetLang).get()),
         url: await child.urlSeo(targetLang),
         access: child.vs.access,
         online_start: child.vs.online_start,
       });
-      await walk(child.id);
+      await walk(child);
     }
   };
-  await walk(1);
+  await walk(await cm.node(1));
   return out;
 }

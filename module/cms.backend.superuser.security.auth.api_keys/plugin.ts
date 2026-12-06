@@ -77,7 +77,6 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
     ${usrId ? sql`WHERE k.usr_id = ${usrId}` : sql``}
     ORDER BY k.created DESC LIMIT 500`;
 
-  const fmt = (ts: number) => ts ? new Date(ts * 1000).toLocaleDateString("en") : "-";
   const trs = rows.map((r) => {
     const userName = [r.given_name, r.family_name].filter(Boolean).join(" ") || r.username || `#${r.usr_id}`;
     return html`<tr>
@@ -86,12 +85,12 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
       <td>${r.name}
       <td><code>${r.prefix}…</code>
       <td>${u2.el.time(r.created)}
-      <td>${r.expires ? fmt(r.expires) : "–"}
+      <td>${r.expires ? new Date(r.expires * 1000).toLocaleDateString("en") : "–"}
       <td><form method=post style="display:inline">
         <input type=hidden name=csrfToken value="${ctx.csrfToken}">
         <input type=hidden name=usr_id value="${usrId}">
         <input type=hidden name=delete_key value="${r.id}">
-        <button class=u2-unstyle u2-confirm="${`Really delete ${r.name ?? r.id}?`}"><u2-ico icon=delete>✕</u2-ico></button>
+        <button class=u2-unstyle u2-confirm="Really delete ${r.name ?? r.id}?"><u2-ico icon=delete>✕</u2-ico></button>
       </form>`;
   });
 

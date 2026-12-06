@@ -27,15 +27,16 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     for (const row of await app.db.query`SELECT nc.page_id, MAX(l.time) AS time
       FROM node_changed nc JOIN log l ON l.id = nc.log_id GROUP BY nc.page_id`)
       changed.set(Number(row.page_id), Number(row.time));
+    const langs = app.languages.all;
+    const addresses = async (n: Node) => {
+      const url: Record<string, string> = {};
+      for (const lang of langs) url[lang] = base + await n.urlSeo(lang);
+      return url;
+    };
     const walk = async (node: Node) => {
       for (const page of (await node.children({ type: "p" })).values()) {
         if (!await page.isPublic() || !await page.isOnline()) continue;
         if (page.vs.searchable) {
-          const addresses = async (n: Node) => {
-            const url: Record<string, string> = {};
-            for (const lang of app.languages.all) url[lang] = base + await n.urlSeo(lang);
-            return url;
-          };
           const file = await page.cms.image(page, { use: "share" });
           urls.push({ url: await addresses(page), lastmod: changed.get(page.id), image: file && ctx.req.url.origin + await file.url() });
           for (const cont of (await page.bough({ type: "c" })).values()) {

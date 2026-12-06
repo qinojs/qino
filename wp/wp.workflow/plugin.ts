@@ -159,8 +159,8 @@ export const api: ApiTree = {
         const ttl = Number(await ctx.app.settings["wp.workflow"].lockTtlSeconds) || 120;
         const current = await ctx.app.db.row`SELECT usr_id, expires_at FROM wp_edit_lock WHERE page_id = ${pageId}`;
         if (current && Number(current.expires_at) > now && Number(current.usr_id) !== usrId && !takeover) {
-          const holder = await ctx.app.db.row`SELECT username FROM usr WHERE id = ${Number(current.usr_id)}`;
-          return { locked: true, by: Number(current.usr_id), username: String(holder?.username ?? `#${current.usr_id}`), expires_at: Number(current.expires_at) };
+          const holder = await ctx.app.db.one`SELECT username FROM usr WHERE id = ${Number(current.usr_id)}`;
+          return { locked: true, by: Number(current.usr_id), username: String(holder ?? `#${current.usr_id}`), expires_at: Number(current.expires_at) };
         }
         await ctx.app.db.table("wp_edit_lock").ensure({ page_id: pageId, usr_id: usrId, locked_at: now, expires_at: now + ttl });
         return { locked: false, by: usrId, expires_at: now + ttl };

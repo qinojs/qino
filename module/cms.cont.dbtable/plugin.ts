@@ -79,7 +79,10 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string, 
   const pages = Math.max(1, Math.ceil(total / limit)), page = Math.min(pages, Math.max(1, Number(vars.page) || 1));
   const fields = q.shown(), detailPage = String(q.settings.detail_page ?? "");
   const detailUrl = detailPage ? await pageUrl(node, detailPage) : "";
-  const actions = [q.settings.delete && q.primary, q.settings.copy && q.primary?.autoIncrement, detailUrl].filter(Boolean).length;
+  const del = q.settings.delete && q.primary ? `<td class=-action><button type=button class=u2-unstyle data-do=delete>${icon("delete", await t`Delete`)}</button>` : "";
+  const copy = q.settings.copy && q.primary?.autoIncrement ? `<td class=-action><button type=button class=u2-unstyle data-do=copy>${icon("content_copy", await t`Copy`)}</button>` : "";
+  const open = detailUrl ? icon("open_in_new", await t`Open`) : "";
+  const actions = [del, copy, open].filter(Boolean).length;
 
   let head = "";
   for (const f of fields) {
@@ -100,9 +103,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string, 
       body += "<td>" + (f.str("link") ? `<a href="${hee(withId(await pageUrl(node, f.str("link")), row[f.name]))}">${cell}</a>` : cell);
     }
     // buttons: a click on them is not one on the row's link
-    if (q.settings.delete && q.primary) body += `<td class=-action><button type=button class=u2-unstyle data-do=delete>${icon("delete", await t`Delete`)}</button>`;
-    if (q.settings.copy && q.primary?.autoIncrement) body += `<td class=-action><button type=button class=u2-unstyle data-do=copy>${icon("content_copy", await t`Copy`)}</button>`;
-    if (href) body += `<td class=-action><a href="${hee(href)}">${icon("open_in_new", await t`Open`)}</a>`;
+    body += del + copy + (href ? `<td class=-action><a href="${hee(href)}">${open}</a>` : "");
   }
   return html.raw(`<div class=-scroll><table class=u2-table>
 	<thead><tr>${head}

@@ -55,9 +55,11 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       app.db.one`SELECT count(*) FROM wp_comment WHERE status = ${"pending"}`.catch(() => 0),
     ]);
 
-    const isPublic = await page.isPublic();
-    const meta = await app.db.row`SELECT status FROM wp_page_meta WHERE page_id = ${page.id}`.catch(() => null);
-    const status = meta?.status === "pending_review" ? "Pending Review" : isPublic ? "Published" : "Draft";
+    const [isPublic, metaStatus] = await Promise.all([
+      page.isPublic(),
+      app.db.one`SELECT status FROM wp_page_meta WHERE page_id = ${page.id}`.catch(() => null),
+    ]);
+    const status = metaStatus === "pending_review" ? "Pending Review" : isPublic ? "Published" : "Draft";
     const t = app.t.in("wp.adminbar");
     const [
       statusLabel, newLabel, postPageLabel, taxLabel, acfLabel, mediaLabel, seoLabel,

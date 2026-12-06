@@ -69,7 +69,7 @@ async function groups(node: Node): Promise<HtmlString> {
 
 async function render(node: Node): Promise<HtmlString> {
   const db = node.app.db, { table, same, where } = await config(node);
-  const tables = (await db.listTables()).filter((t) => keyOf(db, t)).sort();
+  const tables = Object.keys(db.tables).filter((t) => keyOf(db, t)).sort();
   const columns = table && keyOf(db, table) ? (await db.columns(table)).map((c) => String(c.Field)) : [];
   return html.async`<div class=u2-flex>
     <div class=u2-card style="flex:0 1 20rem">

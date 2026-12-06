@@ -59,8 +59,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const lang = String(key.lang ?? e.data.lang ?? "");
     if (!Number.isSafeInteger(pageId) || pageId <= 0 || !lang) return;
 
-    const prev = await app.db.row`SELECT url FROM page_url WHERE page_id = ${pageId} AND lang = ${lang}`;
-    const oldUrl = String(prev?.url ?? "").replace(/^\/+/, "");
+    const prev = await app.db.one`SELECT url FROM page_url WHERE page_id = ${pageId} AND lang = ${lang}`;
+    const oldUrl = String(prev ?? "").replace(/^\/+/, "");
     if (!oldUrl || oldUrl === newUrl) return;
 
     const exists = await app.db.one`SELECT 1 FROM page_redirect WHERE request = ${oldUrl}`;
@@ -109,9 +109,9 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       const set = app.settings["wp.redirects"];
       if (!await set.log404) return;
       const now = unixTime();
-      const existing = await app.db.row`SELECT id FROM wp_404_log WHERE path = ${path}`;
+      const existing = await app.db.one`SELECT id FROM wp_404_log WHERE path = ${path}`;
       if (existing) {
-        await app.db.exec`UPDATE wp_404_log SET hits = hits + 1, last_seen = ${now}, referer = ${referer || ""} WHERE id = ${Number(existing.id)}`;
+        await app.db.exec`UPDATE wp_404_log SET hits = hits + 1, last_seen = ${now}, referer = ${referer} WHERE id = ${Number(existing)}`;
       } else {
         await app.db.exec`INSERT INTO wp_404_log (path, referer, hits, first_seen, last_seen) VALUES (${path}, ${referer}, ${1}, ${now}, ${now})`;
         const max = Math.max(50, Number(await set.max404Entries) || 1000);

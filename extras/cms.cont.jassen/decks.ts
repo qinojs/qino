@@ -136,7 +136,7 @@ export function scoreTrick(entries: readonly { card: Card; playerId: string }[],
   if (!entries.length) return { winnerIndex: -1, points: 0 };
   const leadSuit = entries[0].card.suit;
   let winnerIndex = 0;
-  let best = trickStrength(entries[0].card, leadSuit, trump);
+  let best = -1;
   let points = lastTrick ? 5 : 0;
   for (let i = 0; i < entries.length; i++) {
     points += cardPoints(entries[i].card, trump);

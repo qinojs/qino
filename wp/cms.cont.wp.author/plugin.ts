@@ -15,8 +15,7 @@ const settingsSchema = {
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const { db } = node.app;
   const page = await node.page();
-  const meta = await db.row`SELECT author_id FROM wp_page_meta WHERE page_id = ${page.id}`;
-  const authorId = Number(meta?.author_id ?? 0);
+  const authorId = Number(await db.one`SELECT author_id FROM wp_page_meta WHERE page_id = ${page.id}`) || 0;
   if (!authorId) return html``;
 
   const user = await db.row<Row>`SELECT * FROM usr WHERE id = ${authorId}`;

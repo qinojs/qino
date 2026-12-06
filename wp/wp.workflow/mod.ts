@@ -38,6 +38,7 @@ export async function sitePages(app: App, limit = 150): Promise<Node[]> {
   const pages: Node[] = [];
   const walk = async (node: Node) => {
     for (const child of (await node.children({ type: "p" })).values()) {
+      if (pages.length >= limit) return;
       if (child.vs.name === "backend" || child.vs.name === "system") continue;
       pages.push(child);
       if (pages.length < limit) await walk(child);

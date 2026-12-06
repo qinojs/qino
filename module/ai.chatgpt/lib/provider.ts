@@ -16,7 +16,7 @@ export async function syncModels(app: App, names: string[]): Promise<void> {
   await db.transaction(async () => {
     const provider = await db.one`SELECT id FROM ai_provider WHERE name = ${PROVIDER.name} AND type = ${PROVIDER.type} AND endpoint = ${PROVIDER.endpoint}`;
     if (!provider) throw new Error("ChatGPT plan provider is unavailable");
-    const models = new Map((await db.query`SELECT id, name FROM ai_model`).map((row) => [String(row.name), Number(row.id)]));
+    const models = await db.indexCol<number>`SELECT name, id FROM ai_model`;
     const offers = new Set((await db.query`SELECT mp.provider_model, m.name FROM ai_model_provider mp
       JOIN ai_model m ON m.id = mp.model_id WHERE mp.provider_id = ${provider}`)
       .map((row) => String(row.provider_model || row.name)));

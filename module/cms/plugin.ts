@@ -139,16 +139,16 @@ export async function init(app: App, { signal }: { signal: AbortSignal }) {
     app.db.on("table:update-after", (e) => {
         if (String(e.table) !== "file" || !("md5" in (e.data ?? {}))) return;
         return (async () => {
-            for (const vs of await app.db.query`SELECT page_id FROM page_file WHERE file_id = ${Number(e.id)}`)
-                (await cm.node(Number(vs.page_id))).clearFileCache();
+            for (const pid of await app.db.col`SELECT page_id FROM page_file WHERE file_id = ${Number(e.id)}`)
+                (await cm.node(Number(pid))).clearFileCache();
         })();
     }, { signal });
 
     // File access check
     app.on("dbFile:access-fallback", async (e) => {
         if (e.access) return;
-        for (const vs of await app.db.query`SELECT page_id FROM page_file WHERE file_id = ${e.file.id}`) {
-            const page = await cm.node(vs.page_id);
+        for (const pid of await app.db.col`SELECT page_id FROM page_file WHERE file_id = ${e.file.id}`) {
+            const page = await cm.node(Number(pid));
             if (await page.isReadable()) {
                 e.access = true;
                 return;

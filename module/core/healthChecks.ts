@@ -76,7 +76,7 @@ export async function healthChecks(app: App) {
   // ── settings ─────────────────────────────────────────────────────────────
   // qg_setting is a tree over `basis` — deleting a row alone would orphan its children
   const deleteSetting = async (id: unknown) => {
-    for (const child of await db.query`SELECT id FROM qg_setting WHERE basis = ${id}`) await deleteSetting(child.id);
+    for (const childId of await db.col`SELECT id FROM qg_setting WHERE basis = ${id}`) await deleteSetting(childId);
     await db.table("qg_setting").delete(id);
   };
 
@@ -87,8 +87,7 @@ export async function healthChecks(app: App) {
       const solutions: Record<string, { solve: () => Promise<unknown> }> = {
         "remove all without value": {
           solve: async () => {
-            const empty = await db.query`SELECT id FROM qg_setting WHERE basis=${basis} AND ${sql.id("offset")} = ${offset} AND value = ''`;
-            for (const r of empty) await deleteSetting(r.id);
+            for (const eid of await db.col`SELECT id FROM qg_setting WHERE basis=${basis} AND ${sql.id("offset")} = ${offset} AND value = ''`) await deleteSetting(eid);
           },
         },
       };

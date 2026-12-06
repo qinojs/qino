@@ -292,7 +292,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const filterBar = showFilters ? html.async`<form method=get class=-filters>
-    <input type=search name=wp_q value="${ctx.req.query.wp_q ?? ""}" placeholder="${t`Search posts`}…">
+    <input type=search name=wp_q value="${ctx.req.query.wp_q}" placeholder="${t`Search posts`}…">
     ${categories.length ? html.async`<select name=wp_cat aria-label="${t`Category`}">
       <option value="">${t`All categories`}</option>
       ${categories.map((c) => html`<option value="${c.slug}"${filters.cat === c.slug ? " selected" : ""}>${c.name} (${c.count})</option>`)}
@@ -312,7 +312,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   </form>` : "";
 
   const pageHref = (n: number) => {
-    const u = new URL(ctx.req.url.href);
+    const u = ctx.req.url.toURL();
     u.searchParams.set("wp_blog_page", String(n));
     return u.pathname + u.search;
   };

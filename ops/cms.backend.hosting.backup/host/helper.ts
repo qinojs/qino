@@ -712,8 +712,8 @@ export function parseRcloneAuthToken(text: string): string | null {
 
 /** Validate and normalize a pasted OAuth redirect URL so only rclone's local port 53682 can be reached. */
 export function validateAuthCallback(raw: string): string {
-  let u: URL;
-  try { u = new URL(raw.trim()); } catch { throw new Error("invalid callback URL"); }
+  const u = URL.parse(raw.trim());
+  if (!u) throw new Error("invalid callback URL");
   if (u.protocol !== "http:" || (u.hostname !== "127.0.0.1" && u.hostname !== "localhost") || u.port !== "53682") {
     throw new Error("callback URL must point to http://127.0.0.1:53682/");
   }

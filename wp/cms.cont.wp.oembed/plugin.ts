@@ -16,7 +16,7 @@ const settingsSchema = {
 export function resolveEmbed(rawUrl: string): { src: string; origin: string; provider: string } | undefined {
   const u = URL.parse(rawUrl.trim());
   if (!u) return;
-  const host = u.hostname.replace(/^www\./, "").toLowerCase();
+  const host = u.hostname.replace(/^www\./, "");
 
   // YouTube (watch, youtu.be, shorts, embed) -> youtube-nocookie.com
   if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com" || host === "youtu.be") {

@@ -38,11 +38,11 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
   if (vars.clear_404) await db.exec`DELETE FROM wp_404_log`;
   if (vars.promote_id && typeof vars.promote_target === "string") {
     const target = vars.promote_target.trim();
-    const row = target && (!/^[a-z][a-z0-9+.-]*:/i.test(target) || /^https?:/i.test(target))
-      ? await db.row`SELECT path FROM wp_404_log WHERE id = ${Number(vars.promote_id)}`
+    const path = target && (!/^[a-z][a-z0-9+.-]*:/i.test(target) || /^https?:/i.test(target))
+      ? await db.one`SELECT path FROM wp_404_log WHERE id = ${Number(vars.promote_id)}`
       : undefined;
-    if (row) {
-      await db.exec`INSERT INTO page_redirect (request, redirect) VALUES (${String(row.path)}, ${target})`.catch(() => {});
+    if (path) {
+      await db.exec`INSERT INTO page_redirect (request, redirect) VALUES (${String(path)}, ${target})`.catch(() => {});
       await db.exec`DELETE FROM wp_404_log WHERE id = ${Number(vars.promote_id)}`;
     }
   }

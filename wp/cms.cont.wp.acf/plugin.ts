@@ -23,7 +23,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
 
   const group = await db.row`SELECT title, fields_json FROM wp_field_group WHERE slug = ${slug}`;
   if (!group) {
-    return edit ? html.async`<div class=wp-acf><p><small>Unknown field group "${slug}".</small></p></div>` : html``;
+    return edit ? html`<div class=wp-acf><p><small>Unknown field group "${slug}".</small></p></div>` : html``;
   }
 
   const defs = parseFields(group.fields_json);

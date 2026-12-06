@@ -41,7 +41,7 @@ async function page(ctx: Ctx): Promise<never> {
     <a href="${root}/start?client_id=${encodeURIComponent(a.client_id)}">Reconnect</a>
     <form method="post" action="${root}/select"><input type="hidden" name="csrf" value="${ctx.csrfToken}"><input type="hidden" name="client_id" value="${hee(a.client_id)}"><button>Select</button></form>
     <form method="post" action="${root}/disconnect"><input type="hidden" name="csrf" value="${ctx.csrfToken}"><input type="hidden" name="client_id" value="${hee(a.client_id)}"><button>Disconnect</button></form></li>`).join("");
-  const localUrl = new URL(ctx.req.url.href);
+  const localUrl = ctx.req.url.toURL();
   localUrl.hostname = "127.0.0.1";
   const message = local(ctx) ? `<a href="${root}/start">Continue with ChatGPT</a>`
     : ctx.req.url.protocol === "http:" && ctx.req.url.hostname === "localhost"

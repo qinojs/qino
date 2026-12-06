@@ -43,7 +43,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string
   // one date for a range within a day: "25.11.2026, 14:00–15:00"
   const format = new Intl.DateTimeFormat(ctx.lang, { dateStyle: "medium", timeStyle: "short", timeZone });
   const range = (start: string, end: string) => format.formatRange(Temporal.Instant.from(start).epochMilliseconds, Temporal.Instant.from(end).epochMilliseconds);
-  const url = new URL(ctx.req.url.href);
+  const url = ctx.req.url.toURL();
   const dateId = `booking-${node.id}-date`, slotId = `booking-${node.id}-slot`;
   const nameId = `booking-${node.id}-name`, emailId = `booking-${node.id}-email`;
   return html.async`<div class=u2-width>

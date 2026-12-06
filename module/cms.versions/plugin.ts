@@ -199,9 +199,9 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
  *  who may edit a node the file is or was attached to — like the history of a page itself. A new
  *  DbFile — the cached one stays live. */
 async function historicalFile(app: App, e: { id: number; file?: DbFile }, space: number, log: number) {
-    const nodes = await app.db.query`SELECT page_id FROM page_file WHERE file_id = ${e.id}
+    const nodes = await app.db.col`SELECT page_id FROM page_file WHERE file_id = ${e.id}
         UNION SELECT page_id FROM _vers_page_file WHERE file_id = ${e.id}`;
-    if (!await someEditable(app, nodes.map((r) => Number(r.page_id)))) return;
+    if (!await someEditable(app, nodes.map(Number))) return;
     const row = await app.db.row`SELECT * FROM _vers_file WHERE id = ${e.id} AND _vers_space = ${space}
         AND _vers_log BETWEEN 1 AND ${log - 1} ORDER BY _vers_log DESC LIMIT 1`;
     if (!row) return; // no snapshot that old: the live file

@@ -95,8 +95,8 @@ export async function plan(node: Node, { vars = {} }: { vars?: Vars } = {}): Pro
   // the memories the plan and the thoughts name, as they are now (gone once forgotten or merged)
   const ids = [...plan.merge?.flatMap((m: any) => m.ids) ?? [], ...plan.strengthen ?? [], ...plan.weaken ?? [], ...plan.forget ?? [],
     ...thoughts.flatMap((r) => { const o = json(r.output); return [...o.confirmed ?? [], ...o.outdated ?? []].map((c: any) => c.id); })].map(Number);
-  const known = new Map((await db.query`SELECT id, content FROM ai_agent_memory WHERE ${sql.in("id", [0, ...ids])}`).map((m) => [Number(m.id), String(m.content)]));
-  const memory = (mid: unknown) => html`<li><code>${mid}</code> ${known.get(Number(mid)) ?? html`<i>${"–"}</i>`}`;
+  const known = await db.indexCol<string>`SELECT id, content FROM ai_agent_memory WHERE ${sql.in("id", [0, ...ids])}`;
+  const memory = (mid: unknown) => html`<li><code>${mid}</code> ${known.get(String(mid)) ?? html`<i>–</i>`}`;
   const list = (title: unknown, items: unknown[]) => items.length ? html.async`<b>${title}</b><ul>${items}</ul>` : "";
   return html.async`<div class=u2-card>
     ${head}
@@ -129,7 +129,7 @@ export async function plan(node: Node, { vars = {} }: { vars?: Vars } = {}): Pro
       <div class=-head>${t`Thoughts`}</div>
       ${thoughts.length ? thoughts.map((r) => {
         const [, , session, thinker] = String(r.item).split(":"), o = json(r.output);
-        const cited = (list: any[] = []) => list.map((c: any) => html`<li>${c.content ?? html`<code>${c.id}</code> ${known.get(Number(c.id))}`} <small>#${(c.evidence ?? []).join(", #")}</small>`);
+        const cited = (list: any[] = []) => list.map((c: any) => html`<li>${c.content ?? html`<code>${c.id}</code> ${known.get(String(c.id))}`} <small>#${(c.evidence ?? []).join(", #")}</small>`);
         return html.async`<details>
           <summary>${t`Session`} ${session} · ${t`thinker`} ${Number(thinker) + 1} ${o.error ? html`<span style="color:var(--red)">${o.error}</span>` : html`<small>${o.missed?.length ?? 0} / ${o.confirmed?.length ?? 0} / ${o.outdated?.length ?? 0}</small>`}</summary>
           ${o.error ? "" : html.async`${list(t`Missed`, cited(o.missed))}${list(t`Confirmed`, cited(o.confirmed))}${list(t`Outdated`, cited(o.outdated))}`}

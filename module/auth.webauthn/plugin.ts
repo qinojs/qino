@@ -278,7 +278,7 @@ export const api: ApiTree = {
           const usrId = identified(ctx);
           const rpId = await getRpId(ctx.app);
           const challenge = randB64(32);
-          const creds = await db.query`SELECT credential_id FROM webauthn_credential WHERE usr_id = ${usrId}`;
+          const creds = await db.col`SELECT credential_id FROM webauthn_credential WHERE usr_id = ${usrId}`;
           const token = await storeChallenge(db, challenge, usrId, "confirm");
           return {
             token,
@@ -286,7 +286,7 @@ export const api: ApiTree = {
               rpId, challenge,
               timeout: CHALLENGE_TTL * 1000,
               userVerification: "required",
-              allowCredentials: creds.map((c) => ({ id: c.credential_id, type: "public-key" })),
+              allowCredentials: creds.map((id) => ({ id, type: "public-key" })),
             },
           };
         },
@@ -336,9 +336,9 @@ export const api: ApiTree = {
         access: Access.USER,
         requireStepUp: true,
         execute: async ({ credId }: any, ctx: Ctx) => {
-          const cred = await ctx.app.db.row`SELECT usr_id FROM webauthn_credential WHERE id = ${credId}`;
-          if (!cred) return { ok: false, error: "not_found" };
-          if (Number(cred.usr_id) !== ctx.userId && !ctx.user?.superuser) throw new AccessError();
+          const usrId = await ctx.app.db.one`SELECT usr_id FROM webauthn_credential WHERE id = ${credId}`;
+          if (usrId == null) return { ok: false, error: "not_found" };
+          if (Number(usrId) !== ctx.userId && !ctx.user?.superuser) throw new AccessError();
           await ctx.app.db.table("webauthn_credential").delete(credId);
           return { ok: true };
         },

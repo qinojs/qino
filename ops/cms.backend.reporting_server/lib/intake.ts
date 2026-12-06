@@ -24,9 +24,9 @@ export async function intake(app: App, auth: string, body: unknown, ip: string, 
   if (typeof body !== "object" || !body || Array.isArray(body)) return "invalid report";
   const report = body as Record<string, unknown>;
 
-  const known = await db.row`SELECT key_hash FROM reporting_instance WHERE id = ${id}`;
+  const known = await db.one`SELECT key_hash FROM reporting_instance WHERE id = ${id}`;
   const hash = await sha256hex(key);
-  if (known ? !safeEqual(hash, String(known.key_hash)) : !open) return "unknown instance";
+  if (known != null ? !safeEqual(hash, String(known)) : !open) return "unknown instance";
 
   const meta = {
     id,
@@ -38,7 +38,7 @@ export async function intake(app: App, auth: string, body: unknown, ip: string, 
     ip: str(ip, 39),
     last_seen: now(),
   };
-  if (known) await db.table("reporting_instance").update(meta);
+  if (known != null) await db.table("reporting_instance").update(meta);
   else await db.table("reporting_instance").insert({ ...meta, key_hash: hash, first_seen: meta.last_seen });
 
   const errors = Array.isArray(report.errors) ? report.errors.slice(0, MAX) : [];

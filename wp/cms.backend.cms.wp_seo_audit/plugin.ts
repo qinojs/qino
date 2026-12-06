@@ -162,7 +162,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <nav class=wp-tabs>${tabs}</nav>
       <form method=get>${backend.toFields(url)}
         <input type=hidden name=level value="${filter}">
-        <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search pages`}…">
+        <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search pages`}…">
         <button>${t`Search`}</button>
       </form>
     </div>

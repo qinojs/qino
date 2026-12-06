@@ -22,20 +22,20 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
   await backend.uninstall(app, name);
 }
 
+const exportable = (app: App) => Object.keys(app.db.tables).filter((n) => !SKIP_TABLES.has(n) && !n.startsWith("sqlite_"));
+
 /** Dump all application tables (excluding volatile session/request logs) into a portable JSON snapshot. */
 export async function createJsonSnapshot(app: App): Promise<{ created: number; tables: Record<string, unknown[]> }> {
-  const names = await app.db.listTables();
   const tables: Record<string, unknown[]> = {};
-  for (const table of names) {
-    if (SKIP_TABLES.has(table) || table.startsWith("sqlite_")) continue;
+  for (const table of exportable(app)) {
     tables[table] = await app.db.query`SELECT * FROM ${sql.id(table)}`;
   }
   return { created: unixTime(), tables };
 }
 
-async function render(node: Node, { ctx }: { ctx: Ctx }) {
+function render(node: Node, { ctx }: { ctx: Ctx }) {
   const t = node.app.t.in(name);
-  const tables = (await node.app.db.listTables()).filter((n) => !SKIP_TABLES.has(n) && !n.startsWith("sqlite_"));
+  const tables = exportable(node.app);
 
   return html.async`<div class=u2-card style="max-width:42rem">
     <div class=-head>${t`Standalone Site Backup`}</div>
@@ -44,9 +44,8 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   </div>`;
 }
 
-export async function backendDashboardWidget(app: App): Promise<HtmlString> {
-  const tables = (await app.db.listTables()).filter((n) => !SKIP_TABLES.has(n) && !n.startsWith("sqlite_"));
-  return html.async`<div class=-body><b>${tables.length}</b> ${app.t`tables ready to export`}</div>`;
+export function backendDashboardWidget(app: App): Promise<HtmlString> {
+  return html.async`<div class=-body><b>${exportable(app).length}</b> ${app.t`tables ready to export`}</div>`;
 }
 
 export const cms = { node: { render } };

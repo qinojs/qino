@@ -50,8 +50,7 @@ export async function book(app: App, entry: {
   if (!lines.every((line) => Number.isSafeInteger(line.amount))) fail("amounts are integers in minor units");
   if (lines.reduce((sum, line) => sum + line.amount, 0) !== 0) fail("the lines do not add up to zero");
   const numbers = [...new Set(lines.map((line) => line.account))];
-  const ids = new Map((await app.db.query`SELECT id, number FROM accounting_account WHERE ${sql.in("number", numbers)}`)
-    .map((row) => [String(row.number), Number(row.id)]));
+  const ids = await app.db.indexCol<number>`SELECT number, id FROM accounting_account WHERE ${sql.in("number", numbers)}`;
   const missing = numbers.filter((n) => !ids.has(n));
   if (missing.length) fail(`no account ${missing.join(", ")}`);
   return app.db.transaction(async () => {

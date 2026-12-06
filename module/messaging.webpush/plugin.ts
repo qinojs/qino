@@ -34,11 +34,11 @@ export const api: ApiTree = {
       input: s.object({ endpoint: s.string() }),
       execute: async ({ endpoint }: any, ctx: Ctx) => {
         const db = ctx.app.db;
-        const rows = await db.query`SELECT c.name FROM webpush_subscription_channel sc
+        const channels = await db.col`SELECT c.name FROM webpush_subscription_channel sc
           JOIN webpush_channel c ON c.id = sc.channel_id
           JOIN webpush_subscription s ON s.id = sc.sub_id
           WHERE s.endpoint_hash = ${await sha256b64url(endpoint)}`;
-        return { channels: rows.map((r) => r.name) };
+        return { channels };
       },
     },
 
@@ -59,10 +59,10 @@ export const api: ApiTree = {
         if (channels) {
           // the posted list replaces this browser's channels; unknown names are ignored
           const wanted = [...new Set(channels as string[])];
-          const found = await db.query`SELECT id FROM webpush_channel WHERE ${sql.in("name", wanted)}`;
+          const found = await db.col`SELECT id FROM webpush_channel WHERE ${sql.in("name", wanted)}`;
           const link = db.table("webpush_subscription_channel");
           await db.exec`DELETE FROM webpush_subscription_channel WHERE sub_id = ${id}`;
-          await Promise.all(found.map((c) => link.insert({ sub_id: id, channel_id: c.id })));
+          await Promise.all(found.map((channel_id) => link.insert({ sub_id: id, channel_id })));
         }
         return { ok: true };
       },

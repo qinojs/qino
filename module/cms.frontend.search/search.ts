@@ -42,11 +42,11 @@ async function breadcrumb(node: Node, ctx: Ctx) {
 
 /** A plain-text excerpt around a match; markup is added only by the client. */
 async function snippet(node: Node, ctx: Ctx, words: string[], re: RegExp) {
-  const rows = await ctx.app.db.query`SELECT t.text FROM page_text pt JOIN text_lang t ON t.text_id = pt.text_id
+  const texts = await ctx.app.db.col`SELECT t.text FROM page_text pt JOIN text_lang t ON t.text_id = pt.text_id
     WHERE pt.page_id = ${node.id} AND t.lang = ${ctx.lang} AND pt.name NOT LIKE ${"!_%"} ESCAPE '!' ORDER BY pt.name`;
   let text = "", score = -1;
-  for (const row of rows) {
-    const plain = unhee(String(row.text ?? "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+  for (const raw of texts) {
+    const plain = unhee(String(raw ?? "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
     if (!plain) continue;
     const lower = plain.toLowerCase();
     const matches = words.filter((word) => lower.includes(word)).length;
@@ -68,7 +68,7 @@ async function nodes(ctx: Ctx, query: string) {
   const exactTitle = sql`EXISTS (SELECT 1 FROM text_lang t WHERE t.text_id = p.title_id AND t.lang = ${ctx.lang} AND LOWER(t.text) = ${lower})`;
   const titleMatch = sql`EXISTS (SELECT 1 FROM text_lang t WHERE t.text_id = p.title_id AND t.lang = ${ctx.lang} AND ${text.where})`;
   const id = idOf(query);
-  const rows = await ctx.app.db.query`
+  const ids = await ctx.app.db.col`
     SELECT p.id FROM page p WHERE p.id = ${id} OR ${meta.where}
       OR ${titleMatch}
       OR EXISTS (SELECT 1 FROM page_text pt JOIN text_lang t ON t.text_id = pt.text_id
@@ -77,8 +77,8 @@ async function nodes(ctx: Ctx, query: string) {
     ORDER BY p.id = ${id} DESC, ${exactTitle} DESC, LOWER(p.module) = ${lower} DESC,
       ${titleMatch} DESC, COALESCE(${meta.where}, ${false}) DESC, p.id LIMIT ${CANDIDATES}`;
   const pages: { id: number; title: string; info: string; url: string; snippet: string; breadcrumb: Awaited<ReturnType<typeof breadcrumb>> }[] = [], contents: typeof pages = [];
-  for (const row of rows) {
-    const node = await cm.node(Number(row.id));
+  for (const pid of ids) {
+    const node = await cm.node(Number(pid));
     const group = node.vs.type === "c" ? contents : pages;
     if (group.length >= LIMIT || !await isReadable(node)) continue;
     const page = await node.page();
@@ -110,8 +110,8 @@ async function files(ctx: Ctx, query: string) {
     if (!await file.access() || !await file.exists()) continue;
     const thumb = await thumbUrl(file, { grant: "session" });
     const pages = new Map<number, { id: number; title: string; url: string; breadcrumb: Awaited<ReturnType<typeof breadcrumb>> }>();
-    for (const link of await db.query`SELECT page_id FROM page_file WHERE file_id = ${file.id} ORDER BY page_id`) {
-      const node = await cm.node(Number(link.page_id));
+    for (const pid of await db.col`SELECT page_id FROM page_file WHERE file_id = ${file.id} ORDER BY page_id`) {
+      const node = await cm.node(Number(pid));
       if (!await isReadable(node)) continue;
       const page = await node.page();
       if (pages.has(page.id)) continue;

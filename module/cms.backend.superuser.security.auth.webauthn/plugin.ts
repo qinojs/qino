@@ -47,7 +47,7 @@ async function render(node: Node) {
       <td>${fmt(r.created)}
       <td>${fmt(r.last_used)}
       <td><form data-delete=${r.id} style="display:inline">
-        <button class=u2-unstyle u2-confirm="${`Really delete ${r.name ?? r.id}?`}"><u2-ico icon=delete>✕</u2-ico></button>
+        <button class=u2-unstyle u2-confirm="Really delete ${r.name ?? r.id}?"><u2-ico icon=delete>✕</u2-ico></button>
       </form>`;
   });
 
@@ -57,7 +57,7 @@ async function render(node: Node) {
 
   const rpId = String(await node.app.settings["auth.webauthn"].rpId ?? "") || "(host of core.url)";
 
-  return html.async`<div class=u2-flex>
+  return html`<div class=u2-flex>
 <div class=u2-card style="flex:0 1 24rem">
   <div class=-head>Configuration</div>
   <table class=u2-table>

@@ -39,8 +39,9 @@ export async function install({ app }: { app: App }): Promise<void> {
 export async function list(node: Node, { vars = {} }: { vars?: Vars } = {}): Promise<HtmlString> {
   const { db, t } = node.app;
   const rows = await pages(node.app, vars.search ? String(vars.search) : undefined, { root: vars.root ? String(vars.root) : undefined, limit: LIMIT });
-  const content = new Map((await db.query`SELECT id, content FROM ai_web_page WHERE ${sql.in("id", rows.map((r: any) => r.id))}`)
-    .map((r) => [Number(r.id), String(r.content ?? "")]));
+  const content = rows.length
+    ? await db.indexCol<string>`SELECT id, content FROM ai_web_page WHERE ${sql.in("id", rows.map((r: any) => r.id))}`
+    : new Map<string, string>();
   return html.async`
     <thead><tr>
       <th>#
@@ -55,9 +56,9 @@ export async function list(node: Node, { vars = {} }: { vars?: Vars } = {}): Pro
       <td>
         <a href="${p.url}" target=_blank rel=noopener>${p.url}</a>
         <details><summary>${p.title || "–"}${p.part ? html` <small>${p.part.slice(0, 120)} …</small>` : ""}</summary>
-          <pre style="white-space:pre-wrap; max-height:20rem; overflow:auto"><small>${content.get(Number(p.id))}</small></pre></details>
+          <pre style="white-space:pre-wrap; max-height:20rem; overflow:auto"><small>${content.get(String(p.id))}</small></pre></details>
       <td>${colored(p.reader)}
-      <td>${(content.get(Number(p.id)) ?? "").length.toLocaleString("en-US")}
+      <td>${String(content.get(String(p.id)) ?? "").length.toLocaleString("en-US")}
       <td>${p.score == null ? "–" : Number(p.score).toFixed(3)}
       <td>${time(p.time)}
       <td><button type=button class=u2-unstyle data-remove title=remove><u2-ico icon=delete>✕</u2-ico></button>`)

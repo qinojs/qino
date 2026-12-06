@@ -36,9 +36,9 @@ export const api: ApiTree = {
       description: "Delete (revoke) an API key — own, or any as superuser",
       access: Access.USER,
       execute: async ({ id }: Params, ctx: Ctx) => {
-        const row = await ctx.app.db.row`SELECT usr_id FROM api_key WHERE id = ${id}`;
-        if (!row) return { ok: false };
-        if (Number(row.usr_id) !== ctx.userId && !ctx.user?.superuser) throw new AccessError();
+        const usrId = await ctx.app.db.one`SELECT usr_id FROM api_key WHERE id = ${id}`;
+        if (usrId == null) return { ok: false };
+        if (Number(usrId) !== ctx.userId && !ctx.user?.superuser) throw new AccessError();
         await ctx.app.db.table("api_key").delete(id);
         return { ok: true };
       },

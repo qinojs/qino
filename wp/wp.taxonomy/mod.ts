@@ -19,8 +19,8 @@ export async function ensureTerm(
 ): Promise<number> {
   const tax = slugify(taxonomy);
   const key = slugify(slug || name);
-  const existing = await app.db.row`SELECT id FROM wp_term WHERE taxonomy = ${tax} AND slug = ${key}`;
-  if (existing) return Number(existing.id);
+  const existing = await app.db.one`SELECT id FROM wp_term WHERE taxonomy = ${tax} AND slug = ${key}`;
+  if (existing) return Number(existing);
   return Number(await app.db.table("wp_term").insert({
     taxonomy: tax,
     slug: key,

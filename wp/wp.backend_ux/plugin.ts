@@ -54,7 +54,7 @@ export const api: ApiTree = {
       execute: async (_args: unknown, ctx: Ctx) => {
         const db = ctx.app.db;
         const cm = cms(ctx.app);
-        const tables = new Set(await db.listTables());
+        const has = (t: string) => Object.hasOwn(db.tables, t);
         const urlOf = async (mod: string) => {
           const n = await cm.nodeByModule(mod);
           return n ? await (await n.page()).url() : "";
@@ -63,11 +63,11 @@ export const api: ApiTree = {
         const [pages, drafts, comments, pendingComments, terms, files, errors404] = await Promise.all([
           db.one`SELECT count(*) FROM page WHERE type = ${"p"} AND access = ${1}`,
           db.one`SELECT count(*) FROM page WHERE type = ${"p"} AND access = ${0}`,
-          tables.has("wp_comment") ? db.one`SELECT count(*) FROM wp_comment WHERE status = ${"approved"}` : 0,
-          tables.has("wp_comment") ? db.one`SELECT count(*) FROM wp_comment WHERE status = ${"pending"}` : 0,
-          tables.has("wp_term") ? db.one`SELECT count(*) FROM wp_term` : 0,
+          has("wp_comment") ? db.one`SELECT count(*) FROM wp_comment WHERE status = ${"approved"}` : 0,
+          has("wp_comment") ? db.one`SELECT count(*) FROM wp_comment WHERE status = ${"pending"}` : 0,
+          has("wp_term") ? db.one`SELECT count(*) FROM wp_term` : 0,
           db.one`SELECT count(*) FROM file WHERE size > 0`,
-          tables.has("wp_404_log") ? db.one`SELECT count(*) FROM wp_404_log` : 0,
+          has("wp_404_log") ? db.one`SELECT count(*) FROM wp_404_log` : 0,
         ]);
 
         const [postsUrl, commentsUrl, taxUrl, mediaUrl, redirectsUrl, seoUrl, customizerUrl] = await Promise.all([
@@ -80,7 +80,7 @@ export const api: ApiTree = {
           urlOf("cms.backend.config.wp_customizer"),
         ]);
 
-        const pendingList = tables.has("wp_comment")
+        const pendingList = has("wp_comment")
           ? await db.query<Row>`SELECT id, author_name, body, page_id FROM wp_comment WHERE status = ${"pending"} ORDER BY created DESC LIMIT 3`
           : [];
 

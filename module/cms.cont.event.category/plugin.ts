@@ -44,7 +44,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     </article></li>`);
   }
   const link = (page: number) => {
-    const url = new URL(ctx.req.url.href);
+    const url = ctx.req.url.toURL();
     url.searchParams.set(param, String(page));
     return url.href;
   };

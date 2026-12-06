@@ -97,25 +97,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       const newTitle = String(vars.qe_title ?? "").trim();
       if (newTitle) await target.title(ctx.lang, newTitle);
       const st = String(vars.qe_status ?? "published");
-      if (st === "published") {
-        await target.set("access", 1);
-        await target.set("searchable", true);
+      if (st === "published" || st === "draft") {
+        await target.set("access", st === "published" ? 1 : 0);
+        await target.set("searchable", st === "published");
+      }
+      if (st === "published" || st === "draft" || st === "pending") {
         await upsertMeta(node.app, pid, {
-          status: "approved",
-          sticky: Boolean(vars.qe_sticky),
-          authorId: Number(vars.qe_author ?? 0),
-        });
-      } else if (st === "draft") {
-        await target.set("access", 0);
-        await target.set("searchable", false);
-        await upsertMeta(node.app, pid, {
-          status: "approved",
-          sticky: Boolean(vars.qe_sticky),
-          authorId: Number(vars.qe_author ?? 0),
-        });
-      } else if (st === "pending") {
-        await upsertMeta(node.app, pid, {
-          status: "pending_review",
+          status: st === "pending" ? "pending_review" : "approved",
           sticky: Boolean(vars.qe_sticky),
           authorId: Number(vars.qe_author ?? 0),
         });
@@ -149,8 +137,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
   if (vars.toggle_sticky) {
     const pid = Number(vars.toggle_sticky);
-    const row = await db.row`SELECT sticky FROM wp_page_meta WHERE page_id = ${pid}`;
-    await upsertMeta(node.app, pid, { sticky: !row?.sticky, authorId: ctx.user?.id ?? 0 });
+    const sticky = await db.one`SELECT sticky FROM wp_page_meta WHERE page_id = ${pid}`;
+    await upsertMeta(node.app, pid, { sticky: !sticky, authorId: ctx.user?.id ?? 0 });
   }
   if (vars.preview_id) {
     const pid = Number(vars.preview_id);
@@ -178,8 +166,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           }
         }
       }
-      const termIds = await db.query<Row>`SELECT term_id FROM wp_term_node WHERE page_id = ${pid}`;
-      for (const tr of termIds) await assignTerm(node.app, copy.id, Number(tr.term_id));
+      for (const tid of await db.col`SELECT term_id FROM wp_term_node WHERE page_id = ${pid}`) await assignTerm(node.app, copy.id, Number(tid));
       notice = `Duplicated "${origTitle}" as draft #${copy.id}.`;
     }
   }
@@ -341,7 +328,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
             <option value="">${t`All categories`}</option>
             ${allCategories.map((c) => html`<option value="${c.slug}"${catFilter === String(c.slug) ? " selected" : ""}>${c.name}</option>`)}
           </select>` : ""}
-          <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search posts & pages`}…">
+          <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search posts & pages`}…">
           <button>${t`Filter`}</button>
         </form>
       </div>

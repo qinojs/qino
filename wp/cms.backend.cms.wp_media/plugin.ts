@@ -4,7 +4,7 @@ import { backend } from "@qino/qino/cms.backend";
 import { listFiles, upsertFileMeta } from "../wp.media/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
-import type { App, Ctx, HtmlString, Row } from "@qino/qino";
+import type { App, Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
@@ -69,9 +69,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     listFiles(node.app, { q, type, folder, unused: unusedOnly, empty: showEmpty, limit: 200 }),
     db.one`SELECT COUNT(*) FROM file WHERE size > 0`,
     db.one`SELECT COUNT(*) FROM file f WHERE size > 0 AND NOT EXISTS (SELECT 1 FROM page_file pf WHERE pf.file_id = f.id)`,
-    db.query<Row>`SELECT DISTINCT folder FROM wp_file_meta WHERE folder != ${""} ORDER BY folder`,
+    db.col`SELECT DISTINCT folder FROM wp_file_meta WHERE folder != ${""} ORDER BY folder`,
   ]);
-  const folders = folderRows.map((r) => String(r.folder));
+  const folders = folderRows.map(String);
 
   const resolved = await Promise.all(files.map(async (f) => {
     const mime = String(f.mime ?? "");
@@ -80,10 +80,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const isImage = mime.startsWith("image/");
     const thumb = !isImage
       ? FILE_SVG
-      : html`<img src="${mime === "image/svg+xml" ? url : await dbFile.url({ w: 320, h: 220, fit: "cover" })}" alt="${f.alt || f.name || ""}" loading=lazy>`;
+      : html`<img src="${mime === "image/svg+xml" ? url : await dbFile.url({ w: 320, h: 220, fit: "cover" })}" alt="${f.alt || f.name}" loading=lazy>`;
     const preview = !isImage
       ? FILE_SVG
-      : html`<img src="${url}" alt="${f.alt || f.name || ""}">`;
+      : html`<img src="${url}" alt="${f.alt || f.name}">`;
     return { f, url, thumb, preview };
   }));
 
@@ -106,11 +106,11 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
           <input type=hidden name=file_id value="${f.id}">
           <div class=u2-grid style="--u2-Gap:.75rem">
-            <label>${t`Alt text`} <input name=alt value="${f.alt ?? ""}" placeholder="Describe image…" autofocus></label>
-            <label>${t`Folder`} <input name=folder value="${f.folder ?? ""}" placeholder="e.g. Hero"></label>
+            <label>${t`Alt text`} <input name=alt value="${f.alt}" placeholder="Describe image…" autofocus></label>
+            <label>${t`Folder`} <input name=folder value="${f.folder}" placeholder="e.g. Hero"></label>
           </div>
-          <label>${t`Caption`} <input name=caption value="${f.caption ?? ""}" placeholder="Caption"></label>
-          <label>${t`Copyright`} <input name=copyright value="${f.copyright ?? ""}" placeholder="Author / License"></label>
+          <label>${t`Caption`} <input name=caption value="${f.caption}" placeholder="Caption"></label>
+          <label>${t`Copyright`} <input name=copyright value="${f.copyright}" placeholder="Author / License"></label>
         </form>
       </div>
       <footer style="justify-content:flex-end">
@@ -124,7 +124,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const content = !resolved.length
     ? html.async`<p><small>${t`No media files found. Upload a file or adjust filters.`}</small></p>`
     : view === "grid"
-    ? html.async`<div class=u2-grid>${resolved.map(({ f, url, thumb }) => html`<div class=wp-media-tile>
+    ? html`<div class=u2-grid>${resolved.map(({ f, url, thumb }) => html`<div class=wp-media-tile>
         <div class=-thumb>${thumb}</div>
         <div class=-meta>
           <div class=-name title="${f.name}">${f.name || `#${f.id}`}</div>
@@ -136,7 +136,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           </div>
         </div>
       </div>`)}</div>`
-    : html.async`<table class=u2-table>
+    : html`<table class=u2-table>
         <thead><tr><th>Preview<th>File<th>Folder<th>Alt text<th></tr></thead>
         <tbody>${resolved.map(({ f, url, thumb }) => html`<tr>
           <td style="width:4.5rem">${thumb}
@@ -167,7 +167,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </nav>
       <form method=get>${backend.toFields(url)}
         <input type=hidden name=view value="${view}">
-        <input type=search name=q value="${ctx.req.query.q ?? ""}" placeholder="${t`Search media`}…">
+        <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search media`}…">
         <select name=type>
           <option value="">All types</option>
           <option value="image/"${type === "image/" ? " selected" : ""}>Images</option>

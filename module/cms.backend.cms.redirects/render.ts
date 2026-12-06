@@ -40,12 +40,12 @@ export async function collect(app: App, opts: {
      since `page.id = page_redirect.redirect` compares integer with text (only SQLite allows that). */
   const ids = [...new Set(all.map((r) => String(r.redirect)).filter(isNodeId))];
   const requests = [...new Set(all.map((r) => String(r.request)))];
-  const [aliveRows, shadowedRows] = await Promise.all([
-    ids.length ? db.query`SELECT id FROM page WHERE ${sql.in("id", ids.map(Number))}` : [],
-    requests.length ? db.query`SELECT url FROM page_url WHERE ${sql.in("url", requests)}` : [],
+  const [aliveIds, shadowedUrls] = await Promise.all([
+    ids.length ? db.col`SELECT id FROM page WHERE ${sql.in("id", ids.map(Number))}` : [],
+    requests.length ? db.col`SELECT url FROM page_url WHERE ${sql.in("url", requests)}` : [],
   ]);
-  const alive = new Set(aliveRows.map((r) => String(r.id)));
-  const shadowed = new Set(shadowedRows.map((r) => String(r.url)));
+  const alive = new Set(aliveIds.map(String));
+  const shadowed = new Set(shadowedUrls.map(String));
 
   const rows = await Promise.all(all.map(async (r): Promise<Row> => {
     const request = String(r.request ?? ""), redirect = String(r.redirect ?? "");

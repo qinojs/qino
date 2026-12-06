@@ -15,11 +15,10 @@ export const settingsSchema = {
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.on("route", async ({ ctx }) => {
-    const set = app.settings["wp.maintenance"];
-    if (!await set.enabled || ctx.user) return;
-
     const path = ctx.req.appPath;
-    if (path.startsWith("api/")) return;
+    if (ctx.user || path.startsWith("api/")) return;
+    const set = app.settings["wp.maintenance"];
+    if (!await set.enabled) return;
     const allow = String(await set.allowPaths ?? "backend,login,system/")
       .split(",")
       .map((p) => p.trim().replace(/^\/+/, ""))
