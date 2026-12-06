@@ -30,6 +30,7 @@
   --palette-base: light-dark(oklch(from var(--color) .55 max(c, .15) h), oklch(from var(--color) .72 max(c, .15) h));
 
   --rem: 13.5px;
+  font-family: system-ui, sans-serif; /* as the backend (u2); the panel would inherit the site's font */
   -webkit-font-smoothing: antialiased;
 
   & a { color: var(--link); }
@@ -307,7 +308,7 @@ html.qgCMS {
         font-size: .92em;
         font-weight: 600;
         padding: .58em .85em;
-        border-radius: inherit;
+        border-radius: calc(var(--radius) - 1px); /* within the 1px border: the same radius would poke out at the corners */
         transition: background-color .14s;
         &::after { width: 1em; height: 1em; line-height: 1; text-align: center; color: var(--gray); } /* u2's float arrow is a flex item here, sized in the site's rem */
       }
@@ -315,7 +316,7 @@ html.qgCMS {
       &[open] > summary {
         background: var(--color-area);
         color: var(--color-text);
-        border-inline-start: 3px solid var(--color);
+        box-shadow: inset 3px 0 var(--color); /* the accent edge, following the corner */
         border-end-start-radius: 0;
         border-end-end-radius: 0;
       }

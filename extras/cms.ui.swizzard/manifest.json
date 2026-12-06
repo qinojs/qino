@@ -5,7 +5,9 @@
     "manifest.json",
     "plugin.ts",
     "pub/ui.css",
-    "pub/module.svg"
+    "pub/module.svg",
+    "pub/font/montserrat.woff2",
+    "pub/font/montserrat.LICENSE"
   ],
   "dependencies": [
     "u2"

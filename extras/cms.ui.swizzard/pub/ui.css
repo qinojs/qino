@@ -3,6 +3,16 @@
    Loaded after cms/pub/css/ui.css, in the backend page and in the panel's shadow root alike, and only
    overrides: tokens first, then the backend shell, then the panel. Light only. */
 
+/* Montserrat, SIL OFL 1.1, see font/montserrat.LICENSE. Under its own name, so a site's own Montserrat
+   never gets this file. */
+@font-face {
+  font-family: sw-montserrat;
+  src: url("font/montserrat.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root, :host, qino-cms {
   --cms-color: #009fe3;
   --cms-background: #e9e9e9;
@@ -32,8 +42,8 @@
   --orange: #dd8e00;
 
   --rem: 14px;
-  font-family: Montserrat, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-weight: 500;
+  font-family: sw-montserrat, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-weight: 400;
   line-height: 1.4;
   color: var(--color-text);
 
@@ -295,7 +305,7 @@ html.qgCMS {
     }
     & > .-sidebar > [itemid=tree] { --sw-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'><rect x='9.5' y='2.5' width='5' height='4.5'/><rect x='2.5' y='17' width='5' height='4.5'/><rect x='9.5' y='17' width='5' height='4.5'/><rect x='16.5' y='17' width='5' height='4.5'/><path d='M12 7v10M5 17v-5h14v5'/></svg>"); }
     & > .-sidebar > [itemid=settings] { --sw-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'><circle cx='12' cy='12' r='3.2'/><path d='M10.3 2.5h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z'/></svg>"); }
-    & > .-sidebar > [itemid=add] { --sw-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'><rect x='3' y='3' width='18' height='18'/><path d='M12 7.5v9M7.5 12h9'/></svg>"); }
+    & > .-sidebar > [itemid=add] { --sw-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'><rect x='3' y='3' width='7.5' height='7.5' rx='1.8'/><rect x='13.5' y='3' width='7.5' height='7.5' rx='1.8'/><rect x='3' y='13.5' width='7.5' height='7.5' rx='1.8'/><rect x='13.5' y='13.5' width='7.5' height='7.5' rx='1.8'/></svg>"); }
     & > .-sidebar > [itemid=more] { --sw-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'><circle cx='12' cy='7.5' r='4.5'/><path d='M3.5 22v-2.5a5 5 0 0 1 5-5h7a5 5 0 0 1 5 5V22z'/></svg>"); }
     & > .-sidebar > [itemid=history] { --sw-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'><circle cx='12' cy='12' r='9'/><path d='M12 6.5V12l3.5 2.5'/></svg>"); }
     & > .-sidebar > [itemid=ai-chat] { --sw-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'><path d='M3 4h18v12H10l-5 4v-4H3z'/></svg>"); }
@@ -304,13 +314,15 @@ html.qgCMS {
       color-scheme: light;
       color: var(--sw-dark);
       box-shadow: -6px 0 18px rgb(0 0 0 / .12);
-      width: calc(var(--rem) * 52);
-      padding: 0 40px 40px;
+      width: 840px;
+      max-width: calc(100vw - 100px);
+      padding: 24px 38px 38px;
     }
 
     & .-standalone > header {
-      min-height: 76px;
+      min-height: 52px;
       margin-bottom: 16px;
+      padding-bottom: 12px;
       border-bottom: 1px solid var(--sw-line);
     }
     & :is(h1, h3) { font-size: 20px; }
@@ -350,21 +362,26 @@ html.qgCMS {
       & > :not(summary) { padding: 16px; border: 1px solid var(--sw-line); border-top: 0; }
     }
 
+    /* dark tiles: a big white icon, the name small and in capitals at the bottom left */
     & .-module-boxes.u2-grid {
-      --u2-Gap: 8px;
-      --u2-Items-width: 104px;
+      --u2-Gap: 10px;
+      --u2-Items-width: 130px;
       & > div {
-        padding: 10px 6px;
-        background: #fff;
-        border: 1px solid var(--sw-line);
-        border-radius: 0;
-        color: var(--sw-dark);
-        text-transform: none;
-        font-size: 12px;
-        &:hover { border-color: var(--sw-cyan); color: var(--sw-cyan); }
+        grid-template-rows: 1fr auto;
+        min-height: 125px;
+        padding: 8px 6px 8px 6px;
+        background: var(--sw-dark);
+        color: #fff;
+        box-shadow: 0 1px 3px rgb(0 0 0 / .25);
+        text-transform: uppercase;
+        font-size: 10px;
+        font-weight: 500;
+        letter-spacing: .02em;
+        line-height: 1.25;
+        &:hover { background: var(--sw-cyan); box-shadow: 0 2px 6px rgb(0 0 0 / .3); color: #fff; }
       }
-      & .-img { order: -1; width: 26px; height: 26px; margin-block: 4px 8px; }
-      & .-title { justify-self: center; }
+      & .-img { order: -1; align-self: center; width: 60px; height: 60px; margin: 6px 0 0; }
+      & .-title { justify-self: start; align-self: end; text-align: start; overflow-wrap: anywhere; }
     }
   }
 

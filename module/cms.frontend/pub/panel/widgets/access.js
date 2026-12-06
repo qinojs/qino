@@ -8,6 +8,7 @@ export const css = `
 .-access thead th { text-align:center; vertical-align:bottom; width:calc(var(--rem) * 1.5); }
 .-access thead th:first-child { text-align:left; width:auto; }
 .-access thead th[class^="-access-"] { writing-mode:sideways-lr; text-align: left; }
+.-access .u2-table > thead > tr { background:none; color:inherit; border:0; } /* the coloured level names are a legend, not a head bar a theme paints */
 .-access .-search { width:100%; margin-bottom:.5em; }
 `;
 
