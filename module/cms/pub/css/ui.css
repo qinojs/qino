@@ -41,6 +41,14 @@ u2-ico[icon]:not(:has(> svg)) {
   color: var(--color-text);
   --rem: 13px; /* our own root unit: rem would follow the customer page's html font-size */
   font-size: var(--rem);
+  /* the UI looks the same on every site: inherited type would come from the customer page through the
+     shadow boundary (u2's classless sets its font on html, which a shadow root has not) */
+  font-family: var(--font-1);
+  font-variation-settings: var(--font-1-variation);
+  font-weight: normal;
+  font-style: normal;
+  letter-spacing: normal;
+  text-transform: none;
   text-align:left;
 
   & a { color: var(--color); text-decoration:none; }
