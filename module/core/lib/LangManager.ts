@@ -7,7 +7,6 @@ import { fill, tag } from "../pub/js/tag.js";
 
 import type { App } from "./App.ts";
 import type { Ctx } from "./ctx/Ctx.ts";
-import type { Db } from "./db/Db.ts";
 
 type Scope = { ns?: string; lang?: string };
 /** t`…`, t.in(ns)`…`, t.with(ns or { ns, lang }, fn) — as in the browser (core/pub/js/t.js). */
@@ -202,20 +201,4 @@ export class LangManager {
     this.clear(); // imported texts must be visible on the next lookup
   }
 
-}
-
-/** PHP's smalltext had a column per language: its translations move to smalltext_lang, the columns go. Once;
- *  without such columns it does nothing. */
-export async function migrateSmalltext(db: Db): Promise<void> {
-  const langs = [...db.table("smalltext").fields?.keys() ?? []].filter((c) => /^[a-z]{2,3}$/.test(c));
-  if (!langs.length) return;
-  await db.transaction(async () => {
-    for (const l of langs) {
-      await db.exec`INSERT INTO smalltext_lang (hash, namespace, lang, text)
-        SELECT s.hash, s.namespace, ${l}, ${sql.id(l)} FROM smalltext s WHERE COALESCE(${sql.id(l)}, '') <> ''
-        AND NOT EXISTS (SELECT 1 FROM smalltext_lang x WHERE x.hash = s.hash AND x.namespace = s.namespace AND x.lang = ${l})`;
-      await db.exec`ALTER TABLE smalltext DROP COLUMN ${sql.id(l)}`;
-    }
-  });
-  await db.loadTables();
 }

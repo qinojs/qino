@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { assertEquals, testContext } from "./deps.ts";
 import { unixTime } from "../lib/util.ts";
 import { Session, SessionManager } from "../lib/SessionManager.ts";
+import { tokenDigest } from "../lib/crypto.ts";
 import { fakeRender } from "./sqlFake.ts";
 import { fakeSettings } from "./appFake.ts";
 
@@ -47,6 +48,7 @@ test("SessionManager: load returns existing session when token is known", async 
 
   const res = await sessions.load("token-1");
   assertEquals(res.token, "token-1");
+  assertEquals(db.calls[0][1], [tokenDigest("token-1")]); // looked up by its digest
   assertEquals(res.id, "7");
   assertEquals(res.isNew, false);
   assertEquals(res.data.core.userId(), 5);
@@ -62,7 +64,7 @@ test("SessionManager: load creates session without valid cookie", async () => {
   assertEquals(res.token.length > 10, true);
   assertEquals(db.calls[0][0], "INSERT INTO sess");
   const values = db.calls[0][1]?.[0] as Record<string, unknown>;
-  assertEquals(values.token, res.token);
+  assertEquals(values.token, tokenDigest(res.token)); // the cookie value is never stored
   assertEquals(values.access, values.time);
   assertEquals(values.data, "{}");
 });
@@ -78,7 +80,8 @@ test("SessionManager: regenerateId resets an existing session", async () => {
   assertEquals(db.calls[1][0], "UPDATE sess");
   const [id, values] = db.calls[1][1] as [unknown, Record<string, unknown>];
   assertEquals(id, 9);
-  assertEquals(values.token, res.token);
+  assertEquals(db.calls[0][1], [tokenDigest("old-token")]);
+  assertEquals(values.token, tokenDigest(res.token));
   assertEquals(values.data, "{}");
 });
 

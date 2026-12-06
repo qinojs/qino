@@ -7,7 +7,7 @@ import { registerRows } from "./lib/rows.ts";
 import { pendingLogin } from "./lib/auth/factors.ts";
 import { isLocalHost } from "./lib/fileStream.ts";
 import { cleanLogs } from "./healthChecks.ts";
-import { migrateSmalltext } from "./lib/LangManager.ts";
+import { upgrade } from "./lib/upgrade.ts";
 import { $item } from "./deps.ts";
 
 import type { App } from "./lib/App.ts";
@@ -188,7 +188,7 @@ export async function init(app: App, { signal }: { signal: AbortSignal }) {
         if (!hostAllowed(`${list} ${own}`, host)) throw new Output("", { status: 421 });
     }, { signal });
 
-    await migrateSmalltext(app.db); // before any locale is imported
+    await upgrade(app.db); // data of older versions; before any locale is imported
     app.languages.setLangs(String(await settings.langs ?? ""));
     // changed in the backend or by a starter: it holds at once, not from the next start
     const langs = settings.langs[$item];

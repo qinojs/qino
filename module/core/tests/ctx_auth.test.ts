@@ -1,6 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
 import { assertEquals, testContext } from "./deps.ts";
+import { tokenDigest } from "../lib/crypto.ts";
 
 function sessionFake(sessionUserId: number) {
   const writes: unknown[][] = [];
@@ -39,7 +40,7 @@ test("Ctx: a credential's actor is one client and one pinned session, named by a
   const { ctx, seen } = await authenticated(7, "api_key:1");
   assertEquals(ctx.clientId, "3");
   assertEquals(seen.client?.length, 22);
-  assertEquals(seen.sess, seen.client);
+  assertEquals(seen.client, tokenDigest(seen.sess!)); // stored as digest, like a cookie's
   assertEquals(seen.pinned, true);
   assertEquals((await authenticated(7, "api_key:1")).seen.client, seen.client);
   assertEquals((await authenticated(7, "api_key:2")).seen.client === seen.client, false);

@@ -32,6 +32,11 @@ export const sha256hex = async (str: string): Promise<string> => sha256(str, "he
 
 export const uid = (length?: number): string => randB64(16).slice(0, length);
 
+/** How a cookie token (`client.hash`, `sess.token`) is stored and looked up: a leaked database holds
+ *  no usable credential. A token is 128 random bits, so a fast hash suffices; 126 bits are kept to
+ *  fit the 22-char column. `~` never occurs in a plain token, so stored digests are told apart. */
+export const tokenDigest = (token: string): string => "~" + sha256(token, "base64url").slice(0, 21);
+
 /**
  * Signature over `parts` with the app's secret. Parts are joined with a separator they can't
  * contain, so `["ab", "c"]` and `["a", "bc"]` differ. Use `module.what` as the first part, so a

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { assert, assertEquals, testContext } from "./deps.ts";
 import { md5 } from "../lib/crypto.ts";
-import { LangManager, migrateSmalltext } from "../lib/LangManager.ts";
+import { LangManager } from "../lib/LangManager.ts";
 import { Db } from "../lib/db/Db.ts";
 import { requestStorage } from "../lib/ctx/Ctx.ts";
 
@@ -284,23 +284,6 @@ test("lookup: as t, for the browser; an unknown namespace is the global one, new
   assertEquals({ ...await x.lm.lookup(["A"], "nonsense", x.ctx) }, { A: "A global" });
   await new Promise((r) => setTimeout(r, 20));
   assertEquals(Number(await x.db.one`SELECT count(*) FROM smalltext`), 2); // not in dev: nothing added
-});
-
-test("migrateSmalltext: language columns become rows, once", async () => {
-  await using db = new Db("sqlite::memory:");
-  await db.exec`CREATE TABLE smalltext (hash TEXT, namespace TEXT, original TEXT, count INTEGER DEFAULT 0, de TEXT DEFAULT '', fr TEXT, PRIMARY KEY (hash, namespace))`;
-  await db.exec`CREATE TABLE smalltext_lang (hash TEXT, namespace TEXT, lang TEXT, text TEXT, PRIMARY KEY (hash, namespace, lang))`;
-  await db.exec`INSERT INTO smalltext (hash, namespace, original, de, fr) VALUES ('h1', '', 'Save', 'Speichern', NULL), ('h2', 'cms', 'Open', '', 'Ouvrir')`;
-  await db.loadTables();
-
-  await migrateSmalltext(db);
-  assertEquals(await db.query`SELECT hash, namespace, lang, text FROM smalltext_lang ORDER BY hash`, [
-    { hash: "h1", namespace: "", lang: "de", text: "Speichern" },
-    { hash: "h2", namespace: "cms", lang: "fr", text: "Ouvrir" },
-  ]);
-  assertEquals([...db.table("smalltext").fields!.keys()].sort(), ["count", "hash", "namespace", "original"]);
-  await migrateSmalltext(db); // again: nothing to do
-  assertEquals(Number(await db.one`SELECT count(*) FROM smalltext_lang`), 2);
 });
 
 test("setLangs: a comma list or an array, trimmed and lowercased; none: en", () => {

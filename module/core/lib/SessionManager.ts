@@ -1,5 +1,5 @@
 import { bildJsonItem } from "../deps.ts";
-import { uid } from "./crypto.ts";
+import { tokenDigest, uid } from "./crypto.ts";
 import { header, cookiePrefix, unixTime } from "./util.ts";
 
 import type { ItemProxy } from "../deps.ts";
@@ -74,7 +74,7 @@ export class SessionManager {
   /** A `pinned` session never expires; if missing, it is recreated with the same token. */
   async load(token?: string, pinned = false): Promise<Session> {
     const row = token
-      ? await this.#db.row`SELECT id, data, settings, access, usr_id FROM sess WHERE token = ${token}`
+      ? await this.#db.row`SELECT id, data, settings, access, usr_id FROM sess WHERE token = ${tokenDigest(token)}`
       : null;
     const access = Number(row?.access) || 0;
     // unreadable access = expired
@@ -90,11 +90,11 @@ export class SessionManager {
   }
 
   async regenerateId(oldSessionToken: string): Promise<Session> {
-    const row = oldSessionToken ? await this.#db.row`SELECT id, settings FROM sess WHERE token = ${oldSessionToken}` : null;
+    const row = oldSessionToken ? await this.#db.row`SELECT id, settings FROM sess WHERE token = ${tokenDigest(oldSessionToken)}` : null;
     if (!row) return this.#create();
     const token = uid();
     const time = unixTime();
-    await this.#db.table("sess").update(row.id, { token, data: EMPTY_SESSION, access: time });
+    await this.#db.table("sess").update(row.id, { token: tokenDigest(token), data: EMPTY_SESSION, access: time });
     const sess = new Session(this.#db, row.id, token, EMPTY_SESSION, true);
     sess.settings = row.settings; // settings stay, only identity and data are rotated
     sess.access = time;
@@ -112,7 +112,7 @@ export class SessionManager {
 
   async #create(token = uid()) {
     const time = unixTime();
-    const id = await this.#db.table('sess').insert({ token, time, access: time, data: EMPTY_SESSION });
+    const id = await this.#db.table('sess').insert({ token: tokenDigest(token), time, access: time, data: EMPTY_SESSION });
     if (!id) throw new Error("Could not create session");
     const sess = new Session(this.#db, id, token, EMPTY_SESSION, true);
     sess.access = time;

@@ -153,7 +153,7 @@ export class DbFile extends File {
 
   override get extension(): string { return String(this.vs?.name ?? "").replace(/.*\./, "").toLowerCase(); }
 
-  /** Normalized on read too, for old rows. */
+  /** Normalized on read too: old rows, restored versions and hand-edited values may carry parameters or capitals. */
   override get mime(): string { return mimeType(this.vs?.mime ?? ""); }
 
   get name(): string { return this.vs?.name ?? ""; }

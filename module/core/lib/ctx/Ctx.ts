@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import * as nodePath from "node:path";
 
-import { keyed, uid } from "../crypto.ts";
+import { keyed, tokenDigest, uid } from "../crypto.ts";
 import { fs } from "../fs.ts";
 import { Res } from "./Res.ts";
 import { userSettingsItem, sessSettingsItem } from "./contextSettings.ts";
@@ -48,10 +48,10 @@ export class Ctx {
   async authenticate(userId: number, actor: string): Promise<void> {
     this.#authUserId = userId;
     const hash = await keyed(this.app, ["core.device", String(userId), actor], 22); // "core.device": the key existing hashes were made with
-    const clients = this.app.db.table("client");
-    const find = () => clients.rowBy("hash", hash);
+    const clients = this.app.db.table("client"), stored = tokenDigest(hash);
+    const find = () => clients.rowBy("hash", stored);
     // a parallel request may have inserted it: then read that row
-    this.clientId = String(await find() ?? await clients.add({ hash }).catch(find));
+    this.clientId = String(await find() ?? await clients.add({ hash: stored }).catch(find));
     this.sess = await this.app.sessions.load(hash, true);
   }
   /** True if a non-cookie token (API key, …) identifies this request. */
