@@ -1,6 +1,5 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { cms as cmsOf } from "@qino/qino/cms";
 
 import { ensureTerm, slugify } from "../wp.taxonomy/mod.ts";
 import { renderPager } from "../wp.workflow/mod.ts";
@@ -85,7 +84,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const curPage = Math.min(pageNo, totalPages);
   const visible = ordered.slice((curPage - 1) * perPage, curPage * perPage);
 
-  const blogNode = await cmsOf(node.app).nodeByModule("cms.cont.wp.blog").catch(() => undefined);
+  const blogNode = await node.cms.nodeByModule("cms.cont.wp.blog").catch(() => undefined);
   const blogUrl = blogNode ? await (await blogNode.page()).url() : "";
 
   const categories = all.filter((r) => r.taxonomy === "category");

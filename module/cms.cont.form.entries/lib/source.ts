@@ -1,12 +1,10 @@
-import { cms } from "@qino/qino/cms";
-
 import type { Node } from "@qino/qino/cms";
 
 /** The form to show entries of: the configured one, else the first on the page. */
 export async function formOf(node: Node) {
   const id = Number(node.settings.form());
   if (id) {
-    const form = await cms(node.app).node(id);
+    const form = await node.cms.node(id);
     return form.exists() && form.vs.module === "cms.cont.form" ? form : undefined;
   }
   const page = await node.page();

@@ -28,7 +28,7 @@ export default async function (node: Node, vars: any): Promise<any> {
 /** The form this block shows (0 for none), its page's title, and whether it allows the block; with
  *  `candidate`, that node instead, if it is a form. */
 async function status(node: Node, candidate: number) {
-  const form = candidate ? await cms(node.app).node(candidate) : await formOf(node);
+  const form = candidate ? await node.cms.node(candidate) : await formOf(node);
   if (form?.vs.module !== "cms.cont.form" || !await form.isReadable()) return { form: 0 };
   const page = await form.page();
   return { form: form.id, title: (await page.showTitle()).plain(), url: await page.url(), allowed: listedBy(form, node) };

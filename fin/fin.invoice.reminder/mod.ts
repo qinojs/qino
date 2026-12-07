@@ -112,7 +112,7 @@ async function feeLines(app: App, items: Row[], fee: number) {
   for (const item of items) {
     const total = Number(item.total), share = total ? (total - Number(item.paid)) / total : 0;
     for (const line of await lines(app, Number(item.id))) {
-      const [taxRate, taxCategory] = [Number(line.tax_rate), String(line.tax_category || "S")];
+      const taxRate = Number(line.tax_rate), taxCategory = String(line.tax_category || "S");
       const key = `${taxCategory}:${taxRate}`;
       const entry = weights.getOrInsertComputed(key, () => ({ taxRate, taxCategory, weight: 0 }));
       entry.weight += Number(line.amount) * share;

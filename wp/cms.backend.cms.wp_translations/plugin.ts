@@ -1,6 +1,5 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { cms as cmsOf } from "@qino/qino/cms";
 
 import { renderPager, sitePages } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
@@ -28,7 +27,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   if (vars.save_trans && vars.page_id && typeof vars.lang === "string" && langs.includes(vars.lang)) {
     const pid = Number(vars.page_id);
-    const target = await cmsOf(node.app).node(pid);
+    const target = await node.cms.node(pid);
     const val = String(vars.title_val ?? "").trim();
     if (target.exists() && val) {
       await target.title(vars.lang, val);

@@ -9,7 +9,7 @@ function parseDbip(line: string, table: Table) {
   const [start, end, country] = line.split(",");
   if (!country || country === "ZZ") return;
   const ip = start.includes(":") ? ip6 : ip4;
-  const [a, b] = [ip(start), ip(end)];
+  const a = ip(start), b = ip(end);
   if (a !== undefined && b !== undefined) table.add(a, b, country);
 }
 

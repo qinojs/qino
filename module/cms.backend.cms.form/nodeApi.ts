@@ -2,7 +2,6 @@
 /* Only the export lives here: it hands out a file rather than a piece of the page, which the
    part reload cannot do. Everything else the table writes goes through `list()`. */
 import { csv, xlsx } from "@qino/qino";
-import { cms } from "@qino/qino/cms";
 
 import { exportRows } from "./render.ts";
 
@@ -16,7 +15,7 @@ const TYPES = {
 
 export default async function (node: Node, vars: any): Promise<any> {
   if (!vars?.export) return false;
-  const form = await cms(node.app).node(Number(vars.export));
+  const form = await node.cms.node(Number(vars.export));
   if (!form.exists() || form.vs.module !== "cms.cont.form" || await form.access() < 2) return false;
   const rows = await exportRows(node.app, form, String(vars.search ?? ""), !!vars.spam);
   const format = vars.format === "csv" ? "csv" : "xlsx";

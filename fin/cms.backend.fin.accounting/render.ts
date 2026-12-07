@@ -208,7 +208,7 @@ function statement(app: App, rows: Row[], left: string[], right: string[], curre
   const shown = (row: Row) => (DEBIT.has(String(row.type)) ? 1 : -1) * Number(row.balance);
   const side = (types: string[]) => rows.filter((row) => types.includes(String(row.type)) && Number(row.balance));
   const sum = (list: Row[]) => list.reduce((s, row) => s + shown(row), 0);
-  const [l, r] = [side(left), side(right)];
+  const l = side(left), r = side(right);
   const table = (list: Row[]) => html`<table class=u2-table>${list.map((row) => html`<tr>
     <td>${row.number} ${row.name}<td style="text-align:end; white-space:nowrap">${money(shown(row), currency)}`)}
     <tr><th>Σ<th style="text-align:end; white-space:nowrap">${money(sum(list), currency)}</table>`;

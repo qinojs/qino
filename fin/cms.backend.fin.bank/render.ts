@@ -64,7 +64,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
       </select>
       <button>${t`Filter`}</button>
     </form>
-    <div style="overflow:auto; max-height:70vh; padding:0">${lines(node, url)}</div>
+    <div style="overflow:auto; max-height:70vh; padding:0">${lines(node, url, self)}</div>
   </div>
 </div>`;
 }
@@ -91,7 +91,7 @@ async function ebics(app: App) {
 }
 
 /** One page of lines, newest first; an unassigned one with a form to say what it is. */
-async function lines(node: Node, url: URL) {
+async function lines(node: Node, url: URL, pageUrl: string) {
   const app = node.app;
   const t = app.t;
   const q = (key: string) => url.searchParams.get(key) ?? "";
@@ -109,12 +109,10 @@ async function lines(node: Node, url: URL) {
   ]);
   if (!rows.length) return html.async`<p>${t`No lines`}`;
   const paid = rows.map((row) => Number(row.payment_id)).filter(Boolean);
-  const [guesses, pageUrl, refs] = await Promise.all([
+  const [guesses, refs] = await Promise.all([
     suggestions(app, rows.filter((row) => !row.payment_id)),
-    node.page().then((page) => page.url()),
     // what each payment is for (an invoice): shown with it
-    paid.length ? app.db.query`SELECT id, ref FROM payment WHERE ${sql.in("id", paid)}`
-      .then((list) => new Map(list.map((p) => [Number(p.id), p.ref]))) : new Map(),
+    paid.length ? app.db.indexCol`SELECT id, ref FROM payment WHERE ${sql.in("id", paid)}` : new Map(),
   ]);
   return html.async`<table class=u2-table>
     <thead><tr>
@@ -134,7 +132,7 @@ async function lines(node: Node, url: URL) {
       <td style="white-space:pre-line">${row.text}
       <td>${row.payment_id
         ? html.async`${rowLink(node, "cms.backend.fin.payment", row.payment_id)}
-          ${refs.get(Number(row.payment_id)) ? html.async`<br><small>${refLink(node, refs.get(Number(row.payment_id)))}</small>` : ""}`
+          ${refs.get(String(row.payment_id)) ? html.async`<br><small>${refLink(node, refs.get(String(row.payment_id)))}</small>` : ""}`
         : assignForm(app, row, guesses.get(Number(row.id)) ?? [])}`)}
     ${pager(pageUrl, url, { page, shown: rows.length, total, per: PER_PAGE, span: 7 })}
   </table>`;

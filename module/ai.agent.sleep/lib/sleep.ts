@@ -205,11 +205,11 @@ export async function apply(app: App, sleep: number): Promise<void> {
   const agent = new Agent(app, Number(row.agent_id)), plan = JSON.parse(String(row.plan)) as Plan;
   const own = new Set((await app.db.col`SELECT id FROM ai_agent_memory WHERE agent_id = ${agent.id}`).map(Number));
   const mine = (list: number[] = []) => list.filter((id) => own.has(id));
-  const users = new Map((await app.db.query`SELECT id, usr_id FROM ai_session WHERE agent_id = ${agent.id} AND
-    ${sql.in("id", [0, ...(plan.add ?? []).map((a) => a.session)])}`).map((s) => [Number(s.id), Number(s.usr_id)]));
+  const users = await app.db.indexCol`SELECT id, usr_id FROM ai_session WHERE agent_id = ${agent.id} AND
+    ${sql.in("id", [0, ...(plan.add ?? []).map((a) => a.session)])}`;
   const score = async (id: number) => Number(await app.db.one`SELECT score FROM score_ai_agent_memory_use WHERE memory_id = ${id}`) || 0;
   for (const { content, session } of plan.add ?? []) {
-    const usr = users.get(Number(session));
+    const usr = Number(users.get(String(session)));
     if (usr) await runAs(app, usr, OWNER, () => agent.remember(content)).catch((e) => console.error("[ai.agent.sleep] add:", errMsg(e)));
   }
   for (const { ids, content } of plan.merge ?? []) {

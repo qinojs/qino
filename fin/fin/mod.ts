@@ -15,7 +15,7 @@ export const addDays = (date: string, n: number): string =>
 export function addMonths(date: string, n: number): string {
   const [y, m, d] = date.split("-").map(Number);
   const months = y * 12 + m - 1 + n;
-  const [year, month] = [Math.floor(months / 12), months % 12];
+  const year = Math.floor(months / 12), month = months % 12;
   const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   return `${year}-${String(month + 1).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
 }

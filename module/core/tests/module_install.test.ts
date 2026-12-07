@@ -122,7 +122,7 @@ test("a store fills in the dependencies of what was asked for", async () => {
   await store.install("d.top");
   assert(installing.modules.linked("d.leaf"));
   assertEquals(
-    (await installing.db.query`SELECT name FROM module WHERE url > '' ORDER BY name`).map((r) => r.name),
+    await installing.db.col`SELECT name FROM module WHERE url > '' ORDER BY name`,
     ["d.leaf", "d.top"],
   );
   await installing.db.close();
@@ -311,7 +311,7 @@ test("a module can be relocated to another store", async () => {
   await app.modules.relocate("r.mod", b.moduleUrl("r.mod"));
   assertEquals(app.modules.get("r.mod")?.plugin.from, "b", "the code now comes from the other store");
   assert(app.modules.linked("r.mod"), "and it is linked again");
-  assertEquals((await app.db.query`SELECT url FROM module WHERE name = 'r.mod'`)[0].url, b.moduleUrl("r.mod"));
+  assertEquals(await app.db.one`SELECT url FROM module WHERE name = 'r.mod'`, b.moduleUrl("r.mod"));
   assertEquals(await lines(dir + "installs.log"), ["a"], "install() belongs to the row, not to the source");
 
   await assertRejects(() => app.modules.relocate("core", corePlugin), Error, "the application declares it");

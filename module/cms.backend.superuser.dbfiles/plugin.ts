@@ -5,7 +5,7 @@ import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
 
-import type { HtmlString, App, DbField, Ctx, Sql } from "@qino/qino";
+import type { HtmlString, App, Ctx, Sql } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
@@ -58,7 +58,7 @@ function searchText(app: App, id: number, text: string | null) {
 }
 
 const fileChildren = (node: Node) => node.app.db.table("file").children.filter(
-  (f: DbField) => f.table.name !== "log" && f.table.name !== "mail_file"
+  (f) => f.table.name !== "log" && f.table.name !== "mail_file"
 );
 
 // "not exists" sorts by subqueries and scans the whole table, so it is never the default; the
@@ -73,7 +73,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
   const search = String(vars.search ?? "");
   const order  = String(vars.order  ?? "newest");
 
-  const relSubs = sql.join(children.map((dbFile: DbField, i: number) =>
+  const relSubs = sql.join(children.map((dbFile, i) =>
     sql`,(SELECT COUNT(*) FROM ${sql.id(dbFile.table.name)} WHERE ${sql.id(dbFile.name)}=f.id) AS ${sql.id("r" + i)}`), "");
 
   const orderSql: Record<string, Sql> = {
@@ -82,7 +82,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
     changed:sql`f.log_id_ch DESC`,
     biggest:sql`f.size DESC`
   };
-  const orderBy = orderSql[order] ?? sql.join([...children.map((_: DbField, i: number) => sql.id("r" + i)), sql`f.id DESC`], ",");
+  const orderBy = orderSql[order] ?? sql.join([...children.map((_, i) => sql.id("r" + i)), sql`f.id DESC`], ",");
 
   // one indexed search per input type (no OR across joins, that would scan everything):
   // number → id, 32-hex → md5, contains @ → creator/editor email, else → name and text (both
@@ -113,9 +113,9 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
   const u = ctx.req.url.toURL();
   for (const row of rows) {
     const f = await fm.file(row.id, row);
-    const [exists, used] = await Promise.all([f.exists(), f.used()]);
+    const exists = await f.exists(), used = children.some((_, i) => Number(row[`r${i}`])) || await f.used();
     u.searchParams.set("id", String(row.id));
-    const cells = children.map((_: DbField, i: number) => row[`r${i}`] ? html`<td title="${row[`r${i}`]}x">◼` : html.raw("<td>◻"));
+    const cells = children.map((_, i) => Number(row[`r${i}`]) ? html`<td title="${row[`r${i}`]}x">◼` : html.raw("<td>◻"));
     trs.push(html.async`<tr u2-href>
   <td class=-thumb>${mediaPreview(f, !!exists)}
   <td>${row.id}
@@ -221,7 +221,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
   const exists = await f.exists();
 
   // one row per link, the linking column itself left out — it is this file on every one of them
-  const linkRows = (await Promise.all(fileChildren(node).map(async (field: DbField) => {
+  const linkRows = (await Promise.all(fileChildren(node).map(async (field) => {
     const rows = await db.query`SELECT * FROM ${sql.id(field.table.name)} WHERE ${sql.id(field.name)}=${id}`;
     return rows.map((lr) => html`<tr>
       <th>${field.table.name}

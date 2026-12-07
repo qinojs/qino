@@ -7,7 +7,7 @@ export function fontAxes(bytes: Uint8Array): Record<string, [number, number]> {
   if (!fvar) return {};
   const v = new DataView(fvar.buffer, fvar.byteOffset, fvar.byteLength);
   const axes: Record<string, [number, number]> = {};
-  const [offset, count, size] = [v.getUint16(4), v.getUint16(8), v.getUint16(10)];
+  const offset = v.getUint16(4), count = v.getUint16(8), size = v.getUint16(10);
   for (let i = 0; i < count; i++) {
     const at = offset + i * size;
     axes[tag(fvar, at)] = [v.getInt32(at + 4) / 65536, v.getInt32(at + 12) / 65536];
@@ -28,7 +28,7 @@ function table(b: Uint8Array, name: string): Uint8Array | undefined {
     const at = start + i * step;
     if (tag(b, at) !== name) continue;
     if (!woff) return b.subarray(v.getUint32(at + 8), v.getUint32(at + 8) + v.getUint32(at + 12));
-    const [offset, length, orig] = [v.getUint32(at + 4), v.getUint32(at + 8), v.getUint32(at + 12)];
+    const offset = v.getUint32(at + 4), length = v.getUint32(at + 8), orig = v.getUint32(at + 12);
     const data = b.subarray(offset, offset + length);
     return length < orig ? inflateSync(data) : data;
   }

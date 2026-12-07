@@ -1,6 +1,5 @@
 import { html, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { cms as cmsOf } from "@qino/qino/cms";
 import { el } from "@qino/qino/u2";
 
 import { STATUSES } from "../wp.comments/mod.ts";
@@ -77,7 +76,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const totalAll = counts.reduce((s, c) => s + Number(c.n), 0);
 
   // Resolve real page titles & URLs in parallel instead of showing raw "Page #12"
-  const cm = cmsOf(node.app);
+  const cm = node.cms;
   const pageIds = [...new Set(rows.map((r) => Number(r.page_id)).filter((id) => id > 0))];
   const resolvedPages = await Promise.all(pageIds.map(async (pid) => {
     const p = await cm.node(pid);

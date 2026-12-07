@@ -107,7 +107,7 @@ function sourceFields(app: App, types: string[], current?: Row) {
 /** Where the domains are synced from — accounts, servers —, and adding or changing one in a dialog. */
 async function sourcesCard(app: App): Promise<HtmlString> {
   const t = app.t;
-  const [list, types] = [await sources(app), sourceTypes(app)];
+  const list = await sources(app), types = sourceTypes(app);
   const names = Object.keys(types);
   return html.async`<div class=u2-card style="flex:0 1 auto">
     <div class=-head>${t`Sources`}</div>

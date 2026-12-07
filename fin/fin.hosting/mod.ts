@@ -55,7 +55,7 @@ export async function domains(app: App, usrId?: number): Promise<Row[]> {
   const order = (d: Row) => [key(String(d.alias_of ?? d.name)), d.alias_of ? 1 : 0, key(String(d.name))] as const;
   const cmp = (x: string | number, y: string | number) => x < y ? -1 : x > y ? 1 : 0;
   return rows.sort((a, b) => {
-    const [x, y] = [order(a), order(b)];
+    const x = order(a), y = order(b);
     return cmp(x[0], y[0]) || cmp(x[1], y[1]) || cmp(x[2], y[2]);
   });
 }

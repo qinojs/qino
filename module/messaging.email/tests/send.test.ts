@@ -249,11 +249,11 @@ test("an attachment without a type is journaled with the one its name tells", as
 test("unsubscribe headers ride along only where the message offers the way out", async () => {
   const app = await makeApp();
   const db = app.db;
-  await app.db.exec`INSERT INTO grp (name) VALUES ('Newsletter')`;
-  await app.db.exec`CREATE TABLE usr_grp (usr_id INTEGER, grp_id INTEGER)`;
-  await app.db.loadTables();
-  await app.db.table("usr_grp").insert({ usr_id: 1, grp_id: 1 });
-  await app.db.table("message_template").insert({
+  await db.exec`INSERT INTO grp (name) VALUES ('Newsletter')`;
+  await db.exec`CREATE TABLE usr_grp (usr_id INTEGER, grp_id INTEGER)`;
+  await db.loadTables();
+  await db.table("usr_grp").insert({ usr_id: 1, grp_id: 1 });
+  await db.table("message_template").insert({
     name: "news", channel: "email", main: 1, format: "md", text: "{{content}}\n\n[{{unsubscribe}}]",
   });
   const sent: Record<string, unknown>[] = [];

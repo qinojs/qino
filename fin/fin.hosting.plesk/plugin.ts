@@ -11,7 +11,7 @@ export const domainSourceTypes: Record<string, SourceType> = { plesk: { kind: "h
 async function sites(source: Row): Promise<{ name: string; aliases: string[] }[]> {
   if (!source.url) throw new Error("no URL: https://s3.example.com:8443");
   const server = new URL(String(source.url));
-  const [user, secret] = [String(source.user ?? ""), String(source.secret ?? "")];
+  const user = String(source.user ?? ""), secret = String(source.secret ?? "");
   const res = await fetch(new URL("/api/v2/domains", server.origin), {
     headers: {
       accept: "application/json",

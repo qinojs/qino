@@ -26,7 +26,7 @@ export async function vatReturn(app: App, { from, to }: { from: string; to: stri
   const s = app.settings["fin.accounting"].accounts;
   const [due, input, losses] = (await Promise.all([s.vatDue, s.vatInput, s.losses])).map((v) => String(v ?? ""));
   const v = app.settings["fin.accounting.ch"].vat;
-  const [method, saldo] = [String(await v.method ?? "effective"), Number(await v.rate ?? 0)];
+  const method = String(await v.method ?? "effective"), saldo = Number(await v.rate ?? 0);
   const rows = (await app.db.query`
     SELECT a.type, a.number, l.tax_code, SUM(l.amount) AS amount FROM accounting_entry_line l
     JOIN accounting_entry e ON e.id = l.entry_id JOIN accounting_account a ON a.id = l.account_id

@@ -71,8 +71,8 @@ export async function index(app: App, name: string, key: Key, input: Input, opti
   const contents = text ? chunks(input, Number(await app.settings["ai.embed"].chunkChars)) : [input.image];
   const hashes = text || !input.hash ? await Promise.all(contents.map(sha256hex)) : [input.hash];
   const where = sql`${match(keys, key)} AND collection_id = ${c.id}`;
-  const old = new Map((await db.query`SELECT chunk, hash FROM ${t} WHERE ${where}`).map((row) => [Number(row.chunk), row.hash]));
-  const changed = contents.map((_, i) => i).filter(i => old.get(i) !== hashes[i]);
+  const old = await db.indexCol`SELECT chunk, hash FROM ${t} WHERE ${where}`;
+  const changed = contents.map((_, i) => i).filter((i) => old.get(String(i)) !== hashes[i]);
   if (!changed.length && old.size <= contents.length) return [];
   await fit(db, table, c);
   const known = changed.length ? await db.indexCol`SELECT hash, ${stored(db)} AS embedding FROM ${t} e

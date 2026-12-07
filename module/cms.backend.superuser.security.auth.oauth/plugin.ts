@@ -130,23 +130,23 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     } else if ("oauth_unlink" in b) {
       await db.exec`DELETE FROM oauth_provider_usr WHERE provider = ${String(b.provider ?? "")} AND sub = ${String(b.sub ?? "")}`;
     } else if ("oauth_save" in b) {
-      const secret = String(b.client_secret ?? "");
+      const secret = String(b.client_secret ?? ""), trim = (v: unknown) => String(v ?? "").trim();
       const vals: Record<string, unknown> = {
-        name: String(b.name ?? "").trim(),
-        issuer: String(b.issuer ?? "").trim(),
-        authorize_url: String(b.authorize_url ?? "").trim(),
-        token_url: String(b.token_url ?? "").trim(),
-        userinfo_url: String(b.userinfo_url ?? "").trim(),
-        email_url: String(b.email_url ?? "").trim(),
-        client_id: String(b.client_id ?? "").trim(),
-        scopes: String(b.scopes ?? "").trim(),
+        name: trim(b.name),
+        issuer: trim(b.issuer),
+        authorize_url: trim(b.authorize_url),
+        token_url: trim(b.token_url),
+        userinfo_url: trim(b.userinfo_url),
+        email_url: trim(b.email_url),
+        client_id: trim(b.client_id),
+        scopes: trim(b.scopes),
         auto_create: b.auto_create ? 1 : 0,
         trust_email: b.trust_email ? 1 : 0,
-        allowed_domains: String(b.allowed_domains ?? "").trim(),
-        redirect_uri: String(b.redirect_uri ?? "").trim(),
-        response_mode: String(b.response_mode ?? "").trim(),
-        key_id: String(b.key_id ?? "").trim(),
-        team_id: String(b.team_id ?? "").trim(),
+        allowed_domains: trim(b.allowed_domains),
+        redirect_uri: trim(b.redirect_uri),
+        response_mode: trim(b.response_mode),
+        key_id: trim(b.key_id),
+        team_id: trim(b.team_id),
       };
       const id = Number(b.id);
       if (id) { if (secret) vals.client_secret = secret; await db.table("oauth_provider").update(id, vals); }

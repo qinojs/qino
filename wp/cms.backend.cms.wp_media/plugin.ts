@@ -22,26 +22,26 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { db } = node.app;
-  const t = node.app.t.in(name);
+  const app = node.app, { db } = app;
+  const t = app.t.in(name);
   let notice = "";
 
   if (vars.upload_media && ctx.req.files.media_file) {
     const uploaded = await ctx.req.files.media_file;
     if (uploaded && uploaded.size > 0) {
-      const stored = await node.app.dbFiles.add();
+      const stored = await app.dbFiles.add();
       await stored.replaceFromUpload(uploaded);
       await stored.setVs({ access: 1 });
       const folderVal = String(vars.upload_folder ?? "").trim();
       const altVal = String(vars.upload_alt ?? "").trim();
-      if (folderVal || altVal) await upsertFileMeta(node.app, stored.id, { alt: altVal, folder: folderVal });
+      if (folderVal || altVal) await upsertFileMeta(app, stored.id, { alt: altVal, folder: folderVal });
       notice = `Uploaded "${uploaded.name}" (#${stored.id}).`;
     }
   }
 
   if (vars.save_meta && vars.file_id) {
     const fileId = Number(vars.file_id);
-    await upsertFileMeta(node.app, fileId, {
+    await upsertFileMeta(app, fileId, {
       alt: String(vars.alt ?? ""),
       caption: String(vars.caption ?? ""),
       copyright: String(vars.copyright ?? ""),
@@ -51,8 +51,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
   if (vars.delete_media && vars.file_id) {
     const fileId = Number(vars.file_id);
-    if (!Number(await db.one`SELECT COUNT(*) FROM page_file WHERE file_id = ${fileId}`)) {
-      await (await node.app.dbFiles.file(fileId)).remove();
+    if (!await db.one`SELECT 1 FROM page_file WHERE file_id = ${fileId} LIMIT 1`) {
+      await (await app.dbFiles.file(fileId)).remove();
       notice = `Deleted unused file #${fileId}.`;
     }
   }
@@ -66,7 +66,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const showEmpty = ctx.req.query.empty === "1";
 
   const [files, total, unusedCount, folderRows] = await Promise.all([
-    listFiles(node.app, { q, type, folder, unused: unusedOnly, empty: showEmpty, limit: 200 }),
+    listFiles(app, { q, type, folder, unused: unusedOnly, empty: showEmpty, limit: 200 }),
     db.one`SELECT COUNT(*) FROM file WHERE size > 0`,
     db.one`SELECT COUNT(*) FROM file f WHERE size > 0 AND NOT EXISTS (SELECT 1 FROM page_file pf WHERE pf.file_id = f.id)`,
     db.col`SELECT DISTINCT folder FROM wp_file_meta WHERE folder != ${""} ORDER BY folder`,
@@ -75,7 +75,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const resolved = await Promise.all(files.map(async (f) => {
     const mime = String(f.mime ?? "");
-    const dbFile = await node.app.dbFiles.file(Number(f.id));
+    const dbFile = await app.dbFiles.file(Number(f.id));
     const url = await dbFile.url();
     const isImage = mime.startsWith("image/");
     const thumb = !isImage

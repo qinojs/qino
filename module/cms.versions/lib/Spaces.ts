@@ -11,7 +11,7 @@ import type { App, Db, Row } from "@qino/qino";
 export async function ensureSpace(app: App, space: number): Promise<void> {
   if (!space) return;
   const db = app.db;
-  if (await db.row`SELECT space FROM vers_space WHERE space = ${space}`) return;
+  if (await db.one`SELECT 1 FROM vers_space WHERE space = ${space}`) return;
 
   // Atomic: a half-filled space would look complete (vers_space row exists).
   await db.transaction(async () => {

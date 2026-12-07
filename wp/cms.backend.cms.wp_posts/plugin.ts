@@ -1,6 +1,5 @@
 import { html, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { cms as cmsOf } from "@qino/qino/cms";
 
 import { setPagePassword } from "../wp.password/mod.ts";
 import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
@@ -32,7 +31,7 @@ function toDatetimeLocal(ts: unknown): string {
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const { db } = node.app;
   const t = node.app.t.in(name);
-  const cm = cmsOf(node.app);
+  const cm = node.cms;
   let notice = "";
 
   // Quick Draft / Quick Publish

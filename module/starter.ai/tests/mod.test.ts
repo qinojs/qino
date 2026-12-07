@@ -17,7 +17,7 @@ test("starter.ai: boots on a fresh site and hands its modules over", async () =>
   await app.init();
   try {
     for (const name of manifest.dependencies) assert(app.modules.linked(name), name);
-    const rows = (await app.db.query`SELECT name FROM module WHERE url IS NOT NULL`).map((r) => r.name);
+    const rows = await app.db.col`SELECT name FROM module WHERE url IS NOT NULL`;
     assert(rows.includes("cms.backend.ai.chat") && !rows.includes("starter.cms"), "the modules are the site's");
     assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM page WHERE name = 'todo-ai'`), 1);
   } finally {

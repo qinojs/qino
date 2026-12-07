@@ -1,6 +1,5 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { cms as cmsOf } from "@qino/qino/cms";
 import { text as seoText } from "@qino/qino/cms.seo";
 
 import { renderPager, sitePages } from "../wp.workflow/mod.ts";
@@ -37,7 +36,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   if (vars.save_seo) {
     const pid = Number(vars.save_seo);
-    const target = await cmsOf(node.app).node(pid);
+    const target = await node.cms.node(pid);
     if (target.exists()) {
       const seoTitle = String(vars.seo_title ?? "").trim();
       const seoDesc = String(vars.seo_desc ?? "").trim();

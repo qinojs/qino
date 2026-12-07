@@ -35,8 +35,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       if (!EMAIL_RE.test(email)) error = "Please enter a valid email address.";
       else if (password.length < minLen) error = `Password must be at least ${minLen} characters.`;
       else {
-        const taken = await db.row`SELECT id FROM usr WHERE username = ${username}`;
-        const emailTaken = await db.row`SELECT usr_id FROM usr_contact WHERE type = ${"email"} AND address = ${email}`;
+        const taken = await db.one`SELECT 1 FROM usr WHERE username = ${username}`;
+        const emailTaken = await db.one`SELECT 1 FROM usr_contact WHERE type = ${"email"} AND address = ${email}`;
         if (taken || emailTaken) {
           error = "An account with this username or email already exists.";
         } else {

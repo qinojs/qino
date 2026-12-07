@@ -1,6 +1,5 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { cms as cmsOf } from "@qino/qino/cms";
 
 import { importWxr } from "../wp.import/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
@@ -30,7 +29,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     notice = `Imported ${res.imported} page(s), ${res.terms} term link(s), ${res.comments} comment(s)${res.media ? `, and ${res.media} media file(s)` : ""}.`;
   }
 
-  const cm = cmsOf(node.app);
+  const cm = node.cms;
   const blogNode = await cm.nodeByModule("cms.cont.wp.blog").catch(() => undefined);
   const defaultParentId = blogNode ? (await blogNode.page()).id : 1;
 

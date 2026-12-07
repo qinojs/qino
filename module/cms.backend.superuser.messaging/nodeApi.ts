@@ -14,7 +14,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     const name = String(inputChannel ?? "");
     const text = String(input ?? "").trim();
     const user = Number.isSafeInteger(usrId) && usrId > 0
-      ? await app.db.row`SELECT id FROM usr WHERE id = ${usrId}`
+      ? await app.db.one`SELECT 1 FROM usr WHERE id = ${usrId}`
       : undefined;
     if (!user) return { ok: false, message: await t`User not found.` };
     if (!text) return { ok: false, message: await t`A text is required.` };
