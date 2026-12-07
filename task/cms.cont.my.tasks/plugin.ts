@@ -1,5 +1,6 @@
 import { html, sql } from "@qino/qino";
 import { policyOf, sanitizeHtml } from "@qino/qino/cms";
+import { htmlToText } from "@qino/qino/messaging";
 import { person, tasks } from "@qino/qino/task";
 import * as u2 from "@qino/qino/u2";
 
@@ -8,6 +9,14 @@ import type { Node } from "@qino/qino/cms";
 import type { Task } from "@qino/qino/task";
 
 const NAME = "cms.cont.my.tasks";
+/** How much of a description its row shows on hover. */
+const GIST = 200;
+
+/** The start of a description as plain text, its lines kept. */
+const gist = (html: string) => {
+  const text = htmlToText(html);
+  return text.length > GIST ? text.slice(0, GIST).trimEnd() + "…" : text;
+};
 
 /** One's own tasks and the ones shared with one's groups, as a tree: for no one else's eyes. `vars.done` shows the done ones too. */
 async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string, unknown> }): Promise<HtmlString> {
@@ -52,7 +61,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
     <div class=-row>
       <span class=-check><input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id) ?? ""}</span>
       <input class=-title value="${task.title}" required aria-label="${l.title}">
-      ${task.description ? html`<u2-ico class=-noted icon=notes title="${l.description}" aria-label="${l.description}">≡</u2-ico>` : ""}
+      ${task.description ? html`<u2-ico class=-noted icon=notes title="${gist(task.description)}" aria-label="${l.description}">≡</u2-ico>` : ""}
       ${task.usr_id === me ? "" : html`<small class=-who>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</small>`}
       ${task.repeat ? html`<small class=-repeat title="${task.repeat}">↻ ${often[task.repeat] ?? task.repeat}</small>` : ""}
       ${sharedIds.has(task.id) ? html`<u2-ico class=-shared icon=group title="${l.shared}" aria-label="${l.shared}">👥</u2-ico>` : ""}

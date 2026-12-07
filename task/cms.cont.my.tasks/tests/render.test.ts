@@ -96,6 +96,7 @@ test("a description, sanitized, waits for the details; the row only shows there 
   await add(app, 7, { title: "bare" });
   const out = await render(app, 7);
   assertEquals(out.match(/icon=notes/g)?.length, 1);
+  assertStringIncludes(out, `title="call Ada" aria-label="Description"`);
   assertStringIncludes(out, "<template class=-description><p>call <b>Ada</b></p>");
   assertEquals(/<script>|onerror/.test(out), false);
 }));

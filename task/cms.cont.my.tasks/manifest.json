@@ -3,6 +3,7 @@
   "description": "The signed-in user's tasks and the ones shared with their groups, as a tree: add, tick off, rename, date, share, delete.",
   "dependencies": [
     "cms",
+    "messaging",
     "task",
     "u2"
   ],
