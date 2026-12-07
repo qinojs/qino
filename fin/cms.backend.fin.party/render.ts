@@ -49,9 +49,9 @@ async function overview(node: Node, url: URL) {
     FROM usr u JOIN invoice i ON i.usr_id = u.id
     WHERE ${where}
     GROUP BY u.id, u.given_name, u.family_name, u.organization, u.address_locality ${having}`;
-  const page = Math.max(0, Number(q("page")) || 0);
+  const page = Math.max(1, Number(q("page")) || 1);
   const [rows, total] = await Promise.all([
-    app.db.query`${parties} ORDER BY u.family_name, u.given_name, u.id LIMIT ${PER_PAGE} OFFSET ${page * PER_PAGE}`,
+    app.db.query`${parties} ORDER BY u.family_name, u.given_name, u.id LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,
     app.db.one`SELECT COUNT(*) FROM (${parties}) x`.then(Number),
   ]);
   const ids = rows.map((row) => Number(row.id));

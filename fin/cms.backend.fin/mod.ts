@@ -154,18 +154,23 @@ export const inFin = <A extends unknown[], R>(fn: (node: Node, ...args: A) => R)
 export const addUser = async (app: App, columns: Record<string, unknown>): Promise<number> =>
   Number(await app.db.table("usr").insert({ ...columns, active: 0, pw: "", superuser: 0 }));
 
-/** A list's last row, where it has more than a page: `‹ 101–200 / 340 ›`, the URL's filters kept. */
+/** A list's last row, where it has more than a page: the pages and `101–200 / 340`, the URL's filters
+ *  kept. `page` counts from 1, as `?page=` does. */
 export function pager(
   pageUrl: string,
   url: URL,
   { page, shown, total, per, span }: { page: number; shown: number; total: number; per: number; span: number },
 ): HtmlString | string {
   if (total <= per) return "";
-  const at = (p: number) => backend.toUrl(pageUrl, { ...Object.fromEntries(url.searchParams), page: p });
+  const at = (p: number | string) => backend.toUrl(pageUrl, { ...Object.fromEntries(url.searchParams), page: p });
+  const pages = Math.ceil(total / per), from = (page - 1) * per;
+  // its links are the fallback until u2-pagination runs
   return html`<tfoot><tr><td colspan=${span}>
-    ${page ? html`<a href="${at(page - 1)}">‹</a>` : ""}
-    ${page * per + 1}–${page * per + shown} / ${total}
-    ${(page + 1) * per < total ? html`<a href="${at(page + 1)}">›</a>` : ""}`;
+    <u2-pagination total=${pages} current=${page} href="${at("{page}")}">
+      ${page > 1 ? html`<a href="${at(page - 1)}" rel=prev>‹</a>` : ""}
+      ${page < pages ? html`<a href="${at(page + 1)}" rel=next>›</a>` : ""}
+    </u2-pagination>
+    <small>${from + 1}–${from + shown} / ${total}</small>`;
 }
 
 /** A link to a row in another fin backend page (`?id=`), as text where that page is not installed. */

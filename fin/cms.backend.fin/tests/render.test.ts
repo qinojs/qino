@@ -3,7 +3,7 @@ import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { create, issue } from "@qino/qino/fin.invoice";
 
 import { backendNode, inRequest, withFinApp } from "../../tests/app.ts";
-import { inputAmount, money, parseAmount, status } from "../mod.ts";
+import { inputAmount, money, pager, parseAmount, status } from "../mod.ts";
 import { backendDashboardWidget, cms } from "../plugin.ts";
 
 const FIN = ["fin.payment", "fin.bank", "fin.payment.qrbill", "fin.invoice"];
@@ -51,4 +51,14 @@ test("amounts in their currency's decimals; without a currency as stored", () =>
   assertEquals([inputAmount(23.45, "CHF"), inputAmount(1000, "JPY"), inputAmount(1000, null), inputAmount(null, "CHF")],
     ["0.2345", "1000", "1000", ""]);
   assertEquals([parseAmount("1'200,50", "CHF"), parseAmount("1000", "JPY")], [120050, 1000]);
+});
+
+test("pager: u2-pagination from page 1, the URL's filters kept, nothing for a single page", () => {
+  const url = new URL("http://qino.test/backend/fin/invoices?status=open&page=2");
+  const out = String(pager("/backend/fin/invoices", url, { page: 2, shown: 100, total: 340, per: 100, span: 7 }));
+  assertStringIncludes(out, '<u2-pagination total=4 current=2 href="/backend/fin/invoices?status=open&amp;page=%7Bpage%7D">');
+  assertStringIncludes(out, 'href="/backend/fin/invoices?status=open&amp;page=1" rel=prev');
+  assertStringIncludes(out, 'href="/backend/fin/invoices?status=open&amp;page=3" rel=next');
+  assertStringIncludes(out, "101–200 / 340");
+  assertEquals(pager("/x", url, { page: 1, shown: 40, total: 40, per: 100, span: 7 }), "");
 });

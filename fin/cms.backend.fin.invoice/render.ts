@@ -104,10 +104,10 @@ async function list(node: Node, url: URL) {
     q("type") ? sql`type = ${q("type")}` : null,
     q("overdue") ? sql`status = 'open' AND type IN ('invoice', 'reminder') AND due < ${today()}` : null,
   ].filter(term => term != null);
-  const page = Math.max(0, Number(q("page")) || 0);
+  const page = Math.max(1, Number(q("page")) || 1);
   const cond = sql.join(where, " AND ");
   const [rows, total] = await Promise.all([
-    app.db.query`SELECT * FROM invoice WHERE ${cond} ORDER BY id DESC LIMIT ${PER_PAGE} OFFSET ${page * PER_PAGE}`,
+    app.db.query`SELECT * FROM invoice WHERE ${cond} ORDER BY id DESC LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,
     app.db.one`SELECT COUNT(*) FROM invoice WHERE ${cond}`.then(Number),
   ]);
   if (!rows.length) return html.async`<p>${t`No invoices`}`;
