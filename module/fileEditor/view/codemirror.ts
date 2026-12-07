@@ -54,11 +54,7 @@ export default async function codemirrorView(file: string): Promise<string> {
 
   const mime = extToCodeMirrorMime(file.replace(/.*\.([^.]+)/, "$1"));
 
-  const isWritable = await fs.writable(file);
-
-  const content = await fs.text(file);
-  const line = ctx.req.query.line ?? "";
-  const col = ctx.req.query.col ?? "";
+  const [isWritable, content] = await Promise.all([fs.writable(file), fs.text(file)]);
 
   return String(html`<button id=saveButton
     style="position:fixed;right:-1px;top:.625rem;z-index:10;padding:.625rem .75rem;display:none;background-image:linear-gradient(rgba(255,255,255,.5),rgba(205,205,205,.5))">
@@ -66,7 +62,7 @@ export default async function codemirrorView(file: string): Promise<string> {
   </button>
   <div style="height:100%;width:100%">
     <textarea id=editor name="textareaContentCanBeCachedOnReload${Date.now()}" mime="${mime}"
-      line="${line}" col="${col}" style="width:100%;height:100%">${content}</textarea>
+      line="${ctx.req.query.line}" col="${ctx.req.query.col}" style="width:100%;height:100%">${content}</textarea>
   </div>`); // res.html.content is a plain string
 }
 

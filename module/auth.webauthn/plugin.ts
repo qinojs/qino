@@ -276,10 +276,12 @@ export const api: ApiTree = {
         execute: async (_: unknown, ctx: Ctx) => {
           const db  = ctx.app.db;
           const usrId = identified(ctx);
-          const rpId = await getRpId(ctx.app);
           const challenge = randB64(32);
-          const creds = await db.col`SELECT credential_id FROM webauthn_credential WHERE usr_id = ${usrId}`;
-          const token = await storeChallenge(db, challenge, usrId, "confirm");
+          const [rpId, creds, token] = await Promise.all([
+            getRpId(ctx.app),
+            db.col`SELECT credential_id FROM webauthn_credential WHERE usr_id = ${usrId}`,
+            storeChallenge(db, challenge, usrId, "confirm"),
+          ]);
           return {
             token,
             publicKey: {

@@ -139,10 +139,8 @@ const BARE = "messaging";
 
 /** Compute the used placeholders for this recipient; empty ones use their fallback
  *  (`{{givenName|Kunde}}`). */
-async function computeAll(app: App, asked: [string, Placeholder][], to: Row) {
-  const values: Computed = {};
-  for (const [name, make] of asked) values[name] = await make(app, to) ?? EMPTY;
-  return values;
+async function computeAll(app: App, asked: [string, Placeholder][], to: Row): Promise<Computed> {
+  return Object.fromEntries(await Promise.all(asked.map(async ([name, make]) => [name, await make(app, to) ?? EMPTY])));
 }
 
 const EMPTY = { text: "" };

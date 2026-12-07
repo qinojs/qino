@@ -511,7 +511,7 @@ export async function backendDashboardWidget(app: App, node: Node): Promise<Html
     SELECT domain, changed, changes FROM monitor_domain WHERE changed > 0 ORDER BY changed DESC LIMIT ${WIDGET_ROWS}`;
   if (!rows.length) return ""; // no changes: no card
   const pageUrl = await nodeUrl(node, getCtx());
-  return html.async`<table class=u2-table style="white-space:nowrap">${
+  return html`<table class=u2-table style="white-space:nowrap">${
     rows.map((row) => {
       const fields = lines(row.changes);
       return html`<tr u2-href>

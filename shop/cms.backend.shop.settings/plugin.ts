@@ -24,12 +24,16 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 
 async function tables(app: App): Promise<Rows[]> {
   const t = shopT(app), own = (row: Row) => String(row.id), isMain = (row: Row) => !!Number(row.main);
-  const currencies = await app.db.col<string>`SELECT id FROM shop_currency ORDER BY id`;
+  const [currencies, allCurrencies, active, auto] = await Promise.all([
+    app.db.col<string>`SELECT id FROM shop_currency ORDER BY id`,
+    app.db.col<string>`SELECT id FROM currency ORDER BY id`,
+    activeCurrencies(app), t`Auto`,
+  ]);
   // a currency is picked, not typed: those the shop does not price in yet
-  const others = (await app.db.col<string>`SELECT id FROM currency ORDER BY id`).filter((id) => !currencies.includes(id));
+  const has = new Set(currencies), others = allCurrencies.filter((id) => !has.has(id));
   const lang = getCtx().lang, collator = new Intl.Collator(lang), named = (row: Row) => country.name(String(row.id), lang);
   // what an unassigned country pays in: its own currency if the shop offers it, else the main one
-  const active = await activeCurrencies(app), main = active[0] ?? "", auto = await t`Auto`;
+  const main = active[0] ?? "";
   const pays = (row?: Row) => active.includes(String(row?.currency)) ? row!.currency : main;
   const minimum: Column[] = app.modules.get("cms.shop.minimum")
     ? [{ name: "minimum", label: t`Minimum order`, type: "money", currency: own }, { name: "minimum_surcharge", label: t`Surcharge below it`, type: "money", currency: own }]
@@ -66,17 +70,18 @@ async function tables(app: App): Promise<Rows[]> {
 /** What the shop says about itself; the address and the sender are identity's. */
 async function general(node: Node, ctx: Ctx): Promise<HtmlString> {
   const app = node.app, t = shopT(app), set = settingsOf(app);
-  const here = String(await set.country ?? "");
-  const collator = new Intl.Collator(ctx.lang), name = (id: string) => country.name(id, ctx.lang);
-  const ids = (await countries(app)).sort((a, b) => collator.compare(name(a), name(b)));
-  const identity = await node.cms.nodeByModule("cms.backend.config.identity");
+  const [rawHere, allIds, identity, taxIncl] = await Promise.all([
+    set.country, countries(app), node.cms.nodeByModule("cms.backend.config.identity"), set.taxIncluded,
+  ]);
+  const here = String(rawHere ?? ""), collator = new Intl.Collator(ctx.lang), name = (id: string) => country.name(id, ctx.lang);
+  const ids = allIds.sort((a, b) => collator.compare(name(a), name(b)));
   return html.async`<div class=u2-card data-settings style="flex:0 1 auto">
   <div class=-head>${t`Shop`}</div>
   <table class=u2-table>
     <tr><th>${t`Where the shop stands`}
       <td><select name=country><option>${ids.map((id) => html`<option value="${id}" ${id === here ? "selected" : ""}>${name(id)}`)}</select>
     <tr><th>${t`Prices include VAT`}
-      <td><input type=checkbox name=taxIncluded ${await set.taxIncluded !== false ? "checked" : ""}>
+      <td><input type=checkbox name=taxIncluded ${taxIncl !== false ? "checked" : ""}>
     ${identity ? html.async`<tr><th>${t`Address`}<td><a href="${identity.url()}">${identity.showTitle()}</a>` : ""}
   </table>
 </div>`;

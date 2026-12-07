@@ -88,8 +88,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     all: mayRelease,
     client: ctx.clientId,
   });
-  const files = await uploads(app, rows.map((row) => row.id));
-  const all = await fields(form, rows);
+  const [files, all] = await Promise.all([uploads(app, rows.map((row) => row.id)), fields(form, rows)]);
   // A chosen list is also the order — and it is what keeps an answer out of a public listing.
   const only = String(node.settings.show_fields() ?? "").split(",").map((name) => name.trim()).filter((name) => all.has(name));
   const shown = only.length ? only : [...all.keys()];

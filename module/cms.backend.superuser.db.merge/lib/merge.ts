@@ -28,12 +28,10 @@ export async function duplicates(db: Db, table: string, same: string[], where = 
   const scope = where.trim() ? [sql.raw(`(${where})`)] : [];
   const groups = await db.query`SELECT ${cols} FROM ${t} WHERE ${sql.join([...filled, ...scope], " AND ")}
     GROUP BY ${cols} HAVING COUNT(*) > 1 LIMIT ${sql.raw(String(Math.max(1, Math.floor(limit))))}`;
-  const out = [];
-  for (const group of groups) {
+  return Promise.all(groups.map((group) => {
     const match = same.map((c) => is(c, group[c]));
-    out.push(await db.query`SELECT * FROM ${t} WHERE ${sql.join([...match, ...scope], " AND ")} ORDER BY ${sql.id(key)}`);
-  }
-  return out;
+    return db.query`SELECT * FROM ${t} WHERE ${sql.join([...match, ...scope], " AND ")} ORDER BY ${sql.id(key)}`;
+  }));
 }
 
 /** The columns pointing at this table, with how many rows point at the row with `id`. */
@@ -64,7 +62,7 @@ export function merge(db: Db, table: string, into: unknown, from: unknown): Prom
     if (!key) throw new Error(`${table} has no single key column`);
     if (String(into) === String(from)) throw new Error("A row cannot be merged into itself");
     const t = sql.id(table);
-    const [keep, gone] = [await db.row`SELECT * FROM ${t} WHERE ${sql.id(key)} = ${into}`, await db.row`SELECT * FROM ${t} WHERE ${sql.id(key)} = ${from}`];
+    const [keep, gone] = await Promise.all([db.row`SELECT * FROM ${t} WHERE ${sql.id(key)} = ${into}`, db.row`SELECT * FROM ${t} WHERE ${sql.id(key)} = ${from}`]);
     if (!keep || !gone) throw new Error("Both rows must exist");
 
     const result: MergeResult = { moved: {}, dropped: 0, filled: [] };
@@ -80,7 +78,7 @@ export function merge(db: Db, table: string, into: unknown, from: unknown): Prom
           let taken = false;
           for (const unique of keys) {
             const match = unique.map((c) => is(c, c === field.name ? into : row[c]));
-            if (await db.one`SELECT 1 FROM ${child} WHERE ${sql.join(match, " AND ")}`) taken = true;
+            if (await db.one`SELECT 1 FROM ${child} WHERE ${sql.join(match, " AND ")}`) { taken = true; break; }
           }
           if (taken) {
             await field.table.delete(row);

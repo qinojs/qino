@@ -40,17 +40,13 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
 </div>`;
 }
 
-export async function backendDashboardWidget(app: App): Promise<HtmlString> {
+export function backendDashboardWidget(app: App): Promise<HtmlString> {
   const { db, t } = app, now = unixTime();
-  const r = await db.row`SELECT COUNT(*) AS total,
-    SUM(CASE WHEN (online_start != 0 AND online_start > ${now}) OR (online_end != 0 AND online_end < ${now}) THEN 1 ELSE 0 END) AS offline,
-    SUM(CASE WHEN visible = ${false} THEN 1 ELSE 0 END) AS hidden
-    FROM page WHERE type = 'p'`;
   return html.async`<div style="overflow:auto; padding:0">
 <table class=u2-table style="white-space:nowrap">
-  <tr><td>${t`Pages total`}:<td>${Number(r?.total ?? 0)}
-  <tr><td>${t`Offline`}:<td>${Number(r?.offline ?? 0)}
-  <tr><td>${t`Hidden`}:<td>${Number(r?.hidden ?? 0)}
+  <tr><td>${t`Pages total`}:<td>${db.one`SELECT count(*) FROM page WHERE type='p'`}
+  <tr><td>${t`Offline`}:<td>${db.one`SELECT count(*) FROM page WHERE type='p' AND ((online_start != 0 AND online_start > ${now}) OR (online_end != 0 AND online_end < ${now}))`}
+  <tr><td>${t`Hidden`}:<td>${db.one`SELECT count(*) FROM page WHERE type='p' AND visible=${false}`}
 </table>
 </div>`;
 }

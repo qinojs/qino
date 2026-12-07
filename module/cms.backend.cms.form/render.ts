@@ -232,11 +232,12 @@ export async function formLine(app: App, node: Node, active: boolean, self: stri
 /** The export of what the table currently shows — search and spam included, the paging not. */
 export async function exportRows(app: App, node: Node, search: string, spam = false): Promise<unknown[][]> {
   const { rows } = await entries(app, node, { search, spam, sort: "created", dir: "asc", all: true });
-  const label = await fields(node, rows), names = [...label.keys()];
-  const files = await uploadsOf(app, rows.map((row) => row.id));
-  const attached = (id: number, name: string) => files.get(`${id}:${name}`)?.map((f) => f.name);
+  const [label, files, received, spamL] = await Promise.all([
+    fields(node, rows), uploadsOf(app, rows.map((row) => row.id)), app.t`Received`, app.t`Spam`,
+  ]);
+  const names = [...label.keys()], attached = (id: number, name: string) => files.get(`${id}:${name}`)?.map((f) => f.name);
   return [
-    [await app.t`Received`, await app.t`Spam`, ...label.values()],
+    [received, spamL, ...label.values()],
     ...rows.map((row) => [date(row.created), percent(row.spam), ...names.map((n) => attached(row.id, n) ?? row.data[n])]),
   ];
 }

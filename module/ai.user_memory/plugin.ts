@@ -46,8 +46,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // into every turn: who the user is and what is known about them, and the tool to forget it; what is new about
   // them, decide sorts out when the agent remembers it (below)
   app.on("ai.agent:turn", async (turn) => {
-    const memories = await of(app, turn.usrId).list(IN_MIND);
-    const usr = await app.db.table("usr").get<Usr>(turn.usrId);
+    const [memories, usr] = await Promise.all([of(app, turn.usrId).list(IN_MIND), app.db.table("usr").get<Usr>(turn.usrId)]);
     const name = [usr?.given_name, usr?.family_name].filter(Boolean).join(" ") || usr?.username;
     const who = [name, await usr?.contact("email"), `id ${turn.usrId}`].filter(Boolean).join(", ");
     turn.parts.push(`## User: ${who}\nKnown to every agent, in every session with them.` +

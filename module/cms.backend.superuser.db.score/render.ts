@@ -33,12 +33,12 @@ export async function list(node: Node): Promise<HtmlString> {
   const { db } = app;
   const now = unixTime();
   const all = scores(db);
-  const cards = await Promise.all(all.map((s) => renderScore(app, s, now)));
+  const parts = await Promise.all(all.map((s) => renderScore(app, s, now)));
 
   return html.async`<div class=-body>
-    <b>${all.length}</b> ${app.t`score tables`} · ${total(db)} ${app.t`scored rows`}
+    <b>${all.length}</b> ${app.t`score tables`} · ${parts.reduce((n, p) => n + p.total, 0)} ${app.t`scored rows`}
   </div>
-  ${cards}`;
+  ${parts.map((p) => p.html)}`;
 }
 
 /** One score table: its numbers, then the strongest rows. */
@@ -46,19 +46,23 @@ async function renderScore(app: App, { name, table, keys, half }: Score, now: nu
   const t = app.t;
   const db = app.db, tbl = sql.id(table);
   const limit = fadeLimit(db, name, now);
-  const stats = await db.row<Stats>`
-    SELECT COUNT(*) AS total, SUM(CASE WHEN score < ${limit} THEN 1 ELSE 0 END) AS faded, MAX(time) AS last FROM ${tbl}`;
-  const top = await db.query<ScoreRow>`SELECT * FROM ${tbl} ORDER BY score DESC LIMIT 10`;
-  const faded = Number(stats?.faded ?? 0);
+  const [stats, top] = await Promise.all([
+    db.row<Stats>`SELECT COUNT(*) AS total, SUM(CASE WHEN score < ${limit} THEN 1 ELSE 0 END) AS faded, MAX(time) AS last FROM ${tbl}`,
+    db.query<ScoreRow>`SELECT * FROM ${tbl} ORDER BY score DESC LIMIT 10`,
+  ]);
+  const total = Number(stats?.total ?? 0), faded = Number(stats?.faded ?? 0);
 
-  return html.async`<div class=-body>
+  return {
+    total,
+    html: html.async`<div class=-body>
     <code>${table}</code>
     · ${t`half-life`} ${duration(half)}
-    · <b>${Number(stats?.total ?? 0)}</b> ${t`rows`}
+    · <b>${total}</b> ${t`rows`}
     ${faded ? html.async` · <span class=u2-badge>${faded} ${t`faded`}</span>` : ""}
     · ${t`last access`} ${u2.el.time(stats?.last, { second: true })}
   </div>
-  ${top.length ? renderTop(app, name, keys, top, now) : html.async`<div class=-body>${t`No accesses recorded yet.`}</div>`}`;
+  ${top.length ? renderTop(app, name, keys, top, now) : html.async`<div class=-body>${t`No accesses recorded yet.`}</div>`}`,
+  };
 }
 
 function renderTop(app: App, name: string, keys: string[], top: ScoreRow[], now: number) {

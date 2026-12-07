@@ -31,15 +31,11 @@ class CmsTextService {
 
   async get(textId: number) {
     if (!await this.textAccess(textId)) return false;
-    const results = [];
-    for (const lang of this.#app.languages.all) {
+    const policy = policyOf(this.#app);
+    return Promise.all(this.#app.languages.all.map(async (lang) => {
       const text = await this.#app.db.one`SELECT text FROM text_lang WHERE text_id = ${textId} AND lang = ${lang}`;
-      results.push({
-        lang,
-        text: !text ? false : sanitizeHtml(String(text), policyOf(this.#app)),
-      });
-    }
-    return results;
+      return { lang, text: !text ? false : sanitizeHtml(String(text), policy) };
+    }));
   }
 
   async translate(textId: number, targetLang: string, sourceLang: string) {

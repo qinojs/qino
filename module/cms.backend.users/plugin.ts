@@ -146,13 +146,13 @@ async function loginCard(app: App, id: unknown, page: Node): Promise<{ title: st
     app.db.col`SELECT grp.name FROM grp JOIN usr_grp ON grp.id = usr_grp.grp_id WHERE usr_grp.usr_id = ${usrId} ORDER BY grp.name`,
     page.url().then((pageUrl) => backend.toUrl(pageUrl, { id: usrId })),
   ]);
-  const body = await html.async`<table class=u2-table style="white-space:nowrap">
+  const [title, body] = await Promise.all([t`Login`, html.async`<table class=u2-table style="white-space:nowrap">
     <tr><th>${t`Username`}<td><a href="${url}">${u.username || html`<small>#${usrId}</small>`}</a>
     <tr><th>${t`Email`}<td>${email}
     <tr><th>${t`Active`}<td>${u.active ? "✓" : "–"}${u.superuser ? html.async` · ${t`Superuser`}` : ""}
     <tr><th>${t`Groups`}<td>${groups.join(", ")}
-  </table>`;
-  return { title: await t`Login`, body };
+  </table>`]);
+  return { title, body };
 }
 
 export const backendRowWidget = { usr: loginCard };
@@ -198,8 +198,7 @@ function mailAddressOf(username: string) {
 async function contactsCard(node: Node, usrId: number) {
   const { db, t } = node.app;
   const types = contactTypes();
-  const rows = await contacts(db, usrId);
-  const makeMain = await t`Make main`;
+  const [rows, makeMain] = await Promise.all([contacts(db, usrId), t`Make main`]);
 
   return html.async`
     <div class=-head>${t`Contacts`}</div>

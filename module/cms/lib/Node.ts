@@ -519,7 +519,7 @@ export class Node {
 
     /** Store what page_url says about this node; no address at all makes a content an anchor again. */
     async urlSet(lang: string, data: Record<string, any>): Promise<void> {
-        const row: Record<string, any> | undefined = (await this.urls()).get(lang);
+        const row = (await this.urls()).get(lang);
         if ("url" in data && !data.url) {
             if (row) await this.db.table("page_url").deleteWhere({ page_id: this.id, lang });
         } else {
@@ -626,7 +626,7 @@ export class Node {
         if (!newId) return;
         const page = await this.cms.node(newId);
 
-        const titleCopy = await (await this.title())!.copy();
+        const titleCopy = await (await this.title()).copy();
         const ctx = getCtx();
         await page.set({ log_id: await ctx.logId, title_id: titleCopy.id });
         page.#title = titleCopy;
@@ -663,7 +663,7 @@ export class Node {
         }
 
         for (const cont of (await this.children({ type: deep ? "*" : "c" })).values()) {
-            const copy = await cont.copy(deep, ifFn);
+            const copy = await cont.#copy(deep, ifFn);
             if (copy) await copy.set("basis", newId);
         }
 

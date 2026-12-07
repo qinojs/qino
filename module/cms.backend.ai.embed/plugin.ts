@@ -12,17 +12,19 @@ export async function install({ app }: { app: App }): Promise<void> {
 
 async function render(node: Node) {
   const app = node.app, db = app.db;
-  const tables = embeddings(db), rows = await collections(app);
+  const tables = embeddings(db);
+  const [rows, primaryRow, models, auto, files, chunkChars, ...tableCounts] = await Promise.all([
+    collections(app),
+    collection(app),
+    db.col`SELECT DISTINCT m.name FROM ai_model m JOIN ai_model_capability c ON c.model_id = m.id WHERE c.capability = ${"embed"} ORDER BY m.name`,
+    app.settings["cms.embed"].auto,
+    app.settings["ai.embed"].files,
+    app.settings["ai.embed"].chunkChars,
+    ...tables.map(({ table }) => db.query`SELECT collection_id, COUNT(*) AS n FROM ${sql.id(table)} GROUP BY collection_id`),
+  ]);
   const counts = new Map<string, number>(); // "table collection" → vectors
-  for (const { table } of tables) {
-    for (const row of await db.query`SELECT collection_id, COUNT(*) AS n FROM ${sql.id(table)} GROUP BY collection_id`) {
-      counts.set(`${table} ${row.collection_id}`, Number(row.n));
-    }
-  }
-  const primary = (await collection(app))?.id;
-  const models = await db.col`SELECT DISTINCT m.name FROM ai_model m JOIN ai_model_capability c ON c.model_id = m.id WHERE c.capability = ${"embed"} ORDER BY m.name`;
-  const auto = !!await app.settings["cms.embed"].auto, files = !!await app.settings["ai.embed"].files;
-  const chunkChars = Number(await app.settings["ai.embed"].chunkChars);
+  tables.forEach(({ table }, i) => tableCounts[i].forEach((r) => counts.set(`${table} ${r.collection_id}`, Number(r.n))));
+  const primary = primaryRow?.id;
   return html.async`<div class=u2-flex>
   <div class=u2-card>
     <div class=-head>Embeddings</div>
@@ -45,7 +47,7 @@ async function render(node: Node) {
       <button>Add collection</button>
     </form>
     <form data-config class=u2-flex>
-      <label>Characters per chunk <input type=number name=chunkChars min=100 value=${chunkChars}></label>
+      <label>Characters per chunk <input type=number name=chunkChars min=100 value=${Number(chunkChars)}></label>
       <button>Save</button>
     </form>
   </div>

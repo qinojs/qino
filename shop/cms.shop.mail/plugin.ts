@@ -24,14 +24,13 @@ const party = (p?: Party) => p ? [p.name, p.address?.streetAddress, [p.address?.
 
 /** The order as mail html — inline, mail clients know no stylesheets. */
 async function body(app: App, order: Order): Promise<string> {
-  const t = shopT(app), currency = await order.currencyRow();
+  const t = shopT(app);
+  const [currency, lines, extras, { tax, total }] = await Promise.all([order.currencyRow(), order.lines(), order.extras(), order.totals()]);
   const money = (v: number) => hee(currency?.show(v) ?? v);
-  const rows = [];
-  for (const l of await order.lines()) {
-    rows.push(`<tr><td>${Number(l.quantity)}<td>${hee(l.name)}${l.description ? `<br><small>${descriptionHtml(l.description)}</small>` : ""}<td align=right>${money(l.total())}`);
-  }
-  for (const x of await order.extras()) rows.push(`<tr><td><td>${hee(x.name)}<td align=right>${money(x.price)}`);
-  const { tax, total } = await order.totals();
+  const rows = [
+    ...lines.map((l) => `<tr><td>${Number(l.quantity)}<td>${hee(l.name)}${l.description ? `<br><small>${descriptionHtml(l.description)}</small>` : ""}<td align=right>${money(l.total())}`),
+    ...extras.map((x) => `<tr><td><td>${hee(x.name)}<td align=right>${money(x.price)}`),
+  ];
   return `<p>${hee(await t`Thank you for your order`)} ${hee(order.$id)}.</p>
 <table cellpadding=4>${rows.join("")}
 <tr><td><td>${hee(await t`VAT`)}<td align=right>${money(tax)}

@@ -33,33 +33,36 @@ function render(node: Node): Promise<HtmlString> {
 async function figures(app: App) {
   const t = app.t;
   const month = unixTime() - 30 * 86400;
-  const rows: HtmlString[] = [];
-  const row = (label: Promise<string> | string, value: HtmlString | string | number) =>
-    html.async`<tr><th>${label}<td>${value}`;
+  const rows: Promise<HtmlString>[] = [];
+  const row = (label: Promise<string> | string, value: unknown) => html.async`<tr><th>${label}<td>${value}`;
   if (app.modules.linked("fin.invoice")) {
-    const overdue = await overdueInvoices(app);
+    const [overdue, receivables, payables] = await Promise.all([
+      overdueInvoices(app), openInvoices(app, "out"), openInvoices(app, "in"),
+    ]);
     rows.push(
-      await row(t`Receivables open`, amounts(await openInvoices(app, "out"))),
-      await row(t`Overdue`, overdue ? await badge(overdue, "--red") : "0"),
-      await row(t`Payables open`, amounts(await openInvoices(app, "in"))),
+      row(t`Receivables open`, amounts(receivables)),
+      row(t`Overdue`, overdue ? badge(overdue, "--red") : "0"),
+      row(t`Payables open`, amounts(payables)),
     );
   }
   if (app.modules.linked("fin.payment")) {
     const moved = (direction: string) => app.db.query`
       SELECT currency, SUM(paid - refunded) AS amount FROM payment
       WHERE direction = ${direction} AND changed > ${month} AND paid > 0 GROUP BY currency ORDER BY currency`;
-    const waiting = Number(await app.db.one`SELECT COUNT(*) FROM payment WHERE status IN ('pending', 'processing')`);
+    const [waiting, movedIn, movedOut] = await Promise.all([
+      app.db.one`SELECT COUNT(*) FROM payment WHERE status IN ('pending', 'processing')`.then(Number),
+      moved("in"), moved("out"),
+    ]);
     rows.push(
-      await row(t`In, 30 days`, amounts(await moved("in"))),
-      await row(t`Out, 30 days`, amounts(await moved("out"))),
-      await row(t`Payments waiting`, waiting),
+      row(t`In, 30 days`, amounts(movedIn)),
+      row(t`Out, 30 days`, amounts(movedOut)),
+      row(t`Payments waiting`, waiting),
     );
   }
   if (app.modules.linked("fin.bank")) {
-    const unassigned = Number(await app.db.one`SELECT COUNT(*) FROM bank_tx WHERE payment_id IS NULL`);
-    rows.push(await row(t`Bank lines unassigned`, unassigned));
+    rows.push(row(t`Bank lines unassigned`, app.db.one`SELECT COUNT(*) FROM bank_tx WHERE payment_id IS NULL`.then(Number)));
   }
-  return html`<table class=u2-table>${rows}</table>`;
+  return html.async`<table class=u2-table>${rows}</table>`;
 }
 
 /** For the backend dashboard: the figures, and the invoices longest overdue, each linked. */

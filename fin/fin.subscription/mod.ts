@@ -207,6 +207,7 @@ export async function bill(
       start = following;
     }
   }
+  const [send, shouldIssue] = await Promise.all([settings.send, settings.issue]);
   const ids: number[] = [];
   for (const { usrId, currency, periods } of groups.values()) {
     if (signal?.aborted) break;
@@ -242,8 +243,7 @@ export async function bill(
       }
       return id;
     });
-    const send = !!await settings.send;
-    if (send || await settings.issue) await issue(app, id);
+    if (send || shouldIssue) await issue(app, id);
     if (send) await sendInvoice(app, id).catch((e) => console.error("fin.subscription: not mailed", id, e));
     ids.push(id);
   }

@@ -8,8 +8,7 @@ import type { Usr } from "../rows.ts";
 /** Per-request boot: client cookie, auth, session, settings, language, access log. */
 export async function initRequest(ctx: Ctx): Promise<void> {
   await ctx.app.fire("authenticate", { ctx }); // tokens first: a Bearer beats a cookie
-  ctx.sess ??= await ctx.app.sessions.loadFromRequest(ctx);
-  await initClient(ctx);
+  [ctx.sess] = await Promise.all([ctx.sess ?? ctx.app.sessions.loadFromRequest(ctx), initClient(ctx)]);
   if (!ctx.statelessAuth) await loginFromRequest(ctx);
   if (ctx.userId) {
     const usr = await ctx.app.db.table("usr").get<Usr>(ctx.userId); // one SELECT, then ctx.user is synchronous
@@ -24,17 +23,13 @@ export async function initRequest(ctx: Ctx): Promise<void> {
 
 async function initClient(ctx: Ctx) {
   if (ctx.clientId) return;
-  const cid = ctx.req.cookies[cookiePrefix(ctx.req.url.protocol === "https:", ctx.req.appUrl) + "cid"];
-  const client = cid && await ctx.app.db.table("client").rowBy("hash", tokenDigest(cid)); // SELECT *, so ctx.client is loaded
-  if (!client) return registerClient(ctx);
-  ctx.clientId = String(client);
-}
-
-async function registerClient(ctx: Ctx) {
+  const { req } = ctx, secure = req.url.protocol === "https:", clients = ctx.app.db.table("client");
+  const cid = req.cookies[cookiePrefix(secure, req.appUrl) + "cid"];
+  const client = cid && await clients.rowBy("hash", tokenDigest(cid)); // SELECT *, so ctx.client is loaded
+  if (client) { ctx.clientId = String(client); return; }
   const hash = uid();
-  const secure = ctx.req.url.protocol === "https:";
-  ctx.res.headers.append(...header.setCookie("cid", hash, { path: ctx.req.appUrl, secure, maxAge: 5 * 365 * 24 * 60 * 60 }));
-  ctx.clientId = String(await ctx.app.db.table("client").add({ hash: tokenDigest(hash) }));
+  ctx.res.headers.append(...header.setCookie("cid", hash, { path: req.appUrl, secure, maxAge: 5 * 365 * 24 * 60 * 60 }));
+  ctx.clientId = String(await clients.add({ hash: tokenDigest(hash) }));
 }
 
 

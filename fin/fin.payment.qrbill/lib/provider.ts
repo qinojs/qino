@@ -63,8 +63,8 @@ const referenceOf = async (app: App, id: number) => isQrIban(await iban(app)) ? 
 async function billOf(app: App, payment: Row) {
   const o = app.settings.identity.organization;
   const a = o.address;
-  const [legalName, name, street, zip, city, country] = await Promise.all([
-    o.legalName, o.name, a.streetAddress, a.postalCode, a.addressLocality, a.addressCountry,
+  const [legalName, name, street, zip, city, country, account] = await Promise.all([
+    o.legalName, o.name, a.streetAddress, a.postalCode, a.addressLocality, a.addressCountry, iban(app),
   ]).then((values) => values.map((v) => String(v ?? "")));
   const currency = String(payment.currency);
   return {
@@ -74,7 +74,7 @@ async function billOf(app: App, payment: Row) {
       : undefined,
     currency: currency as "CHF" | "EUR",
     creditor: {
-      account: await iban(app),
+      account,
       name: legalName || name,
       address: street,
       zip,
@@ -82,7 +82,7 @@ async function billOf(app: App, payment: Row) {
       country: country || "CH",
     },
     // a preview has no reference yet: the one its id would get
-    reference: String(payment.external_id ?? await referenceOf(app, Number(payment.id))),
+    reference: String(payment.external_id ?? (isQrIban(account) ? qrr(Number(payment.id)) : scor(Number(payment.id)))),
     message: payment.description ? String(payment.description) : undefined,
     debtor: debtorOf(payment, country || "CH"),
   };

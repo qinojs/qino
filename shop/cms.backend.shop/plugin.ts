@@ -80,9 +80,10 @@ export const cms = { node: { render } };
 /** For the backend dashboard: the figures, and the latest placed orders that are not canceled. */
 async function backendDashboardWidget(app: App, page: Node): Promise<HtmlString> {
   const t = shopT(app);
-  const target = await page.cms.nodeByModule("cms.backend.shop.orders");
-  const url = target ? await target.url() : "";
-  const orders = await app.db.table("shop_order").all<Order>`WHERE status IN ('ordered', 'paid') ORDER BY ordered DESC LIMIT 5`;
+  const [url, orders] = await Promise.all([
+    page.cms.nodeByModule("cms.backend.shop.orders").then((n) => n ? n.url() : ""),
+    app.db.table("shop_order").all<Order>`WHERE status IN ('ordered', 'paid') ORDER BY ordered DESC LIMIT 5`,
+  ]);
   const status: Record<string, Promise<string>> = { ordered: t`Ordered`, paid: t`Paid` };
   return html.async`${figures(app)}
   ${orders.length ? html.async`<table class=u2-table style="white-space:nowrap; margin-top:1px">

@@ -14,10 +14,11 @@ type Roles = Record<(typeof ROLES)[number], string>;
 /** The account numbers per role, and the book's currency: the main one. Settings are read leaf by leaf. */
 async function setup(app: App) {
   const s = app.settings["fin.accounting"];
-  const values = await Promise.all(ROLES.map((role) => s.accounts[role]));
+  const [values, closed, currency, map] = await Promise.all([
+    Promise.all(ROLES.map((role) => s.accounts[role])), s.closedUntil, mainCurrency(app), moneyBy(app),
+  ]);
   const roles = Object.fromEntries(ROLES.map((role, i) => [role, String(values[i] ?? "").trim()])) as Roles;
-  const closed = String(await s.closedUntil ?? "");
-  return { roles, currency: await mainCurrency(app) ?? "", closed, moneyBy: await moneyBy(app) };
+  return { roles, currency: currency ?? "", closed: String(closed ?? ""), moneyBy: map };
 }
 
 /** What has been booked so far on one account for `ref`, debit positive. */

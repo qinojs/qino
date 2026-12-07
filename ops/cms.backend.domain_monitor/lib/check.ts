@@ -218,14 +218,10 @@ async function wwwCounterpart(host: string, signal?: AbortSignal) {
 }
 
 // http→https enforcement (best-effort; stays null on any hiccup).
-async function redirectsToHttps(host: string, signal?: AbortSignal) {
-  try {
-    const res = await fetch(`http://${host}/`, { method: "HEAD", redirect: "manual", signal: timedSignal(signal, 8000), headers: ua });
-    await res.body?.cancel();
-    return res.status >= 300 && res.status < 400 && (res.headers.get("location") ?? "").startsWith("https:");
-  } catch {
-    return null;
-  }
+function redirectsToHttps(host: string, signal?: AbortSignal) {
+  return fetch(`http://${host}/`, { method: "HEAD", redirect: "manual", signal: timedSignal(signal, 8000), headers: ua })
+    .then((r) => { r.body?.cancel(); return r.status >= 300 && r.status < 400 && (r.headers.get("location") ?? "").startsWith("https:"); })
+    .catch(() => null);
 }
 
 // A made-up path must not return 200, otherwise typos and dead links look like success.

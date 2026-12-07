@@ -297,14 +297,12 @@ export async function searchFiles(s: string): Promise<any[]> {
         ORDER BY f.id = ${id} DESC, f.name = ${s} DESC, f.name LIKE ${s + "%"} DESC,
         f.name LIKE ${"% " + s + "%"} DESC, ${inText} DESC, f.name ASC
         LIMIT 100`) { // the loop keeps 10 after access checks; this caps the work
+        if (vs.md5 && used.has(vs.md5)) continue;
         const node = await cms(ctx.app).node(vs.pid);
         if (await node.access() < 2) continue;
         const dbFile = await ctx.app.dbFiles.file(vs.id, vs);
         if (!await dbFile.exists()) continue;
-        const md5 = vs.md5;
-        if (md5 && used.has(md5)) continue;
-        if (res.length >= 10) break;
-        if (md5) used.add(md5);
+        if (vs.md5) used.add(vs.md5);
         const imgSrc = await thumbUrl(dbFile) ?? "about:blank";
         res.push({
             html:  `<div style="background:url(${hee(imgSrc)}) center/contain no-repeat; width:2rem; height:2rem; float:left; display:block; margin-right:.1875rem"></div>` +
@@ -312,6 +310,7 @@ export async function searchFiles(s: string): Promise<any[]> {
             text:  vs.name,
             value: dbFile.id,
         });
+        if (res.length >= 10) break;
     }
     return res;
 }

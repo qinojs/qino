@@ -82,14 +82,15 @@ function catalogs(app: App) {
 /** One row per module and store; a module in two stores is listed twice. Modules without store
  *  (server.ts or installed from a URL) get one row. */
 async function moduleList(app: App, cats: Awaited<ReturnType<typeof catalogs>>) {
-  const rows: { mod: string; store?: Store }[] = [];
-  for (const { store, names } of cats) for (const mod of names) rows.push({ mod, store });
-  for (const mod of app.modules.all().values()) if (!offered(app, mod)) rows.push({ mod: mod.name });
-  for (const mod of app.modules.failures().keys()) if (!rows.some((row) => row.mod === mod)) rows.push({ mod });
+  const rows: { mod: string; store?: Store }[] = [], seen = new Set<string>();
+  const add = (mod: string, store?: Store) => (seen.add(mod), rows.push({ mod, store }));
+  for (const { store, names } of cats) for (const mod of names) add(mod, store);
+  for (const mod of app.modules.all().values()) if (!offered(app, mod)) add(mod.name);
+  for (const mod of app.modules.failures().keys()) if (!seen.has(mod)) add(mod);
   // A module row neither a catalog nor an import explains (renamed or removed module). Only this
   // page can show and remove it.
   for (const mod of await app.db.col<string>`SELECT name FROM module`.catch(() => []))
-    if (!rows.some((row) => row.mod === mod)) rows.push({ mod });
+    if (!seen.has(mod)) add(mod);
   return rows.sort((a, b) => a.mod.localeCompare(b.mod) || (a.store?.url ?? "").localeCompare(b.store?.url ?? ""));
 }
 

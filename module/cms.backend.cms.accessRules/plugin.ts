@@ -1,4 +1,4 @@
-import { html } from "@qino/qino";
+import { html, isEmptyObject } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import { invalidateStandards } from "@qino/qino/cms.accessRules";
 
@@ -18,10 +18,9 @@ const level = (v: unknown) => (v === "" || v == null ? "" : String(clamp(v)));
 
 /** One handler for every edit: override cell, CAP row, standard column, bulk (standard/override), add group. */
 function save(node: Node, vars: Record<string, unknown>) {
-  return node.app.db.transaction(() => saveTx(node, vars));
-}
-async function saveTx(node: Node, vars: Record<string, unknown>) {
-  const app = node.app, db = app.db;
+  if (isEmptyObject(vars)) return;
+  return node.app.db.transaction(async () => {
+    const app = node.app, db = app.db;
   const modules = () => String(vars.modules ?? "").split(",").filter(Boolean);
   const setOverride = async (module: string, grpId: number, access: string) => {
     const table = db.table("cms_module_access_grp"), id = { module, grp_id: grpId };
@@ -54,6 +53,7 @@ async function saveTx(node: Node, vars: Record<string, unknown>) {
     }
     if (grpId) await db.table("grp").update(grpId, { cms_access: clamp(vars.cap, 1) });
   }
+  });
 }
 
 async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown> }) {

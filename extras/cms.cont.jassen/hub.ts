@@ -542,9 +542,6 @@ export class JassHub {
     }
 
     if (opts.trump !== undefined) table.trump = opts.trump;
-    else if (table.mode === "jass" && !table.trump) {
-      table.trump = "";
-    }
 
     // Flip one starter card onto the discard pile for Tschau Sepp and free table mode.
     if ((table.mode === "tschau" || table.mode === "free") && table.drawPile.length) {
@@ -686,13 +683,8 @@ export class JassHub {
       rot: (jitter(seed + 2) - 0.5) * 0.32,
     });
 
-    if (table.mode === "jass") {
-      if (table.pile.length >= table.players.length) {
-        table.trickComplete = true;
-      } else {
-        table.turn = (seatIdx + 1) % table.players.length;
-        this.#advanceBots(table);
-      }
+    if (table.mode === "jass" && table.pile.length >= table.players.length) {
+      table.trickComplete = true;
     } else {
       table.turn = (seatIdx + 1) % table.players.length;
       this.#advanceBots(table);

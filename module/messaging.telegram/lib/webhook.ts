@@ -25,9 +25,9 @@ async function update(app: App, up: any) {
   if (msg?.chat?.type !== "private") return;
   const chatId = Number(msg.chat.id);
   const [, command, payload] = /^\/(start|stop)(?:\s+(\S+))?/.exec(String(msg.text ?? "")) ?? [];
-  const knownUsrId = Number(await app.db.one`SELECT usr_id FROM telegram_chat WHERE chat_id = ${chatId}`) || undefined;
+  const known = await app.db.row`SELECT id, usr_id FROM telegram_chat WHERE chat_id = ${chatId}`;
   const linkedUsrId = command === "start" && payload ? await readLinkToken(app, payload) : undefined;
-  const usrId = linkedUsrId || knownUsrId;
+  const usrId = linkedUsrId || Number(known?.usr_id) || undefined;
   const text = String(msg.text ?? "");
   await record(app, {
     channel: "telegram",
@@ -49,8 +49,7 @@ async function update(app: App, up: any) {
   const table = app.db.table("telegram_chat");
   const values = { usr_id: linkedUsrId, username: String(msg.chat.username ?? "").slice(0, 64) || null, error: null };
   // linking again re-points the same chat — one Telegram account belongs to one person at a time
-  const known = await app.db.one`SELECT id FROM telegram_chat WHERE chat_id = ${chatId}`;
-  if (known) await table.update(known, values);
+  if (known) await table.update(known.id, values);
   else await table.insert({ ...values, chat_id: chatId, created: unixTime() });
   await reply(app, chatId, await app.t`Connected. You will receive messages here.`, linkedUsrId);
 }

@@ -15,21 +15,10 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     await call(socket, verb, { name });
     return { ok: true };
   }
-  if (verb === "create") {
-    await requireStepUp(getCtx());
-    return call(socket, "create", { domain, template }, 10 * 60_000);
-  }
-  if (verb === "delete") {
-    await requireStepUp(getCtx());
-    return call(socket, "delete", { name });
-  }
-  if (verb === "upgrade") {
-    await requireStepUp(getCtx());
-    return { log: await call(socket, "upgrade", {}, 30 * 60_000) };
-  }
-  if (verb === "reboot") {
-    await requireStepUp(getCtx());
-    return call(socket, "reboot");
-  }
-  return false;
+  if (!["create", "delete", "upgrade", "reboot"].includes(String(verb))) return false;
+  await requireStepUp(getCtx());
+  if (verb === "create") return call(socket, "create", { domain, template }, 10 * 60_000);
+  if (verb === "delete") return call(socket, "delete", { name });
+  if (verb === "upgrade") return { log: await call(socket, "upgrade", {}, 30 * 60_000) };
+  return call(socket, "reboot");
 }

@@ -140,7 +140,7 @@ const types: Record<string, Type> = {
  *  link comes after it. */
 async function fileTile(f: Field, app: App, shown: string, [w, h]: number[], link = "") {
   const name = hee(f.name);
-  const [upload, replace, remove] = [await app.t`upload`, await app.t`replace`, await app.t`remove`];
+  const [upload, replace, remove] = await Promise.all([app.t`upload`, app.t`replace`, app.t`remove`]);
   const pick = shown ? replace : upload;
   const inner = shown
     ? `${shown}<span class=-hint><u2-ico icon=upload>⤒</u2-ico>${hee(replace)}</span>`

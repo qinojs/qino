@@ -28,8 +28,7 @@ export async function best(app: App, { product, quantity, order, usrId, time }: 
 }): Promise<Row | undefined> {
   const list = await discounts(app);
   if (!list.length) return;
-  const grps = order ? await order.grps() : await grpsOf(app, usrId);
-  const lines = order ? await order.lines() : [];
+  const [grps, lines] = await Promise.all([order ? order.grps() : grpsOf(app, usrId), order ? order.lines() : []]);
   // what lies above the product, once: a shop may have tens of thousands of discounts
   const path = new Set<number>();
   for (let n: Node | undefined = await cms(app).node(Number(product.$id)); n; n = await n.parent()) path.add(n.id);

@@ -10,9 +10,10 @@ import type { Node } from "@qino/qino/cms";
 export async function render(node: Node): Promise<HtmlString> {
   const app = node.app;
   const t = app.t;
-  const invoices = (await backend.toModuleUrl(node, "cms.backend.fin.invoice"));
-  const drafts = await app.db.query`
-    SELECT * FROM invoice WHERE direction = 'in' AND status = 'draft' ORDER BY id DESC LIMIT 100`;
+  const [invoices, drafts] = await Promise.all([
+    backend.toModuleUrl(node, "cms.backend.fin.invoice"),
+    app.db.query`SELECT * FROM invoice WHERE direction = 'in' AND status = 'draft' ORDER BY id DESC LIMIT 100`,
+  ]);
   return html.async`<div class=u2-flex>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head>${t`Read invoices`}</div>

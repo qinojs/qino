@@ -80,12 +80,12 @@ export async function context(app: App, session: number, { renew = false, keep =
   let given = start?.message;
   if (fresh) {
     const role = row.system ? `## Your role\n${row.system}` : "";
-    const system = [situation(agent, session, await app.url()), role, await memory.index(app, agent), ...parts].filter(Boolean).join("\n\n");
+    const memories = await memory.list(app, agent, memory.IN_MIND);
+    const system = [situation(agent, session, await app.url()), role, await memory.index(app, agent, memories), ...parts].filter(Boolean).join("\n\n");
     const offer = [...added, ...chosen.filter((c) => c.given).map((c) => c.tool)];
-    const memories = (await memory.list(app, agent, memory.IN_MIND)).map((m) => String(m.id));
     given = {
       role: "start" as const, content: system, tools: offer.map(({ name, description, parameters }) => ({ name, description, parameters })),
-      known: [...memories, ...known], prefer,
+      known: [...memories.map((m) => String(m.id)), ...known], prefer,
     };
     if (keep) await save(app, session, agent, given);
   }

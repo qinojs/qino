@@ -88,8 +88,8 @@ export const associate = (app: App, agent: number, vector: number[]): Promise<un
 export const HINT = "Save with memories_post: rules, preferences, workflows, corrections, what you verified works, dead ends. Not guesses, temporary details, or what your tools can look up again (unless central). Before each final answer: learned something lasting? Save it first. Update rather than duplicate.";
 
 /** The strongest memories for the context, under the hint on how to keep them. */
-export async function index(app: App, agent: number): Promise<string> {
-  const memories = await list(app, agent, IN_MIND);
+export async function index(app: App, agent: number, memories?: { id: number; content: string }[]): Promise<string> {
+  memories ??= await list(app, agent, IN_MIND);
   return `## Your memories\n${HINT}${memories.map((m) => `\n[${m.id}] ${m.content}`).join("")}`;
 }
 
