@@ -5,6 +5,7 @@ import { add, forget, grant, grants, people, remove, set, tasks } from "./mod.ts
 import type { ApiTree, App, Ctx, Params } from "@qino/qino";
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
+export { calendar } from "./calendar.ts";
 
 const due = s.optional(s.string()).describe("By when: a date (2026-12-24) or a timestamp; empty for none");
 const parent_id = s.optional(s.number()).describe("The task it is part of; 0 for the top");

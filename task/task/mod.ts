@@ -17,12 +17,16 @@ export type Person = { id: number; name: string };
 /** The access level to edit a task, the only one so far; the number leaves room for others. */
 export const EDIT = 2;
 
-/** The tasks `usrId` sees, open ones by default: the due first, then the oldest. */
-export const tasks = async (app: App, usrId: number, { done = false } = {}): Promise<Task[]> => !usrId ? [] :
-  await app.db.query`WITH RECURSIVE seen(id) AS (SELECT id FROM task WHERE usr_id = ${usrId}
+/**
+ * The tasks `usrId` sees, open ones by default: the due first, then the oldest. `due` keeps those due on these
+ * dates, the end exclusive.
+ */
+export const tasks = async (app: App, usrId: number, { done = false, due }: { done?: boolean; due?: { start: string; end: string } } = {}): Promise<Task[]> =>
+  !usrId ? [] : await app.db.query`WITH RECURSIVE seen(id) AS (SELECT id FROM task WHERE usr_id = ${usrId}
       UNION SELECT task_id FROM task_access WHERE grp_id IN (${groups(usrId)})
       UNION SELECT task.id FROM task JOIN seen ON task.parent_id = seen.id)
     SELECT * FROM task WHERE id IN (SELECT id FROM seen) AND ${done ? sql`done > 0` : sql`done = 0`}
+      ${due ? sql`AND due >= ${due.start} AND due < ${due.end}` : sql``}
     ORDER BY due = '', due, id` as any;
 
 /** A new task, `usrId` responsible for it. Resolves with its id; undefined if they may not edit the parent. */

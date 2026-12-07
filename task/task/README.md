@@ -21,7 +21,8 @@ so far only 2 (`EDIT`). Access reaches the tasks below and only adds, so a user'
 highest on it or a task above it. When a user is deleted, the tasks only they saw go, the others stay with
 `usr_id` 0.
 
-`due` is a date or a timestamp as the `calendar` module reads them. `done` is the time it was done, 0
+`due` is a date or a timestamp as the `calendar` module reads them; the open tasks one sees show there as a
+calendar source, a date as a whole day, a timestamp as a moment. `done` is the time it was done, 0
 while open; marking a task done marks the open tasks below it done too, opening it again opens only it.
 
 API (`/api/task`, signed-in users, the tasks they see): `GET`, `POST`, `PATCH :id`, `DELETE :id`,

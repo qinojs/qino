@@ -2,10 +2,12 @@
   "name": "task",
   "description": "Tasks: what someone has to do, by when, with tasks below them to any depth.",
   "dependencies": [
+    "calendar",
     "core"
   ],
   "files": [
     "README.md",
+    "calendar.ts",
     "dbschema.json",
     "manifest.json",
     "mod.ts",
