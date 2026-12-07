@@ -30,14 +30,15 @@ export const api: ApiTree = {
   ":id": {
     paramSchema: s.number(),
     patch: {
-      description: "Change a task; only the given fields. done: true marks it done, false opens it again; parent_id moves it",
+      description: "Change a task; only the given fields. done: true marks it done, or moves a repeating one's due to its next time; false opens it again; parent_id moves it",
       access: Access.USER,
       input: s.object({
         title: s.optional(s.string()), due, done: s.optional(s.boolean()), parent_id,
+        repeat: s.optional(s.string()).describe("How it comes back, an RRULE (RFC 5545) such as FREQ=WEEKLY;BYDAY=MO; empty for once"),
         usr_id: s.optional(s.number()).describe("The user responsible for it, one who may edit it; 0 for no one"),
       }),
-      execute: async ({ id, title, due, done, parent_id, usr_id }: Params, ctx: Ctx) => {
-        const change = Object.fromEntries(Object.entries({ title, due, done, parent_id, usr_id }).filter(([, v]) => v !== undefined));
+      execute: async ({ id, title, due, done, parent_id, usr_id, repeat }: Params, ctx: Ctx) => {
+        const change = Object.fromEntries(Object.entries({ title, due, done, parent_id, usr_id, repeat }).filter(([, v]) => v !== undefined));
         if (!await set(ctx.app, ctx.userId, Number(id), change)) throw notFound();
         return { ok: true };
       },

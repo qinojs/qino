@@ -31,15 +31,19 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
   const l = {
     done: await t`Done`, title: await t`Title`, due: await t`Due`, shared: await t`Shared`, more: await t`More`,
     add: await t`Add a task below`, assign: await t`Assign…`, move: await t`Move…`, share: await t`Share…`, remove: await t`Delete`,
-    nobody: await t`No one responsible`,
+    nobody: await t`No one responsible`, repeat: await t`Repeat…`,
+  };
+  const often: Record<string, string> = {
+    "FREQ=DAILY": await t`Daily`, "FREQ=WEEKLY": await t`Weekly`, "FREQ=MONTHLY": await t`Monthly`, "FREQ=YEARLY": await t`Yearly`,
   };
   // a task whose parent isn't in the list (done and hidden, or not shared) stands at the top
   const known = new Set(ids), below = Map.groupBy(list, (task) => known.has(task.parent_id) ? task.parent_id : 0);
-  const items = (parent: number): HtmlString[] => (below.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-usr=${task.usr_id}${task.done ? html` class=-done` : ""}>
+  const items = (parent: number): HtmlString[] => (below.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-usr=${task.usr_id} data-repeat="${task.repeat ?? ""}"${task.done ? html` class=-done` : ""}>
     <div class=-row>
       <input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>
       <input class=-title value="${task.title}" required aria-label="${l.title}">
       ${task.usr_id === me ? "" : html`<span class=-who>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</span>`}
+      ${task.repeat ? html`<span class=-repeat title="${task.repeat}">↻ ${often[task.repeat] ?? task.repeat}</span>` : ""}
       ${sharedIds.has(task.id) ? html`<span class=u2-badge>${l.shared}</span>` : ""}
       <input class=-due type=date value="${task.due.slice(0, 10)}" aria-label="${l.due}">
       <u2-menubutton>
@@ -48,6 +52,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
           <li><button type=button data-act=add>${l.add}</button>
           <li><button type=button data-act=assign>${l.assign}</button>
           <li><button type=button data-act=move>${l.move}</button>
+          <li><button type=button data-act=repeat>${l.repeat}</button>
           ${groups.length ? html`<li><button type=button data-act=share>${l.share}</button>` : ""}
           <li><button type=button data-act=remove>${l.remove}</button>
         </menu>

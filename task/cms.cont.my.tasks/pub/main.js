@@ -51,6 +51,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
     } else if (act === "share") share(dialog, id);
     else if (act === "assign") assign(dialog, id);
     else if (act === "move") move(dialog, id);
+    else if (act === "repeat") repeat(dialog, id);
   }, { signal });
 
   /** Who is responsible: one of those who may edit it, or no one. */
@@ -80,6 +81,20 @@ initNode("cont.my.tasks", (el, { signal }) => {
     if (!chosen || chosen.parent === now) return false;
     await api.task[id].patch({ parent_id: Number(chosen.parent) });
   });
+  /** How often it comes back: one of the usual rules, the one it has, or not at all. */
+  const repeat = (dialog, id) => run(async () => {
+    const now = el.querySelector(`[data-id="${id}"]`).dataset.repeat;
+    const rules = [["", await t`Once`], ["FREQ=DAILY", await t`Daily`], ["FREQ=WEEKLY", await t`Weekly`],
+      ["FREQ=MONTHLY", await t`Monthly`], ["FREQ=YEARLY", await t`Yearly`]];
+    if (!rules.some(([rule]) => rule === now)) rules.push([now, now]);
+    const select = document.createElement("select");
+    select.name = "rule";
+    for (const [rule, label] of rules) select.append(option(label, rule, rule === now));
+    const chosen = await dialog.form(`<label>${await t`Repeat`} ${select.outerHTML}</label><p>${await t`Ticked off, it comes back at its next time.`}</p>`);
+    if (!chosen || chosen.rule === now) return false;
+    await api.task[id].patch({ repeat: chosen.rule });
+  });
+
   /** An option that stays selected in the markup the dialog is built from. */
   const option = (text, value, selected) => new Option(text, value, selected, selected);
   /** How many tasks an item stands below. */

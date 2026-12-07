@@ -28,6 +28,7 @@
     border-color: color-mix(in srgb, currentColor 25%, transparent);
   }
   .-who,
+  .-repeat,
   .-due {
     font-size: .85em;
     opacity: .7;

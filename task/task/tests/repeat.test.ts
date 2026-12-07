@@ -1,0 +1,22 @@
+import { test } from "node:test";
+import { assertEquals } from "@qino/qino/tests";
+
+import { next, valid } from "../repeat.ts";
+
+const now = Temporal.ZonedDateTime.from("2026-12-07T10:00+01:00[Europe/Zurich]");
+
+test("next: the first time after both the due and now", () => {
+  assertEquals(next("2026-12-24", "FREQ=YEARLY", now), "2027-12-24");
+  assertEquals(next("2026-11-30", "FREQ=WEEKLY", now), "2026-12-14"); // overdue: not back in the past
+  assertEquals(next("2026-12-07", "FREQ=DAILY", now), "2026-12-08");
+  assertEquals(next("2026-01-31", "FREQ=MONTHLY;BYMONTHDAY=-1", now), "2026-12-31");
+  assertEquals(next("", "FREQ=WEEKLY", now), "2026-12-14"); // no due: from today
+  assertEquals(next("2026-12-07T09:00:00+01:00[Europe/Zurich]", "FREQ=DAILY", now), "2026-12-08T09:00:00+01:00[Europe/Zurich]");
+});
+
+test("next: none once the rule ends, nor for a due it can't repeat", () => {
+  assertEquals(next("2026-12-01", "FREQ=DAILY;COUNT=3", now), undefined);
+  assertEquals(next("2026-12-07T09:00:00+01:00", "FREQ=DAILY", now), undefined); // no time zone
+  assertEquals(next("tomorrow", "FREQ=DAILY", now), undefined);
+  assertEquals([valid("FREQ=WEEKLY;BYDAY=MO"), valid("FREQ=SOMETIMES"), valid("")], [true, false, false]);
+});

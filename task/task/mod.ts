@@ -1,14 +1,19 @@
 // deno-lint-ignore-file no-explicit-any
 import { sql, unixTime } from "@qino/qino";
 
+import { next, valid } from "./repeat.ts";
+
 import type { App } from "@qino/qino";
 
-export type Task = { id: number; parent_id: number; usr_id: number; title: string; due: string; done: number; created: number };
+export { next, valid } from "./repeat.ts";
+
+export type Task = { id: number; parent_id: number; usr_id: number; title: string; due: string; repeat: string; done: number; created: number };
 /**
  * What a caller may change. `done` true stamps the time, on the open tasks below it too, false opens only it again;
- * `parent_id` moves it; `usr_id` hands it to who is responsible, someone who may edit it already, or 0 to no one.
+ * `parent_id` moves it; `usr_id` hands it to who is responsible, someone who may edit it already, or 0 to no one;
+ * `repeat` is an RRULE: done then moves its due to the next time instead, the tasks below it untouched; empty for none.
  */
-export type Change = { title?: string; due?: string; done?: boolean; parent_id?: number; usr_id?: number };
+export type Change = { title?: string; due?: string; repeat?: string; done?: boolean; parent_id?: number; usr_id?: number };
 /** A group's access to a task and the tasks below it. */
 export type Grant = { grp_id: number; access: number };
 /** A user, by the name to show. */
@@ -32,18 +37,25 @@ export const tasks = async (app: App, usrId: number, { done = false, due }: { do
 /** A new task, `usrId` responsible for it. Resolves with its id; undefined if they may not edit the parent. */
 export async function add(app: App, usrId: number, { title, due = "", parent_id = 0 }: Change & { title: string }): Promise<number | undefined> {
   if (await access(app, usrId, parent_id) < EDIT) return;
-  return Number(await app.db.table("task").insert({ usr_id: usrId, parent_id, title, due, done: 0, created: unixTime() }));
+  return Number(await app.db.table("task").insert({ usr_id: usrId, parent_id, title, due, repeat: "", done: 0, created: unixTime() }));
 }
 
 /**
  * Change a task, only the given fields. Resolves false if `usrId` may not edit it, or the new parent, or that lies
- * below it, or if the one it is handed to may not edit it.
+ * below it, if the one it is handed to may not edit it, or for a rule the calendar can't repeat by.
  */
 export async function set(app: App, usrId: number, id: number, { done, ...change }: Change): Promise<boolean> {
   if (!id || await access(app, usrId, id) < EDIT) return false;
-  const { parent_id, usr_id } = change;
+  const { parent_id, usr_id, repeat } = change;
   if (parent_id !== undefined && (await access(app, usrId, parent_id) < EDIT || await below(app, parent_id, id))) return false;
   if (usr_id && usr_id !== usrId && await access(app, usr_id, id) < EDIT) return false;
+  if (repeat && !valid(repeat)) return false;
+  if (done) {
+    // a repeating task comes back at its next time; once its rule ends, it is done
+    const row = await app.db.row`SELECT due, repeat FROM task WHERE id = ${id}`;
+    const rule = repeat ?? String(row?.repeat ?? ""), due = rule && next(change.due ?? String(row?.due ?? ""), rule);
+    if (due) return !!await app.db.table("task").update({ id, ...change, due, done: 0 });
+  }
   const now = unixTime();
   await app.db.table("task").update({ id, ...change, ...(done !== undefined && { done: done ? now : 0 }) });
   if (done) {

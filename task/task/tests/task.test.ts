@@ -106,3 +106,18 @@ test("a deleted user's private tasks go, shared ones stay with no one responsibl
   const left = await app.db.query<{ id: number; usr_id: number }>`SELECT id, usr_id FROM task ORDER BY id`;
   assertEquals(left.map((t) => [Number(t.id), Number(t.usr_id)]), [[shared, 0], [below, 0], [above, 0], [handed, 7]]);
 }));
+
+test("a repeating task comes back at its next time when done; the tasks below it stay", () => withApp(async (app) => {
+  const id = (await add(app, 7, { title: "renew", due: "2020-03-01" }))!;
+  const sub = (await add(app, 7, { title: "pay", parent_id: id }))!;
+  assertEquals(await set(app, 7, id, { repeat: "FREQ=SOMETIMES" }), false);
+  assertEquals(await set(app, 7, id, { repeat: "FREQ=YEARLY" }), true);
+  await set(app, 7, sub, { done: true });
+  assertEquals(await set(app, 7, id, { done: true }), true);
+  const [task] = await tasks(app, 7);
+  assertEquals([task.title, task.done, task.due > "2026", task.due.slice(4)], ["renew", 0, true, "-03-01"]);
+  assertEquals((await tasks(app, 7, { done: true })).map((t) => t.title), ["pay"]);
+  await set(app, 7, id, { repeat: "" });
+  await set(app, 7, id, { done: true });
+  assertEquals((await tasks(app, 7)).length, 0);
+}));
