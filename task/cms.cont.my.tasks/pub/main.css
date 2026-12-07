@@ -33,7 +33,7 @@
     opacity: .7;
   }
   .-shared {
-    --size: 1.2em;
+    --size: .85em;
   }
   .-due {
     font-variant-numeric: tabular-nums;
