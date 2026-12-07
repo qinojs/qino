@@ -1,5 +1,6 @@
 import { html, sql } from "@qino/qino";
 import { person, tasks } from "@qino/qino/task";
+import * as u2 from "@qino/qino/u2";
 
 import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -12,6 +13,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
   const t = node.app.t.in(NAME);
   if (!ctx.userId) return html.async`<div class=u2-width><p>${t`Please sign in to see your tasks.`}</p></div>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
+  u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css"]);
 
   const { db } = node.app, me = ctx.userId;
   const showDone = vars?.done === true;
@@ -49,7 +51,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
       ${task.usr_id === me ? "" : html`<span class=-who>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</span>`}
       ${progress.has(task.id) ? html`<span class=-progress title="${l.progress}">${progress.get(task.id)}</span>` : ""}
       ${task.repeat ? html`<span class=-repeat title="${task.repeat}">↻ ${often[task.repeat] ?? task.repeat}</span>` : ""}
-      ${sharedIds.has(task.id) ? html`<span class=-shared>${l.shared}</span>` : ""}
+      ${sharedIds.has(task.id) ? html`<u2-ico class=-shared icon=group title="${l.shared}" aria-label="${l.shared}">👥</u2-ico>` : ""}
       <input class=-due type=date value="${task.due.slice(0, 10)}" aria-label="${l.due}">
       <button type=button data-act=add title="${l.add}" aria-label="${l.add}">+</button>
       <button type=button data-act=edit>${l.details}</button>
