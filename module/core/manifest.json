@@ -95,6 +95,7 @@
     "lib/transform/transformers/videoDecode.ts",
     "lib/transform/tryCommand.ts",
     "lib/transform/types.ts",
+    "lib/upgrade.ts",
     "lib/userAgent.ts",
     "lib/util.ts",
     "locale/ar.json",
