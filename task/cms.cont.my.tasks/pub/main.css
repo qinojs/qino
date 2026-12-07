@@ -29,10 +29,12 @@
   }
   .-who,
   .-repeat,
-  .-shared {
+  .-shared,
+  .-noted {
     opacity: .7;
   }
-  .-shared {
+  .-shared,
+  .-noted {
     --size: .85em;
   }
   .-due {
@@ -93,11 +95,15 @@
   .-details {
     display: grid;
     gap: .75rem;
-    min-inline-size: min(24rem, 80vw);
+    min-inline-size: min(32rem, 80vw);
   }
   .-details label {
     display: grid;
     gap: .25rem;
+  }
+  .-details u2-rte {
+    --u2-rte-toolbar: bold italic link bullets numbers;
+    min-block-size: 6rem;
   }
   .-details :is(input:not([type=checkbox]), select) {
     inline-size: 100%;

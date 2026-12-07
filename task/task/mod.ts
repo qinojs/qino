@@ -7,13 +7,14 @@ import type { App } from "@qino/qino";
 
 export { next, valid } from "./repeat.ts";
 
-export type Task = { id: number; parent_id: number; usr_id: number; title: string; due: string; repeat: string; done: number; created: number };
+export type Task = { id: number; parent_id: number; usr_id: number; title: string; description: string; due: string; repeat: string; done: number; created: number };
 /**
  * What a caller may change. `done` true stamps the time, on the open tasks below it too, false opens only it again;
  * `parent_id` moves it; `usr_id` hands it to who is responsible, someone who may edit it already, or 0 to no one;
  * `repeat` is an RRULE: done then moves its due to the next time instead, the tasks below it untouched; empty for none.
+ * `description` is HTML as the editor wrote it, stored as it is: sanitize it to show it.
  */
-export type Change = { title?: string; due?: string; repeat?: string; done?: boolean; parent_id?: number; usr_id?: number };
+export type Change = { title?: string; description?: string; due?: string; repeat?: string; done?: boolean; parent_id?: number; usr_id?: number };
 /** A group's access to a task and the tasks below it. */
 export type Grant = { grp_id: number; access: number };
 /** A user, by the name to show. */
@@ -37,7 +38,7 @@ export const tasks = async (app: App, usrId: number, { done = false, due }: { do
 /** A new task, `usrId` responsible for it. Resolves with its id; undefined if they may not edit the parent. */
 export async function add(app: App, usrId: number, { title, due = "", parent_id = 0 }: Change & { title: string }): Promise<number | undefined> {
   if (await access(app, usrId, parent_id) < EDIT) return;
-  return Number(await app.db.table("task").insert({ usr_id: usrId, parent_id, title, due, repeat: "", done: 0, created: unixTime() }));
+  return Number(await app.db.table("task").insert({ usr_id: usrId, parent_id, title, description: "", due, repeat: "", done: 0, created: unixTime() }));
 }
 
 /**

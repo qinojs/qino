@@ -4,6 +4,7 @@ import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 const t = tAll.in("cms.cont.my.tasks");
 const dialogs = () => import("@qino/u2/js/dialog/dialog.js");
+const editor = () => import("@qino/u2/el/rte/rte.js");
 
 initNode("cont.my.tasks", (el, { signal }) => {
   const reload = () => cms.reloadNode(el.getAttribute("qcms-id"), { done: el.hasAttribute("data-done") });
@@ -65,7 +66,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
   const edit = (dialog, id) => run(async () => {
     const item = el.querySelector(`[data-id="${id}"]`), row = item.querySelector(":scope > .-row");
     const parent = item.parentElement.closest("[data-id]")?.dataset.id ?? "0";
-    const [people, grants] = await Promise.all([api.task[id].people.get(), api.task[id].access.get()]);
+    const [people, grants] = await Promise.all([api.task[id].people.get(), api.task[id].access.get(), editor()]);
     const had = new Set(grants.map((g) => String(g.grp_id)));
     const form = document.createElement("div");
     form.className = "-details";
@@ -86,6 +87,12 @@ initNode("cont.my.tasks", (el, { signal }) => {
     const title = input("title", row.querySelector(".-title").value);
     title.required = true;
     field(await t`Title`, title);
+    const description = item.querySelector(":scope > template.-description")?.innerHTML ?? "";
+    const rte = document.createElement("u2-rte"), text = document.createElement("textarea");
+    text.name = "description";
+    text.textContent = description;
+    rte.append(text);
+    field(await t`Description`, rte);
     field(await t`Due`, input("due", row.querySelector(".-due").value, "date"));
     const rules = [["", await t`Once`], ["FREQ=DAILY", await t`Daily`], ["FREQ=WEEKLY", await t`Weekly`],
       ["FREQ=MONTHLY", await t`Monthly`], ["FREQ=YEARLY", await t`Yearly`]];
@@ -126,8 +133,8 @@ initNode("cont.my.tasks", (el, { signal }) => {
       const want = chosen.has(box.name);
       if (want !== had.has(box.name)) await api.task[id].access[box.name].put({ access: want ? 2 : 0 });
     }
-    const now = { title: title.defaultValue, due: row.querySelector(".-due").value, repeat: item.dataset.repeat, usr_id: item.dataset.usr, parent_id: parent };
-    const next = { title: chosen.get("title").trim(), due: chosen.get("due"), repeat: chosen.get("repeat"), usr_id: chosen.get("usr"), parent_id: chosen.get("parent") };
+    const now = { title: title.defaultValue, description, due: row.querySelector(".-due").value, repeat: item.dataset.repeat, usr_id: item.dataset.usr, parent_id: parent };
+    const next = { title: chosen.get("title").trim(), description: chosen.get("description"), due: chosen.get("due"), repeat: chosen.get("repeat"), usr_id: chosen.get("usr"), parent_id: chosen.get("parent") };
     const change = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== now[key])
       .map(([key, value]) => [key, key.endsWith("_id") ? Number(value) : value]));
     if (Object.keys(change).length) await api.task[id].patch(change);

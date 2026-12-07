@@ -30,6 +30,8 @@ the next time after both its due and today, and leaves the tasks below it as the
 is done. A repeating timestamp needs its time zone, `2026-12-24T09:00+01:00[Europe/Zurich]`. `done` is the time it was done, 0
 while open; marking a task done marks the open tasks below it done too, opening it again opens only it.
 
+`description` is HTML as the editor wrote it, stored as it is: whoever shows it sanitizes it.
+
 API (`/api/task`, signed-in users, the tasks they see): `GET`, `POST`, `PATCH :id`, `DELETE :id`,
 `GET :id/people`, `GET :id/access`, `PUT :id/access/:grp`.
 

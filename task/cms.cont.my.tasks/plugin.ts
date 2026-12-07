@@ -1,4 +1,5 @@
 import { html, sql } from "@qino/qino";
+import { policyOf, sanitizeHtml } from "@qino/qino/cms";
 import { person, tasks } from "@qino/qino/task";
 import * as u2 from "@qino/qino/u2";
 
@@ -13,9 +14,9 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
   const t = node.app.t.in(NAME);
   if (!ctx.userId) return html.async`<div class=u2-width><p>${t`Please sign in to see your tasks.`}</p></div>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
-  u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css"]);
+  u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css", "el/rte/rte.css"]);
 
-  const { db } = node.app, me = ctx.userId;
+  const { db } = node.app, me = ctx.userId, policy = policyOf(node.app);
   const showDone = vars?.done === true;
   // the open ones first, among their siblings too
   const list = [...await tasks(node.app, me), ...showDone ? await tasks(node.app, me, { done: true }) : []];
@@ -40,7 +41,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
 
   const l = {
     done: await t`Done`, title: await t`Title`, due: await t`Due`, shared: await t`Shared`,
-    add: await t`Add a task below`, details: await t`Details`, nobody: await t`No one responsible`,
+    add: await t`Add a task below`, description: await t`Description`, details: await t`Details`, nobody: await t`No one responsible`,
   };
   const often: Record<string, string> = {
     "FREQ=DAILY": await t`Daily`, "FREQ=WEEKLY": await t`Weekly`, "FREQ=MONTHLY": await t`Monthly`, "FREQ=YEARLY": await t`Yearly`,
@@ -51,6 +52,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
     <div class=-row>
       <span class=-check><input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id) ?? ""}</span>
       <input class=-title value="${task.title}" required aria-label="${l.title}">
+      ${task.description ? html`<u2-ico class=-noted icon=notes title="${l.description}" aria-label="${l.description}">≡</u2-ico>` : ""}
       ${task.usr_id === me ? "" : html`<small class=-who>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</small>`}
       ${task.repeat ? html`<small class=-repeat title="${task.repeat}">↻ ${often[task.repeat] ?? task.repeat}</small>` : ""}
       ${sharedIds.has(task.id) ? html`<u2-ico class=-shared icon=group title="${l.shared}" aria-label="${l.shared}">👥</u2-ico>` : ""}
@@ -58,6 +60,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
       <button type=button data-act=add title="${l.add}" aria-label="${l.add}">+</button>
       <button type=button data-act=edit>${l.details}</button>
     </div>
+    ${task.description ? html`<template class=-description>${html.raw(sanitizeHtml(task.description, policy))}</template>` : ""}
     ${children.has(task.id) ? html`<ul>${items(task.id)}</ul>` : ""}
   </li>`);
 

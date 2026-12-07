@@ -89,3 +89,13 @@ test("a task with tasks below shows how many of them are done, at any depth", ()
   assertStringIncludes(out, `value=1 max=1`);
   assertEquals(out.match(/-progress/g)?.length, 2);
 }));
+
+test("a description, sanitized, waits for the details; the row only shows there is one", () => withApp(async (app) => {
+  const id = (await add(app, 7, { title: "noted" }))!;
+  await set(app, 7, id, { description: `<p>call <b>Ada</b></p><script>alert(1)</script><img src=x onerror=alert(1)>` });
+  await add(app, 7, { title: "bare" });
+  const out = await render(app, 7);
+  assertEquals(out.match(/icon=notes/g)?.length, 1);
+  assertStringIncludes(out, "<template class=-description><p>call <b>Ada</b></p>");
+  assertEquals(/<script>|onerror/.test(out), false);
+}));

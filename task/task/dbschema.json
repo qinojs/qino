@@ -25,6 +25,10 @@
             "type": "string",
             "maxLength": 255
           },
+          "description": {
+            "type": "string",
+            "description": "What there is to it, as the editor wrote it (HTML); sanitize it to show it"
+          },
           "due": {
             "type": "string",
             "maxLength": 64,

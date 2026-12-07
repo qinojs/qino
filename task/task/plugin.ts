@@ -34,11 +34,12 @@ export const api: ApiTree = {
       access: Access.USER,
       input: s.object({
         title: s.optional(s.string()), due, done: s.optional(s.boolean()), parent_id,
+        description: s.optional(s.string()).describe("What there is to it, as HTML"),
         repeat: s.optional(s.string()).describe("How it comes back, an RRULE (RFC 5545) such as FREQ=WEEKLY;BYDAY=MO; empty for once"),
         usr_id: s.optional(s.number()).describe("The user responsible for it, one who may edit it; 0 for no one"),
       }),
-      execute: async ({ id, title, due, done, parent_id, usr_id, repeat }: Params, ctx: Ctx) => {
-        const change = Object.fromEntries(Object.entries({ title, due, done, parent_id, usr_id, repeat }).filter(([, v]) => v !== undefined));
+      execute: async ({ id, title, description, due, done, parent_id, usr_id, repeat }: Params, ctx: Ctx) => {
+        const change = Object.fromEntries(Object.entries({ title, description, due, done, parent_id, usr_id, repeat }).filter(([, v]) => v !== undefined));
         if (!await set(ctx.app, ctx.userId, Number(id), change)) throw notFound();
         return { ok: true };
       },
