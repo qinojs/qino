@@ -30,20 +30,28 @@
   .-who,
   .-progress,
   .-repeat,
-  .-due {
+  .-shared {
     font-size: .85em;
     opacity: .7;
   }
-  .-progress {
+  .-progress,
+  .-due {
     font-variant-numeric: tabular-nums;
   }
   .-due {
     border-color: transparent;
     background: none;
-    font-variant-numeric: tabular-nums;
+    font-size: .85em;
   }
-  .-due:not([value=""]) {
-    opacity: 1;
+  /* buttons and an empty date only where the pointer or the focus is; they keep their place, so nothing jumps */
+  @media (hover: hover) {
+    .-row > button,
+    .-due[value=""] {
+      opacity: 0;
+    }
+    .-row:is(:hover, :focus-within) > :is(button, .-due) {
+      opacity: 1;
+    }
   }
   .-done > .-row .-title {
     text-decoration: line-through;

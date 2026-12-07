@@ -26,7 +26,10 @@ initNode("cont.my.tasks", (el, { signal }) => {
     if (input.closest(".-show")) return cms.reloadNode(el.getAttribute("qcms-id"), { done: input.checked });
     if (!id) return;
     if (input.type === "checkbox") return run(() => api.task[id].patch({ done: input.checked }));
-    if (input.matches(".-due")) return run(() => api.task[id].patch({ due: input.value }), false);
+    if (input.matches(".-due")) {
+      input.defaultValue = input.value; // the markup knows it has a date: it stays in sight
+      return run(() => api.task[id].patch({ due: input.value }), false);
+    }
     if (!input.matches(".-title")) return;
     if (!input.value.trim()) return reload(); // a task keeps a title
     run(() => api.task[id].patch({ title: input.value.trim() }), false);
