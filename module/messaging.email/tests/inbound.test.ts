@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { Buffer } from "node:buffer";
 
 import { Db } from "@qino/qino";
-import { assertEquals, messagingDbSchema } from "@qino/qino/tests";
+import { assertEquals, assertRejects, messagingDbSchema } from "@qino/qino/tests";
 
 import { receive } from "../lib/inbound.ts";
 import { dbSchema } from "../plugin.ts";
@@ -93,6 +93,18 @@ test("inbound cursor and receipts survive deletion, renumbering and failed impor
     assertEquals(await receive(app), 1);
     assertEquals(await db.one`SELECT COUNT(*) FROM message`, 3);
     assertEquals(released, closed);
+
+    // an unreachable server rejects the call, drops the connection and leaves the cursor alone
+    let dropped = 0;
+    const refused = new Error("Connection not available");
+    Object.assign(prototype, {
+      connect: () => Promise.reject(refused),
+      logout: () => Promise.reject(new Error("no connection")),
+      close: () => { dropped++; },
+    });
+    await assertRejects(() => receive(app), Error, refused.message);
+    assertEquals(dropped, 1);
+    assertEquals(await db.one`SELECT uid FROM email_inbox`, 6);
   } finally {
     for (const key of Object.keys(prototype)) if (!originals[key]) delete prototype[key];
     Object.defineProperties(prototype, originals);

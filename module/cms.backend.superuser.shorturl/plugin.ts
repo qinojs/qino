@@ -18,10 +18,9 @@ export async function install({ app }: { app: App }): Promise<void> {
 const SORTABLE = ["code", "url", "hits", "last", "expires"];
 const PER_PAGE = 50;
 
-async function list(node: Node, { vars = {} }: { vars?: Record<string, unknown> }) {
-  const { t, db } = node.app;
-  if (vars.delete) await db.table("shorturl").delete(String(vars.delete));
-
+/** A page of the list: its rows, and where it stands. `page` counts from 1. */
+async function query(node: Node, vars: Record<string, unknown>) {
+  const db = node.app.db;
   const search = String(vars.search ?? "");
   const sort = SORTABLE.includes(String(vars.sort)) ? String(vars.sort) : "";
   const dir = String(vars.dir ?? "desc").toLowerCase() === "asc" ? "ASC" : "DESC";
@@ -29,12 +28,29 @@ async function list(node: Node, { vars = {} }: { vars?: Record<string, unknown> 
   // an unsorted search is ordered by how well it matched; a clicked column always wins
   const order = sort ? sql`${sql.id(sort)} ${sql.raw(dir)}` : sql`${sh.order}, hits DESC`;
   // one page at a time: the table grows with every campaign, and sorting it belongs in the database
-  const page = Math.max(0, Number(vars.page) || 0);
+  const page = Math.max(1, Number(vars.page) || 1);
   const [count, rows] = await Promise.all([
     db.one`SELECT count(*) FROM shorturl WHERE ${sh.where}`,
-    db.query`SELECT * FROM shorturl WHERE ${sh.where} ORDER BY ${order}, code LIMIT ${PER_PAGE} OFFSET ${page * PER_PAGE}`,
+    db.query`SELECT * FROM shorturl WHERE ${sh.where} ORDER BY ${order}, code LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,
   ]);
   const total = Number(count);
+  return { rows, sort, dir, page, pages: Math.max(1, Math.ceil(total / PER_PAGE)), total };
+}
+
+/** The pager: outside the list's part, so it stays as the list reloads and keeps the focus; the list tells it where it stands. */
+const pager = (node: Node, { page, pages, total }: Awaited<ReturnType<typeof query>>) => html.async`<div class=-pager ${pages < 2 ? "hidden" : ""}>
+  <u2-pagination total=${pages} current=${page}></u2-pagination>
+  <span>${node.app.t`Total`}: <span class=-total>${total}</span></span>
+</div>`;
+
+/** The part: a page of the list. */
+async function list(node: Node, { vars = {} }: { vars?: Record<string, unknown> }) {
+  if (vars.delete) await node.app.db.table("shorturl").delete(String(vars.delete));
+  return table(node, await query(node, vars));
+}
+
+async function table(node: Node, { rows, sort, dir, page, pages, total }: Awaited<ReturnType<typeof query>>) {
+  const t = node.app.t;
 
   const root = await node.app.url();
   const now = unixTime();
@@ -42,8 +58,6 @@ async function list(node: Node, { vars = {} }: { vars?: Record<string, unknown> 
     t`never`, t`Really delete this short link?`,
     t`Code`, t`Target`, t`Hits`, t`Last`, t`Expires`,
   ]);
-  const from = total ? page * PER_PAGE + 1 : 0;
-  const to = page * PER_PAGE + rows.length;
   const trs = rows.map((row) => {
     const link = `${root}${PATH}/${row.code}`;
     const expired = row.expires != null && Number(row.expires) < now;
@@ -62,11 +76,7 @@ async function list(node: Node, { vars = {} }: { vars?: Record<string, unknown> 
   return html.async`
 <thead><tr>${SORTABLE.map((col, i) => th(col, labels[i]))}
     <th width=40>
-<tbody>${trs.length ? trs : html.async`<tr><td colspan=6>${t`No short links`}`}
-${total > PER_PAGE ? html`<tfoot><tr><td colspan=6>
-    <button data-page="${page - 1}"${page ? "" : " disabled"}>‹</button>
-    ${from}–${to} / ${total}
-    <button data-page="${page + 1}"${to < total ? "" : " disabled"}>›</button>` : ""}`;
+<tbody data-page=${page} data-pages=${pages} data-total=${total}>${trs.length ? trs : html.async`<tr><td colspan=6>${t`No short links`}`}`;
 }
 
 // ── render ──────────────────────────────────────────────────────────────────
@@ -87,6 +97,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const search = ctx.req.query.search ?? "";
+  const found = await query(node, { search });
 
   return html.async`<div class=u2-flex>
 
@@ -107,7 +118,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <div style="flex-grow:0">
             <input type=search data-search value="${search}" placeholder="${t`Code or URL`}">
         </div>
-        <table class=u2-table cms-part=list>${list(node, { vars: { search } })}</table>
+        ${pager(node, found)}
+        <table class=u2-table cms-part=list>${table(node, found)}</table>
     </div>
 </div>`;
 }

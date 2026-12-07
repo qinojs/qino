@@ -33,9 +33,11 @@ export async function receive(app: App, { limit = 50, probe }: { limit?: number;
     logger: false,
   });
 
-  await client.connect();
+  // an unheard error event would end the process; the failing call rejects with it anyway
+  client.on("error", (e) => console.error("[email] inbound connection —", e.message ?? e));
   let done = 0;
   try {
+    await client.connect();
     const lock = await client.getMailboxLock(config.mailbox);
     try {
       if (probe) return 0;
@@ -85,7 +87,8 @@ export async function receive(app: App, { limit = 50, probe }: { limit?: number;
       lock.release();
     }
   } finally {
-    await client.logout();
+    // a connection that failed or broke cannot log out: drop it, the error that got here counts
+    await client.logout().catch(() => client.close());
   }
   return done;
 }

@@ -145,7 +145,7 @@
     "bcryptjs": "^3",
     "fflate": "^0.8",
     "htmlparser2": "^10",
-    "imapflow": "^1",
+    "imapflow": "^2",
     "mailparser": "^3.12",
     "marked": "^18",
     "mime-types": "^3",

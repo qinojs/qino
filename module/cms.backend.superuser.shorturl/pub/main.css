@@ -1,4 +1,13 @@
 [qcms-mod="backend.superuser.shorturl"] {
   [cms-part=list] .-url a { display:block; max-width:40rem; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
   [cms-part=list] th[data-sort] { cursor:pointer; user-select:none }
+  .-pager:not([hidden]) {
+    display:flex;
+    align-items:center;
+    gap:.5rem;
+  }
+  .-pager u2-pagination {
+    flex:1 1 auto;
+    min-width:0;
+  }
 }
