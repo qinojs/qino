@@ -1,0 +1,21 @@
+{
+  "name": "cms.cont.dashboard.limits",
+  "description": "Usage limits of Claude, Codex or Antigravity, asked live with the tool's login on the machine running the server; administrators only.",
+  "dependencies": [
+    "cms",
+    "u2"
+  ],
+  "files": [
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg",
+    "sources/antigravity.ts",
+    "sources/claude.ts",
+    "sources/codex.ts",
+    "sources/window.ts",
+    "tests/limits.test.ts"
+  ]
+}

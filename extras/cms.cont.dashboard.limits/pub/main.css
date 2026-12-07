@@ -1,0 +1,66 @@
+[qcms-mod="cont.dashboard.limits"] {
+  .-head {
+    padding-block-end: 0;
+    font-size: .8em;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    opacity: .7;
+  }
+  ul {
+    display: grid;
+    gap: .6em;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 3em 1fr;
+    gap: .75em;
+    align-items: center;
+    cursor: default;
+  }
+  .-group {
+    display: block;
+    font-size: .8em;
+    opacity: .7;
+  }
+  .-label {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  /* filled up to what is used; the line marks how much of the time has passed */
+  .-bar {
+    position: relative;
+    block-size: .6em;
+    border-radius: .3em;
+    background: linear-gradient(var(--level) 0 0) no-repeat 0 / var(--used) 100%, color-mix(in oklab, currentColor 12%, transparent);
+  }
+  .-bar::after {
+    content: "";
+    position: absolute;
+    inset-block: -.25em;
+    inset-inline-start: var(--time);
+    inline-size: 2px;
+    margin-inline-start: -1px;
+    background: currentColor;
+    opacity: .7;
+  }
+  .-bar:not([style*="--time"])::after {
+    display: none;
+  }
+  .-low {
+    --level: var(--green, green);
+  }
+  .-mid {
+    --level: var(--orange, orange);
+  }
+  .-high {
+    --level: var(--red, crimson);
+  }
+  .-at {
+    display: block;
+    margin-block-start: .75em;
+    opacity: .6;
+  }
+}

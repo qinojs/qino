@@ -1,0 +1,17 @@
+{
+  "name": "cms.cont.dashboard.quotes",
+  "description": "Latest prices of shares, indices, currencies, commodities or cryptocurrencies (any Yahoo Finance symbols) in one list, each with its change since the previous close; rendered anew every 30 seconds.",
+  "dependencies": [
+    "cms",
+    "u2"
+  ],
+  "files": [
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg",
+    "tests/quotes.test.ts"
+  ]
+}

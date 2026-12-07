@@ -1,0 +1,42 @@
+[qcms-mod="cont.dashboard.calendar"] {
+  .-head {
+    padding-block-end: 0;
+    font-size: .8em;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    opacity: .7;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 4.5em 1fr;
+    gap: .5em;
+    padding-block: .3em;
+  }
+  .-day {
+    display: block;
+    margin-block-start: .75em;
+    font-size: .8em;
+    font-weight: 600;
+    opacity: .7;
+  }
+  .-day:first-child {
+    margin-block-start: 0;
+  }
+  .-time {
+    font-variant-numeric: tabular-nums;
+    opacity: .8;
+  }
+  .-title {
+    font-weight: 600;
+    small {
+      display: block;
+      font-weight: 400;
+      opacity: .6;
+    }
+  }
+}

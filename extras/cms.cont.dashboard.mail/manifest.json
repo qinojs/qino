@@ -1,0 +1,17 @@
+{
+  "name": "cms.cont.dashboard.mail",
+  "description": "Unread mails of an IMAP mailbox: their number and the newest ones, without marking anything read; administrators only.",
+  "dependencies": [
+    "cms",
+    "u2"
+  ],
+  "files": [
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg",
+    "tests/mail.test.ts"
+  ]
+}

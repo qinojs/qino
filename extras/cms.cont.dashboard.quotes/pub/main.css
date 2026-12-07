@@ -1,0 +1,48 @@
+[qcms-mod="cont.dashboard.quotes"] {
+  .-head {
+    padding-block-end: 0;
+    font-size: .8em;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    opacity: .7;
+  }
+  table {
+    inline-size: 100%;
+    border-collapse: collapse;
+  }
+  tr + tr > * {
+    border-block-start: 1px solid color-mix(in oklab, currentColor 10%, transparent);
+  }
+  th, td {
+    padding: .5em 0;
+    vertical-align: top;
+  }
+  th {
+    text-align: start;
+    font-weight: 600;
+  }
+  td {
+    padding-inline-start: 1em;
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  small {
+    display: block;
+    font-size: .8em;
+  }
+  th small {
+    font-weight: 400;
+    opacity: .6;
+  }
+  .-price {
+    font-size: 1.2em;
+    font-weight: 600;
+  }
+  .-up {
+    color: var(--green, green);
+  }
+  .-down {
+    color: var(--red, crimson);
+  }
+}

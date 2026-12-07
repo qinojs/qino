@@ -1,0 +1,37 @@
+import { test } from "node:test";
+import { assertEquals } from "@qino/qino/tests";
+
+import { parse, time } from "../ics.ts";
+import { between } from "../plugin.ts";
+
+const ICS = [
+  "BEGIN:VCALENDAR",
+  "BEGIN:VEVENT", "UID:a", "SUMMARY:Team\\, weekly", "DTSTART;TZID=Europe/Zurich:20261201T090000", "DTEND;TZID=Europe/Zurich:20261201T100000",
+  "RRULE:FREQ=WEEKLY", "EXDATE;TZID=Europe/Zurich:20261215T090000", "END:VEVENT",
+  "BEGIN:VEVENT", "UID:a", "SUMMARY:Team (moved)", "RECURRENCE-ID;TZID=Europe/Zurich:20261208T090000",
+  "DTSTART;TZID=Europe/Zurich:20261208T140000", "DTEND;TZID=Europe/Zurich:20261208T150000", "END:VEVENT",
+  "BEGIN:VEVENT", "UID:b", "SUMMARY:Holiday", "DTSTART;VALUE=DATE:20261209", "DTEND;VALUE=DATE:20261210",
+  "LOCATION:Wolf", " halden", "END:VEVENT",
+  "BEGIN:VEVENT", "UID:c", "SUMMARY:Call", "DTSTART:20261210T080000Z", "DTEND:20261210T083000Z", "STATUS:CANCELLED", "END:VEVENT",
+  "END:VCALENDAR",
+].join("\r\n");
+
+test("time reads dates, UTC and zoned times", () => {
+  assertEquals(time("20261207", {}, "Europe/Zurich"), "2026-12-07");
+  assertEquals(time("20261207T100000Z", {}, "Europe/Zurich"), "2026-12-07T10:00:00Z");
+  assertEquals(time("20261207T100000", { TZID: "America/New_York" }, "Europe/Zurich"), "2026-12-07T10:00:00[America/New_York]");
+  assertEquals(time("20261207T100000", {}, "Europe/Zurich"), "2026-12-07T10:00:00[Europe/Zurich]");
+});
+
+test("parse unfolds lines and unescapes text", () => {
+  const events = parse(ICS, "Europe/Zurich");
+  assertEquals(events.length, 4);
+  assertEquals(events[0].title, "Team, weekly");
+  assertEquals(events[2].location, "Wolfhalden");
+});
+
+test("between expands recurrences, applies moves and exceptions, drops cancelled", () => {
+  const items = between(parse(ICS, "Europe/Zurich"), { start: "2026-12-07", end: "2026-12-21", timeZone: "Europe/Zurich" });
+  assertEquals(items.map((i) => i.title), ["Team (moved)", "Holiday"]);
+  assertEquals(items[0].start, "2026-12-08T14:00:00[Europe/Zurich]");
+});
