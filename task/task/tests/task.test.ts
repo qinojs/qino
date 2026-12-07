@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { App, fs } from "@qino/qino";
 import { assertEquals } from "@qino/qino/tests";
 
-import { add, remove, set, tasks } from "../mod.ts";
+import { access, add, EDIT, grant, grants, remove, set, tasks } from "../mod.ts";
 
 async function withApp(fn: (app: App) => Promise<void>) {
   const dir = await fs.tempDir();
@@ -49,7 +49,7 @@ test("a task moves under another of one's own, never below itself", () => withAp
   const other = (await add(app, 8, { title: "other's" }))!;
   assertEquals(await set(app, 7, loose, { parent_id: top }), true);
   const moved = (await tasks(app, 7)).find((t) => t.id === loose)!;
-  assertEquals([moved.parent_id, moved.sort], [top, 2]);
+  assertEquals(moved.parent_id, top);
   assertEquals(await set(app, 7, top, { parent_id: step }), false);
   assertEquals(await set(app, 7, top, { parent_id: top }), false);
   assertEquals(await set(app, 7, loose, { parent_id: other }), false);
@@ -65,4 +65,38 @@ test("done marks the open tasks below it done; opening it again opens only it", 
   assertEquals((await tasks(app, 7)).map((t) => t.title), ["beside"]);
   await set(app, 7, top, { done: false });
   assertEquals((await tasks(app, 7)).map((t) => t.title), ["top", "beside"]);
+}));
+
+test("a group edits a shared task and the tasks below it", () => withApp(async (app) => {
+  await app.db.table("usr_grp").insert({ usr_id: 8, grp_id: 3 });
+  const top = (await add(app, 7, { title: "top" }))!;
+  const sub = (await add(app, 7, { title: "sub", parent_id: top }))!;
+  await add(app, 7, { title: "private" });
+  assertEquals(await set(app, 8, sub, { done: true }), false);
+  assertEquals(await grant(app, 8, top, 3, EDIT), false);
+  assertEquals(await grant(app, 7, top, 3, 1), false);
+  assertEquals(await grant(app, 7, top, 3, EDIT), true);
+  assertEquals((await tasks(app, 8)).map((t) => t.title), ["top", "sub"]);
+  assertEquals(await access(app, 8, sub), EDIT);
+  assertEquals(await grants(app, 8, top), [{ grp_id: 3, access: EDIT }]);
+  const mine = (await add(app, 8, { title: "mine", parent_id: sub }))!;
+  assertEquals(await set(app, 8, sub, { usr_id: 8 }), true);
+  await grant(app, 7, top, 3, 0);
+  assertEquals((await tasks(app, 8)).map((t) => t.title), ["sub", "mine"]);
+  assertEquals(await access(app, 8, top), 0);
+  assertEquals(await access(app, 8, mine), EDIT);
+}));
+
+test("a deleted user's private tasks go, shared ones stay with no one responsible", () => withApp(async (app) => {
+  const usr = Number(await app.db.table("usr").insert({ username: "gone" }));
+  const shared = (await add(app, usr, { title: "shared" }))!;
+  const below = (await add(app, usr, { title: "below", parent_id: shared }))!;
+  await add(app, usr, { title: "private" });
+  const above = (await add(app, usr, { title: "above" }))!;
+  const handed = (await add(app, usr, { title: "handed", parent_id: above }))!;
+  await grant(app, usr, shared, 3, EDIT);
+  await set(app, usr, handed, { usr_id: 7 });
+  await app.db.table("usr").delete(usr);
+  const left = await app.db.query<{ id: number; usr_id: number }>`SELECT id, usr_id FROM task ORDER BY id`;
+  assertEquals(left.map((t) => [Number(t.id), Number(t.usr_id)]), [[shared, 0], [below, 0], [above, 0], [handed, 7]]);
 }));

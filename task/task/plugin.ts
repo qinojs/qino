@@ -1,8 +1,8 @@
 import { Access, ApiError, s } from "@qino/qino";
 
-import { add, remove, set, tasks } from "./mod.ts";
+import { add, forget, grant, grants, remove, set, tasks } from "./mod.ts";
 
-import type { ApiTree, Ctx, Params } from "@qino/qino";
+import type { ApiTree, App, Ctx, Params } from "@qino/qino";
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
@@ -12,12 +12,12 @@ const notFound = () => new ApiError(404, "Not found");
 
 export const api: ApiTree = {
   get: {
-    description: "The current user's open tasks, the due first",
+    description: "The open tasks the current user sees: their own, the ones shared with their groups, and the tasks below them; the due first",
     access: Access.USER,
     execute: (_: unknown, ctx: Ctx) => tasks(ctx.app, ctx.userId),
   },
   post: {
-    description: "Add a task for the current user",
+    description: "Add a task, the current user responsible for it",
     access: Access.USER,
     input: s.object({ title: s.string(), due, parent_id }),
     execute: async ({ title, due, parent_id }: Params, ctx: Ctx) => {
@@ -31,9 +31,12 @@ export const api: ApiTree = {
     patch: {
       description: "Change a task; only the given fields. done: true marks it done, false opens it again; parent_id moves it",
       access: Access.USER,
-      input: s.object({ title: s.optional(s.string()), due, done: s.optional(s.boolean()), parent_id }),
-      execute: async ({ id, title, due, done, parent_id }: Params, ctx: Ctx) => {
-        const change = Object.fromEntries(Object.entries({ title, due, done, parent_id }).filter(([, v]) => v !== undefined));
+      input: s.object({
+        title: s.optional(s.string()), due, done: s.optional(s.boolean()), parent_id,
+        usr_id: s.optional(s.number()).describe("The user responsible for it; 0 for no one"),
+      }),
+      execute: async ({ id, title, due, done, parent_id, usr_id }: Params, ctx: Ctx) => {
+        const change = Object.fromEntries(Object.entries({ title, due, done, parent_id, usr_id }).filter(([, v]) => v !== undefined));
         if (!await set(ctx.app, ctx.userId, Number(id), change)) throw notFound();
         return { ok: true };
       },
@@ -46,5 +49,32 @@ export const api: ApiTree = {
         return { ok: true };
       },
     },
+    access: {
+      get: {
+        description: "The groups given access to a task itself; it reaches the tasks below it too",
+        access: Access.USER,
+        execute: async ({ id }: Params, ctx: Ctx) => {
+          const list = await grants(ctx.app, ctx.userId, Number(id));
+          if (!list) throw notFound();
+          return list;
+        },
+      },
+      ":grp": {
+        paramSchema: s.number(),
+        put: {
+          description: "Give a group access to a task and the tasks below it: 2 to edit, 0 takes it back",
+          access: Access.USER,
+          input: s.object({ access: s.number() }),
+          execute: async ({ id, grp, access }: Params, ctx: Ctx) => {
+            if (!await grant(ctx.app, ctx.userId, Number(id), Number(grp), Number(access))) throw notFound();
+            return { ok: true };
+          },
+        },
+      },
+    },
   },
 };
+
+export function init(app: App, { signal }: { signal: AbortSignal }): void {
+  app.db.on("table:delete-after", ({ table, data }) => table.name === "usr" ? forget(app, Number(data.id)) : undefined, { signal });
+}

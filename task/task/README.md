@@ -8,12 +8,20 @@ import * as task from "@qino/qino/task";
 
 const id = await task.add(app, usrId, { title: "Renew domain", due: "2026-12-24" });
 await task.set(app, usrId, id, { done: true });
-await task.set(app, usrId, id, { parent_id: parentId }); // move it, last below parentId; 0 is the top
-await task.tasks(app, usrId);              // open ones, the due first
+await task.set(app, usrId, id, { parent_id: parentId }); // move it below parentId; 0 is the top
+await task.set(app, usrId, id, { usr_id: otherId });     // hand it over
+await task.grant(app, usrId, id, grpId, task.EDIT);      // share it and the tasks below it; 0 takes it back
+await task.tasks(app, usrId);              // the open ones they see, the due first, then the oldest
 await task.remove(app, usrId, id);         // with the tasks below it
 ```
+
+Access: `usr_id` is who is responsible for a task, they may edit it. Groups get access in `task_access`,
+so far only 2 (`EDIT`). Access reaches the tasks below and only adds, so a user's access to a task is the
+highest on it or a task above it. When a user is deleted, the tasks only they saw go, the others stay with
+`usr_id` 0.
 
 `due` is a date or a timestamp as the `calendar` module reads them. `done` is the time it was done, 0
 while open; marking a task done marks the open tasks below it done too, opening it again opens only it.
 
-API (`/api/task`, signed-in users, their own tasks only): `GET`, `POST`, `PATCH :id`, `DELETE :id`.
+API (`/api/task`, signed-in users, the tasks they see): `GET`, `POST`, `PATCH :id`, `DELETE :id`,
+`GET :id/access`, `PUT :id/access/:grp`.

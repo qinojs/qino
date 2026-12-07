@@ -3,57 +3,100 @@ import { sql, unixTime } from "@qino/qino";
 
 import type { App } from "@qino/qino";
 
-export type Task = { id: number; parent_id: number; usr_id: number; title: string; due: string; done: number; sort: number; created: number };
-/** What a caller may change; `done` true stamps the time, on the open tasks below it too, false opens only it again; `parent_id` moves it, last among its new siblings. */
-export type Change = { title?: string; due?: string; done?: boolean; parent_id?: number };
+export type Task = { id: number; parent_id: number; usr_id: number; title: string; due: string; done: number; created: number };
+/**
+ * What a caller may change. `done` true stamps the time, on the open tasks below it too, false opens only it again;
+ * `parent_id` moves it; `usr_id` hands it to who is responsible, 0 to no one.
+ */
+export type Change = { title?: string; due?: string; done?: boolean; parent_id?: number; usr_id?: number };
+/** A group's access to a task and the tasks below it. */
+export type Grant = { grp_id: number; access: number };
 
-/** A user's tasks, open ones by default: the due first, then in their order. */
-export const tasks = (app: App, usrId: number, { done = false } = {}): Promise<Task[]> =>
-  app.db.query`SELECT * FROM task WHERE usr_id = ${usrId} AND ${done ? sql`done > 0` : sql`done = 0`}
-    ORDER BY due = '', due, sort, id` as any;
+/** The access level to edit a task, the only one so far; the number leaves room for others. */
+export const EDIT = 2;
 
-/** A new task of `usrId`, last among its siblings. Resolves with its id; undefined if the parent isn't theirs. */
+/** The tasks `usrId` sees, open ones by default: the due first, then the oldest. */
+export const tasks = async (app: App, usrId: number, { done = false } = {}): Promise<Task[]> => !usrId ? [] :
+  await app.db.query`WITH RECURSIVE seen(id) AS (SELECT id FROM task WHERE usr_id = ${usrId}
+      UNION SELECT task_id FROM task_access WHERE grp_id IN (${groups(usrId)})
+      UNION SELECT task.id FROM task JOIN seen ON task.parent_id = seen.id)
+    SELECT * FROM task WHERE id IN (SELECT id FROM seen) AND ${done ? sql`done > 0` : sql`done = 0`}
+    ORDER BY due = '', due, id` as any;
+
+/** A new task, `usrId` responsible for it. Resolves with its id; undefined if they may not edit the parent. */
 export async function add(app: App, usrId: number, { title, due = "", parent_id = 0 }: Change & { title: string }): Promise<number | undefined> {
-  if (!await own(app, usrId, parent_id)) return;
-  const sort = await last(app, usrId, parent_id);
-  return Number(await app.db.table("task").insert({ usr_id: usrId, parent_id, title, due, done: 0, sort, created: unixTime() }));
+  if (await access(app, usrId, parent_id) < EDIT) return;
+  return Number(await app.db.table("task").insert({ usr_id: usrId, parent_id, title, due, done: 0, created: unixTime() }));
 }
 
-/** Change a task of `usrId`, only the given fields. Resolves false if it isn't theirs, or the new parent isn't or lies below it. */
+/** Change a task, only the given fields. Resolves false if `usrId` may not edit it, or the new parent, or that lies below it. */
 export async function set(app: App, usrId: number, id: number, { done, ...change }: Change): Promise<boolean> {
-  if (!id || !await own(app, usrId, id)) return false;
+  if (!id || await access(app, usrId, id) < EDIT) return false;
   const { parent_id } = change;
-  if (parent_id !== undefined) {
-    if (!await own(app, usrId, parent_id) || await below(app, parent_id, id)) return false;
-    Object.assign(change, { sort: await last(app, usrId, parent_id) });
-  }
+  if (parent_id !== undefined && (await access(app, usrId, parent_id) < EDIT || await below(app, parent_id, id))) return false;
   const now = unixTime();
   await app.db.table("task").update({ id, ...change, ...(done !== undefined && { done: done ? now : 0 }) });
   if (done) {
     const ids = await app.db.col`WITH RECURSIVE sub(id) AS (SELECT id FROM task WHERE parent_id = ${id}
       UNION ALL SELECT task.id FROM task JOIN sub ON task.parent_id = sub.id) SELECT id FROM sub`;
-    if (ids.length) await app.db.query`UPDATE task SET done = ${now} WHERE usr_id = ${usrId} AND done = 0 AND id IN (${sql.join(ids.map((i) => sql`${i}`), ",")})`;
+    if (ids.length) await app.db.query`UPDATE task SET done = ${now} WHERE done = 0 AND id IN (${sql.join(ids.map((i) => sql`${i}`), ",")})`;
   }
   return true;
 }
 
-/** Delete a task of `usrId` and the tasks below it. Resolves false if it isn't theirs. */
+/** Delete a task and the tasks below it. Resolves false if `usrId` may not edit it. */
 export async function remove(app: App, usrId: number, id: number): Promise<boolean> {
-  return !!id && await own(app, usrId, id) && await app.db.table("task").delete(id);
+  return !!id && await access(app, usrId, id) >= EDIT && await app.db.table("task").delete(id);
 }
 
-/** The sort for a new last child of `parent_id`. */
-async function last(app: App, usrId: number, parent_id: number): Promise<number> {
-  return Number((await app.db.row`SELECT MAX(sort) AS n FROM task WHERE usr_id = ${usrId} AND parent_id = ${parent_id}`)?.n ?? 0) + 1;
+/**
+ * The access of `usrId` to a task: the highest on it or a task above it, EDIT where they are responsible, 0 for
+ * none. Everyone may add at the top (0).
+ */
+export async function access(app: App, usrId: number, id: number): Promise<number> {
+  if (!id) return EDIT;
+  if (!usrId) return 0;
+  return Number(await app.db.one`${up(id)} SELECT MAX(a) FROM (SELECT ${sql.raw(String(EDIT))} AS a FROM up WHERE usr_id = ${usrId}
+    UNION ALL SELECT task_access.access FROM task_access JOIN up ON task_access.task_id = up.id
+      WHERE task_access.grp_id IN (${groups(usrId)})) x` ?? 0);
+}
+
+/** The groups given access to a task itself, not the inherited ones; undefined if `usrId` may not edit it. */
+export async function grants(app: App, usrId: number, id: number): Promise<Grant[] | undefined> {
+  if (!id || await access(app, usrId, id) < EDIT) return;
+  return app.db.query`SELECT grp_id, access FROM task_access WHERE task_id = ${id} ORDER BY grp_id` as any;
+}
+
+/** Give a group access to a task and the tasks below it; 0 takes it back. Resolves false if `usrId` may not edit it, or for another level. */
+export async function grant(app: App, usrId: number, id: number, grpId: number, level: number): Promise<boolean> {
+  if (!id || (level !== 0 && level !== EDIT) || await access(app, usrId, id) < EDIT) return false;
+  const table = app.db.table("task_access");
+  await (level > 0 ? table.ensure({ task_id: id, grp_id: grpId, access: level }) : table.delete({ task_id: id, grp_id: grpId }));
+  return true;
+}
+
+/**
+ * A deleted user's tasks: the ones only they saw go, with the tasks below them; the others stay, with no one
+ * responsible. Tasks above what others see stay too, to keep the tree whole.
+ */
+export async function forget(app: App, usrId: number): Promise<void> {
+  const ids = await app.db.col`WITH RECURSIVE
+      seen(id) AS (SELECT task_id FROM task_access UNION SELECT id FROM task WHERE usr_id <> ${usrId} AND usr_id <> 0
+        UNION SELECT task.id FROM task JOIN seen ON task.parent_id = seen.id),
+      kept(id) AS (SELECT id FROM seen UNION SELECT task.parent_id FROM task JOIN kept ON task.id = kept.id WHERE task.parent_id <> 0)
+    SELECT id FROM task WHERE usr_id = ${usrId} AND id NOT IN (SELECT id FROM kept)`;
+  for (const id of ids) await app.db.table("task").delete(id);
+  await app.db.exec`UPDATE task SET usr_id = 0 WHERE usr_id = ${usrId}`;
 }
 
 /** Whether task `id` is `ancestor` or lies below it. */
 async function below(app: App, id: number, ancestor: number): Promise<boolean> {
-  for (; id; id = Number((await app.db.row`SELECT parent_id FROM task WHERE id = ${id}`)?.parent_id ?? 0)) if (id === ancestor) return true;
-  return false;
+  return !!id && !!await app.db.one`${up(id)} SELECT 1 FROM up WHERE id = ${ancestor}`;
 }
 
-/** Whether task `id` belongs to `usrId`; 0, the top, is everyone's. */
-async function own(app: App, usrId: number, id: number): Promise<boolean> {
-  return !id || Number((await app.db.row`SELECT usr_id FROM task WHERE id = ${id}`)?.usr_id) === usrId;
-}
+/** Task `id` and the tasks above it, as the CTE `up`. */
+const up = (id: number) => sql`WITH RECURSIVE up(id, parent_id, usr_id) AS (SELECT id, parent_id, usr_id FROM task WHERE id = ${id}
+  UNION ALL SELECT task.id, task.parent_id, task.usr_id FROM task JOIN up ON task.id = up.parent_id)`;
+
+/** The groups of `usrId`, as a subquery. */
+const groups = (usrId: number) => sql`SELECT grp_id FROM usr_grp WHERE usr_id = ${usrId}`;
