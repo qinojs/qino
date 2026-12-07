@@ -31,7 +31,7 @@ new SelectorObserver({ on: async (el) => {
       const row = document.createElement("li"), title = document.createElement("span");
       title.textContent = item.title;
       const color = sourceColors.get(item.source);
-      const template = [...el.querySelectorAll("template[data-source-icon]")].find((template) => template.dataset.sourceIcon === item.source);
+      const template = el.querySelector(`template[data-source-icon="${CSS.escape(item.source)}"]`);
       if (template) {
         const icon = template.content.cloneNode(true);
         if (color) icon.querySelector("svg").style.color = color;

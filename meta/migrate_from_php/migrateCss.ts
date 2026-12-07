@@ -16,18 +16,17 @@ export async function migrateCss(app: App): Promise<void> {
   const modules = await app.db.col<string>`SELECT DISTINCT module FROM page WHERE module <> ''`;
   // longest first, so cms.cont.form1.fields2 wins over cms.cont.form1
   // the selector must name the module the node ends up with, not the one it came from
-  const pairs = modules
-    .map((m) => [".-m-" + m.replaceAll(".", "-"), `[qcms-mod="${currentModule(m).replace(/^cms\./, "")}"]`] as const)
-    .sort((a, b) => b[0].length - a[0].length);
+  const pairs = modules.sort((a, b) => b.length - a.length).map((m) => [
+    // not followed by a name character — ".-m-cms-cont-form1" must not eat "…-fields2"
+    new RegExp(RegExp.escape(".-m-" + m.replaceAll(".", "-")) + "(?![\\w-])", "g"),
+    `[qcms-mod="${currentModule(m).replace(/^cms\./, "")}"]`,
+  ] as const);
 
   let files = 0, hits = 0;
   for await (const path of cssFiles(app.dir + "data/")) {
     const before = await fs.text(path);
     let after = before;
-    for (const [legacy, current] of pairs) {
-      // not followed by a name character — ".-m-cms-cont-form1" must not eat "…-fields2"
-      after = after.replaceAll(new RegExp(RegExp.escape(legacy) + "(?![\\w-])", "g"), current);
-    }
+    for (const [legacy, current] of pairs) after = after.replaceAll(legacy, current);
     after = after.replaceAll(/\.-pid(\d+)(?![\w-])/g, '[qcms-id="$1"]');
     after = after.replaceAll(/\/qg\/([A-Za-z0-9._-]+)\//g, (_match, module) =>
       relativeDir(path, `${app.dir}data/${dataDir(module)}/`)

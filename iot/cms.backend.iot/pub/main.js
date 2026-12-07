@@ -172,7 +172,7 @@ initNode("backend.iot", (el) => {
     }
     const save = event.submitter?.value === "save";
     let data;
-    try { data = input(form, save); } catch (error) { return await alert(error?.message || String(error)); }
+    try { data = input(form, save); } catch (error) { return alert(error?.message || String(error)); }
     // Calling an action changes nothing on the page; saving a command lists it.
     const send = form.hasAttribute("data-iot-action") && !save ? call : execute;
     await send(event.submitter ?? form.querySelector("button[type=submit]"), data);

@@ -51,7 +51,7 @@ async function hint(node: Node) {
   // the identity's backend page, where whoever may open it changes name and address
   const backend = await node.cms.nodeByModule("cms.backend.config.identity");
   const page = backend && await backend.isReadable() ? await backend.page() : undefined;
-  const source = await t`Name, address and numbers come from the identity.`;
+  const source = t`Name, address and numbers come from the identity.`;
   return html.async`<u2-alert open variant=info>
   ${t`A template, not legal advice: check that the texts match what this website really does.`}
   ${page ? html.async`<a href="${page.url()}">${source}</a>` : source}

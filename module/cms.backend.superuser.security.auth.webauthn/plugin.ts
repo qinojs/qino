@@ -51,10 +51,6 @@ async function render(node: Node) {
       </form>`;
   });
 
-  const empty = !rows.length
-    ? html`<tr><td colspan=9 style="text-align:center;color:#888;padding:1em">No credentials registered.`
-    : "";
-
   const rpId = String(await node.app.settings["auth.webauthn"].rpId ?? "") || "(host of core.url)";
 
   return html`<div class=u2-flex>
@@ -81,7 +77,7 @@ async function render(node: Node) {
         <th>Registered
         <th>Last used
         <th width=80>
-      <tbody>${trs.length ? html.join(trs, "\n") : empty}
+      <tbody>${trs.length ? html.join(trs, "\n") : html`<tr><td colspan=9 style="text-align:center;color:#888;padding:1em">No credentials registered.`}
     </table>
   </div>
 </div>

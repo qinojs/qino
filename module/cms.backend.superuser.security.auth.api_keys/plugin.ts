@@ -94,8 +94,6 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
       </form>`;
   });
 
-  const empty = html`<tr><td colspan=7 style="text-align:center;padding:1em">No API keys.`;
-
   return html`<thead><tr>
       <th>ID
       <th>User
@@ -104,5 +102,5 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
       <th>Created
       <th>Expires
       <th width=80>
-    <tbody>${trs.length ? html.join(trs, "\n") : empty}`;
+    <tbody>${trs.length ? html.join(trs, "\n") : html`<tr><td colspan=7 style="text-align:center;padding:1em">No API keys.`}`;
 }

@@ -239,7 +239,7 @@ initNode("backend.ai.agents", (el) => {
     const list = box.firstElementChild;
     const after = Number(list?.querySelector(":scope > [data-message]:last-child")?.dataset.message ?? 0);
     const more = document.createElement("template");
-    more.innerHTML = await api.cms.node(nid).html.part("conversation").post({ vars: { session, after } }).catch(() => "");
+    more.innerHTML = await node.html.part("conversation").post({ vars: { session, after } }).catch(() => "");
     const part = more.content.firstElementChild, news = [...part?.children ?? []];
     if (part) working("running" in part.dataset);
     if (list && news.length) {

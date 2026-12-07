@@ -37,9 +37,7 @@ async function render(node: Node) {
   const t = node.app.t;
   const note = await act(node.app, postedVars(node.id));
   const settings = node.app.settings["social.bluesky"];
-  const url = String(await settings.url ?? "https://bsky.social");
-  const handle = String(await settings.handle ?? "");
-  const configured = !!await settings.appPassword;
+  const [url, handle, pw] = await Promise.all([settings.url, settings.handle, settings.appPassword]);
   return html.async`<div class=u2-card>
     <div class=-head>${t`Bluesky`}</div>
     <form class=-body method=post>
@@ -47,10 +45,10 @@ async function render(node: Node) {
       ${note ? html`<p>${note}</p>` : ""}
       <p><small><a href="https://bsky.app/settings/app-passwords" target=_blank rel=noopener>${t`Open Bluesky app passwords`}</a></small>
       <u2-fields>
-        ${t`Server URL`} <input type=url name=url value="${url}" required>
+        ${t`Server URL`} <input type=url name=url value="${url ?? "https://bsky.social"}" required>
         ${t`Handle`} <input name=handle value="${handle}" placeholder="name.bsky.social" required>
         ${t`App password`} <input type=password name=appPassword autocomplete=new-password
-          placeholder="${configured ? t`Configured — leave empty to keep` : ""}">
+          placeholder="${pw ? t`Configured — leave empty to keep` : ""}">
       </u2-fields>
       <button name=save value=1>${t`Save and check`}</button>
       <button name=check value=1>${t`Check`}</button>

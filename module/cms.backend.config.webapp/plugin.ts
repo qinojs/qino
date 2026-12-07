@@ -18,10 +18,10 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 }
 
 export async function backendDashboardWidget(app: App): Promise<HtmlString> {
-  const settings = app.settings.webapp;
+  const [name, display] = await Promise.all([app.settings.identity.name, app.settings.webapp.display]);
   return html`<div style="padding:1rem">
-  <strong>${await app.settings.identity.name || "—"}</strong>
-  <div>${await settings.display}</div>
+  <strong>${name || "—"}</strong>
+  <div>${display}</div>
   <div>${app.appUrl}</div>
 </div>`;
 }

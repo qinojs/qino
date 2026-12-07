@@ -19,14 +19,13 @@ if (cfg) {
         banner.style.cssText = "position:fixed;bottom:1rem;right:1rem;z-index:9999;padding:.75rem 1rem;background:#fff3cd;color:#664d03;border:1px solid #ffecb5;border-radius:.375rem;display:flex;gap:.75rem;align-items:center";
         document.body.append(banner);
       }
-      banner.innerHTML = "";
       const span = document.createElement("span");
       span.textContent = `Currently being edited by ${res.username}.`;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = "Take over";
       btn.addEventListener("click", () => ping(true));
-      banner.append(span, btn);
+      banner.replaceChildren(span, btn);
     } else if (banner) {
       banner.remove();
       banner = null;

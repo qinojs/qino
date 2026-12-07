@@ -67,8 +67,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
   /** Nav levels, as deep as the tree goes; only the active branch expands, only level 1 shows the
    *  module icon. */
   async function nav(nodes: Node[], level: number): Promise<HtmlString> {
-    const out = [];
-    for (const child of nodes) {
+    return html.join(await Promise.all(nodes.map(async (child) => {
       const active = await page.in(child);
       const subs = [...(await child.children({ access: 1, visible: true })).values()];
       const sub = active && subs.length ? html`<ul>${await nav(subs, level + 1)}</ul>` : "";
@@ -79,11 +78,9 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
         ? html`<u2-ico class=-subIcon icon="${active ? "expand_less" : "expand_more"}" aria-hidden=true>${active ? "⌃" : "⌄"}</u2-ico>`
         : "";
       const classes = `-item ${active ? "-active" : ""} ${subs.length ? "-hasSub" : ""}`;
-      const item = html`<li><a class="${classes}" style="--level:${level}" href="${await child.url()}">${icon}${
+      return html`<li><a class="${classes}" style="--level:${level}" href="${await child.url()}">${icon}${
         await (await child.title()).string()}${subIcon}</a>${sub}`;
-      out.push(item);
-    }
-    return html.join(out);
+    })));
   }
   const navHtml = await nav(navItems, 1);
 

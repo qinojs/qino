@@ -22,12 +22,9 @@ export function getCmsVers(ctx: Ctx): CmsVersState {
 
 /** Preload all page data into the cache, so later reads in another space/log stay correct. */
 export async function nodeLoadRuntimeCache(node: Node): Promise<void> {
-    await node.files();
-    const ctx = getCtx();
-    for (const l of ctx.app.languages.all) {
-        await node.title(l);
-        await node.urlSeo(l);
-        for (const text of (await node.texts()).values()) await text.lang(l).get();
+    const [, texts] = await Promise.all([node.files(), node.texts()]);
+    for (const l of getCtx().app.languages.all) {
+        await Promise.all([node.title(l), node.urlSeo(l), ...texts.values().map((t) => t.lang(l).get())]);
     }
 }
 

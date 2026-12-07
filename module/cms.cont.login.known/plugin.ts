@@ -29,19 +29,17 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     const email = (await clientUsr.user())?.username;
     if (!email) continue;
     const saveLogin = clientUsr.save_login;
-    const saveLoginChecked = saveLogin ? " checked" : "";
-    const showPwField = !saveLogin;
 
     out.push(html.async`<form method=post>
   ${
       showSaveLogin
-        ? html.async`<label><input name=save_login type=checkbox value=1${saveLoginChecked}>${t`Stay logged in`}</label>`
+        ? html.async`<label><input name=save_login type=checkbox value=1${saveLogin ? " checked" : ""}>${t`Stay logged in`}</label>`
         : ""
     }
   ${email}
   <input name=email type=text value="${email}" autocomplete=username readonly hidden>
   <input type=hidden name=csrfToken value="${csrfToken}">
-  ${showPwField ? html`<input name=pw type=password autocomplete=current-password>` : ""}
+  ${saveLogin ? "" : html`<input name=pw type=password autocomplete=current-password>`}
   <button name=core_login>${t`Log in`}</button>
 </form>\n`);
   }

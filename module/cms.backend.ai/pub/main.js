@@ -96,7 +96,7 @@ initNode("backend.ai", (el) => {
     if (!res?.ok) { output.replaceChildren(res?.message || await t`Error`, raw); return; }
     const by = document.createElement("pre");
     by.textContent = `${res.tried.map((c) => `${c.model} @ ${c.provider}${c.error ? ` ✕ ${c.error}` : " ✓"}`).join("\n")}\n${res.ms} ms`;
-    output.replaceChildren(...await shown(form.elements.capability.value, res.result), by, raw);
+    output.replaceChildren(...shown(form.elements.capability.value, res.result), by, raw);
   });
 
   el.addEventListener("click", async (e) => {
@@ -145,7 +145,7 @@ initNode("backend.ai", (el) => {
     }[f.capability.value]();
   };
   // the answer as fits it: images as images, vectors by their size, the rest as text
-  const shown = async (capability, result) => {
+  const shown = (capability, result) => {
     if (capability === "image") return result.map((src) => Object.assign(document.createElement("img"), { src }));
     if (capability === "speak" || capability === "music") return [Object.assign(document.createElement("audio"), { src: result, controls: true })];
     const text = {

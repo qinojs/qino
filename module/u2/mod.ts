@@ -97,7 +97,7 @@ export async function page(ctx: Ctx, title: string, body: HtmlString, { status =
   doc.title = title;
   doc.meta.robots = "noindex, nofollow";
   ctx.res.headers.set("Referrer-Policy", "no-referrer");
-  doc.content = (await html.async`<main>${logo ? html`<img src="${logo}" alt="">` : ""}<h1>${title}</h1>${body}</main>`).html;
+  doc.content = html`<main>${logo ? html`<img src="${logo}" alt="">` : ""}<h1>${title}</h1>${body}</main>`.html;
   ctx.res.status = status;
   throw new Output();
 }

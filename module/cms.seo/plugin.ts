@@ -28,11 +28,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       FROM node_changed nc JOIN log l ON l.id = nc.log_id GROUP BY nc.page_id`)
       changed.set(Number(row.page_id), Number(row.time));
     const langs = app.languages.all;
-    const addresses = async (n: Node) => {
-      const url: Record<string, string> = {};
-      for (const lang of langs) url[lang] = base + await n.urlSeo(lang);
-      return url;
-    };
+    const addresses = (n: Node) =>
+      Promise.all(langs.map(async (lang) => [lang, base + await n.urlSeo(lang)])).then(Object.fromEntries);
     const walk = async (node: Node) => {
       for (const page of (await node.children({ type: "p" })).values()) {
         if (!await page.isPublic() || !await page.isOnline()) continue;
