@@ -9,7 +9,6 @@
   "Delete this task and the tasks below it?": "Diese Aufgabe und alle darunter löschen?",
   "Details": "Details",
   "Done": "Erledigt",
-  "Done of the tasks below": "Erledigt von den Aufgaben darunter",
   "Due": "Fällig",
   "Monthly": "Monatlich",
   "New task": "Neue Aufgabe",
@@ -26,5 +25,6 @@
   "Show done tasks": "Erledigte anzeigen",
   "Title": "Titel",
   "Weekly": "Wöchentlich",
-  "Yearly": "Jährlich"
+  "Yearly": "Jährlich",
+  "{0} of {1} done": "{0} von {1} erledigt"
 }

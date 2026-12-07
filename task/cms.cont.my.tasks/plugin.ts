@@ -31,13 +31,16 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
         UNION ALL SELECT sub.above, task.id, task.done FROM task JOIN sub ON task.parent_id = sub.id
       ) SELECT above AS id, COUNT(*) AS n, SUM(CASE WHEN done > 0 THEN 1 ELSE 0 END) AS done FROM sub GROUP BY above` : [],
   ]);
-  const progress = new Map(below.map((r) => [Number(r.id), `${Number(r.done)}/${Number(r.n)}`]));
+  const progress = new Map(await Promise.all(below.map(async (r) => {
+    const done = Number(r.done), n = Number(r.n);
+    return [Number(r.id), html`<progress class=-progress value=${done} max=${n} title="${await t`${done} of ${n} done`}"></progress>`] as const;
+  })));
   const sharedIds = new Set(shared.map(Number));
   const who = new Map(names.map((u) => [Number(u.id), person(u).name]));
 
   const l = {
     done: await t`Done`, title: await t`Title`, due: await t`Due`, shared: await t`Shared`,
-    add: await t`Add a task below`, progress: await t`Done of the tasks below`, details: await t`Details`, nobody: await t`No one responsible`,
+    add: await t`Add a task below`, details: await t`Details`, nobody: await t`No one responsible`,
   };
   const often: Record<string, string> = {
     "FREQ=DAILY": await t`Daily`, "FREQ=WEEKLY": await t`Weekly`, "FREQ=MONTHLY": await t`Monthly`, "FREQ=YEARLY": await t`Yearly`,
@@ -49,7 +52,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
       <input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>
       <input class=-title value="${task.title}" required aria-label="${l.title}">
       ${task.usr_id === me ? "" : html`<span class=-who>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</span>`}
-      ${progress.has(task.id) ? html`<span class=-progress title="${l.progress}">${progress.get(task.id)}</span>` : ""}
+      ${progress.get(task.id) ?? ""}
       ${task.repeat ? html`<span class=-repeat title="${task.repeat}">↻ ${often[task.repeat] ?? task.repeat}</span>` : ""}
       ${sharedIds.has(task.id) ? html`<u2-ico class=-shared icon=group title="${l.shared}" aria-label="${l.shared}">👥</u2-ico>` : ""}
       <input class=-due type=date value="${task.due.slice(0, 10)}" aria-label="${l.due}">

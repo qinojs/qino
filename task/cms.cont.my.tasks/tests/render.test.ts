@@ -85,7 +85,7 @@ test("a task with tasks below shows how many of them are done, at any depth", ()
   await set(app, 7, (await add(app, 7, { title: "subsub", parent_id: sub }))!, { done: true });
   await add(app, 7, { title: "beside", parent_id: top });
   const out = await render(app, 7);
-  assertStringIncludes(out, `<span class=-progress title="Done of the tasks below">1/3</span>`);
-  assertStringIncludes(out, `>1/1</span>`);
+  assertStringIncludes(out, `<progress class=-progress value=1 max=3 title="1 of 3 done"></progress>`);
+  assertStringIncludes(out, `value=1 max=1`);
   assertEquals(out.match(/-progress/g)?.length, 2);
 }));

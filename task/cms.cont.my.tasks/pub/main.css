@@ -28,7 +28,6 @@
     border-color: color-mix(in srgb, currentColor 25%, transparent);
   }
   .-who,
-  .-progress,
   .-repeat,
   .-shared {
     font-size: .85em;
@@ -37,9 +36,28 @@
   .-shared {
     --size: 1.2em;
   }
-  .-progress,
   .-due {
     font-variant-numeric: tabular-nums;
+  }
+  /* a thin, quiet bar: how many of the tasks below are done */
+  .-progress {
+    appearance: none;
+    inline-size: 2.5rem;
+    block-size: .25rem;
+    border: 0;
+    border-radius: .25rem;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    color: color-mix(in srgb, currentColor 40%, transparent);
+    overflow: hidden;
+  }
+  .-progress::-webkit-progress-bar {
+    background: none;
+  }
+  .-progress::-webkit-progress-value {
+    background: currentColor;
+  }
+  .-progress::-moz-progress-bar {
+    background: currentColor;
   }
   .-due {
     border-color: transparent;
