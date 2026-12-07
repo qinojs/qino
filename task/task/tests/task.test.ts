@@ -32,12 +32,37 @@ test("open tasks come due first; done ones drop out and come back", () => withAp
   assertEquals((await tasks(app, 7)).at(-1)?.title, "a2");
 }));
 
-test("only one's own tasks; deleting a project deletes its tasks", () => withApp(async (app) => {
-  const project = (await add(app, 7, { title: "project" }))!;
-  const sub = (await add(app, 7, { title: "step", parent_id: project }))!;
-  assertEquals(await add(app, 8, { title: "intruder", parent_id: project }), undefined);
+test("only one's own tasks; deleting a task deletes the tasks below it", () => withApp(async (app) => {
+  const top = (await add(app, 7, { title: "top" }))!;
+  const sub = (await add(app, 7, { title: "step", parent_id: top }))!;
+  assertEquals(await add(app, 8, { title: "intruder", parent_id: top }), undefined);
   assertEquals(await set(app, 8, sub, { done: true }), false);
-  assertEquals(await remove(app, 8, project), false);
-  assertEquals(await remove(app, 7, project), true);
+  assertEquals(await remove(app, 8, top), false);
+  assertEquals(await remove(app, 7, top), true);
   assertEquals((await tasks(app, 7)).length, 0);
+}));
+
+test("a task moves under another of one's own, never below itself", () => withApp(async (app) => {
+  const top = (await add(app, 7, { title: "top" }))!;
+  const step = (await add(app, 7, { title: "step", parent_id: top }))!;
+  const loose = (await add(app, 7, { title: "loose" }))!;
+  const other = (await add(app, 8, { title: "other's" }))!;
+  assertEquals(await set(app, 7, loose, { parent_id: top }), true);
+  const moved = (await tasks(app, 7)).find((t) => t.id === loose)!;
+  assertEquals([moved.parent_id, moved.sort], [top, 2]);
+  assertEquals(await set(app, 7, top, { parent_id: step }), false);
+  assertEquals(await set(app, 7, top, { parent_id: top }), false);
+  assertEquals(await set(app, 7, loose, { parent_id: other }), false);
+  assertEquals(await set(app, 7, loose, { parent_id: 0 }), true);
+}));
+
+test("done marks the open tasks below it done; opening it again opens only it", () => withApp(async (app) => {
+  const top = (await add(app, 7, { title: "top" }))!;
+  const sub = (await add(app, 7, { title: "sub", parent_id: top }))!;
+  await add(app, 7, { title: "subsub", parent_id: sub });
+  await add(app, 7, { title: "beside" });
+  await set(app, 7, top, { done: true });
+  assertEquals((await tasks(app, 7)).map((t) => t.title), ["beside"]);
+  await set(app, 7, top, { done: false });
+  assertEquals((await tasks(app, 7)).map((t) => t.title), ["top", "beside"]);
 }));

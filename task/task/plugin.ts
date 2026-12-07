@@ -7,6 +7,7 @@ import type { ApiTree, Ctx, Params } from "@qino/qino";
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
 const due = s.optional(s.string()).describe("By when: a date (2026-12-24) or a timestamp; empty for none");
+const parent_id = s.optional(s.number()).describe("The task it is part of; 0 for the top");
 const notFound = () => new ApiError(404, "Not found");
 
 export const api: ApiTree = {
@@ -18,7 +19,7 @@ export const api: ApiTree = {
   post: {
     description: "Add a task for the current user",
     access: Access.USER,
-    input: s.object({ title: s.string(), due, parent_id: s.optional(s.number()).describe("The task it is part of") }),
+    input: s.object({ title: s.string(), due, parent_id }),
     execute: async ({ title, due, parent_id }: Params, ctx: Ctx) => {
       const id = await add(ctx.app, ctx.userId, { title: String(title), due: due as string, parent_id: parent_id as number });
       if (!id) throw notFound();
@@ -28,11 +29,11 @@ export const api: ApiTree = {
   ":id": {
     paramSchema: s.number(),
     patch: {
-      description: "Change a task; only the given fields. done: true marks it done, false opens it again",
+      description: "Change a task; only the given fields. done: true marks it done, false opens it again; parent_id moves it",
       access: Access.USER,
-      input: s.object({ title: s.optional(s.string()), due, done: s.optional(s.boolean()) }),
-      execute: async ({ id, title, due, done }: Params, ctx: Ctx) => {
-        const change = Object.fromEntries(Object.entries({ title, due, done }).filter(([, v]) => v !== undefined));
+      input: s.object({ title: s.optional(s.string()), due, done: s.optional(s.boolean()), parent_id }),
+      execute: async ({ id, title, due, done, parent_id }: Params, ctx: Ctx) => {
+        const change = Object.fromEntries(Object.entries({ title, due, done, parent_id }).filter(([, v]) => v !== undefined));
         if (!await set(ctx.app, ctx.userId, Number(id), change)) throw notFound();
         return { ok: true };
       },

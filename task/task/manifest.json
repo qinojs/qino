@@ -1,6 +1,6 @@
 {
   "name": "task",
-  "description": "Tasks: what someone has to do, by when; a task with tasks below it is a project.",
+  "description": "Tasks: what someone has to do, by when, with tasks below them to any depth.",
   "dependencies": [
     "core"
   ],
