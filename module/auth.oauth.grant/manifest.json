@@ -12,7 +12,6 @@
     "manifest.json",
     "mod.ts",
     "plugin.ts",
-    "pub/module.svg",
-    "tests/grant.test.ts"
+    "pub/module.svg"
   ]
 }

@@ -12,7 +12,6 @@
     "plugin.ts",
     "pub/main.css",
     "pub/main.js",
-    "pub/module.svg",
-    "tests/task.test.ts"
+    "pub/module.svg"
   ]
 }
