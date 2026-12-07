@@ -22,9 +22,10 @@ new SelectorObserver({ on: async (el) => {
       const [year, month, day] = value.split("-").map(Number);
       return new Date(year, month - 1, day);
     };
-    const format = (value) => new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
-      dateStyle: "medium", ...(/[Tt ]/.test(value) && { timeStyle: "short" }),
-    }).format(date(value));
+    const lang = document.documentElement.lang || undefined;
+    const dFmt = new Intl.DateTimeFormat(lang, { dateStyle: "medium" });
+    const dtFmt = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
+    const format = (v) => (/[Tt ]/.test(v) ? dtFmt : dFmt).format(date(v));
     const sorted = items.sort((a, b) => date(a.start) - date(b.start)).slice(0, 10);
     list.replaceChildren();
     for (const item of sorted) {
@@ -50,8 +51,8 @@ new SelectorObserver({ on: async (el) => {
       else {
         const last = date(item.end);
         last.setDate(last.getDate() - 1);
-        const end = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: "medium" }).format(last);
-        time.textContent = format(item.start) === end ? end : `${format(item.start)} – ${end}`;
+        const start = format(item.start), end = dFmt.format(last);
+        time.textContent = start === end ? end : `${start} – ${end}`;
       }
       row.append(document.createElement("br"), time);
       list.append(row);

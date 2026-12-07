@@ -1,7 +1,6 @@
 import { test } from "node:test";
-import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
 import { collection, index } from "@qino/qino/ai.embed";
-import { embeddingTable, embedFakeApp as fakeApp } from "@qino/qino/tests";
+import { assertEquals, assertStringIncludes, embeddingTable, embedFakeApp as fakeApp } from "@qino/qino/tests";
 
 import { cms } from "../plugin.ts";
 

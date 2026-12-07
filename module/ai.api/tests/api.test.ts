@@ -1,9 +1,8 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
 import { Db, invoke, Output, requestStorage } from "@qino/qino";
-import { assertEquals, assertRejects, fakeT, testContext } from "@qino/qino/tests";
 import { AiError } from "@qino/qino/ai";
-import { aiCapabilities, aiDbSchema as aiSchema } from "@qino/qino/tests";
+import { aiCapabilities, aiDbSchema as aiSchema, assertEquals, assertRejects, fakeT, testContext } from "@qino/qino/tests";
 
 import { api } from "../api.ts";
 

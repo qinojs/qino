@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import { sql } from "@qino/qino";
-import { assertEquals } from "@qino/qino/tests";
 import { create, search } from "@qino/qino/ai.embed";
-import { embedFakeApp as fakeApp } from "@qino/qino/tests";
+import { assertEquals, embedFakeApp as fakeApp } from "@qino/qino/tests";
 
 import schema from "../dbschema.json" with { type: "json" };
 import { sync } from "../mod.ts";

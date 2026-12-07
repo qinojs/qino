@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import { Db } from "@qino/qino";
-import { aiDbSchema, assertEquals, assertStringIncludes, Emitter, fakeT } from "@qino/qino/tests";
-import { statsDbSchema as statsSchema, statsInit as init } from "@qino/qino/tests";
+import { aiDbSchema, assertEquals, assertStringIncludes, Emitter, fakeT, statsDbSchema as statsSchema, statsInit as init } from "@qino/qino/tests";
 
 import { cms } from "../plugin.ts";
 

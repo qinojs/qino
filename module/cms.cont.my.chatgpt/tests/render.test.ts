@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import { App, fs } from "@qino/qino";
-import { assertStringIncludes } from "@qino/qino/tests";
-import { chatgptStore as store } from "@qino/qino/tests";
+import { assertStringIncludes, chatgptStore as store } from "@qino/qino/tests";
 
 import { cms } from "../plugin.ts";
 
