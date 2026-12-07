@@ -40,6 +40,16 @@
   .-due:not([value=""]) {
     opacity: 1;
   }
+  .-done > .-row .-title {
+    text-decoration: line-through;
+    opacity: .5;
+  }
+  .-show {
+    display: block;
+    margin-block-start: .5rem;
+    font-size: .85em;
+    opacity: .7;
+  }
   .-new {
     display: flex;
     gap: .5rem;

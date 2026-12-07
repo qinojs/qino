@@ -8,15 +8,17 @@ import type { Task } from "@qino/qino/task";
 
 const NAME = "cms.cont.my.tasks";
 
-/** One's own tasks and the ones shared with one's groups, as a tree: for no one else's eyes. */
-async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
+/** One's own tasks and the ones shared with one's groups, as a tree: for no one else's eyes. `vars.done` shows the done ones too. */
+async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string, unknown> }): Promise<HtmlString> {
   const t = node.app.t.in(NAME);
   if (!ctx.userId) return html.async`<div class=u2-width><p>${t`Please sign in to see your tasks.`}</p></div>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
   u2.assets(ctx, ["el/menubutton/menubutton.css", "el/menubutton/menubutton.js"]);
 
   const { db } = node.app, me = ctx.userId;
-  const list = await tasks(node.app, me);
+  const showDone = vars?.done === true;
+  // the open ones first, among their siblings too
+  const list = [...await tasks(node.app, me), ...showDone ? await tasks(node.app, me, { done: true }) : []];
   const ids = list.map((task) => task.id), others = [...new Set(list.map((task) => task.usr_id))].filter((id) => id && id !== me);
   const [shared, names, groups] = await Promise.all([
     ids.length ? db.col`SELECT DISTINCT task_id FROM task_access WHERE task_id IN (${sql.join(ids.map((id) => sql`${id}`), ",")})` : [],
@@ -31,11 +33,11 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     add: await t`Add a task below`, assign: await t`Assign…`, move: await t`Move…`, share: await t`Share…`, remove: await t`Delete`,
     nobody: await t`No one responsible`,
   };
-  // a task whose parent isn't in the list (done, or not shared) stands at the top
+  // a task whose parent isn't in the list (done and hidden, or not shared) stands at the top
   const known = new Set(ids), below = Map.groupBy(list, (task) => known.has(task.parent_id) ? task.parent_id : 0);
-  const items = (parent: number): HtmlString[] => (below.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-usr=${task.usr_id}>
+  const items = (parent: number): HtmlString[] => (below.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-usr=${task.usr_id}${task.done ? html` class=-done` : ""}>
     <div class=-row>
-      <input type=checkbox aria-label="${l.done}">
+      <input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>
       <input class=-title value="${task.title}" required aria-label="${l.title}">
       ${task.usr_id === me ? "" : html`<span class=-who>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</span>`}
       ${sharedIds.has(task.id) ? html`<span class=u2-badge>${l.shared}</span>` : ""}
@@ -54,12 +56,13 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     ${below.has(task.id) ? html`<ul>${items(task.id)}</ul>` : ""}
   </li>`);
 
-  return html.async`<div class=u2-width>
+  return html.async`<div class=u2-width${showDone ? html` data-done` : ""}>
   ${list.length ? html`<ul class=-tree>${items(0)}</ul>` : html.async`<p>${t`Nothing to do.`}</p>`}
   <form class=-new>
     <input name=title required autocomplete=off placeholder="${t`New task`}" aria-label="${t`New task`}">
     <button>${t`Add`}</button>
   </form>
+  <label class=-show><input type=checkbox${showDone ? html` checked` : ""}> ${t`Show done tasks`}</label>
   <template class=-groups>${groups.map((g) => html`<label><input type=checkbox name=${g.id}> ${g.name}</label>`)}</template>
 </div>`;
 }

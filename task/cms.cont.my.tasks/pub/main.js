@@ -6,7 +6,7 @@ const t = tAll.in("cms.cont.my.tasks");
 const dialogs = () => import("@qino/u2/js/dialog/dialog.js");
 
 initNode("cont.my.tasks", (el, { signal }) => {
-  const reload = () => cms.reloadNode(el.getAttribute("qcms-id"));
+  const reload = () => cms.reloadNode(el.getAttribute("qcms-id"), { done: el.hasAttribute("data-done") });
   /** Run a change, then show the list anew unless it says false; on failure say why and show the list as it is. */
   const run = async (fn, again = true) => {
     try {
@@ -19,9 +19,11 @@ initNode("cont.my.tasks", (el, { signal }) => {
   };
   const taskOf = (target) => target.closest("[data-id]")?.dataset.id;
 
-  // a title or due date is saved as it changes; done drops the task, and the ones below it, out of the list
+  // a title or due date is saved as it changes; done drops the task, and the ones below it, out of the list,
+  // unless the done ones are shown: there, unticking opens it again
   el.addEventListener("change", (e) => {
     const id = taskOf(e.target), input = e.target;
+    if (input.closest(".-show")) return cms.reloadNode(el.getAttribute("qcms-id"), { done: input.checked });
     if (!id) return;
     if (input.type === "checkbox") return run(() => api.task[id].patch({ done: input.checked }));
     if (input.matches(".-due")) return run(() => api.task[id].patch({ due: input.value }), false);

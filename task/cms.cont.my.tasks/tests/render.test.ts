@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { App, fs } from "@qino/qino";
 import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
-import { add, EDIT, grant } from "@qino/qino/task";
+import { add, EDIT, grant, set } from "@qino/qino/task";
 
 import { cms } from "../plugin.ts";
 
@@ -20,9 +20,9 @@ async function withApp(fn: (app: App) => Promise<void>) {
   }
 }
 
-const render = async (app: App, userId: number) => {
+const render = async (app: App, userId: number, vars?: Record<string, unknown>) => {
   const ctx = { lang: "en", userId, res: { headers: new Headers(), html: { importMap: new Map([["@u2/", ""]]), styles: new Set(), scripts: new Set() } } };
-  return String(await cms.node.render({ app } as never, { ctx } as never));
+  return String(await cms.node.render({ app } as never, { ctx, vars } as never));
 };
 
 test("a visitor is asked to sign in", () => withApp(async (app) => {
@@ -55,4 +55,16 @@ test("nothing to do, and no sharing without a group", () => withApp(async (app) 
   assertStringIncludes(out, "Nothing to do.");
   await add(app, 7, { title: "alone" });
   assertEquals((await render(app, 7)).includes("data-act=share"), false);
+}));
+
+test("done tasks only on demand, ticked and struck through, below their open siblings", () => withApp(async (app) => {
+  const top = (await add(app, 7, { title: "top" }))!;
+  const gone = (await add(app, 7, { title: "gone", parent_id: top }))!;
+  await add(app, 7, { title: "open", parent_id: top });
+  await set(app, 7, gone, { done: true });
+  assertEquals((await render(app, 7)).includes("gone"), false);
+  const out = await render(app, 7, { done: true });
+  assertStringIncludes(out, `data-id=${gone} data-usr=7 class=-done>`);
+  assertEquals(/value="open"[\s\S]*value="gone"/.test(out), true);
+  assertStringIncludes(out, "data-done");
 }));
