@@ -25,7 +25,16 @@ initNode("cont.my.tasks", (el, { signal }) => {
     const id = taskOf(e.target), input = e.target;
     if (input.closest(".-show")) return cms.reloadNode(el.getAttribute("qcms-id"), { done: input.checked });
     if (!id) return;
-    if (input.type === "checkbox") return run(() => api.task[id].patch({ done: input.checked }));
+    if (input.type === "checkbox") return run(async () => {
+      // done takes the open tasks below along, unless it repeats: ask first
+      const item = input.closest("[data-id]"), bar = item.querySelector(":scope > .-row progress");
+      const open = bar ? bar.max - bar.value : 0;
+      if (input.checked && open && !item.dataset.repeat && !await (await dialogs()).confirm(await t`Still open below: ${open}. Mark them done too?`)) {
+        input.checked = false;
+        return false;
+      }
+      return api.task[id].patch({ done: input.checked });
+    });
     if (input.matches(".-due")) {
       input.defaultValue = input.value; // the markup knows it has a date: it stays in sight
       return run(() => api.task[id].patch({ due: input.value }), false);
