@@ -1,0 +1,36 @@
+import { test } from "node:test";
+import { App, fs, invoke, requestStorage } from "@qino/qino";
+import { assertEquals, assertRejects, testContext } from "@qino/qino/tests";
+
+import { api } from "../plugin.ts";
+
+test("api: add, share with a group, hand over, and the group member edits", async () => {
+  const dir = await fs.tempDir() + "/";
+  const app = new App({ db: "sqlite::memory:", dir });
+  app.stores.add(new URL("../../../module/store.json", import.meta.url));
+  const store = app.stores.add(new URL("../../store.json", import.meta.url));
+  try {
+    await app.init();
+    await store.install("task");
+    const as = async <T>(userId: number, method: string, path: string, input?: Record<string, unknown>) =>
+      requestStorage.run(await testContext({ url: "https://site.test/", app, userId, set: { app } }), () => invoke(api, method, path, input)) as Promise<T>;
+    for (const id of [7, 8]) await app.db.table("usr").insert({ id, username: `u${id}` });
+    await app.db.table("usr_grp").insert({ usr_id: 7, grp_id: 3 });
+    await app.db.table("usr_grp").insert({ usr_id: 8, grp_id: 3 });
+
+    const { id } = await as<{ id: number }>(7, "POST", "/", { title: "top" });
+    await assertRejects(() => as(8, "PATCH", `/${id}`, { done: true }));
+    await as(7, "PUT", `/${id}/access/3`, { access: 2 });
+    assertEquals(await as(8, "GET", `/${id}/access`), [{ grp_id: 3, access: 2 }]);
+    const people = (await as<{ id: number }[]>(8, "GET", `/${id}/people`)).map((p) => p.id);
+    assertEquals(people.sort(), [7, 8]);
+    await as(8, "PATCH", `/${id}`, { usr_id: 8, title: "renamed" });
+    assertEquals((await as<{ title: string; usr_id: number }[]>(7, "GET", "/")).map((t) => [t.title, Number(t.usr_id)]), [["renamed", 8]]);
+    await as(7, "PUT", `/${id}/access/3`, { access: 0 });
+    assertEquals(await as(7, "GET", "/"), []);
+    await assertRejects(() => as(7, "PUT", `/${id}/access/4`, { access: 2 }));
+  } finally {
+    await app.db.close();
+    await fs.remove(dir, { recursive: true });
+  }
+});

@@ -9,8 +9,9 @@ import * as task from "@qino/qino/task";
 const id = await task.add(app, usrId, { title: "Renew domain", due: "2026-12-24" });
 await task.set(app, usrId, id, { done: true });
 await task.set(app, usrId, id, { parent_id: parentId }); // move it below parentId; 0 is the top
-await task.set(app, usrId, id, { usr_id: otherId });     // hand it over
-await task.grant(app, usrId, id, grpId, task.EDIT);      // share it and the tasks below it; 0 takes it back
+await task.set(app, usrId, id, { usr_id: otherId });     // hand it to someone who may edit it
+await task.grant(app, usrId, id, grpId, task.EDIT);      // share it with a group of theirs, and the tasks below it; 0 takes it back
+await task.people(app, usrId, id);         // who may edit it, and so be responsible
 await task.tasks(app, usrId);              // the open ones they see, the due first, then the oldest
 await task.remove(app, usrId, id);         // with the tasks below it
 ```
@@ -24,4 +25,6 @@ highest on it or a task above it. When a user is deleted, the tasks only they sa
 while open; marking a task done marks the open tasks below it done too, opening it again opens only it.
 
 API (`/api/task`, signed-in users, the tasks they see): `GET`, `POST`, `PATCH :id`, `DELETE :id`,
-`GET :id/access`, `PUT :id/access/:grp`.
+`GET :id/people`, `GET :id/access`, `PUT :id/access/:grp`.
+
+The page block `cms.cont.my.tasks` shows them as a tree to work on.

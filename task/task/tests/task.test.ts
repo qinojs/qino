@@ -75,11 +75,14 @@ test("a group edits a shared task and the tasks below it", () => withApp(async (
   assertEquals(await set(app, 8, sub, { done: true }), false);
   assertEquals(await grant(app, 8, top, 3, EDIT), false);
   assertEquals(await grant(app, 7, top, 3, 1), false);
+  assertEquals(await grant(app, 7, top, 3, EDIT), false); // 7 isn't in group 3 yet
+  await app.db.table("usr_grp").insert({ usr_id: 7, grp_id: 3 });
   assertEquals(await grant(app, 7, top, 3, EDIT), true);
   assertEquals((await tasks(app, 8)).map((t) => t.title), ["top", "sub"]);
   assertEquals(await access(app, 8, sub), EDIT);
   assertEquals(await grants(app, 8, top), [{ grp_id: 3, access: EDIT }]);
   const mine = (await add(app, 8, { title: "mine", parent_id: sub }))!;
+  assertEquals(await set(app, 8, sub, { usr_id: 9 }), false); // 9 may not edit it
   assertEquals(await set(app, 8, sub, { usr_id: 8 }), true);
   await grant(app, 7, top, 3, 0);
   assertEquals((await tasks(app, 8)).map((t) => t.title), ["sub", "mine"]);
@@ -94,8 +97,11 @@ test("a deleted user's private tasks go, shared ones stay with no one responsibl
   await add(app, usr, { title: "private" });
   const above = (await add(app, usr, { title: "above" }))!;
   const handed = (await add(app, usr, { title: "handed", parent_id: above }))!;
+  await app.db.table("usr_grp").insert({ usr_id: usr, grp_id: 3 });
   await grant(app, usr, shared, 3, EDIT);
-  await set(app, usr, handed, { usr_id: 7 });
+  for (const usr_id of [usr, 7]) await app.db.table("usr_grp").insert({ usr_id, grp_id: 4 });
+  await grant(app, usr, handed, 4, EDIT);
+  assertEquals(await set(app, usr, handed, { usr_id: 7 }), true);
   await app.db.table("usr").delete(usr);
   const left = await app.db.query<{ id: number; usr_id: number }>`SELECT id, usr_id FROM task ORDER BY id`;
   assertEquals(left.map((t) => [Number(t.id), Number(t.usr_id)]), [[shared, 0], [below, 0], [above, 0], [handed, 7]]);

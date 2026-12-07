@@ -1,0 +1,58 @@
+import { test } from "node:test";
+import { App, fs } from "@qino/qino";
+import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
+import { add, EDIT, grant } from "@qino/qino/task";
+
+import { cms } from "../plugin.ts";
+
+async function withApp(fn: (app: App) => Promise<void>) {
+  const dir = await fs.tempDir();
+  const app = new App({ db: "sqlite::memory:", dir: dir + "/" });
+  app.stores.add(new URL("../../../module/store.json", import.meta.url));
+  const store = app.stores.add(new URL("../../store.json", import.meta.url));
+  try {
+    await app.init();
+    await store.install("task");
+    await fn(app);
+  } finally {
+    await app.db.close();
+    await fs.remove(dir, { recursive: true });
+  }
+}
+
+const render = async (app: App, userId: number) => {
+  const ctx = { lang: "en", userId, res: { headers: new Headers(), html: { importMap: new Map([["@u2/", ""]]), styles: new Set(), scripts: new Set() } } };
+  return String(await cms.node.render({ app } as never, { ctx } as never));
+};
+
+test("a visitor is asked to sign in", () => withApp(async (app) => {
+  assertStringIncludes(await render(app, 0), "Please sign in to see your tasks.");
+}));
+
+test("the tasks one sees, as a tree; shared ones marked, with who is responsible", () => withApp(async (app) => {
+  const other = Number(await app.db.table("usr").insert({ username: "ada", given_name: "Ada", family_name: "Lovelace" }));
+  const grp = Number(await app.db.table("grp").insert({ name: "Team <A>" }));
+  await app.db.table("usr_grp").insert({ usr_id: 7, grp_id: grp });
+  await app.db.table("usr_grp").insert({ usr_id: other, grp_id: grp });
+  const top = (await add(app, other, { title: "<b>top</b>", due: "2026-12-24T10:00" }))!;
+  await add(app, other, { title: "step", parent_id: top });
+  await add(app, 7, { title: "mine" });
+  await grant(app, other, top, grp, EDIT);
+
+  const out = await render(app, 7);
+  assertStringIncludes(out, `value="&lt;b&gt;top&lt;/b&gt;"`);
+  assertStringIncludes(out, `value="2026-12-24"`);
+  assertStringIncludes(out, "Ada Lovelace");
+  assertStringIncludes(out, "Team &lt;A&gt;");
+  assertEquals(out.match(/u2-badge/g)?.length, 1);
+  // the step stands in a list of its own, below its task
+  assertEquals(/value="&lt;b&gt;top[\s\S]*?<ul>\s*<li data-id=\d+ data-usr=\d+>[\s\S]*?value="step"/.test(out), true);
+  assertEquals((await render(app, other)).includes("mine"), false);
+}));
+
+test("nothing to do, and no sharing without a group", () => withApp(async (app) => {
+  const out = await render(app, 7);
+  assertStringIncludes(out, "Nothing to do.");
+  await add(app, 7, { title: "alone" });
+  assertEquals((await render(app, 7)).includes("data-act=share"), false);
+}));

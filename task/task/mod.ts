@@ -6,11 +6,13 @@ import type { App } from "@qino/qino";
 export type Task = { id: number; parent_id: number; usr_id: number; title: string; due: string; done: number; created: number };
 /**
  * What a caller may change. `done` true stamps the time, on the open tasks below it too, false opens only it again;
- * `parent_id` moves it; `usr_id` hands it to who is responsible, 0 to no one.
+ * `parent_id` moves it; `usr_id` hands it to who is responsible, someone who may edit it already, or 0 to no one.
  */
 export type Change = { title?: string; due?: string; done?: boolean; parent_id?: number; usr_id?: number };
 /** A group's access to a task and the tasks below it. */
 export type Grant = { grp_id: number; access: number };
+/** A user, by the name to show. */
+export type Person = { id: number; name: string };
 
 /** The access level to edit a task, the only one so far; the number leaves room for others. */
 export const EDIT = 2;
@@ -29,11 +31,15 @@ export async function add(app: App, usrId: number, { title, due = "", parent_id 
   return Number(await app.db.table("task").insert({ usr_id: usrId, parent_id, title, due, done: 0, created: unixTime() }));
 }
 
-/** Change a task, only the given fields. Resolves false if `usrId` may not edit it, or the new parent, or that lies below it. */
+/**
+ * Change a task, only the given fields. Resolves false if `usrId` may not edit it, or the new parent, or that lies
+ * below it, or if the one it is handed to may not edit it.
+ */
 export async function set(app: App, usrId: number, id: number, { done, ...change }: Change): Promise<boolean> {
   if (!id || await access(app, usrId, id) < EDIT) return false;
-  const { parent_id } = change;
+  const { parent_id, usr_id } = change;
   if (parent_id !== undefined && (await access(app, usrId, parent_id) < EDIT || await below(app, parent_id, id))) return false;
+  if (usr_id && usr_id !== usrId && await access(app, usr_id, id) < EDIT) return false;
   const now = unixTime();
   await app.db.table("task").update({ id, ...change, ...(done !== undefined && { done: done ? now : 0 }) });
   if (done) {
@@ -67,9 +73,29 @@ export async function grants(app: App, usrId: number, id: number): Promise<Grant
   return app.db.query`SELECT grp_id, access FROM task_access WHERE task_id = ${id} ORDER BY grp_id` as any;
 }
 
-/** Give a group access to a task and the tasks below it; 0 takes it back. Resolves false if `usrId` may not edit it, or for another level. */
+/**
+ * Who may edit a task, and so be responsible for it: the members of the groups it is shared with, and who is
+ * responsible for it or a task above it. Undefined if `usrId` may not edit it.
+ */
+export async function people(app: App, usrId: number, id: number): Promise<Person[] | undefined> {
+  if (!id || await access(app, usrId, id) < EDIT) return;
+  const rows = await app.db.query`${up(id)} SELECT id, username, given_name, family_name FROM usr WHERE id IN (
+      SELECT usr_id FROM usr_grp WHERE grp_id IN (SELECT task_access.grp_id FROM task_access JOIN up ON task_access.task_id = up.id)
+      UNION SELECT usr_id FROM up)`;
+  return rows.map(person).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** A `usr` row as a person: given and family name, else the username. */
+export const person = (u: Record<string, unknown>): Person =>
+  ({ id: Number(u.id), name: [u.given_name, u.family_name].filter(Boolean).join(" ") || String(u.username ?? "") });
+
+/**
+ * Give a group `usrId` is in access to a task and the tasks below it; 0 takes it back, from any group. Resolves
+ * false if `usrId` may not edit it, for another level, or a group they aren't in.
+ */
 export async function grant(app: App, usrId: number, id: number, grpId: number, level: number): Promise<boolean> {
   if (!id || (level !== 0 && level !== EDIT) || await access(app, usrId, id) < EDIT) return false;
+  if (level && !await app.db.one`SELECT 1 FROM usr_grp WHERE usr_id = ${usrId} AND grp_id = ${grpId}`) return false;
   const table = app.db.table("task_access");
   await (level > 0 ? table.ensure({ task_id: id, grp_id: grpId, access: level }) : table.delete({ task_id: id, grp_id: grpId }));
   return true;

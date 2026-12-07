@@ -1,0 +1,51 @@
+[qcms-mod="cont.my.tasks"] {
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  ul ul {
+    margin-inline-start: 1.5rem;
+    border-inline-start: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+    padding-inline-start: .5rem;
+  }
+  .-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+    padding-block: .2rem;
+  }
+  .-title {
+    flex: 1 1 12rem;
+    min-width: 0;
+    border-color: transparent;
+    background: none;
+    font: inherit;
+  }
+  .-title:hover,
+  .-title:focus {
+    border-color: color-mix(in srgb, currentColor 25%, transparent);
+  }
+  .-who,
+  .-due {
+    font-size: .85em;
+    opacity: .7;
+  }
+  .-due {
+    border-color: transparent;
+    background: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .-due:not([value=""]) {
+    opacity: 1;
+  }
+  .-new {
+    display: flex;
+    gap: .5rem;
+    margin-block-start: 1rem;
+  }
+  .-new input {
+    flex: 1;
+  }
+}

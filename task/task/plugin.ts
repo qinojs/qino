@@ -1,6 +1,6 @@
 import { Access, ApiError, s } from "@qino/qino";
 
-import { add, forget, grant, grants, remove, set, tasks } from "./mod.ts";
+import { add, forget, grant, grants, people, remove, set, tasks } from "./mod.ts";
 
 import type { ApiTree, App, Ctx, Params } from "@qino/qino";
 
@@ -33,7 +33,7 @@ export const api: ApiTree = {
       access: Access.USER,
       input: s.object({
         title: s.optional(s.string()), due, done: s.optional(s.boolean()), parent_id,
-        usr_id: s.optional(s.number()).describe("The user responsible for it; 0 for no one"),
+        usr_id: s.optional(s.number()).describe("The user responsible for it, one who may edit it; 0 for no one"),
       }),
       execute: async ({ id, title, due, done, parent_id, usr_id }: Params, ctx: Ctx) => {
         const change = Object.fromEntries(Object.entries({ title, due, done, parent_id, usr_id }).filter(([, v]) => v !== undefined));
@@ -47,6 +47,17 @@ export const api: ApiTree = {
       execute: async ({ id }: Params, ctx: Ctx) => {
         if (!await remove(ctx.app, ctx.userId, Number(id))) throw notFound();
         return { ok: true };
+      },
+    },
+    people: {
+      get: {
+        description: "Who may edit a task, and so be responsible for it",
+        access: Access.USER,
+        execute: async ({ id }: Params, ctx: Ctx) => {
+          const list = await people(ctx.app, ctx.userId, Number(id));
+          if (!list) throw notFound();
+          return list;
+        },
       },
     },
     access: {

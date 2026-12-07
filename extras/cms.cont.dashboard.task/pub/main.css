@@ -6,6 +6,9 @@
     text-transform: uppercase;
     opacity: .7;
   }
+  .-head a {
+    color: inherit;
+  }
   ul {
     margin: 0;
     padding: 0;

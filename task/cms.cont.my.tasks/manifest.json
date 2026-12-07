@@ -1,0 +1,17 @@
+{
+  "name": "cms.cont.my.tasks",
+  "description": "The signed-in user's tasks and the ones shared with their groups, as a tree: add, tick off, rename, date, share, delete.",
+  "dependencies": [
+    "cms",
+    "task",
+    "u2"
+  ],
+  "files": [
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg"
+  ]
+}
