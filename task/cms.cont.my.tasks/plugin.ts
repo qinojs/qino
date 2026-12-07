@@ -18,35 +18,43 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
   // the open ones first, among their siblings too
   const list = [...await tasks(node.app, me), ...showDone ? await tasks(node.app, me, { done: true }) : []];
   const ids = list.map((task) => task.id), others = [...new Set(list.map((task) => task.usr_id))].filter((id) => id && id !== me);
-  const [shared, names, groups] = await Promise.all([
-    ids.length ? db.col`SELECT DISTINCT task_id FROM task_access WHERE task_id IN (${sql.join(ids.map((id) => sql`${id}`), ",")})` : [],
+  const inIds = sql.join(ids.map((id) => sql`${id}`), ",");
+  const [shared, names, groups, below] = await Promise.all([
+    ids.length ? db.col`SELECT DISTINCT task_id FROM task_access WHERE task_id IN (${inIds})` : [],
     others.length ? db.query`SELECT id, username, given_name, family_name FROM usr WHERE id IN (${sql.join(others.map((id) => sql`${id}`), ",")})` : [],
     db.query`SELECT id, name FROM grp WHERE id IN (SELECT grp_id FROM usr_grp WHERE usr_id = ${me}) ORDER BY name, id`,
+    // how many tasks stand below each one, at any depth, and how many of them are done
+    ids.length ? db.query<{ id: number; n: number; done: number }>`WITH RECURSIVE sub (above, id, done) AS (
+        SELECT parent_id, id, done FROM task WHERE parent_id IN (${inIds})
+        UNION ALL SELECT sub.above, task.id, task.done FROM task JOIN sub ON task.parent_id = sub.id
+      ) SELECT above AS id, COUNT(*) AS n, SUM(CASE WHEN done > 0 THEN 1 ELSE 0 END) AS done FROM sub GROUP BY above` : [],
   ]);
+  const progress = new Map(below.map((r) => [Number(r.id), `${Number(r.done)}/${Number(r.n)}`]));
   const sharedIds = new Set(shared.map(Number));
   const who = new Map(names.map((u) => [Number(u.id), person(u).name]));
 
   const l = {
     done: await t`Done`, title: await t`Title`, due: await t`Due`, shared: await t`Shared`,
-    add: await t`Add a task below`, details: await t`Details`, nobody: await t`No one responsible`,
+    add: await t`Add a task below`, progress: await t`Done of the tasks below`, details: await t`Details`, nobody: await t`No one responsible`,
   };
   const often: Record<string, string> = {
     "FREQ=DAILY": await t`Daily`, "FREQ=WEEKLY": await t`Weekly`, "FREQ=MONTHLY": await t`Monthly`, "FREQ=YEARLY": await t`Yearly`,
   };
   // a task whose parent isn't in the list (done and hidden, or not shared) stands at the top
-  const known = new Set(ids), below = Map.groupBy(list, (task) => known.has(task.parent_id) ? task.parent_id : 0);
-  const items = (parent: number): HtmlString[] => (below.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-usr=${task.usr_id} data-repeat="${task.repeat ?? ""}"${task.done ? html` class=-done` : ""}>
+  const known = new Set(ids), children = Map.groupBy(list, (task) => known.has(task.parent_id) ? task.parent_id : 0);
+  const items = (parent: number): HtmlString[] => (children.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-usr=${task.usr_id} data-repeat="${task.repeat ?? ""}"${task.done ? html` class=-done` : ""}>
     <div class=-row>
       <input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>
       <input class=-title value="${task.title}" required aria-label="${l.title}">
       ${task.usr_id === me ? "" : html`<span class=-who>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</span>`}
+      ${progress.has(task.id) ? html`<span class=-progress title="${l.progress}">${progress.get(task.id)}</span>` : ""}
       ${task.repeat ? html`<span class=-repeat title="${task.repeat}">↻ ${often[task.repeat] ?? task.repeat}</span>` : ""}
       ${sharedIds.has(task.id) ? html`<span class=u2-badge>${l.shared}</span>` : ""}
       <input class=-due type=date value="${task.due.slice(0, 10)}" aria-label="${l.due}">
       <button type=button data-act=add title="${l.add}" aria-label="${l.add}">+</button>
       <button type=button data-act=edit>${l.details}</button>
     </div>
-    ${below.has(task.id) ? html`<ul>${items(task.id)}</ul>` : ""}
+    ${children.has(task.id) ? html`<ul>${items(task.id)}</ul>` : ""}
   </li>`);
 
   return html.async`<div class=u2-width${showDone ? html` data-done` : ""}>

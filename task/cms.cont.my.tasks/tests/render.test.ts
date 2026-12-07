@@ -78,3 +78,14 @@ test("a repeating task shows how often, a rule of its own as written", () => wit
   assertStringIncludes(out, `title="FREQ=WEEKLY">↻ Weekly</span>`);
   assertStringIncludes(out, `↻ FREQ=WEEKLY;BYDAY=MO</span>`);
 }));
+
+test("a task with tasks below shows how many of them are done, at any depth", () => withApp(async (app) => {
+  const top = (await add(app, 7, { title: "top" }))!;
+  const sub = (await add(app, 7, { title: "sub", parent_id: top }))!;
+  await set(app, 7, (await add(app, 7, { title: "subsub", parent_id: sub }))!, { done: true });
+  await add(app, 7, { title: "beside", parent_id: top });
+  const out = await render(app, 7);
+  assertStringIncludes(out, `<span class=-progress title="Done of the tasks below">1/3</span>`);
+  assertStringIncludes(out, `>1/1</span>`);
+  assertEquals(out.match(/-progress/g)?.length, 2);
+}));

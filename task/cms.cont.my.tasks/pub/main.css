@@ -28,10 +28,14 @@
     border-color: color-mix(in srgb, currentColor 25%, transparent);
   }
   .-who,
+  .-progress,
   .-repeat,
   .-due {
     font-size: .85em;
     opacity: .7;
+  }
+  .-progress {
+    font-variant-numeric: tabular-nums;
   }
   .-due {
     border-color: transparent;
