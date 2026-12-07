@@ -15,7 +15,6 @@
     "sources/antigravity.ts",
     "sources/claude.ts",
     "sources/codex.ts",
-    "sources/window.ts",
-    "tests/limits.test.ts"
+    "sources/window.ts"
   ]
 }

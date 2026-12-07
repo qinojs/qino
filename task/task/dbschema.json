@@ -1,0 +1,51 @@
+{
+  "properties": {
+    "task": {
+      "additionalProperties": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "x-index": "primary",
+            "x-autoincrement": true
+          },
+          "parent_id": {
+            "type": "integer",
+            "x-index": true,
+            "x-qg-parent": "task",
+            "x-qg-on-parent-delete": "cascade",
+            "description": "The task this one is part of; 0 at the top"
+          },
+          "usr_id": {
+            "type": "integer",
+            "x-index": true,
+            "x-qg-parent": "usr",
+            "x-qg-on-parent-delete": "cascade",
+            "description": "Whose task it is"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "due": {
+            "type": "string",
+            "maxLength": 64,
+            "x-index": true,
+            "description": "By when: a date (2026-12-24) or a timestamp, as the calendar module reads them; empty for none"
+          },
+          "done": {
+            "type": "integer",
+            "x-index": true,
+            "description": "When it was done (unix time); 0 while open"
+          },
+          "sort": {
+            "type": "integer"
+          },
+          "created": {
+            "type": "integer"
+          }
+        },
+        "required": ["id", "usr_id", "title", "created"]
+      }
+    }
+  }
+}

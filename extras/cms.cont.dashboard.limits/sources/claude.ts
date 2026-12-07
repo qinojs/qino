@@ -20,6 +20,8 @@ export async function claude(home = process.env.CLAUDE_CONFIG_DIR || join(homedi
     headers: { authorization: `Bearer ${login.accessToken}`, "anthropic-beta": "oauth-2025-04-20" },
     signal: AbortSignal.timeout(5000),
   });
+  // asked too often (Claude Code asks too): wait as told, else five minutes
+  if (res.status === 429) throw Object.assign(new Error("claude limits: 429"), { retry: (Number(res.headers.get("retry-after")) || 300) * 1000 });
   if (!res.ok) throw new Error(`claude limits: ${res.status}`);
   const usage = await res.json();
   const windows = Object.entries(WINDOWS).filter(([key]) => typeof usage[key]?.utilization === "number")

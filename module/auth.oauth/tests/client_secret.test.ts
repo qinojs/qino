@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { assertEquals } from "@qino/qino/tests";
 import { unb64url } from "@qino/qino";
 
-import { clientSecret } from "../plugin.ts";
+import { clientSecret } from "../lib/provider.ts";
 
 const json = (part: string) => JSON.parse(new TextDecoder().decode(unb64url(part)));
 

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { assertEquals } from "@qino/qino/tests";
 
 import { parse, time } from "../ics.ts";
-import { between } from "../plugin.ts";
+import { between, fromGoogle } from "../plugin.ts";
 
 const ICS = [
   "BEGIN:VCALENDAR",
@@ -34,4 +34,13 @@ test("between expands recurrences, applies moves and exceptions, drops cancelled
   const items = between(parse(ICS, "Europe/Zurich"), { start: "2026-12-07", end: "2026-12-21", timeZone: "Europe/Zurich" });
   assertEquals(items.map((i) => i.title), ["Team (moved)", "Holiday"]);
   assertEquals(items[0].start, "2026-12-08T14:00:00[Europe/Zurich]");
+});
+
+test("fromGoogle reads dates and offset times, drops cancelled", () => {
+  const items = fromGoogle([
+    { summary: "Day", start: { date: "2026-12-09" }, end: { date: "2026-12-10" } },
+    { summary: "Call", location: "Zoom", start: { dateTime: "2026-12-10T09:00:00+01:00" }, end: { dateTime: "2026-12-10T09:30:00+01:00" } },
+    { status: "cancelled", start: {}, end: {} },
+  ]);
+  assertEquals(items.map((i) => [i.title, i.start, i.location]), [["Day", "2026-12-09", undefined], ["Call", "2026-12-10T09:00:00+01:00", "Zoom"]]);
 });

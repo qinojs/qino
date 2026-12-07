@@ -4,5 +4,7 @@
   "Add host, user and password of the mailbox in this tile's settings.": "Trage in den Einstellungen dieser Kachel Host, Benutzer und Passwort des Postfachs ein.",
   "The mailbox cannot be reached.": "Das Postfach ist nicht erreichbar.",
   "and more": "und weitere",
-  "No unread mail.": "Keine ungelesenen Mails."
+  "No unread mail.": "Keine ungelesenen Mails.",
+  "Add host, user and password of an IMAP mailbox in this tile's settings, or": "Trage in den Einstellungen dieser Kachel Host, Benutzer und Passwort eines IMAP-Postfachs ein oder",
+  "connect a Gmail account": "verbinde ein Gmail-Konto"
 }

@@ -1,7 +1,8 @@
 {
   "name": "cms.cont.dashboard.calendar",
-  "description": "The coming days of one or more calendars, read from their iCal addresses; administrators only.",
+  "description": "The coming days of one or more calendars, read from their iCal addresses or a connected Google account; administrators only.",
   "dependencies": [
+    "auth.oauth.grant",
     "calendar",
     "cms",
     "u2"
@@ -13,7 +14,6 @@
     "plugin.ts",
     "pub/main.css",
     "pub/main.js",
-    "pub/module.svg",
-    "tests/calendar.test.ts"
+    "pub/module.svg"
   ]
 }

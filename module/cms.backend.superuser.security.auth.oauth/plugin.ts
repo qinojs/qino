@@ -63,8 +63,9 @@ export async function install({ app }: { app: App }): Promise<void> {
   }
 }
 
-/** One editable form per provider (blank `p` = the "add" form). */
-function providerForm(csrf: string, selfBase: string, action: string, p: any = {}) {
+/** One editable form per provider (blank `p` = the "add" form). `callbacks`: where the provider may send
+ *  the browser back, each followed by the provider's name. */
+function providerForm(csrf: string, callbacks: string[], action: string, p: any = {}) {
   const v = (k: string) => p[k];
   const isNew = !p.id;
   const checked = (isNew || Number(p.auto_create)) ? " checked" : "";
@@ -78,7 +79,7 @@ function providerForm(csrf: string, selfBase: string, action: string, p: any = {
     ${consoleUrl ?
       html`<a href="${consoleUrl}" target=_blank rel=noopener>Provider console</a><br>
     ` : ""}
-    <small>Redirect URI: <code>${p.redirect_uri || selfBase + "oauth/callback/" + String(p.name)}</code></small>
+    <small>Redirect URIs: ${(p.redirect_uri ? [p.redirect_uri] : callbacks.map((c) => c + String(p.name))).map((u) => html`<br><code>${u}</code>`)}</small>
   </div>`}
   <div>
     <input type=hidden name=csrfToken value="${csrf}">
@@ -157,6 +158,8 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const rows = await db.query`SELECT * FROM oauth_provider ORDER BY client_id = '', name`;
   const csrf = ctx.csrfToken;
   const selfBase = ctx.req.url.origin + ctx.req.appUrl;
+  // login, and with auth.oauth.grant the access to accounts: a provider must know both
+  const callbacks = ["oauth/callback/", ...ctx.app.modules.linked("auth.oauth.grant") ? ["oauth/granted/"] : []].map((path) => selfBase + path);
   const url = ctx.req.url.toURL();
   url.searchParams.delete("auth_oauth_edit");
   const back = url.pathname + url.search;
@@ -164,7 +167,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const provider = rows.find((r) => String(r.id) === edit);
   if (edit === "new" || provider) return html`<div class=u2-card>
     <div class=-head><a href="${back}">← Back</a> · ${provider?.name ?? "Add provider"}</div>
-    ${providerForm(csrf, selfBase, back, provider)}
+    ${providerForm(csrf, callbacks, back, provider)}
   </div>`;
 
   const list = rows.map((r) => {

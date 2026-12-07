@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { assertEquals, fakeRender } from "@qino/qino/tests";
 import { unixTime } from "@qino/qino";
 
-import { identity, resolveUser } from "../plugin.ts";
+import { resolveUser } from "../plugin.ts";
+import { identity } from "../lib/provider.ts";
 
 const PROVIDER = { name: "github", auto_create: 1, allowed_domains: "" };
 

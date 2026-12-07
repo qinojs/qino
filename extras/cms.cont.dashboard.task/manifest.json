@@ -1,0 +1,18 @@
+{
+  "name": "cms.cont.dashboard.task",
+  "description": "The signed-in user's open tasks: tick them off, add new ones.",
+  "dependencies": [
+    "cms",
+    "task",
+    "u2"
+  ],
+  "files": [
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg",
+    "tests/task.test.ts"
+  ]
+}

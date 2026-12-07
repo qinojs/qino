@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertEquals } from "@qino/qino/tests";
 
-import { elapsed, only, pace, used } from "../plugin.ts";
+import { elapsed, limits, only, pace, SOURCES, used } from "../plugin.ts";
 import { windows } from "../sources/antigravity.ts";
 import { claude } from "../sources/claude.ts";
 import { codex, logged } from "../sources/codex.ts";
@@ -114,4 +114,22 @@ test("used is zero once the window has reset", () => {
   const w = { label: "5 h", used: 40, length: 18_000_000, resets: 1_000_000 };
   assertEquals(used(w, 999_999), 40);
   assertEquals(used(w, 1_000_000), 0);
+});
+
+test("limits: a failed read shows the last values; a source asking to wait is not asked before", async () => {
+  const app = {} as never, good = { windows: [], at: 1 };
+  let calls = 0, answer: () => Promise<typeof good> = () => Promise.resolve(good);
+  SOURCES.stub = { title: "Stub", read: () => (calls++, answer()) };
+  try {
+    assertEquals(await limits(app, "stub"), good);
+    answer = () => Promise.reject(Object.assign(new Error("429"), { retry: 60_000 }));
+    const now = Date.now;
+    Date.now = () => now() + 31_000; // past the usual 30 s
+    try {
+      assertEquals(await limits(app, "stub"), good);
+      Date.now = () => now() + 62_000; // within the wait asked for
+      assertEquals(await limits(app, "stub"), good);
+      assertEquals(calls, 2);
+    } finally { Date.now = now; }
+  } finally { delete SOURCES.stub; }
 });

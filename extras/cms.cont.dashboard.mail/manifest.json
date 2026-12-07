@@ -1,7 +1,8 @@
 {
   "name": "cms.cont.dashboard.mail",
-  "description": "Unread mails of an IMAP mailbox: their number and the newest ones, without marking anything read; administrators only.",
+  "description": "Unread mails of an IMAP mailbox or a connected Gmail account: their number and the newest ones, without marking anything read; administrators only.",
   "dependencies": [
+    "auth.oauth.grant",
     "cms",
     "u2"
   ],
@@ -11,7 +12,6 @@
     "plugin.ts",
     "pub/main.css",
     "pub/main.js",
-    "pub/module.svg",
-    "tests/mail.test.ts"
+    "pub/module.svg"
   ]
 }

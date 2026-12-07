@@ -13,3 +13,6 @@ export async function unlink(app: App, usrId: number, provider: string, sub: str
   const res = await app.db.exec`DELETE FROM oauth_provider_usr WHERE usr_id = ${usrId} AND provider = ${provider} AND sub = ${sub}`;
   return res.affectedRows;
 }
+
+// The building blocks of the flow, for modules that run their own round trip (auth.oauth.connect).
+export { asGet, authorize, claimsOf, discover, endpoints, exchange, identity, ownCallback, provider, safeReturn } from "./lib/provider.ts";

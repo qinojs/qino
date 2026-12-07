@@ -1,4 +1,5 @@
 import { html } from "@qino/qino";
+import { grantUrl, token } from "@qino/qino/auth.oauth.grant";
 import * as u2 from "@qino/qino/u2";
 
 import type { App, Ctx } from "@qino/qino";
@@ -7,14 +8,16 @@ import type { Node } from "@qino/qino/cms";
 const NAME = "cms.cont.dashboard.mail";
 /** A mailbox is asked at most every minute. */
 const TTL = 60_000;
+const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me/";
+const SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 
 const settingsSchema = {
   properties: {
-    host: { type: "string", description: "IMAP host, e.g. imap.gmail.com" },
+    host: { type: "string", description: "IMAP host. Without, the Gmail of a connected Google account." },
     port: { type: "integer", default: 993, description: "IMAP port; 993 is TLS." },
-    user: { type: "string", description: "IMAP user, mostly the address." },
+    user: { type: "string", description: "IMAP user, mostly the address; with Gmail which connected account, the first by default." },
     pass: { type: "string", description: "IMAP password; for Gmail an app password." },
-    mailbox: { type: "string", default: "INBOX", description: "Folder to look into." },
+    mailbox: { type: "string", default: "INBOX", description: "Folder to look into; with Gmail a label id." },
     count: { type: "integer", minimum: 0, maximum: 20, default: 5, description: "How many unread mails to list." },
     url: { type: "string", description: "Where the heading links to, e.g. the webmail." },
     title: { type: "string", description: "Heading of the tile; the user by default." },
@@ -24,21 +27,43 @@ const settingsSchema = {
 export type Account = { host: string; port: number; user: string; pass: string; mailbox: string };
 export type Unread = { total: number; mails: { from: string; subject: string; date: number }[] };
 
-const boxes = new WeakMap<App, Map<string, { at: number; unread: Promise<Unread> }>>();
+const boxes = new WeakMap<App, Map<string, { at: number; unread: Promise<Unread | undefined> }>>();
 
-/** The unread mails of a mailbox, newest first. Only envelopes are fetched: nothing is marked read. */
-export function unread(app: App, account: Account, count: number): Promise<Unread> {
+/**
+ * The unread mails of a mailbox, newest first: over IMAP with a host, else of the user's connected Gmail
+ * (undefined if none is). Only headers are fetched: nothing is marked read.
+ */
+export function unread(app: App, usrId: number, account: Account, count: number): Promise<Unread | undefined> {
   let map = boxes.get(app);
   if (!map) boxes.set(app, map = new Map());
-  const key = `${account.user}@${account.host}:${account.port}/${account.mailbox}/${count}`, hit = map.get(key);
+  const key = `${account.host ? "" : usrId}/${account.user}@${account.host}:${account.port}/${account.mailbox}/${count}`, hit = map.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.unread;
-  const result = ask(account, count);
-  result.catch(() => map.delete(key)); // try again on the next render
+  const result = account.host ? imap(account, count) : gmail(app, usrId, account, count);
+  result.then((r) => r ?? map.delete(key), () => map.delete(key)); // try again on the next render
   map.set(key, { at: Date.now(), unread: result });
   return result;
 }
 
-async function ask({ host, port, user, pass, mailbox }: Account, count: number): Promise<Unread> {
+/** `Name <address>` → its name, else the address. */
+export const sender = (from = ""): string => /^\s*"?([^"<]*?)"?\s*<([^>]*)>/.exec(from)?.slice(1).find(Boolean) ?? from.trim();
+
+async function gmail(app: App, usrId: number, { user, mailbox }: Account, count: number): Promise<Unread | undefined> {
+  const bearer = await token(app, usrId, "google", [SCOPE], user || undefined);
+  if (!bearer) return;
+  const get = (path: string) => fetch(GMAIL + path, { headers: { authorization: `Bearer ${bearer}` }, signal: AbortSignal.timeout(8000) })
+    .then(async (res) => res.ok ? res.json() : Promise.reject(new Error(`gmail: ${res.status} ${(await res.json().catch(() => ({}))).error?.message ?? ""}`)));
+  const q = new URLSearchParams([["labelIds", mailbox], ["labelIds", "UNREAD"], ["maxResults", String(count)]]);
+  const head = new URLSearchParams([["format", "metadata"], ["metadataHeaders", "From"], ["metadataHeaders", "Subject"]]);
+  const [label, list] = await Promise.all([get(`labels/${encodeURIComponent(mailbox)}`), count ? get(`messages?${q}`) : { messages: [] }]);
+  const mails = await Promise.all((list.messages ?? []).map(async ({ id }: { id: string }) => {
+    const m = await get(`messages/${id}?${head}`);
+    const header = (name: string) => m.payload?.headers?.find((h: { name: string }) => h.name.toLowerCase() === name.toLowerCase())?.value;
+    return { from: sender(header("From")), subject: header("Subject") ?? "", date: Number(m.internalDate) };
+  }));
+  return { total: Number(label.messagesUnread ?? 0), mails };
+}
+
+async function imap({ host, port, user, pass, mailbox }: Account, count: number): Promise<Unread> {
   const { ImapFlow } = await import("imapflow");
   const client = new ImapFlow({ host, port, secure: port === 993, auth: { user, pass }, logger: false });
   client.on("error", (e: Error) => console.warn(NAME, e.message)); // unheard, it would end the process
@@ -69,7 +94,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const s = node.settings;
   u2.assets(ctx, ["class/card/card.css", "el/time/time.js"]);
   const name = String(s.title() || s.user() || "") || await t`Mail`;
-  const url = String(s.url() || "");
+  const url = String(s.url() || (s.host() ? "" : "https://mail.google.com/"));
   const head = (total?: number) => html`<header class=-head>
     ${url ? html`<a href=${url} target=_blank rel=noopener>${name}</a>` : name}
     ${total ? html`<span class=-count>${total}</span>` : ""}
@@ -81,10 +106,14 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     host: String(s.host() || ""), port: Number(s.port() || 993), user: String(s.user() || ""), pass: String(s.pass() || ""),
     mailbox: String(s.mailbox() || "INBOX"),
   };
-  if (!account.host || !account.user || !account.pass) {
+  if (account.host && (!account.user || !account.pass)) {
     return html.async`<article class=u2-card>${head()}<p>${t`Add host, user and password of the mailbox in this tile's settings.`}</p></article>`;
   }
-  const box = await unread(node.app, account, Number(s.count() ?? 5)).catch((e) => void console.warn(NAME, e.message));
+  const box = await unread(node.app, ctx.userId, account, Number(s.count() ?? 5)).catch((e) => { console.warn(NAME, e.message); return null; });
+  if (box === undefined) {
+    return html.async`<article class=u2-card>${head()}<p>${t`Add host, user and password of an IMAP mailbox in this tile's settings, or`}
+      <a href=${grantUrl(ctx, "google", [SCOPE])}>${t`connect a Gmail account`}</a>.</p></article>`;
+  }
   if (!box) return html.async`<article class=u2-card>${head()}<p>${t`The mailbox cannot be reached.`}</p></article>`;
   const rows = box.mails.map((m) => html`<li>
     <span class=-from>${m.from}</span>

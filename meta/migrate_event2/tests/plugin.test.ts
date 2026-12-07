@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { assertEquals } from "@qino/qino/tests";
 
-import { range } from "./plugin.ts";
+import { range } from "../plugin.ts";
 
 const ZONE = "Europe/Paris";
 

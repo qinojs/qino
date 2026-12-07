@@ -1,8 +1,8 @@
 // deno-lint-ignore-file no-explicit-any
-import { createHmac } from "node:crypto";
-import { Access, addContact, ApiError, b64url, contactOwner, identified, Output, Redirect, s, safeEqual, unixTime, unb64url, randB64, sha256b64url } from "@qino/qino";
+import { Access, addContact, ApiError, contactOwner, identified, Output, Redirect, s, safeEqual, unixTime } from "@qino/qino";
 import { proof } from "@qino/qino/auth";
 
+import { asGet, authorize, callbackUrl, claimsOf, endpoints, exchange, identity, ownCallback, provider, safeReturn } from "./lib/provider.ts";
 import { links, unlink } from "./mod.ts";
 
 import type { ApiTree, App, Ctx, Params } from "@qino/qino";
@@ -55,77 +55,6 @@ export const api: ApiTree = {
     },
   },
 };
-
-const UTF8 = new TextEncoder();
-
-/** Decode a JWT payload without checking the signature — fine here: it comes from the token
- *  endpoint over TLS (allowed by OIDC). */
-function jwtPayload(token: string) {
-  return JSON.parse(new TextDecoder().decode(unb64url(token.split(".")[1] ?? "")));
-}
-
-// public IdP metadata, keyed by issuer — identical across tenants, so a shared cache is safe
-const discoveryCache = new Map<string, Promise<any>>();
-function discover(issuer: string) {
-  return discoveryCache.getOrInsertComputed(issuer, () => {
-    const doc = fetch(issuer.replace(/\/$/, "") + "/.well-known/openid-configuration")
-      .then((r) => { if (!r.ok) throw new Output("oauth discovery failed", { status: 502 }); return r.json(); });
-    doc.catch(() => discoveryCache.delete(issuer)); // never cache a failed lookup
-    return doc;
-  });
-}
-
-/** A provider's endpoints. `authorize_url` set = OAuth2 (identity via userinfo); else OIDC discovery. */
-async function endpoints(p: any): Promise<{ authorize: string; token: string; userinfo?: string; issuer?: string; oidc: boolean }> {
-  if (p.authorize_url) return { authorize: p.authorize_url, token: p.token_url, userinfo: p.userinfo_url || undefined, oidc: false };
-  const m = await discover(p.issuer);
-  return { authorize: m.authorization_endpoint, token: m.token_endpoint, userinfo: m.userinfo_endpoint, issuer: m.issuer, oidc: true };
-}
-
-/** The client secret. With `key_id` set it is an ES256 JWT, signed with the private key kept in `client_secret`
- *  (Apple: `iss` = Team ID); fresh per exchange, so it never expires on its own. */
-export async function clientSecret(p: any, aud: string): Promise<string> {
-  if (!p.key_id) return p.client_secret;
-  const pkcs8 = Uint8Array.fromBase64(String(p.client_secret).replace(/-----[^-]+-----|\s/g, ""));
-  const key = await crypto.subtle.importKey("pkcs8", pkcs8, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-  const enc = (o: unknown) => b64url(UTF8.encode(JSON.stringify(o)));
-  const now = unixTime();
-  const data = enc({ alg: "ES256", kid: p.key_id }) + "." +
-    enc({ iss: p.team_id || p.client_id, sub: p.client_id, aud, iat: now, exp: now + 300 });
-  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, UTF8.encode(data));
-  return data + "." + b64url(new Uint8Array(sig));
-}
-
-/** Signature of a relayed state; auth.oauth.relay checks it the same way. */
-const stateSig = (key: string, data: string) => createHmac("sha256", key).update(data).digest("base64url").slice(0, 22);
-
-const ownCallback = (ctx: Ctx, name: string) => ctx.req.url.origin + ctx.req.appUrl + "oauth/callback/" + encodeURIComponent(name);
-/** Where the provider sends the browser back. A set `redirect_uri` is a shared callback, e.g. auth.oauth.relay. */
-const callbackUrl = (ctx: Ctx, p: any): string => p.redirect_uri || ownCallback(ctx, p.name);
-
-/** Only allow local, same-app return targets — blocks open-redirect via ?return_to=. */
-const safeReturn = (base: string, raw: unknown) =>
-  typeof raw === "string" && /^\/(?![/\\])[^\x00-\x1f]*$/.test(raw) ? raw : base;
-
-async function provider(app: App, name: string): Promise<any> {
-  const p = await app.db.row`SELECT * FROM oauth_provider WHERE name = ${name}`;
-  if (!p) throw new Output("unknown login provider", { status: 404 });
-  return p;
-}
-
-/** Normalize an id_token / userinfo response to common identity fields. */
-export function identity(c: any): { sub: string; email: string; verified: boolean; given_name: string; family_name: string } {
-  const full = String(c.name ?? c.global_name ?? c.username ?? c.login ?? "").trim();
-  const [first, ...rest] = full.split(/\s+/);
-  return {
-    sub: String(c.sub ?? c.id ?? ""), // OIDC calls it sub, plain OAuth2 userinfos usually id
-    email: String(c.email ?? "").trim().toLowerCase(),
-    // missing counts as unconfirmed; Microsoft sends the optional claim xms_edov instead
-    verified: String(c.email_verified ?? c.verified ?? c.xms_edov) === "true",
-    given_name: String(c.given_name ?? first),
-    family_name: String(c.family_name ?? rest.join(" ")),
-  };
-}
 
 /**
  * Map an identity to a usr id (0 = deny). A saved `sub` wins (stable, unlike the e-mail). Unknown
@@ -192,40 +121,15 @@ async function start(ctx: Ctx, name: string): Promise<never> {
 
   const p = await provider(ctx.app, name);
   const e = await endpoints(p);
-  const own = ownCallback(ctx, name), redirectUri = callbackUrl(ctx, p);
-  // a shared callback learns from the state where to send the browser on; signed with the client secret,
-  // so a relay that knows it trusts the target without a host list
-  const rnd = randB64(24), target = b64url(UTF8.encode(own));
-  const sig = stateSig(String(p.client_secret).trim(), `${rnd}.${target}`);
-  const state = redirectUri === own ? rnd : `${rnd}.${target}.${sig}`;
-  const nonce = randB64(24), verifier = e.oidc ? randB64(48) : "";
-
+  const { url, state, nonce, verifier } = await authorize(p, e, ownCallback(ctx, name), p.scopes || "openid email profile");
   // one-shot, for the callback; replacing the whole value also spends the `connect` mark
   ctx.sess.data.oauth({ prov: name, state, nonce, verifier, returnTo: safeReturn(ctx.req.appUrl, ctx.req.query.return_to) });
-
-  const u = new URL(e.authorize);
-  u.searchParams.set("response_type", "code");
-  u.searchParams.set("client_id", p.client_id);
-  u.searchParams.set("redirect_uri", redirectUri);
-  u.searchParams.set("scope", p.scopes || "openid email profile");
-  u.searchParams.set("state", state);
-  if (p.response_mode) u.searchParams.set("response_mode", p.response_mode); // e.g. form_post (Apple)
-  if (e.oidc) { // PKCE + nonce only for OIDC; plain-OAuth2 providers (e.g. GitHub) may reject them
-    u.searchParams.set("nonce", nonce);
-    u.searchParams.set("code_challenge", await sha256b64url(verifier));
-    u.searchParams.set("code_challenge_method", "S256");
-  }
-  throw new Redirect(u.href);
+  throw new Redirect(url);
 }
 
 /** Provider redirect back: exchange the code, obtain identity (id_token or userinfo), log in. */
 async function callback(ctx: Ctx, name: string): Promise<never> {
-  // form_post: a cross-site POST carries no SameSite=Lax session cookie, so come back as a GET
-  if (ctx.req.method === "POST") {
-    const u = ctx.req.url.toURL();
-    for (const [k, v] of Object.entries(ctx.req.body ?? {})) u.searchParams.set(k, String(v));
-    throw new Redirect(u.href, 303);
-  }
+  asGet(ctx);
   const q = ctx.req.query;
   const { prov, state, nonce, verifier, returnTo } = (ctx.sess.data.oauth() ?? {}) as Record<string, string>;
   ctx.sess.data.oauth({}); // spent whatever the outcome
@@ -234,42 +138,11 @@ async function callback(ctx: Ctx, name: string): Promise<never> {
   const p = await provider(ctx.app, name);
   const e = await endpoints(p);
 
-  const form: Record<string, string> = {
-    grant_type: "authorization_code",
-    code: q.code,
-    redirect_uri: callbackUrl(ctx, p),
-    client_id: p.client_id,
-    client_secret: await clientSecret(p, e.issuer ?? p.issuer),
-    ...(verifier && { code_verifier: verifier }),
-  };
-  const res = await fetch(e.token, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-    body: new URLSearchParams(form),
+  const { ok, status, tok } = await exchange(p, e, {
+    grant_type: "authorization_code", code: q.code, redirect_uri: callbackUrl(ctx, p), ...(verifier && { code_verifier: verifier }),
   });
-  const tok = await res.json().catch(() => ({}));
-  if (!res.ok) { console.error("oauth token exchange failed:", name, res.status, tok?.error ?? ""); throw new Output("oauth token exchange failed", { status: 502 }); }
-
-  let claims: any;
-  if (tok.id_token) { // OIDC — validate the id_token
-    claims = jwtPayload(tok.id_token);
-    const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-    // a multi-tenant issuer (Microsoft "common") names the user's tenant: .../{tenantid}/v2.0
-    const issuer = String(e.issuer ?? p.issuer).replace("{tenantid}", String(claims.tid ?? ""));
-    const issOk = String(claims.iss ?? "").replace(/\/$/, "") === issuer.replace(/\/$/, "");
-    if (!issOk || !aud.includes(p.client_id) || claims.nonce !== nonce || (claims.exp && claims.exp < unixTime()))
-      throw new Output("oauth token invalid", { status: 400 });
-  } else if (e.userinfo && tok.access_token) { // plain OAuth2 — identity from the userinfo endpoint
-    const bearer = { authorization: "Bearer " + tok.access_token, accept: "application/json", "user-agent": "qino" };
-    claims = await fetch(e.userinfo, { headers: bearer }).then((r) => r.json()).catch(() => ({}));
-    if (!claims.email && p.email_url) { // e.g. GitHub returns the primary e-mail from a separate endpoint
-      const list = await fetch(p.email_url, { headers: bearer }).then((r) => r.json()).catch(() => []);
-      const primary = Array.isArray(list) ? list.find((m) => m.primary && m.verified) : null;
-      if (primary) { claims.email = primary.email; claims.email_verified = true; }
-    }
-  } else {
-    throw new Output("oauth token exchange failed", { status: 502 });
-  }
+  if (!ok) { console.error("oauth token exchange failed:", name, status, tok?.error ?? ""); throw new Output("oauth token exchange failed", { status: 502 }); }
+  const claims = await claimsOf(p, e, tok, nonce);
 
   const usrId = await resolveUser(ctx, p, identity(claims));
   // Same user: a provider was connected, no new session. A missing factor is asked for on the return

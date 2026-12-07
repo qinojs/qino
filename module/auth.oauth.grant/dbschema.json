@@ -1,0 +1,52 @@
+{
+  "properties": {
+    "oauth_grant": {
+      "additionalProperties": {
+        "properties": {
+          "usr_id": {
+            "type": "integer",
+            "x-index": "primary",
+            "x-qg-parent": "usr",
+            "x-qg-on-parent-delete": "cascade"
+          },
+          "provider": {
+            "type": "string",
+            "maxLength": 64,
+            "x-index": "primary"
+          },
+          "account": {
+            "type": "string",
+            "maxLength": 191,
+            "x-index": "primary"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "scopes": {
+            "type": "string",
+            "maxLength": 65535
+          },
+          "access_token": {
+            "type": "string",
+            "maxLength": 65535
+          },
+          "refresh_token": {
+            "type": "string",
+            "maxLength": 65535
+          },
+          "expires": {
+            "type": "integer"
+          },
+          "created": {
+            "type": "integer"
+          },
+          "updated": {
+            "type": "integer"
+          }
+        },
+        "required": ["usr_id", "provider", "account", "created", "updated"]
+      }
+    }
+  }
+}

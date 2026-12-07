@@ -27,17 +27,24 @@ const settingsSchema = {
   },
 };
 
-const cache = new WeakMap<App, Map<string, { at: number; limits: Promise<Limits | undefined> }>>();
+type Entry = { until: number; limits: Promise<Limits | undefined>; last?: Limits };
+const cache = new WeakMap<App, Map<string, Entry>>();
 
-/** The limits of `source`, shared by every tile of the app. */
+/** The limits of `source`, shared by every tile of the app. A failed read shows the last values, their
+ *  age on them; a source that asks to wait (`retry`, ms) is not asked again before. */
 export function limits(app: App, source: string): Promise<Limits | undefined> {
   let map = cache.get(app);
   if (!map) cache.set(app, map = new Map());
   const hit = map.get(source);
-  if (hit && Date.now() - hit.at < TTL) return hit.limits;
-  const limits = SOURCES[source].read().catch((e) => void console.warn(NAME, source, e.message));
-  map.set(source, { at: Date.now(), limits });
-  return limits;
+  if (hit && Date.now() < hit.until) return hit.limits;
+  const entry: Entry = { until: Date.now() + TTL, limits: Promise.resolve(undefined), last: hit?.last };
+  entry.limits = SOURCES[source].read().then((l) => l ? entry.last = l : l, (e) => {
+    console.warn(NAME, source, e.message);
+    if (e.retry) entry.until = Date.now() + e.retry;
+    return entry.last;
+  });
+  map.set(source, entry);
+  return entry.limits;
 }
 
 /** A window that has ended since it was read starts again at zero. */
