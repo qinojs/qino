@@ -51,6 +51,21 @@
     font-size: .85em;
     opacity: .7;
   }
+  .-details {
+    display: grid;
+    gap: .75rem;
+    min-inline-size: min(24rem, 80vw);
+  }
+  .-details label {
+    display: grid;
+    gap: .25rem;
+  }
+  .-details :is(input:not([type=checkbox]), select) {
+    inline-size: 100%;
+  }
+  .-details fieldset label {
+    display: block;
+  }
   .-new {
     display: flex;
     gap: .5rem;

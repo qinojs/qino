@@ -1,6 +1,5 @@
 import { html, sql } from "@qino/qino";
 import { person, tasks } from "@qino/qino/task";
-import * as u2 from "@qino/qino/u2";
 
 import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -13,7 +12,6 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
   const t = node.app.t.in(NAME);
   if (!ctx.userId) return html.async`<div class=u2-width><p>${t`Please sign in to see your tasks.`}</p></div>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
-  u2.assets(ctx, ["el/menubutton/menubutton.css", "el/menubutton/menubutton.js"]);
 
   const { db } = node.app, me = ctx.userId;
   const showDone = vars?.done === true;
@@ -29,9 +27,8 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
   const who = new Map(names.map((u) => [Number(u.id), person(u).name]));
 
   const l = {
-    done: await t`Done`, title: await t`Title`, due: await t`Due`, shared: await t`Shared`, more: await t`More`,
-    add: await t`Add a task below`, assign: await t`Assign…`, move: await t`Move…`, share: await t`Share…`, remove: await t`Delete`,
-    nobody: await t`No one responsible`, repeat: await t`Repeat…`,
+    done: await t`Done`, title: await t`Title`, due: await t`Due`, shared: await t`Shared`,
+    add: await t`Add a task below`, details: await t`Details`, nobody: await t`No one responsible`,
   };
   const often: Record<string, string> = {
     "FREQ=DAILY": await t`Daily`, "FREQ=WEEKLY": await t`Weekly`, "FREQ=MONTHLY": await t`Monthly`, "FREQ=YEARLY": await t`Yearly`,
@@ -46,17 +43,8 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
       ${task.repeat ? html`<span class=-repeat title="${task.repeat}">↻ ${often[task.repeat] ?? task.repeat}</span>` : ""}
       ${sharedIds.has(task.id) ? html`<span class=u2-badge>${l.shared}</span>` : ""}
       <input class=-due type=date value="${task.due.slice(0, 10)}" aria-label="${l.due}">
-      <u2-menubutton>
-        <button type=button aria-label="${l.more}">⋯</button>
-        <menu>
-          <li><button type=button data-act=add>${l.add}</button>
-          <li><button type=button data-act=assign>${l.assign}</button>
-          <li><button type=button data-act=move>${l.move}</button>
-          <li><button type=button data-act=repeat>${l.repeat}</button>
-          ${groups.length ? html`<li><button type=button data-act=share>${l.share}</button>` : ""}
-          <li><button type=button data-act=remove>${l.remove}</button>
-        </menu>
-      </u2-menubutton>
+      <button type=button data-act=add title="${l.add}" aria-label="${l.add}">+</button>
+      <button type=button data-act=edit>${l.details}</button>
     </div>
     ${below.has(task.id) ? html`<ul>${items(task.id)}</ul>` : ""}
   </li>`);

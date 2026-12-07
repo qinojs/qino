@@ -46,53 +46,79 @@ initNode("cont.my.tasks", (el, { signal }) => {
     if (act === "add") {
       const title = (await dialog.prompt(await t`New task`))?.trim();
       if (title) run(() => api.task.post({ title, parent_id: Number(id) }));
-    } else if (act === "remove") {
-      if (await dialog.confirm(await t`Delete this task and the tasks below it?`)) run(() => api.task[id].delete());
-    } else if (act === "share") share(dialog, id);
-    else if (act === "assign") assign(dialog, id);
-    else if (act === "move") move(dialog, id);
-    else if (act === "repeat") repeat(dialog, id);
+    } else if (act === "edit") edit(dialog, id);
   }, { signal });
 
-  /** Who is responsible: one of those who may edit it, or no one. */
-  const assign = (dialog, id) => run(async () => {
-    const now = el.querySelector(`[data-id="${id}"]`).dataset.usr;
-    const people = [{ id: 0, name: await t`No one` }, ...await api.task[id].people.get()];
-    const select = document.createElement("select");
-    select.name = "usr";
-    for (const p of people) select.append(option(p.name, p.id, String(p.id) === now));
-    const chosen = await dialog.form(`<label>${await t`Responsible`} ${select.outerHTML}</label>`);
-    if (!chosen || chosen.usr === now) return false;
-    await api.task[id].patch({ usr_id: Number(chosen.usr) });
-  });
+  /** All of a task in one form: saved at once, or the task deleted. */
+  const edit = (dialog, id) => run(async () => {
+    const item = el.querySelector(`[data-id="${id}"]`), row = item.querySelector(":scope > .-row");
+    const parent = item.parentElement.closest("[data-id]")?.dataset.id ?? "0";
+    const [people, grants] = await Promise.all([api.task[id].people.get(), api.task[id].access.get()]);
+    const had = new Set(grants.map((g) => String(g.grp_id)));
+    const form = document.createElement("div");
+    form.className = "-details";
 
-  /** Below which task it stands: any in the list but itself and the ones below it, or the top. */
-  const move = (dialog, id) => run(async () => {
-    const item = el.querySelector(`[data-id="${id}"]`), now = item.parentElement.closest("[data-id]")?.dataset.id ?? "0";
-    const select = document.createElement("select");
-    select.name = "parent";
-    select.append(option(await t`At the top`, "0", now === "0"));
-    for (const other of el.querySelectorAll(".-tree [data-id]")) {
-      if (item.contains(other)) continue;
-      const title = other.querySelector(".-title").value;
-      select.append(option("\u2003".repeat(ancestors(other) + 1) + title, other.dataset.id, other.dataset.id === now));
-    }
-    const chosen = await dialog.form(`<label>${await t`Move below`} ${select.outerHTML}</label>`);
-    if (!chosen || chosen.parent === now) return false;
-    await api.task[id].patch({ parent_id: Number(chosen.parent) });
-  });
-  /** How often it comes back: one of the usual rules, the one it has, or not at all. */
-  const repeat = (dialog, id) => run(async () => {
-    const now = el.querySelector(`[data-id="${id}"]`).dataset.repeat;
+    const field = (label, control) => {
+      const wrap = document.createElement("label");
+      wrap.append(label, control);
+      form.append(wrap);
+    };
+    const input = (name, value, type = "text") => Object.assign(document.createElement("input"), { name, type, defaultValue: value });
+    const select = (name, options, now) => {
+      const box = document.createElement("select");
+      box.name = name;
+      for (const [value, text] of options) box.append(option(text, value, value === now));
+      return box;
+    };
+
+    const title = input("title", row.querySelector(".-title").value);
+    title.required = true;
+    field(await t`Title`, title);
+    field(await t`Due`, input("due", row.querySelector(".-due").value, "date"));
     const rules = [["", await t`Once`], ["FREQ=DAILY", await t`Daily`], ["FREQ=WEEKLY", await t`Weekly`],
       ["FREQ=MONTHLY", await t`Monthly`], ["FREQ=YEARLY", await t`Yearly`]];
-    if (!rules.some(([rule]) => rule === now)) rules.push([now, now]);
-    const select = document.createElement("select");
-    select.name = "rule";
-    for (const [rule, label] of rules) select.append(option(label, rule, rule === now));
-    const chosen = await dialog.form(`<label>${await t`Repeat`} ${select.outerHTML}</label><p>${await t`Ticked off, it comes back at its next time.`}</p>`);
-    if (!chosen || chosen.rule === now) return false;
-    await api.task[id].patch({ repeat: chosen.rule });
+    if (!rules.some(([rule]) => rule === item.dataset.repeat)) rules.push([item.dataset.repeat, item.dataset.repeat]);
+    field(await t`Repeat`, select("repeat", rules, item.dataset.repeat));
+    field(await t`Responsible`, select("usr", [["0", await t`No one`], ...people.map((p) => [String(p.id), p.name])], item.dataset.usr));
+    const places = [["0", await t`At the top`]];
+    for (const other of el.querySelectorAll(".-tree [data-id]")) {
+      if (item.contains(other)) continue; // not below itself
+      places.push([other.dataset.id, " ".repeat(ancestors(other) + 1) + other.querySelector(".-title").value]);
+    }
+    field(await t`Below`, select("parent", places, parent));
+    const groups = el.querySelector("template.-groups").content.cloneNode(true);
+    if (groups.querySelector("input")) {
+      const set = document.createElement("fieldset");
+      set.append(Object.assign(document.createElement("legend"), { textContent: await t`Shared with` }), groups);
+      for (const box of set.querySelectorAll("input")) box.defaultChecked = had.has(box.name);
+      form.append(set);
+    }
+
+    // Save needs a valid form; Delete and Cancel close it as it is
+    const chosen = await dialog.modal({
+      root: el, // in the block: its styles reach the form
+      body: form.outerHTML,
+      buttons: [
+        { title: await t`Save`, action() { const f = this.element.querySelector("form"); if (f.checkValidity()) this.value = new FormData(f); } },
+        { title: await t`Delete`, type: "button", action() { this.value = "delete"; this.element.close(); } },
+        { title: await t`Cancel`, type: "button", action() { this.element.close(); } },
+      ],
+    });
+    if (!chosen) return false;
+    if (chosen === "delete") {
+      if (!await dialog.confirm(await t`Delete this task and the tasks below it?`)) return false;
+      return api.task[id].delete();
+    }
+    // sharing first: who may be responsible can depend on it
+    for (const box of form.querySelectorAll("fieldset input")) {
+      const want = chosen.has(box.name);
+      if (want !== had.has(box.name)) await api.task[id].access[box.name].put({ access: want ? 2 : 0 });
+    }
+    const now = { title: title.defaultValue, due: row.querySelector(".-due").value, repeat: item.dataset.repeat, usr_id: item.dataset.usr, parent_id: parent };
+    const next = { title: chosen.get("title").trim(), due: chosen.get("due"), repeat: chosen.get("repeat"), usr_id: chosen.get("usr"), parent_id: chosen.get("parent") };
+    const change = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== now[key])
+      .map(([key, value]) => [key, key.endsWith("_id") ? Number(value) : value]));
+    if (Object.keys(change).length) await api.task[id].patch(change);
   });
 
   /** An option that stays selected in the markup the dialog is built from. */
@@ -103,19 +129,4 @@ initNode("cont.my.tasks", (el, { signal }) => {
     for (let up = item.parentElement.closest("[data-id]"); up; up = up.parentElement.closest("[data-id]")) n++;
     return n;
   };
-
-  /** Which of one's groups the task is shared with: a checkbox each. */
-  const share = (dialog, id) => run(async () => {
-    const had = new Set((await api.task[id].access.get()).map((g) => String(g.grp_id)));
-    const body = el.querySelector("template.-groups").content.cloneNode(true);
-    for (const box of body.querySelectorAll("input")) box.toggleAttribute("checked", had.has(box.name));
-    const wrap = document.createElement("div");
-    wrap.append(body);
-    const chosen = await dialog.form(`<p>${await t`Share with your groups; they may edit it and the tasks below it.`}</p>${wrap.innerHTML}`);
-    if (!chosen) return false;
-    for (const box of wrap.querySelectorAll("input")) {
-      const want = box.name in chosen;
-      if (want !== had.has(box.name)) await api.task[id].access[box.name].put({ access: want ? 2 : 0 });
-    }
-  });
 });

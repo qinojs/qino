@@ -51,10 +51,12 @@ test("the tasks one sees, as a tree; shared ones marked, with who is responsible
 }));
 
 test("nothing to do, and no sharing without a group", () => withApp(async (app) => {
-  const out = await render(app, 7);
-  assertStringIncludes(out, "Nothing to do.");
+  assertStringIncludes(await render(app, 7), "Nothing to do.");
   await add(app, 7, { title: "alone" });
-  assertEquals((await render(app, 7)).includes("data-act=share"), false);
+  const out = await render(app, 7);
+  assertStringIncludes(out, "<template class=-groups></template>");
+  assertStringIncludes(out, "data-act=add");
+  assertStringIncludes(out, "data-act=edit");
 }));
 
 test("done tasks only on demand, ticked and struck through, below their open siblings", () => withApp(async (app) => {
