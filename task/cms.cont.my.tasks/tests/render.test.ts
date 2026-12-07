@@ -75,8 +75,8 @@ test("a repeating task shows how often, a rule of its own as written", () => wit
   await set(app, 7, (await add(app, 7, { title: "weekly" }))!, { repeat: "FREQ=WEEKLY" });
   await set(app, 7, (await add(app, 7, { title: "mondays" }))!, { repeat: "FREQ=WEEKLY;BYDAY=MO" });
   const out = await render(app, 7);
-  assertStringIncludes(out, `title="FREQ=WEEKLY">↻ Weekly</span>`);
-  assertStringIncludes(out, `↻ FREQ=WEEKLY;BYDAY=MO</span>`);
+  assertStringIncludes(out, `title="FREQ=WEEKLY">↻ Weekly</small>`);
+  assertStringIncludes(out, `↻ FREQ=WEEKLY;BYDAY=MO</small>`);
 }));
 
 test("a task with tasks below shows how many of them are done, at any depth", () => withApp(async (app) => {

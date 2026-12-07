@@ -51,8 +51,8 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
     <div class=-row>
       <span class=-check><input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id) ?? ""}</span>
       <input class=-title value="${task.title}" required aria-label="${l.title}">
-      ${task.usr_id === me ? "" : html`<span class=-who>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</span>`}
-      ${task.repeat ? html`<span class=-repeat title="${task.repeat}">↻ ${often[task.repeat] ?? task.repeat}</span>` : ""}
+      ${task.usr_id === me ? "" : html`<small class=-who>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</small>`}
+      ${task.repeat ? html`<small class=-repeat title="${task.repeat}">↻ ${often[task.repeat] ?? task.repeat}</small>` : ""}
       ${sharedIds.has(task.id) ? html`<u2-ico class=-shared icon=group title="${l.shared}" aria-label="${l.shared}">👥</u2-ico>` : ""}
       <input class=-due type=date value="${task.due.slice(0, 10)}" aria-label="${l.due}">
       <button type=button data-act=add title="${l.add}" aria-label="${l.add}">+</button>
