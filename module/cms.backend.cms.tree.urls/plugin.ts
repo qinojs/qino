@@ -17,24 +17,19 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
   await backend.uninstall(app, name);
 }
 
-async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  const t = node.app.t;
-  const admin = ctx.settings.cms.admin;
-  const path = await breadcrumb(node, ctx);
-
-  const langs = node.app.languages.all;
-  const head = langs.map((lang) => html`<th>${lang}`);
+function render(node: Node, { ctx }: { ctx: Ctx }) {
+  const { t, languages } = node.app;
   return html.async`<div class=u2-card>
   <div class=-head>${t`URLs`}</div>
   <div>
-    <label><input type=checkbox data-toggle-contents${admin.showContents() ? " checked" : ""}> ${t`Show contents`}</label>
-    <div>${path}</div>
+    <label><input type=checkbox data-toggle-contents${ctx.settings.cms.admin.showContents() ? " checked" : ""}> ${t`Show contents`}</label>
+    <div>${breadcrumb(node, ctx)}</div>
   </div>
   <table class="u2-table cmsBeTree">
     <thead><tr>
       <th style="width:1.25rem">${t`No.`}
       <th style="min-width:15.625rem">${t`Page`}
-      ${head}
+      ${languages.all.map((lang) => html`<th>${lang}`)}
     <tbody cms-part=list>${list(node, { ctx })}
   </table>
 </div>`;

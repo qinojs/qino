@@ -18,13 +18,11 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
   await backend.uninstall(app, name);
 }
 
-async function renderTree(node: Node, { ctx }: { ctx: Ctx }) {
-  const t = node.app.t;
-  const path = await breadcrumb(node, ctx);
-
+function renderTree(node: Node, { ctx }: { ctx: Ctx }) {
+  const { t } = node.app;
   return html.async`<div class=u2-card>
   <div class=-head>${t`SEO`} (${ctx.lang})</div>
-  <div>${path}</div>
+  <div>${breadcrumb(node, ctx)}</div>
   <table class="u2-table cmsBeTree">
     <thead><tr>
       <th style="width:1.25rem">${t`No.`}
@@ -50,20 +48,25 @@ function listRows(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown> }
   const t = node.app.t, ctx = args.ctx;
   // pages only, and only those the user may read
   return walk(node, args, async ({ page, access, lead }) => {
-    const title = await pageTitle(page, ctx.lang);
-    const file = await page.cms.image(page, { use: "share" });
-    const seoTitle = await text(page, "_title") || title, descr = await text(page, "_description");
+    const [title, file, rawTitle, descr, shareTitle, shareDescr, files] = await Promise.all([
+      pageTitle(page, ctx.lang),
+      page.cms.image(page, { use: "share" }),
+      text(page, "_title"),
+      text(page, "_description"),
+      text(page, "_share_title"),
+      text(page, "_share_description"),
+      access >= 2 ? page.files() : undefined,
+    ]);
     // editable rows open the edit dialog on click
     const edit = access >= 2
-      ? html` data-pid="${page.id}" data-lang="${ctx.lang}" data-title="${title}"${
-        (await page.files()).has("share") ? " data-share" : ""}` : "";
+      ? html` data-pid="${page.id}" data-lang="${ctx.lang}" data-title="${title}"${files?.has("share") ? " data-share" : ""}` : "";
     return html.async`<tr${edit}>
   ${lead(html.async`<a href="${page.url()}">${title}</a>${page.vs.searchable ? "" : html.async`
       <small>(${t`not searchable`})</small>`}`)}
-  ${field(t, seoTitle, 10, 55)}
+  ${field(t, rawTitle || title, 10, 55)}
   ${field(t, descr, 60, 156)}
-  ${field(t, await text(page, "_share_title"))}
-  ${field(t, await text(page, "_share_description"))}
+  ${field(t, shareTitle)}
+  ${field(t, shareDescr)}
   <td>${file ? html`<img src="${await imageUrl(file, 240, 126)}" alt="">` : ""}`;
   }, { type: "p", readable: true });
 }

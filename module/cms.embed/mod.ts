@@ -50,10 +50,14 @@ export async function find(ctx: Ctx, query: string, { start, limit = 20 }: { sta
   const { app } = ctx, tree = cms(app), root = start ? await tree.node(start) : undefined;
   const onPage = sql`e.file_id IN (SELECT file_id FROM page_file)`;
   const hits = await search(app, { node_text: sql`e.lang = ${ctx.lang}`, file_text: onPage, file_image: onPage }, query, { limit: 100 });
-  const files = await app.db.query`SELECT file_id, page_id FROM page_file WHERE ${sql.in("file_id", hits.map((h) => h.key.file_id).filter(Boolean))}`;
+  const fileIds = hits.map((h) => h.key.file_id).filter(Boolean);
+  const files = Map.groupBy(
+    fileIds.length ? await app.db.query`SELECT file_id, page_id FROM page_file WHERE ${sql.in("file_id", fileIds)}` : [],
+    (f) => Number(f.file_id),
+  );
   const found = new Map<number, { page: Node; content: string; score: number }>();
   for (const hit of hits) {
-    const ids = hit.name === "node_text" ? [hit.key.node_id] : files.filter((f) => Number(f.file_id) === Number(hit.key.file_id)).map((f) => f.page_id);
+    const ids = hit.name === "node_text" ? [hit.key.node_id] : (files.get(Number(hit.key.file_id)) ?? []).map((f) => f.page_id);
     for (const id of ids) {
       const source = await tree.node(Number(id)), page = await source.page();
       if (found.has(page.id) || !page.vs.searchable || !await source.isReadable() || root && !await source.in(root)) continue;

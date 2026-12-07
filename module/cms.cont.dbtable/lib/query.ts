@@ -220,7 +220,7 @@ export class Query {
 
   /** The SELECT, rendered as a whole: rows of a page (`offset`, `limit`), or the row with `id`. */
   select({ limit, offset = 0, id }: { limit?: number; offset?: number; id?: unknown } = {}): Sql {
-    const list = sql.join([sql`${this.#key()} AS ${sql.id("__id")}`, ...[...this.fields.values()].map((f) => sql`${f.sql} AS ${sql.id(f.name)}`)]);
+    const list = sql.join([sql`${this.#key()} AS ${sql.id("__id")}`, ...this.fields.values().map((f) => sql`${f.sql} AS ${sql.id(f.name)}`)]);
     const byId = id !== undefined && this.primary ? [sql`${this.#key()} = ${id}`] : [];
     const order = this.#order.length ? sql`ORDER BY ${sql.join(this.#order)}` : sql``;
     const page = limit ? sql`LIMIT ${sql.raw(String(Math.max(0, Math.floor(limit))))} OFFSET ${sql.raw(String(Math.max(0, Math.floor(offset))))}` : sql``;

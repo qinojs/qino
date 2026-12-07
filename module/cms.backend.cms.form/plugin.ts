@@ -26,19 +26,16 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 /* Entries of the site's forms. Forms are found by their module, so new ones appear automatically.
    Visibility follows the form's access rights. */
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const app = node.app;
-  const { t } = app;
+  const app = node.app, { t } = app;
   vars = { ...ctx.req.query, ...vars }; // ?form=… picks a form, so it can be linked to
   const all = await forms(app);
-  const self = await (await node.page()).url();
-  const active = await formOfVars(app, vars);
-
   if (!all.length) {
     return html.async`<div class=u2-card>
       <div class=-head>${t`Form entries`}</div>
       <div>${t`This site has no form yet.`}</div>
     </div>`;
   }
+  const [self, active] = await Promise.all([node.page().then((p) => p.url()), formOfVars(app, vars)]);
 
   return html.async`<div class=u2-flex>
     <div class=u2-card>

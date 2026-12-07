@@ -21,8 +21,10 @@ const LIMIT = 200;
 export async function render(node: Node): Promise<HtmlString> {
   const t = node.app.t;
   const now = unixTime();
-  const rows = await node.app.db.query`SELECT * FROM ticket ORDER BY created DESC LIMIT ${LIMIT}`;
-  const [never, del, ...states] = await Promise.all([t`never`, t`Revoke this ticket?`, t`open`, t`redeemed`, t`expired`]);
+  const [rows, never, del, ...states] = await Promise.all([
+    node.app.db.query`SELECT * FROM ticket ORDER BY created DESC LIMIT ${LIMIT}`,
+    t`never`, t`Revoke this ticket?`, t`open`, t`redeemed`, t`expired`,
+  ]);
   // 0 open, 1 redeemed, 2 expired — an index, so two labels translating alike cannot collide
   const state = (row: Row) => Number(row.used) >= Number(row.uses) ? 1
     : row.expires != null && Number(row.expires) < now ? 2

@@ -171,7 +171,7 @@ async function renderDetail(node: Node, ctx: Ctx, modName: string, message: stri
   back.searchParams.delete("mod");
 
   const missing = !isContent(app, modName);
-  if (missing && !Number(await app.db.one`SELECT COUNT(*) FROM page WHERE module = ${modName}`)) {
+  if (missing && !await app.db.one`SELECT 1 FROM page WHERE module = ${modName} LIMIT 1`) {
     return html.async`<div class=u2-card>
       <div class=-head><a href="${back.search}">← ${t`Modules`}</a></div>
       <div>${t`Module`} ${modName} ${t`not found.`}</div>

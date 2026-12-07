@@ -40,17 +40,17 @@ function terms(app: App, row: Row, catalog: Row[], placeholder: Row = {}) {
 
 /** All subscriptions, the catalog, what the next billing run takes, and new ones. */
 async function overview(node: Node, url: URL): Promise<HtmlString> {
-  const app = node.app;
-  const t = app.t;
-  const pageUrl = await (await node.page()).url();
+  const app = node.app, { t, db } = app;
   const usrFilter = Number(url.searchParams.get("usr")) || undefined;
-  const [all, catalog, users] = await Promise.all([
+  const [pageUrl, all, catalog, users, until, currency] = await Promise.all([
+    node.page().then((p) => p.url()),
     subscriptions(app, usrFilter),
     plans(app),
-    app.db.query`SELECT id, given_name, family_name, organization FROM usr ORDER BY family_name, given_name`,
+    db.query`SELECT id, given_name, family_name, organization FROM usr ORDER BY family_name, given_name`,
+    horizon(app),
+    mainCurrency(app),
   ]);
   const names = new Map(users.map((u) => [Number(u.id), nameOf(u)]));
-  const until = await horizon(app), currency = await mainCurrency(app);
   const ended = (s: Row) => s.end_date && String(s.next) >= date(s.end_date);
   const due = all.filter((s) => renews(s, until));
   const userSelect = (name: string) => html`<select name=${name} required><option value="">—${users.map((u) =>

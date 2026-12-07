@@ -9,6 +9,7 @@ import type { DeckId, GameMode } from "./decks.ts";
 
 const NAME = "cms.cont.jassen";
 const KEEPALIVE_MS = 25000;
+const ENCODER = new TextEncoder();
 const asMode = (v: unknown): GameMode | undefined =>
   v === "jass" || v === "tschau" || v === "aloechlen" || v === "hoseabe" || v === "free" ? v : undefined;
 
@@ -188,7 +189,6 @@ export const api: ApiTree = {
         // Verify table exists before opening stream so 404 returns cleanly.
         tables.state(code, player.id);
 
-        const encoder = new TextEncoder();
         let unsubscribe: (() => void) | null = null;
         let timer: ReturnType<typeof setInterval> | null = null;
         const cleanup = () => {
@@ -200,7 +200,7 @@ export const api: ApiTree = {
           new ReadableStream({
             start(out) {
               const send = (chunk: string) => {
-                try { out.enqueue(encoder.encode(chunk)); } catch { cleanup(); }
+                try { out.enqueue(ENCODER.encode(chunk)); } catch { cleanup(); }
               };
               unsubscribe = tables.subscribe(code, player.id, (view) => {
                 send(`data: ${JSON.stringify(view)}\n\n`);
@@ -224,11 +224,12 @@ export const api: ApiTree = {
 
 function render(node: Node, { ctx }: { ctx: Ctx }) {
   const t = node.app.t.in(NAME);
-  const rawDeck = node.settings.deck();
+  const set = node.settings;
+  const rawDeck = set.deck();
   const deck: DeckId = isDeckId(rawDeck) ? rawDeck : "swiss36";
-  const mode: GameMode = asMode(node.settings.mode()) ?? "jass";
-  const radius = Math.min(Math.max(Number(node.settings.radius() ?? 2000), 100), 50000);
-  const showCounts = node.settings.showCounts() !== false;
+  const mode: GameMode = asMode(set.mode()) ?? "jass";
+  const radius = Math.min(Math.max(Number(set.radius() ?? 2000), 100), 50000);
+  const showCounts = set.showCounts() !== false;
   const savedName = String(ctx.sess.data[NAME].name() ?? "");
   const joinCode = String(ctx.req.query.jass ?? "").trim().toUpperCase().slice(0, 6);
 

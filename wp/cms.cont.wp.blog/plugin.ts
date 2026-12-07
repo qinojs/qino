@@ -31,6 +31,7 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
   const { db } = node.app;
   const page = await node.page();
   const children = [...(await page.children({ type: "p" })).values()];
+  if (!children.length) return { posts: [], categories: [] };
 
   const ids = children.map((c) => c.id);
   const [metaRows, termRows] = await Promise.all([

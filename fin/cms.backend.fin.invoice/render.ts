@@ -40,10 +40,10 @@ const userLink = (node: Node, id: unknown, label = "") =>
   id ? rowLink(node, "cms.backend.fin.party", id, label || `#${id}`) : "";
 
 /** A small link to the party's page, behind its name: the list stays about the invoices. */
-async function partyIcon(node: Node, id: unknown) {
-  const url = (await backend.toModuleUrl(node, "cms.backend.fin.party"))({ id });
-  return url ? html.async` <a href="${url}" title="${node.app.t`Customer`}"><u2-ico icon=person>👤</u2-ico></a>` : "";
-}
+const partyIcon = (app: App, partyUrl: (params?: Record<string, unknown>) => string, id: unknown) => {
+  const url = partyUrl({ id });
+  return url ? html.async` <a href="${url}" title="${app.t`Customer`}"><u2-ico icon=person>👤</u2-ico></a>` : "";
+};
 
 /** Where an invoice is mailed: its party's email, else its user's, the main one first; empty without one. */
 export const emailOf = async (app: App, row: Row) => partyOf(row).email || (row.usr_id
@@ -92,8 +92,7 @@ async function overview(node: Node, url: URL) {
 
 /** One page of invoices, newest first, filtered by the URL. */
 async function list(node: Node, url: URL) {
-  const app = node.app;
-  const t = app.t;
+  const app = node.app, { t, db } = app;
   const q = (key: string) => url.searchParams.get(key) ?? "";
   const sh = sqlSearch(q("search"), ["number", "ref", "party"], { exact: ["id"] });
   const where = [
@@ -107,11 +106,14 @@ async function list(node: Node, url: URL) {
   const page = Math.max(1, Number(q("page")) || 1);
   const cond = sql.join(where, " AND ");
   const [rows, total] = await Promise.all([
-    app.db.query`SELECT * FROM invoice WHERE ${cond} ORDER BY id DESC LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,
-    app.db.one`SELECT COUNT(*) FROM invoice WHERE ${cond}`.then(Number),
+    db.query`SELECT * FROM invoice WHERE ${cond} ORDER BY id DESC LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,
+    db.one`SELECT COUNT(*) FROM invoice WHERE ${cond}`.then(Number),
   ]);
   if (!rows.length) return html.async`<p>${t`No invoices`}`;
-  const pageUrl = await (await node.page()).url();
+  const [pageUrl, partyUrl] = await Promise.all([
+    node.page().then((p) => p.url()),
+    backend.toModuleUrl(node, "cms.backend.fin.party"),
+  ]);
   return html.async`<table class=u2-table style="white-space:nowrap">
     <thead><tr>
       <th>#
@@ -126,7 +128,7 @@ async function list(node: Node, url: URL) {
         ${row.type === "invoice" ? "" : badge(typeName(app, row.type))}
         ${row.internal_note ? html`<u2-ico icon=sticky_note_2 title="${row.internal_note}">🗒</u2-ico>` : ""}
       <td>${direction(row.direction, row.direction === "out" ? t`issued` : t`received`)}
-      <td><span class=-party title="${partyName(row)}">${partyName(row)}</span>${row.usr_id ? partyIcon(node, row.usr_id) : ""}
+      <td><span class=-party title="${partyName(row)}">${partyName(row)}</span>${row.usr_id ? partyIcon(app, partyUrl, row.usr_id) : ""}
       <td style="white-space:nowrap">${row.date}
       <td style="text-align:end; white-space:nowrap">${money(row.total, row.currency)}
       <td>${overdue(row)
@@ -239,24 +241,24 @@ const lineRow = (app: App, i: string | number, line: Row, { currency, rate, taxe
  * moment and the preview drawn again, so what is typed is what is sent.
  */
 async function editor(node: Node, row: Row) {
-  const app = node.app;
-  const t = app.t;
+  const app = node.app, { t } = app;
   const id = Number(row.id);
   const party = partyOf(row);
   const address = party.address ?? {};
   // the languages the site has texts for; the document falls back to the default one likewise
   const languages = app.languages.all;
-  const term = await app.settings["fin.invoice"].term;
-  // its buttons are type=button: in the form, a submit button acts on click before u2-confirm has asked
-  const users = await app.db.query`SELECT id, given_name, family_name, organization FROM usr
-    ORDER BY family_name, given_name`;
   const lang = languages.includes(String(row.lang)) ? String(row.lang) : app.languages.def;
-  const [items, preview, pageUrl] = await Promise.all([
+  // its buttons are type=button: in the form, a submit button acts on click before u2-confirm has asked
+  const [term, users, items, preview, pageUrl, rate, vatID, accounts] = await Promise.all([
+    app.settings["fin.invoice"].term,
+    app.db.query`SELECT id, given_name, family_name, organization FROM usr ORDER BY family_name, given_name`,
     lines(app, id),
     document(app, id).catch((e) => `<p>${e.message}</p>`),
     node.page().then((page) => page.url()),
+    app.settings["fin.invoice"].taxRate,
+    app.settings.identity.organization.vatID,
+    accountsOf(app, row.direction),
   ]);
-  const rate = await app.settings["fin.invoice"].taxRate;
   // a credit note is typed as what it gives back: its negative quantities shown positive
   const asGiven = (line: Row) => row.type === "credit_note" ? { ...line, quantity: -Number(line.quantity) } : line;
   const shared = {
@@ -264,9 +266,8 @@ async function editor(node: Node, row: Row) {
     rate,
     // without a VAT ID we are not liable and show no tax: no column, unless a line has a rate; a
     // received invoice shows the tax its sender charged
-    taxed: row.direction === "in" || !!(await app.settings.identity.organization.vatID || rate ||
-      items.some((l) => Number(l.tax_rate))),
-    accounts: await accountsOf(app, row.direction),
+    taxed: row.direction === "in" || !!(vatID || rate || items.some((l) => Number(l.tax_rate))),
+    accounts,
   };
   // side by side while there is room: the form left, the invoice it makes right
   return html.async`<div class=u2-flex style="width:100%">
@@ -354,10 +355,9 @@ async function original(node: Node, row: Row) {
 
 /** One invoice: what it says, its payments, its document, and what can be done with it. */
 async function detail(node: Node, id: number) {
-  const app = node.app;
-  const t = app.t;
+  const app = node.app, { t, db } = app;
   const [row, pageUrl] = await Promise.all([
-    app.db.row`SELECT * FROM invoice WHERE id = ${id}`,
+    db.row`SELECT * FROM invoice WHERE id = ${id}`,
     node.page().then((page) => page.url()),
   ]);
   if (!row) return html.async`<div class=u2-card><div>${t`No invoice`} ${id}</div></div>`;
@@ -371,10 +371,10 @@ async function detail(node: Node, id: number) {
   const claims = (row.type === "invoice" || row.type === "reminder") && row.direction === "out";
   const reminders = app.modules.linked("fin.invoice.reminder");
   const remindable = claims && reminders && row.status === "open";
-  const [items, payments, ways, listed, listing] = await Promise.all([
+  const [items, payments, ways, listed, listing, file, users] = await Promise.all([
     lines(app, id),
     // asked for with its ref, or paid on another and shared out to it (a reminder's): each by its index
-    app.db.query`SELECT p.*, a.amount AS share FROM payment p
+    db.query`SELECT p.*, a.amount AS share FROM payment p
       LEFT JOIN invoice_settlement a ON a.payment_id = p.id AND a.invoice_id = ${id}
       WHERE p.ref = ${refOf(id)}
         OR p.id IN (SELECT payment_id FROM invoice_settlement WHERE invoice_id = ${id}) ORDER BY p.id`,
@@ -382,16 +382,16 @@ async function detail(node: Node, id: number) {
       ? methods(app, { amount: open, currency: String(row.currency), usrId: Number(row.usr_id) || undefined })
       : [],
     listedOf(app, id),
-    app.db.query`SELECT r.id, r.number, r.date, l.level FROM invoice_listed l JOIN invoice r ON r.id = l.invoice_id
+    db.query`SELECT r.id, r.number, r.date, l.level FROM invoice_listed l JOIN invoice r ON r.id = l.invoice_id
       WHERE l.listed_id = ${id} ORDER BY r.id`,
+    row.file_id ? app.dbFiles.file(Number(row.file_id)).catch(() => undefined) : undefined,
+    usersOf(app, [row]),
   ]);
   // while a payment is under way it asks for the rest itself; a second would ask twice
   const waiting = payments.some((p) => p.status === "pending" || p.status === "processing");
-  const file = row.file_id ? await app.dbFiles.file(Number(row.file_id)).catch(() => undefined) : undefined;
   const pdfUrl = file ? await file.url({ grant: "session" }).catch(() => "") : "";
   // a received invoice shows its original instead
   const preview = row.direction === "in" ? "" : document(app, id).catch((e) => `<p>${e.message}</p>`);
-  const users = await usersOf(app, [row]);
   return html.async`<div class=u2-flex>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head>

@@ -15,16 +15,13 @@ export async function install({ app }: { app: App }): Promise<void> {
   await backend.install(app, name, { en: "Pages", de: "Seiten" });
 }
 
-async function render(node: Node, {ctx}: {ctx: Ctx}) {
-  const pathParts = await breadcrumb(node, ctx);
-  const showContents = ctx.settings.cms.admin.showContents();
-
-  const t = node.app.t;
+function render(node: Node, { ctx }: { ctx: Ctx }) {
+  const { t } = node.app;
   return html.async`<div class=u2-card style="flex:0 1 75rem">
   <div class=-head>${t`Structure`}</div>
   <div>
-    <label><input type=checkbox data-toggle-contents${showContents ? " checked" : ""}> ${t`Show contents`}</label>
-    <div>${pathParts}</div>
+    <label><input type=checkbox data-toggle-contents${ctx.settings.cms.admin.showContents() ? " checked" : ""}> ${t`Show contents`}</label>
+    <div>${breadcrumb(node, ctx)}</div>
   </div>
   <table class="u2-table cmsBeTree">
     <thead>
@@ -43,15 +40,17 @@ async function render(node: Node, {ctx}: {ctx: Ctx}) {
 </div>`;
 }
 
-export function backendDashboardWidget(app: App): Promise<HtmlString> {
-  const db = app.db;
-  const t = app.t;
-  const now = unixTime();
+export async function backendDashboardWidget(app: App): Promise<HtmlString> {
+  const { db, t } = app, now = unixTime();
+  const r = await db.row`SELECT COUNT(*) AS total,
+    SUM(CASE WHEN (online_start != 0 AND online_start > ${now}) OR (online_end != 0 AND online_end < ${now}) THEN 1 ELSE 0 END) AS offline,
+    SUM(CASE WHEN visible = ${false} THEN 1 ELSE 0 END) AS hidden
+    FROM page WHERE type = 'p'`;
   return html.async`<div style="overflow:auto; padding:0">
 <table class=u2-table style="white-space:nowrap">
-  <tr><td>${t`Pages total`}:<td>${db.one`SELECT count(*) FROM page WHERE type='p'`}
-  <tr><td>${t`Offline`}:<td>${db.one`SELECT count(*) FROM page WHERE type='p' AND ((online_start != 0 AND online_start > ${now}) OR (online_end != 0 AND online_end < ${now}))`}
-  <tr><td>${t`Hidden`}:<td>${db.one`SELECT count(*) FROM page WHERE type='p' AND visible=${false}`}
+  <tr><td>${t`Pages total`}:<td>${Number(r?.total ?? 0)}
+  <tr><td>${t`Offline`}:<td>${Number(r?.offline ?? 0)}
+  <tr><td>${t`Hidden`}:<td>${Number(r?.hidden ?? 0)}
 </table>
 </div>`;
 }

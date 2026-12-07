@@ -74,26 +74,26 @@ async function serveManifest(ctx: Ctx) {
 
 async function head(ctx: Ctx) {
   const html = ctx.res.html;
-  const data = await manifest(ctx);
   const settings = ctx.app.settings.webapp;
+  const [data, identityIcon, telephoneDetection] = await Promise.all([
+    manifest(ctx),
+    identity.file(ctx.app, "icon").then((f) => f?.exists()),
+    settings.telephoneDetection,
+  ]);
   const icon = Array.isArray(data.icons) ? data.icons[0] as Record<string, unknown> | undefined : undefined;
   const iconSrc = String(icon?.src ?? "");
 
   html.link[ctx.req.appUrl + "manifest.webmanifest"] = { rel: "manifest" };
   if (iconSrc) html.link[iconSrc] = { rel: "icon", ...(icon?.type ? { type: String(icon.type) } : {}) };
   if (data.theme_color) html.meta["theme-color"] = String(data.theme_color);
-  const identityIcon = await (await identity.file(ctx.app, "icon"))?.exists();
-  if (identityIcon) {
-    const src = await identityIcon.url({ w: 180, h: 180, fmt: "png", q: 90 });
-    html.link[src] = { rel: "apple-touch-icon" };
-  }
+  if (identityIcon) html.link[await identityIcon.url({ w: 180, h: 180, fmt: "png", q: 90 })] = { rel: "apple-touch-icon" };
   if (data.display && data.display !== "browser") { // needed, checked 2026
     html.meta["apple-mobile-web-app-capable"] = "yes";
     if (data.short_name) html.meta["apple-mobile-web-app-title"] = String(data.short_name);
     const style = String(await settings.appleStatusBarStyle ?? "");
     if (style) html.meta["apple-mobile-web-app-status-bar-style"] = style;
   }
-  if (!await settings.telephoneDetection) {
+  if (!telephoneDetection) {
     html.meta["format-detection"] = "telephone=no";
     html.meta.SKYPE_TOOLBAR = "SKYPE_TOOLBAR_PARSER_COMPATIBLE";
   }

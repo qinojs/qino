@@ -22,10 +22,12 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
 
 /** The journal of payments with its filters, the providers, and a form for what happened by hand. */
 async function overview(node: Node, url: URL) {
-  const t = node.app.t;
-  const self = await (await node.page()).url();
+  const { t, db } = node.app;
   const q = (key: string) => url.searchParams.get(key) ?? "";
-  const providers = await node.app.db.col<string>`SELECT DISTINCT provider FROM payment ORDER BY provider`;
+  const [self, providers] = await Promise.all([
+    node.page().then((p) => p.url()),
+    db.col<string>`SELECT DISTINCT provider FROM payment ORDER BY provider`,
+  ]);
   return html.async`<div class=u2-flex>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head>${t`Payments`}</div>
@@ -124,8 +126,8 @@ async function providerTable(app: App) {
   const mods = app.modules.linked().filter((mod) => mod.plugin.paymentProvider);
   if (!mods.length) return html.async`<p>${t`No provider linked: payments can only be recorded.`}`;
   // what each offers in the main currency, and in every one payments were made in
-  const used = await app.db.col<string>`SELECT DISTINCT currency FROM payment ORDER BY currency`;
-  const currencies = [...new Set([await mainCurrency(app), ...used].filter((c): c is string => !!c))];
+  const [main, used] = await Promise.all([mainCurrency(app), app.db.col<string>`SELECT DISTINCT currency FROM payment ORDER BY currency`]);
+  const currencies = [...new Set([main, ...used].filter((c): c is string => !!c))];
   const offered = await Promise.all(currencies.map(async (currency) =>
     [currency, (await methods(app, { amount: 10000, currency })).map((m) => m.method)] as const));
   return html.async`${mods.map(async (mod) => {
@@ -163,10 +165,10 @@ async function detail(node: Node, id: number) {
   const provider = providerOf(app, String(row.provider));
   const open = Number(row.paid) - Number(row.refunded);
   const data = row.data ? JSON.stringify(JSON.parse(String(row.data)), null, 2) : "";
-  const shown = await slip(app, id).catch((e) => badge(e.message, "--red"));
-  const lines = app.modules.linked("fin.bank")
-    ? await app.db.query`SELECT * FROM bank_tx WHERE payment_id = ${id} ORDER BY date, id`
-    : [];
+  const [shown, lines] = await Promise.all([
+    slip(app, id).catch((e) => badge(e.message, "--red")),
+    app.modules.linked("fin.bank") ? app.db.query`SELECT * FROM bank_tx WHERE payment_id = ${id} ORDER BY date, id` : [],
+  ]);
   return html.async`<div class=u2-flex>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head><a href="${pageUrl}">${t`Payments`}</a> › #${id}</div>

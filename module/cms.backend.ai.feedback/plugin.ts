@@ -32,10 +32,13 @@ export async function install({ app }: { app: App }): Promise<void> {
 
 /** What reports are about, by kind (only `vars.kind`'s with it), the most open first; a click shows only those. */
 export async function topics(node: Node, { vars = {} }: { vars?: Vars } = {}): Promise<HtmlString> {
-  const { db, t } = node.app, url = await pageUrl(node), only = vars.kind ? sql`kind = ${vars.kind}` : sql`1 = 1`;
-  const rows = await db.query`SELECT kind, about, SUM(CASE WHEN done THEN 0 ELSE 1 END) AS open, COUNT(*) AS reports,
+  const { db, t } = node.app, only = vars.kind ? sql`kind = ${vars.kind}` : sql`1 = 1`;
+  const [url, rows] = await Promise.all([
+    pageUrl(node),
+    db.query`SELECT kind, about, SUM(CASE WHEN done THEN 0 ELSE 1 END) AS open, COUNT(*) AS reports,
       COUNT(DISTINCT session_id) AS sessions, COUNT(DISTINCT model) AS models, MAX(time) AS last_time
-    FROM ai_agent_feedback WHERE ${only} GROUP BY kind, about ORDER BY open DESC, last_time DESC LIMIT ${LIMIT}`;
+    FROM ai_agent_feedback WHERE ${only} GROUP BY kind, about ORDER BY open DESC, last_time DESC LIMIT ${LIMIT}`,
+  ]);
   return html.async`
     <thead><tr>
       <th>kind
@@ -59,13 +62,15 @@ export async function topics(node: Node, { vars = {} }: { vars?: Vars } = {}): P
  *  (`-`: about the whole system). */
 export async function reports(node: Node, { vars = {} }: { vars?: Vars } = {}): Promise<HtmlString> {
   const { db, t } = node.app, about = vars.about === "-" ? "" : vars.about;
-  const agents = await backend.toModuleUrl(node, "cms.backend.ai.agents");
+  const [agents, rows] = await Promise.all([
+    backend.toModuleUrl(node, "cms.backend.ai.agents"),
+    db.query`SELECT f.id, f.time, f.kind, f.model, f.about, f.content, f.done, f.agent_id, f.session_id, u.username
+      FROM ai_agent_feedback f LEFT JOIN usr u ON u.id = f.usr_id
+      WHERE ${about == null ? sql`1 = 1` : sql`f.about = ${about}`} ${vars.kind ? sql`AND f.kind = ${vars.kind}` : sql``}
+        ${vars.done ? sql`` : sql`AND f.done = ${false}`}
+      ORDER BY f.id DESC LIMIT ${LIMIT}`,
+  ]);
   const link = (params: Record<string, unknown>, text: unknown) => agents(params) ? html`<a href="${agents(params)}">${text}</a>` : text;
-  const rows = await db.query`SELECT f.id, f.time, f.kind, f.model, f.about, f.content, f.done, f.agent_id, f.session_id, u.username
-    FROM ai_agent_feedback f LEFT JOIN usr u ON u.id = f.usr_id
-    WHERE ${about == null ? sql`1 = 1` : sql`f.about = ${about}`} ${vars.kind ? sql`AND f.kind = ${vars.kind}` : sql``}
-      ${vars.done ? sql`` : sql`AND f.done = ${false}`}
-    ORDER BY f.id DESC LIMIT ${LIMIT}`;
   return html.async`
     <thead><tr>
       <th>#
@@ -128,11 +133,15 @@ export async function failed(node: Node): Promise<HtmlString> {
 /** The topics, the open reports and the failed tool calls; with `?kind=` only those of a kind (config: for the
  *  site's operator, the others for Qino), with `?about=` the reports about one, `?done=1` also those dealt with. */
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  const { db, t } = node.app, query = ctx.req.query, url = await pageUrl(node);
+  const { db, t } = node.app, query = ctx.req.query;
+  const [url, kindCols] = await Promise.all([
+    pageUrl(node),
+    // the kinds there are, to show only one
+    db.col`SELECT DISTINCT kind FROM ai_agent_feedback ORDER BY kind`,
+  ]);
   const only = { ...query.kind && { kind: String(query.kind) }, ...query.about != null && { about: String(query.about) } };
   const vars = { ...only, ...query.done && { done: 1 } }, toggle = backend.toUrl(url, { ...only, ...!query.done && { done: 1 } });
-  // the kinds there are, to show only one
-  const kinds = (await db.col`SELECT DISTINCT kind FROM ai_agent_feedback ORDER BY kind`).filter(Boolean).map(String);
+  const kinds = kindCols.filter(Boolean).map(String);
   const filter = (kind: string, text: unknown) =>
     html`<a href="${backend.toUrl(url, kind ? { kind } : {})}" ${(query.kind ?? "") === kind ? "aria-current=true" : ""}>${text}</a>`;
   return html.async`<div class=u2-flex>

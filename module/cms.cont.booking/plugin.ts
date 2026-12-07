@@ -38,8 +38,10 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string
     await cancel(node, Number(vars.cancel));
     success = await t`Your appointment is cancelled.`;
   }
-  const available = await slots(node, { start: date.toZonedDateTime(timeZone).toInstant().toString(), end: date.add({ days: 7 }).toZonedDateTime(timeZone).toInstant().toString(), timeZone });
-  const mine = await bookings(node);
+  const [available, mine] = await Promise.all([
+    slots(node, { start: date.toZonedDateTime(timeZone).toInstant().toString(), end: date.add({ days: 7 }).toZonedDateTime(timeZone).toInstant().toString(), timeZone }),
+    bookings(node),
+  ]);
   // one date for a range within a day: "25.11.2026, 14:00–15:00"
   const format = new Intl.DateTimeFormat(ctx.lang, { dateStyle: "medium", timeStyle: "short", timeZone });
   const range = (start: string, end: string) => format.formatRange(Temporal.Instant.from(start).epochMilliseconds, Temporal.Instant.from(end).epochMilliseconds);

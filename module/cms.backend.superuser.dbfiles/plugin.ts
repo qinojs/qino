@@ -66,10 +66,8 @@ const fileChildren = (node: Node) => node.app.db.table("file").children.filter(
 const ORDERS = ["newest", "oldest", "changed", "biggest", "not exists"];
 
 // list (filterable part): total + table rows, reloaded on search/order change
-async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, any> }) {
-  const app = node.app;
-  const t = app.t;
-  const { db, dbFiles: fm } = app;
+async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
+  const { t, db, dbFiles: fm } = node.app;
 
   const children = fileChildren(node);
   const search = String(vars.search ?? "");
@@ -177,9 +175,8 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
   return false;
 }
 
-async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, any> }) {
-  const app = node.app;
-  const t = app.t;
+async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
+  const { t } = node.app;
   const get = ctx.req.query;
 
   const id = Number(vars.id ?? get.id); // vars: a reload posts to the api, where the page query is gone
@@ -215,9 +212,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
 async function renderDetail(node: Node, ctx: Ctx, id: number) {
   const app = node.app;
-  const t = app.t;
-
-  const { db, dbFiles: fm } = app;
+  const { t, db, dbFiles: fm } = app;
 
   const row = await db.row`SELECT * FROM file WHERE id = ${id}`;
   if (!row) return html.async`<div>${t`File not found`}</div>`;
@@ -236,11 +231,8 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
     ? html`<table class="u2-table -Fields">${linkRows}</table>`
     : html.async`<div class=-body>${t`none`}</div>`;
 
-  const dupes = await db.query`SELECT id,name FROM file WHERE id!=${id} AND md5=${row.md5}`;
+  const dupes = row.md5 ? await db.query`SELECT id,name FROM file WHERE id!=${id} AND md5=${row.md5}` : [];
   const dupeU = ctx.req.url.toURL();
-
-  const preview = exists ? mediaView(f) : "";
-  const text = exists ? textView(f) : "";
 
   return html.async`
 <div class=u2-flex>
@@ -286,9 +278,9 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
 
   </div>
 
-  ${preview}
+  ${exists ? mediaView(f) : ""}
 
-  ${text}
+  ${exists ? textView(f) : ""}
 
   <div class=u2-card style="flex:0 0 auto">
     <div class=-head>${t`Search text`}</div>

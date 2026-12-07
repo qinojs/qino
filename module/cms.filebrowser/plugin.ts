@@ -44,8 +44,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
     const ctx = getCtx();
     const userId = ctx.userId;
     if (!userId) return;
-    const row = await app.db.row`SELECT usr_id FROM usr_file WHERE usr_id = ${userId} AND file_id = ${e.file.id}`;
-    if (row) e.access = true;
+    if (await app.db.one`SELECT 1 FROM usr_file WHERE usr_id = ${userId} AND file_id = ${e.file.id}`) e.access = true;
   }, { signal });
 
   // Give the uploader access to the new file (new id, so a plain insert).

@@ -33,9 +33,8 @@ async function tableOverview(app: App, db: any) {
 
   const rows = await Promise.all(
     tables.map(async (table: any) => {
-      const fields = await table.init();
+      const [fields, status] = await Promise.all([table.init(), tableStatus(db, table.name).catch(() => null)]);
       const schemaFields: Record<string, any> = schemaProps[table.name]?.additionalProperties?.properties ?? {};
-      const status = await tableStatus(db, table.name).catch(() => null);
       const uncovered = [...fields.keys()].filter(f => !(f in schemaFields)).length;
 
       const bytes = status?.bytes != null ? html`<u2-bytes>${status.bytes}</u2-bytes>` : "?";
@@ -80,10 +79,9 @@ async function tableDetail(app: App, db: any, modules: Map<string, any>, tableNa
   const table = db.tables[tableName];
   if (!table) return html.async`<div class=u2-card><div>${t`Table`} <b>${tableName}</b> ${t`not found.`}</div></div>`;
 
-  const fields = await table.init();
+  const [fields, status] = await Promise.all([table.init(), tableStatus(db, tableName).catch(() => null)]);
   const schemaFields: Record<string, any> = table.schema?.additionalProperties?.properties ?? {};
   const origins = fieldOriginsByTable(modules, tableName);
-  const status = await tableStatus(db, tableName).catch(() => null);
 
   const rows = [...fields].map(([fname, field]: [string, any]) => {
     const props = schemaFields[fname];

@@ -130,8 +130,8 @@ const agentRows = (db: Db, agent = 0) => db.query`
 
 /** Every agent with the most important, the most recently active first; a click opens its page. */
 export async function agents(node: Node): Promise<HtmlString> {
-  const { db, t } = node.app, url = await pageUrl(node);
-  await declare(node.app); // also those of modules installed since the start
+  const { db, t } = node.app;
+  const [url] = await Promise.all([pageUrl(node), declare(node.app)]); // also those of modules installed since the start
   const rows = await agentRows(db);
   const last = await messages(db, rows.map((r) => r.last));
   return html.async`
@@ -167,19 +167,23 @@ export async function agents(node: Node): Promise<HtmlString> {
 
 /** The sessions, the latest first, of one agent if `vars.agent`; a click opens the session's page. */
 export async function sessions(node: Node, { vars = {} }: { vars?: Vars } = {}): Promise<HtmlString> {
-  const { db, t } = node.app, agent = Number(vars.agent) || 0, now = unixTime(), url = await pageUrl(node);
+  const { db, t } = node.app, agent = Number(vars.agent) || 0, now = unixTime();
   const where = agent ? sql`WHERE s.agent_id = ${agent}` : sql``;
-  const [rows, all] = await Promise.all([
+  const [url, rows, all] = await Promise.all([
+    pageUrl(node),
     db.query`
       SELECT s.id, s.agent_id, s.usr_id, s.prefer, s.time, u.username, ${COUNTS}
       FROM ai_session s LEFT JOIN usr u ON u.id = s.usr_id LEFT JOIN ai_session_message m ON m.session_id = s.id
       ${where} GROUP BY s.id, s.agent_id, s.usr_id, s.prefer, s.time, u.username ORDER BY last_time DESC, s.id DESC LIMIT ${SESSIONS}`,
     db.one`SELECT COUNT(*) FROM ai_session s ${where}`,
   ]);
-  const last = await messages(db, rows.map((r) => r.last));
-  const models = Map.groupBy(await db.query`SELECT DISTINCT m.session_id, am.name AS model, p.name AS provider
-    FROM ai_session_message m ${answeredBy}
-    WHERE mp.id IS NOT NULL AND ${sql.in("m.session_id", rows.map((r) => r.id))}`, (r) => String(r.session_id));
+  const [last, modelRows] = await Promise.all([
+    messages(db, rows.map((r) => r.last)),
+    db.query`SELECT DISTINCT m.session_id, am.name AS model, p.name AS provider
+      FROM ai_session_message m ${answeredBy}
+      WHERE mp.id IS NOT NULL AND ${sql.in("m.session_id", rows.map((r) => r.id))}`,
+  ]);
+  const models = Map.groupBy(modelRows, (r) => String(r.session_id));
   return html.async`
       <thead><tr>
         <th>${t`Session`}${Number(all) > rows.length ? html.async` <small>(${t`the latest`} ${rows.length} / ${all})</small>` : ""}
@@ -314,8 +318,9 @@ export async function agent(node: Node, { vars = {} }: { vars?: Vars } = {}): Pr
 /** All about session `vars.session`: who, with which agent, what it was given, which models answered,
  *  all its tools: called, and known (in its model's context). */
 export async function session(node: Node, { vars = {} }: { vars?: Vars } = {}): Promise<HtmlString> {
-  const { db, t } = node.app, id = Number(vars.session) || 0, url = await pageUrl(node);
-  const [s, models, calls, known, given, last, size] = await Promise.all([
+  const { db, t } = node.app, id = Number(vars.session) || 0;
+  const [url, s, models, calls, known, given, last, size] = await Promise.all([
+    pageUrl(node),
     db.row`SELECT s.id, s.agent_id, s.usr_id, s.prefer, s.time, u.username, MAX(m.time) AS last_time
       FROM ai_session s LEFT JOIN usr u ON u.id = s.usr_id
       LEFT JOIN ai_session_message m ON m.session_id = s.id

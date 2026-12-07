@@ -18,9 +18,7 @@ function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString | string>
 }
 
 async function renderOverview(node: Node, ctx: Ctx) {
-  const app = node.app;
-  const t = app.t;
-  const db = app.db;
+  const app = node.app, { t, db } = app;
 
   let addMessage: HtmlString | string = "";
   if (safeEqual(ctx.req.body?.csrfToken, ctx.csrfToken) && "add" in ctx.req.body) {
@@ -113,8 +111,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
 }
 
 export function backendDashboardWidget(app: App, page: Node): Promise<HtmlString> {
-  const db = app.db;
-  const t = app.t;
+  const { db, t } = app;
 
   const loginRows = Promise.all([db.query`
     SELECT usr.id, usr.username, sess.access
@@ -199,10 +196,9 @@ function mailAddressOf(username: string) {
 
 /** A user's contacts, editable. Inner content only; the `cms-part` wrapper is in `renderDetail`. */
 async function contactsCard(node: Node, usrId: number) {
-  const app = node.app;
-  const t = app.t;
+  const { db, t } = node.app;
   const types = contactTypes();
-  const rows = await contacts(app.db, usrId);
+  const rows = await contacts(db, usrId);
   const makeMain = await t`Make main`;
 
   return html.async`
@@ -233,24 +229,19 @@ async function contactsCard(node: Node, usrId: number) {
 }
 
 async function renderDetail(node: Node, ctx: Ctx, id: number) {
-  const app = node.app;
-  const t = app.t;
-  const db = app.db;
+  const { t, db } = node.app;
 
   const vs = await db.row`SELECT * FROM usr WHERE id = ${id}`;
   if (!vs) return html.async`<div class=u2-card><div>${t`User not found.`}</div></div>`;
 
-  const isSuperuser = !!ctx.user?.superuser;
-  const superuserRow = isSuperuser ? html`
+  const superuserRow = ctx.user?.superuser ? html`
         <tr>
           <th> Superuser:
           <td>
             <input type=hidden name=superuser value=0>
             <input type=checkbox name=superuser value=1 ${vs.superuser ? "checked" : ""}>` : "";
 
-  const grpRows = await db.query`SELECT grp.*, usr_grp.usr_id as has FROM grp LEFT JOIN usr_grp ON grp.id = usr_grp.grp_id AND usr_grp.usr_id = ${id} ORDER BY grp.name`;
-
-  const grpHtml = grpRows.map((g) => html`
+  const grpHtml = (await db.query`SELECT grp.*, usr_grp.usr_id as has FROM grp LEFT JOIN usr_grp ON grp.id = usr_grp.grp_id AND usr_grp.usr_id = ${id} ORDER BY grp.name`).map((g) => html`
       <tr>
         <td>${g.name}
         <td>

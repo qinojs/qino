@@ -264,12 +264,13 @@ async function renderDetail(node: Node, id: number) {
 
 // newest other clients with more than one request
 export async function backendDashboardWidget(app: App, page?: Node): Promise<HtmlString> {
-  const [rows, badges] = await Promise.all([
+  if (!page) return html``;
+  const [rows, badges, pageUrl] = await Promise.all([
     latest(app, 35, { window: 10000, returning: true, exclude: Number(getCtx().clientId) }),
     ipBadges(app),
+    page.url(),
   ]);
-  if (!rows.length || !page) return html``;
-  const pageUrl = await page.url();
+  if (!rows.length) return html``;
   const href = (client: unknown) => backend.toUrl(pageUrl, { id: client });
   return html`<div style="overflow:auto; padding:0"><table class=u2-table>${rows.map((row) => {
     const info = uaInfo(row.user_agent ?? "");

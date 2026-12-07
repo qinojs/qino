@@ -203,9 +203,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     counts[status]++;
     if (sticky) counts.sticky++;
 
-    if (filter === "published" && status !== "published") continue;
-    if (filter === "draft" && status !== "draft") continue;
-    if (filter === "pending" && status !== "pending") continue;
+    if ((filter === "published" || filter === "draft" || filter === "pending") && status !== filter) continue;
     if (filter === "sticky" && !sticky) continue;
     if (catFilter && !catsByPage.get(p.id)?.has(catFilter)) continue;
     matched.push({ p, meta, sticky, status });

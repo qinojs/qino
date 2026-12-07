@@ -170,7 +170,7 @@ export function matching(vars: Vars): Sql[] {
 /** Models × capabilities (what each can do), their scores, the best price and speed; each model's
  *  providers and all its scores open in a dialog (pub/main.js), from its template; its name links to it. */
 async function modelList(node: Node, vars: Vars) {
-  const app = node.app, t = app.t, db = app.db;
+  const app = node.app, { t, db } = app;
   const where = [...matching(vars), ...vars.all ? [] : [USABLE]];
   const [caps, rows, scores, abilities, offers, stats, providerRows] = await Promise.all([
     capabilities(app),
@@ -184,6 +184,8 @@ async function modelList(node: Node, vars: Vars) {
   const score = new Map(scores.map((s) => [`${s.model_id} ${s.metric}`, Number(s.value)]));
   const has = new Set(abilities.map((a) => `${a.model_id} ${a.capability}`));
   const own = Map.groupBy(offers, (o) => o.model_id);
+  const byModel = Map.groupBy(scores, (s) => s.model_id);
+  const byOffer = new Map(stats.map((s) => [s.model_provider_id, s]));
   const on = (o: any) => o.enabled;
   const bestOf = (model: number, column: "cost" | "speed") => best((own.get(model) ?? []).filter(on), column);
 
@@ -206,7 +208,7 @@ async function modelList(node: Node, vars: Vars) {
     const offersOf = own.get(model.id) ?? [], active = offersOf.filter(on), usable = active.length;
     const cells = caps.map((capability) =>
       html`<td><input type=checkbox data-capability="${capability}" ${has.has(`${model.id} ${capability}`) ? "checked" : ""}>`);
-    const all = scores.filter((s) => s.model_id === model.id);
+    const all = byModel.get(model.id) ?? [];
     return html.async`<tr data-row=ai_model data-id="${model.id}" data-name="${model.name}" ${model.enabled ? "" : "data-off"}>
       <td>${checkbox(model.enabled)}
       <th><input name=name value="${model.name}" required style="color:${backend.uniqueColor(model.name)}">
@@ -218,7 +220,7 @@ async function modelList(node: Node, vars: Vars) {
         ${usable ? "" : html.async`<small class=u2-badge style="--color:var(--red)">${t`unusable`}</small>`}
         <button type=button class=u2-unstyle data-offers title="${t`Its providers`}">${usable === offersOf.length ? usable : `${usable}/${offersOf.length}`}</button>
         <template>
-          ${offerTable(app, model.id, offersOf, stats, providerList)}
+          ${offerTable(app, model.id, offersOf, byOffer, providerList)}
           ${all.length ? html`<p>${all.map((s) => html`<span title="${s.metric}">${label(String(s.metric))} <b>${value(s.value, 3)}</b></span> `)}</p>` : ""}
         </template>
       <td class=-num>${value(best(active, "cost"), 3)}
@@ -248,10 +250,10 @@ async function modelList(node: Node, vars: Vars) {
 }
 
 /** A model's offers at the providers, with what their calls measured, and a field to add one. */
-function offerTable(app: App, model: number, offers: any[], stats: any[], providerList: { value: unknown; label: unknown }[]) {
+function offerTable(app: App, model: number, offers: any[], stats: Map<unknown, any>, providerList: { value: unknown; label: unknown }[]) {
   const t = app.t;
   const offerRow = (o: any) => {
-    const s = stats.find((x) => x.model_provider_id === o.id);
+    const s = stats.get(o.id);
     return html.async`<tr data-row=ai_model_provider data-id="${o.id}">
       <td>${checkbox(o.enabled)}
       <td><select name=provider_id>${options(providerList, o.provider_id)}</select>
@@ -291,7 +293,7 @@ function offerTable(app: App, model: number, offers: any[], stats: any[], provid
 /** One model, all that is known of it: its fields, every capability whether it has it, its scores,
  *  its offers, its errors, and each source's own entry. */
 async function model(node: Node, id: number) {
-  const app = node.app, t = app.t, db = app.db;
+  const app = node.app, { t, db } = app;
   const [m, caps, metrics, abilities, scores, offers, stats, providerRows, errors, sources] = await Promise.all([
     db.row`SELECT * FROM ai_model WHERE id = ${id}`,
     capabilities(app),
@@ -332,7 +334,7 @@ async function model(node: Node, id: number) {
   ${card(t`Scores`, html`<table class=u2-table>
     ${known.map((metric) => html`<tr><th title="${metric}">${label(metric)}${caps.includes(metric) ? " quality" : ""}<td class=-num>${value(score.get(metric), 3)}`)}
   </table>`)}
-  ${card(t`Providers`, offerTable(app, m.id, offers, stats, providerRows.map((p) => ({ value: p.id, label: p.name }))))}
+  ${card(t`Providers`, offerTable(app, m.id, offers, new Map(stats.map((s) => [s.model_provider_id, s])), providerRows.map((p) => ({ value: p.id, label: p.name }))))}
   ${card(t`Errors`, errors.length ? html`<table class=u2-table>
     ${errors.map((e) => html`<tr>
       <td>${u2.el.time(e.time)}
@@ -460,13 +462,15 @@ async function tryCard(app: App) {
 export async function widget(app: App): Promise<HtmlString> {
   const t = app.t;
   // in use: what has a switched-on offer
-  const models = Number(await app.db.one`SELECT COUNT(*) FROM ai_model m WHERE ${USABLE}`);
-  const names = (await app.db.col`SELECT name FROM ai_provider p WHERE EXISTS (SELECT 1 FROM ai_model_provider o WHERE o.provider_id = p.id AND o.enabled = ${true})`).map(String);
-  const keyless = [];
+  const [models, rawNames, benchmarks] = await Promise.all([
+    app.db.one`SELECT COUNT(*) FROM ai_model m WHERE ${USABLE}`,
+    app.db.col`SELECT name FROM ai_provider p WHERE EXISTS (SELECT 1 FROM ai_model_provider o WHERE o.provider_id = p.id AND o.enabled = ${true})`,
+    app.settings.core.keys[BENCHMARKS_KEY],
+  ]);
+  const names = rawNames.map(String), keyless = [];
   for (const name of names) if (!await app.settings.core.keys[name]) keyless.push(name);
-  const benchmarks = !!await app.settings.core.keys[BENCHMARKS_KEY];
   return html.async`<div class=-body>
-    <b>${models}</b> ${t`active models`} · <b>${names.length}</b> ${t`providers`}
+    <b>${Number(models)}</b> ${t`active models`} · <b>${names.length}</b> ${t`providers`}
     ${keyless.length ? html.async` · <span class=u2-badge style="--color:var(--red)">${keyless.length} ${t`without key`}</span>` : ""}
     ${benchmarks ? "" : html.async` · <span class=u2-badge>${t`no benchmark key`}</span>`}
   </div>`;

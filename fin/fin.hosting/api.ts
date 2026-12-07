@@ -22,8 +22,8 @@ export const api: ApiTree = {
       query: s.object(WHOSE),
       execute: async ({ usrId, all }: Params, ctx: Ctx) => {
         const owner = whose(ctx, { usrId, all });
-        const subs = await subscriptionsBy(ctx.app, owner);
-        return (await domains(ctx.app, owner)).map((d) => ({ ...d, subscriptions: subs.get(String(d.name)) ?? [] }));
+        const [subs, list] = await Promise.all([subscriptionsBy(ctx.app, owner), domains(ctx.app, owner)]);
+        return list.map((d) => ({ ...d, subscriptions: subs.get(String(d.name)) ?? [] }));
       },
     },
     post: {

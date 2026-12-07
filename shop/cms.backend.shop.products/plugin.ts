@@ -68,10 +68,10 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
   const main = await mainCurrency(app), page = Math.max(1, Number(q("page")) || 1);
   // every product's category: for the filter, and only here
   const all = await app.db.col`SELECT id FROM shop_product`;
-  const categories = await Promise.all(all.map(async (id) => [Number(id), await categoryOf(await cmsOf(app).node(Number(id)))] as const));
+  const categories = new Map(await Promise.all(all.map(async (id) => [Number(id), await categoryOf(await cmsOf(app).node(Number(id)))] as const)));
   const named = new Map<number, Node>();
-  for (const [, c] of categories) if (c && await c.isOnline()) named.set(c.id, c);
-  const inCategory = categories.filter(([, c]) => c?.id === Number(q("category"))).map(([id]) => id);
+  for (const c of categories.values()) if (c && !named.has(c.id) && await c.isOnline()) named.set(c.id, c);
+  const inCategory = [...categories].filter(([, c]) => c?.id === Number(q("category"))).map(([id]) => id);
   const search = sqlSearch(q("search"), ["sku", "gtin", "brand"], { exact: ["id"] });
   const title = sqlSearch(q("search"), ["tl.text"]).where; // a product's name is its page's title, not every text on it
   const where = [
@@ -113,7 +113,7 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
       return html.async`<tr data-id="${p.$id}">
       <td>${thumbnail(product)}
       <td><a href="${link({ id: p.$id })}">${p.title(lang)}</a>${await product.isOnline() ? "" : html.async` <small>${t`Offline`}</small>`}
-      <td>${(await categoryOf(product))?.showTitle()}
+      <td>${categories.get(Number(p.$id))?.showTitle()}
       <td>${p.sku}
       ${columns.map((c) => html`<td>${input(mine ? c : { ...c, locked: () => true }, { [c.name!]: p.$get(c.name!) })}`)}`;
     })}

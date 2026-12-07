@@ -107,12 +107,12 @@ const textsJson = async (node: Node, lang?: string) => {
 
 /** A node's contents, and the settings its module builds them from (values only; the schema at
  *  settings). Only complete after a render: modules create conts and texts lazily. */
-const shape = async (node: Node) => ({
-  contents: await contentsJson(node),
-  texts:    await textsJson(node),
-  files:    await fns.nodeFilesJson(node),
-  settings: await itemReadDeep(node.settings[$item]),
-});
+const shape = async (node: Node) => {
+  const [contents, texts, files, settings] = await Promise.all([
+    contentsJson(node), textsJson(node), fns.nodeFilesJson(node), itemReadDeep(node.settings[$item]),
+  ]);
+  return { contents, texts, files, settings };
+};
 
 /** online_start / online_end: ISO string or Unix timestamp; "" removes the limit (inherit). */
 const onlineTime = (v: string) => v === "" ? null : v.includes("T") ? Math.floor(Date.parse(v) / 1000) : v;

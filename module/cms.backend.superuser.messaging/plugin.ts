@@ -111,10 +111,10 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
     WHERE ${where}
     ORDER BY m.time DESC, m.id DESC
     LIMIT ${LIST_LIMIT}`;
-  const [tracked, thumbs, view] = await Promise.all([trackingStats(app, rows), previews(app, rows), labels(app)]);
+  const [tracked, thumbs, view, pageUrl] = await Promise.all([
+    trackingStats(app, rows), previews(app, rows), labels(app), node.page().then((p) => p.url()),
+  ]);
   if (!rows.length) return html`<tr><td colspan=9>${search || filter || way ? view.noMatch : view.noMessages}`;
-
-  const pageUrl = await (await node.page()).url();
   const msgUrl = (id: unknown) => backend.toUrl(pageUrl, { msg: id });
   return html.join(rows.map((row) => {
     const errors = Number(row.error_count) || 0;
@@ -161,18 +161,14 @@ async function previews(app: App, rows: Row[]) {
   const files = await app.db.query`
     SELECT a.message_id, f.* FROM message_attachment a JOIN file f ON f.id = a.file_id
     WHERE ${sql.in("a.message_id", rows.map((row) => row.id))} ORDER BY a.message_id, a.sort, a.file_id`;
-  const byMessage = new Map<number, Row[]>();
-  for (const file of files) byMessage.getOrInsertComputed(Number(file.message_id), () => []).push(file);
-
-  const out = new Map<number, HtmlString>();
-  for (const [id, all] of byMessage) {
+  const byMessage = Map.groupBy(files, (f) => Number(f.message_id));
+  return new Map(await Promise.all([...byMessage].map(async ([id, all]) => {
     const shown = await Promise.all(all.slice(0, PREVIEWS).map(async (file) => {
       const preview = await thumb(await app.dbFiles.file(Number(file.id), file), { alt: file.name, grant: "session" });
       return preview ? html`<span title="${file.name}">${preview}</span>` : html`<u2-ico icon=insert_drive_file title="${file.name}">•</u2-ico>`;
     }));
-    out.set(id, html`<span class=-thumbs>${shown}${all.length > PREVIEWS ? html`<small>+${all.length - PREVIEWS}</small>` : ""}</span>`);
-  }
-  return out;
+    return [id, html`<span class=-thumbs>${shown}${all.length > PREVIEWS ? html`<small>+${all.length - PREVIEWS}</small>` : ""}</span>`] as const;
+  })));
 }
 
 /** Recipient counts and first hits of the visible messages. A click also counts as open (mail
@@ -225,11 +221,11 @@ async function renderMessage(node: Node, id: number, url: URL) {
     labels(app),
   ]);
   if (!row) return html.async`<div class=u2-card><div>${t`Message does not exist.`}</div></div>`;
-  const attachmentList = await attachments(app, files);
   // shorturl knows what a code stands for; without that module the code stands for itself
-  const targets = links.length
-    ? await db.query`SELECT code, url FROM shorturl WHERE ${sql.in("code", links.map((link) => link.code))}`.catch(() => [])
-    : [];
+  const [attachmentList, targets] = await Promise.all([
+    attachments(app, files),
+    links.length ? db.query`SELECT code, url FROM shorturl WHERE ${sql.in("code", links.map((link) => link.code))}`.catch(() => []) : [],
+  ]);
   const urls = new Map(targets.map((target) => [target.code, target.url]));
 
   return html.async`<div class=u2-flex>

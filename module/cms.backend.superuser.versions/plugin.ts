@@ -16,28 +16,27 @@ export async function install({ app }: { app: App }): Promise<void> {
 }
 
 async function render(node: Node) {
-  const app = node.app;
-  const t = app.t;
-  const db = app.db;
+  const { t, db } = node.app;
 
   // ── per-table history storage ────────────────────────────────────────────
-  const rows = [];
-  for (const tbl in versedTables(db)) {
-    const versTable = await getVersTable(db, tbl);
-    if (!versTable) continue;
-    const [entries, rowsCount, spaces, status] = await Promise.all([
-      db.one`SELECT COUNT(*) FROM ${sql.id(versTable)} WHERE _vers_log > 0`,
-      db.one`SELECT COUNT(DISTINCT _vers_log) FROM ${sql.id(versTable)} WHERE _vers_log > 0`,
-      db.one`SELECT COUNT(DISTINCT _vers_space) FROM ${sql.id(versTable)}`,
-      tableStatus(db, versTable).catch(() => null),
-    ]);
-    rows.push(html`<tr>
-      <td>${tbl}
-      <td style="text-align:right">${entries}
-      <td style="text-align:right">${rowsCount}
-      <td style="text-align:right">${spaces}
-      <td style="text-align:right"><u2-bytes>${status?.bytes ?? 0}</u2-bytes>`);
-  }
+  const [rows, spaces, thinnable] = await Promise.all([
+    Promise.all(Object.keys(versedTables(db)).map(async (tbl) => {
+      const versTable = await getVersTable(db, tbl);
+      if (!versTable) return null;
+      const [c, status] = await Promise.all([
+        db.row`SELECT COUNT(CASE WHEN _vers_log > 0 THEN 1 END) AS e, COUNT(DISTINCT CASE WHEN _vers_log > 0 THEN _vers_log END) AS l, COUNT(DISTINCT _vers_space) AS s FROM ${sql.id(versTable)}`,
+        tableStatus(db, versTable).catch(() => null),
+      ]);
+      return html`<tr>
+        <td>${tbl}
+        <td style="text-align:right">${c?.e ?? 0}
+        <td style="text-align:right">${c?.l ?? 0}
+        <td style="text-align:right">${c?.s ?? 0}
+        <td style="text-align:right"><u2-bytes>${status?.bytes ?? 0}</u2-bytes>`;
+    })).then((r) => r.filter(Boolean)),
+    db.query`SELECT space, time_created FROM vers_space ORDER BY space`.catch(() => []),
+    thinHistory(db, true),
+  ]);
 
   const storageBox = html.async`
 <div class=u2-card>
@@ -56,7 +55,7 @@ async function render(node: Node) {
 </div>`;
 
   // ── spaces (vers_space holds non-live spaces; 0 = live, deletable) ──────────
-  const spaceRows = (await db.query`SELECT space, time_created FROM vers_space ORDER BY space`.catch(() => []))
+  const spaceRows = spaces
     .map((s) => html.async`<tr>
         <td>${s.space}
         <td>${s.time_created}
@@ -77,7 +76,6 @@ async function render(node: Node) {
 </div>`;
 
   // ── maintenance ────────────────────────────────────────────────────────────
-  const thinnable = await thinHistory(db, true);
   const maintenanceBox = html.async`
 <div class=u2-card>
   <div class=-head>${t`Maintenance`}</div>

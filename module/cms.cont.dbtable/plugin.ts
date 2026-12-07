@@ -101,8 +101,10 @@ async function table(node: Node, q: Query, { page, pages, total, limit }: Paging
   const open = detailUrl ? icon("open_in_new", await t`Open`) : "";
   const actions = [del, copy, open].filter(Boolean).length;
 
+  const linkUrls = new Map<Field, string>();
   let head = "";
   for (const f of fields) {
+    if (f.str("link")) linkUrls.set(f, await pageUrl(node, f.str("link")));
     const text = await node.showText(f.name + "_title");
     const sort = f.is("sort") ? ` data-sort aria-sort=${q.sortedBy?.[0] === f.name ? (q.sortedBy[1] === "DESC" ? "descending" : "ascending") : "none"}` : "";
     const style = f.str("width") ? ` style="width:${width(f.str("width"))}"` : "";
@@ -117,7 +119,8 @@ async function table(node: Node, q: Query, { page, pages, total, limit }: Paging
     body += `<tr data-row="${hee(row.__id)}"${href ? ` u2-href="${hee(href)}"` : ""}>`;
     for (const f of fields) {
       const cell = await show(f, row[f.name], node.app, f.is("edit"));
-      body += "<td>" + (f.str("link") ? `<a href="${hee(withId(await pageUrl(node, f.str("link")), row[f.name]))}">${cell}</a>` : cell);
+      const link = linkUrls.get(f);
+      body += "<td>" + (link ? `<a href="${hee(withId(link, row[f.name]))}">${cell}</a>` : cell);
     }
     // buttons: a click on them is not one on the row's link
     body += del + copy + (href ? `<td class=-action><a href="${hee(href)}">${open}</a>` : "");

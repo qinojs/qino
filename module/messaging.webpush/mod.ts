@@ -136,9 +136,8 @@ export async function subscriptions(app: App, limit = 500): Promise<Row[]> {
       ORDER BY c.name`,
   ]);
   // grouped here rather than in SQL — GROUP_CONCAT/STRING_AGG differ per dialect
-  const byId = new Map<number, string[]>();
-  for (const m of memberships) byId.getOrInsertComputed(Number(m.sub_id), () => []).push(String(m.name));
-  return rows.map((row) => ({ ...row, channels: byId.get(Number(row.id)) ?? [] }));
+  const byId = Map.groupBy(memberships, (m) => Number(m.sub_id));
+  return rows.map((row) => ({ ...row, channels: (byId.get(Number(row.id)) ?? []).map((m) => String(m.name)) }));
 }
 
 /** Forget one browser's subscription. */

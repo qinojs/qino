@@ -28,7 +28,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
  * do not stop it.
  */
 async function closing(app: App): Promise<HtmlString> {
-  const t = app.t;
+  const { t, db } = app;
   const closed = String(await app.settings["fin.accounting"].closedUntil ?? "");
   const from = closed ? addDays(closed, 1) : "0001-01-01";
   const until = closed ? addMonths(closed, 12) : `${new Date().getFullYear() - 1}-12-31`;
@@ -39,32 +39,36 @@ async function closing(app: App): Promise<HtmlString> {
     .map((v) => String(v ?? "").trim());
   // what the books hold on an account against what is open on the invoices: they differ where
   // something was not booked
-  const gap = async (number: string, direction: string, sign: number) => number
-    ? Number(await app.db.one`SELECT COALESCE(SUM(l.amount), 0) FROM accounting_entry_line l
-      JOIN accounting_account a ON a.id = l.account_id WHERE a.number = ${number}`)
-      - sign * Number(await app.db.one`SELECT COALESCE(SUM(total - paid), 0) FROM invoice WHERE status = 'open'
-      AND direction = ${direction} AND type <> 'proforma' AND currency = ${currency}`)
-    : 0;
+  const gap = async (number: string, direction: string, sign: number) => {
+    if (!number) return 0;
+    const [booked, open] = await Promise.all([
+      db.one`SELECT COALESCE(SUM(l.amount), 0) FROM accounting_entry_line l
+        JOIN accounting_account a ON a.id = l.account_id WHERE a.number = ${number}`,
+      db.one`SELECT COALESCE(SUM(total - paid), 0) FROM invoice WHERE status = 'open'
+        AND direction = ${direction} AND type <> 'proforma' AND currency = ${currency}`,
+    ]);
+    return Number(booked) - sign * Number(open);
+  };
   const [unixFrom, unixUntil] = [from, addDays(until, 1)].map((day) => Date.parse(day) / 1000);
   const [drafts, foreign, missing, unassigned, bare, unbooked, receivables, payables] = await Promise.all([
-    count(app.db.one`SELECT COUNT(*) FROM invoice WHERE status = 'draft' AND (date IS NULL OR date <= ${until})`),
+    count(db.one`SELECT COUNT(*) FROM invoice WHERE status = 'draft' AND (date IS NULL OR date <= ${until})`),
     // booked only in the book's currency: the others are missing from the books
-    count(app.db.one`SELECT COUNT(*) FROM invoice WHERE currency <> ${currency} AND type <> 'proforma'
+    count(db.one`SELECT COUNT(*) FROM invoice WHERE currency <> ${currency} AND type <> 'proforma'
       AND status NOT IN ('draft', 'canceled') AND date >= ${from} AND date <= ${until}`),
     // in the book's currency, but no entry: it failed or was skipped (see the log)
-    count(app.db.one`SELECT COUNT(*) FROM invoice i WHERE i.currency = ${currency} AND i.type <> 'proforma'
+    count(db.one`SELECT COUNT(*) FROM invoice i WHERE i.currency = ${currency} AND i.type <> 'proforma'
       AND i.status NOT IN ('draft', 'canceled') AND i.total <> 0 AND i.date >= ${from} AND i.date <= ${until}
       AND NOT EXISTS (SELECT 1 FROM accounting_entry e WHERE e.ref = CONCAT('fin.invoice:', i.id))`),
     app.modules.linked("fin.bank")
-      ? count(app.db.one`SELECT COUNT(*) FROM bank_tx WHERE payment_id IS NULL AND date >= ${from}
+      ? count(db.one`SELECT COUNT(*) FROM bank_tx WHERE payment_id IS NULL AND date >= ${from}
         AND date <= ${until}`)
       : 0,
     // entries by hand without a receipt; automatic ones carry their invoice's file or need none
-    count(app.db.one`SELECT COUNT(*) FROM accounting_entry e WHERE e.ref IS NULL AND e.reverses IS NULL
+    count(db.one`SELECT COUNT(*) FROM accounting_entry e WHERE e.ref IS NULL AND e.reverses IS NULL
       AND e.date >= ${from} AND e.date <= ${until}
       AND NOT EXISTS (SELECT 1 FROM accounting_entry_file f WHERE f.entry_id = e.id)`),
     // money only invoices book by themselves; for anything else (a shop order) it is up to its owner
-    count(app.db.one`SELECT COUNT(*) FROM payment p WHERE p.paid > 0 AND p.currency = ${currency}
+    count(db.one`SELECT COUNT(*) FROM payment p WHERE p.paid > 0 AND p.currency = ${currency}
       AND (p.ref IS NULL OR p.ref NOT LIKE 'fin.invoice:%') AND p.created >= ${unixFrom} AND p.created < ${unixUntil}
       AND NOT EXISTS (SELECT 1 FROM accounting_entry e WHERE e.ref = CONCAT('fin.payment:', p.id))`),
     gap(receivable, "out", 1),
@@ -137,13 +141,10 @@ async function vat(app: App, from: string, to: string, currency: string): Promis
 
 /** Balance sheet and result of a period, the journal, an entry by hand, the chart. */
 async function overview(node: Node, url: URL) {
-  const app = node.app;
-  const t = app.t;
-  const self = await (await node.page()).url();
-  const year = await businessYear(app);
+  const app = node.app, { t } = app;
+  const [self, year, currency] = await Promise.all([node.page().then((p) => p.url()), businessYear(app), mainCurrency(app).then((c) => c ?? "")]);
   const from = url.searchParams.get("from") || year.from;
   const to = url.searchParams.get("to") || year.to;
-  const currency = await mainCurrency(app) ?? "";
   const [accounts, flows] = await Promise.all([balances(app, { from, to }), balances(app, { from, to, closings: false })]);
   const selected = (number: unknown) => url.searchParams.get("account") === number ? " selected" : "";
   return html.async`<div class=u2-flex>
@@ -223,8 +224,7 @@ function statement(app: App, rows: Row[], left: string[], right: string[], curre
 
 /** One page of entries, newest first, with their lines in short. */
 async function journal(node: Node, url: URL, from: string, to: string) {
-  const app = node.app;
-  const t = app.t;
+  const { t, db } = node.app;
   const q = (key: string) => url.searchParams.get(key) ?? "";
   const sh = sqlSearch(q("search"), ["e.text", "e.ref"], { exact: ["e.id"] });
   const where = [
@@ -236,14 +236,16 @@ async function journal(node: Node, url: URL, from: string, to: string) {
   const page = Math.max(1, Number(q("page")) || 1);
   const cond = sql.join(where, " AND ");
   const [shown, count] = await Promise.all([
-    app.db.query`SELECT e.* FROM accounting_entry e WHERE ${cond} ORDER BY e.date DESC, e.id DESC LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,
-    app.db.one`SELECT COUNT(*) FROM accounting_entry e WHERE ${cond}`.then(Number),
+    db.query`SELECT e.* FROM accounting_entry e WHERE ${cond} ORDER BY e.date DESC, e.id DESC LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,
+    db.one`SELECT COUNT(*) FROM accounting_entry e WHERE ${cond}`.then(Number),
   ]);
   if (!shown.length) return html.async`<p>${t`No entries`}`;
-  const lines = await app.db.query`
-    SELECT l.entry_id, l.amount, a.number FROM accounting_entry_line l JOIN accounting_account a ON a.id = l.account_id
-    WHERE ${sql.in("l.entry_id", shown.map((e) => Number(e.id)))} ORDER BY l.amount DESC`;
-  const pageUrl = await (await node.page()).url();
+  const [lines, pageUrl] = await Promise.all([
+    db.query`SELECT l.entry_id, l.amount, a.number FROM accounting_entry_line l JOIN accounting_account a ON a.id = l.account_id
+      WHERE ${sql.in("l.entry_id", shown.map((e) => Number(e.id)))} ORDER BY l.amount DESC`,
+    node.page().then((p) => p.url()),
+  ]);
+  const byEntry = Map.groupBy(lines, (l) => Number(l.entry_id));
   return html.async`<table class=u2-table>
     <thead><tr>
       <th>${t`Id`}
@@ -254,7 +256,7 @@ async function journal(node: Node, url: URL, from: string, to: string) {
       <th>${t`Amount`}
       <th>${t`For`}
     <tbody>${shown.map((entry) => {
-      const own = lines.filter((l) => Number(l.entry_id) === Number(entry.id));
+      const own = byEntry.get(Number(entry.id)) ?? [];
       const debit = own.filter((l) => Number(l.amount) > 0);
       return html.async`<tr u2-href>
         <td><a href="${backend.toUrl(pageUrl, { id: entry.id })}">${entry.id}</a>
@@ -291,22 +293,21 @@ function entryForm(app: App, accounts: Row[]) {
 
 /** One entry: its lines debit and credit, its receipts, what reverses it. */
 async function detail(node: Node, id: number) {
-  const app = node.app;
-  const t = app.t;
+  const { t, db, dbFiles } = node.app;
   const [entry, pageUrl] = await Promise.all([
-    app.db.row`SELECT * FROM accounting_entry WHERE id = ${id}`,
+    db.row`SELECT * FROM accounting_entry WHERE id = ${id}`,
     node.page().then((page) => page.url()),
   ]);
   if (!entry) return html.async`<div class=u2-card><div>${t`No entry`} ${id}</div></div>`;
   const [lines, files, reversal] = await Promise.all([
-    app.db.query`SELECT l.*, a.number, a.name FROM accounting_entry_line l
+    db.query`SELECT l.*, a.number, a.name FROM accounting_entry_line l
       JOIN accounting_account a ON a.id = l.account_id
       WHERE l.entry_id = ${id} ORDER BY l.amount DESC, a.number`,
-    app.db.col`SELECT file_id FROM accounting_entry_file WHERE entry_id = ${id}`,
-    app.db.one`SELECT id FROM accounting_entry WHERE reverses = ${id}`,
+    db.col`SELECT file_id FROM accounting_entry_file WHERE entry_id = ${id}`,
+    db.one`SELECT id FROM accounting_entry WHERE reverses = ${id}`,
   ]);
   const links = await Promise.all(files.map(async (fileId) => {
-    const file = await app.dbFiles.file(Number(fileId));
+    const file = await dbFiles.file(Number(fileId));
     return html`<a href="${await file.url({ grant: "session" })}" target=_blank>${file.name}</a>`;
   }));
   const link = (other: unknown) => html`<a href="${backend.toUrl(pageUrl, { id: other })}">#${other}</a>`;

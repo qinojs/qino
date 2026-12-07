@@ -46,11 +46,8 @@ export async function history(app: App, id: number, period: Period): Promise<{ d
     return { time: sample.time, value, ...(consumption || maxGap ? { gap } : {}) };
   });
   if (!width) return { datapoint: point, samples: measured };
-  const step = Math.ceil((end - start) / width), buckets = new Map<number, Sample[]>();
-  for (const sample of measured) {
-    const time = start + Math.floor((sample.time - start) / step) * step;
-    buckets.getOrInsertComputed(time, () => []).push(sample);
-  }
+  const step = Math.ceil((end - start) / width);
+  const buckets = Map.groupBy(measured, (s) => start + Math.floor((s.time - start) / step) * step);
   return { datapoint: point, samples: [...buckets].map(([time, samples]) => {
     let count = 0, sum = 0, min = Infinity, max = -Infinity;
     for (const { value } of samples) {

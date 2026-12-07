@@ -265,7 +265,7 @@ export class DbTable {
   /* --- rows ------------------------------------------------------------------------------- */
 
   /** Milliseconds a loaded row stays trusted; 0 disables time-based expiry. */
-  rowTtl: number = 0;
+  rowTtl = 0;
 
   // Identity map: one object per row, so all lookups share pending changes. WeakRef: unused rows
   // may be collected; dirty ones are held by the write queue until saved.

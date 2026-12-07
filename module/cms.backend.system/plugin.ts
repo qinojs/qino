@@ -10,7 +10,6 @@ import api from "./nodeApi.ts";
 
 import type { App, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
-import type { CheckResult } from "./lib/healthRegistry.ts";
 
 export { healthChecks } from "./healthChecks.ts";
 
@@ -29,12 +28,10 @@ async function render(node: Node) {
   // ── server info ────────────────────────────────────────────────────────
 
   const mem = sys.memoryUsage();
-  const appUptimeSec = performance.now() / 1000;
-  const osUptimeSec = sys.osUptime(); // requires --allow-sys
   const load = sys.loadavg();
-
-  const appStartIso = new Date(Date.now() - appUptimeSec * 1000).toISOString();
-  const osStartIso  = new Date(Date.now() - osUptimeSec  * 1000).toISOString();
+  const now = Date.now();
+  const appStartIso = new Date(now - performance.now()).toISOString();
+  const osStartIso  = new Date(now - sys.osUptime() * 1000).toISOString(); // requires --allow-sys
 
   const serverInfoHtml = html.async`
 <div class=u2-card style="flex-basis: auto">
@@ -170,8 +167,7 @@ function systemInfoRows(app: App) {
   const t = app.t;
   const mem = sys.memoryUsage();
   const load = sys.loadavg();
-  const appUptimeSec = performance.now() / 1000;
-  const appStartIso = new Date(Date.now() - appUptimeSec * 1000).toISOString();
+  const appStartIso = new Date(Date.now() - performance.now()).toISOString();
   return html.async`
   <tr><td>${t`Runtime`}:<td>${sys.runtime}
   <tr><td>${t`Uptime`}:<td>${u2.el.time(appStartIso, { second: true })}
@@ -241,8 +237,7 @@ async function healthItem(node: Node, { vars }: { vars: Record<string, unknown> 
   const check = findCheck(await getHealthChecks(node.app), vars);
   if (!check) return html.raw("");
 
-  let data: CheckResult;
-  try { data = await check.run(); } catch { return html.raw(""); }
+  const data = await Promise.try(check.run).catch(() => null);
   if (!data) return html.raw("");
 
   return html`<small>${check.mod}</small><br>

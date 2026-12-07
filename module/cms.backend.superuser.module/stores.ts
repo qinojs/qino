@@ -286,14 +286,9 @@ export async function api(node: Node, vars: Record<string, unknown>): Promise<{ 
 // --- view -----------------------------------------------------------------
 
 export async function renderOverview(node: Node): Promise<HtmlString> {
-  const app = node.app;
-  const t = app.t;
-  const l = await labels(app);
-  const label = labeller(app);
-  const cats = await catalogs(app);
-  const mods = await moduleList(app, cats);
-  const rank = ranks(app);
-  const su = isSuperuser();
+  const app = node.app, { t } = app;
+  const [l, cats] = await Promise.all([labels(app), catalogs(app)]);
+  const label = labeller(app), mods = await moduleList(app, cats), rank = ranks(app), su = isSuperuser();
 
   return html.async`<div class="u2-flex">
   <div class=u2-card>

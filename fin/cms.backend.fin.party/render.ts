@@ -22,10 +22,8 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
  * invoices: issued to them, received from them — or both.
  */
 async function overview(node: Node, url: URL) {
-  const app = node.app;
-  const t = app.t;
+  const app = node.app, { t, db } = app;
   const q = (key: string) => url.searchParams.get(key) ?? "";
-  const pageUrl = await (await node.page()).url();
   const { where } = sqlSearch(q("search"), ["u.given_name", "u.family_name", "u.organization", "u.address_locality"], {
     exact: ["u.id"],
   });
@@ -50,25 +48,28 @@ async function overview(node: Node, url: URL) {
     WHERE ${where}
     GROUP BY u.id, u.given_name, u.family_name, u.organization, u.address_locality ${having}`;
   const page = Math.max(1, Number(q("page")) || 1);
-  const [rows, total] = await Promise.all([
-    app.db.query`${parties} ORDER BY u.family_name, u.given_name, u.id LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,
-    app.db.one`SELECT COUNT(*) FROM (${parties}) x`.then(Number),
+  const [pageUrl, rows, total] = await Promise.all([
+    node.page().then((p) => p.url()),
+    db.query`${parties} ORDER BY u.family_name, u.given_name, u.id LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,
+    db.one`SELECT COUNT(*) FROM (${parties}) x`.then(Number),
   ]);
   const ids = rows.map((row) => Number(row.id));
   // what is open, per user, direction and currency: what they owe us and what we owe them
-  const open = ids.length
-    ? await app.db.query`SELECT usr_id, direction, currency,
-        SUM(total - paid) AS amount FROM invoice
-      WHERE status = 'open' AND type <> 'proforma' AND ${sql.in("usr_id", ids)}
-      GROUP BY usr_id, direction, currency ORDER BY currency`
-    : [];
   // what users hold as credit, where credit is kept
-  const credits = ids.length && credit
-    ? await app.db.query`SELECT usr_id, currency, SUM(amount) AS amount FROM payment_credit
-      WHERE ${sql.in("usr_id", ids)} GROUP BY usr_id, currency HAVING SUM(amount) <> 0 ORDER BY currency`
-    : undefined;
-  const owed = (id: unknown, dir: string) =>
-    amounts(open.filter((o) => Number(o.usr_id) === Number(id) && o.direction === dir));
+  const [open, credits] = ids.length
+    ? await Promise.all([
+      db.query`SELECT usr_id, direction, currency, SUM(total - paid) AS amount FROM invoice
+        WHERE status = 'open' AND type <> 'proforma' AND ${sql.in("usr_id", ids)}
+        GROUP BY usr_id, direction, currency ORDER BY currency`,
+      credit
+        ? db.query`SELECT usr_id, currency, SUM(amount) AS amount FROM payment_credit
+          WHERE ${sql.in("usr_id", ids)} GROUP BY usr_id, currency HAVING SUM(amount) <> 0 ORDER BY currency`
+        : undefined,
+    ])
+    : [[], undefined];
+  const openBy = Map.groupBy(open, (o) => `${o.usr_id}:${o.direction}`);
+  const creditBy = credits && Map.groupBy(credits, (c) => Number(c.usr_id));
+  const owed = (id: unknown, dir: string) => amounts(openBy.get(`${id}:${dir}`) ?? []);
   return html.async`<div class=u2-flex>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head>${t`Customers & suppliers`}</div>
@@ -100,8 +101,8 @@ async function overview(node: Node, url: URL) {
         <td style="text-align:end">${Number(row.issued) + Number(row.received)}
         <td style="text-align:end">${owed(row.id, "out")}
         <td style="text-align:end">${owed(row.id, "in")}
-        ${credits ? html.async`<td style="text-align:end">${
-      amounts(credits.filter((c) => Number(c.usr_id) === Number(row.id)))}` : ""}`)}
+        ${creditBy ? html.async`<td style="text-align:end">${
+      amounts(creditBy.get(Number(row.id)) ?? [])}` : ""}`)}
       ${pager(pageUrl, url, { page, shown: rows.length, total, per: PER_PAGE, span: credits ? 8 : 7 })}
     </table></div>` : html.async`<p>${t`No one with invoices yet`}`}
   </div>
@@ -123,8 +124,7 @@ async function overview(node: Node, url: URL) {
 /** One party: its name and postal address and its credit, kept here; around them what other modules
  *  know of it (invoices, subscriptions, sign-in …) as cards. */
 async function detail(node: Node, id: number): Promise<HtmlString> {
-  const app = node.app;
-  const t = app.t;
+  const app = node.app, { t } = app;
   const pageUrl = node.page().then((page) => page.url());
   const u = await app.db.row`SELECT * FROM usr WHERE id = ${id}`;
   if (!u) return html.async`<div class=u2-card><div>${t`No user`} ${id}</div></div>`;
@@ -176,8 +176,7 @@ export async function partyCard(app: App, id: unknown, page: Node): Promise<{ ti
 
 /** A party's credit: the balance per currency, what moved, and adding to it by hand. */
 async function credit(node: Node, id: number): Promise<HtmlString> {
-  const app = node.app;
-  const t = app.t;
+  const app = node.app, { t } = app;
   const { moves } = await import("@qino/qino/fin.payment.credit");
   const [rows, balances] = await Promise.all([
     moves(app, id),

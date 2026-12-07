@@ -77,15 +77,12 @@ async function result(msg: Rpc, ctx: Ctx): Promise<unknown> {
  *  left out (a Bearer token has no session). */
 async function listTools(ctx: Ctx) {
   const meta = new Map(toTools(ctx.app.apiTree).map((t) => [t.name, t]));
-  const tools = [];
-  for (const r of walk(ctx.app.apiTree)) {
-    const access = r.verb.access;
-    if (!access || r.verb.requireStepUp || !(await access(ctx))) continue;
-    const t = meta.get(r.name);
-    if (!t) continue;
-    tools.push({ name: t.name, description: t.description, inputSchema: inputSchema(t) });
-  }
-  return tools;
+  const items = await Promise.all(walk(ctx.app.apiTree).map(async (r) => {
+    const t = r.verb.access && !r.verb.requireStepUp ? meta.get(r.name) : undefined;
+    if (!t || !(await r.verb.access!(ctx))) return null;
+    return { name: t.name, description: t.description, inputSchema: inputSchema(t) };
+  }));
+  return items.filter((t) => t !== null);
 }
 
 const inputSchema = (t: Tool) => isEmptyObject(t.parameters) ? { type: "object", properties: {} } : t.parameters;

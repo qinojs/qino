@@ -20,13 +20,11 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 }
 
 function orderHierarchical(terms: Row[]): { term: Row; depth: number }[] {
-  const byParent = new Map<number, Row[]>();
   const ids = new Set(terms.map((t) => Number(t.id)));
-  for (const t of terms) {
+  const byParent = Map.groupBy(terms, (t) => {
     const pid = Number(t.parent_id) || 0;
-    const key = pid && ids.has(pid) && pid !== Number(t.id) ? pid : 0;
-    byParent.getOrInsertComputed(key, () => []).push(t);
-  }
+    return pid && ids.has(pid) && pid !== Number(t.id) ? pid : 0;
+  });
   const out: { term: Row; depth: number }[] = [];
   const visit = (parentId: number, depth: number) => {
     for (const t of byParent.get(parentId) ?? []) {

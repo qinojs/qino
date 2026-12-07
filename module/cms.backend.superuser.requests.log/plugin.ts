@@ -256,16 +256,13 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
   const info = uaInfo(log.user_agent ?? "");
 
   // relations: rows in other tables referencing this log entry
-  const relationTrs = [];
-  for (const { table, col } of logRefColumns(db)) {
+  const relationTrs = (await Promise.all(logRefColumns(db).map(async ({ table, col }) => {
     const refRows = await db.query`SELECT * FROM ${sql.id(table)} WHERE ${sql.id(col)} = ${id}`.catch(() => []);
-    if (refRows.length) {
-      relationTrs.push(html`<tr>
-        <td>${table}
-        <td>${col}
-        <td><div style="max-width:50rem; max-height:30rem; overflow:auto">${html.raw(dump(refRows))}</div>`);
-    }
-  }
+    return refRows.length ? html`<tr>
+      <td>${table}
+      <td>${col}
+      <td><div style="max-width:50rem; max-height:30rem; overflow:auto">${html.raw(dump(refRows))}</div>` : "";
+  }))).filter(Boolean);
 
   // history of session / client / ip
   const historyOf = ctx.req.query.history_of ?? "sess";

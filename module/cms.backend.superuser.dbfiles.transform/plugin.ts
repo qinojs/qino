@@ -7,6 +7,7 @@ import type { App } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
+const DECODER = new TextDecoder();
 
 export async function install({ app }: { app: App }) {
   await backend.install(app, name, { en: "Transform", de: "Transform" });
@@ -36,15 +37,11 @@ function isRoot() {
 // --- Cache ---
 
 async function cacheStats(dir: string) {
-  let count = 0, size = 0;
   try {
-    for (const entry of await fs.list(dir)) {
-      if (!entry.name.startsWith("tf_") || entry.name.endsWith(".mime")) continue;
-      count++;
-      size += await fs.size(dir + entry.name, { ttl: 0 }) ?? 0;
-    }
-  } catch { /* dir may not exist */ }
-  return { count, size };
+    const entries = (await fs.list(dir)).filter((e) => e.name.startsWith("tf_") && !e.name.endsWith(".mime"));
+    const sizes = await Promise.all(entries.map((e) => fs.size(dir + e.name, { ttl: 0 })));
+    return { count: entries.length, size: sizes.reduce<number>((sum, s) => sum + (s ?? 0), 0) };
+  } catch { /* dir may not exist */ return { count: 0, size: 0 }; }
 }
 
 async function clearCache(dir: string, olderThanDays?: number) {
@@ -219,9 +216,8 @@ async function runInstall(platform: Platform, bin: Binary) {
       stdout: "piped",
       stderr: "piped",
     });
-    const dec = new TextDecoder();
-    const out = dec.decode(stdout).trim();
-    const err = dec.decode(stderr).trim()
+    const out = DECODER.decode(stdout).trim();
+    const err = DECODER.decode(stderr).trim()
       .split("\n").filter(l => !l.startsWith("WARNING:")).join("\n").trim();
     const success = code === 0 || code === 100;
     if (!success) return `Error (exit ${code}):\n${err || out}`;
@@ -259,8 +255,7 @@ async function resolveVersion(bin: Binary) {
         stderr: "piped",
       });
       if (code !== 0) continue;
-      const dec = new TextDecoder();
-      const out = dec.decode(stdout).trim() || dec.decode(stderr).trim(); // pdftotext -v prints to stderr
+      const out = DECODER.decode(stdout).trim() || DECODER.decode(stderr).trim(); // pdftotext -v prints to stderr
       return entry.extract ? entry.extract(out) : out.split("\n", 1)[0].trim();
     } catch { /* try next */ }
   }

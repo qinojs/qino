@@ -26,7 +26,7 @@ export class Node {
     app: CMS["app"];
     db: CMS["app"]["db"];
 
-    id: number = 0;
+    id = 0;
     vs: Record<string, string | number | null> = {};
 
     #is = true;

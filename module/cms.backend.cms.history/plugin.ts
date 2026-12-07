@@ -75,11 +75,10 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
       if (!typeTables.includes(table)) continue;
     }
     const nodeId = Number(r.node_id);
-    if (await (await node.cms.node(nodeId)).access() < WRITE) continue; // edit right on the changed node (superuser: all)
     const key = r.log_id + ":" + nodeId; // one event per request × changed node
     let ev = events.get(key);
     if (!ev) {
-      if (events.size >= MAX) continue;
+      if (events.size >= MAX || await (await node.cms.node(nodeId)).access() < WRITE) continue; // edit right on the changed node (superuser: all)
       ev = { key, ncMax: Number(r.id), row: r, datas: [] };
       events.set(key, ev);
     }

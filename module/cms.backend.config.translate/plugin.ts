@@ -83,12 +83,13 @@ async function table(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string
 }
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  const app = node.app;
-  const t = app.t;
+  const app = node.app, { t, db } = app;
   const langs = app.languages.all;
-  const counterActive = !!(await app.settings.core.smalltext.counter);
+  const [counterActive, missingCount] = await Promise.all([
+    app.settings.core.smalltext.counter,
+    db.one`SELECT count(*) FROM smalltext s WHERE ${missing(langs)} > 0`,
+  ]);
   const search = (ctx.req.query.search ?? "").trim();
-  const missingCount = Number(await app.db.one`SELECT count(*) FROM smalltext s WHERE ${missing(langs)} > 0`);
 
   return html.async`<div class=u2-card>
   <div class=-head>${t`Translate`}</div>
@@ -110,8 +111,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 }
 
 export function backendDashboardWidget(app: App): Promise<HtmlString> {
-  const db = app.db;
-  const t = app.t;
+  const { db, t } = app;
   const langs = app.languages.all;
   return html.async`<div style="overflow:auto; padding:0">
 <table class=u2-table style="white-space:nowrap">

@@ -340,14 +340,15 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
       ORDER BY log.id DESC LIMIT 30`.catch(() => []);
 
     const eu = ctx.req.url.toURL(); eu.searchParams.delete("history_of");
-    historyTrs = await Promise.all(logs.map(async (item) => {
-      const errorItems = await db.query`SELECT * FROM m_error_report WHERE log_id = ${item.id} ORDER BY id DESC`.catch(() => []);
-      const errorLinks = [];
-      for (const eItem of errorItems) {
-        const active = eItem.id === error.id ? html.raw("&#x25B6;&#xFE0E;") : "";
+    const byLog = Map.groupBy(
+      logs.length ? await db.query`SELECT id, log_id, message FROM m_error_report WHERE ${sql.in("log_id", logs.map(l => l.id))} ORDER BY id DESC`.catch(() => []) : [],
+      (e) => e.log_id,
+    );
+    historyTrs = logs.map((item) => {
+      const errorLinks = (byLog.get(item.id) ?? []).map((eItem) => {
         eu.searchParams.set("id", String(eItem.id));
-        errorLinks.push(html`<a style="color:var(--red); border:1px solid; border-width:1px 0; padding:.1875rem 0; margin-bottom:-1px; display:block" href="${eu.search}">${active} ${eItem.message}</a>`);
-      }
+        return html`<a style="color:var(--red); border:1px solid; border-width:1px 0; padding:.1875rem 0; margin-bottom:-1px; display:block" href="${eu.search}">${eItem.id === error.id ? html.raw("&#x25B6;&#xFE0E;") : ""} ${eItem.message}</a>`;
+      });
       return html`
 <tr>
   <td>${u2.el.time(item.time)} <br> Session: <span style="color:${backend.uniqueColor(item.sess_id)}">${item.sess_id}</span> <br> Log-ID: ${item.id}
@@ -356,7 +357,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
     <div style="font-size:.9em; color:#aaa">${item.referer}</div>
     ${errorLinks}
   <td><div style="max-width:37.5rem; overflow:auto">${item.post}</div>`;
-    }));
+    });
   }
 
   const hu = ctx.req.url.toURL(); hu.searchParams.set("id", String(id));

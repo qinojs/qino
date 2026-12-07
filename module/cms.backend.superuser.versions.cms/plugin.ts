@@ -29,21 +29,22 @@ async function nodeAnchor(node: Node, id: number) {
 }
 
 async function render(node: Node) {
-  const app = node.app;
-  const t = app.t;
-  const db = app.db;
+  const { t, db } = node.app;
 
-  // ── recently edited nodes ──────────────────────────────────────────────────
+  // ── recently edited nodes & nodes with most change churn ───────────────────
   // Derived from node_changed (one row per mutation) joined to log for time+editor.
   // ROW_NUMBER picks the latest edit per node to carry its editor handle.
-  const recent = await db.query`
-    SELECT x.page_id, x.time AS last, x.username FROM (
-      SELECT nc.page_id, l.time, u.username, ROW_NUMBER() OVER (PARTITION BY nc.page_id ORDER BY l.time DESC) rn
-      FROM node_changed nc
-      JOIN log l ON l.id = nc.log_id
-      LEFT JOIN sess s ON l.sess_id = s.id
-      LEFT JOIN usr u ON s.usr_id = u.id
-    ) x WHERE x.rn = 1 ORDER BY x.time DESC LIMIT 20`.catch(() => []);
+  const [recent, top] = await Promise.all([
+    db.query`
+      SELECT x.page_id, x.time AS last, x.username FROM (
+        SELECT nc.page_id, l.time, u.username, ROW_NUMBER() OVER (PARTITION BY nc.page_id ORDER BY l.time DESC) rn
+        FROM node_changed nc
+        JOIN log l ON l.id = nc.log_id
+        LEFT JOIN sess s ON l.sess_id = s.id
+        LEFT JOIN usr u ON s.usr_id = u.id
+      ) x WHERE x.rn = 1 ORDER BY x.time DESC LIMIT 20`.catch(() => []),
+    db.query`SELECT page_id, COUNT(*) AS n FROM node_changed GROUP BY page_id ORDER BY n DESC LIMIT 20`.catch(() => []),
+  ]);
   const recentParts = recent.map((r) => html.async`<tr>
       <td>${nodeAnchor(node, Number(r.page_id))}
       <td>${u2.el.time(r.last)}
@@ -63,7 +64,6 @@ async function render(node: Node) {
 </div>`;
 
   // ── nodes with most change churn ───────────────────────────────────────────
-  const top = await db.query`SELECT page_id, COUNT(*) AS n FROM node_changed GROUP BY page_id ORDER BY n DESC LIMIT 20`.catch(() => []);
   const topParts = top.map((r) => html.async`<tr><td>${nodeAnchor(node, Number(r.page_id))}<td style="text-align:right">${r.n}`);
   const topBox = html.async`
 <div class=u2-card>

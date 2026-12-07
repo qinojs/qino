@@ -8,6 +8,8 @@ import { zipSync } from "fflate";
 
 import type { App } from "@qino/qino";
 
+const ENCODER = new TextEncoder();
+
 /** A CSV field: quoted where it has to be. Semicolons, as spreadsheets in most of Europe expect. */
 const field = (value: unknown) => {
   const text = String(value ?? "");
@@ -25,26 +27,30 @@ const safe = (name: string) => name.replace(/[^\w.-]+/g, "_");
  * under `receipts/`, named by their entry. Any bookkeeping software or spreadsheet reads it.
  */
 export async function exportBooks(app: App, { from, to }: { from: string; to: string }): Promise<Uint8Array> {
-  const book = await mainCurrency(app) ?? "";
+  const [book, lines, receiptRows, accts] = await Promise.all([
+    mainCurrency(app).then((c) => c ?? ""),
+    app.db.query`
+      SELECT e.id, e.date, e.text, e.currency, e.ref, e.reverses, a.number, a.name, l.amount, l.tax_code
+      FROM accounting_entry e JOIN accounting_entry_line l ON l.entry_id = e.id
+      JOIN accounting_account a ON a.id = l.account_id
+      WHERE e.date >= ${from} AND e.date <= ${to} ORDER BY e.date, e.id, l.id`,
+    app.db.query`SELECT f.entry_id, f.file_id FROM accounting_entry_file f
+      JOIN accounting_entry e ON e.id = f.entry_id WHERE e.date >= ${from} AND e.date <= ${to}`,
+    balances(app, { from, to }),
+  ]);
   // each in its own currency's decimals: an entry may be in another than the book's; without one, as stored
   const amount = (minor: number, code: string) =>
     !minor ? "" : code ? fromMinor(minor, code).toFixed(currencies.decimals(code)) : String(minor);
-  const lines = await app.db.query`
-    SELECT e.id, e.date, e.text, e.currency, e.ref, e.reverses, a.number, a.name, l.amount, l.tax_code
-    FROM accounting_entry e JOIN accounting_entry_line l ON l.entry_id = e.id
-    JOIN accounting_account a ON a.id = l.account_id
-    WHERE e.date >= ${from} AND e.date <= ${to} ORDER BY e.date, e.id, l.id`;
   const files: Record<string, Uint8Array> = {};
   const receipts = new Map<number, string[]>();
-  for (const row of await app.db.query`SELECT f.entry_id, f.file_id FROM accounting_entry_file f
-    JOIN accounting_entry e ON e.id = f.entry_id WHERE e.date >= ${from} AND e.date <= ${to}`) {
+  for (const row of receiptRows) {
     const file = await app.dbFiles.file(Number(row.file_id)).catch(() => undefined);
     if (!file || !await file.exists()) continue;
     const name = `receipts/${row.entry_id}-${safe(file.name || `file-${file.id}`)}`;
     files[name] = await fs.bytes(file.path);
     receipts.getOrInsertComputed(Number(row.entry_id), () => []).push(name);
   }
-  files["journal.csv"] = new TextEncoder().encode(csv([
+  files["journal.csv"] = ENCODER.encode(csv([
     ["Date", "Entry", "Text", "Account", "Account name", "Debit", "Credit", "Tax code", "Currency", "Reference",
       "Reverses", "Receipts"],
     ...lines.map((row) => [
@@ -54,9 +60,9 @@ export async function exportBooks(app: App, { from, to }: { from: string; to: st
       row.tax_code, row.currency, row.ref, row.reverses, (receipts.get(Number(row.id)) ?? []).join(" "),
     ]),
   ]));
-  files["balances.csv"] = new TextEncoder().encode(csv([
+  files["balances.csv"] = ENCODER.encode(csv([
     ["Account", "Name", "Type", "Balance"],
-    ...(await balances(app, { from, to })).map((a) => [a.number, a.name, a.type, amount(Number(a.balance), book)]),
+    ...accts.map((a) => [a.number, a.name, a.type, amount(Number(a.balance), book)]),
   ]));
   return zipSync(files);
 }

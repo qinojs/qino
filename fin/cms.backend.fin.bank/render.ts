@@ -10,17 +10,18 @@ const PER_PAGE = 100;
 
 /** The accounts, a statement upload, and the lines — unassigned ones with what they might be. */
 export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
-  const app = node.app;
-  const t = app.t;
+  const app = node.app, { t, db } = app;
   const url = ctx.req.url.toURL();
-  const self = await (await node.page()).url();
   const q = (key: string) => url.searchParams.get(key) ?? "";
-  const accounts = await app.db.query`
-    SELECT a.id, a.name, a.number, a.currency, a.created,
-      COUNT(x.id) AS line_count, COALESCE(SUM(x.amount), 0) AS amount,
-      SUM(CASE WHEN x.id IS NOT NULL AND x.payment_id IS NULL THEN 1 ELSE 0 END) AS unassigned
-    FROM bank_account a LEFT JOIN bank_tx x ON x.account_id = a.id
-    GROUP BY a.id, a.name, a.number, a.currency, a.created ORDER BY a.name`;
+  const [self, accounts] = await Promise.all([
+    node.page().then((p) => p.url()),
+    db.query`
+      SELECT a.id, a.name, a.number, a.currency, a.created,
+        COUNT(x.id) AS line_count, COALESCE(SUM(x.amount), 0) AS amount,
+        SUM(CASE WHEN x.id IS NOT NULL AND x.payment_id IS NULL THEN 1 ELSE 0 END) AS unassigned
+      FROM bank_account a LEFT JOIN bank_tx x ON x.account_id = a.id
+      GROUP BY a.id, a.name, a.number, a.currency, a.created ORDER BY a.name`,
+  ]);
   return html.async`<div class=u2-flex>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head>${t`Accounts`}</div>
@@ -167,15 +168,13 @@ async function suggestions(app: App, open: Row[]) {
   const invoices = await app.db.query`
     SELECT id, direction, number, currency, total - paid AS rest, party FROM invoice
     WHERE status = 'open' AND ${sql.in(sql`ABS(total - paid)`, amounts)}`;
+  // what the line would be: our claim comes in, theirs goes out
+  const byKey = Map.groupBy(invoices, (i) => `${i.currency}:${(i.direction === "out" ? 1 : -1) * Number(i.rest)}`);
   for (const row of open) {
-    const amount = Number(row.amount);
-    found.set(Number(row.id), invoices
-      // what the line would be: our claim comes in, theirs goes out
-      .filter((i) => i.currency === row.currency && (i.direction === "out" ? 1 : -1) * Number(i.rest) === amount)
-      .map((i) => ({
-        ref: refOf(Number(i.id)),
-        label: `${i.number ?? "#" + i.id} ${JSON.parse(String(i.party ?? "{}"))?.name ?? ""}`.trim(),
-      })));
+    found.set(Number(row.id), (byKey.get(`${row.currency}:${Number(row.amount)}`) ?? []).map((i) => ({
+      ref: refOf(Number(i.id)),
+      label: `${i.number ?? "#" + i.id} ${JSON.parse(String(i.party ?? "{}"))?.name ?? ""}`.trim(),
+    })));
   }
   return found;
 }

@@ -43,7 +43,8 @@ export const api: ApiTree = {
         const lines = ids.length ? await db.query`
           SELECT l.entry_id, a.number AS account, l.amount, l.tax_code FROM accounting_entry_line l
           JOIN accounting_account a ON a.id = l.account_id WHERE ${sql.in("l.entry_id", ids)}` : [];
-        return entries.map((entry) => ({ ...entry, lines: lines.filter((l) => l.entry_id === entry.id) }));
+        const byEntry = Map.groupBy(lines, (l) => l.entry_id);
+        return entries.map((entry) => ({ ...entry, lines: byEntry.get(entry.id) ?? [] }));
       },
     },
     post: {

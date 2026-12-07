@@ -129,12 +129,12 @@ const nameCell = (pageUrl: string, d: Row) =>
 
 /** All domains with owner, registrar, host and what they are billed by; a new one. */
 async function overview(node: Node, url: URL): Promise<HtmlString> {
-  const app = node.app;
-  const t = app.t;
-  const pageUrl = await (await node.page()).url();
+  const app = node.app, { t } = app;
   const usr = url.searchParams.get("usr") ? Number(url.searchParams.get("usr")) : undefined;
   const search = (url.searchParams.get("search") ?? "").trim().toLowerCase();
-  const [all, subs, users] = await Promise.all([domains(app, usr), subscriptionsBy(app, usr), customers(app)]);
+  const [pageUrl, all, subs, users] = await Promise.all([
+    node.page().then((p) => p.url()), domains(app, usr), subscriptionsBy(app, usr), customers(app),
+  ]);
   const names = new Map(users.map((u) => [Number(u.id), nameOf(u)]));
   const rows = search ? all.filter((d) => String(d.name).includes(search)) : all;
   // an alias folds under its domain, unless searched for or still to bill
@@ -187,22 +187,21 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
 
 /** One domain: owner, alias, registrar, host; its aliases; the subscriptions it is billed by; removing it. */
 async function detail(node: Node, name: string): Promise<HtmlString> {
-  const app = node.app;
-  const t = app.t;
-  const pageUrl = await (await node.page()).url();
-  const d = await get(app, name);
+  const app = node.app, { t } = app;
+  const [pageUrl, d] = await Promise.all([node.page().then((p) => p.url()), get(app, name)]);
   if (!d) return html.async`<div class=u2-card><div>${t`No domain`} ${name}</div></div>`;
   const usrId = d.usr_id == null ? undefined : Number(d.usr_id);
-  const [all, users, by, why, monitor] = await Promise.all([
+  const [all, users, by, why, monitor, usrSubs] = await Promise.all([
     domains(app),
     customers(app),
     subscriptionsBy(app),
     blockers(app, String(d.name)),
     backend.toModuleUrl(node, "cms.backend.domain_monitor"),
+    usrId ? subscriptions(app, usrId) : [],
   ]);
   const subs = by.get(String(d.name)) ?? [];
   // the owner's running subscriptions that are for nothing yet
-  const free = !usrId ? [] : (await subscriptions(app, usrId)).filter((s) => !s.ref && running(s));
+  const free = usrSubs.filter((s) => !s.ref && running(s));
   const aliases = all.filter((a) => a.alias_of === d.name);
   const owner = users.find((u) => Number(u.id) === usrId);
   const monitorUrl = monitor({ id: d.name });

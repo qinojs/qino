@@ -23,9 +23,7 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
 }
 
 async function renderOverview(node: Node, ctx: Ctx) {
-  const app = node.app;
-  const t = app.t;
-  const db = app.db;
+  const { t, db } = node.app;
 
   if (safeEqual(ctx.req.body?.csrfToken, ctx.csrfToken) && "add" in ctx.req.body) {
     await db.table("grp").insert({ name: String(ctx.req.body.name ?? "") });
@@ -87,9 +85,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
 }
 
 async function renderDetail(node: Node, id: number) {
-  const app = node.app;
-  const t = app.t;
-  const db = app.db;
+  const { t, db } = node.app;
 
   const vs = await db.row`SELECT * FROM grp WHERE id = ${id}`;
   if (!vs) return html.async`<div class=u2-card><div>${t`Group not found.`}</div></div>`;

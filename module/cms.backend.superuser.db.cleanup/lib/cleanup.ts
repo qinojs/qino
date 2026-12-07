@@ -43,8 +43,10 @@ export async function findOrphans(db: Db, tableName?: string) {
     const where = orphanWhere(field, parentField);
     const count = Number(await db.one`SELECT COUNT(*) FROM ${sql.id(table)} ${sql.id("child")} WHERE ${where}`);
     if (!count) return null;
-    const rows = await db.query`SELECT ${sql.id("child")}.* FROM ${sql.id(table)} ${sql.id("child")} WHERE ${where} LIMIT 5`;
-    const parentEmpty = !await db.one`SELECT 1 FROM ${sql.id(parent)} LIMIT 1`;
+    const [rows, parentExists] = await Promise.all([
+      db.query`SELECT ${sql.id("child")}.* FROM ${sql.id(table)} ${sql.id("child")} WHERE ${where} LIMIT 5`,
+      db.one`SELECT 1 FROM ${sql.id(parent)} LIMIT 1`,
+    ]);
     const blocked = !table.primaries.length
       ? "table has no primary key"
       : field.onParentDelete === "setnull" && !field.null
@@ -57,7 +59,7 @@ export async function findOrphans(db: Db, tableName?: string) {
       parentField: parentField.name,
       onDelete: field.onParentDelete,
       count,
-      parentEmpty,
+      parentEmpty: !parentExists,
       samples: rows.map((row) => table.entryId(row)).filter((id) => id !== undefined),
       actionable: !blocked,
       blocked,
