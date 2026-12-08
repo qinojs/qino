@@ -6,6 +6,21 @@ import { cms } from "@qino/m/cms/pub/js/cms.js";
 
 const t = translate.in("cms.cont.my.tasks");
 
+export const css = `.-myTasks {
+  display: grid;
+  gap: 1rem;
+  label {
+    display: grid;
+    gap: .3rem;
+  }
+  :is(input, select) {
+    inline-size: 100%;
+  }
+  button {
+    justify-self: start;
+  }
+}`;
+
 export default async function (widget, { node, signal }) {
   const ref = api.cms.node(node.id);
   const [settings, list] = await Promise.all([ref.settings.get({}, { signal }), api.task.get({}, { signal })]);
@@ -23,15 +38,16 @@ export default async function (widget, { node, signal }) {
   walk(0, 0);
   if (now && !options.some(([id]) => id === now)) options.push([now, `#${now}`]);
 
-  await widget.html`<div>
+  // the task it shows first, to rename; else making one; then choosing another
+  await widget.html`<div class=-myTasks>
+    ${current ? html.async`<label>${t`Title of the task`} <input data-title required value="${current.title}"></label>` : ""}
     ${now ? "" : html.async`<button type=button data-create>${t`New task for this page`}</button>`}
-    ${options.length ? html.async`<label>${t`Show the tasks below`}
+    ${options.length ? html.async`<label>${now ? t`Show the tasks below` : t`Or show the tasks below`}
       <select data-task>
         <option value=0>${t`All of one's tasks`}</option>
         ${options.map(([id, title]) => html`<option value=${id} ${id === now ? "selected" : ""}>${title}</option>`)}
       </select>
     </label>` : ""}
-    ${current ? html.async`<label>${t`Title of the task`} <input data-title required value="${current.title}"></label>` : ""}
   </div>`;
   const show = async () => {
     widget.reload();
