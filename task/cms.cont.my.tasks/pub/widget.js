@@ -10,12 +10,13 @@ export default async function (widget, { node, signal }) {
   const ref = api.cms.node(node.id);
   const [settings, list] = await Promise.all([ref.settings.get({}, { signal }), api.task.get({}, { signal })]);
   const now = Number(settings.task ?? 0);
-  // the open tasks one sees, as a tree; the one set stays even if it isn't among them
+  // to choose from: the open tasks one sees that have tasks below, as a tree, the one set even if it isn't among them;
+  // mostly a page gets a branch of its own, so making one comes first
   const below = Map.groupBy(list, (task) => list.some((up) => up.id === task.parent_id) ? task.parent_id : 0);
   const options = [], current = list.find((task) => task.id === now);
   const walk = (parent, depth) => {
     for (const task of below.get(parent) ?? []) {
-      options.push([task.id, "\u2003".repeat(depth) + task.title]);
+      if (below.has(task.id) || task.id === now) options.push([task.id, "\u2003".repeat(depth) + task.title]);
       walk(task.id, depth + 1);
     }
   };
@@ -23,14 +24,14 @@ export default async function (widget, { node, signal }) {
   if (now && !options.some(([id]) => id === now)) options.push([now, `#${now}`]);
 
   await widget.html`<div>
-    <label>${t`Show the tasks below`}
+    ${now ? "" : html`<button type=button data-create>${t`New task for this page`}</button>`}
+    ${options.length ? html`<label>${t`Show the tasks below`}
       <select data-task>
         <option value=0>${t`All of one's tasks`}</option>
         ${options.map(([id, title]) => html`<option value=${id} ${id === now ? "selected" : ""}>${title}</option>`)}
       </select>
-    </label>
+    </label>` : ""}
     ${current ? html`<label>${t`Title of the task`} <input data-title required value="${current.title}"></label>` : ""}
-    ${now ? "" : html`<button type=button data-create>${t`New task for this page`}</button>`}
   </div>`;
   const show = async () => {
     widget.reload();
