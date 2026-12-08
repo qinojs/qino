@@ -38,7 +38,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
     });
     if (input.matches(".-due")) {
       input.defaultValue = input.value; // the markup knows it has a date: it stays in sight
-      return run(() => api.task[id].patch({ due: input.value })); // anew: the order and what's overdue or late follow it
+      return run(() => api.task[id].patch({ due: dueOf(input, input.value) })); // anew: the order and what's overdue or late follow it
     }
     if (!input.matches(".-title")) return;
     if (!input.value.trim()) return reload(); // a task keeps a title
@@ -93,7 +93,8 @@ initNode("cont.my.tasks", (el, { signal }) => {
     text.textContent = description;
     rte.append(text);
     field(await t`Description`, rte);
-    field(await t`Due`, input("due", row.querySelector(".-due").value, "date"));
+    const due = row.querySelector(".-due");
+    field(await t`Due`, input("due", due.value, due.type));
     const rules = [["", await t`Once`], ["FREQ=DAILY", await t`Daily`], ["FREQ=WEEKLY", await t`Weekly`],
       ["FREQ=MONTHLY", await t`Monthly`], ["FREQ=YEARLY", await t`Yearly`]];
     if (!rules.some(([rule]) => rule === item.dataset.repeat)) rules.push([item.dataset.repeat, item.dataset.repeat]);
@@ -140,13 +141,15 @@ initNode("cont.my.tasks", (el, { signal }) => {
       const want = chosen.has(box.name);
       if (want !== had.has(box.name)) await api.task[id].access[box.name].put({ access: want ? 2 : 0 });
     }
-    const now = { title: title.defaultValue, description, due: row.querySelector(".-due").value, repeat: item.dataset.repeat, usr_id: item.dataset.usr, parent_id: parent };
+    const now = { title: title.defaultValue, description, due: due.value, repeat: item.dataset.repeat, usr_id: item.dataset.usr, parent_id: parent };
     const next = { title: chosen.get("title").trim(), description: chosen.get("description"), due: chosen.get("due"), repeat: chosen.get("repeat"), usr_id: chosen.get("usr"), parent_id: chosen.get("parent") };
     const change = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== now[key])
-      .map(([key, value]) => [key, key.endsWith("_id") ? Number(value) : value]));
+      .map(([key, value]) => [key, key.endsWith("_id") ? Number(value) : key === "due" ? dueOf(due, value) : value]));
     if (Object.keys(change).length) await api.task[id].patch(change);
   });
 
+  /** A due as the server takes it: a time with the zone the row's field `input` shows it in. */
+  const dueOf = (input, value) => input.type === "datetime-local" && value ? `${value}[${input.dataset.zone}]` : value;
   /** An option that stays selected in the markup the dialog is built from. */
   const option = (text, value, selected) => new Option(text, value, selected, selected);
   /** How many tasks an item stands below. */

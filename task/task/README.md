@@ -23,7 +23,8 @@ highest on it or a task above it. When a user is deleted, the tasks only they sa
 `usr_id` 0.
 
 `due` is a date or a timestamp as the `calendar` module reads them; the open tasks one sees show there as a
-calendar source, a date as a whole day, a timestamp as a moment.
+calendar source, a date as a whole day, a timestamp as a moment. A timestamp in a time zone may come without its
+offset, `2026-12-24T09:00[Europe/Zurich]`: it is stored with it.
 
 `repeat` is an RRULE (RFC 5545), read by the `calendar` module. Marking a repeating task done moves its due to
 the next time after both its due and today, and leaves the tasks below it as they are; once the rule ends, it

@@ -35,18 +35,36 @@ export const tasks = async (app: App, usrId: number, { done = false, due }: { do
       ${due ? sql`AND due >= ${due.start} AND due < ${due.end}` : sql``}
     ORDER BY due = '', due, id` as any;
 
-/** A new task, `usrId` responsible for it. Resolves with its id; undefined if they may not edit the parent. */
+/**
+ * A due as stored: a timestamp in a time zone gets its offset, `2026-12-24T09:00[Europe/Zurich]` →
+ * `2026-12-24T09:00+01:00[Europe/Zurich]`, so the wall time is all a form has to send. Undefined if unreadable.
+ */
+function stored(due: string): string | undefined {
+  try {
+    return due.includes("[") ? Temporal.ZonedDateTime.from(due).toString({ smallestUnit: "minute" }) : due;
+  } catch {
+    return;
+  }
+}
+
+/** A new task, `usrId` responsible for it. Resolves with its id; undefined if they may not edit the parent, or for a due unreadable. */
 export async function add(app: App, usrId: number, { title, due = "", parent_id = 0 }: Change & { title: string }): Promise<number | undefined> {
-  if (await access(app, usrId, parent_id) < EDIT) return;
-  return Number(await app.db.table("task").insert({ usr_id: usrId, parent_id, title, description: "", due, repeat: "", done: 0, created: unixTime() }));
+  const at = stored(due);
+  if (at === undefined || await access(app, usrId, parent_id) < EDIT) return;
+  return Number(await app.db.table("task").insert({ usr_id: usrId, parent_id, title, description: "", due: at, repeat: "", done: 0, created: unixTime() }));
 }
 
 /**
  * Change a task, only the given fields. Resolves false if `usrId` may not edit it, or the new parent, or that lies
- * below it, if the one it is handed to may not edit it, or for a rule the calendar can't repeat by.
+ * below it, if the one it is handed to may not edit it, for a due unreadable, or for a rule the calendar can't repeat by.
  */
 export async function set(app: App, usrId: number, id: number, { done, ...change }: Change): Promise<boolean> {
   if (!id || await access(app, usrId, id) < EDIT) return false;
+  if (change.due !== undefined) {
+    const at = stored(change.due);
+    if (at === undefined) return false;
+    change.due = at;
+  }
   const { parent_id, usr_id, repeat } = change;
   if (parent_id !== undefined && (await access(app, usrId, parent_id) < EDIT || await below(app, parent_id, id))) return false;
   if (usr_id && usr_id !== usrId && await access(app, usr_id, id) < EDIT) return false;

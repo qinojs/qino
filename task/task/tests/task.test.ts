@@ -121,3 +121,12 @@ test("a repeating task comes back at its next time when done; the tasks below it
   await set(app, 7, id, { done: true });
   assertEquals((await tasks(app, 7)).length, 0);
 }));
+
+test("a time in a zone is stored with its offset; a due unreadable is refused", () => withApp(async (app) => {
+  const id = (await add(app, 7, { title: "call", due: "2026-07-01T09:00[Europe/Zurich]" }))!;
+  assertEquals((await tasks(app, 7))[0].due, "2026-07-01T09:00+02:00[Europe/Zurich]");
+  assertEquals(await set(app, 7, id, { due: "2026-12-15T09:00[Europe/Zurich]" }), true);
+  assertEquals((await tasks(app, 7))[0].due, "2026-12-15T09:00+01:00[Europe/Zurich]");
+  assertEquals(await set(app, 7, id, { due: "2026-12-15T09:00[Nowhere/Never]" }), false);
+  assertEquals(await add(app, 7, { title: "bad", due: "2026-13-45T09:00[Europe/Zurich]" }), undefined);
+}));

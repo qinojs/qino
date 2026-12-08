@@ -114,3 +114,11 @@ test("a past date is overdue, one after the task above is late; done ones and th
   assertEquals(out.match(/class="-due -overdue" title="Overdue"/g)?.length, 1);
   assertStringIncludes(out, `<input class="-due" type=date value="2999-05-01"`);
 }));
+
+test("a due with a time is edited as the wall time in its zone", () => withApp(async (app) => {
+  await add(app, 7, { title: "call", due: "2999-12-10T14:00+01:00[Europe/Zurich]" });
+  await add(app, 7, { title: "utc", due: "2999-12-10T13:00Z" });
+  const out = await render(app, 7);
+  assertStringIncludes(out, `type=datetime-local value="2999-12-10T14:00" data-zone="Europe/Zurich"`);
+  assertStringIncludes(out, `type=datetime-local value="2999-12-10T13:00" data-zone="UTC"`);
+}));

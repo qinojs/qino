@@ -12,6 +12,16 @@ const NAME = "cms.cont.my.tasks";
 /** How much of a description its row shows on hover. */
 const GIST = 200;
 
+/** A due with a time, in its zone (UTC without one); undefined for a date, none, or one unreadable. */
+const moment = (due: string): Temporal.ZonedDateTime | undefined => {
+  if (!due.includes("T")) return;
+  try {
+    return due.includes("[") ? Temporal.ZonedDateTime.from(due) : Temporal.Instant.from(due).toZonedDateTimeISO("UTC");
+  } catch {
+    return;
+  }
+};
+
 /** The start of a description as plain text, its lines kept. */
 const gist = (html: string) => {
   const text = htmlToText(html);
@@ -61,9 +71,11 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
   const today = Temporal.Now.plainDateISO().toString(), day = (task: Task) => task.due.slice(0, 10);
   const warn = (task: Task, above?: Task): [string, string] | undefined =>
     task.done || !task.due ? undefined : day(task) < today ? ["-overdue", l.overdue] : above && day(task) > day(above) ? ["-late", l.late] : undefined;
+  // a timestamp keeps its time: shown, and edited, as the wall time in its zone
   const due = (task: Task, above?: Task) => {
-    const [state, why] = warn(task, above) ?? [];
-    return html`<input class="-due${state ? ` ${state}` : ""}"${why ? html` title="${why}"` : ""} type=date value="${day(task)}" aria-label="${l.due}">`;
+    const [state, why] = warn(task, above) ?? [], at = moment(task.due);
+    const value = at ? html` type=datetime-local value="${at.toPlainDateTime().toString({ smallestUnit: "minute" })}" data-zone="${at.timeZoneId}"` : html` type=date value="${day(task)}"`;
+    return html`<input class="-due${state ? ` ${state}` : ""}"${why ? html` title="${why}"` : ""}${value} aria-label="${l.due}">`;
   };
   const items = (parent: number, above?: Task): HtmlString[] => (children.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-usr=${task.usr_id} data-repeat="${task.repeat ?? ""}"${task.done ? html` class=-done` : ""}>
     <div class=-row>
