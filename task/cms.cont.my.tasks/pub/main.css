@@ -16,12 +16,22 @@
     align-items: center;
     padding-block: .2rem;
   }
+  /* a title wraps as long as it is, where the browser can size a field to its content */
   .-title {
     flex: 1 1 12rem;
     min-width: 0;
     border-color: transparent;
     background: none;
     font: inherit;
+    resize: none;
+    field-sizing: content;
+  }
+  /* what stands beside the title wraps as one, to the end of the line below */
+  .-side {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+    margin-inline-start: auto;
   }
   .-title:hover,
   .-title:focus {
@@ -34,7 +44,8 @@
     opacity: .7;
   }
   /* what the row shows opens the details there: as text, not as a button */
-  .-row > [data-field] {
+  .-side > [data-field] {
+    white-space: nowrap;
     font: inherit;
     letter-spacing: inherit;
     text-transform: inherit;
@@ -89,15 +100,20 @@
   }
   /* buttons and an empty date only where the pointer or the focus is; they keep their place, so nothing jumps */
   @media (hover: hover) {
-    .-row > button:not([data-field]),
+    .-side > button:not([data-field]),
     .-due[value=""] {
       opacity: 0;
     }
-    .-row:is(:hover, :focus-within) > :is(button, .-due) {
+    .-row:is(:hover, :focus-within) > .-side > :is(button, .-due) {
       opacity: 1;
     }
   }
-  .-done > .-row .-title {
+  /* just done: struck through, fading, until the list shows without it */
+  .-leaving {
+    opacity: .2;
+    transition: opacity 5s ease-in;
+  }
+  :is(.-done, .-leaving) > .-row .-title {
     text-decoration: line-through;
     opacity: .5;
   }

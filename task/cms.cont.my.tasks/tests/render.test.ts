@@ -40,13 +40,13 @@ test("the tasks one sees, as a tree; shared ones marked, with who is responsible
   await grant(app, other, top, grp, EDIT);
 
   const out = await render(app, 7);
-  assertStringIncludes(out, `value="&lt;b&gt;top&lt;/b&gt;"`);
+  assertStringIncludes(out, `>&lt;b&gt;top&lt;/b&gt;</textarea>`);
   assertStringIncludes(out, `value="2026-12-24"`);
   assertStringIncludes(out, "Ada Lovelace");
   assertStringIncludes(out, "Team &lt;A&gt;");
   assertEquals(out.match(/data-field=shared/g)?.length, 1);
   // the step stands in a list of its own, below its task
-  assertEquals(/value="&lt;b&gt;top[\s\S]*?<ul>\s*<li data-id=\d+ data-usr=\d+ data-repeat="">[\s\S]*?value="step"/.test(out), true);
+  assertEquals(/>&lt;b&gt;top[\s\S]*?<ul>\s*<li data-id=\d+ data-usr=\d+ data-repeat="">[\s\S]*?>step</.test(out), true);
   assertEquals((await render(app, other)).includes("mine"), false);
 }));
 
@@ -67,7 +67,7 @@ test("done tasks only on demand, ticked and struck through, below their open sib
   assertEquals((await render(app, 7)).includes("gone"), false);
   const out = await render(app, 7, { done: true });
   assertStringIncludes(out, `data-id=${gone} data-usr=7 data-repeat="" class=-done>`);
-  assertEquals(/value="open"[\s\S]*value="gone"/.test(out), true);
+  assertEquals(/>open<[\s\S]*>gone</.test(out), true);
   assertStringIncludes(out, "data-done");
 }));
 

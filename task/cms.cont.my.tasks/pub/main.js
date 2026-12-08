@@ -6,8 +6,20 @@ const t = tAll.in("cms.cont.my.tasks");
 const dialogs = () => import("@qino/u2/js/dialog/dialog.js");
 const editor = () => import("@qino/u2/el/rte/rte.js");
 
+/** How long a task just done stays, fading, before the list shows without it: a click in between opens it again. */
+const LEAVE = 5000;
+
 initNode("cont.my.tasks", (el, { signal }) => {
-  const reload = () => cms.reloadNode(el.getAttribute("qcms-id"), { done: el.hasAttribute("data-done") });
+  let later;
+  const reload = () => {
+    clearTimeout(later);
+    return cms.reloadNode(el.getAttribute("qcms-id"), { done: el.hasAttribute("data-done") });
+  };
+  /** Show the list anew in a while, not under an open dialog. */
+  const reloadSoon = () => {
+    clearTimeout(later);
+    later = setTimeout(() => el.querySelector("dialog[open]") ? reloadSoon() : reload(), LEAVE);
+  };
   /** Run a change, then show the list anew unless it says false; on failure say why and show the list as it is. */
   const run = async (fn, again = true) => {
     try {
@@ -34,15 +46,28 @@ initNode("cont.my.tasks", (el, { signal }) => {
         input.checked = false;
         return false;
       }
-      return api.task[id].patch({ done: input.checked });
+      await api.task[id].patch({ done: input.checked });
+      // done fades out and goes a little later; a repeating one comes back with its next due at once
+      if (el.hasAttribute("data-done") || item.dataset.repeat) return;
+      item.classList.toggle("-leaving", input.checked);
+      reloadSoon();
+      return false;
     });
     if (input.matches(".-due")) {
       input.defaultValue = input.value; // the markup knows it has a date: it stays in sight
-      return run(() => api.task[id].patch({ due: dueOf(input, input.value) })); // anew: the order and what's overdue or late follow it
+      return run(() => api.task[id].patch({ due: dueOf(input.value, input.dataset.zone) })); // anew: the order and what's overdue or late follow it
     }
     if (!input.matches(".-title")) return;
-    if (!input.value.trim()) return reload(); // a task keeps a title
-    run(() => api.task[id].patch({ title: input.value.trim() }), false);
+    const title = input.value.replace(/\s+/g, " ").trim(); // a title is one line, however long
+    if (!title) return reload(); // a task keeps a title
+    run(() => api.task[id].patch({ title }), false);
+  }, { signal });
+
+  // Enter ends a title, it doesn't break it
+  el.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.matches?.(".-row .-title")) return;
+    e.preventDefault();
+    e.target.blur();
   }, { signal });
 
   el.addEventListener("submit", (e) => {
@@ -93,8 +118,11 @@ initNode("cont.my.tasks", (el, { signal }) => {
     text.textContent = description;
     rte.append(text);
     field(await t`Description`, rte);
-    const due = row.querySelector(".-due");
-    field(await t`Due`, input("due", due.value, due.type));
+    // a date, and a time if it is to be at one: in the zone it has, else the browser's
+    const due = row.querySelector(".-due"), zone = due.dataset.zone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const [date, time = ""] = due.value.split("T");
+    field(await t`Due`, input("due", date, "date"));
+    field(await t`Time`, input("time", time, "time"));
     const rules = [["", await t`Once`], ["FREQ=DAILY", await t`Daily`], ["FREQ=WEEKLY", await t`Weekly`],
       ["FREQ=MONTHLY", await t`Monthly`], ["FREQ=YEARLY", await t`Yearly`]];
     if (!rules.some(([rule]) => rule === item.dataset.repeat)) rules.push([item.dataset.repeat, item.dataset.repeat]);
@@ -142,14 +170,14 @@ initNode("cont.my.tasks", (el, { signal }) => {
       if (want !== had.has(box.name)) await api.task[id].access[box.name].put({ access: want ? 2 : 0 });
     }
     const now = { title: title.defaultValue, description, due: due.value, repeat: item.dataset.repeat, usr_id: item.dataset.usr, parent_id: parent };
-    const next = { title: chosen.get("title").trim(), description: chosen.get("description"), due: chosen.get("due"), repeat: chosen.get("repeat"), usr_id: chosen.get("usr"), parent_id: chosen.get("parent") };
+    const next = { title: chosen.get("title").trim(), description: chosen.get("description"), due: chosen.get("due") && chosen.get("time") ? `${chosen.get("due")}T${chosen.get("time")}` : chosen.get("due"), repeat: chosen.get("repeat"), usr_id: chosen.get("usr"), parent_id: chosen.get("parent") };
     const change = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== now[key])
-      .map(([key, value]) => [key, key.endsWith("_id") ? Number(value) : key === "due" ? dueOf(due, value) : value]));
+      .map(([key, value]) => [key, key.endsWith("_id") ? Number(value) : key === "due" ? dueOf(value, zone) : value]));
     if (Object.keys(change).length) await api.task[id].patch(change);
   });
 
-  /** A due as the server takes it: a time with the zone the row's field `input` shows it in. */
-  const dueOf = (input, value) => input.type === "datetime-local" && value ? `${value}[${input.dataset.zone}]` : value;
+  /** A due as the server takes it: a date as it is, a time with its `zone`. */
+  const dueOf = (value, zone) => value.includes("T") ? `${value}[${zone}]` : value;
   /** An option that stays selected in the markup the dialog is built from. */
   const option = (text, value, selected) => new Option(text, value, selected, selected);
   /** How many tasks an item stands below. */

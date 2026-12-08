@@ -80,14 +80,16 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
   const items = (parent: number, above?: Task): HtmlString[] => (children.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-usr=${task.usr_id} data-repeat="${task.repeat ?? ""}"${task.done ? html` class=-done` : ""}>
     <div class=-row>
       <span class=-check><input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id) ?? ""}</span>
-      <input class=-title value="${task.title}" required aria-label="${l.title}">
-      ${task.description ? html`<button type=button class="u2-unstyle -noted" data-act=edit data-field=description title="${gist(task.description)}" aria-label="${l.description}"><u2-ico icon=notes>≡</u2-ico></button>` : ""}
-      ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who" data-act=edit data-field=usr title="${l.responsible}"><small>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</small></button>`}
-      ${sharedIds.has(task.id) ? html`<button type=button class="u2-unstyle -shared" data-act=edit data-field=shared title="${l.shared}" aria-label="${l.shared}"><u2-ico icon=group>👥</u2-ico></button>` : ""}
-      ${task.repeat ? html`<button type=button class="u2-unstyle -repeat" data-act=edit data-field=repeat title="${often[task.repeat] ?? task.repeat}" aria-label="${often[task.repeat] ?? task.repeat}"><u2-ico icon=repeat>↻</u2-ico></button>` : ""}
-      ${due(task, above)}
-      <button type=button data-act=add title="${l.add}" aria-label="${l.add}">+</button>
-      <button type=button data-act=edit>${l.details}</button>
+      <textarea class=-title rows=1 required aria-label="${l.title}">${task.title}</textarea>
+      <span class=-side>
+        ${task.description ? html`<button type=button class="u2-unstyle -noted" data-act=edit data-field=description title="${gist(task.description)}" aria-label="${l.description}"><u2-ico icon=notes>≡</u2-ico></button>` : ""}
+        ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who" data-act=edit data-field=usr title="${l.responsible}"><small>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</small></button>`}
+        ${sharedIds.has(task.id) ? html`<button type=button class="u2-unstyle -shared" data-act=edit data-field=shared title="${l.shared}" aria-label="${l.shared}"><u2-ico icon=group>👥</u2-ico></button>` : ""}
+        ${task.repeat ? html`<button type=button class="u2-unstyle -repeat" data-act=edit data-field=repeat title="${often[task.repeat] ?? task.repeat}" aria-label="${often[task.repeat] ?? task.repeat}"><u2-ico icon=repeat>↻</u2-ico></button>` : ""}
+        ${due(task, above)}
+        <button type=button data-act=add title="${l.add}" aria-label="${l.add}">+</button>
+        <button type=button data-act=edit>${l.details}</button>
+      </span>
     </div>
     ${task.description ? html`<template class=-description>${html.raw(sanitizeHtml(task.description, policy))}</template>` : ""}
     ${children.has(task.id) ? html`<ul>${items(task.id, task.due && !task.done ? task : above)}</ul>` : ""}
