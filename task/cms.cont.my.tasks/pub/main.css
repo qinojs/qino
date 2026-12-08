@@ -95,12 +95,9 @@
     background: none;
     font-size: .85em;
   }
-  /* as wide as the widest of their kind, measured (see QUIRKS.md) */
-  .-due[type=date] {
-    min-inline-size: var(--due-date, auto);
-  }
-  .-due[type=datetime-local] {
-    min-inline-size: var(--due-datetime-local, auto);
+  /* monospace: empty (TT.MM.JJJJ) and filled the same width in every browser and font (see QUIRKS.md) */
+  .-due {
+    font-family: ui-monospace, monospace;
   }
   /* a date that can't hold, in colour only: past, or after the task above */
   .-overdue {
