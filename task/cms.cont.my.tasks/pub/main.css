@@ -15,6 +15,11 @@
     gap: .5rem;
     align-items: center;
     padding-block: .2rem;
+    border-radius: .25rem;
+  }
+  /* the row the pointer or focus is on, tinted in its own text colour: on a wide row, which line "Details" belongs to */
+  .-row:is(:hover, :focus-within) {
+    background: color-mix(in srgb, currentColor 5%, transparent);
   }
   /* a title wraps as long as it is, where the browser can size a field to its content */
   .-title {
