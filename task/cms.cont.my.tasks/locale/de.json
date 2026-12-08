@@ -27,11 +27,13 @@
   "Save": "Speichern",
   "Shared": "Geteilt",
   "Shared with": "Geteilt mit",
+  "Shared with a task above": "Mit einer Aufgabe darüber geteilt",
   "Show done tasks": "Erledigte anzeigen",
   "Show the tasks below": "Aufgaben zeigen unter",
   "Still open below: {0}. Mark them done too?": "Darunter noch offen: {0}. Auch erledigen?",
   "Time": "Uhrzeit",
   "Title": "Titel",
+  "Title of the task": "Titel der Aufgabe",
   "Weekly": "Wöchentlich",
   "Yearly": "Jährlich",
   "{0} of {1} done": "{0} von {1} erledigt"

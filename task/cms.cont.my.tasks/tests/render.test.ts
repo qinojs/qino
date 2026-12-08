@@ -45,7 +45,8 @@ test("the tasks one sees, as a tree; shared ones marked, with who is responsible
   assertStringIncludes(out, `value="2026-12-24"`);
   assertStringIncludes(out, "Ada Lovelace");
   assertStringIncludes(out, "Team &lt;A&gt;");
-  assertEquals(out.match(/data-field=shared/g)?.length, 1);
+  assertEquals(out.match(/class="u2-unstyle -shared"/g)?.length, 1);
+  assertEquals(out.match(/-shared -through/g)?.length, 1); // the step, shared with its task
   // the step stands in a list of its own, below its task
   assertEquals(/>&lt;b&gt;top[\s\S]*?<ul>\s*<li data-id=\d+ data-usr=\d+ data-repeat="">[\s\S]*?>step</.test(out), true);
   assertEquals((await render(app, other)).includes("mine"), false);

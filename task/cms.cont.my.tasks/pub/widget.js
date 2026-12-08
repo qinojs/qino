@@ -12,7 +12,7 @@ export default async function (widget, { node, signal }) {
   const now = Number(settings.task ?? 0);
   // the open tasks one sees, as a tree; the one set stays even if it isn't among them
   const below = Map.groupBy(list, (task) => list.some((up) => up.id === task.parent_id) ? task.parent_id : 0);
-  const options = [];
+  const options = [], current = list.find((task) => task.id === now);
   const walk = (parent, depth) => {
     for (const task of below.get(parent) ?? []) {
       options.push([task.id, "\u2003".repeat(depth) + task.title]);
@@ -29,7 +29,8 @@ export default async function (widget, { node, signal }) {
         ${options.map(([id, title]) => html`<option value=${id} ${id === now ? "selected" : ""}>${title}</option>`)}
       </select>
     </label>
-    <button type=button data-create>${t`New task for this page`}</button>
+    ${current ? html`<label>${t`Title of the task`} <input data-title required value="${current.title}"></label>` : ""}
+    ${now ? "" : html`<button type=button data-create>${t`New task for this page`}</button>`}
   </div>`;
   const show = async () => {
     widget.reload();
@@ -37,6 +38,12 @@ export default async function (widget, { node, signal }) {
   };
   widget.on("change", "[data-task]", async (select) => {
     await ref.settings.task.put({ value: Number(select.value) }, { signal });
+    await show();
+  });
+  widget.on("change", "[data-title]", async (input) => {
+    const title = input.value.trim();
+    if (!title) return void (input.value = current.title); // a task keeps a title
+    await api.task[now].patch({ title }, { signal });
     await show();
   });
   widget.on("click", "[data-create]", async () => {

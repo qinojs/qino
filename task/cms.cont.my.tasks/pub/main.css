@@ -50,6 +50,10 @@
     letter-spacing: inherit;
     text-transform: inherit;
   }
+  /* shared with a task above: quieter still */
+  .-through {
+    opacity: .35;
+  }
   :is(.-who, .-repeat, .-shared, .-noted):is(:hover, :focus-visible) {
     opacity: 1;
   }
