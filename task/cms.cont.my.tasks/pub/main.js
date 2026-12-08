@@ -38,7 +38,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
     });
     if (input.matches(".-due")) {
       input.defaultValue = input.value; // the markup knows it has a date: it stays in sight
-      return run(() => api.task[id].patch({ due: input.value }), false);
+      return run(() => api.task[id].patch({ due: input.value })); // anew: the order and what's overdue or late follow it
     }
     if (!input.matches(".-title")) return;
     if (!input.value.trim()) return reload(); // a task keeps a title

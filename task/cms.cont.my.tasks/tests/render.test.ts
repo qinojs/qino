@@ -100,3 +100,17 @@ test("a description, sanitized, waits for the details; the row only shows there 
   assertStringIncludes(out, "<template class=-description><p>call <b>Ada</b></p>");
   assertEquals(/<script>|onerror/.test(out), false);
 }));
+
+test("a past date is overdue, one after the task above is late; done ones and the rest stay plain", () => withApp(async (app) => {
+  const top = (await add(app, 7, { title: "top", due: "2999-06-01" }))!;
+  await add(app, 7, { title: "late", parent_id: top, due: "2999-07-01" });
+  const mid = (await add(app, 7, { title: "mid", parent_id: top }))!;
+  await add(app, 7, { title: "late too", parent_id: mid, due: "2999-06-02" }); // the nearest above with a date
+  await add(app, 7, { title: "fine", parent_id: top, due: "2999-05-01" });
+  await set(app, 7, (await add(app, 7, { title: "gone", due: "2000-01-01" }))!, { done: true });
+  await add(app, 7, { title: "past", due: "2000-01-01" });
+  const out = await render(app, 7, { done: true });
+  assertEquals(out.match(/class="-due -late" title="Due after the task above"/g)?.length, 2);
+  assertEquals(out.match(/class="-due -overdue" title="Overdue"/g)?.length, 1);
+  assertStringIncludes(out, `<input class="-due" type=date value="2999-05-01"`);
+}));

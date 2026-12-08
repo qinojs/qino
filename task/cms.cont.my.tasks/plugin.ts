@@ -50,14 +50,22 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
 
   const l = {
     done: await t`Done`, title: await t`Title`, due: await t`Due`, shared: await t`Shared`,
-    add: await t`Add a task below`, responsible: await t`Responsible`, description: await t`Description`, details: await t`Details`, nobody: await t`No one responsible`,
+    add: await t`Add a task below`, overdue: await t`Overdue`, late: await t`Due after the task above`, responsible: await t`Responsible`, description: await t`Description`, details: await t`Details`, nobody: await t`No one responsible`,
   };
   const often: Record<string, string> = {
     "FREQ=DAILY": await t`Daily`, "FREQ=WEEKLY": await t`Weekly`, "FREQ=MONTHLY": await t`Monthly`, "FREQ=YEARLY": await t`Yearly`,
   };
   // a task whose parent isn't in the list (done and hidden, or not shared) stands at the top
   const known = new Set(ids), children = Map.groupBy(list, (task) => known.has(task.parent_id) ? task.parent_id : 0);
-  const items = (parent: number): HtmlString[] => (children.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-usr=${task.usr_id} data-repeat="${task.repeat ?? ""}"${task.done ? html` class=-done` : ""}>
+  // a date that can't hold: past, or after the nearest open task above that has one
+  const today = Temporal.Now.plainDateISO().toString(), day = (task: Task) => task.due.slice(0, 10);
+  const warn = (task: Task, above?: Task): [string, string] | undefined =>
+    task.done || !task.due ? undefined : day(task) < today ? ["-overdue", l.overdue] : above && day(task) > day(above) ? ["-late", l.late] : undefined;
+  const due = (task: Task, above?: Task) => {
+    const [state, why] = warn(task, above) ?? [];
+    return html`<input class="-due${state ? ` ${state}` : ""}"${why ? html` title="${why}"` : ""} type=date value="${day(task)}" aria-label="${l.due}">`;
+  };
+  const items = (parent: number, above?: Task): HtmlString[] => (children.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-usr=${task.usr_id} data-repeat="${task.repeat ?? ""}"${task.done ? html` class=-done` : ""}>
     <div class=-row>
       <span class=-check><input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id) ?? ""}</span>
       <input class=-title value="${task.title}" required aria-label="${l.title}">
@@ -65,12 +73,12 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
       ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who" data-act=edit data-field=usr title="${l.responsible}"><small>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</small></button>`}
       ${task.repeat ? html`<button type=button class="u2-unstyle -repeat" data-act=edit data-field=repeat title="${task.repeat}"><small>↻ ${often[task.repeat] ?? task.repeat}</small></button>` : ""}
       ${sharedIds.has(task.id) ? html`<button type=button class="u2-unstyle -shared" data-act=edit data-field=shared title="${l.shared}" aria-label="${l.shared}"><u2-ico icon=group>👥</u2-ico></button>` : ""}
-      <input class=-due type=date value="${task.due.slice(0, 10)}" aria-label="${l.due}">
+      ${due(task, above)}
       <button type=button data-act=add title="${l.add}" aria-label="${l.add}">+</button>
       <button type=button data-act=edit>${l.details}</button>
     </div>
     ${task.description ? html`<template class=-description>${html.raw(sanitizeHtml(task.description, policy))}</template>` : ""}
-    ${children.has(task.id) ? html`<ul>${items(task.id)}</ul>` : ""}
+    ${children.has(task.id) ? html`<ul>${items(task.id, task.due && !task.done ? task : above)}</ul>` : ""}
   </li>`);
 
   return html.async`<div class=u2-width${showDone ? html` data-done` : ""}>

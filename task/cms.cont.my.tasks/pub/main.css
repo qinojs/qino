@@ -80,6 +80,13 @@
     background: none;
     font-size: .85em;
   }
+  /* a date that can't hold, in colour only: past, or after the task above */
+  .-overdue {
+    color: var(--red, #c62828);
+  }
+  .-late {
+    color: var(--orange, #b45f06);
+  }
   /* buttons and an empty date only where the pointer or the focus is; they keep their place, so nothing jumps */
   @media (hover: hover) {
     .-row > button:not([data-field]),
