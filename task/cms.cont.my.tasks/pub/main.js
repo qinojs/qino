@@ -32,6 +32,14 @@ initNode("cont.my.tasks", (el, { signal }) => {
   };
   const taskOf = (target) => target.closest("[data-id]")?.dataset.id;
 
+  // the date fields of a kind as wide as the widest, in the font they end up in: Firefox sizes them to their content
+  document.fonts.ready.then(() => {
+    for (const type of ["date", "datetime-local"]) {
+      const widths = [...el.querySelectorAll(`.-row .-due[type=${type}]`)].map((input) => input.getBoundingClientRect().width);
+      if (widths.length) el.style.setProperty(`--due-${type}`, `${Math.max(...widths)}px`);
+    }
+  });
+
   // a title or due date is saved as it changes; done drops the task, and the ones below it, out of the list,
   // unless the done ones are shown: there, unticking opens it again
   el.addEventListener("change", (e) => {

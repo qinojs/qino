@@ -95,13 +95,12 @@
     background: none;
     font-size: .85em;
   }
-  /* Firefox sizes a date field to its content, empty (TT.MM.JJJJ) wider than filled: at least as wide as the widest,
-     in em, so it follows the font; a wider font only widens it, nothing is cut */
+  /* as wide as the widest of their kind, measured (see QUIRKS.md) */
   .-due[type=date] {
-    min-inline-size: 9.5em;
+    min-inline-size: var(--due-date, auto);
   }
   .-due[type=datetime-local] {
-    min-inline-size: 13.5em;
+    min-inline-size: var(--due-datetime-local, auto);
   }
   /* a date that can't hold, in colour only: past, or after the task above */
   .-overdue {
