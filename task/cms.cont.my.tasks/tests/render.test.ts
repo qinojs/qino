@@ -44,7 +44,7 @@ test("the tasks one sees, as a tree; shared ones marked, with who is responsible
   assertStringIncludes(out, `value="2026-12-24"`);
   assertStringIncludes(out, "Ada Lovelace");
   assertStringIncludes(out, "Team &lt;A&gt;");
-  assertEquals(out.match(/class=-shared icon=group/g)?.length, 1);
+  assertEquals(out.match(/data-field=shared/g)?.length, 1);
   // the step stands in a list of its own, below its task
   assertEquals(/value="&lt;b&gt;top[\s\S]*?<ul>\s*<li data-id=\d+ data-usr=\d+ data-repeat="">[\s\S]*?value="step"/.test(out), true);
   assertEquals((await render(app, other)).includes("mine"), false);
@@ -75,7 +75,7 @@ test("a repeating task shows how often, a rule of its own as written", () => wit
   await set(app, 7, (await add(app, 7, { title: "weekly" }))!, { repeat: "FREQ=WEEKLY" });
   await set(app, 7, (await add(app, 7, { title: "mondays" }))!, { repeat: "FREQ=WEEKLY;BYDAY=MO" });
   const out = await render(app, 7);
-  assertStringIncludes(out, `title="FREQ=WEEKLY">↻ Weekly</small>`);
+  assertStringIncludes(out, `title="FREQ=WEEKLY"><small>↻ Weekly</small>`);
   assertStringIncludes(out, `↻ FREQ=WEEKLY;BYDAY=MO</small>`);
 }));
 

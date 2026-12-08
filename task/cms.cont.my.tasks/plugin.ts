@@ -23,7 +23,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
   const t = node.app.t.in(NAME);
   if (!ctx.userId) return html.async`<div class=u2-width><p>${t`Please sign in to see your tasks.`}</p></div>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
-  u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css", "el/rte/rte.css"]);
+  u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css", "el/rte/rte.css", "class/unstyle/unstyle.css"]);
 
   const { db } = node.app, me = ctx.userId, policy = policyOf(node.app);
   const showDone = vars?.done === true;
@@ -50,7 +50,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
 
   const l = {
     done: await t`Done`, title: await t`Title`, due: await t`Due`, shared: await t`Shared`,
-    add: await t`Add a task below`, description: await t`Description`, details: await t`Details`, nobody: await t`No one responsible`,
+    add: await t`Add a task below`, responsible: await t`Responsible`, description: await t`Description`, details: await t`Details`, nobody: await t`No one responsible`,
   };
   const often: Record<string, string> = {
     "FREQ=DAILY": await t`Daily`, "FREQ=WEEKLY": await t`Weekly`, "FREQ=MONTHLY": await t`Monthly`, "FREQ=YEARLY": await t`Yearly`,
@@ -61,10 +61,10 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
     <div class=-row>
       <span class=-check><input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id) ?? ""}</span>
       <input class=-title value="${task.title}" required aria-label="${l.title}">
-      ${task.description ? html`<u2-ico class=-noted icon=notes title="${gist(task.description)}" aria-label="${l.description}">≡</u2-ico>` : ""}
-      ${task.usr_id === me ? "" : html`<small class=-who>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</small>`}
-      ${task.repeat ? html`<small class=-repeat title="${task.repeat}">↻ ${often[task.repeat] ?? task.repeat}</small>` : ""}
-      ${sharedIds.has(task.id) ? html`<u2-ico class=-shared icon=group title="${l.shared}" aria-label="${l.shared}">👥</u2-ico>` : ""}
+      ${task.description ? html`<button type=button class="u2-unstyle -noted" data-act=edit data-field=description title="${gist(task.description)}" aria-label="${l.description}"><u2-ico icon=notes>≡</u2-ico></button>` : ""}
+      ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who" data-act=edit data-field=usr title="${l.responsible}"><small>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</small></button>`}
+      ${task.repeat ? html`<button type=button class="u2-unstyle -repeat" data-act=edit data-field=repeat title="${task.repeat}"><small>↻ ${often[task.repeat] ?? task.repeat}</small></button>` : ""}
+      ${sharedIds.has(task.id) ? html`<button type=button class="u2-unstyle -shared" data-act=edit data-field=shared title="${l.shared}" aria-label="${l.shared}"><u2-ico icon=group>👥</u2-ico></button>` : ""}
       <input class=-due type=date value="${task.due.slice(0, 10)}" aria-label="${l.due}">
       <button type=button data-act=add title="${l.add}" aria-label="${l.add}">+</button>
       <button type=button data-act=edit>${l.details}</button>

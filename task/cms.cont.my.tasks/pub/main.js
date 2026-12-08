@@ -59,11 +59,11 @@ initNode("cont.my.tasks", (el, { signal }) => {
     if (act === "add") {
       const title = (await dialog.prompt(await t`New task`))?.trim();
       if (title) run(() => api.task.post({ title, parent_id: Number(id) }));
-    } else if (act === "edit") edit(dialog, id);
+    } else if (act === "edit") edit(dialog, id, e.target.closest("[data-act]").dataset.field);
   }, { signal });
 
-  /** All of a task in one form: saved at once, or the task deleted. */
-  const edit = (dialog, id) => run(async () => {
+  /** All of a task in one form, the field named `focus` focused: saved at once, or the task deleted. */
+  const edit = (dialog, id, focus) => run(async () => {
     const item = el.querySelector(`[data-id="${id}"]`), row = item.querySelector(":scope > .-row");
     const parent = item.parentElement.closest("[data-id]")?.dataset.id ?? "0";
     const [people, grants] = await Promise.all([api.task[id].people.get(), api.task[id].access.get(), editor()]);
@@ -108,13 +108,14 @@ initNode("cont.my.tasks", (el, { signal }) => {
     const groups = el.querySelector("template.-groups").content.cloneNode(true);
     if (groups.querySelector("input")) {
       const set = document.createElement("fieldset");
+      set.name = "shared";
       set.append(Object.assign(document.createElement("legend"), { textContent: await t`Shared with` }), groups);
       for (const box of set.querySelectorAll("input")) box.defaultChecked = had.has(box.name);
       form.append(set);
     }
 
     // Save needs a valid form; Delete and Cancel close it as it is
-    const chosen = await dialog.modal({
+    const open = dialog.modal({
       root: el, // in the block: its styles reach the form
       body: form.outerHTML,
       buttons: [
@@ -123,6 +124,12 @@ initNode("cont.my.tasks", (el, { signal }) => {
         { title: await t`Cancel`, type: "button", action() { this.element.close(); } },
       ],
     });
+    // after the dialog's own focus on its first button
+    if (focus) setTimeout(() => {
+      const at = el.querySelector(`dialog [name="${focus}"]`);
+      (at?.matches("fieldset") ? at.querySelector("input") : at)?.focus();
+    });
+    const chosen = await open;
     if (!chosen) return false;
     if (chosen === "delete") {
       if (!await dialog.confirm(await t`Delete this task and the tasks below it?`)) return false;

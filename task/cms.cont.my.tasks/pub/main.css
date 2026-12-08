@@ -33,8 +33,16 @@
   .-noted {
     opacity: .7;
   }
-  .-shared,
-  .-noted {
+  /* what the row shows opens the details there: as text, not as a button */
+  .-row > [data-field] {
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+  }
+  :is(.-who, .-repeat, .-shared, .-noted):is(:hover, :focus-visible) {
+    opacity: 1;
+  }
+  :is(.-shared, .-noted) u2-ico {
     --size: .85em;
   }
   .-due {
@@ -74,7 +82,7 @@
   }
   /* buttons and an empty date only where the pointer or the focus is; they keep their place, so nothing jumps */
   @media (hover: hover) {
-    .-row > button,
+    .-row > button:not([data-field]),
     .-due[value=""] {
       opacity: 0;
     }
