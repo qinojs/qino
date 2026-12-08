@@ -74,7 +74,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
     if (!e.target.matches(".-new")) return;
     e.preventDefault();
     const title = e.target.elements.title.value.trim();
-    if (title) run(() => api.task.post({ title }));
+    if (title) run(() => api.task.post({ title, parent_id: Number(el.dataset.root ?? 0) }));
   }, { signal });
 
   el.addEventListener("click", async (e) => {
@@ -90,7 +90,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
   /** All of a task in one form, the field named `focus` focused: saved at once, or the task deleted. */
   const edit = (dialog, id, focus) => run(async () => {
     const item = el.querySelector(`[data-id="${id}"]`), row = item.querySelector(":scope > .-row");
-    const parent = item.parentElement.closest("[data-id]")?.dataset.id ?? "0";
+    const top = el.dataset.root ?? "0", parent = item.parentElement.closest("[data-id]")?.dataset.id ?? top;
     const [people, grants] = await Promise.all([api.task[id].people.get(), api.task[id].access.get(), editor()]);
     const had = new Set(grants.map((g) => String(g.grp_id)));
     const form = document.createElement("div");
@@ -128,7 +128,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
     if (!rules.some(([rule]) => rule === item.dataset.repeat)) rules.push([item.dataset.repeat, item.dataset.repeat]);
     field(await t`Repeat`, select("repeat", rules, item.dataset.repeat));
     field(await t`Responsible`, select("usr", [["0", await t`No one`], ...people.map((p) => [String(p.id), p.name])], item.dataset.usr));
-    const places = [["0", await t`At the top`]];
+    const places = [[top, await t`At the top`]];
     for (const other of el.querySelectorAll(".-tree [data-id]")) {
       if (item.contains(other)) continue; // not below itself
       places.push([other.dataset.id, " ".repeat(ancestors(other) + 1) + other.querySelector(".-title").value]);

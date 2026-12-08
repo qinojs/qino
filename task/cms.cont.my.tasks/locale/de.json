@@ -1,6 +1,7 @@
 {
   "Add": "Hinzufügen",
   "Add a task below": "Aufgabe darunter hinzufügen",
+  "All of one's tasks": "Alle eigenen Aufgaben",
   "At the top": "Zuoberst",
   "Below": "Unter",
   "Cancel": "Abbrechen",
@@ -14,6 +15,7 @@
   "Due after the task above": "Später fällig als die Aufgabe darüber",
   "Monthly": "Monatlich",
   "New task": "Neue Aufgabe",
+  "New task for this page": "Neue Aufgabe für diese Seite",
   "No one": "Niemand",
   "No one responsible": "Niemand zuständig",
   "Nothing to do.": "Nichts zu tun.",
@@ -26,6 +28,7 @@
   "Shared": "Geteilt",
   "Shared with": "Geteilt mit",
   "Show done tasks": "Erledigte anzeigen",
+  "Show the tasks below": "Aufgaben zeigen unter",
   "Still open below: {0}. Mark them done too?": "Darunter noch offen: {0}. Auch erledigen?",
   "Time": "Uhrzeit",
   "Title": "Titel",

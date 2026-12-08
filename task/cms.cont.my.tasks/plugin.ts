@@ -1,7 +1,7 @@
-import { html, sql } from "@qino/qino";
+import { AccessError, getCtx, html, sql } from "@qino/qino";
 import { policyOf, sanitizeHtml } from "@qino/qino/cms";
 import { htmlToText } from "@qino/qino/messaging";
-import { person, tasks } from "@qino/qino/task";
+import { add, person, tasks } from "@qino/qino/task";
 import * as u2 from "@qino/qino/u2";
 
 import type { Ctx, HtmlString } from "@qino/qino";
@@ -28,7 +28,11 @@ const gist = (html: string) => {
   return text.length > GIST ? text.slice(0, GIST).trimEnd() + "…" : text;
 };
 
-/** One's own tasks and the ones shared with one's groups, as a tree: for no one else's eyes. `vars.done` shows the done ones too. */
+/**
+ * One's own tasks and the ones shared with one's groups, as a tree: for no one else's eyes. `vars.done` shows the done ones too.
+ * With the setting `task`, only the tasks below that one, under its title: a page for it. It grants nothing: who may
+ * not see that task sees nothing.
+ */
 async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string, unknown> }): Promise<HtmlString> {
   const t = node.app.t.in(NAME);
   if (!ctx.userId) return html.async`<div class=u2-width><p>${t`Please sign in to see your tasks.`}</p></div>`;
@@ -36,10 +40,16 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
   u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css", "el/rte/rte.css", "class/unstyle/unstyle.css"]);
 
   const { db } = node.app, me = ctx.userId, policy = policyOf(node.app);
-  const showDone = vars?.done === true;
-  // the open ones first, among their siblings too
-  const list = [...await tasks(node.app, me), ...showDone ? await tasks(node.app, me, { done: true }) : []];
-  const ids = list.map((task) => task.id), others = [...new Set(list.map((task) => task.usr_id))].filter((id) => id && id !== me);
+  const showDone = vars?.done === true, root = Number(node.settings.task() ?? 0) || 0;
+  const [open, done, under] = await Promise.all([
+    tasks(node.app, me), showDone ? tasks(node.app, me, { done: true }) : [],
+    root ? db.col`WITH RECURSIVE sub(id) AS (SELECT id FROM task WHERE parent_id = ${root}
+      UNION ALL SELECT task.id FROM task JOIN sub ON task.parent_id = sub.id) SELECT id FROM sub` : [],
+  ]);
+  // the open ones first, among their siblings too; below the task the block is set to, if it is
+  const all = [...open, ...done], head = root ? all.find((task) => task.id === root) : undefined, kept = new Set(under.map(Number));
+  const list = root ? head ? all.filter((task) => kept.has(task.id)) : [] : all;
+  const ids = [...list, ...head ? [head] : []].map((task) => task.id), others = [...new Set(list.map((task) => task.usr_id))].filter((id) => id && id !== me);
   const inIds = sql.join(ids.map((id) => sql`${id}`), ",");
   const [shared, names, groups, below] = await Promise.all([
     ids.length ? db.col`SELECT DISTINCT task_id FROM task_access WHERE task_id IN (${inIds})` : [],
@@ -66,7 +76,8 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
     "FREQ=DAILY": await t`Daily`, "FREQ=WEEKLY": await t`Weekly`, "FREQ=MONTHLY": await t`Monthly`, "FREQ=YEARLY": await t`Yearly`,
   };
   // a task whose parent isn't in the list (done and hidden, or not shared) stands at the top
-  const known = new Set(ids), children = Map.groupBy(list, (task) => known.has(task.parent_id) ? task.parent_id : 0);
+  const top = head?.id ?? 0, known = new Set(list.map((task) => task.id));
+  const children = Map.groupBy(list, (task) => known.has(task.parent_id) ? task.parent_id : top);
   // a date that can't hold: past, or after the nearest open task above that has one
   const today = Temporal.Now.plainDateISO().toString(), day = (task: Task) => task.due.slice(0, 10);
   const warn = (task: Task, above?: Task): [string, string] | undefined =>
@@ -95,20 +106,38 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
     ${children.has(task.id) ? html`<ul>${items(task.id, task.due && !task.done ? task : above)}</ul>` : ""}
   </li>`);
 
-  return html.async`<div class=u2-width${showDone ? html` data-done` : ""}>
-  ${list.length ? html`<ul class=-tree>${items(0)}</ul>` : html.async`<p>${t`Nothing to do.`}</p>`}
-  <form class=-new>
+  return html.async`<div class=u2-width${showDone ? html` data-done` : ""}${head ? html` data-root=${head.id}` : ""}>
+  ${head ? html`<h2 class=-head>${head.title} ${progress.get(head.id) ?? ""}</h2>` : ""}
+  ${list.length ? html`<ul class=-tree>${items(top, head?.due && !head.done ? head : undefined)}</ul>` : html.async`<p>${t`Nothing to do.`}</p>`}
+  ${root && !head ? "" : html.async`<form class=-new>
     <input name=title required autocomplete=off placeholder="${t`New task`}" aria-label="${t`New task`}">
     <button>${t`Add`}</button>
-  </form>
+  </form>`}
   <label class=-show><input type=checkbox${showDone ? html` checked` : ""}> ${t`Show done tasks`}</label>
   <template class=-groups>${groups.map((g) => html`<label><input type=checkbox name=${g.id}> ${g.name}</label>`)}</template>
 </div>`;
 }
 
+/** The page's own: a new task, titled as the page, for the block to show what goes below it. */
+async function api(node: Node, input: { create?: boolean }) {
+  if (await node.access() < 2) throw new AccessError();
+  if (!input.create) return;
+  const page = await node.page(), title = htmlToText(String(await page.showTitle())) || "-";
+  const id = await add(node.app, getCtx().userId, { title });
+  if (id) await node.settings.task(id);
+  return { id };
+}
+
+const settingsSchema = { properties: {
+  task: { type: "integer", minimum: 0, default: 0, description: "Show only the tasks below this one, under its title; 0 for all of one's tasks" },
+} };
+
 export const cms = {
   node: {
     render,
+    api,
+    settingsSchema,
+    widget: "pub/widget.js",
     css: ["pub/main.css"],
     js: ["pub/main.js"],
   },

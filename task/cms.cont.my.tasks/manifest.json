@@ -13,6 +13,7 @@
     "plugin.ts",
     "pub/main.css",
     "pub/main.js",
-    "pub/module.svg"
+    "pub/module.svg",
+    "pub/widget.js"
   ]
 }

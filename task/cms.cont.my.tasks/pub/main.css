@@ -117,6 +117,16 @@
     text-decoration: line-through;
     opacity: .5;
   }
+  /* the task the block is set to, as its title */
+  .-head {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    .-progress {
+      position: static;
+      inline-size: 4rem;
+    }
+  }
   .-show {
     display: block;
     margin-block-start: .5rem;

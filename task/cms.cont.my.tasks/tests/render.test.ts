@@ -20,9 +20,10 @@ async function withApp(fn: (app: App) => Promise<void>) {
   }
 }
 
-const render = async (app: App, userId: number, vars?: Record<string, unknown>) => {
+const render = async (app: App, userId: number, vars?: Record<string, unknown>, task = 0) => {
   const ctx = { lang: "en", userId, res: { headers: new Headers(), html: { importMap: new Map([["@u2/", ""]]), styles: new Set(), scripts: new Set() } } };
-  return String(await cms.node.render({ app } as never, { ctx, vars } as never));
+  const node = { app, settings: { task: () => task } };
+  return String(await cms.node.render(node as never, { ctx, vars } as never));
 };
 
 test("a visitor is asked to sign in", () => withApp(async (app) => {
@@ -121,4 +122,21 @@ test("a due with a time is edited as the wall time in its zone", () => withApp(a
   const out = await render(app, 7);
   assertStringIncludes(out, `type=datetime-local value="2999-12-10T14:00" data-zone="Europe/Zurich"`);
   assertStringIncludes(out, `type=datetime-local value="2999-12-10T13:00" data-zone="UTC"`);
+}));
+
+test("set to a task, only the tasks below it, under its title; who may not see it sees nothing", () => withApp(async (app) => {
+  const top = (await add(app, 7, { title: "fair", due: "2999-03-10" }))!;
+  const step = (await add(app, 7, { title: "flyer", parent_id: top, due: "2999-03-20" }))!;
+  await add(app, 7, { title: "print", parent_id: step });
+  await set(app, 7, (await add(app, 7, { title: "plan", parent_id: top }))!, { done: true });
+  await add(app, 7, { title: "elsewhere" });
+  const out = await render(app, 7, {}, top);
+  assertStringIncludes(out, "data-root=" + top);
+  assertStringIncludes(out, `<h2 class=-head>fair <progress class=-progress value=1 max=3`);
+  assertEquals(["flyer", "print"].every((title) => out.includes(`>${title}</textarea>`)), true);
+  assertEquals(/>(fair|elsewhere|plan)<\/textarea>/.test(out), false);
+  assertStringIncludes(out, `class="-due -late"`); // after the fair, though the fair has no row
+  const other = await render(app, 8, {}, top);
+  assertStringIncludes(other, "Nothing to do.");
+  assertEquals(other.includes("class=-new"), false);
 }));
