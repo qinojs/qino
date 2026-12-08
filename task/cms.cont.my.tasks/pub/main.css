@@ -42,7 +42,7 @@
   :is(.-who, .-repeat, .-shared, .-noted):is(:hover, :focus-visible) {
     opacity: 1;
   }
-  :is(.-shared, .-noted) u2-ico {
+  :is(.-repeat, .-shared, .-noted) u2-ico {
     --size: .85em;
   }
   .-due {

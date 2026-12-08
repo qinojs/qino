@@ -71,7 +71,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
       <input class=-title value="${task.title}" required aria-label="${l.title}">
       ${task.description ? html`<button type=button class="u2-unstyle -noted" data-act=edit data-field=description title="${gist(task.description)}" aria-label="${l.description}"><u2-ico icon=notes>≡</u2-ico></button>` : ""}
       ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who" data-act=edit data-field=usr title="${l.responsible}"><small>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</small></button>`}
-      ${task.repeat ? html`<button type=button class="u2-unstyle -repeat" data-act=edit data-field=repeat title="${task.repeat}"><small>↻ ${often[task.repeat] ?? task.repeat}</small></button>` : ""}
+      ${task.repeat ? html`<button type=button class="u2-unstyle -repeat" data-act=edit data-field=repeat title="${often[task.repeat] ?? task.repeat}" aria-label="${often[task.repeat] ?? task.repeat}"><u2-ico icon=repeat>↻</u2-ico></button>` : ""}
       ${sharedIds.has(task.id) ? html`<button type=button class="u2-unstyle -shared" data-act=edit data-field=shared title="${l.shared}" aria-label="${l.shared}"><u2-ico icon=group>👥</u2-ico></button>` : ""}
       ${due(task, above)}
       <button type=button data-act=add title="${l.add}" aria-label="${l.add}">+</button>

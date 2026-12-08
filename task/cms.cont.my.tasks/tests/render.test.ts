@@ -71,12 +71,12 @@ test("done tasks only on demand, ticked and struck through, below their open sib
   assertStringIncludes(out, "data-done");
 }));
 
-test("a repeating task shows how often, a rule of its own as written", () => withApp(async (app) => {
+test("a repeating task shows an icon, how often in its title, a rule of its own as written", () => withApp(async (app) => {
   await set(app, 7, (await add(app, 7, { title: "weekly" }))!, { repeat: "FREQ=WEEKLY" });
   await set(app, 7, (await add(app, 7, { title: "mondays" }))!, { repeat: "FREQ=WEEKLY;BYDAY=MO" });
   const out = await render(app, 7);
-  assertStringIncludes(out, `title="FREQ=WEEKLY"><small>↻ Weekly</small>`);
-  assertStringIncludes(out, `↻ FREQ=WEEKLY;BYDAY=MO</small>`);
+  assertStringIncludes(out, `title="Weekly" aria-label="Weekly"><u2-ico icon=repeat>`);
+  assertStringIncludes(out, `title="FREQ=WEEKLY;BYDAY=MO"`);
 }));
 
 test("a task with tasks below shows how many of them are done, at any depth", () => withApp(async (app) => {
