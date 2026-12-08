@@ -24,14 +24,14 @@ export default async function (widget, { node, signal }) {
   if (now && !options.some(([id]) => id === now)) options.push([now, `#${now}`]);
 
   await widget.html`<div>
-    ${now ? "" : html`<button type=button data-create>${t`New task for this page`}</button>`}
-    ${options.length ? html`<label>${t`Show the tasks below`}
+    ${now ? "" : html.async`<button type=button data-create>${t`New task for this page`}</button>`}
+    ${options.length ? html.async`<label>${t`Show the tasks below`}
       <select data-task>
         <option value=0>${t`All of one's tasks`}</option>
         ${options.map(([id, title]) => html`<option value=${id} ${id === now ? "selected" : ""}>${title}</option>`)}
       </select>
     </label>` : ""}
-    ${current ? html`<label>${t`Title of the task`} <input data-title required value="${current.title}"></label>` : ""}
+    ${current ? html.async`<label>${t`Title of the task`} <input data-title required value="${current.title}"></label>` : ""}
   </div>`;
   const show = async () => {
     widget.reload();
