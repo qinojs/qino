@@ -38,8 +38,9 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const mainCss = node.module!.modUrl + "pub/main.css";
   if (styles.delete(mainCss)) styles.add(mainCss);
   ctx.res.html.scripts.add(ctx.req.moduleUrl + "cms/pub/js/cms.js");
-  for (const css of [await u2.identityCss(node.app), themeCss(layout.settings.design())])
-    if (css) ctx.res.html.inlineStyles.add(css);
+  await u2.identity(ctx);
+  const theme = themeCss(layout.settings.design());
+  if (theme) ctx.res.html.inlineStyles.add(theme);
   if (await node.edit()) await codeFiles(node).create();
 
   const template = moduleTemplate(node.module!);

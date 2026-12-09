@@ -28,7 +28,7 @@ const U2_CSS = [
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   u2.pin(ctx, U2_VERSION);
   u2.assets(ctx, U2_CSS);
-  ctx.res.html.inlineStyles.add(await u2.identityCss(node.app));
+  await u2.identity(ctx);
   ctx.res.html.scripts.add(ctx.req.moduleUrl + "cms/pub/js/cms.js");
 
   const layoutPage = await node.cms.layoutPage(node.module!.name);

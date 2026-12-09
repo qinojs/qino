@@ -12,12 +12,11 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   ctx.res.html.scripts.add(ctx.req.moduleUrl + "cms/pub/js/cms.js");
 
   // the look is a nicety: without identity the page still stands
-  const [css, logo, name] = await Promise.all([
-    u2.identityCss(app).catch(() => ""),
+  const [, logo, name] = await Promise.all([
+    u2.identity(ctx).catch(() => {}),
     identity.file(app, "logo").then((file) => file?.url({ h: 80 })).catch(() => undefined),
     app.settings.identity.name,
   ]);
-  if (css) ctx.res.html.inlineStyles.add(css);
 
   return html.async`
   <main id=container>

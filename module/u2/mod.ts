@@ -1,6 +1,6 @@
 // Helpers mirror u2's own layout: elements under `el`, the framework itself flat.
 import { fs, html, Output, u2Root } from "@qino/qino";
-import * as identity from "@qino/qino/identity";
+import { file as identityFile } from "@qino/qino/identity";
 
 import { fontAxes } from "./lib/fontAxes.ts";
 
@@ -56,23 +56,35 @@ function ranges(app: App, font: DbFile): string {
   return "";
 }
 
-/** The identity brand as u2's variables, for `res.html.inlineStyles`: u2 derives its palette from them. */
-export async function identityCss(app: App): Promise<string> {
+/** The identity on the page: its brand as u2's variables, from which u2 derives its palette, and its
+ *  font preloaded — declared in inline css only, the browser would find it after the layout. */
+export async function identity(ctx: Ctx): Promise<void> {
+  const { css, font } = await brandCss(ctx.app);
+  if (font) ctx.res.html.link[font] = { rel: "preload", as: "font", crossorigin: "" }; // fonts load in cors mode
+  if (css) ctx.res.html.inlineStyles.add(css);
+}
+
+/** @deprecated use `identity(ctx)`, which also preloads the font */
+export const identityCss = async (app: App): Promise<string> => (await brandCss(app)).css;
+
+/** The identity brand as css, and its font's url */
+async function brandCss(app: App): Promise<{ css: string; font?: string }> {
   const brand = app.settings.identity.brand;
   const [color, accent, bg, fontFamily, font] = await Promise.all([
-    brand.primaryColor, brand.accentColor, brand.backgroundColor, brand.fontFamily, identity.file(app, "font"),
+    brand.primaryColor, brand.accentColor, brand.backgroundColor, brand.fontFamily, identityFile(app, "font"),
   ]);
   const family = clean(fontFamily) || clean(font?.name.replace(/\.\w+$/, ""));
 
-  let out = font && family ? `@font-face{font-family:"${family}";src:url("${await font.url()}");${ranges(app, font)}font-display:swap}` : "";
+  const url = font && family ? await font.url() : undefined;
+  let css = url ? `@font-face{font-family:"${family}";src:url("${url}");${ranges(app, font!)}font-display:swap}` : "";
   const vars = [
     color && `--color:${clean(color)}`,
     accent && `--accent:${clean(accent)}`,
     bg && `--color-bg:${clean(bg)}`,
     family && `--font-1:"${family}",sans-serif`,
   ].filter(Boolean);
-  if (vars.length) out += `html{${vars.join(";")}}`;
-  return out;
+  if (vars.length) css += `html{${vars.join(";")}}`;
+  return { css, font: url };
 }
 
 const PAGE_CSS = "body{display:grid;place-items:center;min-height:100vh;margin:0;padding:1rem;box-sizing:border-box}"
@@ -87,13 +99,13 @@ const PAGE_CSS = "body{display:grid;place-items:center;min-height:100vh;margin:0
 export async function page(ctx: Ctx, title: string, body: HtmlString, { status = 200 }: { status?: number } = {}): Promise<never> {
   const app = ctx.app;
   // the look is a nicety: without identity the page still stands
-  const [css, logo] = await Promise.all([
-    identityCss(app).catch(() => ""),
-    identity.file(app, "logo").then((file) => file?.url({ h: 96 })).catch(() => undefined),
+  const [, logo] = await Promise.all([
+    identity(ctx).catch(() => {}),
+    identityFile(app, "logo").then((file) => file?.url({ h: 96 })).catch(() => undefined),
   ]);
   assets(ctx, ["css/norm/norm.css", "css/base/base.css", "css/classless/variables.css", "css/classless/classless.css"]);
   const doc = ctx.res.html;
-  doc.inlineStyles.add(css + PAGE_CSS);
+  doc.inlineStyles.add(PAGE_CSS);
   doc.title = title;
   doc.meta.robots = "noindex, nofollow";
   ctx.res.headers.set("Referrer-Policy", "no-referrer");

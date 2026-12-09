@@ -35,7 +35,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const version = u2Version(await node.cms.layoutPage(node.module!.name));
   if (version) u2.pin(ctx, version); // else u2.assets() takes qino's: one release on the page
   u2.assets(ctx, U2_ASSETS);
-  ctx.res.html.inlineStyles.add(await u2.identityCss(node.app));
+  await u2.identity(ctx);
 
   // The template decides whether and how main exists; the starter only fills a flexible it just created.
   const template = moduleTemplate(node.module!);
