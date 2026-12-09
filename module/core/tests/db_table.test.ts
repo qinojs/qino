@@ -119,6 +119,21 @@ test("DbTable: composite entry ids round-trip and reject wrong part counts", asy
   assertEquals(table.entryIdValues("a%:1"), undefined); // malformed escape, not a URIError
 });
 
+test("DbTable: a single text key rejects missing ids", async () => {
+  const fake: any = {
+    escapeId: (id: string) => `\`${id}\``,
+    columns: () => [{ Field: "code", Type: "varchar(8)", Null: "NO", Key: "PRI", Extra: "", Default: null }],
+  };
+  const table = new DbTable(fake, "country");
+  await table.init();
+
+  assertEquals(table.entryId("a:b"), "a:b"); // a single key may contain ":"
+  for (const bad of [null, undefined] as any[]) {
+    assertEquals(table.entryId(bad), undefined);
+    assertEquals(table.entryIdValues(bad), undefined);
+  }
+});
+
 test("DbTable: schema fields and children come from db schema", async () => {
   const calls: Array<[string, unknown[] | undefined]> = [];
   const fake: any = {

@@ -91,7 +91,8 @@ export class DbTable {
   entryIdValues(id: any): Record<string, any> | undefined {
     const primaries = this.#primaries;
     const composite = primaries.length > 1;
-    const str = id != null && typeof id === "object" ? undefined : String(id);
+    if (id == null) return; // String(undefined) would be a valid text key
+    const str = typeof id === "object" ? undefined : String(id);
     const parts = str === undefined ? undefined : composite ? str.split(":") : [str]; // a single key may contain ":"
     if (parts && parts.length !== primaries.length) return; // one part per key column
     const values: Record<string, any> = {};
