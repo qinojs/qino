@@ -2,6 +2,7 @@
 import { randB64, sha256b64 } from "./lib/crypto.ts";
 import { hostAllowed, isOn, Output, Redirect, u2Root, itemRoot } from "./lib/util.ts";
 import { getCtx, requestStorage } from "./lib/ctx/Ctx.ts";
+import { mergeSessionSettingsToUser } from "./lib/ctx/contextSettings.ts";
 import { urlOf } from "./lib/App.ts";
 import { registerRows } from "./lib/rows.ts";
 import { pendingLogin } from "./lib/auth/factors.ts";
@@ -237,8 +238,7 @@ export async function init(app: App, { signal }: { signal: AbortSignal }) {
     app.on("auth:login", async ({ usrId }) => {
       const ctx = getCtx();
       if (!ctx.sess) return;
-      const { mergeSessionSettingsToUser } = await import("./lib/ctx/contextSettings.ts");
-      await mergeSessionSettingsToUser(app.db, usrId, ctx.sess.id);
+      await mergeSessionSettingsToUser(app.db, usrId, ctx.sess);
       ctx.initSettings();
     }, { signal });
 

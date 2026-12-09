@@ -43,8 +43,7 @@ export function sessSettingsItem(sess: Session, schema?: any): any {
  *
  * Todo? "only if user has none yet" or overwrite only undefined ones? does that make sense? or does it cause complications?
  */
-export async function mergeSessionSettingsToUser(db: Db, userId: number, sessId: string): Promise<void> {
-    const sessSettings = await db.one`SELECT settings FROM sess WHERE id = ${sessId}`;
-    if (!sessSettings || await db.one`SELECT settings FROM usr WHERE id = ${userId}`) return;
-    await db.table("usr").update(userId, { settings: sessSettings });
+export async function mergeSessionSettingsToUser(db: Db, userId: number, sess: Session): Promise<void> {
+    if (!sess.settings || await db.one`SELECT settings FROM usr WHERE id = ${userId}`) return;
+    await db.table("usr").update(userId, { settings: sess.settings });
 }
