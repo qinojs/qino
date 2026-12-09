@@ -69,9 +69,21 @@ test("what every price asks is cached until its table changes; a cart forgets pe
     });
     // a minimum set meanwhile: the next request of the same visitor sees the surcharge
     await app.db.table("shop_currency").update({ id: "CHF", minimum: 5000, minimum_surcharge: 500 });
+    ctx.state = {}; // a new request: per-request state starts empty, the session stays
     await asVisitor(app, async (ctx) => {
       assertEquals((await (await cart(ctx))!.extras()).map((x) => x.key), ["minimum"]);
     }, ctx);
+  });
+});
+
+test("a request looks its cart up once; what was worked out from it stays", async () => {
+  await withShop([], async (app) => {
+    await asVisitor(app, async (ctx) => {
+      const order = (await cart(ctx))!;
+      await order.add((await app.db.table("shop_product").get<Product>(10))!);
+      const lines = await order.lines();
+      assertEquals(await (await cart(ctx, false))!.lines() === lines, true); // every cart widget asks
+    });
   });
 });
 

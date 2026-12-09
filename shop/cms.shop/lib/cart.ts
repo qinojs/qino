@@ -20,24 +20,19 @@ async function billFromUser(app: App, order: Order, usrId: number): Promise<void
   });
 }
 
-/** The visitor's cart, its id kept in the session (ctx.settings is writable by the visitor). */
+/** The visitor's cart, its id kept in the session (ctx.settings is writable by the visitor). Looked up
+ *  once per request, as every cart widget asks. */
 export async function cart(ctx: Ctx, create = true): Promise<Order | undefined> {
-  const app = ctx.app, table = app.db.table("shop_order");
-  const session = ctx.sess.data["cms.shop"];
-  const stored = session.cart();
-  let order = stored ? (await table.get<Order>(stored))?.forget() : undefined;
-  if (order?.status !== "cart") order = undefined; // placed meanwhile — that cart is spent
+  const app = ctx.app, memo = ctx.state["cms.shop"] ??= {}, key = `${ctx.sess.id}:${ctx.userId}`;
+  if (memo.key !== key) { memo.key = key; memo.cart = find(ctx); }
+  let order: Order | undefined = await memo.cart;
+  if (order && order.status !== "cart") order = await (memo.cart = find(ctx)); // placed meanwhile — that cart is spent
 
-  // An open cart of the logged-in user is the same cart on the next device.
-  if (!order && ctx.userId) {
-    const id = await app.db.one`SELECT id FROM shop_order WHERE usr_id = ${ctx.userId} AND status = ${"cart"} ORDER BY id DESC LIMIT 1`;
-    if (id) order = (await table.get<Order>(id))?.forget();
-  }
   if (!order) {
     if (!create) return;
     const where = await country(app);
     const time = unixTime();
-    order = await table.add<Order>({
+    order = await app.db.table("shop_order").add<Order>({
       usr_id: ctx.userId || null,
       status: "cart",
       country: where,
@@ -47,12 +42,27 @@ export async function cart(ctx: Ctx, create = true): Promise<Order | undefined> 
       created: time,
       changed: time,
     });
+    memo.cart = order;
     await app.fire("shop:cart", { order: order!, ctx }); // a fresh cart: a module may know the country better
     if (ctx.userId) await billFromUser(app, order!, Number(ctx.userId));
   }
-  if (order!.$id !== String(stored ?? "")) session.cart(order!.$id);
+  const session = ctx.sess.data["cms.shop"];
+  if (order!.$id !== String(session.cart() ?? "")) session.cart(order!.$id);
   if (order!.lang !== ctx.lang) order!.lang = ctx.lang;
   return order;
+}
+
+/** The stored cart, else an open one of the logged-in user (the same cart on the next device). The
+ *  row outlives the request, so what was worked out from it is forgotten. */
+async function find(ctx: Ctx): Promise<Order | undefined> {
+  const table = ctx.app.db.table("shop_order"), stored = ctx.sess.data["cms.shop"].cart();
+  let order = stored ? await table.get<Order>(stored) : undefined;
+  if (order?.status !== "cart") order = undefined;
+  if (!order && ctx.userId) {
+    const id = await ctx.app.db.one`SELECT id FROM shop_order WHERE usr_id = ${ctx.userId} AND status = ${"cart"} ORDER BY id DESC LIMIT 1`;
+    if (id) order = await table.get<Order>(id);
+  }
+  return order?.forget();
 }
 
 /** On login the guest cart becomes the user's; older open carts of the user are released. */
