@@ -23,7 +23,7 @@ const u2Version = (layout: Node) => {
 };
 
 const U2_ASSETS = [
-  "css/norm/norm.css", "css/base/base.css", "css/base/print.css", "css/base/nomotion.css",
+  "css/norm/norm.css", "css/base/base.css",
   "css/classless/variables.css", "css/classless/classless.css", "css/classless/more.css",
   "class/width/width.css", "class/flex/flex.css", "u2/auto.js",
 ];
@@ -35,6 +35,9 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const version = u2Version(await node.cms.layoutPage(node.module!.name));
   if (version) u2.pin(ctx, version); // else u2.assets() takes qino's: one release on the page
   u2.assets(ctx, U2_ASSETS);
+  // their media keeps them from blocking the first paint; norm and base are layered, so order is no matter
+  ctx.res.html.link["@u2/css/base/print.css"] = { rel: "stylesheet", media: "print" };
+  ctx.res.html.link["@u2/css/base/nomotion.css"] = { rel: "stylesheet", media: "(prefers-reduced-motion)" };
   await u2.identity(ctx);
 
   // The template decides whether and how main exists; the starter only fills a flexible it just created.

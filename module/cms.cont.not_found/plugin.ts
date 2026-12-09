@@ -1,5 +1,6 @@
 import { html, safeEqual, sql, sqlSearch } from "@qino/qino";
 import { addUiStyles, cmsCtx } from "@qino/qino/cms";
+import * as u2 from "@qino/qino/u2";
 
 import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -55,6 +56,7 @@ async function renderEditBox(node: Node, ctx: Ctx) {
   const t = node.app.t.in("cms.cont.not_found");
   // Only show when the rendered page differs from the request target (i.e. we're on the real 404 page)
   if (cmsCtx(ctx).mainNode === await node.cms.nodeFromRequest()) return "";
+  u2.assets(ctx, ["class/card/card.css"]);
 
   await addUiStyles(ctx);
   const frontend = String(await ctx.app.settings.cms.frontend || "cms.frontend");

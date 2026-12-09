@@ -22,7 +22,7 @@ export const templatePlaceholders = {
 // The site can move its release after checking its own template and CSS.
 const U2_VERSION = "1.8.0";
 const U2_ASSETS = [
-  "css/norm/norm.css", "css/base/base.css", "css/base/print.css", "css/base/nomotion.css",
+  "css/norm/norm.css", "css/base/base.css",
   "css/classless/variables.css", "css/classless/classless.css", "css/classless/more.css",
   "class/width/width.css", "class/grid/grid.css", "u2/auto.js",
   "el/responsive/responsive.css", "el/responsive/responsive.js",
@@ -33,6 +33,9 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const version = String(layout.settings.u2Version() ?? "");
   u2.pin(ctx, /^\d+\.\d+\.\d+$/.test(version) ? version : U2_VERSION);
   u2.assets(ctx, U2_ASSETS);
+  // their media keeps them from blocking the first paint; norm and base are layered, so order is no matter
+  ctx.res.html.link["@u2/css/base/print.css"] = { rel: "stylesheet", media: "print" };
+  ctx.res.html.link["@u2/css/base/nomotion.css"] = { rel: "stylesheet", media: "(prefers-reduced-motion)" };
   // CMS adds layout styles before render. Keep u2 first so content modules can override our low-specificity defaults.
   const styles = ctx.res.html.styles;
   const mainCss = node.module!.modUrl + "pub/main.css";

@@ -3,7 +3,8 @@
   "description": "The visitor's cart: lines, amounts, what the shop adds, tax and total.",
   "dependencies": [
     "cms",
-    "cms.shop"
+    "cms.shop",
+    "u2"
   ],
   "files": [
     "manifest.json",

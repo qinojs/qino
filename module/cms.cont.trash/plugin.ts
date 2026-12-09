@@ -5,6 +5,7 @@ import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
+  u2.assets(ctx, ["class/card/card.css", "class/flex/flex.css", "class/table/table.css"]);
   const app   = node.app;
   const trashNode = await node.cms.nodeByPath(["system", "trash"]);
   if (!trashNode) return html`<div>No trash page (system/trash)</div>`;

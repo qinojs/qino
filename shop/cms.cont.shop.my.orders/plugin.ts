@@ -1,5 +1,6 @@
 import { html } from "@qino/qino";
 import { orderTable, shopT } from "@qino/qino/cms.shop";
+import * as u2 from "@qino/qino/u2";
 
 import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -9,6 +10,7 @@ const date = (time: unknown, lang: string) => new Date(Number(time) * 1000).toLo
 
 /** One's own only: an order number from the address never reaches someone else's. */
 async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
+  u2.assets(ctx, ["class/table/table.css"]); // its own table and cms.shop's orderTable()
   const t = shopT(node.app);
   if (!ctx.userId) return html`<div hidden></div>`;
   const url = ctx.req.url.toURL(), id = url.searchParams.get("shop_order");

@@ -5,7 +5,8 @@
     "cms",
     "cms.image",
     "cms.shop",
-    "seo"
+    "seo",
+    "u2"
   ],
   "files": [
     "manifest.json",

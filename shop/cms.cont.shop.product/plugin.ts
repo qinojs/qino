@@ -3,6 +3,7 @@ import { cmsCtx, hasOwnUrl } from "@qino/qino/cms";
 import { cms_image } from "@qino/qino/cms.image";
 import { cart, country, mainCurrency, shopT } from "@qino/qino/cms.shop";
 import { jsonLd } from "@qino/qino/seo";
+import * as u2 from "@qino/qino/u2";
 
 import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -17,6 +18,7 @@ const settingsSchema = {
 /** A product is a page: its id is the product's, the row comes with the module (`is`). One row per
  *  variant to order several at once, else the product itself. */
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
+  u2.assets(ctx, ["class/table/table.css"]);
   const app = node.app, t = shopT(app);
   const product = await app.db.table("shop_product").get<Product>(node.id);
   if (!product) return html`<div></div>`;

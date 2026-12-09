@@ -1,6 +1,7 @@
 import { html, unixTime } from "@qino/qino";
 import { cart, mainCurrency, shopT } from "@qino/qino/cms.shop";
 import { busy, factorAt, rentals, rules, step } from "@qino/qino/cms.shop.rent";
+import * as u2 from "@qino/qino/u2";
 
 import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -17,6 +18,7 @@ function weekOf(week: number): Date[] {
 
 /** Like a product, but its page books times: the product is the page, its interval the step. */
 async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: { week?: unknown } }) {
+  u2.assets(ctx, ["class/table/table.css"]);
   const app = node.app, t = shopT(app), product = await app.db.table("shop_product").get<Product>(node.id);
   if (!product) return html`<div></div>`;
   const week = Math.max(0, Math.trunc(Number(vars?.week) || 0));

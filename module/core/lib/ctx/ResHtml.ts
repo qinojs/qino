@@ -27,10 +27,11 @@ export class ResHtml {
   // deno-lint-ignore no-explicit-any
   get jsData(): Record<string, any> { return this.#jsData ??= {}; }
 
-  /** Turn import-map names in `scripts` and `styles` (`@u2/el/alert/alert.js`) into their urls,
-   *  as the browser resolves an import: an exact entry, else the longest "/"-prefix. */
+  /** Turn import-map names in `scripts`, `styles` and `link` (`@u2/el/alert/alert.js`) into their
+   *  urls, as the browser resolves an import: an exact entry, else the longest "/"-prefix. */
   resolve(): void {
-    if (!this.scripts.size && !this.styles.size) return;
+    const links = Object.entries(this.link);
+    if (!this.scripts.size && !this.styles.size && !links.length) return;
     const prefixes = [...this.importMap].filter(([k]) => k.endsWith("/")).sort((a, b) => b[0].length - a[0].length);
     const res = (url: string) => {
       const to = this.importMap.get(url);
@@ -42,6 +43,7 @@ export class ResHtml {
     };
     if (this.scripts.size) this.scripts = new Set([...this.scripts].map(res));
     if (this.styles.size) this.styles = new Set([...this.styles].map(res));
+    if (links.length) this.link = Object.fromEntries(links.map(([url, attrs]) => [res(url), attrs]));
   }
 
   #renderHead() {

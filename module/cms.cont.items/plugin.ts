@@ -1,5 +1,7 @@
 import { html } from "@qino/qino";
+import * as u2 from "@qino/qino/u2";
 
+import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 /**
@@ -23,7 +25,9 @@ const settingsSchema = {
   },
 };
 
-async function render(node: Node) {
+async function render(node: Node, { ctx }: { ctx: Ctx }) {
+  // in the head, not left to u2/auto.js: before the grid applies, images in it measure the full width
+  u2.assets(ctx, ["class/grid/grid.css"]);
   let conts = await node.conts();
 
   if (!conts.length && await node.edit()) { // Seed editable lists; cont() invalidates the cached children.

@@ -30,11 +30,11 @@ function listNode(opts: { edit?: boolean; children?: number; settings?: Record<s
   } as any;
 }
 
-const run = (node: any, ctx: any) => requestStorage.run(ctx, () => cms.node.render(node as never)).then(String);
+const run = (node: any, ctx: any) => requestStorage.run(ctx, () => cms.node.render(node as never, { ctx })).then(String);
 
 test("cms.cont.items: metadata is wired", () => {
   assertEquals(name, "cms.cont.items");
-  assertEquals(dependencies, ["cms", "cms.cont.flexible"]); // the list panel lives there
+  assertEquals(dependencies, ["cms", "cms.cont.flexible", "u2"]); // the list panel lives in cms.cont.flexible
   assertEquals(cms.node.widget, "pub/widget.js");
   assertEquals(cms.node.settingsSchema.properties["default module"].default, "cms.cont.flexible");
 });
@@ -44,6 +44,8 @@ test("cms.cont.items: the entries sit in a u2 grid", async () => {
   const out = await run(listNode({ children: 2 }), ctx);
   assertEquals(out.startsWith('<div class="u2-grid">'), true, out);
   assertStringIncludes(out, "<div qcms-id=1>entry</div><div qcms-id=2>entry</div>");
+  // linked in the head: loaded later by u2/auto.js, images in the grid would measure the full width first
+  assertEquals([...ctx.res.html.styles].some((url: string) => url.endsWith("class/grid/grid.css")), true);
 });
 
 test("cms.cont.items: an empty list gets its first entry — for the editor only", async () => {

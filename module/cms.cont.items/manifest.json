@@ -3,7 +3,8 @@
   "description": "A list of equal entries: the block holds the children, its setting says what an entry is.",
   "dependencies": [
     "cms",
-    "cms.cont.flexible"
+    "cms.cont.flexible",
+    "u2"
   ],
   "files": [
     "README.md",

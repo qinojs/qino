@@ -56,6 +56,16 @@ test("ResHtml: resolve turns import-map names into urls, the longest prefix firs
   assertEquals([...html.styles], ["https://cdn/a@1/x.css", "https://other/z.css"]);
 });
 
+test("ResHtml: resolve also turns names in links into urls, attributes and order kept", () => {
+  const html = new ResHtml();
+  html.importMap.set("@a/", "https://cdn/a@1/");
+  html.link["/de/page"] = { rel: "alternate", hreflang: "de" };
+  html.link["@a/print.css"] = { rel: "stylesheet", media: "print" };
+  html.resolve();
+  assertEquals(html.link, { "/de/page": { rel: "alternate", hreflang: "de" }, "https://cdn/a@1/print.css": { rel: "stylesheet", media: "print" } });
+  assertEquals(Object.keys(html.link), ["/de/page", "https://cdn/a@1/print.css"]);
+});
+
 test("ResHtml: a script-free page carries no import map and no data block", () => {
   const html = new ResHtml();
   html.importMap.set("@qino/pub/", "/m/core/pub/js/");

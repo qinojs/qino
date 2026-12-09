@@ -1,5 +1,6 @@
 import { html } from "@qino/qino";
 import { cart, descriptionHtml, lineImage, shopT } from "@qino/qino/cms.shop";
+import * as u2 from "@qino/qino/u2";
 
 import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -12,6 +13,7 @@ const settingsSchema = {
 };
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
+  u2.assets(ctx, ["class/table/table.css", "class/unstyle/unstyle.css"]);
   const t = shopT(node.app);
   const order = await cart(ctx, false);
   if (order) await order.reprice(); // prices as they are now

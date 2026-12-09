@@ -2,7 +2,8 @@
   "name": "cms.cont.not_found",
   "description": "Not-found page with suggestions and redirect editing.",
   "dependencies": [
-    "cms"
+    "cms",
+    "u2"
   ],
   "files": [
     "locale/de.json",
