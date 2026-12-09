@@ -21,7 +21,8 @@ edited once for the whole site; `main` is each page's content.
 
 [pub/main.css](pub/main.css) uses only [u2](https://github.com/u2ui/u2)
 variables — `--color` alone changes the whole look. Color and font come from
-[identity](../identity/mod.ts), written into the head before all stylesheets; the
+[identity](../identity/mod.ts) through `u2.identity(ctx)`, written into the head
+before all stylesheets, with the font preloaded; the
 site's css overrides them by setting the same variable. The useful ones are in
 the created file, commented out.
 
