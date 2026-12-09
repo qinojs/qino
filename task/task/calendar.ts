@@ -10,7 +10,7 @@ const widen = (date: string, days: number) => Temporal.PlainDate.from(date).add(
 /** The open tasks the viewer sees that are due in the period: a date as a whole day, a timestamp as a moment. */
 export const calendar: Source = {
   title: { en: "Tasks", de: "Aufgaben" },
-  color: "green",
+  color: "yellow",
   async query(ctx, period) {
     const { start, end } = dateRange(period);
     const list = await tasks(ctx.app, ctx.userId, { due: { start: widen(start, -1), end: widen(end, 1) } });
