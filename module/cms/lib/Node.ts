@@ -13,6 +13,8 @@ import type { XmlNode } from "./parseXml.ts";
 
 const TAG = /<[^>]*>/g;
 const isAbsolute = (f: string) => f.startsWith("http://") || f.startsWith("https://") || f.startsWith("/");
+// a module file below `base`; "../" is resolved, so a file shared by several modules is one url
+const fileUrl = (base: string, f: string) => isAbsolute(f) ? f : new URL(f, "q:" + base).href.slice(2);
 
 /** Plain text of CMS html: tags removed, the entities an editor writes decoded, trimmed. */
 const plainOf = (str: string) => (/[<&]/.test(str) ? unhee(str.replace(TAG, "")) : str).trim();
@@ -174,8 +176,8 @@ export class Node {
         }
         const mod = this.module;
         const nodeExports = mod?.plugin.cms?.node;
-        for (const file of nodeExports?.css ?? []) ctx.res.html.styles.add(isAbsolute(file) ? file : mod!.modUrl + file);
-        for (const file of nodeExports?.js ?? [])  ctx.res.html.scripts.add(isAbsolute(file) ? file : mod!.modUrl + file);
+        for (const file of nodeExports?.css ?? []) ctx.res.html.styles.add(fileUrl(mod!.modUrl, file));
+        for (const file of nodeExports?.js ?? [])  ctx.res.html.scripts.add(fileUrl(mod!.modUrl, file));
         // App-specific css of this module
         if (mod && await fs.isFile(mod.data + "pub/main.css")) ctx.res.html.styles.add(mod.dataUrl + "pub/main.css");
 
