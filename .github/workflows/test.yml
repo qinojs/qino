@@ -27,5 +27,5 @@ jobs:
           for b in chromium chromium-browser; do p=$(command -v $b) && sudo rm -f "$p"; done
           google-chrome-stable --version
 
-      - run: bun install --frozen-lockfile
+      - run: bun install
       - run: bun run test:${{ matrix.runtime }}
