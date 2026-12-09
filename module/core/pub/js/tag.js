@@ -19,8 +19,7 @@ export const fill = (text, values) => text.replace(/\{(\d+)\}/g, (m, i) => i in 
 export function tag(translate, scope) {
   const bound = (ns) => (strings, ...values) => {
     const s = scope.get();
-    const original = strings.length === 1 ? strings[0] : strings.reduce((acc, str, i) => acc + `{${i - 1}}` + str);
-    return translate(ns ?? s?.ns ?? "", original, values, s?.lang);
+    return translate(ns ?? s?.ns ?? "", strings.reduce((acc, str, i) => acc + `{${i - 1}}` + str), values, s?.lang);
   };
   const t = bound();
   t.in = bound;
