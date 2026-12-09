@@ -6,8 +6,6 @@ import { save, scopesOf } from "./lib/save.ts";
 
 import type { App, Ctx } from "@qino/qino";
 
-export { scopesOf };
-
 /** Renewed this long before it runs out, so a call made with it doesn't fail on the way. */
 const MARGIN = 60;
 
