@@ -36,4 +36,5 @@ while open; marking a task done marks the open tasks below it done too, opening 
 API (`/api/task`, signed-in users, the tasks they see): `GET`, `POST`, `PATCH :id`, `DELETE :id`,
 `GET :id/people`, `GET :id/access`, `PUT :id/access/:grp`.
 
-The page block `cms.cont.my.tasks` shows them as a tree to work on.
+The page block `cms.cont.my.tasks` shows them as a tree to work on, `cms.cont.my.tasks.focus` the signed-in user's own,
+the due first, in plain markup.

@@ -4,7 +4,6 @@
     "cms.cont.dashboard.limits": {},
     "cms.cont.dashboard.mail": {},
     "cms.cont.dashboard.quotes": {},
-    "cms.cont.dashboard.task": {},
     "cms.cont.jassen": {},
     "cms.ui.swizzard": {}
   }

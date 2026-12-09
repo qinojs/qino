@@ -1,6 +1,7 @@
 {
   "modules": {
     "cms.cont.my.tasks": {},
+    "cms.cont.my.tasks.focus": {},
     "task": {}
   }
 }
