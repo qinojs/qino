@@ -29,15 +29,17 @@ export class Ctx {
 
   res: Res = new Res();
 
-  #settingsRoot: Item | null = null;
+  // undefined: not initialized; null: initialized, built on first access
+  #settingsRoot: Item | null | undefined;
   get settings(): ItemProxy {
-    if (!this.#settingsRoot) throw new Error("ctx.settings not initialized - call ctx.initSettings() first");
-    return this.#settingsRoot.proxy;
-  }
-  initSettings(): void {
-    this.#settingsRoot = this.user
+    if (this.#settingsRoot === undefined) throw new Error("ctx.settings not initialized - call ctx.initSettings() first");
+    const root = this.#settingsRoot ??= this.user
       ? userSettingsItem(this.user, this.app.ctxSettingsSchema)
       : sessSettingsItem(this.sess, this.app.ctxSettingsSchema);
+    return root.proxy;
+  }
+  initSettings(): void {
+    this.#settingsRoot = null;
     this.dev = this.app.dev || (!!this.user?.superuser && !!this.settings.core.dev());
   }
 
@@ -62,7 +64,8 @@ export class Ctx {
   }
   /** The signed-in user, loaded in initRequest — columns are read synchronously. */
   get user(): Usr | null {
-    return this.userId ? this.app.db.table("usr").row<Usr>(this.userId) : null;
+    const id = this.userId;
+    return id ? this.app.db.table("usr").row<Usr>(id) : null;
   }
   get client(): Client {
     if (!this.clientId) throw new Error("No client id");

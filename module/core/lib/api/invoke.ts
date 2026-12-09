@@ -14,7 +14,7 @@ function validate(schema: StandardSchema, data: unknown, where: string) {
 }
 
 function validatePart(schema: StandardSchema | undefined, src: Params, where: string, doCoerce: boolean) {
-  if (!schema) return {};
+  if (!schema) return;
   const shape = shapeOf(schema);
   const out: Params = Object.create(null);
   // strict: unknown fields throw instead of being dropped

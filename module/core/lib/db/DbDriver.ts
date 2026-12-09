@@ -191,12 +191,15 @@ class SqliteDriver extends DbDriver {
 
   quoteId(id: string) { return sqliteDialect.quoteId(id); }
   // node:sqlite rejects boolean binds; SQLite has no boolean type, so map to 0/1.
-  #bind(params: unknown[]) { return params.map((p) => typeof p === "boolean" ? +p : p); }
+  #bind(params: unknown[]) {
+    return params.some((p) => typeof p === "boolean") ? params.map((p) => typeof p === "boolean" ? +p : p) : params;
+  }
   #queued = 0;
   // Wait for an open transaction; its own queries (#txAls set) run directly to avoid deadlock.
   // `hold` lets a transaction pass the connection on before it ends — see below.
+  // Nothing queued: run at once (transactions always pass `hold`, so they always queue).
   #serial<T>(fn: () => T | Promise<T>, hold?: Promise<unknown>): Promise<T> {
-    if (this.#txAls.getStore()?.open) return Promise.try(fn);
+    if (this.#txAls.getStore()?.open || (!this.#queued && !hold)) return Promise.try(fn);
     this.#queued++;
     const run = this.#chain.then(fn);
     const finish = () => this.#queued--;

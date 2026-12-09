@@ -29,20 +29,31 @@ export class HtmlString {
   toString() { return this.#html; }
 }
 
+// Strings, numbers, booleans, null and HtmlString render without awaiting; undefined for anything else.
+const plainValue = (v) =>
+  v instanceof HtmlString ? v.html
+  : typeof v === "string" ? hee(v)
+  : v == null ? ""
+  : typeof v === "number" || typeof v === "boolean" ? String(v)
+  : undefined;
+
 // Arrays are concatenated: `<table>${rows.map((r) => html`<tr>…`)}</table>`. For a separator use
 // html.join(). Values with an html() method render as their content; only HtmlString is markup, a
 // string from html() stays text.
 function htmlValue(v) {
-  if (v instanceof HtmlString) return v.html;
+  const s = plainValue(v);
+  if (s !== undefined) return s;
   if (Array.isArray(v)) return v.map(htmlValue).join("");
-  if (typeof v?.html === "function") return htmlValue(v.html());
-  if (typeof v?.then === "function") throw new TypeError("html``: async value, use html.async``");
+  if (typeof v.html === "function") return htmlValue(v.html());
+  if (typeof v.then === "function") throw new TypeError("html``: async value, use html.async``");
   return hee(v);
 }
 
 // Like htmlValue, but awaits promises, so html() may be async (e.g. a cms Node):
 // html.async`<div>${node.cont("main")}</div>`.
-async function htmlValueAsync(v) {
+const htmlValueAsync = (v) => plainValue(v) ?? resolveAsync(v);
+
+async function resolveAsync(v) {
   v = await v;
   if (Array.isArray(v)) return (await Promise.all(v.map(htmlValueAsync))).join("");
   if (typeof v?.html === "function") return htmlValueAsync(v.html());
