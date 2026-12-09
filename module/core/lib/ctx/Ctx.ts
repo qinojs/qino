@@ -29,17 +29,16 @@ export class Ctx {
 
   res: Res = new Res();
 
-  // undefined: not initialized; null: initialized, built on first access
-  #settingsRoot: Item | null | undefined;
+  // built on first access, for the user or session at that time
+  #settingsRoot?: Item;
   get settings(): ItemProxy {
-    if (this.#settingsRoot === undefined) throw new Error("ctx.settings not initialized - call ctx.initSettings() first");
-    const root = this.#settingsRoot ??= this.user
+    return (this.#settingsRoot ??= this.user
       ? userSettingsItem(this.user, this.app.ctxSettingsSchema)
-      : sessSettingsItem(this.sess, this.app.ctxSettingsSchema);
-    return root.proxy;
+      : sessSettingsItem(this.sess, this.app.ctxSettingsSchema)).proxy;
   }
+  /** After user or session change: drops the built settings and derives `dev` anew. */
   initSettings(): void {
-    this.#settingsRoot = null;
+    this.#settingsRoot = undefined;
     this.dev = this.app.dev || (!!this.user?.superuser && !!this.settings.core.dev());
   }
 
