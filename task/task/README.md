@@ -31,10 +31,15 @@ the next time after both its due and today, and leaves the tasks below it as the
 is done. A repeating timestamp needs its time zone, `2026-12-24T09:00+01:00[Europe/Zurich]`. `done` is the time it was done, 0
 while open; marking a task done marks the open tasks below it done too, opening it again opens only it.
 
+`priority` is 0 (none) to `HIGH` (100), any in between, shown in three levels (`level()`), `estimate` the minutes it takes (0 none; `duration()` for `Intl.DurationFormat`). `urgency(task)` weighs a task to order
+by: its due nearing on a log scale and growing while overdue, its being new (halving every 4 hours), a quick one a
+little, and its priority weighed by each one above it (none halves), so a high one counts less in a low area. A due
+not set comes from the nearest task above.
+
 `description` is HTML as the editor wrote it, stored as it is: whoever shows it sanitizes it.
 
-API (`/api/task`, signed-in users, the tasks they see): `GET`, `POST`, `PATCH :id`, `DELETE :id`,
+API (`/api/task`, signed-in users, the tasks they see): `GET` (`?done`, `?parent_id`), `POST`, `GET :id`, `PATCH :id`, `DELETE :id`,
 `GET :id/people`, `GET :id/access`, `PUT :id/access/:grp`.
 
 The page block `cms.cont.my.tasks` shows them as a tree to work on, `cms.cont.my.tasks.focus` the signed-in user's own,
-the due first, in plain markup.
+the most urgent first, in plain markup.

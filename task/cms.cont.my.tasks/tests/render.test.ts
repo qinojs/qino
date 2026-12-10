@@ -26,6 +26,16 @@ const render = async (app: App, userId: number, vars?: Record<string, unknown>, 
   return String(await cms.node.render(node as never, { ctx, vars } as never));
 };
 
+test("a priority as marks before the title, named on hover; the estimate as a duration", () => withApp(async (app) => {
+  const id = (await add(app, 7, { title: "urgent" }))!;
+  await set(app, 7, id, { priority: 60, estimate: 45 });
+  await add(app, 7, { title: "plain" });
+  const out = await render(app, 7);
+  assertStringIncludes(out, `data-field=priority title="Priority: Medium" aria-label="Priority: Medium">!!</button>`);
+  assertEquals(out.split(`class="u2-unstyle -priority"`).length - 1, 1);
+  assertStringIncludes(out, `<time datetime=PT45M>45 min</time>`);
+}));
+
 test("a visitor is asked to sign in", () => withApp(async (app) => {
   assertStringIncludes(await render(app, 0), "Please sign in to see your tasks.");
 }));
@@ -42,13 +52,17 @@ test("the tasks one sees, as a tree; shared ones marked, with who is responsible
 
   const out = await render(app, 7);
   assertStringIncludes(out, `>&lt;b&gt;top&lt;/b&gt;</textarea>`);
+  // the list a part, to show anew on its own
+  const ctx = { lang: "en", userId: 7, res: { headers: new Headers() } };
+  assertStringIncludes(out, `<div cms-part=list>`);
+  assertStringIncludes(String(await cms.node.parts.list({ app, settings: { task: () => 0 } } as never, { ctx } as never)), `>&lt;b&gt;top&lt;/b&gt;</textarea>`);
   assertStringIncludes(out, `value="2026-12-24"`);
   assertStringIncludes(out, "Ada Lovelace");
   assertStringIncludes(out, "Team &lt;A&gt;");
   assertEquals(out.match(/class="u2-unstyle -shared"/g)?.length, 1);
   assertEquals(out.match(/-shared -through/g)?.length, 1); // the step, shared with its task
   // the step stands in a list of its own, below its task
-  assertEquals(/>&lt;b&gt;top[\s\S]*?<ul>\s*<li data-id=\d+ data-usr=\d+ data-repeat="">[\s\S]*?>step</.test(out), true);
+  assertEquals(/>&lt;b&gt;top[\s\S]*?<ul>\s*<li data-id=\d+ data-repeat="">[\s\S]*?>step</.test(out), true);
   assertEquals((await render(app, other)).includes("mine"), false);
 }));
 
@@ -68,7 +82,7 @@ test("done tasks only on demand, ticked and struck through, below their open sib
   await set(app, 7, gone, { done: true });
   assertEquals((await render(app, 7)).includes("gone"), false);
   const out = await render(app, 7, { done: true });
-  assertStringIncludes(out, `data-id=${gone} data-usr=7 data-repeat="" class=-done>`);
+  assertStringIncludes(out, `data-id=${gone} data-repeat="" class=-done>`);
   assertEquals(/>open<[\s\S]*>gone</.test(out), true);
   assertStringIncludes(out, "data-done");
 }));
@@ -92,15 +106,14 @@ test("a task with tasks below shows how many of them are done, at any depth", ()
   assertEquals(out.match(/-progress/g)?.length, 2);
 }));
 
-test("a description, sanitized, waits for the details; the row only shows there is one", () => withApp(async (app) => {
+test("a description waits for the details, read there; the row only shows there is one, as text", () => withApp(async (app) => {
   const id = (await add(app, 7, { title: "noted" }))!;
   await set(app, 7, id, { description: `<p>call <b>Ada</b></p><script>alert(1)</script><img src=x onerror=alert(1)>` });
   await add(app, 7, { title: "bare" });
   const out = await render(app, 7);
   assertEquals(out.match(/icon=notes/g)?.length, 1);
   assertStringIncludes(out, `title="call Ada" aria-label="Description"`);
-  assertStringIncludes(out, "<template class=-description><p>call <b>Ada</b></p>");
-  assertEquals(/<script>|onerror/.test(out), false);
+  assertEquals(/<b>|<script>|onerror/.test(out), false);
 }));
 
 test("a past date is overdue, one after the task above is late; done ones and the rest stay plain", () => withApp(async (app) => {

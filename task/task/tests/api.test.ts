@@ -29,6 +29,17 @@ test("api: add, share with a group, hand over, and the group member edits", asyn
     await as(7, "PUT", `/${id}/access/3`, { access: 0 });
     assertEquals(await as(7, "GET", "/"), []);
     await assertRejects(() => as(7, "PUT", `/${id}/access/4`, { access: 2 }));
+
+    // the tasks right below one, open or done
+    const top = await as<{ id: number }>(7, "POST", "/", { title: "list" });
+    const step = await as<{ id: number }>(7, "POST", "/", { title: "step", parent_id: top.id });
+    await as(7, "POST", "/", { title: "next", parent_id: top.id });
+    await as(7, "PATCH", `/${step.id}`, { done: true });
+    const titles = (list: { title: string }[]) => list.map((t) => t.title);
+    assertEquals(titles(await as(7, "GET", "/", { parent_id: top.id })), ["next"]);
+    assertEquals(titles(await as(7, "GET", "/", { parent_id: top.id, done: true })), ["step"]);
+    assertEquals((await as<{ title: string }>(7, "GET", `/${step.id}`)).title, "step");
+    await assertRejects(() => as(8, "GET", `/${step.id}`));
   } finally {
     await app.db.close();
     await fs.remove(dir, { recursive: true });

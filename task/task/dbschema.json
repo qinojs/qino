@@ -40,6 +40,14 @@
             "maxLength": 255,
             "description": "How it comes back: an RRULE (RFC 5545), e.g. FREQ=YEARLY; done then moves its due to the next time. Empty for once"
           },
+          "priority": {
+            "type": "integer",
+            "description": "How much it matters, 0 (not set) to 100; shown in three levels"
+          },
+          "estimate": {
+            "type": "integer",
+            "description": "How long it takes, in minutes; 0 not estimated"
+          },
           "done": {
             "type": "integer",
             "x-index": true,

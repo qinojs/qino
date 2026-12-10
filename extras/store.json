@@ -1,6 +1,7 @@
 {
   "modules": {
     "cms.cont.dashboard.calendar": {},
+    "cms.cont.dashboard.clock": {},
     "cms.cont.dashboard.limits": {},
     "cms.cont.dashboard.mail": {},
     "cms.cont.dashboard.quotes": {},

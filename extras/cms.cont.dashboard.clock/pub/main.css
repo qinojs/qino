@@ -1,0 +1,28 @@
+[qcms-mod="cont.dashboard.clock"] {
+  .-head {
+    padding-block-end: 0;
+    font-size: .8em;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    opacity: .7;
+  }
+  .-body {
+    display: grid;
+    gap: .25em;
+    align-content: center;
+  }
+  .-time {
+    font-size: clamp(2.75rem, 5vw, 4.25rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  &[data-seconds] .-time {
+    font-size: clamp(2rem, 4vw, 3.25rem);
+  }
+  .-date {
+    font-size: 1.25rem;
+    opacity: .75;
+  }
+}

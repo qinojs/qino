@@ -7,14 +7,14 @@ import type { App } from "@qino/qino";
 
 export { next, valid } from "./repeat.ts";
 
-export type Task = { id: number; parent_id: number; usr_id: number; title: string; description: string; due: string; repeat: string; done: number; created: number };
+export type Task = { id: number; parent_id: number; usr_id: number; title: string; description: string; due: string; repeat: string; priority: number; estimate: number; done: number; created: number };
 /**
  * What a caller may change. `done` true stamps the time, on the open tasks below it too, false opens only it again;
  * `parent_id` moves it; `usr_id` hands it to who is responsible, someone who may edit it already, or 0 to no one;
  * `repeat` is an RRULE: done then moves its due to the next time instead, the tasks below it untouched; empty for none.
- * `description` is HTML as the editor wrote it, stored as it is: sanitize it to show it.
+ * `description` is HTML as the editor wrote it, stored as it is: sanitize it to show it. `priority` 0 to `HIGH`, `estimate` minutes.
  */
-export type Change = { title?: string; description?: string; due?: string; repeat?: string; done?: boolean; parent_id?: number; usr_id?: number };
+export type Change = { title?: string; description?: string; due?: string; repeat?: string; priority?: number; estimate?: number; done?: boolean; parent_id?: number; usr_id?: number };
 /** A group's access to a task and the tasks below it. */
 export type Grant = { grp_id: number; access: number };
 /** A user, by the name to show. */
@@ -22,17 +22,45 @@ export type Person = { id: number; name: string };
 
 /** The access level to edit a task, the only one so far; the number leaves room for others. */
 export const EDIT = 2;
+/** The highest priority; 0 is none. In between, any; shown in three levels, see `level()`. */
+export const HIGH = 100;
+/** A priority in the levels it shows as: 0 none, 1 low, 2 medium, 3 high. */
+export const level = (priority: number): number => Math.round(priority * 3 / HIGH);
+/** An estimate in minutes as a duration to format (`Intl.DurationFormat`): hours and minutes. */
+export const duration = (minutes: number): { hours: number; minutes: number } => ({ hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+/** How much a due taken from a task above counts in `urgency()`: less than one of its own. */
+const INHERITED = .8;
+
+/**
+ * How urgent a task is, to order by: its due nearing on a log scale (today 3.9, in a week 1.5) and growing while
+ * overdue, its being new (4, halving every 4 hours), a quick one a little (15 min 1.2, an hour 0.5), and its priority:
+ * 3, weighed by each priority from it up (none halves it). A due not set comes from the nearest task above,
+ * counting `INHERITED`. Tasks above are looked up in `byId`.
+ * Only what SQL has too (log2, pow, days between): it may move into a query.
+ */
+export function urgency(task: Task, byId: Map<number, Task> = new Map()): number {
+  let due = task.due, dueOwn = 1, priority = 3;
+  for (let t: Task | undefined = task; t; t = byId.get(t.parent_id)) {
+    priority *= (t.priority + HIGH) / (2 * HIGH);
+    if (!due && t.due) [due, dueOwn] = [t.due, INHERITED];
+  }
+  const days = due ? Temporal.Now.plainDateISO().until(due.slice(0, 10)).days : Infinity;
+  const near = days >= 0 ? Math.log2(1 + 14 / (days + 1)) : Math.log2(15) + Math.log2(1 - days);
+  const quick = task.estimate > 0 ? Math.log2(1 + 60 / task.estimate) / 2 : 0;
+  return near * dueOwn + 4 * 2 ** ((Number(task.created) - unixTime()) / 4 / 3600) + quick + priority;
+}
 
 /**
  * The tasks `usrId` sees, open ones by default: the due first, then the oldest. `due` keeps those due on these
- * dates, the end exclusive.
+ * dates, the end exclusive; `parent_id` those right below that task.
  */
-export const tasks = async (app: App, usrId: number, { done = false, due }: { done?: boolean; due?: { start: string; end: string } } = {}): Promise<Task[]> =>
+export const tasks = async (app: App, usrId: number, { done = false, due, parent_id }: { done?: boolean; due?: { start: string; end: string }; parent_id?: number } = {}): Promise<Task[]> =>
   !usrId ? [] : await app.db.query`WITH RECURSIVE seen(id) AS (SELECT id FROM task WHERE usr_id = ${usrId}
       UNION SELECT task_id FROM task_access WHERE grp_id IN (${groups(usrId)})
       UNION SELECT task.id FROM task JOIN seen ON task.parent_id = seen.id)
     SELECT * FROM task WHERE id IN (SELECT id FROM seen) AND ${done ? sql`done > 0` : sql`done = 0`}
       ${due ? sql`AND due >= ${due.start} AND due < ${due.end}` : sql``}
+      ${parent_id !== undefined ? sql`AND parent_id = ${parent_id}` : sql``}
     ORDER BY due = '', due, id` as any;
 
 /**
@@ -51,12 +79,12 @@ function stored(due: string): string | undefined {
 export async function add(app: App, usrId: number, { title, due = "", parent_id = 0 }: Change & { title: string }): Promise<number | undefined> {
   const at = stored(due);
   if (at === undefined || await access(app, usrId, parent_id) < EDIT) return;
-  return Number(await app.db.table("task").insert({ usr_id: usrId, parent_id, title, description: "", due: at, repeat: "", done: 0, created: unixTime() }));
+  return Number(await app.db.table("task").insert({ usr_id: usrId, parent_id, title, description: "", due: at, repeat: "", priority: 0, estimate: 0, done: 0, created: unixTime() }));
 }
 
 /**
  * Change a task, only the given fields. Resolves false if `usrId` may not edit it, or the new parent, or that lies
- * below it, if the one it is handed to may not edit it, for a due unreadable, or for a rule the calendar can't repeat by.
+ * below it, if the one it is handed to may not edit it, for a due unreadable, a rule the calendar can't repeat by, a priority beyond, or an estimate not in whole minutes.
  */
 export async function set(app: App, usrId: number, id: number, { done, ...change }: Change): Promise<boolean> {
   if (!id || await access(app, usrId, id) < EDIT) return false;
@@ -65,7 +93,9 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
     if (at === undefined) return false;
     change.due = at;
   }
-  const { parent_id, usr_id, repeat } = change;
+  const { parent_id, usr_id, repeat, priority, estimate } = change;
+  if (priority !== undefined && !(Number.isInteger(priority) && priority >= 0 && priority <= HIGH)) return false;
+  if (estimate !== undefined && !(Number.isInteger(estimate) && estimate >= 0)) return false;
   if (parent_id !== undefined && (await access(app, usrId, parent_id) < EDIT || await below(app, parent_id, id))) return false;
   if (usr_id && usr_id !== usrId && await access(app, usr_id, id) < EDIT) return false;
   if (repeat && !valid(repeat)) return false;
@@ -83,6 +113,12 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
     if (ids.length) await app.db.query`UPDATE task SET done = ${now} WHERE done = 0 AND id IN (${sql.join(ids.map((i) => sql`${i}`), ",")})`;
   }
   return true;
+}
+
+/** A task, open or done; undefined if `usrId` may not see it. */
+export async function get(app: App, usrId: number, id: number): Promise<Task | undefined> {
+  if (!id || await access(app, usrId, id) < EDIT) return;
+  return await app.db.row`SELECT * FROM task WHERE id = ${id}` as Task | undefined;
 }
 
 /** Delete a task and the tasks below it. Resolves false if `usrId` may not edit it. */

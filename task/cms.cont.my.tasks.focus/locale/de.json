@@ -2,5 +2,9 @@
   "Tasks": "Aufgaben",
   "Sign in to see your tasks.": "Melde dich an, um deine Aufgaben zu sehen.",
   "Overdue": "Überfällig",
-  "Nothing to do.": "Nichts zu tun."
+  "Nothing to do.": "Nichts zu tun.",
+  "Low": "Niedrig",
+  "Medium": "Mittel",
+  "High": "Hoch",
+  "Priority: {0}": "Priorität: {0}"
 }

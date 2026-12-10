@@ -1,7 +1,6 @@
 import { AccessError, getCtx, html, sql } from "@qino/qino";
-import { policyOf, sanitizeHtml } from "@qino/qino/cms";
 import { htmlToText } from "@qino/qino/messaging";
-import { add, person, tasks } from "@qino/qino/task";
+import { add, duration, level, person, tasks } from "@qino/qino/task";
 import * as u2 from "@qino/qino/u2";
 
 import type { Ctx, HtmlString } from "@qino/qino";
@@ -36,10 +35,20 @@ const gist = (html: string) => {
 async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string, unknown> }): Promise<HtmlString> {
   const t = node.app.t.in(NAME);
   if (!ctx.userId) return html.async`<div class=u2-width><p>${t`Please sign in to see your tasks.`}</p></div>`;
-  ctx.res.headers.set("Cache-Control", "private, no-store");
   u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css", "el/rte/rte.css", "class/unstyle/unstyle.css"]);
+  const root = Number(node.settings.task() ?? 0) || 0;
+  // the list a part of its own: shown anew, a dialog over it stays
+  return html.async`<div class=u2-width${vars?.done === true ? html` data-done` : ""}${root ? html` data-root=${root}` : ""}>
+  <div cms-part=list>${list(node, { ctx, vars })}</div>
+</div>`;
+}
 
-  const { db } = node.app, me = ctx.userId, policy = policyOf(node.app);
+/** The tasks, the form for a new one and what goes with them: `vars.done` shows the done ones too. */
+async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string, unknown> }): Promise<HtmlString> {
+  const t = node.app.t.in(NAME);
+  if (!ctx.userId) return html``;
+  ctx.res.headers.set("Cache-Control", "private, no-store");
+  const { db } = node.app, me = ctx.userId;
   const showDone = vars?.done === true, root = Number(node.settings.task() ?? 0) || 0;
   const [open, done, under] = await Promise.all([
     tasks(node.app, me), showDone ? tasks(node.app, me, { done: true }) : [],
@@ -48,8 +57,8 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
   ]);
   // the open ones first, among their siblings too; below the task the block is set to, if it is
   const all = [...open, ...done], head = root ? all.find((task) => task.id === root) : undefined, kept = new Set(under.map(Number));
-  const list = root ? head ? all.filter((task) => kept.has(task.id)) : [] : all;
-  const ids = [...list, ...head ? [head] : []].map((task) => task.id), others = [...new Set(list.map((task) => task.usr_id))].filter((id) => id && id !== me);
+  const shown = root ? head ? all.filter((task) => kept.has(task.id)) : [] : all;
+  const ids = [...shown, ...head ? [head] : []].map((task) => task.id), others = [...new Set(shown.map((task) => task.usr_id))].filter((id) => id && id !== me);
   const inIds = sql.join(ids.map((id) => sql`${id}`), ",");
   const [shared, names, groups, below] = await Promise.all([
     ids.length ? db.col`SELECT DISTINCT task_id FROM task_access WHERE task_id IN (${inIds})` : [],
@@ -70,14 +79,24 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
 
   const l = {
     done: await t`Done`, title: await t`Title`, due: await t`Due`, shared: await t`Shared`, through: await t`Shared with a task above`,
-    add: await t`Add a task below`, overdue: await t`Overdue`, late: await t`Due after the task above`, responsible: await t`Responsible`, description: await t`Description`, details: await t`Details`, nobody: await t`No one responsible`,
+    add: await t`Add a task below`, overdue: await t`Overdue`, late: await t`Due after the task above`, responsible: await t`Responsible`, estimate: await t`Estimate`, description: await t`Description`, details: await t`Details`, nobody: await t`No one responsible`,
   };
+  // how a priority shows: as many marks as its level, named on hover
+  const levels = [await t`Low`, await t`Medium`, await t`High`];
+  const priority = await Promise.all(levels.map((name) => t`Priority: ${name}`));
+  const mark = (task: Task) => {
+    const marks = level(task.priority);
+    return marks ? html`<button type=button class="u2-unstyle -priority" data-act=edit data-field=priority title="${priority[marks - 1]}" aria-label="${priority[marks - 1]}">${"!".repeat(marks)}</button>` : "";
+  };
+  // an estimate as a duration, e.g. "1 hr, 30 min"
+  const lasts = new Intl.DurationFormat(ctx.lang, { style: "short" });
+  const estimate = (min: number) => html`<time datetime=PT${min}M>${lasts.format(duration(min))}</time>`;
   const often: Record<string, string> = {
     "FREQ=DAILY": await t`Daily`, "FREQ=WEEKLY": await t`Weekly`, "FREQ=MONTHLY": await t`Monthly`, "FREQ=YEARLY": await t`Yearly`,
   };
   // a task whose parent isn't in the list (done and hidden, or not shared) stands at the top
-  const top = head?.id ?? 0, known = new Set(list.map((task) => task.id));
-  const children = Map.groupBy(list, (task) => known.has(task.parent_id) ? task.parent_id : top);
+  const top = head?.id ?? 0, known = new Set(shown.map((task) => task.id));
+  const children = Map.groupBy(shown, (task) => known.has(task.parent_id) ? task.parent_id : top);
   // a date that can't hold: past, or after the nearest open task above that has one
   const today = Temporal.Now.plainDateISO().toString(), day = (task: Task) => task.due.slice(0, 10);
   const warn = (task: Task, above?: Task): [string, string] | undefined =>
@@ -89,13 +108,15 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
     return html`<input class="-due${state ? ` ${state}` : ""}"${why ? html` title="${why}"` : ""}${value} aria-label="${l.due}">`;
   };
   // `sharedAbove`: a task above is shared, and so this one with it
-  const items = (parent: number, above?: Task, sharedAbove = false): HtmlString[] => (children.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-usr=${task.usr_id} data-repeat="${task.repeat ?? ""}"${task.done ? html` class=-done` : ""}>
+  const items = (parent: number, above?: Task, sharedAbove = false): HtmlString[] => (children.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-repeat="${task.repeat}"${task.done ? html` class=-done` : ""}>
     <div class=-row>
       <span class=-check><input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id) ?? ""}</span>
+      ${mark(task)}
       <textarea class=-title rows=1 required aria-label="${l.title}">${task.title}</textarea>
       <span class=-side>
-        ${task.description ? html`<button type=button class="u2-unstyle -noted" data-act=edit data-field=description title="${gist(task.description)}" aria-label="${l.description}"><u2-ico icon=notes>≡</u2-ico></button>` : ""}
-        ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who" data-act=edit data-field=usr title="${l.responsible}"><small>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</small></button>`}
+        ${task.description ? html`<button type=button class="u2-unstyle -noted" data-act=note aria-expanded=false title="${gist(task.description)}" aria-label="${l.description}"><u2-ico icon=notes>≡</u2-ico></button>` : ""}
+        ${task.estimate ? html`<button type=button class="u2-unstyle -estimate" data-act=edit data-field=estimate title="${l.estimate}"><small>${estimate(task.estimate)}</small></button>` : ""}
+        ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who" data-act=edit data-field=usr_id title="${l.responsible}"><small>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</small></button>`}
         ${sharedIds.has(task.id) || sharedAbove ? html`<button type=button class="u2-unstyle -shared${sharedIds.has(task.id) ? "" : " -through"}" data-act=edit data-field=shared title="${sharedIds.has(task.id) ? l.shared : l.through}" aria-label="${sharedIds.has(task.id) ? l.shared : l.through}"><u2-ico icon=group>👥</u2-ico></button>` : ""}
         ${task.repeat ? html`<button type=button class="u2-unstyle -repeat" data-act=edit data-field=repeat title="${often[task.repeat] ?? task.repeat}" aria-label="${often[task.repeat] ?? task.repeat}"><u2-ico icon=repeat>↻</u2-ico></button>` : ""}
         ${due(task, above)}
@@ -103,20 +124,17 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
         <button type=button data-act=edit>${l.details}</button>
       </span>
     </div>
-    ${task.description ? html`<template class=-description>${html.raw(sanitizeHtml(task.description, policy))}</template>` : ""}
     ${children.has(task.id) ? html`<ul>${items(task.id, task.due && !task.done ? task : above, sharedAbove || sharedIds.has(task.id))}</ul>` : ""}
   </li>`);
 
-  return html.async`<div class=u2-width${showDone ? html` data-done` : ""}${head ? html` data-root=${head.id}` : ""}>
-  ${head ? html`<h2 class=-head>${head.title} ${progress.get(head.id) ?? ""}</h2>` : ""}
-  ${list.length ? html`<ul class=-tree>${items(top, head?.due && !head.done ? head : undefined, !!head && sharedIds.has(head.id))}</ul>` : html.async`<p>${t`Nothing to do.`}</p>`}
+  return html.async`${head ? html`<h2 class=-head>${head.title} ${progress.get(head.id) ?? ""}</h2>` : ""}
+  ${shown.length ? html`<ul class=-tree>${items(top, head?.due && !head.done ? head : undefined, !!head && sharedIds.has(head.id))}</ul>` : html.async`<p>${t`Nothing to do.`}</p>`}
   ${root && !head ? "" : html.async`<form class=-new>
     <input name=title required autocomplete=off placeholder="${t`New task`}" aria-label="${t`New task`}">
     <button>${t`Add`}</button>
   </form>`}
   <label class=-show><input type=checkbox${showDone ? html` checked` : ""}> ${t`Show done tasks`}</label>
-  <template class=-groups>${groups.map((g) => html`<label><input type=checkbox name=${g.id}> ${g.name}</label>`)}</template>
-</div>`;
+  <template class=-groups>${groups.map((g) => html`<label><input type=checkbox name=${g.id}> ${g.name}</label>`)}</template>`;
 }
 
 /** The page's own: a new task, titled as the page, for the block to show what goes below it. */
@@ -136,6 +154,7 @@ const settingsSchema = { properties: {
 export const cms = {
   node: {
     render,
+    parts: { list },
     api,
     settingsSchema,
     widget: "pub/widget.js",

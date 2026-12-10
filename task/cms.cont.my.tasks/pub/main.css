@@ -43,6 +43,7 @@
     border-color: color-mix(in srgb, currentColor 25%, transparent);
   }
   .-who,
+  .-estimate,
   .-repeat,
   .-shared,
   .-noted {
@@ -59,11 +60,25 @@
   .-through {
     opacity: .35;
   }
-  :is(.-who, .-repeat, .-shared, .-noted):is(:hover, :focus-visible) {
+  :is(.-who, .-estimate, .-repeat, .-shared, .-noted):is(:hover, :focus-visible) {
     opacity: 1;
+  }
+  .-noted[aria-expanded=true] {
+    opacity: 1;
+  }
+  /* a description opened to read: below the title, in line with it */
+  .-description {
+    margin-inline-start: 2rem;
+    > :first-child {
+      margin-block-start: 0;
+    }
   }
   :is(.-repeat, .-shared, .-noted) u2-ico {
     --size: .85em;
+  }
+  .-priority {
+    font: inherit;
+    font-weight: 700;
   }
   .-due {
     font-variant-numeric: tabular-nums;
@@ -146,10 +161,32 @@
     font-size: .85em;
     opacity: .7;
   }
+  /* the short fields three to a row (when; how much and who), the rest full width; one column on a small screen */
   .-details {
     display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: .75rem;
     min-inline-size: min(32rem, 80vw);
+    @media (width < 36rem) {
+      grid-template-columns: 1fr;
+    }
+  }
+  .-details > * {
+    grid-column: 1 / -1;
+  }
+  .-details > :has(> [name=due], > [name=time], > [name=repeat], > label > [name=priority], > [name=estimate], > [name=usr_id]) {
+    grid-column: auto;
+  }
+  /* the priority's choices in a cell like the fields beside it */
+  .-details > fieldset:has([name=priority]) {
+    align-content: start;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    legend {
+      padding: 0;
+      margin-block-end: .25rem;
+    }
   }
   .-details label {
     display: grid;
@@ -159,11 +196,56 @@
     --u2-rte-toolbar: bold italic link bullets numbers;
     min-block-size: 6rem;
   }
-  .-details :is(input:not([type=checkbox]), select) {
+  .-details :is(input:not([type=checkbox], [type=radio]), select) {
     inline-size: 100%;
+  }
+  /* just saved: a moment's outline, fading */
+  .-details .-saved {
+    animation: task-saved 1.5s ease-out;
+  }
+  /* the groups side by side, as many as fit */
+  .-details fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
   }
   .-details fieldset label {
     display: block;
+  }
+  /* the title is what the task is: it stands out, like a heading */
+  .-details [name=title] {
+    font-size: 1.3em;
+    font-weight: 600;
+  }
+  /* the task above, a way up */
+  .-details .-up {
+    justify-self: start;
+    font: inherit;
+    opacity: .7;
+  }
+  /* the tasks below: one to a line, the done ones struck through; many scroll */
+  .-details .-below {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    max-block-size: 15rem;
+    overflow-y: auto;
+    /* the title a link, as it opens it: ticking is the box's */
+    [data-open] {
+      font: inherit;
+      text-align: start;
+      color: var(--color);
+      text-decoration: underline;
+      &::after {
+        content: " ›";
+      }
+      &:is(:hover, :focus-visible) {
+        color: var(--color-text);
+      }
+    }
+    .-done {
+      text-decoration: line-through;
+      opacity: .5;
+    }
   }
   .-new {
     display: flex;
@@ -172,5 +254,13 @@
   }
   .-new input {
     flex: 1;
+  }
+}
+@keyframes task-saved {
+  from {
+    outline: 2px solid var(--color-green, seagreen);
+  }
+  to {
+    outline: 2px solid transparent;
   }
 }

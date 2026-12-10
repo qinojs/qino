@@ -4,7 +4,6 @@
   "All of one's tasks": "Alle eigenen Aufgaben",
   "At the top": "Zuoberst",
   "Below": "Unter",
-  "Cancel": "Abbrechen",
   "Daily": "Täglich",
   "Delete": "Löschen",
   "Delete this task and the tasks below it?": "Diese Aufgabe und alle darunter löschen?",
@@ -25,7 +24,6 @@
   "Please sign in to see your tasks.": "Melde dich an, um deine Aufgaben zu sehen.",
   "Repeat": "Wiederholen",
   "Responsible": "Zuständig",
-  "Save": "Speichern",
   "Shared": "Geteilt",
   "Shared with": "Geteilt mit",
   "Shared with a task above": "Mit einer Aufgabe darüber geteilt",
@@ -37,5 +35,14 @@
   "Title of the task": "Titel der Aufgabe",
   "Weekly": "Wöchentlich",
   "Yearly": "Jährlich",
-  "{0} of {1} done": "{0} von {1} erledigt"
+  "{0} of {1} done": "{0} von {1} erledigt",
+  "Priority": "Priorität",
+  "None": "Keine",
+  "Low": "Niedrig",
+  "Medium": "Mittel",
+  "High": "Hoch",
+  "Priority: {0}": "Priorität: {0}",
+  "Estimate": "Aufwand",
+  "Close": "Schliessen",
+  "Tasks below": "Unter-Tasks"
 }

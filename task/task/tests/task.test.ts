@@ -2,7 +2,10 @@ import { test } from "node:test";
 import { App, fs } from "@qino/qino";
 import { assertEquals } from "@qino/qino/tests";
 
-import { access, add, EDIT, grant, grants, remove, set, tasks } from "../mod.ts";
+import { access, add, EDIT, grant, grants, level, remove, set, tasks, urgency } from "../mod.ts";
+import { unixTime } from "@qino/qino";
+
+import type { Task } from "../mod.ts";
 
 async function withApp(fn: (app: App) => Promise<void>) {
   const dir = await fs.tempDir();
@@ -130,3 +133,38 @@ test("a time in a zone is stored with its offset; a due unreadable is refused", 
   assertEquals(await set(app, 7, id, { due: "2026-12-15T09:00[Nowhere/Never]" }), false);
   assertEquals(await add(app, 7, { title: "bad", due: "2026-13-45T09:00[Europe/Zurich]" }), undefined);
 }));
+
+test("a priority from 0 to HIGH, nothing beyond; an estimate in minutes", () => withApp(async (app) => {
+  const id = (await add(app, 1, { title: "a" }))!;
+  assertEquals(await set(app, 1, id, { priority: 80 }), true);
+  assertEquals(await set(app, 1, id, { priority: 101 }), false);
+  assertEquals((await tasks(app, 1))[0].priority, 80);
+  assertEquals([0, 10, 20, 50, 80, 100].map(level), [0, 0, 1, 2, 2, 3]);
+  assertEquals(await set(app, 1, id, { estimate: 30 }), true);
+  assertEquals(await set(app, 1, id, { estimate: -5 }), false);
+  assertEquals((await tasks(app, 1))[0].estimate, 30);
+}));
+
+test("urgency: the due nearing, being new, quick, the priority", () => {
+  const day = (days: number) => Temporal.Now.plainDateISO().add({ days }).toString();
+  // beyond a task without a priority, which counts 1.5
+  const u = (task: Partial<Task>) => (urgency({ due: "", created: 0, priority: 0, estimate: 0, ...task } as Task) - 1.5).toFixed(1);
+  assertEquals(u({}), "0.0");
+  assertEquals(u({ due: day(0) }), "3.9");
+  assertEquals(u({ due: day(7) }), "1.5");
+  assertEquals(Number(u({ due: day(-3) })) > Number(u({ due: day(0) })), true);
+  assertEquals(u({ created: unixTime() }), "4.0");
+  assertEquals(u({ created: unixTime() - 4 * 3600 }), "2.0");
+  assertEquals(u({ priority: 100 }), "1.5");
+  assertEquals(u({ estimate: 15 }), "1.2");
+  assertEquals(u({ estimate: 60 }), "0.5");
+});
+
+test("urgency: each priority up weighs it, none halves; a due not set comes from above, counting less", () => {
+  const task = (id: number, parent_id: number, more: Partial<Task> = {}) => ({ id, parent_id, due: "", created: 0, priority: 0, estimate: 0, ...more }) as Task;
+  const issues = task(1, 0, { priority: 50, due: Temporal.Now.plainDateISO().toString() });
+  const byId = new Map([[1, issues]]);
+  assertEquals(urgency(task(2, 1, { priority: 100 }), byId).toFixed(2), (3 * .75 + Math.log2(15) * .8).toFixed(2));
+  assertEquals(urgency(task(2, 1), byId).toFixed(2), (3 * .75 * .5 + Math.log2(15) * .8).toFixed(2));
+  assertEquals(urgency(task(2, 1)), 1.5);
+});
