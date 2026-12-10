@@ -68,7 +68,7 @@ export class ResHtml {
 
     ret += importmaps; // must precede anything that loads a module
 
-    for (const [name, item] of Object.entries(this.link)) ret += `<link href="${hee(name)}"${attrs(item)}>\n`;
+    for (const [name, item] of Object.entries(this.link)) ret += `<link${attrs(item)} href="${hee(name)}">\n`;
 
     ret += this.head;
 
@@ -105,9 +105,12 @@ class InlineScripts extends Map<string, Record<string, string>> {
   }
 }
 
-/** Attributes as HTML, skipping keys that aren't plain attribute names. */
+/** Attributes as HTML, skipping keys that aren't plain attribute names; empty values render as
+ *  boolean attributes, plain words unquoted. */
+const NAME = /^[a-zA-Z][\w-]*$/, WORD = /^[a-zA-Z]+$/;
 const attrs = (o: Record<string, string>) =>
-  Object.keys(o).map((k) => /^[a-zA-Z][\w-]*$/.test(k) ? ` ${k}="${hee(o[k])}"` : "").join("");
+  Object.keys(o).map((k) => NAME.test(k) ? ` ${k}${attrValue(o[k])}` : "").join("");
+const attrValue = (v: string) => v === "" ? "" : WORD.test(v) ? `=${v}` : `="${hee(v)}"`;
 
 /** JSON serialized safely for inlining into a <script> element (escapes `<` so `</script>` can't break out).
  *  Indented, to read it in the page source; compression takes back the whitespace. */

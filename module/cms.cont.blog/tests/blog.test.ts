@@ -41,7 +41,7 @@ test("blog lists published posts and serves escaped Atom and RSS feeds", async (
     assert(!/<h2><a[^>]*>Scheduled draft<\/a>/.test(document));
     assertStringIncludes(document, "application/atom+xml");
     assertStringIncludes(document, "application/rss+xml");
-    assertStringIncludes(document, `<link href="${url}" rel="alternate" hreflang="en">`);
+    assertStringIncludes(document, `<link rel=alternate hreflang=en href="${url}">`);
     assertStringIncludes(document, `<link rel="canonical" href="${url}">`);
     assertEquals(await app.db.one`SELECT text_id FROM page_text WHERE page_id = ${brief.id} AND name = '_description'`, undefined);
     await blog.title("en", "Notes & <em>more</em>");
@@ -109,7 +109,7 @@ test("blog archive pages only load their visible posts", async () => {
     assertStringIncludes(second, 'rel=prev');
     assertStringIncludes(second, `<link rel="canonical" href="${url}?cms_blog_page=2">`);
     const deUrl = "https://qino.test/" + await page.urlSeo("de");
-    assertStringIncludes(second, `href="${deUrl}?cms_blog_page=2" rel="alternate" hreflang="de"`);
+    assertStringIncludes(second, `<link rel=alternate hreflang=de href="${deUrl}?cms_blog_page=2">`);
   } finally {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await app.db.close();

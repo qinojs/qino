@@ -75,7 +75,7 @@ test("webapp adds browser metadata and conventional icon routes", async () => {
 
     const res = await app.fetch(new Request("https://qino.test/site/"));
     const out = await res.text();
-    assertStringIncludes(out, '<link href="/site/manifest.webmanifest" rel="manifest">');
+    assertStringIncludes(out, '<link rel=manifest href="/site/manifest.webmanifest">');
     assertEquals(out.includes('name="application-name"'), false);
     assertStringIncludes(out, '<meta name="theme-color" content="#123456">');
     assertStringIncludes(out, '<meta name="format-detection" content="telephone=no">');
