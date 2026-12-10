@@ -1,0 +1,17 @@
+{
+  "name": "cms.cont.dashboard.system",
+  "description": "Live system metrics (temperatures, CPU load, RAM, swap, disk) of the machine running the server; administrators only.",
+  "dependencies": [
+    "cms",
+    "u2"
+  ],
+  "files": [
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg",
+    "read.ts"
+  ]
+}
