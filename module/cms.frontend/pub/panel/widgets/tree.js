@@ -4,10 +4,12 @@ import { t } from '../../js/t.js';
 
 export default async function (widget, { node, dialogs, signal }) {
   const showContents = !!cms.panel.state.has('tree_show_c')?.get({ silent: true });
-  const [data, vs] = await Promise.all([
+  // the tree engine loads alongside the data, not after it
+  const [data, vs, { cmsTreeInit }] = await Promise.all([
     // open the branch down to what the panel is on — a content block, not just its page
     api.cms.tree.get({ filter: showContents ? '*' : 'p', expandTo: node.id }, { signal }),
     api.cms.node(node.id).get({}, { signal }),
+    import('../tree.js'),
   ]);
 
   widget.head = t`Structure`;
@@ -33,7 +35,6 @@ export default async function (widget, { node, dialogs, signal }) {
     </table>
   </div>`;
 
-  const { cmsTreeInit } = await import('../tree.js');
   await cmsTreeInit(data);
 
   const inp = widget.querySelector('#page-add');

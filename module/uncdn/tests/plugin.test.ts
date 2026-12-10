@@ -69,6 +69,25 @@ test("uncdn: a sheet in html.link is proxied, keeping its attributes", () => {
   assertEquals(csp["style-src"][remote], true); // the preconnect still points there
 });
 
+test("uncdn: what is preloaded is proxied as well, so it is the url the page then asks for", () => {
+  const html = new ResHtml();
+  const remote = "https://cdn.example/lib/";
+  html.link[remote + "a.js"] = { rel: "modulepreload" };
+  html.link[remote + "a.css"] = { rel: "preload", as: "fetch", crossorigin: "" };
+  html.link["/manifest.webmanifest"] = { rel: "manifest" };
+
+  const csp = new ResCsp();
+  csp["script-src"][remote] = true;
+  csp["style-src"][remote] = true;
+  rewriteHtml(html, "/app/", csp);
+
+  // the order is the preload priority, it stays
+  assertEquals(Object.keys(html.link), ["/app/uncdn/cdn.example/lib/a.js", "/app/uncdn/cdn.example/lib/a.css", "/manifest.webmanifest"]);
+
+  assertEquals(html.link["/app/uncdn/cdn.example/lib/a.js"], { rel: "modulepreload" });
+  assertEquals(html.link["/app/uncdn/cdn.example/lib/a.css"], { rel: "preload", as: "fetch", crossorigin: "" });
+});
+
 test("uncdn: a source no html asset names survives — an import inside a script may need it", () => {
   const html = new ResHtml();
   const csp = new ResCsp();

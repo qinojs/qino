@@ -153,13 +153,10 @@ export function rewriteHtml(html: ResHtml, appUrl: string, csp: ResCsp, allowed 
   html.legacyScripts = mapSet(html.legacyScripts, rwScript);
   html.scripts       = mapSet(html.scripts, rwScript);
   html.styles        = mapSet(html.styles, rwStyle);
-  // sheets with attributes (media) are in html.link, not html.styles — rewrite them too
-  for (const [url, attr] of Object.entries(html.link)) {
-    const to = attr.rel === "stylesheet" ? rwStyle(url) : url;
-    if (to === url) continue;
-    delete html.link[url];
-    html.link[to] = attr;
-  }
+  // sheets with attributes and preloads; rebuilt to keep the order
+  html.link = Object.fromEntries(Object.entries(html.link).map(([url, attr]) => [
+    attr.rel === "modulepreload" || attr.as === "script" ? rwScript(url)
+    : attr.rel === "stylesheet" || attr.rel === "preload" ? rwStyle(url) : url, attr]));
 
   // Remove origins now served locally, but only those rewritten here: others may still be used by
   // imports inside scripts.
