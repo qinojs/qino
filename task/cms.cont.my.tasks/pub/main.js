@@ -4,7 +4,10 @@ import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 const t = tAll.in("cms.cont.my.tasks");
 const dialogs = () => import("@qino/u2/js/dialog/dialog.js");
-const editor = () => Promise.all([import("@qino/u2/el/rte/rte.js"), import("@qino/u2/js/rte/link.js")]);
+// u2 elements only export their class: defined here, else the page's u2 (its layout's version) would take it
+const editor = () => Promise.all([import("@qino/u2/el/rte/rte.js").then(({ default: U2Rte }) => {
+  customElements.get("u2-rte") || customElements.define("u2-rte", U2Rte);
+}), import("@qino/u2/js/rte/link.js")]);
 
 /** What the details form holds of a task, by the task's own names; the due is put together of date and time. */
 const FIELDS = ["title", "description", "repeat", "priority", "estimate", "usr_id", "parent_id"];
@@ -61,7 +64,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
         input.checked = false;
         return false;
       }
-      await api.task[id].patch({ done: input.checked });
+      await api.task.task[id].patch({ done: input.checked });
       // done fades out and goes a little later; a repeating one comes back with its next due at once
       if (el.hasAttribute("data-done") || item.dataset.repeat) return;
       item.classList.toggle("-leaving", input.checked);
@@ -70,12 +73,12 @@ initNode("cont.my.tasks", (el, { signal }) => {
     });
     if (input.matches(".-due")) {
       input.defaultValue = input.value; // the markup knows it has a date: it stays in sight
-      return run(() => api.task[id].patch({ due: dueOf(input.value, input.dataset.zone) })); // anew: the order and what's overdue or late follow it
+      return run(() => api.task.task[id].patch({ due: dueOf(input.value, input.dataset.zone) })); // anew: the order and what's overdue or late follow it
     }
     if (!input.matches(".-title")) return;
     const title = input.value.replace(/\s+/g, " ").trim(); // a title is one line, however long
     if (!title) return reload(); // a task keeps a title
-    run(() => api.task[id].patch({ title }), false);
+    run(() => api.task.task[id].patch({ title }), false);
   }, { signal });
 
   // Enter ends a title, it doesn't break it
@@ -89,7 +92,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
     if (!e.target.matches(".-new")) return;
     e.preventDefault();
     const title = e.target.elements.title.value.trim();
-    if (title) run(() => api.task.post({ title, parent_id: Number(el.dataset.root ?? 0) }));
+    if (title) run(() => api.task.tasks.post({ title, parent_id: Number(el.dataset.root ?? 0) }));
   }, { signal });
 
   el.addEventListener("click", async (e) => {
@@ -99,7 +102,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
     const dialog = await dialogs();
     if (act === "add") {
       const title = (await dialog.prompt(await t`New task`))?.trim();
-      if (title) run(() => api.task.post({ title, parent_id: Number(id) }));
+      if (title) run(() => api.task.tasks.post({ title, parent_id: Number(id) }));
     } else if (act === "edit") edit(dialog, id, e.target.closest("[data-act]").dataset.field);
   }, { signal });
 
@@ -110,19 +113,19 @@ initNode("cont.my.tasks", (el, { signal }) => {
     if (open) return row.nextElementSibling.remove();
     const box = document.createElement("div");
     box.className = "-description";
-    box.setHTML((await api.task[id].get()).description);
+    box.setHTML((await api.task.task[id].get()).description);
     row.after(box);
   }, false);
 
   /** All of a task in one form, the field named `focus` focused: each change saved at once, or the task deleted. */
   const edit = (dialog, id, focus) => run(async () => {
     // from the server, not the list: a task done, or not in it, opens as well; one that can't, unlinked
-    const task = await api.task[id].get().catch((e) => (link(null), Promise.reject(e)));
+    const task = await api.task.task[id].get().catch((e) => (link(null), Promise.reject(e)));
     link(id);
     const item = el.querySelector(`.-tree [data-id="${id}"]`), top = el.dataset.root ?? "0", parent = String(task.parent_id);
-    const [people, grants, openBelow, doneBelow, above] = await Promise.all([api.task[id].people.get(), api.task[id].access.get(),
-      api.task.get({ parent_id: Number(id) }), api.task.get({ parent_id: Number(id), done: true }),
-      parent !== top && parent !== "0" ? api.task[parent].get().catch(() => null) : null, editor()]);
+    const [people, grants, openBelow, doneBelow, above] = await Promise.all([api.task.task[id].people.get(), api.task.task[id].access.get(),
+      api.task.tasks.get({ parent_id: Number(id) }), api.task.tasks.get({ parent_id: Number(id), done: true }),
+      parent !== top && parent !== "0" ? api.task.task[parent].get().catch(() => null) : null, editor()]);
     const had = new Set(grants.map((g) => String(g.grp_id)));
     const form = document.createElement("div");
     form.className = "-details";
@@ -221,13 +224,13 @@ initNode("cont.my.tasks", (el, { signal }) => {
       // sharing first: who may be responsible can depend on it
       for (const box of f.querySelectorAll("fieldset[name=shared] input")) {
         if (box.checked === had.has(box.name)) continue;
-        await api.task[id].access[box.name].put({ access: box.checked ? 2 : 0 });
+        await api.task.task[id].access[box.name].put({ access: box.checked ? 2 : 0 });
         box.checked ? had.add(box.name) : had.delete(box.name);
         fields.push(box);
       }
       const keys = Object.keys(next).filter((key) => next[key] !== saved[key]);
       if (keys.length) {
-        await api.task[id].patch(Object.fromEntries(keys.map((key) =>
+        await api.task.task[id].patch(Object.fromEntries(keys.map((key) =>
           [key, key === "due" ? dueOf(next.due, zone) : typeof task[key] === "number" ? Number(next[key]) : next[key]])));
       }
       saved = next;
@@ -235,7 +238,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
     });
     /** A task below ticked off or opened again. */
     const tick = (box) => queued(async () => {
-      await api.task[box.value].patch({ done: box.checked });
+      await api.task.task[box.value].patch({ done: box.checked });
       box.parentElement.classList.toggle("-done", box.checked);
       shown([box]);
     });
@@ -271,7 +274,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
     }
     link(null);
     if (chosen !== "delete" || !await dialog.confirm(await t`Delete this task and the tasks below it?`)) return false; // shown already
-    return api.task[id].delete();
+    return api.task.task[id].delete();
   });
 
   // a linked task opens in the first such block on the page: on load, and when the hash changes

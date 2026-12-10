@@ -23,7 +23,7 @@ export const css = `.-myTasks {
 
 export default async function (widget, { node, signal }) {
   const ref = api.cms.node(node.id);
-  const [settings, list] = await Promise.all([ref.settings.get({}, { signal }), api.task.get({}, { signal })]);
+  const [settings, list] = await Promise.all([ref.settings.get({}, { signal }), api.task.tasks.get({}, { signal })]);
   const now = Number(settings.task ?? 0);
   // to choose from: the open tasks one sees that have tasks below, as a tree, the one set even if it isn't among them;
   // mostly a page gets a branch of its own, so making one comes first
@@ -60,7 +60,7 @@ export default async function (widget, { node, signal }) {
   widget.on("change", "[data-title]", async (input) => {
     const title = input.value.trim();
     if (!title) return void (input.value = current.title); // a task keeps a title
-    await api.task[now].patch({ title }, { signal });
+    await api.task.task[now].patch({ title }, { signal });
     await show();
   });
   widget.on("click", "[data-create]", async () => {

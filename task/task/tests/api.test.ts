@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { App, fs, invoke, requestStorage } from "@qino/qino";
+import { App, fs, invoke, requestStorage, toTools } from "@qino/qino";
 import { assertEquals, assertRejects, testContext } from "@qino/qino/tests";
 
 import { api } from "../plugin.ts";
@@ -18,30 +18,35 @@ test("api: add, share with a group, hand over, and the group member edits", asyn
     await app.db.table("usr_grp").insert({ usr_id: 7, grp_id: 3 });
     await app.db.table("usr_grp").insert({ usr_id: 8, grp_id: 3 });
 
-    const { id } = await as<{ id: number }>(7, "POST", "/", { title: "top" });
-    await assertRejects(() => as(8, "PATCH", `/${id}`, { done: true }));
-    await as(7, "PUT", `/${id}/access/3`, { access: 2 });
-    assertEquals(await as(8, "GET", `/${id}/access`), [{ grp_id: 3, access: 2 }]);
-    const people = (await as<{ id: number }[]>(8, "GET", `/${id}/people`)).map((p) => p.id);
+    const { id } = await as<{ id: number }>(7, "POST", "/tasks", { title: "top" });
+    await assertRejects(() => as(8, "PATCH", `/task/${id}`, { done: true }));
+    await as(7, "PUT", `/task/${id}/access/3`, { access: 2 });
+    assertEquals(await as(8, "GET", `/task/${id}/access`), [{ grp_id: 3, access: 2 }]);
+    const people = (await as<{ id: number }[]>(8, "GET", `/task/${id}/people`)).map((p) => p.id);
     assertEquals(people.sort(), [7, 8]);
-    await as(8, "PATCH", `/${id}`, { usr_id: 8, title: "renamed" });
-    assertEquals((await as<{ title: string; usr_id: number }[]>(7, "GET", "/")).map((t) => [t.title, Number(t.usr_id)]), [["renamed", 8]]);
-    await as(7, "PUT", `/${id}/access/3`, { access: 0 });
-    assertEquals(await as(7, "GET", "/"), []);
-    await assertRejects(() => as(7, "PUT", `/${id}/access/4`, { access: 2 }));
+    await as(8, "PATCH", `/task/${id}`, { usr_id: 8, title: "renamed" });
+    assertEquals((await as<{ title: string; usr_id: number }[]>(7, "GET", "/tasks")).map((t) => [t.title, Number(t.usr_id)]), [["renamed", 8]]);
+    await as(7, "PUT", `/task/${id}/access/3`, { access: 0 });
+    assertEquals(await as(7, "GET", "/tasks"), []);
+    await assertRejects(() => as(7, "PUT", `/task/${id}/access/4`, { access: 2 }));
 
     // the tasks right below one, open or done
-    const top = await as<{ id: number }>(7, "POST", "/", { title: "list" });
-    const step = await as<{ id: number }>(7, "POST", "/", { title: "step", parent_id: top.id });
-    await as(7, "POST", "/", { title: "next", parent_id: top.id });
-    await as(7, "PATCH", `/${step.id}`, { done: true });
+    const top = await as<{ id: number }>(7, "POST", "/tasks", { title: "list" });
+    const step = await as<{ id: number }>(7, "POST", "/tasks", { title: "step", parent_id: top.id });
+    await as(7, "POST", "/tasks", { title: "next", parent_id: top.id });
+    await as(7, "PATCH", `/task/${step.id}`, { done: true });
     const titles = (list: { title: string }[]) => list.map((t) => t.title);
-    assertEquals(titles(await as(7, "GET", "/", { parent_id: top.id })), ["next"]);
-    assertEquals(titles(await as(7, "GET", "/", { parent_id: top.id, done: true })), ["step"]);
-    assertEquals((await as<{ title: string }>(7, "GET", `/${step.id}`)).title, "step");
-    await assertRejects(() => as(8, "GET", `/${step.id}`));
+    assertEquals(titles(await as(7, "GET", "/tasks", { parent_id: top.id })), ["next"]);
+    assertEquals(titles(await as(7, "GET", "/tasks", { parent_id: top.id, done: true })), ["step"]);
+    assertEquals((await as<{ title: string }>(7, "GET", `/task/${step.id}`)).title, "step");
+    await assertRejects(() => as(8, "GET", `/task/${step.id}`));
   } finally {
     await app.db.close();
     await fs.remove(dir, { recursive: true });
   }
+});
+
+test("api: every route is a tool of its own name, the list and a task too", () => {
+  const names = toTools({ task: api }).map((t) => t.name);
+  assertEquals(names.includes("task_tasks_get") && names.includes("task_task_get"), true);
 });

@@ -18,7 +18,7 @@ initNode("cont.my.tasks.focus", (el, { signal }) => {
     if (!item) return;
     clearTimeout(later);
     item.classList.toggle("-leaving", box.checked);
-    await api.task[item.dataset.id].patch({ done: box.checked }).catch((e) => (console.warn("task", e), reload()));
+    await api.task.task[item.dataset.id].patch({ done: box.checked }).catch((e) => (console.warn("task", e), reload()));
     if (el.querySelector(".-leaving")) later = setTimeout(reload, LEAVE);
   }, { signal });
 
@@ -28,7 +28,7 @@ initNode("cont.my.tasks.focus", (el, { signal }) => {
     if (!details.open || !item || details.dataset.loaded) return;
     details.dataset.loaded = "1";
     const box = details.appendChild(document.createElement("div"));
-    box.setHTML((await api.task[item.dataset.id].get()).description);
+    box.setHTML((await api.task.task[item.dataset.id].get()).description);
   }, { capture: true, signal });
 
   const timer = setInterval(() => el.contains(document.activeElement) || el.querySelector(".-leaving, details[open]") || reload(), EVERY);

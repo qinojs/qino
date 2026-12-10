@@ -38,8 +38,8 @@ not set comes from the nearest task above.
 
 `description` is HTML as the editor wrote it, stored as it is: whoever shows it sanitizes it.
 
-API (`/api/task`, signed-in users, the tasks they see): `GET` (`?done`, `?parent_id`), `POST`, `GET :id`, `PATCH :id`, `DELETE :id`,
-`GET :id/people`, `GET :id/access`, `PUT :id/access/:grp`.
+API (`/api/task`, signed-in users, the tasks they see): `GET tasks` (`?done`, `?parent_id`), `POST tasks`, `GET task/:task`,
+`PATCH task/:task`, `DELETE task/:task`, `GET task/:task/people`, `GET task/:task/access`, `PUT task/:task/access/:grp`.
 
 The page block `cms.cont.my.tasks` shows them as a tree to work on, `cms.cont.my.tasks.focus` the signed-in user's own,
 the most urgent first, in plain markup.
