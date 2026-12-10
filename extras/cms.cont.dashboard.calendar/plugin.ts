@@ -24,6 +24,7 @@ const settingsSchema = {
     },
     account: { type: "string", description: "Which connected Google account, by its address; the first by default." },
     days: { type: "integer", minimum: 1, maximum: 60, default: 7, description: "How many days ahead, today included." },
+    url: { type: "string", description: "Where the heading links to, e.g. the calendar's web view." },
     title: { type: "string", description: "Heading of the tile." },
   },
 };
@@ -66,7 +67,8 @@ async function google(app: App, usrId: number, account: string, period: Period):
   const { items: calendars = [] } = await get("users/me/calendarList");
   const lists = await Promise.all(calendars.filter((c: { selected?: boolean }) => c.selected)
     .map((c: { id: string }) => get(`calendars/${encodeURIComponent(c.id)}/events?${q}`)));
-  return fromGoogle(lists.flatMap((l) => l.items ?? []));
+  // Google matches all-day events in UTC: yesterday's would show today too
+  return fromGoogle(lists.flatMap((l) => l.items ?? [])).filter((e) => overlaps(e, period, { timeZone: period.timeZone }));
 }
 
 const epoch = (value: string, zone: string) => instant(value, zone).epochMilliseconds;
@@ -95,11 +97,12 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const t = node.app.t.in(NAME);
   u2.assets(ctx, ["class/card/card.css"]);
   const title = String(node.settings.title() || "") || await t`Calendar`;
-  const head = html`<header class=-head>${title}</header>`;
+  const urls = String(node.settings.urls() ?? "").split(",").map((u) => u.trim()).filter(Boolean);
+  const url = String(node.settings.url() || (urls.length ? "" : "https://calendar.google.com/"));
+  const head = html`<header class=-head>${url ? html`<a href=${url} target=_blank rel=noopener>${title}</a>` : title}</header>`;
   // A private calendar: not for every visitor.
   if (!ctx.user?.superuser) return html.async`<article class=u2-card>${head}<p>${t`Only for administrators.`}</p></article>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
-  const urls = String(node.settings.urls() ?? "").split(",").map((u) => u.trim()).filter(Boolean);
 
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone; // the machine's: this runs on the owner's computer
   const today = Temporal.Now.plainDateISO(zone);

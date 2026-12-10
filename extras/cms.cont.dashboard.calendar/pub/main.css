@@ -5,6 +5,9 @@
     letter-spacing: .05em;
     text-transform: uppercase;
     opacity: .7;
+    a {
+      color: inherit;
+    }
   }
   ul {
     margin: 0;

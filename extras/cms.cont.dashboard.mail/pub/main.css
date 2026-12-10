@@ -51,6 +51,10 @@
     text-overflow: ellipsis;
     opacity: .8;
   }
+  a.-subject {
+    color: inherit;
+    text-decoration: none;
+  }
   small {
     opacity: .6;
   }

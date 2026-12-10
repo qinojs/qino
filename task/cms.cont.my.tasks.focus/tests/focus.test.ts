@@ -6,7 +6,7 @@ import { cms } from "../plugin.ts";
 const day = (days: number) => Temporal.Now.plainDateISO().add({ days }).toString();
 
 const render = async (userId: number, rows: Record<string, unknown>[] = [], settings: Record<string, unknown> = {}) => {
-  const ctx = { lang: "en", userId, res: { headers: new Headers() } };
+  const ctx = { lang: "en", userId, res: { headers: new Headers(), html: { importMap: new Map([["@u2/", ""]]), styles: new Set(), scripts: new Set() } } };
   const app = { db: { query: () => Promise.resolve(rows.map((row) => ({ parent_id: 0, priority: 0, estimate: 0, created: 0, ...row }))) }, t: { in: () => (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((a, b, i) => a + b + (v[i] ?? ""), "") } };
   const nodeCms = { url: (v: string, ret: { target?: string }) => Promise.resolve(v === "9" ? (ret.target = "_self", "/tasks") : undefined) };
   const node = { app, cms: nodeCms, settings: new Proxy({}, { get: (_, k) => () => settings[k as string] }) };
@@ -26,7 +26,7 @@ test("one's own tasks, below others too, not those with open ones below; the ove
     { id: 5, usr_id: 7, title: "gone", due: "2020-01-01" },
   ]);
   assertStringIncludes(out, `<li data-id=5 class=-late>`);
-  assertStringIncludes(out, "<span><small>&lt;b&gt;late&lt;/b&gt;</small> later</span>");
+  assertStringIncludes(out, "<span><small class=-parent>&lt;b&gt;late&lt;/b&gt;</small> later</span>");
   assertEquals(out.includes(`<li data-id=1`), false);
   assertStringIncludes(out, `<li data-id=2>`);
   assertStringIncludes(out, `<li data-id=3>`);
@@ -44,6 +44,8 @@ test("the most urgent first: new, high priority, due", async () => {
   ]);
   assertStringIncludes(out, `<abbr class=-priority title="Priority: High">!!!</abbr> high`);
   assertStringIncludes(out, `<time class=-estimate datetime=PT90M>1 hr, 30 min</time>`);
+  assertStringIncludes(out, `<span><small class=u2-badge>new</small> new</span>`);
+  assertEquals(out.split("u2-badge").length - 1, 1);
   assertEquals(["new", "today", "high", "old"].map((t) => out.indexOf(`${t}</span>`)).every((at, i, all) => at > (all[i - 1] ?? -1)), true);
 });
 

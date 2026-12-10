@@ -1,8 +1,8 @@
 import { test } from "node:test";
-import { assertEquals } from "@qino/qino/tests";
+import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
 
 import { parse, time } from "../ics.ts";
-import { between, fromGoogle } from "../plugin.ts";
+import { between, cms, fromGoogle } from "../plugin.ts";
 
 const ICS = [
   "BEGIN:VCALENDAR",
@@ -43,4 +43,16 @@ test("fromGoogle reads dates and offset times, drops cancelled", () => {
     { status: "cancelled", start: {}, end: {} },
   ]);
   assertEquals(items.map((i) => [i.title, i.start, i.location]), [["Day", "2026-12-09", undefined], ["Call", "2026-12-10T09:00:00+01:00", "Zoom"]]);
+});
+
+test("the heading links to Google Calendar, unless iCal addresses or an own url are set", async () => {
+  const render = async (settings: Record<string, unknown>) => {
+    const ctx = { lang: "en", userId: 1, user: null, res: { headers: new Headers(), html: { importMap: new Map([["@u2/", ""]]), styles: new Set(), scripts: new Set() } } };
+    const app = { t: { in: () => (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((a, b, i) => a + b + (v[i] ?? ""), "") } };
+    const node = { app, settings: new Proxy({}, { get: (_, key: string) => () => settings[key] }) };
+    return String(await cms.node.render(node as never, { ctx } as never));
+  };
+  assertStringIncludes(await render({}), "<a href=https://calendar.google.com/");
+  assertEquals((await render({ urls: "https://x/a.ics" })).includes("<a "), false);
+  assertStringIncludes(await render({ urls: "https://x/a.ics", url: "https://x/" }), "<a href=https://x/");
 });

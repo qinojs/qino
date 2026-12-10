@@ -1,4 +1,5 @@
-import { html } from "@qino/qino";
+import { html, unixTime } from "@qino/qino";
+import * as u2 from "@qino/qino/u2";
 import { duration, level, tasks, urgency } from "@qino/qino/task";
 
 import type { Ctx, HtmlString } from "@qino/qino";
@@ -8,6 +9,8 @@ import type { Task } from "@qino/qino/task";
 const NAME = "cms.cont.my.tasks.focus";
 /** How many tasks it shows unless set otherwise. */
 const MAX = 20;
+/** For how long a task counts as new, in seconds. */
+const NEW = 6 * 3600;
 
 const settingsSchema = {
   properties: {
@@ -28,10 +31,11 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const head = html`<h2>${url ? html`<a href=${url}${link.target === "_blank" ? html` target=_blank rel=noopener` : ""}>${title}</a>` : title}</h2>`;
   if (!ctx.userId) return html.async`<section>${head}<p>${t`Sign in to see your tasks.`}</p></section>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
+  u2.assets(ctx, ["class/badge/badge.css"]);
 
   const now = Temporal.Now.plainDateISO().toString(); // the server's day, as the calendar
   const date = new Intl.DateTimeFormat(ctx.lang, { day: "numeric", month: "short" });
-  const late = await t`Overdue`;
+  const late = await t`Overdue`, fresh = await t`new`, since = unixTime() - NEW;
   const lasts = new Intl.DurationFormat(ctx.lang, { style: "short" });
   // a priority as many marks as its level, named on hover
   const priority = await Promise.all([t`Low`, t`Medium`, t`High`].map(async (name) => t`Priority: ${await name}`));
@@ -42,7 +46,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const rows = list.map(([, task]) => {
     const above = byId.get(task.parent_id), marks = level(task.priority);
     const day = task.due.slice(0, 10), over = !!day && day < now;
-    const text = html`${above ? html`<small>${above.title}</small> ` : ""}${marks ? html`<abbr class=-priority title="${priority[marks - 1]}">${"!".repeat(marks)}</abbr> ` : ""}${task.title}`;
+    const text = html`${above ? html`<small class=-parent>${above.title}</small> ` : ""}${task.created > since ? html`<small class=u2-badge>${fresh}</small> ` : ""}${marks ? html`<abbr class=-priority title="${priority[marks - 1]}">${"!".repeat(marks)}</abbr> ` : ""}${task.title}`;
     return html`<li data-id=${task.id}${over ? html` class=-late` : ""}>
       <input type=checkbox aria-label="${task.title}">
       ${task.description ? html`<details><summary>${text}</summary></details>` : html`<span>${text}</span>`}

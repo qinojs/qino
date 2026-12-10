@@ -25,7 +25,7 @@ const settingsSchema = {
 };
 
 export type Account = { host: string; port: number; user: string; pass: string; mailbox: string };
-export type Unread = { total: number; mails: { from: string; subject: string; date: number }[] };
+export type Unread = { total: number; mails: { from: string; subject: string; date: number; url?: string }[] };
 
 const boxes = new WeakMap<App, Map<string, { at: number; unread: Promise<Unread | undefined> }>>();
 
@@ -58,7 +58,8 @@ async function gmail(app: App, usrId: number, { user, mailbox }: Account, count:
   const mails = await Promise.all((list.messages ?? []).map(async ({ id }: { id: string }) => {
     const m = await get(`messages/${id}?${head}`);
     const header = (name: string) => m.payload?.headers?.find((h: { name: string }) => h.name.toLowerCase() === name.toLowerCase())?.value;
-    return { from: sender(header("From")), subject: header("Subject") ?? "", date: Number(m.internalDate) };
+    const url = `https://mail.google.com/mail/${user ? `?authuser=${encodeURIComponent(user)}` : ""}#all/${id}`;
+    return { from: sender(header("From")), subject: header("Subject") ?? "", date: Number(m.internalDate), url };
   }));
   return { total: Number(label.messagesUnread ?? 0), mails };
 }
@@ -118,7 +119,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const rows = box.mails.map((m) => html`<li>
     <span class=-from>${m.from}</span>
     <u2-time datetime=${new Date(m.date).toISOString()} type=relative></u2-time>
-    <span class=-subject>${m.subject}</span>
+    ${m.url ? html`<a class=-subject href=${m.url} target=_blank rel=noopener>${m.subject}</a>` : html`<span class=-subject>${m.subject}</span>`}
   </li>`);
   return html.async`<article class=u2-card>
     ${head(box.total)}
