@@ -40,8 +40,7 @@ const [
   t`The page has changed beyond what could be updated.`, t`Reload`, t`Detach`, t`Dock`, t`To the latest`,
 ]);
 
-await customElements.whenDefined("qino-cms");
-const host = document.querySelector("qino-cms"), root = host.shadowRoot;
+const root = cms.panelRoot, host = root.host; // the panel's, other <qino-cms> may be in the page
 host.addStyle(NAME + "/pub/chat.css");
 const alert = (message) => root.alert(message); // the CMS dialogs
 
