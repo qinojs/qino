@@ -268,8 +268,6 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
           qino.cms.clipboard = Number(settings.cms.clipboard() ?? 0);
           qino.cms.ui = await settings[name].ui ?? {};
           qino.cms.tourSeen = !!await settings[name].tour_seen;
-          const panel = await import(new URL("./view/panel.ts", import.meta.url).href);
-          html.content += String(await app.t.with("cms", () => panel.default?.()) ?? "");
 
           html.scripts.add(moduleUrl + "cms/pub/js/cms.js");
           await addUiStyles(ctx);

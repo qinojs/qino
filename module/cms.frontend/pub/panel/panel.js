@@ -1,5 +1,6 @@
 import { item } from "@qino/pub/settings.js";
 import { api } from "@qino/pub/api.js";
+import { html } from "@qino/pub/html.js";
 import { t } from "../js/t.js";
 
 import { root } from "../js/root.js";
@@ -20,7 +21,26 @@ if (!widgets.filled) widgets.set({});
 
 cms.panel = { state: uiState, sidebar, widgets };
 cms.panelRoot = root;
-const el = root.getElementById("panel");
+
+/* sidebar */
+const SIDEBAR_WIDGETS = {
+  tree: { src: "./widgets/tree.js", title: t`Structure`, tip: t`Overview. Create, move, delete pages...` },
+  settings: { src: "./widgets/settings.js", title: t`Settings`, tip: t`Settings, files, permissions of the current page` },
+  add: { src: "./widgets/add.js", title: t`Modules`, tip: t`Add content, e.g. a text field or a table` },
+  more: { src: "./widgets/more.js", title: t`More`, tip: t`CMS feedback, change password...` },
+};
+
+const el = Object.assign(document.createElement("div"), { id: "panel", popover: "manual", className: "qgCMS -open -sidebar-open" });
+// the texts are stored after the first visit: awaiting them is a microtask then
+el.innerHTML = await html.async`<div class=-sidebar>
+  <a class="-item qgCMS_editmode_switch -active" href="" title="Edit (E)"><div><i></i></div></a>
+  ${Object.entries(SIDEBAR_WIDGETS).map(([name, { title, tip }]) => html.async`<div class="-item${name === sidebar.value ? " -open" : ""}" itemid=${name}>
+    <div class=-content widget=${name}></div>
+    <div class=-title><div class=-text title="${tip}">${title}</div></div>
+  </div>`)}
+  <div class=-sensor></div>
+</div>`;
+root.prepend(el);
 // open once styled: the queue adopts in call order, so ui, off and chrome css are in too
 root.host.addStyle("cms.frontend/pub/panel/panel.css").then(() => el.showPopover());
 
@@ -33,20 +53,11 @@ root.addEventListener("error", (e) => {
   }));
 }, true);
 
-/* sidebar */
-const SIDEBAR_WIDGETS = {
-  add: "./widgets/add.js",
-  more: "./widgets/more.js",
-  settings: "./widgets/settings.js",
-  tree: "./widgets/tree.js",
-};
-
 const loadWidget = (widget) => {
   const widgetEl = findEl(el, '[widget="' + widget + '"]');
   if (!widgetEl) return;
   if (widgetEl.localName === "qcms-widget") return widgetEl.reload();
-  // sidebar items come from view/panel.ts; their widgets are named here
-  const src = SIDEBAR_WIDGETS[widget];
+  const src = SIDEBAR_WIDGETS[widget]?.src;
   if (!src) return;
   const context = { node: { id: cms.cont.active || nodeId }, dialogs: root };
   const mounted = widgetEl.firstElementChild;
@@ -76,7 +87,7 @@ function syncSidebar(value) {
   }
 }
 sidebar.addEventListener("set", e => syncSidebar(e.value));
-// The initially open item is only a frame (widgets don't render on the server), so fill it here.
+// The initially open item is only a frame, so fill it here.
 if (SIDEBAR_WIDGETS[sidebar.value]) loadWidget(sidebar.value);
 
 el.addEventListener("click", (e) => {
