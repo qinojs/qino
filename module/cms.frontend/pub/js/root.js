@@ -25,14 +25,12 @@ const base = Promise.all(['@qino/u2/css/classless/variables.css', '@qino/u2/css/
 
 customElements.define('qino-cms', class extends HTMLElement {
   connectedCallback() {
-this.hidden = false; // render it hidden, so it does not show unstyled
     if (this.shadowRoot) return;
     // enhance() from here on loads and registers u2 elements in the markup below
     const shadow = attachShadow(this, { mode: 'open' });
     shadow.append(...this.childNodes); // markup inside, e.g. a notice in the page
     base.then((sheets) => {
       shadow.adoptedStyleSheets = [...sheets, ...shadow.adoptedStyleSheets];
-      this.hidden = false; // render it hidden, so it does not show unstyled
     });
   }
   /** Anything mounting into the CMS root adds its stylesheet through here. */
