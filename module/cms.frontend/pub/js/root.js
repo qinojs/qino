@@ -21,7 +21,7 @@ const sheet = (href) => {
 // come with enhance()), the CMS chrome, and the site's chosen CMS UI on top.
 const base = Promise.all(['@qino/u2/css/classless/variables.css', '@qino/u2/css/classless/classless.css',
   '@qino/u2/css/classless/more.css', 'cms/pub/css/ui.css', 'cms.frontend/pub/css/off.css',
-  globalThis.qino?.cms?.uiModule?.concat('/pub/ui.css')].filter(Boolean).map(sheet));
+  globalThis.qino?.cms?.uiModule && globalThis.qino.cms.uiModule + '/pub/ui.css'].filter(Boolean).map(sheet));
 
 customElements.define('qino-cms', class extends HTMLElement {
   connectedCallback() {
