@@ -16,7 +16,7 @@
 		max-height:calc(100vh - 2rem);
 		overflow:auto;
 		> h3 { margin-top:0; }
-		> div {
+		> .-fields {
 			display:grid;
 			grid-template-columns:repeat(auto-fill, minmax(17rem, 1fr));
 			gap:.75rem 1.5rem;
@@ -25,6 +25,12 @@
 		.-in { display:flex; align-items:center; gap:.4rem; }
 		.-in > :first-child { flex:1 1 auto; min-width:0; width:auto; }
 		.-in > [hidden] { display:none; } /* .u2-unstyle's display outweighs u2's [hidden] rule */
+		> .-foot {
+			display:flex;
+			justify-content:flex-end;
+			gap:.5rem;
+			margin-top:1.25rem;
+		}
 	}
 	/* the table reaches the card's edges */
 	> [cms-part=list] { padding:0; }

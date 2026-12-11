@@ -168,7 +168,8 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (filters) filters = `<button type=button popovertarget=${pop}>${hee(await t`Filter`)}<span class=-count>${set ? ` (${set})` : ""}</span></button>
 		<div popover id=${pop} class="u2-card -filter">
 			<h3>${hee(await t`Filter`)}</h3>
-			<div>${filters}</div>
+			<div class=-fields>${filters}</div>
+			<div class=-foot><button type=button data-reset>${hee(await t`Reset`)}</button><button type=button popovertarget=${pop} popovertargetaction=hide>${hee(await t`ok`)}</button></div>
 		</div>`;
   const search = q.shown("search").length
     ? html`<input type=search class=-search placeholder="${await t`search`}…" value="${user.search ?? q.settings.search}">` : "";
