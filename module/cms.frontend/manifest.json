@@ -54,7 +54,6 @@
     "pub/panel/widgets/superuser.js",
     "pub/panel/widgets/tree.js",
     "pub/panel/widgets/txts.js",
-    "pub/panel/widgets/urls.js",
-    "view/panel.ts"
+    "pub/panel/widgets/urls.js"
   ]
 }
