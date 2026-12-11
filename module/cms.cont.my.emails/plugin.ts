@@ -15,15 +15,15 @@ export const cms = { node: { js: ["pub/main.js"], render, settingsSchema } };
 function render(node: Node, { ctx }: { ctx: Ctx }) {
   const t = node.app.t.in("cms.cont.my.emails");
   if (!ctx.user) return html.async`<p>${t`Please sign in.`}</p>`;
-  u2.assets(ctx, ["el/time/time.js"]);
+  u2.assets(ctx, ["el/time/time.js", "class/stack/stack.css"]);
   const single = !!node.settings.single();
   return html.async`<div ${single ? "data-single" : ""}>
   <div data-emails>${t`Loading…`}</div>
-  <form data-add>
+  <form class=u2-stack data-add>
     <u2-fields>
       ${t`Email address`} <input type=email name=address placeholder="name@example.com" required>
     </u2-fields>
-    <button>${single ? t`Set email address` : t`Add email address`}</button>
+    <div><button>${single ? t`Set email address` : t`Add email address`}</button></div>
   </form>
   <output class=-msg></output>
 </div>`;

@@ -15,15 +15,15 @@ export const cms = { node: { js: ["pub/main.js"], render, settingsSchema } };
 function render(node: Node, { ctx }: { ctx: Ctx }) {
   const t = node.app.t.in("cms.cont.my.phones");
   if (!ctx.user) return html.async`<p>${t`Please sign in.`}</p>`;
-  u2.assets(ctx, ["el/time/time.js"]);
+  u2.assets(ctx, ["el/time/time.js", "class/stack/stack.css"]);
   const single = !!node.settings.single();
   return html.async`<div ${single ? "data-single" : ""}>
   <div data-phones>${t`Loading…`}</div>
-  <form data-add>
+  <form class=u2-stack data-add>
     <u2-fields>
       ${t`Phone number`} <input type=tel name=number placeholder="+41 79 123 45 67" required>
     </u2-fields>
-    <button>${single ? t`Set phone number` : t`Add phone number`}</button>
+    <div><button>${single ? t`Set phone number` : t`Add phone number`}</button></div>
   </form>
   <output class=-msg></output>
 </div>`;
