@@ -1,24 +1,39 @@
 import { errMsg, unixTime } from "@qino/qino";
+import { ChannelError } from "@qino/qino/messaging";
 import { bot, call } from "@qino/qino/messaging.telegram";
 import { ingest, ProviderError } from "@qino/qino/social";
 
 import type { App } from "@qino/qino";
 import type { Post, Provider, Target } from "@qino/qino/social";
 
-async function configured(app: App) {
+/** The ids and @usernames listed in the setting. */
+async function listed(app: App) {
   const source = String(await app.settings["social.telegram"].targets ?? "").trim();
-  const ids = [...new Set(source.split(/[\s,]+/).filter(Boolean))];
-  return (await Promise.all(ids.map((id) => target(app, id).catch((e) => {
+  return [...new Set(source.split(/[\s,]+/).filter(Boolean))];
+}
+
+async function configured(app: App) {
+  const ids = await listed(app);
+  return (await Promise.all(ids.map((id) => call(app, "getChat", { chat_id: chatId(id) }).then(targetOf).catch((e) => {
     console.warn(`social.telegram: target ${id} failed —`, errMsg(e));
   })))).filter(target => target !== undefined);
 }
 
-async function target(app: App, id: string) {
-  const chat = await call(app, "getChat", { chat_id: /^-?\d+$/.test(id) ? Number(id) : id });
-  const label = String(chat.title ?? chat.username ?? chat.id);
+/** Whether `target` is configured — ids match directly, only @usernames need a lookup. */
+async function known(app: App, target: string) {
+  const ids = await listed(app);
+  if (ids.includes(target)) return true;
+  const chats = await Promise.all(ids.filter((id) => id.startsWith("@")).map((id) => call(app, "getChat", { chat_id: id })));
+  return chats.some((chat) => String(chat.id) === target);
+}
+
+const chatId = (id: string) => /^-?\d+$/.test(id) ? Number(id) : id;
+
+// deno-lint-ignore no-explicit-any
+function targetOf(chat: any) {
   return {
     id: String(chat.id),
-    label,
+    label: String(chat.title ?? (chat.username || chat.id)),
     ...(chat.username && { url: `https://t.me/${chat.username}` }),
   };
 }
@@ -28,10 +43,11 @@ async function target(app: App, id: string) {
 export async function receive(app: App, up: any): Promise<void> {
   const msg = up?.channel_post ?? up?.edited_channel_post ?? up?.message ?? up?.edited_message;
   if (!msg || msg.chat?.type === "private") return;
-  const target = (await configured(app)).find((item) => item.id === String(msg.chat.id));
-  if (!target) return;
-  const me = await bot(app);
-  await ingest(app, "telegram", [postOf(target, msg, Number(me.id))]);
+  // matched against the setting itself: a getChat per target would run on every webhook request
+  const { chat } = msg;
+  const name = chat.username && `@${chat.username}`.toLowerCase();
+  if (!(await listed(app)).some((id) => id === String(chat.id) || id.toLowerCase() === name)) return;
+  await ingest(app, "telegram", [postOf(targetOf(chat), msg, Number((await bot(app)).id))]);
 }
 
 // deno-lint-ignore no-explicit-any
@@ -52,21 +68,21 @@ function postOf(target: Omit<Target, "provider">, msg: any, botId?: number): Pos
   };
 }
 
+/** Telegram failures as social expects them, like `fetchJson`: a failed connection, 429 or 5xx is a
+ *  ProviderError to retry; a missing token or any other refusal is final. */
+const retryable = <T>(job: Promise<T>) => job.catch((e) => {
+  const status = Number((e as { status?: number }).status);
+  if (e instanceof ChannelError || status && status < 500 && status !== 429) throw e;
+  throw new ProviderError(`social.telegram: ${errMsg(e)}`, Number((e as { retryAfter?: number }).retryAfter) || undefined);
+});
+
 export const socialProvider: Provider = {
   name: "telegram",
   targets: configured,
   async publish(app, target, text) {
     if (!text || text.length > 4096) throw new Error("social.telegram: text must contain 1–4096 characters");
-    let msg;
-    try {
-      msg = await call(app, "sendMessage", { chat_id: Number(target), text });
-    } catch (e) {
-      const status = Number((e as { status?: number }).status);
-      if (status && status < 500 && status !== 429) throw e;
-      const retryAfter = Number((e as { retryAfter?: number }).retryAfter) || undefined;
-      throw new ProviderError(errMsg(e), retryAfter);
-    }
-    const username = String(msg.chat?.username ?? "");
-    return postOf({ id: target, label: String(msg.chat?.title ?? (username || target)), ...(username && { url: `https://t.me/${username}` }) }, msg);
+    if (!await retryable(known(app, target))) throw new Error(`social.telegram: unknown target ${target}`);
+    const msg = await retryable(call(app, "sendMessage", { chat_id: chatId(target), text }));
+    return postOf(targetOf({ ...msg.chat, id: target }), msg);
   },
 };

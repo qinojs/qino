@@ -3,6 +3,7 @@
   "description": "Publishes to Telegram channels and groups and mirrors their posts and replies.",
   "dependencies": [
     "social",
+    "messaging",
     "messaging.telegram"
   ],
   "files": [

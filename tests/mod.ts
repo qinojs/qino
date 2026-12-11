@@ -12,4 +12,5 @@ export { journal, userJournal } from "../module/cms.backend.superuser.messaging/
 export { messagingChannel as emailMessagingChannel } from "../module/messaging.email/tests/deps.ts";
 export { dbSchema as telegramDbSchema, messagingChannel as telegramMessagingChannel } from "../module/messaging.telegram/tests/deps.ts";
 export { dbSchema as scoreDbSchema } from "../module/score/tests/deps.ts";
+export { dbSchema as socialDbSchema } from "../module/social/tests/deps.ts";
 export { dbSchema as ticketDbSchema } from "../module/ticket/tests/deps.ts";
