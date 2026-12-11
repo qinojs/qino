@@ -9,7 +9,7 @@ const { name, dependencies } = manifest;
 
 test("cms.cont.my.password renders the change form for the signed-in user", async () => {
   assertEquals(name, "cms.cont.my.password");
-  assertEquals(dependencies, ["cms"]);
+  assertEquals(dependencies, ["cms", "u2"]);
   const node = { app: { t: fakeT } } as never;
   const output = String(await cms.node.render(node, { ctx: await testContext({ set: { user: { username: "one@qino.test" } } }) } as never));
   assertStringIncludes(output, "autocomplete=new-password");
