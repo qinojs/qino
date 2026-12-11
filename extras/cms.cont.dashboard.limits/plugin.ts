@@ -33,8 +33,7 @@ const cache = new WeakMap<App, Map<string, Entry>>();
 /** The limits of `source`, shared by every tile of the app. A failed read shows the last values, their
  *  age on them; a source that asks to wait (`retry`, ms) is not asked again before. */
 export function limits(app: App, source: string): Promise<Limits | undefined> {
-  let map = cache.get(app);
-  if (!map) cache.set(app, map = new Map());
+  const map = cache.getOrInsertComputed(app, () => new Map());
   const hit = map.get(source);
   if (hit && Date.now() < hit.until) return hit.limits;
   const entry: Entry = { until: Date.now() + TTL, limits: Promise.resolve(undefined), last: hit?.last };

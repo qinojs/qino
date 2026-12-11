@@ -91,7 +91,7 @@ export async function readTemps(hwmonDir = "/sys/class/hwmon", thermalDir = "/sy
 /** Read root filesystem capacity in bytes. */
 async function readDisk(path = "/"): Promise<Disk | undefined> {
   const s = await statfs(path).catch(() => undefined);
-  if (!s || !s.blocks) return;
+  if (!s?.blocks) return;
   const total = s.blocks * s.bsize;
   const avail = s.bavail * s.bsize;
   return { total, used: Math.max(0, total - avail) };

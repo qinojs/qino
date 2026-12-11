@@ -192,9 +192,10 @@ export function initVers(app: App, signal: AbortSignal) {
 
     // ─── Baseline versioned rows on first action ─────────────────────────────
     // Started here (needs a log entry); only historicalViews() waits for it.
+    const state = dbState(app.db);
     app.on("route", ({ ctx }) => {
-        const state = dbState(ctx.app.db);
-        state.baseline ??= baselineAll(ctx.app.db, ctx.logId).catch((e) => { state.baseline = undefined; throw e; });
+        if (state.baseline) return;
+        state.baseline = baselineAll(app.db, ctx.logId).catch((e) => { state.baseline = undefined; throw e; });
         state.baseline.catch(() => {}); // no unhandled rejection
     }, { signal });
 }

@@ -185,7 +185,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
     cms(app).on("page:render-after", ({ ctx }) => {
         if (!cmsCtx(ctx).editmode || ctx.req.query.cms_noFrontend) return;
         return (async () => {
-            const frontend = String(await ctx.app.settings.cms.frontend || "cms.frontend");
+            const frontend = String(await app.settings.cms.frontend || "cms.frontend");
             ctx.res.html.jsData.cmsFrontend = frontend;
             ctx.res.html.scripts.add(ctx.req.moduleUrl + frontend + "/pub/inline/inline.js");
             ctx.res.html.scripts.add(ctx.req.moduleUrl + "cms.versions/pub/vers.mjs");

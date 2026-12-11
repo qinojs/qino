@@ -47,13 +47,15 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     }
 
     // Complete OpenGraph & Twitter Card tags (reuses Qino's real identity schema).
-    const ident = app.settings.identity;
-    const [portalName, orgNameRaw, emailRaw, phoneRaw, logoFile] = await Promise.all([
+    const ident = app.settings.identity, seoSet = app.settings["wp.seo"];
+    const [portalName, orgNameRaw, emailRaw, phoneRaw, logoFile, twSiteRaw, twCreatorRaw] = await Promise.all([
       ident?.name,
       ident?.organization?.name,
       ident?.contact?.email,
       ident?.contact?.telephone,
       identity.file(app, "logo").catch(() => undefined),
+      seoSet.twitterSite,
+      seoSet.twitterCreator,
     ]);
     const siteName = String(portalName || orgNameRaw || "").trim();
     doc.meta["og:url"] ||= pageUrl;
@@ -61,8 +63,6 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     doc.meta["og:locale"] ||= ctx.lang;
     if (siteName) doc.meta["og:site_name"] ||= siteName;
 
-    const seoSet = app.settings["wp.seo"];
-    const [twSiteRaw, twCreatorRaw] = await Promise.all([seoSet.twitterSite, seoSet.twitterCreator]);
     const twSite = String(twSiteRaw ?? "").trim();
     const twCreator = String(twCreatorRaw ?? "").trim();
     if (twSite) doc.meta["twitter:site"] ||= twSite;

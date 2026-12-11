@@ -110,7 +110,7 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
   if (done) {
     const ids = await app.db.col`WITH RECURSIVE sub(id) AS (SELECT id FROM task WHERE parent_id = ${id}
       UNION ALL SELECT task.id FROM task JOIN sub ON task.parent_id = sub.id) SELECT id FROM sub`;
-    if (ids.length) await app.db.query`UPDATE task SET done = ${now} WHERE done = 0 AND id IN (${sql.join(ids.map((i) => sql`${i}`), ",")})`;
+    if (ids.length) await app.db.query`UPDATE task SET done = ${now} WHERE done = 0 AND ${sql.in("id", ids)}`;
   }
   return true;
 }
@@ -118,7 +118,7 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
 /** A task, open or done; undefined if `usrId` may not see it. */
 export async function get(app: App, usrId: number, id: number): Promise<Task | undefined> {
   if (!id || await access(app, usrId, id) < EDIT) return;
-  return await app.db.row`SELECT * FROM task WHERE id = ${id}` as Task | undefined;
+  return app.db.row<Task>`SELECT * FROM task WHERE id = ${id}`;
 }
 
 /** Delete a task and the tasks below it. Resolves false if `usrId` may not edit it. */

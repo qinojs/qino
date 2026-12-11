@@ -62,7 +62,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
   const inIds = sql.join(ids.map((id) => sql`${id}`), ",");
   const [shared, names, groups, below] = await Promise.all([
     ids.length ? db.col`SELECT DISTINCT task_id FROM task_access WHERE task_id IN (${inIds})` : [],
-    others.length ? db.query`SELECT id, username, given_name, family_name FROM usr WHERE id IN (${sql.join(others.map((id) => sql`${id}`), ",")})` : [],
+    others.length ? db.query`SELECT id, username, given_name, family_name FROM usr WHERE ${sql.in("id", others)}` : [],
     db.query`SELECT id, name FROM grp WHERE id IN (SELECT grp_id FROM usr_grp WHERE usr_id = ${me}) ORDER BY name, id`,
     // how many tasks stand below each one, at any depth, and how many of them are done
     ids.length ? db.query<{ id: number; n: number; done: number }>`WITH RECURSIVE sub (above, id, done) AS (
@@ -116,7 +116,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
       <span class=-side>
         ${task.description ? html`<button type=button class="u2-unstyle -noted" data-act=note aria-expanded=false title="${gist(task.description)}" aria-label="${l.description}"><u2-ico icon=notes>≡</u2-ico></button>` : ""}
         ${task.estimate ? html`<button type=button class="u2-unstyle -estimate" data-act=edit data-field=estimate title="${l.estimate}"><small>${estimate(task.estimate)}</small></button>` : ""}
-        ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who" data-act=edit data-field=usr_id title="${l.responsible}"><small>${task.usr_id ? who.get(task.usr_id) ?? "" : l.nobody}</small></button>`}
+        ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who" data-act=edit data-field=usr_id title="${l.responsible}"><small>${task.usr_id ? who.get(task.usr_id) : l.nobody}</small></button>`}
         ${sharedIds.has(task.id) || sharedAbove ? html`<button type=button class="u2-unstyle -shared${sharedIds.has(task.id) ? "" : " -through"}" data-act=edit data-field=shared title="${sharedIds.has(task.id) ? l.shared : l.through}" aria-label="${sharedIds.has(task.id) ? l.shared : l.through}"><u2-ico icon=group>👥</u2-ico></button>` : ""}
         ${task.repeat ? html`<button type=button class="u2-unstyle -repeat" data-act=edit data-field=repeat title="${often[task.repeat] ?? task.repeat}" aria-label="${often[task.repeat] ?? task.repeat}"><u2-ico icon=repeat>↻</u2-ico></button>` : ""}
         ${due(task, above)}
@@ -127,7 +127,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
     ${children.has(task.id) ? html`<ul>${items(task.id, task.due && !task.done ? task : above, sharedAbove || sharedIds.has(task.id))}</ul>` : ""}
   </li>`);
 
-  return html.async`${head ? html`<h2 class=-head>${head.title} ${progress.get(head.id) ?? ""}</h2>` : ""}
+  return html.async`${head ? html`<h2 class=-head>${head.title} ${progress.get(head.id)}</h2>` : ""}
   ${shown.length ? html`<ul class=-tree>${items(top, head?.due && !head.done ? head : undefined, !!head && sharedIds.has(head.id))}</ul>` : html.async`<p>${t`Nothing to do.`}</p>`}
   ${root && !head ? "" : html.async`<form class=-new>
     <input name=title required autocomplete=off placeholder="${t`New task`}" aria-label="${t`New task`}">

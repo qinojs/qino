@@ -272,7 +272,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
           html.scripts.add(moduleUrl + "cms/pub/js/cms.js");
           await addUiStyles(ctx);
 
-          html.inlineStyles.add(policyCss(policyOf(ctx.app))); // the site's allowlist, so editor and output agree
+          html.inlineStyles.add(policyCss(policyOf(app))); // the site's allowlist, so editor and output agree
           html.styles.add(moduleUrl + name + "/pub/inline/page.css");
           html.scripts.add(moduleUrl + name + "/pub/inline/inline.js");
           html.scripts.add(moduleUrl + name + "/pub/panel/panel.js");

@@ -16,14 +16,11 @@ export const settingsSchema = {
 };
 
 const VALID_STATUS = new Set(["draft", "pending_review", "approved"]);
-const pendingPagesCache = new WeakMap<App, Set<number>>();
+const pendingPagesCache = new WeakMap<App, Promise<Set<number>>>();
 
-async function getPendingPageIds(app: App): Promise<Set<number>> {
-  let set = pendingPagesCache.get(app);
-  if (set) return set;
-  set = new Set((await app.db.col`SELECT page_id FROM wp_page_meta WHERE status = ${"pending_review"}`).map(Number));
-  pendingPagesCache.set(app, set);
-  return set;
+function getPendingPageIds(app: App): Promise<Set<number>> {
+  return pendingPagesCache.getOrInsertComputed(app, () =>
+    app.db.col`SELECT page_id FROM wp_page_meta WHERE status = ${"pending_review"}`.then((ids) => new Set(ids.map(Number))).catch((e) => { pendingPagesCache.delete(app); throw e; }));
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
@@ -32,8 +29,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (e.table.name !== "page" || e.data?.type === "c") return;
     const pageId = Number(e.id);
     if (!Number.isSafeInteger(pageId) || pageId <= 0) return;
-    const ctx = requestStorage.getStore();
-    const authorId = ctx?.user?.id ?? 0;
+    const authorId = requestStorage.getStore()?.user?.id ?? 0;
     const status = Number(e.data?.access) === 1 ? "approved" : "draft";
     await app.db.table("wp_page_meta").insert({ page_id: pageId, author_id: authorId, status, updated_at: unixTime() });
   }, { signal });

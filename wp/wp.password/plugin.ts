@@ -9,14 +9,11 @@ import type { ApiTree, App, Ctx } from "@qino/qino";
 
 export { dbSchema };
 
-const protectedPagesCache = new WeakMap<App, Set<number>>();
+const protectedPagesCache = new WeakMap<App, Promise<Set<number>>>();
 
-async function getProtectedPageIds(app: App): Promise<Set<number>> {
-  let set = protectedPagesCache.get(app);
-  if (set) return set;
-  set = new Set((await app.db.col`SELECT page_id FROM wp_page_password`).map(Number));
-  protectedPagesCache.set(app, set);
-  return set;
+function getProtectedPageIds(app: App): Promise<Set<number>> {
+  return protectedPagesCache.getOrInsertComputed(app, () =>
+    app.db.col`SELECT page_id FROM wp_page_password`.then((ids) => new Set(ids.map(Number))).catch((e) => { protectedPagesCache.delete(app); throw e; }));
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
@@ -56,7 +53,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
         if (ctx.sess) ctx.sess.data.wpPassword[String(page.id)](true);
         throw new Redirect(ctx.req.url.pathname + ctx.req.url.search, 303);
       }
-      ctx.app.fire("suspicious", { ctx, weight: 2, reason: "wp.password: wrong password" }).catch(() => {});
+      app.fire("suspicious", { ctx, weight: 2, reason: "wp.password: wrong password" }).catch(() => {});
       error = await t`Incorrect password.`;
     }
 

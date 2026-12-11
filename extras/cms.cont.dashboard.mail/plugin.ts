@@ -34,8 +34,7 @@ const boxes = new WeakMap<App, Map<string, { at: number; unread: Promise<Unread 
  * (undefined if none is). Only headers are fetched: nothing is marked read.
  */
 export function unread(app: App, usrId: number, account: Account, count: number): Promise<Unread | undefined> {
-  let map = boxes.get(app);
-  if (!map) boxes.set(app, map = new Map());
+  const map = boxes.getOrInsertComputed(app, () => new Map());
   const key = `${account.host ? "" : usrId}/${account.user}@${account.host}:${account.port}/${account.mailbox}/${count}`, hit = map.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.unread;
   const result = account.host ? imap(account, count) : gmail(app, usrId, account, count);

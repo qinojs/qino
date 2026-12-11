@@ -98,17 +98,17 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
   return { posts: out, categories };
 }
 
-const blogParentsCache = new WeakMap<App, Set<number>>();
+const blogParentsCache = new WeakMap<App, Promise<Set<number>>>();
 
-async function getBlogParentIds(app: App): Promise<Set<number>> {
-  let set = blogParentsCache.get(app);
-  if (set) return set;
+function getBlogParentIds(app: App): Promise<Set<number>> {
+  return blogParentsCache.getOrInsertComputed(app, () => loadBlogParentIds(app).catch((e) => { blogParentsCache.delete(app); throw e; }));
+}
+
+async function loadBlogParentIds(app: App): Promise<Set<number>> {
   const cm = cmsOf(app);
   const ids = await app.db.col<number>`SELECT id FROM page WHERE module = ${"cms.cont.wp.blog"}`;
   const pageIds = await Promise.all(ids.map(async (id) => (await (await cm.node(Number(id))).page()).id));
-  set = new Set(pageIds.filter((id) => id > 0));
-  blogParentsCache.set(app, set);
-  return set;
+  return new Set(pageIds.filter((id) => id > 0));
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {

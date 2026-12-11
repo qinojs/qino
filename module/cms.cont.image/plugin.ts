@@ -18,14 +18,9 @@ const settingsSchema = {
 };
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  const text = await node.showText("main");
-
-  const settings = node.settings;
-
+  const settings = node.settings, name = "image " + ctx.lang;
   // this language's image, else the shared "image", else the first one (another language's too)
-  const name = "image " + ctx.lang;
-  let img = await node.cms.image(node, { use: name, orFirst: true });
-  const edit = await node.edit();
+  let [text, img, edit] = await Promise.all([node.showText("main"), node.cms.image(node, { use: name, orFirst: true }), node.edit()]);
   if (edit) {
     // the localized placeholders for the editor's upload controls
     for (const lang of node.app.languages.all) await node.file("image " + lang);
@@ -43,8 +38,9 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   };
   const style = cssLen("min-height") + cssLen("max-height");
 
+  const alt = text.plain();
   const options = {
-    alt: text.plain(),
+    alt,
     width: settings.width(),
     height: settings.height(),
     fit: settings.contain() ? "contain" : "cover",
@@ -58,7 +54,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
   const editHtml = edit ? html.async`
         <div class="-alt-edit qgCMS">
-            <input placeholder="${node.app.t`Alt text (screen reader / SEO)`}" cmstxt=${text.id} value="${text.plain()}">
+            <input placeholder="${node.app.t`Alt text (screen reader / SEO)`}" cmstxt=${text.id} value="${alt}">
         </div>` : "";
 
   return html.async`<${tag}${tag === "a" ? html` href="${url}"` : ""}>\n    ${imgHtml}${editHtml}\n</${tag}>`;

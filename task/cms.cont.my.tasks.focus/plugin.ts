@@ -38,7 +38,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const late = await t`Overdue`, fresh = await t`new`, since = unixTime() - NEW;
   const lasts = new Intl.DurationFormat(ctx.lang, { style: "short" });
   // a priority as many marks as its level, named on hover
-  const priority = await Promise.all([t`Low`, t`Medium`, t`High`].map(async (name) => t`Priority: ${await name}`));
+  const priority = await Promise.all([t`Low`, t`Medium`, t`High`].map((name) => t`Priority: ${name}`));
   const all = await tasks(node.app, ctx.userId), byId = new Map(all.map((task) => [task.id, task]));
   const parents = new Set(all.map((task) => task.parent_id));
   const list = all.filter((task) => focus(task, ctx.userId, parents)).map((task) => [urgency(task, byId), task] as const)

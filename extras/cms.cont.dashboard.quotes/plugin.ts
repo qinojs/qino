@@ -34,8 +34,7 @@ const quotes = new WeakMap<App, Map<string, { at: number; quote: Promise<Quote> 
 
 /** The latest price of `symbol`, with the previous close to compare. */
 export function quote(app: App, symbol: string): Promise<Quote> {
-  let map = quotes.get(app);
-  if (!map) quotes.set(app, map = new Map());
+  const map = quotes.getOrInsertComputed(app, () => new Map());
   const hit = map.get(symbol);
   if (hit && Date.now() - hit.at < TTL) return hit.quote;
   const quote = load(symbol);

@@ -45,12 +45,10 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // Serve cached HTML early in route for anonymous GET without query params or unlocked password sessions.
   app.on("route", async ({ ctx }) => {
     if (!cacheable(ctx)) return;
-    if (!await app.settings["wp.cache"].enabled) return;
-
     const key = keyOf(ctx);
     const map = storeOf(app);
     const entry = map.get(key);
-    if (!entry) return;
+    if (!entry || !await app.settings["wp.cache"].enabled) return;
     if (entry.expires <= Date.now()) {
       map.delete(key);
       return;

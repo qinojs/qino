@@ -29,28 +29,29 @@ const U2_ASSETS = [
 ];
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  const layout = await node.cms.layoutPage(node.module!.name);
+  const mod = node.module!, doc = ctx.res.html;
+  const layout = await node.cms.layoutPage(mod.name);
   const version = String(layout.settings.u2Version() ?? "");
   u2.pin(ctx, /^\d+\.\d+\.\d+$/.test(version) ? version : U2_VERSION);
   u2.assets(ctx, U2_ASSETS);
   // their media keeps them from blocking the first paint; norm and base are layered, so order is no matter
-  ctx.res.html.link["@u2/css/base/print.css"] = { rel: "stylesheet", media: "print" };
-  ctx.res.html.link["@u2/css/base/nomotion.css"] = { rel: "stylesheet", media: "(prefers-reduced-motion)" };
+  doc.link["@u2/css/base/print.css"] = { rel: "stylesheet", media: "print" };
+  doc.link["@u2/css/base/nomotion.css"] = { rel: "stylesheet", media: "(prefers-reduced-motion)" };
   // CMS adds layout styles before render. Keep u2 first so content modules can override our low-specificity defaults.
-  const styles = ctx.res.html.styles;
-  const mainCss = node.module!.modUrl + "pub/main.css";
+  const styles = doc.styles;
+  const mainCss = mod.modUrl + "pub/main.css";
   if (styles.delete(mainCss)) styles.add(mainCss);
-  ctx.res.html.scripts.add(ctx.req.moduleUrl + "cms/pub/js/cms.js");
+  doc.scripts.add(ctx.req.moduleUrl + "cms/pub/js/cms.js");
   await u2.identity(ctx);
   const theme = themeCss(layout.settings.design());
-  if (theme) ctx.res.html.inlineStyles.add(theme);
+  if (theme) doc.inlineStyles.add(theme);
   if (await node.edit()) await codeFiles(node).create();
 
-  const template = moduleTemplate(node.module!);
+  const template = moduleTemplate(mod);
   const fresh = !(await node.conts()).some((c) => c.vs.name === "main");
   const out = await template.render(node);
   const result = fresh && await starter(node) ? await template.render(node) : out;
-  const siteCss = node.module!.dataUrl + "pub/main.css";
+  const siteCss = mod.dataUrl + "pub/main.css";
   if (styles.delete(siteCss)) styles.add(siteCss);
   return result;
 }

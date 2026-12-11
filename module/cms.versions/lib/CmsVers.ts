@@ -67,10 +67,10 @@ export async function copyNode(
     toSpace: number,
     subPages = false,
 ): Promise<void> {
-    const ctx = getCtx();
+    const ctx = getCtx(), cm = cms(ctx.app);
 
     const generate = async (id: number) => {
-        const page = await cms(ctx.app).node(id);
+        const page = await cm.node(id);
         if (await page.access() <= 1) return;
 
         await tableEntriesCopyTo(db, "page",      { id },        fromSpace, fromLog, toSpace);
@@ -110,18 +110,18 @@ export async function copyNode(
     const oldVers = setVers(ctx, [fromSpace, fromLog]);
     try {
         // Clear CMS page cache so space change takes effect
-        cms(ctx.app).clearCache();
+        cm.clearCache();
         await generate(pid);
 
         // Regenerate URLs in toSpace
-        cms(ctx.app).clearCache();
+        cm.clearCache();
         setVers(ctx, [toSpace, 0]);
-        const page = await cms(ctx.app).node(pid);
+        const page = await cm.node(pid);
         await page.urlsGen();
     } finally {
         setVers(ctx, oldVers);
         // The copy bypassed the managers — clear all caches
-        cms(ctx.app).clearCache();
+        cm.clearCache();
         ctx.app.dbTexts.clearCache();
         ctx.app.dbFiles.clearCache();
     }

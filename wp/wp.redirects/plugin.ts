@@ -15,7 +15,7 @@ export const settingsSchema = {
 };
 
 const ALLOWED_STATUS = new Set([301, 302, 307, 308, 410]);
-const compiledRulesCache = new WeakMap<App, { id: number; re: RegExp; target: string; status: number }[]>();
+const compiledRulesCache = new WeakMap<App, Promise<{ id: number; re: RegExp; target: string; status: number }[]>>();
 
 /** Convert a simple wildcard pattern (`blog/*`) to an anchored RegExp. */
 function compileRule(pattern: string, isRegex: boolean): RegExp | undefined {
@@ -28,23 +28,24 @@ function compileRule(pattern: string, isRegex: boolean): RegExp | undefined {
   }
 }
 
-async function getActiveRules(app: App) {
-  let cached = compiledRulesCache.get(app);
-  if (cached) return cached;
+function getActiveRules(app: App) {
+  return compiledRulesCache.getOrInsertComputed(app, () => loadRules(app).catch((e) => { compiledRulesCache.delete(app); throw e; }));
+}
+
+async function loadRules(app: App) {
   const rows = await app.db.query`SELECT id, pattern, target, status, is_regex FROM wp_redirect_rule WHERE active = ${true}`;
-  cached = [];
+  const rules = [];
   for (const r of rows) {
     const re = compileRule(String(r.pattern), !!r.is_regex);
     if (!re) continue;
-    cached.push({
+    rules.push({
       id: Number(r.id),
       re,
       target: String(r.target ?? ""),
       status: ALLOWED_STATUS.has(Number(r.status)) ? Number(r.status) : 301,
     });
   }
-  compiledRulesCache.set(app, cached);
-  return cached;
+  return rules;
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
@@ -53,7 +54,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (e.table.name !== "page_url" || typeof e.data?.url !== "string") return;
     if (!await app.settings["wp.redirects"].autoRedirectOnSlugChange) return;
 
-    const newUrl = String(e.data.url).replace(/^\/+/, "");
+    const newUrl = e.data.url.replace(/^\/+/, "");
     const key = (e.id && typeof e.id === "object" ? e.id : {}) as Record<string, unknown>;
     const pageId = Number(key.page_id ?? e.data.page_id);
     const lang = String(key.lang ?? e.data.lang ?? "");

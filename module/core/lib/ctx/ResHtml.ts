@@ -38,7 +38,7 @@ export class ResHtml {
       if (to) return to;
       const hit = prefixes.find(([p]) => url.startsWith(p));
       if (hit) return hit[1] + url.slice(hit[0].length);
-      if (!URL.canParse(url) && !/^[./]/.test(url)) console.warn(`ResHtml: "${url}" is not in the import map`);
+      if (!/^[./]/.test(url) && !URL.canParse(url)) console.warn(`ResHtml: "${url}" is not in the import map`);
       return url;
     };
     if (this.scripts.size) this.scripts = new Set([...this.scripts].map(res));

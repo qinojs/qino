@@ -57,10 +57,9 @@ async function abortableCombobox(input, apiFn) {
 document.addEventListener('focus', async e => {
   const input = e.composedPath()[0];
   if (input.tagName !== 'INPUT') return;
-  let box;
-  if (input.getAttribute('type') === 'qgcms-page') box = await abortableCombobox(input, api.cms.nodes.get.bind(api.cms.nodes));
-  if (input.getAttribute('type') === 'qgcms-file') box = await abortableCombobox(input, api.cms.files.get.bind(api.cms.files));
-  box?.onfocus?.(e);
+  const type = input.getAttribute('type');
+  const ep = type === 'qgcms-page' ? api.cms.nodes : type === 'qgcms-file' ? api.cms.files : null;
+  if (ep) (await abortableCombobox(input, ep.get.bind(ep))).onfocus?.(e);
 }, true);
 
 // api: save texts
@@ -69,7 +68,7 @@ function cleanUpEl(el) {
   if (isFormEl(el)) return;
   el.querySelectorAll('img').forEach(img => {
     const src = img.getAttribute('src');
-    if (src?.startsWith(location.origin)) img.setAttribute('src', src.replace(location.origin, ''));
+    if (src?.startsWith(location.origin)) img.setAttribute('src', src.slice(location.origin.length));
   });
 }
 function saveTxt(el) {

@@ -30,9 +30,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const main = cmsCtx(ctx).mainNode;
     if (!ctx.user || main?.vs.module !== "cms.layout.backend") return;
     const cm = cms(app);
-    const dashboard = await cm.nodeByModule("cms.backend");
+    const [dashboard, home] = await Promise.all([cm.nodeByModule("cms.backend"), cm.nodeByPath(["home"])]);
     const isDashboard = !!dashboard && (await dashboard.page()).id === main.id;
-    const home = await cm.nodeByPath(["home"]);
     const siteUrl = home ? await home.url() : `${ctx.req.appUrl}${ctx.lang}/`;
 
     ctx.res.html.jsData.wpPalette = {
@@ -60,7 +59,7 @@ export const api: ApiTree = {
           return n ? await (await n.page()).url() : "";
         };
 
-        const [pages, drafts, comments, pendingComments, terms, files, errors404] = await Promise.all([
+        const [pages, drafts, comments, pendingComments, terms, files, errors404, pendingList] = await Promise.all([
           db.one`SELECT count(*) FROM page WHERE type = ${"p"} AND access = ${1}`,
           db.one`SELECT count(*) FROM page WHERE type = ${"p"} AND access = ${0}`,
           has("wp_comment") ? db.one`SELECT count(*) FROM wp_comment WHERE status = ${"approved"}` : 0,
@@ -68,6 +67,7 @@ export const api: ApiTree = {
           has("wp_term") ? db.one`SELECT count(*) FROM wp_term` : 0,
           db.one`SELECT count(*) FROM file WHERE size > 0`,
           has("wp_404_log") ? db.one`SELECT count(*) FROM wp_404_log` : 0,
+          has("wp_comment") ? db.query`SELECT id, author_name, body, page_id FROM wp_comment WHERE status = ${"pending"} ORDER BY created DESC LIMIT 3` : [],
         ]);
 
         const [postsUrl, commentsUrl, taxUrl, mediaUrl, redirectsUrl, seoUrl, customizerUrl] = await Promise.all([
@@ -79,10 +79,6 @@ export const api: ApiTree = {
           urlOf("cms.backend.cms.wp_seo_audit"),
           urlOf("cms.backend.config.wp_customizer"),
         ]);
-
-        const pendingList = has("wp_comment")
-          ? await db.query`SELECT id, author_name, body, page_id FROM wp_comment WHERE status = ${"pending"} ORDER BY created DESC LIMIT 3`
-          : [];
 
         return {
           stats: [

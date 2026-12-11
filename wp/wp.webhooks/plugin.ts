@@ -9,7 +9,7 @@ export { dbSchema };
 
 const WATCHED_TABLES = new Set(["page", "form_entry", "usr", "shop_order"]);
 const SENSITIVE_KEY = /^(pw|password|password_hash|salt|token|secret|api_key|reset_token|totp_secret|session|hash)$/i;
-const activeHooksCache = new WeakMap<App, Row[]>();
+const activeHooksCache = new WeakMap<App, Promise<Row[]>>();
 
 /** Strip credentials/secrets from row payloads before sending them to external webhooks. */
 export function sanitizeWebhookData(data?: Record<string, unknown>): Record<string, unknown> {
@@ -31,11 +31,8 @@ function matchesEvent(subscribed: string, event: string): boolean {
 /** Dispatch an event to all matching active webhooks asynchronously. */
 function dispatch(app: App, event: string, payload: unknown): void {
   (async () => {
-    let hooks = activeHooksCache.get(app);
-    if (!hooks) {
-      hooks = await app.db.query`SELECT * FROM wp_webhook WHERE active = ${true}`;
-      activeHooksCache.set(app, hooks);
-    }
+    const hooks = await activeHooksCache.getOrInsertComputed(app, () =>
+      app.db.query`SELECT * FROM wp_webhook WHERE active = ${true}`.catch((e) => { activeHooksCache.delete(app); throw e; }));
     for (const hook of hooks) {
       if (matchesEvent(String(hook.events), event)) {
         deliver(app, hook, event, payload).catch(() => {});

@@ -34,17 +34,14 @@ const pending = new WeakMap<App, Map<string, Promise<string | undefined>>>();
  * picks one (its id or label, e.g. the address); else the first that has the scopes.
  */
 export async function token(app: App, usrId: number, name: string, scopes: string[] = [], account?: string): Promise<string | undefined> {
-  const rows: any[] = await app.db.query`SELECT * FROM oauth_grant WHERE usr_id = ${usrId} AND provider = ${name} ORDER BY created`;
+  const rows = await app.db.query`SELECT * FROM oauth_grant WHERE usr_id = ${usrId} AND provider = ${name} ORDER BY created`;
   const row = rows.find((r) => (!account || r.account === account || r.label === account) && scopes.every((s) => scopesOf(r.scopes).includes(s)));
   if (!row?.access_token) return;
   if (!Number(row.expires) || Number(row.expires) - MARGIN > unixTime()) return row.access_token;
   if (!row.refresh_token) return;
-  let map = pending.get(app);
-  if (!map) pending.set(app, map = new Map());
+  const map = pending.getOrInsertComputed(app, () => new Map());
   const key = `${usrId}/${name}/${row.account}`;
-  const run = map.get(key) ?? refresh(app, row).finally(() => map.delete(key));
-  map.set(key, run);
-  return run;
+  return map.getOrInsertComputed(key, () => refresh(app, row).finally(() => map.delete(key)));
 }
 
 async function refresh(app: App, row: any): Promise<string | undefined> {
