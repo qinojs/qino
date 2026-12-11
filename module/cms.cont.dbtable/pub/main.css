@@ -7,6 +7,25 @@
 		gap:.5rem 1rem;
 		.-search { width:16rem; max-width:100%; }
 	}
+	/* the filters: a centered popover, in as many columns as fit */
+	.-filter {
+		inset:0;
+		margin:auto;
+		width:min(42rem, 100vw - 2rem);
+		height:fit-content;
+		max-height:calc(100vh - 2rem);
+		overflow:auto;
+		> h3 { margin-top:0; }
+		> div {
+			display:grid;
+			grid-template-columns:repeat(auto-fill, minmax(17rem, 1fr));
+			gap:.75rem 1.5rem;
+		}
+		label { display:grid; gap:.2rem; }
+		.-in { display:flex; align-items:center; gap:.4rem; }
+		.-in > :first-child { flex:1 1 auto; min-width:0; width:auto; }
+		.-in > [hidden] { display:none; } /* .u2-unstyle's display outweighs u2's [hidden] rule */
+	}
 	/* the table reaches the card's edges */
 	> [cms-part=list] { padding:0; }
 	.-scroll { overflow:auto; }

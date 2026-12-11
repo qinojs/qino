@@ -35,17 +35,22 @@ export function init(root, { signal } = {}) {
     await call({ do: 'search', value: e.target.value });
     list(1);
   }, 250));
-  // what each filter sent last: a value set without an event (iOS's date picker "Reset") is sent on leaving it
-  const sent = new WeakMap();
   const filter = async (el) => {
-    if ((sent.get(el) ?? el.defaultValue) === el.value) return;
-    sent.set(el, el.value);
+    el.nextElementSibling.hidden = !el.value;
+    const set = [...root.querySelectorAll('[data-filter]')].filter((f) => f.value).length;
+    root.querySelector('.-tools .-count').textContent = set ? ` (${set})` : '';
     await call({ do: 'filter', field: el.dataset.filter, value: el.value });
     list(1);
   };
   root.addEventListener('change', (e) => e.target.dataset.filter !== undefined && filter(e.target));
   root.addEventListener('input', debounce((e) => e.target.matches('input[data-filter]') && filter(e.target), 300));
-  root.addEventListener('focusout', (e) => e.target.matches('input[data-filter]') && filter(e.target));
+  // each filter clears with its own button: iOS's date picker "Reset" leaves the value in place
+  root.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-clear]')?.previousElementSibling;
+    if (!el) return;
+    el.value = '';
+    filter(el);
+  });
 
   /* a field saves as it changes */
   const save = async (el) => {

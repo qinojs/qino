@@ -151,16 +151,25 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (!q) return html.async`<div class=u2-card><div>${t`Choose the table in the widget.`}</div></div>`;
   const user = await state(ctx, node), page = await paging(node, q, 1);
 
-  let filters = "";
+  // the filters sit in a popover behind one button, which counts the set ones
+  let filters = "", set = 0;
   for (const f of q.shown("filter")) {
     const value = user.filters?.[f.name] ?? "";
     const values = await q.values(node.db, f, 30);
-    const name = hee(await label(node, f));
-    filters += values
-      ? `<label>${name} <select data-filter="${hee(f.name)}"><option value="">${hee(await t`all`)}${values.map((v) =>
-        `<option${String(v ?? "") === value ? " selected" : ""}>${hee(v)}`).join("")}</select></label>`
-      : `<label>${name} <input type=${f.type === "date" ? "date" : "search"} data-filter="${hee(f.name)}" value="${hee(value)}"></label>`;
+    const attrs = `data-filter="${hee(f.name)}"`;
+    if (value) set++;
+    filters += `<label><span>${hee(await label(node, f))}</span><span class=-in>${values
+      ? `<select ${attrs}><option value="">${hee(await t`all`)}${values.map((v) =>
+        `<option${String(v ?? "") === value ? " selected" : ""}>${hee(v)}`).join("")}</select>`
+      : `<input type=${f.type === "date" ? "date" : "search"} ${attrs} value="${hee(value)}">`
+    }<button type=button class=u2-unstyle data-clear title="${hee(await t`Reset`)}"${value ? "" : " hidden"}><u2-ico icon=close>✕</u2-ico></button></span></label>`;
   }
+  const pop = `dbtable-filter-${node.id}`;
+  if (filters) filters = `<button type=button popovertarget=${pop}>${hee(await t`Filter`)}<span class=-count>${set ? ` (${set})` : ""}</span></button>
+		<div popover id=${pop} class="u2-card -filter">
+			<h3>${hee(await t`Filter`)}</h3>
+			<div>${filters}</div>
+		</div>`;
   const search = q.shown("search").length
     ? html`<input type=search class=-search placeholder="${await t`search`}…" value="${user.search ?? q.settings.search}">` : "";
   const exportUrl = ctx.req.url.toURL();
