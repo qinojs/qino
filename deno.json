@@ -7,7 +7,7 @@
   },
   "unstable": ["worker-options"],
   "nodeModulesDir": "none",
-  "version": "0.7.8",
+  "version": "0.7.9",
   "exports": {
     ".": "./module/core/mod.ts",
     "./ai": "./module/ai/mod.ts",
