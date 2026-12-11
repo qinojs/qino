@@ -3,6 +3,7 @@
   "description": "Lets signed-in users keep their name and organization.",
   "dependencies": [
     "cms",
+    "u2",
     "user.profile"
   ],
   "files": [

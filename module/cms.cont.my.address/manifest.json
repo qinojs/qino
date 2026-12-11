@@ -3,6 +3,7 @@
   "description": "Lets signed-in users keep their postal address.",
   "dependencies": [
     "cms",
+    "u2",
     "user.profile"
   ],
   "files": [

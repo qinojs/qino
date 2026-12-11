@@ -2,7 +2,8 @@
   "name": "cms.cont.my.password",
   "description": "Lets signed-in users change their password.",
   "dependencies": [
-    "cms"
+    "cms",
+    "u2"
   ],
   "files": [
     "locale/de.json",
