@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { assertEquals } from "@qino/qino/tests";
 
 import { level, stats, tempLevel } from "../plugin.ts";
-import { parseMeminfo, readSystem, readTemps } from "../read.ts";
+import { parseMeminfo, readTemps, type SystemStats } from "../read.ts";
 
 /** A temporary folder, removed after `fn`. */
 async function inTmp(fn: (dir: string) => Promise<void>) {
@@ -81,7 +81,7 @@ test("level & tempLevel: classify thresholds cleanly", () => {
 test("stats: caches per app within TTL", async () => {
   const app = {} as never;
   let calls = 0;
-  const fake = async () => (calls++, await readSystem({ hwmon: "/nonexistent", thermal: "/nonexistent" }));
+  const fake = async () => (calls++, {} as SystemStats); // stub: the real reader needs --allow-sys in Deno
   await stats(app, fake);
   await stats(app, fake);
   assertEquals(calls, 1);
