@@ -25,6 +25,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
     "css/classless/more.css",
     "class/flex/flex.css",
     "class/grid/grid.css",
+    "class/stack/stack.css",
     "class/unstyle/unstyle.css",
     "class/card/card.css",
     "class/table/table.css",

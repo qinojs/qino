@@ -35,7 +35,7 @@ async function render(node: Node) {
   const configured = !!await node.app.settings["social.threads"].accessToken;
   return html.async`<div class=u2-card>
     <div class=-head>${t`Threads`}</div>
-    <form class=-body method=post>
+    <form class="-body u2-stack" method=post>
       ${node.cms.formFields(node)}
       ${note ? html`<p>${note}</p>` : ""}
       <p><small><a href="https://developers.facebook.com/apps/" target=_blank rel=noopener>${t`Open Meta apps`}</a></small>
@@ -43,8 +43,10 @@ async function render(node: Node) {
         ${t`User access token`} <input type=password name=accessToken autocomplete=new-password
           placeholder="${configured ? t`Configured — enter a token to replace` : ""}">
       </u2-fields>
-      <button name=save value=1>${t`Save and check`}</button>
-      <button name=check value=1>${t`Check`}</button>
+      <div>
+        <button name=save value=1>${t`Save and check`}</button>
+        <button name=check value=1>${t`Check`}</button>
+      </div>
       <p><small>${t`Requires threads_basic and threads_content_publish in the Meta developer app.`}</small>
     </form>
   </div>`;

@@ -72,7 +72,7 @@ export async function renderDetail(
     : "";
 
   return html`<div class=-head>${row.description || `#${row.id}`}</div>
-<form data-edit>
+<form class=u2-stack data-edit>
   <u2-fields>
     ${tDescription} <input name=description value="${row.description}">
     ${tWhen} <select name=on>${[...new Set([on, ...events])].map((e) =>

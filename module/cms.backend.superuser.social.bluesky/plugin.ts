@@ -40,7 +40,7 @@ async function render(node: Node) {
   const [url, handle, pw] = await Promise.all([settings.url, settings.handle, settings.appPassword]);
   return html.async`<div class=u2-card>
     <div class=-head>${t`Bluesky`}</div>
-    <form class=-body method=post>
+    <form class="-body u2-stack" method=post>
       ${node.cms.formFields(node)}
       ${note ? html`<p>${note}</p>` : ""}
       <p><small><a href="https://bsky.app/settings/app-passwords" target=_blank rel=noopener>${t`Open Bluesky app passwords`}</a></small>
@@ -50,8 +50,10 @@ async function render(node: Node) {
         ${t`App password`} <input type=password name=appPassword autocomplete=new-password
           placeholder="${pw ? t`Configured — leave empty to keep` : ""}">
       </u2-fields>
-      <button name=save value=1>${t`Save and check`}</button>
-      <button name=check value=1>${t`Check`}</button>
+      <div>
+        <button name=save value=1>${t`Save and check`}</button>
+        <button name=check value=1>${t`Check`}</button>
+      </div>
     </form>
   </div>`;
 }

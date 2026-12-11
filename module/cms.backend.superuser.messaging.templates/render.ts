@@ -79,14 +79,14 @@ export async function overview(node: Node): Promise<HtmlString | string> {
   </div>
   <div class=u2-card style="flex:0 1 20rem">
     <div class=-head>${t`New template`}</div>
-    <form method=post class=-body>
+    <form method=post class="-body u2-stack">
       <input type=hidden name=csrfToken value="${ctx.csrfToken}">
       <u2-fields>
         ${t`Name`} <input name=name required placeholder="newsletter">
         ${t`Channel`} <select name=channel>${channels(app).map((c) =>
           html`<option value="${c.name}">${c.label}</option>`)}</select>
       </u2-fields>
-      <button name=create>${t`Create`}</button>
+      <div><button name=create>${t`Create`}</button></div>
     </form>
   </div>
   ${placeholders(app, samples)}

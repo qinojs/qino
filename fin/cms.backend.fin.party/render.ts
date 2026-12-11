@@ -108,13 +108,15 @@ async function overview(node: Node, url: URL) {
   </div>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head>${t`New supplier or customer`}</div>
-    <form data-create>
+    <form class=u2-stack data-create>
       <u2-fields>
         ${t`Organization`} <input name=organization>
         ${t`Given name`} <input name=given_name>
         ${t`Family name`} <input name=family_name>
       </u2-fields>
-      <button>${t`Create`}</button>
+      <div>
+        <button>${t`Create`}</button>
+      </div>
     </form>
     <p><small>${t`Created as a user without a login; the address follows on its page.`}</small>
   </div>
@@ -133,7 +135,7 @@ async function detail(node: Node, id: number): Promise<HtmlString> {
   return html.async`<div class=u2-flex>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head><a href="${pageUrl}">${t`Customers & suppliers`}</a> › ${nameOf(u)} <small>#${id}</small></div>
-    <form data-save="${id}">
+    <form class=u2-stack data-save="${id}">
       <u2-fields>
         ${input(t`Organization`, "organization")}
         ${input(t`Given name`, "given_name")}
@@ -145,7 +147,9 @@ async function detail(node: Node, id: number): Promise<HtmlString> {
         ${input(t`Country`, "address_country", " maxlength=2 size=3 placeholder=CH")}
         ${input(t`IBAN`, "iban", " size=30")}
       </u2-fields>
-      <button>${t`Save`}</button>
+      <div>
+        <button>${t`Save`}</button>
+      </div>
     </form>
     <p><small>${t`New invoices take this address; issued ones keep the one they were issued with.`}</small>
   </div>

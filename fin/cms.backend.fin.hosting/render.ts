@@ -172,14 +172,16 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
   </div>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head>${t`New domain`}</div>
-    <form data-save>
+    <form class=u2-stack data-save>
       <u2-fields>
         ${t`Domain`} <input name=name required placeholder="example.ch">
         ${t`Customer`} ${customerSelect(app, users, usr, "—")}
         ${t`Alias of`} ${aliasSelect(all, "")}
         ${placeFields(app, undefined)}
       </u2-fields>
-      <button>${t`Add`}</button>
+      <div>
+        <button>${t`Add`}</button>
+      </div>
     </form>
   </div>
 </div>`;

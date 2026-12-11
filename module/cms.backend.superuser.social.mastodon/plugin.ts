@@ -41,7 +41,7 @@ async function render(node: Node) {
   const applications = base?.protocol === "https:" ? new URL("/settings/applications", base).href : "https://mastodon.social/settings/applications";
   return html.async`<div class=u2-card>
     <div class=-head>${t`Mastodon`}</div>
-    <form class=-body method=post>
+    <form class="-body u2-stack" method=post>
       ${node.cms.formFields(node)}
       ${note ? html`<p>${note}</p>` : ""}
       <p><small><a href="${applications}" target=_blank rel=noopener>${t`Open Mastodon applications`}</a></small>
@@ -50,8 +50,10 @@ async function render(node: Node) {
         ${t`Access token`} <input type=password name=accessToken autocomplete=new-password
           placeholder="${configured ? t`Configured — leave empty to keep` : ""}">
       </u2-fields>
-      <button name=save value=1>${t`Save and check`}</button>
-      <button name=check value=1>${t`Check`}</button>
+      <div>
+        <button name=save value=1>${t`Save and check`}</button>
+        <button name=check value=1>${t`Check`}</button>
+      </div>
     </form>
   </div>`;
 }

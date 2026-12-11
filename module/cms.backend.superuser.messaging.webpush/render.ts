@@ -49,7 +49,7 @@ export async function channels(node: Node): Promise<HtmlString> {
       <th>
     <tbody>${body}
   </table>
-  <form class=-body>
+  <form class="-body u2-stack">
     <u2-fields>
       ${t`New channel`} <input name=channel required>
     </u2-fields>
@@ -83,7 +83,7 @@ export async function send(node: Node): Promise<HtmlString> {
   const userOptions = userRows.map((u) => html`<option value="usr:${u.usr_id}">${u.username ?? "#" + u.usr_id} (${u.subs})</option>`);
 
   return html.async`<div class=-head>${t`Send notification`}</div>
-  <form class=-body>
+  <form class="-body u2-stack">
     <u2-fields>
       ${t`To`} <select name=to>
         <option value=all>${t`All subscribers`}</option>

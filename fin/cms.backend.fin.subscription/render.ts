@@ -94,7 +94,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
   </div>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head>${t`New subscription`}</div>
-    <form data-subscribe>
+    <form class=u2-stack data-subscribe>
       <u2-fields>
         ${t`Customer`} ${userSelect("usrId")}
         ${t`Plan`} <select name=planId><option value="">—${catalog.map((p) =>
@@ -104,7 +104,9 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
         ${terms(app, {}, catalog)}
         ${t`From`} <input name=start type=date value="${today()}" required>
       </u2-fields>
-      <button>${t`Add`}</button>
+      <div>
+        <button>${t`Add`}</button>
+      </div>
     </form>
   </div>
   <div class=u2-card style="flex:0 1 auto">
@@ -114,13 +116,15 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
       <td style="text-align:end">${money(p.price, p.currency)}
       <td>${every(app, p.interval_unit, p.interval_count)}
       <td>${all.filter((s) => Number(s.plan_id) === Number(p.id)).length}×`)}</table>` : ""}
-    <form data-plan>
+    <form class=u2-stack data-plan>
       <u2-fields>
         ${t`Name`} <input name=name required placeholder="Hosting Light">
         ${t`Description`} <textarea name=description rows=3></textarea>
         ${terms(app, { currency, interval_unit: "year", interval_count: 1 }, [])}
       </u2-fields>
-      <button>${t`Add plan`}</button>
+      <div>
+        <button>${t`Add plan`}</button>
+      </div>
     </form>
   </div>
 </div>`;
@@ -137,15 +141,17 @@ async function planDetail(node: Node, id: number): Promise<HtmlString> {
   return html.async`<div class=u2-flex>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head><a href="${pageUrl}">${t`Subscriptions`}</a> › ${p.name}</div>
-    <form data-plan="${id}">
+    <form class=u2-stack data-plan="${id}">
       <u2-fields>
         ${t`Name`} <input name=name value="${p.name}" required>
         ${t`Description`} <textarea name=description rows=4>${p.description}</textarea>
         ${terms(app, p, [])}
       </u2-fields>
-      <button>${t`Save`}</button>
-      ${used ? "" : html.async`<button type=button data-action=removePlan data-id="${id}"
-        u2-confirm="${t`Delete this plan?`}">${t`Delete`}</button>`}
+      <div>
+        <button>${t`Save`}</button>
+        ${used ? "" : html.async`<button type=button data-action=removePlan data-id="${id}"
+          u2-confirm="${t`Delete this plan?`}">${t`Delete`}</button>`}
+      </div>
     </form>
     <p><small>${used} ${t`subscriptions; a change applies to them from their next period.`}</small>
   </div>
@@ -166,7 +172,7 @@ async function detail(node: Node, id: number): Promise<HtmlString> {
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head><a href="${pageUrl}">${t`Subscriptions`}</a> › ${s.label} ${s.detail}</div>
     ${s.ref ? html.async`<p>${t`For`} ${refLink(node, s.ref)}` : ""}
-    <form data-update="${id}">
+    <form class=u2-stack data-update="${id}">
       <u2-fields>
         ${t`Plan`} <select name=planId><option value="">—${catalog.map((p) =>
           html`<option value="${p.id}"${selected(Number(p.id) === Number(s.plan_id))}>${p.name}`)}</select>
@@ -177,9 +183,11 @@ async function detail(node: Node, id: number): Promise<HtmlString> {
         ${t`From`} <input name=start type=date value="${date(s.start_date)}"${locked}>
         ${t`Until`} <input name=end type=date value="${date(s.end_date)}">
       </u2-fields>
-      <button>${t`Save`}</button>
-      ${s.end_date ? "" : html.async`<button type=button data-action=cancel data-id="${id}"
-        u2-confirm="${t`End it with the period under way?`}">${t`Cancel subscription`}</button>`}
+      <div>
+        <button>${t`Save`}</button>
+        ${s.end_date ? "" : html.async`<button type=button data-action=cancel data-id="${id}"
+          u2-confirm="${t`End it with the period under way?`}">${t`Cancel subscription`}</button>`}
+      </div>
     </form>
     <p><small>${t`Changes apply from the next period. Empty fields take the plan's; empty until: it runs on.`}
       ${billed.length ? t`The start stays: periods are billed already.` : ""}</small>

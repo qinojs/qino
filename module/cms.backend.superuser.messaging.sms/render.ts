@@ -24,7 +24,7 @@ export async function provider(node: Node): Promise<HtmlString> {
   const httpToken = !!await http.token;
 
   return html.async`<div class=-head>${t`Provider`}</div>
-  <form class=-body>
+  <form class="-body u2-stack">
     <u2-fields>
       ${t`Type`} <select name=type data-provider-type required>
         <option value="">${t`Choose…`}</option>
@@ -48,7 +48,7 @@ export async function provider(node: Node): Promise<HtmlString> {
         placeholder="${httpToken ? "••••••" : ""}">
       ${t`From`} <input name=httpFrom value="${http.from}">
     </u2-fields>
-    <button data-provider-save>${t`Save`}</button>
+    <div><button data-provider-save>${t`Save`}</button></div>
   </form>`;
 }
 
@@ -74,7 +74,7 @@ export async function send(node: Node): Promise<HtmlString> {
   const userOptions = userRows.map((u) => html`<option value="usr:${u.usr_id}">${u.username ?? "#" + u.usr_id}</option>`);
 
   return html.async`<div class=-head>${t`Send message`}</div>
-  <form class=-body>
+  <form class="-body u2-stack">
     <u2-fields>
       ${t`To`} <select name=to>
         <option value=all>${t`All users with SMS`}</option>
@@ -83,7 +83,7 @@ export async function send(node: Node): Promise<HtmlString> {
       </select>
       ${t`Text`} <textarea name=text required rows=3></textarea>
     </u2-fields>
-    <button data-send>${t`Send`}</button>
+    <div><button data-send>${t`Send`}</button></div>
   </form>`;
 }
 

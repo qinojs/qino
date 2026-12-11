@@ -53,7 +53,7 @@ async function overview(node: Node, url: URL) {
   </div>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head>${t`Record a payment`}</div>
-    <form data-record>
+    <form class=u2-stack data-record>
       <u2-fields>
         ${t`Direction`} <select name=direction>${option("in", t`In`)}${option("out", t`Out`)}</select>
         ${t`Source`} <input name=provider required placeholder="cash, bank …" list=sources>
@@ -63,7 +63,9 @@ async function overview(node: Node, url: URL) {
         ${t`Description`} <input name=description>
       </u2-fields>
       ${sources(node.app, "sources")}
-      <button>${t`Record`}</button>
+      <div>
+        <button>${t`Record`}</button>
+      </div>
     </form>
   </div>
 </div>`;

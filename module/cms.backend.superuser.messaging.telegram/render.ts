@@ -23,12 +23,12 @@ export function render(node: Node): Promise<HtmlString> {
 export async function bot(node: Node): Promise<HtmlString> {
   const t = node.app.t;
   const configured = !!await node.app.settings["messaging.telegram"].botToken;
-  const token = configured ? "" : html.async`<form>
+  const token = configured ? "" : html.async`<form class=u2-stack>
     <u2-fields>
       ${t`Bot token`} <input type=password name=botToken autocomplete=off
         placeholder="123456:…" required>
     </u2-fields>
-    <button data-token-save>${t`Save token`}</button>
+    <div><button data-token-save>${t`Save token`}</button></div>
   </form>`;
   const state = await Promise.all([botInfo(node.app), webhookInfo(node.app)]).catch((e: Error) => e.message);
   if (typeof state === "string") {
@@ -86,7 +86,7 @@ export async function send(node: Node): Promise<HtmlString> {
   const userOptions = userRows.map((u) => html`<option value="usr:${u.usr_id}">${u.username ?? "#" + u.usr_id} (${u.chats})</option>`);
 
   return html.async`<div class=-head>${t`Send message`}</div>
-  <form class=-body>
+  <form class="-body u2-stack">
     <u2-fields>
       ${t`To`} <select name=to>
         <option value=all>${t`Everyone linked`}</option>

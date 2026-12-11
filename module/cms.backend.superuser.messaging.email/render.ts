@@ -197,7 +197,7 @@ export async function send(node: Node): Promise<HtmlString> {
   const main = own.find((f) => f.main);
 
   return html.async`<div class=-head>${t`Send mail`}</div>
-  <form class=-body>
+  <form class="-body u2-stack">
     <u2-fields>
       ${t`To`} <select name=to>
         <option value=address>${t`This address`}</option>
@@ -222,7 +222,7 @@ export async function send(node: Node): Promise<HtmlString> {
       ${t`Text`} <textarea name=text required rows=6></textarea>
       ${t`Attachments`} <input type=file name=attachments multiple>
     </u2-fields>
-    <button data-send>${t`Send`}</button>
+    <div><button data-send>${t`Send`}</button></div>
   </form>`;
 }
 
@@ -261,12 +261,12 @@ export async function contacts(node: Node): Promise<HtmlString> {
       <th>
     <tbody>${body}
   </table>
-  <form class=-body>
+  <form class="-body u2-stack">
     <u2-fields>
       ${t`User`} <select name=usr>${users.map((u) => html`<option value="${u.id}">${userName(u)}</option>`)}</select>
       ${t`Address`} <input type=email name=address required placeholder="name@example.com">
     </u2-fields>
-    <button data-contact-add>${t`Add`}</button>
+    <div><button data-contact-add>${t`Add`}</button></div>
     <small>${t`An address added here counts as verified.`}</small>
   </form>`;
 }

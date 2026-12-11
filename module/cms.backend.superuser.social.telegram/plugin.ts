@@ -37,15 +37,17 @@ async function render(node: Node) {
   const targets = String(await node.app.settings["social.telegram"].targets ?? "");
   return html.async`<div class=u2-card>
     <div class=-head>${t`Telegram`}</div>
-    <form class=-body method=post>
+    <form class="-body u2-stack" method=post>
       ${node.cms.formFields(node)}
       ${note ? html`<p>${note}</p>` : ""}
       <p><small><a href="https://t.me/BotFather" target=_blank rel=noopener>${t`Open BotFather`}</a></small>
       <u2-fields>
         ${t`Targets`} <input name=targets value="${targets}" placeholder="-1001234567890, @channel" required>
       </u2-fields>
-      <button name=save value=1>${t`Save and check`}</button>
-      <button name=check value=1>${t`Check`}</button>
+      <div>
+        <button name=save value=1>${t`Save and check`}</button>
+        <button name=check value=1>${t`Check`}</button>
+      </div>
       <p><small>${t`Uses the bot token configured in Messaging → Telegram. The bot must be an administrator of each channel.`}</small>
     </form>
   </div>`;
