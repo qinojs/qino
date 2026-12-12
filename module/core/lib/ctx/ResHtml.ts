@@ -36,8 +36,7 @@ export class ResHtml {
     const res = (url: string) => {
       const to = this.importMap.get(url);
       if (to) return to;
-      const hit = prefixes.find(([p]) => url.startsWith(p));
-      if (hit) return hit[1] + url.slice(hit[0].length);
+      for (const [prefix, base] of prefixes) if (url.startsWith(prefix)) return base + url.slice(prefix.length);
       if (!/^[./]/.test(url) && !URL.canParse(url)) console.warn(`ResHtml: "${url}" is not in the import map`);
       return url;
     };
@@ -108,8 +107,11 @@ class InlineScripts extends Map<string, Record<string, string>> {
 /** Attributes as HTML, skipping keys that aren't plain attribute names; empty values render as
  *  boolean attributes, plain words unquoted. */
 const NAME = /^[a-zA-Z][\w-]*$/, WORD = /^[a-zA-Z]+$/;
-const attrs = (o: Record<string, string>) =>
-  Object.keys(o).map((k) => NAME.test(k) ? ` ${k}${attrValue(o[k])}` : "").join("");
+function attrs(o: Record<string, string>) {
+  let out = "";
+  for (const k of Object.keys(o)) if (NAME.test(k)) out += ` ${k}${attrValue(o[k])}`;
+  return out;
+}
 const attrValue = (v: string) => v === "" ? "" : WORD.test(v) ? `=${v}` : `="${hee(v)}"`;
 
 /** JSON serialized safely for inlining into a <script> element (escapes `<` so `</script>` can't break out).

@@ -82,7 +82,7 @@ async function fetchAndCache(app: App, url: string, filePath: string, cacheDir: 
 type CspSources = Record<string, true>;
 // https only: the proxy path has no scheme and is fetched as https; http origins are local anyway.
 const origins = (s: CspSources) => Object.keys(s).filter(k => k.startsWith("https://"));
-const mapSet = (set: Set<string>, fn: (value: string) => string) => new Set(set.values().map(fn));
+const mapSet = (set: Set<string>, fn: (value: string) => string) => new Set([...set].map(fn));
 // A CSP source covers a url as a prefix only at a path boundary, so "https://cdn.example"
 // does not cover "https://cdn.example.attacker.test/a.js".
 const covers = (source: string, url: string) => url.startsWith(source) && (source.endsWith("/") || url[source.length] === "/");

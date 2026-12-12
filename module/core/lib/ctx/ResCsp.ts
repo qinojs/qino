@@ -1,7 +1,10 @@
 type Sources = Record<string, true>;
 
 // Only a source ending in "/" is a path prefix in CSP; it covers everything below.
-const collapse = (keys: string[]) => keys.filter((k) => !keys.some((o) => o !== k && o.endsWith("/") && k.startsWith(o)));
+function collapse(keys: string[]) {
+  const dirs = keys.filter((k) => k.endsWith("/"));
+  return dirs.length ? keys.filter((k) => !dirs.some((dir) => dir !== k && k.startsWith(dir))) : keys;
+}
 
 // Directives falling back to default-src; omitted when equal to it. base-uri, form-action and
 // frame-ancestors have no fallback and are always sent.
