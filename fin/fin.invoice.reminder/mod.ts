@@ -88,7 +88,7 @@ export async function remind(app: App, ids: number[]): Promise<number> {
     usrId: last.usr_id == null ? null : Number(last.usr_id),
     party: JSON.parse(String(last.party ?? "{}")) ?? undefined,
     lang: String(last.lang ?? "") || undefined,
-    date,
+    // no date on the draft: issuing dates it, so its term runs from when it goes out
     term: settings.term,
     // the fee is what the customer pays: its tax is in it
     taxIncluded: true,

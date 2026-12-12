@@ -102,7 +102,9 @@ test("held, or on a reminder waiting as a draft, an invoice is not reminded agai
     assertEquals(await remindDue(app), 0);
     await app.db.exec`UPDATE invoice SET remind = ${true} WHERE id = ${held}`;
     assertEquals(await remindDue(app), 1); // drafts by default
-    assertEquals((await reminders(app))[0].status, "draft"); // to be looked at
+    const [draft] = await reminders(app);
+    assertEquals(draft.status, "draft"); // to be looked at
+    assertEquals(draft.date, null); // dated when issued: its term runs from then
     assertEquals(await remindDue(app), 0); // not twice
   });
 });

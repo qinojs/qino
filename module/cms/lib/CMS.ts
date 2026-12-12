@@ -137,7 +137,7 @@ export class CMS extends Emitter<CmsEvents> {
 
   // deno-lint-ignore no-explicit-any
   async filter(pages: Map<number, Node>, filter: any): Promise<Map<number, Node>> {
-    const parts = [filter].flat();
+    const parts = Array.isArray(filter) ? filter : [filter];
     const navi = parts.includes("navi"), access = parts.includes("access"), readable = parts.includes("readable");
     filter = Object.assign({}, ...parts.filter((part) => part && typeof part === "object"));
     const type = filter.type ?? "p";
@@ -182,17 +182,18 @@ export class CMS extends Emitter<CmsEvents> {
     const page = await this.node(Number(node));
     const access = await page.access(); // first: url() and edit() reuse the cached level
     const mainNode = cmsCtx(ctx).mainNode || await this.nodeFromRequest();
-    const [href, urls, inside, online, titleObj, edit] = await Promise.all([
-      page.url(), page.urls(), mainNode.in(page), page.isOnline(), page.title(), page.edit(),
+    const [href, urls, inside, online, edit] = await Promise.all([
+      page.url(), page.urls(), mainNode.in(page), page.isOnline(), page.edit(),
     ]);
     const target = urls.get(ctx.lang)?.target;
-    return {
+    const attrs: Record<string, string> = {
       href,
       class: `cmsLink${page}${access?"":" noAccess"}${inside?" cmsInside":""}${!online?" cmsOffline":""}`,
-      ...(edit ? { cmstxt: String(titleObj?.id ?? "") } : {}),
-      ...(mainNode === page ? { "aria-current": "page" } : {}),
-      ...(target ? { target } : {}),
     };
+    if (edit) attrs.cmstxt = String((await page.title())?.id ?? "");
+    if (mainNode === page) attrs["aria-current"] = "page";
+    if (target) attrs.target = target;
+    return attrs;
   }
 
   // deno-lint-ignore no-explicit-any

@@ -22,7 +22,7 @@ in one letter; an invoice without a user (`usr_id`) is one of its own.
 
 An invoice's level is how many issued reminders list it; a reminder's title follows its highest
 level. Left out: invoices held (`invoice.remind` false, e.g. while disputed) and those on a reminder
-still waiting as a draft.
+still waiting as a draft. A draft has no date: issuing dates it, so its term runs from when it goes out.
 
 Since the reminder is made as a document first, it counts whether it reached anyone or not: one
 that could not be mailed is printed and posted by hand (`sent` stays empty).
