@@ -130,7 +130,7 @@
   },
   "dependencies": {
     "@nuxodin/dump": "^1.5.2",
-    "@nuxodin/reporter": "^1.3.0",
+    "@nuxodin/reporter": "^1.3.1",
     "@qino/item": "npm:@nuxodin/item@^0.6.27",
     "@scure/bip32": "^2",
     "@scure/btc-signer": "^2",
