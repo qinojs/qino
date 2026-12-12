@@ -35,15 +35,16 @@ Use only what you need. Modules work without configuration, declare their depend
 
 ## Quick start
 
+In an empty folder, run `bun add qinojs` and create `server.ts`:
+
 ```ts
 import { Access, App, sys } from "qinojs";
 
-const app = new App(); // SQLite by default
+const app = new App();
 
 app.apiTree = {
   hello: {
     get: {
-      description: "Say hello",
       access: Access.PUBLIC,
       execute: () => ({ message: "Hello from Qino" }),
     },
@@ -51,37 +52,16 @@ app.apiTree = {
 };
 
 await app.init();
-sys.serve({ port: 8080 }, app.fetch);
+sys.serve({ port: 8080, hostname: "127.0.0.1" }, app.fetch);
 ```
 
-Your endpoint is now available at `GET /api/hello`.
 
-Qino runs best on Bun; Node 26 and Deno are supported as well. On npm the package is `qinojs`:
+Run `bun server.ts` and open <http://localhost:8080/api/hello>.
 
-```sh
-bun add qinojs
-bun server.ts
-```
+- **Node.js 26:** run `npm install qinojs` and use the same file. Start with `node --import qinojs/node server.ts`.
+- **Deno:** run `deno add jsr:@qino/qino@^0.7`, change the import to `@qino/qino` and start with `deno run -A server.ts`.
 
-```ts
-import { App } from "qinojs";
-import type { Node } from "qinojs/cms";
-```
-
-On Node: `npm install qinojs`, then `node --import qinojs/node server.ts` (Node refuses TypeScript below
-`node_modules`; this lifts that).
-
-On Deno, Qino comes from JSR as `@qino/qino`. Direct `jsr:` imports, including package subpaths, work
-without a `deno.json`:
-
-```ts
-import { App } from "jsr:@qino/qino@^0.7";
-import type { Node } from "jsr:@qino/qino@^0.7/cms";
-```
-
-In a project, add Qino once with `deno add jsr:@qino/qino@^0.7` and use the short form `@qino/qino`.
-
-Qino's own modules import the same way; JSR rewrites these imports to full specifiers when publishing.
+Looking for an editable website? Start with the [Qino CMS quick start](https://github.com/qinojs/cms#quick-start).
 
 ## SQLite, PostgreSQL, or MySQL
 

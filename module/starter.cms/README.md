@@ -4,7 +4,71 @@ A website to start from. Applied once, then everything belongs to the site.
 
 ## Getting started
 
-Bun is the preferred runtime. In an empty folder, clone qino and make it the project's workspace:
+### On Bun
+
+In an empty folder, install Qino from npm:
+
+```sh
+bun add qinojs
+```
+
+Create `server.ts`:
+
+```ts
+import { App, sys } from "qinojs";
+
+const app = new App({ dir: import.meta.resolve("./") });
+app.stores.add(import.meta.resolve("./node_modules/qinojs/module/store.json")).add("starter.cms");
+await app.init();
+
+sys.serve({ port: 8080, hostname: "127.0.0.1" }, app.fetch);
+```
+
+Run `bun server.ts`, then open <http://localhost:8080/login>. Sign in as `su` with
+the password printed on first start (also saved in `data/starter.cms/superuser.txt`).
+Switch on editing in the top-right corner and open **First steps** in the menu.
+
+### On Node
+
+With Node.js 26, use `npm install qinojs` and the same `server.ts` as on Bun:
+
+```sh
+node --import qinojs/node server.ts
+```
+
+Open <http://localhost:8080/login> and follow the same first-run steps.
+
+### On Deno
+
+Create `server.ts` with Qino 0.7.10 or a newer version from [JSR](https://jsr.io/@qino/qino):
+
+```ts
+const qino = "https://jsr.io/@qino/qino/0.7.10/";
+
+const { App } = await import(qino + "module/core/mod.ts");
+const app = new App(); // files and the SQLite database next to this file
+app.stores.add(qino + "module/store.json").add("starter.cms");
+await app.init();
+
+Deno.serve({ port: 8080, hostname: "127.0.0.1" }, app.fetch);
+```
+
+```sh
+deno run -A server.ts
+```
+
+The version is named once: the code and the modules must come from the same release, otherwise
+both are loaded twice. The first start downloads everything and takes a minute. With Deno’s
+default 24-hour minimum dependency age, a just-published version may not resolve yet.
+
+Other starters build on this one: add `starter.account` or `starter.ai` the same way.
+`starter.shop` and `starter.fin` use the `shop/store.json` and `fin/store.json` files
+in the package or checkout. The shop also needs the fin store.
+
+<details>
+<summary>Develop Qino from a Git checkout</summary>
+
+Use a Git checkout only if you want to work on Qino itself. In an empty folder:
 
 ```sh
 git clone https://github.com/qinojs/qino.git qino
@@ -41,50 +105,7 @@ bun install --production
 bun server.ts
 ```
 
-1. The first start prints the superuser's password. It is also kept in
-   `data/starter.cms/superuser.txt`, readable only by the server's user.
-2. Open <http://localhost:8080/login> and sign in with `su` and that password.
-3. Switch on editing with the switch at the top right (or the key E) and click any text.
-4. The menu now shows *First steps*, a checklist only editors see: your own account, name and
-   logo, sending mail, imprint and privacy policy, languages. Delete the page when it is done.
-
-More starters build on this one. `starter.account` and `starter.ai` are added the same way;
-`starter.shop` comes from `./qino/shop/store.json`, `starter.fin` from `./qino/fin/store.json`
-(the shop needs the `fin` store too).
-
-### On Node
-
-After completing the workspace setup and running `bun install --production` above, you can run the same `server.ts` with Node.js 26:
-
-```sh
-node --import @qino/qino/node server.ts
-```
-
-Open <http://localhost:8080/login> and follow the same first-run steps.
-
-### On Deno
-
-Deno is supported too and needs no checkout: one `server.ts`, with the newest version from
-[jsr.io/@qino/qino](https://jsr.io/@qino/qino) in place of `X.Y.Z`:
-
-```ts
-const qino = "https://jsr.io/@qino/qino/X.Y.Z/";
-
-const { App } = await import(qino + "module/core/mod.ts");
-const app = new App(); // files and the SQLite database next to this file
-app.stores.add(qino + "module/store.json").add("starter.cms");
-await app.init();
-
-Deno.serve({ port: 8080 }, app.fetch);
-```
-
-```sh
-deno run -A server.ts
-```
-
-The version is named once: the code and the modules must come from the same release, otherwise
-both are loaded twice. The first start downloads everything and takes a minute. With Deno’s
-default 24-hour minimum dependency age, a just-published version may not resolve yet.
+</details>
 
 ## What it sets up
 
