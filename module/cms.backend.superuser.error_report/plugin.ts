@@ -232,6 +232,15 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
 </table>`;
 }
 
+async function logLinks(node: Node) {
+  const url = await backend.toModuleUrl(node, "cms.backend.superuser.requests.log");
+  return (value: unknown, filter?: string) => {
+    if (value == null || value === "") return "-";
+    const href = url(filter ? { search: `${filter}:${value}` } : { id: value });
+    return href ? html`<a href="${href}" style="color:inherit">${value}</a>` : value;
+  };
+}
+
 async function renderEntryList(node: Node, ctx: Ctx, get: Record<string, string>) {
   const { t, db } = node.app;
   const { editorLink, fileDisplay } = makeFileHelper(ctx);
@@ -239,13 +248,16 @@ async function renderEntryList(node: Node, ctx: Ctx, get: Record<string, string>
   if (!["source", "file", "line", "col"].some(k => get[k] !== undefined)) return html`<div>${await t`Invalid parameters`}</div>`;
   const where = groupWhere(db, get);
 
-  const rows = await db.query`
-    SELECT e.*, usr.username
-    FROM m_error_report e
-      LEFT JOIN log  ON e.log_id   = log.id
-      LEFT JOIN sess ON log.sess_id = sess.id
-      LEFT JOIN usr  ON sess.usr_id = usr.id
-    WHERE ${where} ORDER BY e.time DESC LIMIT 200`;
+  const [rows, logLink] = await Promise.all([
+    db.query`
+      SELECT e.*, usr.username
+      FROM m_error_report e
+        LEFT JOIN log  ON e.log_id   = log.id
+        LEFT JOIN sess ON log.sess_id = sess.id
+        LEFT JOIN usr  ON sess.usr_id = usr.id
+      WHERE ${where} ORDER BY e.time DESC LIMIT 200`,
+    logLinks(node),
+  ]);
 
   const trs = [];
   const u = ctx.req.url.toURL();
@@ -273,14 +285,14 @@ async function renderEntryList(node: Node, ctx: Ctx, get: Record<string, string>
     trs.push(html`
 <tr u2-href style="white-space:nowrap">
   <td>
-    <a href="${u.search}">${u2.el.time(row.time)} <br> ${row.log_id}</a>
+    <a href="${u.search}">${u2.el.time(row.time)}</a> <br> ${logLink(row.log_id)}
     <br><button data-delete="${row.id}">delete</button>
   <td>
     <b>${row.message}</b><br>
     ${backend.link(row.request)}<br>
     ${backend.link(row.referer)}<br>
     <small>${row.browser}</small>
-    <br><span style="color:${backend.uniqueColor(row.ip)}">${row.ip}</span>
+    <br><span style="color:${backend.uniqueColor(row.ip)}">${logLink(row.ip, "ip")}</span>
     <br><span style="color:${backend.uniqueColor(row.username)}">${row.username}</span>
   <td>${fileCell}
   <td>${bt.length ? html`<table>${btTrs}</table>` : ""}`);
@@ -301,7 +313,10 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
   const get = ctx.req.query;
   const { editorLink, fileDisplay } = makeFileHelper(ctx);
 
-  const error = await db.row`SELECT * FROM m_error_report WHERE id = ${id}`;
+  const [error, logLink] = await Promise.all([
+    db.row`SELECT * FROM m_error_report WHERE id = ${id}`,
+    logLinks(node),
+  ]);
   if (!error) return html`<div>${await t`Error entry not found`}</div>`;
 
   const log  = error.log_id ? await db.row`SELECT * FROM log WHERE id = ${error.log_id}` : null;
@@ -351,7 +366,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
       });
       return html`
 <tr>
-  <td>${u2.el.time(item.time)} <br> Session: <span style="color:${backend.uniqueColor(item.sess_id)}">${item.sess_id}</span> <br> Log-ID: ${item.id}
+  <td>${u2.el.time(item.time)} <br> Session: <span style="color:${backend.uniqueColor(item.sess_id)}">${logLink(item.sess_id, "session")}</span> <br> Log-ID: ${logLink(item.id)}
   <td>
     ${backend.link(item.url)}<br>
     <div style="font-size:.9em; color:#aaa">${item.referer}</div>
@@ -393,8 +408,8 @@ ${log ? html`<a href="${histHref("sess")}">Session</a> | <a href="${histHref("cl
         ${backend.link(error.request)}<br>
         <small>${t`Referer`} ${backend.link(error.referer)}</small>
       <tr><th>${t`Browser`}<td><small>${error.browser}</small>
-      <tr><th>${t`Time`}<td>${u2.el.time(error.time)} <small>(Log-ID ${error.log_id})</small>
-      <tr><th>${t`IP`}<td style="color:${backend.uniqueColor(error.ip)}">${error.ip}
+      <tr><th>${t`Time`}<td>${u2.el.time(error.time)} <small>(Log-ID ${logLink(error.log_id)})</small>
+      <tr><th>${t`IP`}<td style="color:${backend.uniqueColor(error.ip)}">${logLink(error.ip, "ip")}
     </table>
     <div>
       ${sess ? html`<b>Sess</b><pre>${JSON.stringify(sess, null, 2)}</pre>` : ""}

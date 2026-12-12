@@ -5,6 +5,7 @@
     "cms.backend.superuser.requests"
   ],
   "files": [
+    "QUIRKS.md",
     "manifest.json",
     "plugin.ts",
     "pub/main.css",

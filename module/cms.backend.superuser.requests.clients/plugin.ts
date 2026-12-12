@@ -2,7 +2,7 @@ import { Resolver } from "node:dns/promises";
 import { isIP } from "node:net";
 import { getCtx, html, sql, uaInfo, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { ipBadges } from "@qino/qino/cms.backend.superuser.requests";
+import { dashboardLogUrl, ipBadges, logLinks } from "@qino/qino/cms.backend.superuser.requests";
 import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
@@ -179,9 +179,10 @@ async function renderDetail(node: Node, id: number) {
   const now = unixTime();
   const active = sessions.some((s) => Number(s.access) >= now - ACTIVE);
   const [lastLabel, activeLabel, mobileLabel, desktopLabel, badges] = await Promise.all([t`last`, t`active`, t`mobile`, t`desktop`, ipBadges(node.app)]);
-  const user = (row: Row) => html`<span style="color:${uniqueColor(row.usr_id)}">${userName(row)}</span>`;
-  const empty = (cols: number) => html.async`<tr><td colspan=${cols}>${t`No entries`}`;
   const link = (href: string, label: unknown) => href ? html`<a href="${href}">${label}</a>` : label;
+  const ipLink = (ip: unknown) => link(ip ? logUrl({ search: `ip:${ip}` }) : "", ip ?? "-");
+  const user = (row: Row) => link(logUrl({ search: `user:${row.usr_id}` }), html`<span style="color:${uniqueColor(row.usr_id)}">${userName(row)}</span>`);
+  const empty = (cols: number) => html.async`<tr><td colspan=${cols}>${t`No entries`}`;
 
   return html.async`<div class=u2-flex>
     <div class=u2-card style="flex:1 1 30rem">
@@ -192,13 +193,13 @@ async function renderDetail(node: Node, id: number) {
               <td><span style="color:${uniqueColor(info.browser)}">${info.browser}</span> ${info.version} ${info.bot ? html`<small class=u2-badge>bot</small>` : ""}
                   <br><small>${last?.user_agent}</small>
             <tr><th>${t`System`}<td>${info.os || "?"} · ${info.mobile ? mobileLabel : desktopLabel}
-            <tr><th>${t`IP`}<td><span style="color:${uniqueColor(last?.ip)}">${last?.ip ?? "-"}</span>${badges(last?.ip)}${host ? html`<br><small>${host}</small>` : ""}
+            <tr><th>${t`IP`}<td><span style="color:${uniqueColor(last?.ip)}">${ipLink(last?.ip)}</span>${badges(last?.ip)}${host ? html`<br><small>${host}</small>` : ""}
             <tr><th>${t`Last user`}<td>${lastUser ? user({ ...lastUser, usr_id: lastUser.id }) : "-"}
             <tr><th>${t`Requests`}<td>${link(logUrl({ search: `client:${id}` }), range?.requests)}
             <tr><th>${t`Sessions`}<td>${range?.sessions}${active ? html` <small class=u2-badge>${activeLabel}</small>` : ""}
-            <tr><th>${t`First request`}<td>${first ? html`<span style="color:${ageColor(first.time)}">${u2.el.time(first.time)}</span><br><small style="word-break:break-all">${first.url}</small>` : "-"}
+            <tr><th>${t`First request`}<td>${first ? html`<span style="color:${ageColor(first.time)}">${link(logUrl({ id: first.id }), u2.el.time(first.time))}</span><br><small style="word-break:break-all">${first.url}</small>` : "-"}
             <tr><th>${t`Origin`}<td><small style="word-break:break-all">${first?.referer || "-"}</small>
-            <tr><th>${t`Last request`}<td>${last ? html`<span style="color:${ageColor(last.time)}">${u2.el.time(last.time)}</span><br><small style="word-break:break-all">${last.url}</small>` : "-"}
+            <tr><th>${t`Last request`}<td>${last ? html`<span style="color:${ageColor(last.time)}">${link(logUrl({ id: last.id }), u2.el.time(last.time))}</span><br><small style="word-break:break-all">${last.url}</small>` : "-"}
         </table>
     </div>
 
@@ -220,7 +221,7 @@ async function renderDetail(node: Node, id: number) {
         <div class=-head>${t`IPs`} (${ips.length})</div>
         <table class=u2-table>
             <tbody>${ips.map((row) => html`<tr>
-              <td style="color:${uniqueColor(row.ip)}">${link(row.ip ? logUrl({ search: `ip:${row.ip}` }) : "", row.ip ?? "-")}${badges(row.ip)}
+              <td style="color:${uniqueColor(row.ip)}">${ipLink(row.ip)}${badges(row.ip)}
               <td style="text-align:right">${row.n}
               <td style="white-space:nowrap; color:${ageColor(row.last)}">${u2.el.time(row.last, { narrow: true })}`)}
         </table>
@@ -271,14 +272,15 @@ export async function backendDashboardWidget(app: App, page?: Node): Promise<Htm
     page.url(),
   ]);
   if (!rows.length) return html``;
+  const link = logLinks(await dashboardLogUrl(await page.parent()));
   const href = (client: unknown) => backend.toUrl(pageUrl, { id: client });
   return html`<div style="overflow:auto; padding:0"><table class=u2-table>${rows.map((row) => {
     const info = uaInfo(row.user_agent ?? "");
     return html`<tr u2-href>
     <td><a href="${href(row.client_id)}" style="color:${uniqueColor(row.client_id)}">${row.client_id}</a>
-    <td style="white-space:nowrap">${info.bot ? "bot" : html`<span style="color:${uniqueColor(info.browser)}">${info.browser}</span>`} ${row.usr_id ? html`<small style="color:${uniqueColor(row.usr_id)}">${userName(row)}</small>` : ""}
-    <td style="white-space:nowrap"><small style="color:${uniqueColor(row.ip)}">${row.ip}</small>${badges(row.ip)}
-    <td style="text-align:right">${row.requests}
+    <td style="white-space:nowrap">${info.bot ? "bot" : html`<span style="color:${uniqueColor(info.browser)}">${info.browser}</span>`} ${row.usr_id ? html`<small style="color:${uniqueColor(row.usr_id)}">${link("user", row.usr_id, userName(row))}</small>` : ""}
+    <td style="white-space:nowrap"><small style="color:${uniqueColor(row.ip)}">${link("ip", row.ip)}</small>${badges(row.ip)}
+    <td style="text-align:right">${link("client", row.client_id, row.requests)}
     <td style="white-space:nowrap; color:${ageColor(row.time)}">${u2.el.time(row.time, { narrow: true })}`;
   })}</table></div>`;
 }

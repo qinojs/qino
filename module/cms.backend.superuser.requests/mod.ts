@@ -1,8 +1,27 @@
 import { getCtx, html } from "@qino/qino";
+import { backend } from "@qino/qino/cms.backend";
 import { geoip } from "@qino/qino/locale.geoip";
 import { suspicion } from "@qino/qino/security";
 
 import type { App } from "@qino/qino";
+import type { Node } from "@qino/qino/cms";
+
+/** Reuse the visible pages loaded by renderDashboard. */
+export async function dashboardLogUrl(page: Node | undefined): Promise<string> {
+  if (!page) return "";
+  for (const child of (await page.children()).values()) {
+    if (!child.vs.visible || !(await child.access())) continue;
+    if ((await child.conts())[0]?.vs.module === "cms.backend.superuser.requests.log") return child.url();
+  }
+  return "";
+}
+
+export function logLinks(url: string) {
+  return (field: string, value: unknown, label = value) => {
+    if (!url || !value) return label;
+    return html`<a href="${backend.toUrl(url, { search: `${field}:${value}` })}" style="color:inherit">${label}</a>`;
+  };
+}
 
 /** Badge when the ip is the viewer's own. */
 const myIpBadge = (ip: unknown, label: string) => ip && ip === getCtx().req.clientIp ? html` <small class=u2-badge>${label}</small>` : "";

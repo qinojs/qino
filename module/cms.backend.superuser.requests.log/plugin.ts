@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import { dump } from "@nuxodin/dump";
 import { html, getCtx, sql, sqlSearch, uaInfo, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { ipBadges } from "@qino/qino/cms.backend.superuser.requests";
+import { ipBadges, logLinks } from "@qino/qino/cms.backend.superuser.requests";
 import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
@@ -36,6 +37,16 @@ function logRefColumns(db: App["db"]): { table: string; col: string }[] {
 }
 
 // ── list (filterable part) ────────────────────────────────────────────────
+// links back to the filtered list (drop id/history_of so render() shows the list, not the detail)
+function searchLinks(ctx: Ctx) {
+  const url = ctx.req.url.toURL();
+  url.searchParams.delete("id");
+  url.searchParams.delete("history_of");
+  url.searchParams.delete("search");
+  const base = url.search ? url.search + "&search=" : "?search=";
+  return (value: string) => base + encodeURIComponent(value);
+}
+
 async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const { t, db } = node.app;
   const f = (vars.filter ?? {}) as Record<string, string>;
@@ -55,27 +66,51 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
   // number → id/client/sess, ip → log_ip.ip (prefix), else → url (fulltext on log_url).
   if (f.search) {
     const s = f.search.trim();
+    const url = s.match(/^(url|referer):\s*(.+)$/i);
     const id = s.match(/^id:\s*(\d+)$/i)?.[1];
     const client = s.match(/^client:\s*(\d+)$/i)?.[1];
     const session = s.match(/^session:\s*(\d+)$/i)?.[1];
     const ip = s.match(/^ip:(.+)$/i)?.[1].trim();
+    const prefix = ip?.match(/^([\da-f:.]+)\*$/i)?.[1];
+    const address = prefix ?? s.replace(/\*$/, "");
     const user = s.match(/^user:(.+)/i)?.[1].trim();
-    if (id) {
+    if (url) {
+      const column = url[1].toLowerCase() === "url" ? sql`log.url_id` : sql`log.referer_id`;
+      const value = url[2];
+      // Only exact URLs can use the log_url hash index. Compare prefixes literally, including % and _.
+      let match: Sql;
+      if (value.endsWith("*")) {
+        const start = value.slice(0, -1);
+        match = db.dialect === "mysql" ? sql`LOCATE(${start}, CAST(url AS BINARY)) = 1`
+          : db.dialect === "postgres" ? sql`starts_with(url, ${start})`
+          : sql`instr(url, ${start}) = 1`;
+      } else {
+        const hash = createHash("md5").update(value).digest("hex");
+        match = sql`hash = ${hash} AND url = ${value}`;
+      }
+      where.push(sql`${column} IN (SELECT id FROM log_url WHERE ${match})`);
+    } else if (id) {
       where.push(sql`log.id = ${Number(id)}`);
     } else if (client) {
       where.push(sql`log.client_id = ${Number(client)}`);
     } else if (session) {
       where.push(sql`log.sess_id = ${Number(session)}`);
-    } else if (ip) {
+    } else if (ip && !prefix) {
       where.push(sql`log.ip_id IN (SELECT id FROM log_ip WHERE ip = ${ip})`);
+    } else if (user && /^\d+$/.test(user)) {
+      where.push(sql`log.sess_id IN (SELECT id FROM sess WHERE usr_id = ${Number(user)})`);
     } else if (user) {
       // usr is small; sess.usr_id and log.sess_id are indexed, so the log itself is still a seek.
-      const u = sqlSearch(user, ["given_name", "family_name", "username", "organization"], { exact: ["id"] });
+      const u = sqlSearch(user, ["given_name", "family_name", "username", "organization"]);
       where.push(sql`log.sess_id IN (SELECT id FROM sess WHERE usr_id IN (SELECT id FROM usr WHERE ${u.where}))`);
     } else if (/^\d+$/.test(s)) {
       where.push(sql`(log.id = ${Number(s)} OR log.client_id = ${Number(s)} OR log.sess_id = ${Number(s)})`); // same table → index merge
-    } else if (/^\d{1,3}(\.\d{1,3}){0,3}\.?$/.test(s) || /^[\da-f]{0,4}(:[\da-f]{0,4})+$/i.test(s)) {
-      where.push(sql`log.ip_id IN (SELECT id FROM log_ip WHERE ip LIKE ${s + "%"})`); // prefix → index seek
+    } else if (prefix || /^\d{1,3}(\.\d{1,3}){0,3}\.?$/.test(address) || /^[\da-f]{0,4}(:[\da-f]{0,4})+$/i.test(address)) {
+      // SQLite's default LIKE ignores case and cannot use the binary IP index.
+      const match = db.dialect === "sqlite" && !/[a-f]/i.test(address)
+        ? sql`ip GLOB ${address + "*"}`
+        : sql`ip LIKE ${address + "%"}`;
+      where.push(sql`log.ip_id IN (SELECT id FROM log_ip WHERE ${match})`); // prefix → index seek
     } else if (db.dialect === "mysql") {
       where.push(sql`log.url_id IN (SELECT id FROM log_url WHERE MATCH(url) AGAINST (${s + "*"} IN BOOLEAN MODE))`);
     } else {
@@ -98,12 +133,16 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
      ORDER BY log.id DESC LIMIT 1400`.catch(() => []);
 
   const u = ctx.req.url.toURL();
+  const searchLink = searchLinks(ctx);
   const ownHost = ctx.req.url.host;
   const badges = await ipBadges(node.app);
   const trs = [];
   for (const row of rows) {
     u.searchParams.set("id", String(row.id));
     const own = String(row.client_id) === String(ctx.clientId);
+    const client = own
+      ? html`<small class=u2-badge>${row.client_id}</small>`
+      : html`<span style="color:${uniqueColor(row.client_id)}">${row.client_id}</span>`;
     const info = uaInfo(row.user_agent ?? "");
     // referer is red only when it comes from another host (compare origins, not paths)
     const foreignRef = !!row.referer && URL.parse(row.referer)?.host !== ownHost;
@@ -115,13 +154,11 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
         <div class=-url>${row.url}</div>
         <small class=-url${foreignRef ? html.raw(' style="color:var(--red)"') : ""}>${row.referer}</small>
     <td style="text-align:center; white-space:nowrap">
-        ${own
-          ? html`<small class=u2-badge>${row.client_id}</small>`
-          : html`<span style="color:${uniqueColor(row.client_id)}">${row.client_id}</span>`}<br>
+        ${row.client_id != null ? html`<a href="${searchLink("client:" + row.client_id)}">${client}</a>` : "-"}<br>
         <small style="color:${uniqueColor(info.browser)}">${info.browser} ${info.version}</small>
         ${info.bot ? html`<br><small class=u2-badge>bot</small>` : ""}
-    <td>${row.usr_id ? html`<span style="color:${uniqueColor(row.usr_id)}">${row.given_name} ${row.family_name}</span><br><small>${row.username}</small>` : html`<small>guest</small>`}
-    <td style="color:${uniqueColor(row.ip)}; white-space:nowrap">${row.ip}${badges(row.ip)}
+    <td>${row.usr_id ? html`<a href="${searchLink("user:" + row.usr_id)}" style="color:${uniqueColor(row.usr_id)}">${row.given_name} ${row.family_name}<br><small>${row.username}</small></a>` : html`<small>guest</small>`}
+    <td style="color:${uniqueColor(row.ip)}; white-space:nowrap">${row.ip ? html`<a href="${searchLink("ip:" + row.ip)}" style="color:inherit">${row.ip}</a>` : "-"}${badges(row.ip)}
     <td>${post ? html`<pre style="max-width:25rem; max-height:6rem; overflow:auto">${post}</pre>` : "-"}
     <td>${row.id}`);
   }
@@ -213,7 +250,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <div class=-head>${t`Filter`}</div>
         <div>
             <form data-filter class=u2-flex style="gap:.5em 1em; align-items:end">
-                <label>${t`Search`}<br><input name=search value="${initSearch}" placeholder="${t`URL, IP, ID, id:n, client:n, session:n, ip:x, user:name`}"></label>
+                <label>${t`Search`}<br><input name=search value="${initSearch}" placeholder="${t`URL, IP, ID, id:n, client:n, session:n, ip:x, user:name, url:x, referer:x, * for prefixes`}"></label>
                 <label>${t`Logged in`}<br><select name=loggedin><option value=""><option value=yes>${t`yes`}<option value=no>${t`no`}</select></label>
                 <label>${t`to`}<br><input type=datetime-local name=to></label>
                 <label><input type=checkbox name=not_me value=1> ${t`not me`}</label>
@@ -301,9 +338,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
   const hu = ctx.req.url.toURL(); hu.searchParams.set("id", String(id));
   const histLink = (h: string, label: string) => { hu.searchParams.set("history_of", h); return html`<a href="${hu.search}">${label}</a>`; };
 
-  // links back to the filtered list (drop id/history_of so render() shows the list, not the detail)
-  const lu = ctx.req.url.toURL(); lu.searchParams.delete("id"); lu.searchParams.delete("history_of");
-  const searchLink = (v: unknown) => { lu.searchParams.set("search", String(v)); return lu.search; };
+  const searchLink = searchLinks(ctx);
 
   // the client column points at the client detail page; without that module the filtered list has to do
   const clientUrl = await backend.toModuleUrl(node, "cms.backend.superuser.requests.clients");
@@ -371,16 +406,17 @@ export async function backendDashboardWidget(app: App, page?: Node): Promise<Htm
     page?.url() ?? "",
   ]);
   if (!rows.length) return html``;
+  const link = logLinks(pageUrl);
   const href = (id: unknown) => backend.toUrl(pageUrl, { id });
   return html`<div style="overflow:auto; padding:0"><table class=u2-table>${rows.map((row) => {
     const info = uaInfo(row.user_agent ?? "");
     const user = [row.given_name, row.family_name].filter(Boolean).join(" ") || row.username;
     return html`<tr u2-href>
     <td style="white-space:nowrap"><a href="${href(row.id)}" style="color:${ageColor(row.time)}">${u2.el.time(row.time, { narrow: true })}</a>
-    <td><small style="word-break:break-all">${row.url}</small>
+    <td><small style="word-break:break-all">${link("url", row.url)}</small>
     <td style="white-space:nowrap"><small style="color:${uniqueColor(info.browser)}">${info.bot ? "bot" : info.browser}</small>
-    <td style="white-space:nowrap"><small style="color:${uniqueColor(row.ip)}">${row.ip}</small>${badges(row.ip)}
-    <td style="white-space:nowrap">${row.usr_id ? html`<small style="color:${uniqueColor(row.usr_id)}">${user}</small>` : ""}`;
+    <td style="white-space:nowrap"><small style="color:${uniqueColor(row.ip)}">${link("ip", row.ip)}</small>${badges(row.ip)}
+    <td style="white-space:nowrap">${row.usr_id ? html`<small style="color:${uniqueColor(row.usr_id)}">${link("user", row.usr_id, user)}</small>` : ""}`;
   })}</table></div>`;
 }
 

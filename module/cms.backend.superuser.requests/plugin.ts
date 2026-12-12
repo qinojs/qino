@@ -1,6 +1,7 @@
 import { getCtx, html, sql, unixTime } from "@qino/qino";
 import { backend, renderDashboard } from "@qino/qino/cms.backend";
 
+import { dashboardLogUrl, logLinks } from "./mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, HtmlString } from "@qino/qino";
@@ -69,15 +70,7 @@ async function recent(app: App) {
   };
 }
 
-const urlCell = (url: string) => html`<td style="word-break:break-all">${url}`;
-
-// referer split into its domain (colored) and the rest
-const refererCells = (url: string) => {
-  const u = new URL(url);
-  return html`<td style="color:${uniqueColor(u.host)}">${u.host}<td style="word-break:break-all">${u.pathname + u.search}`;
-};
-
-function topTable(rows: (readonly [string, number])[], total: number, cells = urlCell) {
+function topTable(rows: (readonly [string, number])[], total: number, cells: (url: string) => HtmlString) {
   return html`<div style="overflow:auto; padding:0"><table class=u2-table>${rows.map(([label, n]) => html`<tr>
     ${cells(label)}
     <td style="text-align:right">${int(n)}
@@ -86,13 +79,21 @@ function topTable(rows: (readonly [string, number])[], total: number, cells = ur
 
 async function render(node: Node) {
   const { t } = node.app;
-  const r = await recent(node.app);
+  const [r, dashboard] = await Promise.all([recent(node.app), renderDashboard(node)]);
+  const link = logLinks(await dashboardLogUrl(await node.page()));
+  const urlCell = (url: string) => html`<td style="word-break:break-all">${link("url", url)}`;
+
+  // referer split into its domain (colored) and the rest
+  const refererCells = (url: string) => {
+    const u = new URL(url);
+    return html`<td style="color:${uniqueColor(u.host)}">${link("referer", u.origin + "/*", u.host)}<td style="word-break:break-all">${link("referer", url, u.pathname + u.search)}`;
+  };
   return html.async`<div class=u2-flex>
-  ${renderDashboard(node)}
+  ${dashboard}
   <div class=u2-flex>
     <div class=u2-card style="flex:1 1 30rem">
         <div class=-head>${t`Top requests`} <small>(${t`last ${WINDOW} requests`})</small></div>
-        ${topTable(r.urls, r.total)}
+        ${topTable(r.urls, r.total, urlCell)}
     </div>
     <div class=u2-card style="flex:1 1 30rem">
         <div class=-head>${t`Top external referers`}</div>
