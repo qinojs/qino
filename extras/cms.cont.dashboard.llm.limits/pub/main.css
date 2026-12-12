@@ -1,4 +1,4 @@
-[qcms-mod="cont.dashboard.limits"] {
+[qcms-mod="cont.dashboard.llm.limits"] {
   .-head {
     padding-block-end: 0;
     font-size: .8em;
@@ -48,6 +48,21 @@
   }
   .-bar:not([style*="--time"])::after {
     display: none;
+  }
+  /* time left, below the line; shifted by its own share so it stays inside the bar at both ends */
+  .-left {
+    position: absolute;
+    inset-block-start: calc(100% + .3em);
+    inset-inline-start: var(--time);
+    translate: calc(-1 * var(--time));
+    font-size: .65em;
+    line-height: 1;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    opacity: .6;
+  }
+  li:has(.-left) {
+    padding-block-end: .7em;
   }
   .-low {
     --level: var(--green, green);

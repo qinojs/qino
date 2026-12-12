@@ -1,5 +1,5 @@
 {
-  "name": "cms.cont.dashboard.limits",
+  "name": "cms.cont.dashboard.llm.limits",
   "description": "Usage limits of Claude, Codex or Antigravity, asked live with the tool's login on the machine running the server; administrators only.",
   "dependencies": [
     "cms",

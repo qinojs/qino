@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertEquals } from "@qino/qino/tests";
 
-import { elapsed, limits, only, pace, SOURCES, used } from "../plugin.ts";
+import { elapsed, left, limits, only, pace, SOURCES, used } from "../plugin.ts";
 import { windows } from "../sources/antigravity.ts";
 import { claude } from "../sources/claude.ts";
 import { codex, logged } from "../sources/codex.ts";
@@ -114,6 +114,11 @@ test("used is zero once the window has reset", () => {
   const w = { label: "5 h", used: 40, length: 18_000_000, resets: 1_000_000 };
   assertEquals(used(w, 999_999), 40);
   assertEquals(used(w, 1_000_000), 0);
+});
+
+test("left is the time until the reset in its two largest units", () => {
+  const min = 60_000;
+  assertEquals([left(43 * min, 0), left(133 * min, 0), left(120 * min, 0), left(4560 * min, 0), left(2880 * min, 0), left(0, min)], ["43 min", "2 h 13 min", "2 h", "3 d 4 h", "2 d", "0 min"]);
 });
 
 test("limits: a failed read shows the last values; a source asking to wait is not asked before", async () => {

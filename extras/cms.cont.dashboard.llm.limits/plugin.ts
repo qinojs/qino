@@ -9,7 +9,7 @@ import type { App, Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 import type { Limits, Window } from "./sources/window.ts";
 
-const NAME = "cms.cont.dashboard.limits";
+const NAME = "cms.cont.dashboard.llm.limits";
 /** Asked at most every 30 seconds per source. */
 const TTL = 30_000;
 
@@ -56,6 +56,12 @@ export const elapsed = (w: Window, now = Date.now()): number | undefined =>
 /** Used ahead of time: by more than a tenth of the window "-high", at all "-mid", else "-low". */
 export const pace = (used: number, time = 100): string => used - time > 10 ? "-high" : used > time ? "-mid" : "-low";
 
+/** Time left until `resets`, its two largest units: "3 d 4 h", "2 h 13 min", "43 min". */
+export const left = (resets: number, now = Date.now()): string => {
+  const min = Math.max(0, Math.round((resets - now) / 60_000)), d = Math.floor(min / 1440), h = Math.floor(min / 60) % 24;
+  return d ? `${d} d${h ? ` ${h} h` : ""}` : h ? `${h} h${min % 60 ? ` ${min % 60} min` : ""}` : `${min} min`;
+};
+
 /** The windows of the groups whose name contains `group`, any case. */
 export const only = (windows: Window[], group: string): Window[] =>
   group ? windows.filter((w) => w.group?.toLowerCase().includes(group.toLowerCase())) : windows;
@@ -82,7 +88,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     const tip = html.async`${Math.round(p)} % ${t`used`}${time === undefined ? "" : html.async` · ${Math.round(time)} % ${t`of the time passed`}`}${w.resets > 0 ? html.async` · ${t`resets`} ${until(w.resets)}` : ""}`;
     return html.async`${heading ? html`<li class=-group>${w.group}</li>` : ""}<li class=${pace(p, time)} title="${tip}">
       <span class=-label>${w.label}</span>
-      <div class=-bar role=meter aria-valuemin=0 aria-valuemax=100 aria-valuenow=${p} aria-valuetext="${tip}" style="--used:${p}%${time === undefined ? "" : `;--time:${time}%`}"></div>
+      <div class=-bar role=meter aria-valuemin=0 aria-valuemax=100 aria-valuenow=${p} aria-valuetext="${tip}" style="--used:${p}%${time === undefined ? "" : `;--time:${time}%`}">${time === undefined ? "" : html`<small class=-left aria-hidden=true>${left(w.resets)}</small>`}</div>
     </li>`;
   };
   return html.async`<article class=u2-card>
