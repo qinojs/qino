@@ -75,7 +75,7 @@ export class LangManager {
     for (const aLang of accepted) {
       const match = aLang.match(/^([a-z]{1,8}(?:-[a-z]{1,8})*)(?:;\s*q=(0(?:\.\d{1,3})?|1(?:\.0{1,3})?))?$/i);
       if (!match) continue;
-      const langQuality = parseFloat(match[2] ?? "1");
+      const langQuality = Number(match[2] ?? 1);
       if (langQuality <= currentQ) continue;
       let code = match[1].toLowerCase();
       while (code) {

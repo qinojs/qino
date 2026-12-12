@@ -47,9 +47,8 @@ type RowState = "active" | "inactive" | "available" | "broken" | "elsewhere";
 
 /** The state of a row, which decides its actions. A row is module + store, so a module may be
  *  installed in one row and only offered in another; `Module.source` names the actual store. */
-function state(app: App, mod: string, store?: Store): RowState {
+function state(app: App, mod: string, known: Module | undefined, store?: Store): RowState {
   if (app.modules.failures().has(mod)) return "broken";
-  const known = app.modules.get(mod);
   // No store and not imported: a module row nothing can load — like a failed import.
   if (!known) return store ? "available" : "broken";
   const mine = store ? known.source === store.moduleUrl(mod) : !offered(app, known);
@@ -136,11 +135,10 @@ function ranks(app: App) {
 }
 
 async function moduleRow(app: App, mod: string, store: Store | undefined, l: Labels, label: (url: string) => string, rank: Map<string, number>) {
-  const st = state(app, mod, store);
+  const known = app.modules.get(mod);
+  const st = state(app, mod, known, store);
   // Every broken row says why: the import error, or that nothing offers the name any more.
   const why = st !== "broken" ? undefined : app.modules.failures().get(mod) ?? l.noStore;
-  const known = app.modules.get(mod);
-  const all = app.modules.all();
   const iconMod = !store || known?.source === store.moduleUrl(mod)
     ? known
     : await store.manifest(mod).then(
@@ -157,7 +155,8 @@ async function moduleRow(app: App, mod: string, store: Store | undefined, l: Lab
     : undefined;
   const manifest = known?.manifest ?? iconMod?.manifest;
   const dependencies = manifest?.dependencies?.length ?? 0;
-  const neededBy = [...all.values()].filter((other) => other.dependencies.includes(mod)).length;
+  let neededBy = 0;
+  for (const m of app.modules.all().values()) if (m.dependencies.includes(mod)) neededBy++;
   const description = manifest?.description ?? "";
   const detail = getCtx().req.url.toURL();
   detail.searchParams.set("mod", mod);

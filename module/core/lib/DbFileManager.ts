@@ -190,9 +190,9 @@ export class DbFile extends File {
 
   async url(params: TransformOptions & { grant?: "session" | "permanent" } = {}): Promise<string> {
     const vs = await this.ensureVs();
-    const { grant: mode, ...options } = params;
-    const u = `u-${String(vs.md5 ?? "").slice(0, 5)}`;
-    const parts = [u, ...Object.entries(options).map(([k, v]) => v === true || k === "max" ? k : `${k}-${v}`)];
+    const { grant: mode, ...opts } = params;
+    const parts = [`u-${String(vs.md5 ?? "").slice(0, 5)}`];
+    for (const [k, v] of Object.entries(opts)) parts.push(v === true || k === "max" ? k : `${k}-${v}`);
     // outside a request (jobs, the outbox) the app's public path stands in; grants need the session
     const ctx = requestStorage.getStore();
     const root = ctx ? ctx.req.appUrl : new URL(await this.#manager.app.url()).pathname;

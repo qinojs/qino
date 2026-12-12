@@ -86,7 +86,7 @@ const state = (value: unknown, title: string) =>
 
 // The dns_* columns store one record per line.
 const records = (value?: string | null) =>
-  value ? html.join(value.split("\n").filter(Boolean).map((v) => html`<div>${v}</div>`)) : html`–`;
+  value ? html.join(lines(value).map((v) => html`<div>${v}</div>`)) : html`–`;
 
 const time = (value?: number | null, fallback = "–") => value ? u2.el.time(value) : html`${fallback}`;
 
