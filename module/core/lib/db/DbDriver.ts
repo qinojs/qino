@@ -195,13 +195,17 @@ class SqliteDriver extends DbDriver {
     return params.some((p) => typeof p === "boolean") ? params.map((p) => typeof p === "boolean" ? +p : p) : params;
   }
   #queued = 0;
+  #stuck = false;
   // Wait for an open transaction; its own queries (#txAls set) run directly to avoid deadlock.
-  // `hold` lets a transaction pass the connection on before it ends — see below.
+  // `hold` lets waiters fail before a stuck transaction ends — see below.
   // Nothing queued: run at once (transactions always pass `hold`, so they always queue).
   #serial<T>(fn: () => T | Promise<T>, hold?: Promise<unknown>): Promise<T> {
     if (this.#txAls.getStore()?.open || (!this.#queued && !hold)) return Promise.try(fn);
     this.#queued++;
-    const run = this.#chain.then(fn);
+    const run = this.#chain.then(() => {
+      if (this.#stuck) throw new DOMException("SQLite transaction still open", "TimeoutError");
+      return fn();
+    });
     const finish = () => this.#queued--;
     const done = run.then(finish, finish);
     this.#chain = hold ? Promise.race([done, hold]) : done;
@@ -233,18 +237,18 @@ class SqliteDriver extends DbDriver {
     let unblock!: () => void;
     const gate = new Promise<void>((r) => unblock = r);
     // Outside work waits for the commit. A transaction awaiting such work waits for itself and
-    // blocks everything (what `db.unit` avoids). If it happens anyway, pass the connection on: the
-    // waiting work runs inside the transaction and shares its rollback — better than a hang.
+    // blocks everything (what `db.unit` avoids). Release waiters with an error: running their
+    // writes on this connection would silently include them in a possible rollback.
     return this.#serial(() => this.#txAls.run(box, async () => {
+      this.#db.exec("BEGIN");
       const stuck = setTimeout(() => {
-        if (this.#queued < 2) return; // the transaction counts itself
-        console.error(`sqlite: transaction open for ${STUCK_MS / 1000}s with ${this.#queued - 1} queries queued behind it — letting them run inside it to break the deadlock; wrap multi-step background work in db.unit()`);
+        this.#stuck = true;
+        if (this.#queued > 1) console.error(`sqlite: transaction open for ${STUCK_MS / 1000}s with ${this.#queued - 1} queries queued behind it — rejecting waiters to break the deadlock; wrap multi-step background work in db.unit()`);
         unblock();
       }, STUCK_MS);
-      this.#db.exec("BEGIN");
       try { const r = await fn(); this.#db.exec("COMMIT"); return r; }
       catch (e) { this.#db.exec("ROLLBACK"); throw e; }
-      finally { box.open = false; clearTimeout(stuck); }
+      finally { box.open = this.#stuck = false; clearTimeout(stuck); }
     }), gate);
   }
   async listTables() {

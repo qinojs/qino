@@ -7,7 +7,7 @@ import type { DbTable } from "./DbTable.ts";
 // your subclass. So row-layer members never shadow a column, and `id`, `name`, `value`, `path`
 // remain usable as column names.
 
-const boundNames = new WeakMap<object, Set<string>>();
+const bindings = new WeakMap<object, { names: Set<string>; schemas: WeakSet<object> }>();
 
 /** Tables without a registered class get their own empty subclass, so column accessors are not
  *  shared between tables via DbRow's prototype. */
@@ -20,26 +20,30 @@ export function anonRowClass(table: string): typeof DbRow {
 /** A base class already defines this column's accessor. */
 function boundAbove(cls: typeof DbRow, name: string) {
   for (let c = Object.getPrototypeOf(cls); c; c = Object.getPrototypeOf(c)) {
-    if (boundNames.get(c)?.has(name)) return true;
+    if (bindings.get(c)?.names.has(name)) return true;
   }
   return false;
 }
 
 /** Columns as accessors on the class, per column, so reloadFields() can add new ones. */
 function bindColumns(cls: typeof DbRow, fields: Map<string, unknown>) {
-  const done = boundNames.getOrInsertComputed(cls, () => new Set());
-  if (done.size === fields.size) return;
+  // Tenants can share a class and have equally many columns with different names.
+  const { names, schemas } = bindings.getOrInsertComputed(cls, () => ({
+    names: new Set<string>(), schemas: new WeakSet<object>(),
+  }));
+  if (schemas.has(fields)) return;
   for (const name of fields.keys()) {
-    if (done.has(name)) continue;
-    if (boundAbove(cls, name)) { done.add(name); continue; } // inherited accessor
+    if (names.has(name)) continue;
+    if (boundAbove(cls, name)) { names.add(name); continue; } // inherited accessor
     if (name[0] === "$") throw new Error(`${cls.name}: column "${name}" starts with $, which the row layer reserves`);
     if (name in cls.prototype) throw new Error(`${cls.name}: column "${name}" collides with a member of the class — rename the member`);
     Object.defineProperty(cls.prototype, name, {
       get(this: DbRow) { return this.$get(name); },
       set(this: DbRow, v: unknown) { this.$set(name, v); },
     });
-    done.add(name);
+    names.add(name);
   }
+  schemas.add(fields);
 }
 
 export class DbRow {

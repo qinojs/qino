@@ -168,3 +168,28 @@ test("SQLite creates the directory of its file", async () => {
     await fs.remove(dir, { recursive: true });
   }
 });
+
+test("SQLite: a timeout never lends the open transaction to another caller", async () => {
+  const driver = DbDriver.from("sqlite:");
+  await driver.exec("CREATE TABLE t (v TEXT)");
+  const started = Promise.withResolvers<void>(), resume = Promise.withResolvers<void>();
+  const original = globalThis.setTimeout;
+  let timeout!: () => void;
+  globalThis.setTimeout = ((fn: () => void) => { timeout = fn; }) as unknown as typeof setTimeout;
+  const tx = driver.transaction(async () => {
+    started.resolve();
+    await resume.promise;
+    throw new Error("rollback");
+  }).catch((e) => e.message);
+  try { await started.promise; } finally { globalThis.setTimeout = original; }
+  const outside = driver.exec("INSERT INTO t VALUES ('outside')").then(() => "saved", (e) => e.name);
+  timeout();
+  const result = await outside;
+  resume.resolve();
+  assertEquals(await tx, "rollback");
+  try {
+    assertEquals(result, "TimeoutError");
+    await driver.exec("INSERT INTO t VALUES ('later')");
+    assertEquals(await driver.query("SELECT v FROM t"), [{ v: "later" }]);
+  } finally { await driver.close(); }
+});

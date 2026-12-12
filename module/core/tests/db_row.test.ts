@@ -378,3 +378,105 @@ test("usr.contacts is the natural way in and out of usr_contact", async () => {
   assertEquals(await usr.contact("email"), "private@qino.test"); // the flag moves on
   await db.close();
 });
+
+test("DbRow: the same class binds different columns in equally wide tenant tables", async () => {
+  class Shared extends DbRow { declare label: string; }
+  await using a = new Db("sqlite:");
+  await using b = new Db("sqlite:");
+  await a.query`CREATE TABLE sample (id INTEGER PRIMARY KEY, title TEXT)`;
+  await b.query`CREATE TABLE sample (id INTEGER PRIMARY KEY, label TEXT)`;
+  for (const db of [a, b]) {
+    await db.loadTables();
+    db.table("sample").rowClass = Shared;
+  }
+  const first = await a.table("sample").add({ id: 1, title: "A" });
+  const second = await b.table("sample").add<Shared>({ id: 1, label: "B" });
+  assertEquals(second!.label, "B");
+  second!.label = "saved";
+  await b.flush();
+  assertEquals(await b.one`SELECT label FROM sample`, "saved");
+  assertEquals(first!.$get("title"), "A");
+});
+
+test("DbRow: rollback invalidates inserted and reloaded rows, including unique lookups", async () => {
+  await using db = await testDb();
+  const t = db.table("shop_order");
+  const row = await t.add<Order>({ id: 1, title: "original" });
+  let inserted: DbRow | undefined;
+  await assertRejects(() => db.transaction(async () => {
+    inserted = await t.add({ id: 2, title: "temporary" });
+    await t.update(1, { title: "changed" });
+    assert(await t.rowBy("title", "changed") === row);
+    throw new Error("rollback");
+  }), Error, "rollback");
+  assert(inserted);
+  assertEquals(await t.get(2), undefined);
+  assertEquals(await t.rowBy("title", "changed"), undefined);
+  assert(await t.get(1) === row);
+  assertEquals(row!.title, "original");
+});
+
+test("Db: an explicit flush waits for an automatic write already in progress", async () => {
+  await using db = await testDb();
+  const row = await db.table("shop_order").add<Order>({ id: 1, title: "old" });
+  const started = Promise.withResolvers<void>(), resume = Promise.withResolvers<void>();
+  const events: string[] = [];
+  db.on("table:update-before", () => { started.resolve(); return resume.promise; });
+  db.on("table:update-after", () => { events.push("write"); });
+  row!.title = "new";
+  await started.promise;
+  const flushed = db.flush().then(() => events.push("flush"));
+  resume.resolve();
+  await flushed;
+  assertEquals(await db.one`SELECT title FROM shop_order`, "new");
+  assertEquals(events, ["write", "flush"]);
+});
+
+test("Db: closing immediately after an assignment waits for the scheduled write", async () => {
+  const db = await testDb();
+  const row = await db.table("shop_order").add<Order>({ id: 1, title: "old" });
+  let saved = false;
+  db.on("table:update-after", () => db.afterCommit(() => saved = true));
+  row!.title = "new";
+  await db.close();
+  assert(saved);
+});
+
+test("Db: a flush inside an update hook never waits for its own transaction", async () => {
+  await using db = await testDb();
+  const row = await db.table("shop_order").add<Order>({ id: 1, title: "old" });
+  db.on("table:update-after", () => db.flush());
+  row!.title = "new";
+  await db.flush();
+  assertEquals(await db.one`SELECT title FROM shop_order`, "new");
+});
+
+test("Db: a transaction waits for its automatic writes before commit or rollback", async () => {
+  await using db = await testDb();
+  const t = db.table("shop_order");
+  const row = (await t.add<Order>({ id: 1, title: "original" }))!;
+  db.on("table:update-before", () => new Promise<void>((resolve) => setTimeout(resolve, 5)));
+  await db.transaction(async () => { row.title = "committed"; });
+  assertEquals(await db.one`SELECT title FROM shop_order`, "committed");
+  await assertRejects(() => db.transaction(async () => {
+    row.title = "temporary";
+    await Promise.resolve(); // the automatic flush has started
+    await db.flush();
+    assertEquals(await db.one`SELECT title FROM shop_order`, "temporary");
+    throw new Error("rollback");
+  }), Error, "rollback");
+  assertEquals((await t.get<Order>(1))!.title, "committed");
+});
+
+test("Db: an automatic write failure still aborts the transaction after the callback resumes", async () => {
+  await using db = await testDb();
+  const t = db.table("shop_order");
+  const row = (await t.add<Order>({ id: 1, title: "old" }))!;
+  db.on("table:update-before", () => { throw new Error("denied"); });
+  await assertRejects(() => db.transaction(async () => {
+    await t.insert({ id: 2, title: "other" });
+    row.title = "attempt";
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }), Error, "denied");
+  assertEquals(await t.get(2), undefined);
+});

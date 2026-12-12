@@ -17,13 +17,16 @@ function firstValue(row: Row): unknown {
   for (const name in row) return row[name];
 }
 
+type Transaction = { hooks: (() => unknown)[] | null; writes?: [DbTable, unknown][] };
+type Pending = { dirty?: Set<DbRow>; scheduled?: boolean; flushing?: Set<Promise<void>> };
+
 export class Db extends Emitter<DbEvents> {
   static override events = dbEvents;
 
   #tables: Record<string, DbTable> = {};
   #driver: DbDriver;
   #dialect: { quoteId(id: string): string; placeholder(n: number): string; emptyInsert: string };
-  #tx = new AsyncLocalStorage<{ hooks: (() => unknown)[] | null }>();
+  #tx = new AsyncLocalStorage<Pending & { tx: Transaction }>();
   schema: Record<string, any> = { properties: {} };
 
   constructor(conn: string) {
@@ -33,35 +36,68 @@ export class Db extends Emitter<DbEvents> {
     this.#dialect = { mysql: mysqlDialect, sqlite: sqliteDialect, postgres: pgDialect }[this.#driver.dialect];
     
     // Every write through a table invalidates the matching row object.
-    this.on("table:insert-after", ({ table, id }) => table.invalidate(id)); // a handle may have cached "missing"
-    this.on("table:update-after", ({ table, id }) => table.invalidate(id));
-    this.on("table:delete-after", ({ table, id }) => table.invalidate(id, true));
+    const invalidate = ({ table, id }: { table: DbTable; id: unknown }, deleted = false) => {
+      table.invalidate(id, deleted);
+      const tx = this.#tx.getStore()?.tx;
+      if (tx?.hooks) (tx.writes ??= []).push([table, id]);
+    };
+    this.on("table:insert-after", invalidate); // a handle may have cached "missing"
+    this.on("table:update-after", invalidate);
+    this.on("table:delete-after", (e) => invalidate(e, true));
   }
 
   // new:
   /* --- pending row writes ------------------------------------------------------------------ */
 
-  #dirty = new Set<DbRow>();
-  #flushing: Promise<void> | null = null;
+  #pending: Pending = {};
+
+  // A transaction must never flush another request's rows or wait for its connection.
+  #queue() {
+    const local = this.#tx.getStore();
+    return local?.tx.hooks ? local : this.#pending;
+  }
 
   /** Queue a changed row. Held strongly, so unsaved rows are never collected. */
   markDirty(row: DbRow): void {
-    this.#dirty.add(row);
-    this.#flushing ??= Promise.resolve().then(() => this.flush().catch(() => {})); // errors are reported in flush()
+    const queue = this.#queue();
+    (queue.dirty ??= new Set()).add(row);
+    if (queue.scheduled) return;
+    queue.scheduled = true;
+    queueMicrotask(() => {
+      queue.scheduled = false;
+      if (queue.dirty) this.#save(queue).catch(() => {}); // errors are reported in #save()
+    });
   }
 
   /** Write all pending rows in one transaction. Failed rows stay dirty with their values. */
   async flush(): Promise<void> {
-    this.#flushing = null;
-    if (!this.#dirty.size) return;
-    const rows = [...this.#dirty];
-    this.#dirty.clear();
+    const queue = this.#queue();
+    if (!queue.flushing?.size) return queue.dirty ? this.#save(queue) : undefined;
+    const writes = [...queue.flushing];
+    if (queue.dirty) writes.push(this.#save(queue));
+    // A rollback must wait for the other writes even when one has failed.
+    const results = await Promise.allSettled(writes);
+    for (const result of results) if (result.status === "rejected") throw result.reason;
+  }
+
+  async #save(queue: Pending) {
+    const rows = queue.dirty!;
+    queue.dirty = undefined;
+    const save = async () => { for (const row of rows) await row.$save(); };
+    const tx = this.#tx.getStore()?.tx;
+    const write = tx?.hooks ? this.#within(tx, save) : this.transaction(save);
+    (queue.flushing ??= new Set()).add(write);
     try {
-      await this.transaction(async () => { for (const row of rows) await row.$save(); });
+      await write;
+      queue.flushing.delete(write);
     } catch (e) {
       // Never silent: an unsaved change is data loss; an explicit save() rethrows.
       console.error("db: flushing rows failed:", e);
-      for (const row of rows) if (row.$changed) this.#dirty.add(row);
+      // Keep a failed transaction write visible until rollback. Outside, allow a retry.
+      if (queue === this.#pending) {
+        queue.flushing.delete(write);
+        for (const row of rows) if (row.$changed) (queue.dirty ??= new Set()).add(row);
+      }
       throw e;
     }
   }
@@ -121,16 +157,29 @@ export class Db extends Emitter<DbEvents> {
     return this.#run(this.#driver.exec(text, params, returning), text);
   }
 
+  // Update hooks get their own queue so a nested flush never waits for itself.
+  #within<T>(tx: Transaction, fn: () => Promise<T>) {
+    const local: Pending & { tx: Transaction } = { tx };
+    return this.#tx.run(local, async () => {
+      try { return await fn(); }
+      finally { if (local.dirty || local.flushing?.size) await this.flush(); }
+    });
+  }
+
   /** Run fn atomically; nested calls join the outer transaction. */
   async transaction<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.#tx.getStore()?.hooks) return this.#driver.transaction(fn); // nested → join
+    if (this.#tx.getStore()?.tx.hooks) return this.#driver.transaction(fn); // nested → join
     if (!this.#driver.oneConnection) await this.fire("transaction:before"); // no pool otherwise, see `unit`
-    const tx: { hooks: (() => unknown)[] | null } = { hooks: [] };
+    const tx: Transaction = { hooks: [] };
     try {
-      const r = await this.#tx.run(tx, () => this.#driver.transaction(fn));
+      const r = await this.#driver.transaction(() => this.#within(tx, fn));
+      tx.writes = undefined; // a failing afterCommit hook cannot roll back the data
       for (const hook of tx.hooks!) await hook();
       return r;
     } finally {
+      // A get() between a write and rollback may have cached uncommitted values.
+      if (tx.writes) for (const [table, id] of tx.writes) table.invalidate(id);
+      tx.writes = undefined;
       tx.hooks = null; // late calls must not queue onto a finished transaction
     }
   }
@@ -144,7 +193,7 @@ export class Db extends Emitter<DbEvents> {
 
   /** Delay a side effect that can't be rolled back (file unlink) until the outer transaction commits. */
   async afterCommit(fn: () => unknown): Promise<void> {
-    const hooks = this.#tx.getStore()?.hooks;
+    const hooks = this.#tx.getStore()?.tx.hooks;
     hooks ? hooks.push(fn) : await fn();
   }
 
@@ -201,6 +250,9 @@ export class Db extends Emitter<DbEvents> {
     return table;
   }
 
-  close(): Promise<void> { return this.#driver.close(); }
+  async close(): Promise<void> {
+    try { if (this.#pending.scheduled || this.#pending.flushing?.size) await this.flush(); }
+    finally { await this.#driver.close(); }
+  }
   [Symbol.asyncDispose](): Promise<void> { return this.close(); }
 }
