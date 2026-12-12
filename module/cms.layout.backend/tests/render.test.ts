@@ -1,8 +1,9 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { assertEquals, testContext } from "@qino/qino/tests";
 
-import { cms } from "../plugin.ts";
+import { cms, init } from "../plugin.ts";
 
 test("cms.layout.backend: finds the backend by its path", async () => {
   let path: string[] = [];
@@ -14,9 +15,11 @@ test("cms.layout.backend: finds the backend by its path", async () => {
     in: () => false,
     path: () => new Map([[1, {}]]),
   };
+  let pubDir = fileURLToPath(new URL("../pub", import.meta.url));
   const node = {
     app: {
       languages: { all: ["de"] },
+      modules: { get: () => ({ pubDir }) },
     },
     cms: {
       nodeByPath: (value: string[]) => { path = value; return root; },
@@ -27,11 +30,16 @@ test("cms.layout.backend: finds the backend by its path", async () => {
     cont: () => undefined,
   };
   const ctx = await testContext({ set: { lang: "de" } });
+  await init(node.app as any);
+  pubDir += "/missing"; // rendering uses the loaded icon, not the filesystem
 
   const out = String(await cms.node.render(node as any, { ctx }));
 
   assertEquals(path, ["backend"]);
   assertEquals(out.includes('href="/de/backend"'), true);
+  assertEquals(/<a id=logo[^>]*>\s*<svg\b/.test(out), true);
+  await init(node.app as any);
+  assertEquals(/<a id=logo[^>]*>\s*Qino\s*<\/a>/.test(String(await cms.node.render(node as any, { ctx }))), true);
 });
 
 test("cms.layout.backend: renders submenu indicators with u2-ico", async () => {

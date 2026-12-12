@@ -83,7 +83,8 @@ deno run -A server.ts
 ```
 
 The version is named once: the code and the modules must come from the same release, otherwise
-both are loaded twice. The first start downloads everything and takes a minute.
+both are loaded twice. The first start downloads everything and takes a minute. With Deno’s
+default 24-hour minimum dependency age, a just-published version may not resolve yet.
 
 ## What it sets up
 

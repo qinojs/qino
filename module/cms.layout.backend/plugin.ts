@@ -1,13 +1,19 @@
-import { fileURLToPath } from "node:url";
 import { fs, html, moduleIcon } from "@qino/qino";
 import { addUiStyles } from "@qino/qino/cms";
 import * as u2 from "@qino/qino/u2";
 import { imageUrl } from "@qino/qino/user.image";
 
-import type { Ctx, HtmlString } from "@qino/qino";
+import type { App, Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
-const ICON = html.raw(await fs.text(fileURLToPath(new URL("./pub/logo-wide.svg", import.meta.url))));
+// Keep the SVG inline for CSS recoloring; read the public asset once per app.
+// Switch to an import with { type: "text" } once supported Node versions need no flag.
+const icons = new WeakMap<App, HtmlString>();
+export async function init(app: App) {
+  const dir = app.modules.get("cms.layout.backend")!.pubDir;
+  const svg = await fs.text(dir + "/logo-wide.svg").catch(() => "");
+  icons.set(app, html.raw(svg || "Qino"));
+}
 
 async function render(node: Node, {ctx}: { ctx: Ctx }) {
 
@@ -108,7 +114,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
   return html`
   <div class=qgCMS id=container>
     <a id=logo href="${backendRoot ? await backendRoot.url() : "/"}" aria-label="Qino">
-      ${ICON}
+      ${icons.get(app) ?? "Qino"}
     </a>
     <nav id=nav>
       <ul>
