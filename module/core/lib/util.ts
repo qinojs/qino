@@ -50,8 +50,8 @@ export const header: HeaderBuilders = {
 /** Client IP. Trusts `hops` proxies from the right of x-forwarded-for; 0 = peer addr only (XFF ignored, unspoofable). */
 export function clientIp(request: Request, peerAddr: string, hops = 0): string {
   if (hops <= 0) return peerAddr;
-  const xff = request.headers.get("x-forwarded-for")?.split(",").map(s => s.trim()).filter(Boolean) ?? [];
-  return xff[xff.length - hops] ?? peerAddr;
+  const xff = request.headers.get("x-forwarded-for")?.split(",").map(s => s.trim()).filter(Boolean);
+  return xff?.[xff.length - hops] ?? peerAddr;
 }
 
 /** Is `host` in a list like "a.ch *.b.ch"? */
@@ -158,18 +158,17 @@ export function sqlSearch(input: string, like: string[], opt: { exact?: string[]
   const words = term.split(/\s+/, 4).map((w) => w.replace(/[!%_]/g, "!$&"));
   const cols = like.map(f => sql`LOWER(${id(f)})`);
   const int = /^\d+$/.test(trimmed) && Number(trimmed) <= 2147483647 ? Number(trimmed) : null;
-  const matched = exact.flatMap((f) => /(?:^|\.)id$/.test(f) ? (int == null ? [] : [sql`${id(f)} = ${int}`]) : [sql`${id(f)} = ${trimmed}`]);
-  if (!cols.length && !matched.length) return { where: sql`${false}`, order: sql.raw("(SELECT NULL)") };
-
-  const ors = [...matched];
-  if (cols.length) ors.unshift(sql.join(words.map(w =>
-    sql`(${sql.join(cols.map(f => sql`${f} LIKE ${"%" + w + "%"} ESCAPE '!'`), " OR ")})`), " AND "));
+  const ors = exact.flatMap((f) => /(?:^|\.)id$/.test(f) ? (int == null ? [] : [sql`${id(f)} = ${int}`]) : [sql`${id(f)} = ${trimmed}`]);
+  if (!cols.length && !ors.length) return { where: sql`${false}`, order: sql.raw("(SELECT NULL)") };
 
   const orders = [
-    ...matched.map((e) => sql`${e} DESC`),
+    ...ors.map((e) => sql`${e} DESC`),
     ...cols.map(f => sql`${f} = ${term} DESC`),
     ...words.flatMap(w => cols.map(f => sql`${f} LIKE ${w + "%"} ESCAPE '!' DESC`)),
   ];
+  if (cols.length) ors.unshift(sql.join(words.map(w =>
+    sql`(${sql.join(cols.map(f => sql`${f} LIKE ${"%" + w + "%"} ESCAPE '!'`), " OR ")})`), " AND "));
+
   return { where: sql`(${sql.join(ors, " OR ")})`, order: sql.join(orders) };
 }
 

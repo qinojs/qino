@@ -367,10 +367,9 @@ export class Node {
 
     texts(): Promise<Map<string, DbText>> {
         // the promise, so parallel callers share one map: each own one would lose what the others add
-        this.#texts ??= this.db.indexCol`SELECT name, text_id FROM ${sql.id(tableRef("page_text"))} WHERE page_id = ${this.id}`
+        return this.#texts ??= this.db.indexCol`SELECT name, text_id FROM ${sql.id(tableRef("page_text"))} WHERE page_id = ${this.id}`
             .then((rows) => new Map([...rows].map(([name, id]) => [name, this.app.dbTexts.text(Number(id))])))
             .catch((e) => { this.#texts = null; throw e; });
-        return this.#texts;
     }
 
     async text(name?: string): Promise<DbText>;
@@ -416,26 +415,23 @@ export class Node {
 
     /* Files */
     files(): Promise<Map<string, DbFile>> {
-        if (!this.#files) {
+        return this.#files ??= (async () => {
             const all = this.#filesAll = new Map();
-            this.#files = (async () => {
-                const files = new Map<string, DbFile>();
-                const rows = await this.db.query`
+            const files = new Map<string, DbFile>();
+            const rows = await this.db.query`
                     SELECT f.*, pf.name as pf_name
                     FROM ${sql.id(tableRef("page_file"))} pf
                       LEFT JOIN ${sql.id(tableRef("file"))} f ON f.id = pf.file_id
                     WHERE pf.page_id = ${this.id}
                     ORDER BY sort`;
-                const dbFiles = await Promise.all(rows.map((vs) => this.app.dbFiles.file(vs.id, vs)));
-                const exist = await Promise.all(dbFiles.map((f) => f.exists()));
-                rows.forEach((vs, i) => {
-                    all.set(vs.pf_name, dbFiles[i]);
-                    if (exist[i]) files.set(vs.pf_name, dbFiles[i]);
-                });
-                return files;
-            })();
-        }
-        return this.#files;
+            const dbFiles = await Promise.all(rows.map((vs) => this.app.dbFiles.file(vs.id, vs)));
+            const exist = await Promise.all(dbFiles.map((f) => f.exists()));
+            rows.forEach((vs, i) => {
+                all.set(vs.pf_name, dbFiles[i]);
+                if (exist[i]) files.set(vs.pf_name, dbFiles[i]);
+            });
+            return files;
+        })();
     }
 
     async filesAndPlaceholders(): Promise<Map<string, DbFile>> {

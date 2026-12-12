@@ -70,25 +70,21 @@ export class Req {
 
   /** Query params, first value per key. */
   get query(): Readonly<Record<string, string>> {
-    if (!this.#query) {
-      if (!this.#nativeUrl.search) return (this.#query = EMPTY);
-      const out: Record<string, string> = Object.create(null);
-      this.#nativeUrl.searchParams.forEach((v, k) => out[k] ??= v);
-      this.#query = Object.freeze(out);
-    }
-    return this.#query;
+    if (this.#query) return this.#query;
+    if (!this.#nativeUrl.search) return this.#query = EMPTY;
+    const out: Record<string, string> = Object.create(null);
+    this.#nativeUrl.searchParams.forEach((v, k) => out[k] ??= v);
+    return this.#query = Object.freeze(out);
   }
 
   /** Query params, every value per key. */
   get queryAll(): Readonly<Record<string, readonly string[]>> {
-    if (!this.#queryAll) {
-      if (!this.#nativeUrl.search) return (this.#queryAll = EMPTY);
-      const out: Record<string, string[]> = Object.create(null);
-      this.#nativeUrl.searchParams.forEach((v, k) => (out[k] ??= []).push(v));
-      for (const k in out) Object.freeze(out[k]);
-      this.#queryAll = Object.freeze(out);
-    }
-    return this.#queryAll;
+    if (this.#queryAll) return this.#queryAll;
+    if (!this.#nativeUrl.search) return this.#queryAll = EMPTY;
+    const out: Record<string, string[]> = Object.create(null);
+    this.#nativeUrl.searchParams.forEach((v, k) => (out[k] ??= []).push(v));
+    for (const k in out) Object.freeze(out[k]);
+    return this.#queryAll = Object.freeze(out);
   }
 
   /** Request cookies only, not response cookies. */
@@ -113,7 +109,7 @@ export class Req {
     url?: URL; appUrl?: string; peerAddr?: string; time?: number;
     maxSize?: number; trustedProxyHops?: number; assetRev?: number;
   } = {}): Promise<Req> {
-    const url = publicScheme(request, opt.url ?? new URL(request.url), opt.trustedProxyHops ?? 0);
+    const url = publicScheme(request, opt.url ?? new URL(request.url), opt.trustedProxyHops);
     const appUrl = ensureSlash(opt.appUrl || "/");
     if (!url.pathname.startsWith(appUrl)) throw new Output("Not Found", { status: 404 });
     const peerAddr = opt.peerAddr ?? "";
@@ -129,7 +125,7 @@ export class Req {
       time: opt.time ?? performance.now(),
       appUrl,
       appPath,
-      clientIp: clientIp(request, peerAddr, opt.trustedProxyHops ?? 0),
+      clientIp: clientIp(request, peerAddr, opt.trustedProxyHops),
       rev: opt.assetRev ? "." + opt.assetRev.toString(36) : "",
     });
   }
@@ -137,9 +133,9 @@ export class Req {
 
 /** Behind a TLS proxy `request.url` is `http://`, which would break absolute self-links. Trusted
  *  like `clientIp`: only when hops > 0. */
-function publicScheme(request: Request, url: URL, hops: number) {
+function publicScheme(request: Request, url: URL, hops = 0) {
   if (hops <= 0) return url;
-  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0].trim();
+  const proto = request.headers.get("x-forwarded-proto")?.split(",", 1)[0].trim();
   if ((proto !== "http" && proto !== "https") || url.protocol === proto + ":") return url;
   const out = new URL(url);
   out.protocol = proto + ":";
