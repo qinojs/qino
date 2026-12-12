@@ -194,7 +194,7 @@ async function renderDetail(node: Node, id: number) {
             <tr><th>${t`System`}<td>${info.os || "?"} · ${info.mobile ? mobileLabel : desktopLabel}
             <tr><th>${t`IP`}<td><span style="color:${uniqueColor(last?.ip)}">${last?.ip ?? "-"}</span>${badges(last?.ip)}${host ? html`<br><small>${host}</small>` : ""}
             <tr><th>${t`Last user`}<td>${lastUser ? user({ ...lastUser, usr_id: lastUser.id }) : "-"}
-            <tr><th>${t`Requests`}<td>${link(logUrl({ search: id }), range?.requests)}
+            <tr><th>${t`Requests`}<td>${link(logUrl({ search: `client:${id}` }), range?.requests)}
             <tr><th>${t`Sessions`}<td>${range?.sessions}${active ? html` <small class=u2-badge>${activeLabel}</small>` : ""}
             <tr><th>${t`First request`}<td>${first ? html`<span style="color:${ageColor(first.time)}">${u2.el.time(first.time)}</span><br><small style="word-break:break-all">${first.url}</small>` : "-"}
             <tr><th>${t`Origin`}<td><small style="word-break:break-all">${first?.referer || "-"}</small>
@@ -220,7 +220,7 @@ async function renderDetail(node: Node, id: number) {
         <div class=-head>${t`IPs`} (${ips.length})</div>
         <table class=u2-table>
             <tbody>${ips.map((row) => html`<tr>
-              <td style="color:${uniqueColor(row.ip)}">${link(logUrl({ search: row.ip ?? "" }), row.ip ?? "-")}${badges(row.ip)}
+              <td style="color:${uniqueColor(row.ip)}">${link(row.ip ? logUrl({ search: `ip:${row.ip}` }) : "", row.ip ?? "-")}${badges(row.ip)}
               <td style="text-align:right">${row.n}
               <td style="white-space:nowrap; color:${ageColor(row.last)}">${u2.el.time(row.last, { narrow: true })}`)}
         </table>
@@ -230,7 +230,7 @@ async function renderDetail(node: Node, id: number) {
         <div class=-head>${t`Sessions`}</div>
         <table class=u2-table>
             <tbody>${sessions.length ? sessions.map((row) => html`<tr>
-              <td style="color:${uniqueColor(row.sess_id)}">${link(logUrl({ search: row.sess_id }), row.sess_id)}${Number(row.access) >= now - ACTIVE ? html` <small class=u2-badge>${activeLabel}</small>` : ""}
+              <td style="color:${uniqueColor(row.sess_id)}">${link(logUrl({ search: `session:${row.sess_id}` }), row.sess_id)}${Number(row.access) >= now - ACTIVE ? html` <small class=u2-badge>${activeLabel}</small>` : ""}
               <td>${row.usr_id ? user(row) : ""}
               <td style="text-align:right">${row.n}
               <td style="white-space:nowrap; color:${ageColor(row.first)}">${u2.el.time(row.first, { narrow: true })}`) : empty(4)}

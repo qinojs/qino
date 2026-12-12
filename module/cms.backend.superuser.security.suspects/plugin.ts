@@ -87,7 +87,7 @@ async function ipLink(node: Node, ctx: Ctx) {
   return (value: string) => {
     const code = html`<code style="color:${uniqueColor(value)}">${value}</code>`;
     const badge = me && (value === me || value === ipKey(me)) ? html` <small class=u2-badge>${myIp}</small>` : "";
-    const href = value.includes("/") ? "" : logUrl({ search: value });
+    const href = value.includes("/") ? "" : logUrl({ search: `ip:${value}` });
     if (!href) return html`${code}${badge}`;
     return html`<a href="${href}">${code}</a>${badge}`;
   };

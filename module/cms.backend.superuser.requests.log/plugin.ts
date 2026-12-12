@@ -51,13 +51,23 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
   if (f.loggedin === "no")  where.push(sql.raw("usr.id IS NULL"));
   if (f.to)            where.push(sql`log.time <= ${backend.toUnix(f.to)}`);
   // One indexed search per input type (no OR across joins, that would scan the whole log):
-  // "id:n" → log.id, "user:x" → usr, number → id/client/sess, ip → log_ip.ip (prefix), else → url (fulltext on log_url).
+  // "id:n" → log.id, "client:n" → log.client_id, "session:n" → log.sess_id, "user:x" → usr, "ip:x" → log_ip.ip.
+  // number → id/client/sess, ip → log_ip.ip (prefix), else → url (fulltext on log_url).
   if (f.search) {
     const s = f.search.trim();
     const id = s.match(/^id:\s*(\d+)$/i)?.[1];
+    const client = s.match(/^client:\s*(\d+)$/i)?.[1];
+    const session = s.match(/^session:\s*(\d+)$/i)?.[1];
+    const ip = s.match(/^ip:(.+)$/i)?.[1].trim();
     const user = s.match(/^user:(.+)/i)?.[1].trim();
     if (id) {
       where.push(sql`log.id = ${Number(id)}`);
+    } else if (client) {
+      where.push(sql`log.client_id = ${Number(client)}`);
+    } else if (session) {
+      where.push(sql`log.sess_id = ${Number(session)}`);
+    } else if (ip) {
+      where.push(sql`log.ip_id IN (SELECT id FROM log_ip WHERE ip = ${ip})`);
     } else if (user) {
       // usr is small; sess.usr_id and log.sess_id are indexed, so the log itself is still a seek.
       const u = sqlSearch(user, ["given_name", "family_name", "username", "organization"], { exact: ["id"] });
@@ -203,7 +213,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <div class=-head>${t`Filter`}</div>
         <div>
             <form data-filter class=u2-flex style="gap:.5em 1em; align-items:end">
-                <label>${t`Search`}<br><input name=search value="${initSearch}" placeholder="${t`URL, IP, ID, id:n, user:name`}"></label>
+                <label>${t`Search`}<br><input name=search value="${initSearch}" placeholder="${t`URL, IP, ID, id:n, client:n, session:n, ip:x, user:name`}"></label>
                 <label>${t`Logged in`}<br><select name=loggedin><option value=""><option value=yes>${t`yes`}<option value=no>${t`no`}</select></label>
                 <label>${t`to`}<br><input type=datetime-local name=to></label>
                 <label><input type=checkbox name=not_me value=1> ${t`not me`}</label>
@@ -315,11 +325,11 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
             <tr><th>${t`Time`}<td style="color:${ageColor(log.time)}">${u2.el.time(log.time)}
             <tr>
               <th style="color:${uniqueColor(log.ip)}">${t`IP`}
-              <td>${log.ip ? html`<a href="${searchLink(log.ip)}">${log.ip}</a>` : "-"}${badges(log.ip)}
+              <td>${log.ip ? html`<a href="${searchLink("ip:" + log.ip)}">${log.ip}</a>` : "-"}${badges(log.ip)}
             <tr>
               <th>${t`Client`}
-              <td><a href="${clientUrl({ id: log.client_id }) || searchLink(log.client_id)}" style="color:${uniqueColor(log.client_id)}">${log.client_id}</a>
-            <tr><th>${t`Session`}<td><a href="${searchLink(log.sess_id)}">${log.sess_id}</a>
+              <td><a href="${clientUrl({ id: log.client_id }) || searchLink("client:" + log.client_id)}" style="color:${uniqueColor(log.client_id)}">${log.client_id}</a>
+            <tr><th>${t`Session`}<td><a href="${searchLink("session:" + log.sess_id)}">${log.sess_id}</a>
             <tr>
               <th>${t`User`}
               <td>${usr ? html`<a href="${searchLink("user:" + usr.id)}">${usr.given_name} ${usr.family_name}</a> <small>#${usr.id}</small>
