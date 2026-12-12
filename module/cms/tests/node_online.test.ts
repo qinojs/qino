@@ -23,3 +23,9 @@ test("Node.isOnline inherits start and end separately along the parents", async 
   assertEquals(await isOnline(chain([0, null], [now + day, now + 2 * day])), true); // own start wins
   assertEquals(await isOnline(chain([null, null], [null, now - day], [0, 0])), false); // two levels up
 });
+
+test("Node.isOnline stops as soon as both limits are known", async () => {
+  const node = chain([null, 0], [0, null]);
+  (await node.parent()).parent = () => { throw new Error("Unexpected parent lookup"); };
+  assertEquals(await isOnline(node), true);
+});

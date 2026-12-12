@@ -249,11 +249,13 @@ export class Node {
     async isOnline(): Promise<boolean> {
         // one walk up for both fields: null inherits from the parent
         let start: number | undefined, end: number | undefined;
-        for (let n: Node | undefined = this; n && (start === undefined || end === undefined); n = await n.parent()) {
+        for (let n: Node | undefined = this; n; n = await n.parent()) {
             if (start === undefined && n.vs.online_start !== null) start = Number(n.vs.online_start ?? 0);
             if (end === undefined && n.vs.online_end !== null) end = Number(n.vs.online_end ?? 0);
+            if (start !== undefined && end !== undefined) break;
         }
         start ??= 0; end ??= 0;
+        if (start === 0 && end === 0) return true;
         // small grace window so a freshly set online_start/end takes effect despite clock skew
         const now = unixTime() + 99;
         return (start === 0 || now > start) && (end === 0 || now < end);
