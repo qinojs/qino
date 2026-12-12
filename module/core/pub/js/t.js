@@ -37,14 +37,16 @@ function translate(ns, original, values) {
     entry = { translated: stored[ns]?.[original] };
     // Stored: use it; a stale store is refreshed as a whole (refresh). Otherwise ask the server.
     if (entry.translated !== undefined) entry.promise = Promise.resolve(entry.translated);
-    else {
+    else entry.promise = ready.then(() => {
+      const text = stored[ns]?.[original];
+      if (text !== undefined) return text;
 //      if (!pending.size) queueMicrotask(flush); // the first text of a batch schedules it
       // The first text of a batch schedules the flush. A frame's delay collects a burst of widgets
       // (a microtask only one), and unlike requestAnimationFrame a timer also fires in hidden tabs.
       if (!pending.size) setTimeout(flush, 20);
       const waiting = pending.get(ns) ?? pending.set(ns, new Map()).get(ns);
-      entry.promise = new Promise(resolve => waiting.set(original, resolve)).then(text => entry.translated = text);
-    }
+      return new Promise(resolve => waiting.set(original, resolve));
+    }).then(text => entry.translated = text);
     cache.set(key, entry);
   }
   // Awaitable, but already a string: `${t`…`}` renders the original until the next render.
@@ -105,11 +107,9 @@ function refresh() {
 
 globalThis.caches?.delete(`qino.t|${ctx.appUrl}|${ctx.lang}`).catch(() => {}); // the store before namespaces (> 1.0: remove)
 
-if (viaCache) {
-  globalThis.caches?.open(KEY).then((c) => c.match(ENTRY)).then((r) => r?.json()).then(adopt).catch(() => {});
-} else {
-  adopt(attempt(() => JSON.parse(localStorage.getItem(KEY)), null));
-}
+const ready = Promise.resolve(viaCache
+  ? globalThis.caches?.open(KEY).then((c) => c.match(ENTRY)).then((r) => r?.json()).then(adopt).catch(() => {})
+  : adopt(attempt(() => JSON.parse(localStorage.getItem(KEY)), null)));
 
 /** Save the current set, keeping its age (`at` advances only on a full refresh). Fire and forget. */
 function save() {

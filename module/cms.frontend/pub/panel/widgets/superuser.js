@@ -15,10 +15,11 @@ export const css = `
 const SCOPES = [['data', 'Custom Files'], ['app', 'App Files']];
 
 export default async function (widget, { node, dialogs, signal }) {
+  widget.head = t`Superuser`;
+  if (widget.matches('#panel details:not([open]) > [widget]')) return;
+
   const ref = api['cms.frontend'].files(node.id);
   const list = await ref.get({}, { signal });
-
-  widget.head = t`Superuser`;
 
   const row = (file) => html`<tr itemid="${file.path}">
     <td>${file.editor ? html`<a href="${file.editor}" target="${encodeURIComponent(file.path)}">${file.name}</a>` : file.name}

@@ -14,6 +14,9 @@ export const css = `
 `;
 
 export default async function (widget, { node, superuser, signal }) {
+  widget.head = t`Advanced`;
+  if (widget.matches('#panel details:not([open]) > [widget]')) return;
+
   const ref = api.cms.node(node.id);
   const id = String(node.id);
   const [vs, settings, models] = await Promise.all([
@@ -23,8 +26,6 @@ export default async function (widget, { node, superuser, signal }) {
     superuser ? api.core.settings(MODELS).get({}, { signal }) : null,
   ]);
   const modelIds = String(models ?? '').split(',').map((v) => v.trim()).filter(Boolean);
-
-  widget.head = t`Advanced`;
 
   await widget.html`<div class=-advanced>
     <label><input class=-visible type=checkbox ${vs.visible ? 'checked' : ''}> ${t`Visible in navigation`}</label>
