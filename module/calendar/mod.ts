@@ -3,7 +3,7 @@ import "@qino/qino";
 import type { App, Ctx } from "@qino/qino";
 
 export { ics } from "./ics.ts";
-export { occurrences } from "./recurrence.ts";
+export { nextOccurrence, occurrences } from "./recurrence.ts";
 
 /** A half-open interval: dates for all-day entries, offset timestamps for timed entries. */
 export type Range = { start: string; end: string };

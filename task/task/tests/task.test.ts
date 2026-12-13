@@ -125,6 +125,18 @@ test("a repeating task comes back at its next time when done; the tasks below it
   assertEquals((await tasks(app, 7)).length, 0);
 }));
 
+test("an hourly task advances once and a failed calculation leaves the whole task open", () => withApp(async (app) => {
+  const start = Temporal.Now.zonedDateTimeISO("UTC").add({ days: 1 }).round("hour");
+  const id = (await add(app, 7, { title: "check", due: start.toString() }))!;
+  const sub = (await add(app, 7, { title: "report", parent_id: id }))!;
+  assertEquals(await set(app, 7, id, { repeat: "FREQ=HOURLY", done: true }), true);
+  assertEquals((await tasks(app, 7)).map((t) => [t.id, t.due]), [[id, start.add({ hours: 1 }).toString()], [sub, ""]]);
+  assertEquals(await set(app, 7, id, { due: "2027-01-01T09:00+00:00", done: true }), false);
+  assertEquals((await tasks(app, 7)).map((t) => t.id), [id, sub]);
+  assertEquals(await set(app, 7, id, { repeat: "FREQ=HOURLY;COUNT=1", done: true }), true);
+  assertEquals(await tasks(app, 7), []);
+}));
+
 test("a time in a zone is stored with its offset; a due unreadable is refused", () => withApp(async (app) => {
   const id = (await add(app, 7, { title: "call", due: "2026-07-01T09:00[Europe/Zurich]" }))!;
   assertEquals((await tasks(app, 7))[0].due, "2026-07-01T09:00+02:00[Europe/Zurich]");

@@ -1,18 +1,37 @@
 import { test } from "node:test";
 import { assertEquals, assertThrows } from "@qino/qino/tests";
 
-import { occurrences } from "../mod.ts";
+import { nextOccurrence, occurrences } from "../mod.ts";
 
 const period = { start: "2027-03-01", end: "2027-05-01", timeZone: "Europe/Zurich" };
 
+test("nextOccurrence returns a fixed moment only before its start", () => {
+  const moment = { start: "2027-03-01T09:00Z", end: "2027-03-01T09:00Z" };
+  assertEquals(nextOccurrence(moment, "2027-03-01T08:00Z"), { ...moment, recurrenceId: moment.start });
+  assertEquals(nextOccurrence(moment, moment.start), undefined);
+});
+
 test("calendar recurrence keeps weekly wall times across DST, and applies RDATE and EXDATE", () => {
-  const result = occurrences({
+  const schedule = {
     start: "2027-03-22T09:00+01:00", end: "2027-03-22T11:00+01:00", timeZone: "Europe/Zurich",
     rrule: "FREQ=WEEKLY;BYDAY=MO;COUNT=3", exdate: ["2027-03-29T09:00+02:00"],
     rdate: ["2027-04-07T09:00+02:00"],
-  }, period);
+  };
+  const result = occurrences(schedule, period);
+  assertEquals(nextOccurrence(schedule, schedule.start), result[1]);
+  assertEquals(nextOccurrence(schedule, result[1].start), result[2]);
+  assertEquals(nextOccurrence(schedule, result[2].start), undefined);
   assertEquals(result.map((item) => item.start), ["2027-03-22T08:00:00.000000000Z", "2027-04-05T07:00:00.000000000Z", "2027-04-07T07:00:00.000000000Z"]);
   assertEquals(result.every((item) => item.recurrenceId === item.start), true);
+});
+
+test("nextOccurrence skips the whole day for dates and preserves the duration", () => {
+  const schedule = { start: "2027-01-31", end: "2027-02-02", rrule: "FREQ=MONTHLY" };
+  assertEquals(nextOccurrence(schedule, schedule.start), {
+    start: "2027-03-31", end: "2027-04-02", recurrenceId: "2027-03-31",
+  });
+  assertEquals(nextOccurrence({ ...schedule, rrule: "FREQ=HOURLY" }, schedule.start)?.start, "2027-02-01");
+  assertThrows(() => nextOccurrence({ ...schedule, rrule: "FREQ=INVALID" }, schedule.start));
 });
 
 test("calendar recurrence skips invalid month dates and preserves multi-day all-day events", () => {

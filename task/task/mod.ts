@@ -102,7 +102,13 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
   if (done) {
     // a repeating task comes back at its next time; once its rule ends, it is done
     const row = await app.db.row`SELECT due, repeat FROM task WHERE id = ${id}`;
-    const rule = repeat ?? String(row?.repeat ?? ""), due = rule && next(change.due ?? String(row?.due ?? ""), rule);
+    const rule = repeat ?? String(row?.repeat ?? "");
+    let due;
+    try {
+      due = rule && next(change.due ?? String(row?.due ?? ""), rule);
+    } catch {
+      return false;
+    }
     if (due) return !!await app.db.table("task").update({ id, ...change, due, done: 0 });
   }
   const now = unixTime();

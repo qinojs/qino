@@ -69,6 +69,10 @@ standard wants an address for it, so without one there is none.
 additional and excluded starts use the same ISO date type as `start`. Timed recurrence requires
 an IANA time zone, either explicitly or in the initial ZonedDateTime annotation.
 
+`nextOccurrence(schedule, after)` returns the first occurrence starting strictly after `after`,
+or `undefined` when the series ends. Use a date for all-day schedules and a timestamp for timed
+ones. Invalid rules and calculation errors throw.
+
 ```ts
 occurrences({
   start: "2027-03-22T09:00+01:00", end: "2027-03-22T11:00+01:00",
