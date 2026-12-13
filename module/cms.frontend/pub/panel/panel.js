@@ -97,16 +97,6 @@ el.addEventListener("click", (e) => {
   sidebar.set(titleEl.closest("[itemid]").getAttribute("itemid"));
 });
 
-/* widgets */
-widgets.addEventListener("setIn", e => {
-  if (e.target.parent !== widgets) return;
-  if (e.value) loadWidget(e.target.key);
-});
-el.addEventListener("toggle", (e) => {
-  const name = e.target.querySelector?.(":scope > [widget]")?.getAttribute("widget");
-  if (name) widgets.item(name).set(e.target.open);
-}, true);
-
 on(findEl(el, "> .-sidebar > .-sensor"), "mouseenter touchstart", () => el.classList.add("-sidebar-open"));
 
 on(document, "mousedown touchstart", e => {
@@ -174,6 +164,7 @@ for (const switc of root.querySelectorAll(".qgCMS_editmode_switch")) {
   on(switc, "mouseenter touchstart", () => el.classList.add("-open", "-sidebar-open"));
 }
 
+/* widgets */
 /* update accordion-heads */
 for (const [route, head] of [
   ["PUT cms/node/:id/access", "access.grp"],

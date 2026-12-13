@@ -25,15 +25,18 @@ Nur die Factory aktiviert — ein `<qcms-widget>` aus eingeschleustem HTML bleib
 - `widget.html` als Tagged Template, `widget.on(type, selector?, fn)` meldet sich selbst ab.
 - `widget.head` / `widget.badge` melden per `qcms-widget-head`, was der Rahmen anzeigen soll. Das
   Event bubbelt nicht, sonst uebernaehme der aeussere Rahmen den Kopf eines inneren Widgets.
+- `export const lazy = true` verschiebt in einem geschlossenen Panel-Akkordeon den Aufruf
+  der Widget-Funktion bis zum Oeffnen. Das Modul selbst wird importiert. Der Rahmen liefert
+  den Titel. Widgets, die schon geschlossen ein Badge zeigen, starten wie bisher ohne `lazy`.
+  Ausserhalb eines Akkordeons startet jedes Widget sofort.
 - `mod.css` wird pro Root einmal adoptiert — Panel-Shadow-Root, Dialog oder Dokument.
 - `widget.widget(src, context)` erzeugt ein Kind-Widget, ohne den Kernel zu importieren. Ein Kind
   stirbt mit seinem Elternteil.
 
 Der Kernel rendert **keinen** Rahmen; den Akkordeon-Kopf baut, wer mountet:
 [settings.js](pub/panel/widgets/settings.js) fuer die Settings-Liste,
-[extended.js](pub/panel/widgets/extended.js) fuer seine zwei Kinder — je acht Zeilen, da der
-Klick-Handler des Panels auch verschachtelte Koepfe findet und den Offen-Zustand unter
-`widget=name` speichert.
+[extended.js](pub/panel/widgets/extended.js) fuer seine zwei Kinder. `section(title, name, child)`
+speichert den Offen-Zustand unter `name` und laedt beim Oeffnen das eigene Kind neu.
 
 ## Widget-Modul schreiben
 

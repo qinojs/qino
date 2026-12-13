@@ -3,6 +3,7 @@ import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '@qino/pub/t.js';
 
+export const lazy = true;
 export const css = `.-codeFiles { display:flex; flex-wrap:wrap; gap:.5rem; align-items:baseline; }`;
 
 const LABELS = { html: 'HTML', css: 'CSS', js: 'JavaScript' };

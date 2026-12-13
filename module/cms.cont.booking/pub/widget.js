@@ -7,6 +7,8 @@ import { bindSettings } from "@qino/m/cms/pub/js/cms.js";
 
 const t = translate.in("cms.cont.booking");
 
+export const lazy = true;
+
 export default async function (widget, { node, signal }) {
   const ref = api.cms.node(node.id);
   const [settings, { timeZone, offers }, bookings] = await Promise.all([

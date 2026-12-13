@@ -6,6 +6,8 @@ import { confirm } from "@qino/u2/js/dialog/dialog.js";
 
 const t = translate.in("cms.cont.event");
 
+export const lazy = true;
+
 function shiftDate(value, days) {
   const date = new Date(value);
   date.setUTCDate(date.getUTCDate() + days);

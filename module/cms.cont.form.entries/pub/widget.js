@@ -6,6 +6,8 @@ import { t } from '@qino/pub/t.js';
 
 import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
 
+export const lazy = true;
+
 export default async function (widget, { node, signal }) {
   const ref = api.cms.node(node.id);
   const settings = await ref.settings.get({}, { signal });

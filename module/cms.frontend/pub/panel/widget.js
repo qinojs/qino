@@ -94,6 +94,7 @@ async function run(s) {
   try {
     const mod = await import(s.src);
     if (gen !== s.gen) return; // a newer run started meanwhile
+    if (mod.lazy && s.open === false) return;
     adopt(s.el, mod.css);
     const cleanup = await mod.default(s.el, { ...s.context, signal });
     if (gen !== s.gen) await cleanup?.();
@@ -115,7 +116,14 @@ export function widget(src, context = {}) {
 /** Frame widget `child` as a panel accordion; `name` keys its saved open state. */
 export function section(title, name, child) {
   const el = document.createElement('details');
-  el.open = !!cms.panel.widgets.has(name)?.get({ silent: true });
+  const state = states.get(child);
+  state.open = el.open = !!cms.panel.widgets.has(name)?.get({ silent: true });
+  el.addEventListener('toggle', () => {
+    if (state.open === el.open) return;
+    state.open = el.open;
+    cms.panel.widgets.item(name).set(el.open);
+    if (el.open && child.isConnected) child.reload();
+  });
   el.innerHTML = '<summary><span class=-title></span></summary>';
   el.firstElementChild.firstElementChild.textContent = title;
   child.className = '-content';

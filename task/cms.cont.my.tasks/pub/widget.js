@@ -6,6 +6,7 @@ import { cms } from "@qino/m/cms/pub/js/cms.js";
 
 const t = translate.in("cms.cont.my.tasks");
 
+export const lazy = true;
 export const css = `.-myTasks {
   display: grid;
   gap: 1rem;

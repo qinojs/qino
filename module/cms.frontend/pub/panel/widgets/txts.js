@@ -3,6 +3,7 @@ import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '../../js/t.js';
 
+export const lazy = true;
 export const css = `
 .-txts { width:100%; }
 .-txts .-txt { max-height:1.9em; min-height:1.9em; overflow:auto; padding:.4em; resize:vertical;

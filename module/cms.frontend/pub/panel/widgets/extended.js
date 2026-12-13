@@ -6,6 +6,7 @@ import { section } from '../widget.js';
 
 const MODELS = ['cms', 'models'];
 
+export const lazy = true;
 export const css = `
 .-advanced label { display:block; margin-bottom:.8em; }
 .-advanced table { margin-bottom:.8em; }
@@ -14,9 +15,6 @@ export const css = `
 `;
 
 export default async function (widget, { node, superuser, signal }) {
-  widget.head = t`Advanced`;
-  if (widget.matches('#panel details:not([open]) > [widget]')) return;
-
   const ref = api.cms.node(node.id);
   const id = String(node.id);
   const [vs, settings, models] = await Promise.all([

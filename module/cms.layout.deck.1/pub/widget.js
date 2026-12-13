@@ -3,6 +3,7 @@ import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '@qino/pub/t.js';
 
+export const lazy = true;
 export const css = `.-layoutFiles a { display:block; }`;
 
 export default async function (widget, { node, signal }) {

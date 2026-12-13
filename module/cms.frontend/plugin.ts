@@ -54,8 +54,10 @@ async function settingsWidgets(ctx: Ctx, pid: number) {
   const modWidget = mod?.plugin?.cms?.node?.widget;
   const options = modWidget ? mod.modUrl + modWidget
     : node.settings[$item].keys?.length ? own("sets").src : null;
-  const [settingsTitle, showTime, showUrls] = await Promise.all([
-    ctx.app.t`Settings`,
+  const t = ctx.app.t.in("cms");
+  const superuser = !!ctx.user?.superuser;
+  const [settingsTitle, advancedTitle, superuserTitle, showTime, showUrls] = await Promise.all([
+    t`Settings`, t`Advanced`, superuser && t`Superuser`,
     ctx.app.settings[name]["show access.time"],
     ctx.app.settings[name]["show urls"],
   ]);
@@ -66,8 +68,8 @@ async function settingsWidgets(ctx: Ctx, pid: number) {
   if (node.vs.type === "p") list.push(own("seo"));
   if (showUrls) list.push(own("urls"));
   // sets and txts hang inside extended, mounted by it
-  list.push({ ...own("extended"), context: { superuser: !!ctx.user?.superuser } });
-  if (ctx.user?.superuser) list.push(own("superuser"));
+  list.push({ ...own("extended"), title: advancedTitle, context: { superuser } });
+  if (superuser) list.push({ ...own("superuser"), title: superuserTitle });
   return list;
 }
 

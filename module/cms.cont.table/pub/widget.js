@@ -7,6 +7,7 @@ const t = tAll.in('cms.cont.table');
 
 import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
 
+export const lazy = true;
 export const css = `
 .-table .-widths { display:flex; margin-top:calc(var(--rem) * .8); }
 .-table .-widths > div { flex:1; text-align:center; }

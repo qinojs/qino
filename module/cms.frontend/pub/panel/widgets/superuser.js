@@ -4,6 +4,7 @@ import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '../../js/t.js';
 
+export const lazy = true;
 export const css = `
 .-files { display:flex; flex-flow:wrap; margin:-.125rem; }
 .-files > [scope] { margin:.125rem; flex:1 1 auto; }
@@ -15,9 +16,6 @@ export const css = `
 const SCOPES = [['data', 'Custom Files'], ['app', 'App Files']];
 
 export default async function (widget, { node, dialogs, signal }) {
-  widget.head = t`Superuser`;
-  if (widget.matches('#panel details:not([open]) > [widget]')) return;
-
   const ref = api['cms.frontend'].files(node.id);
   const list = await ref.get({}, { signal });
 
