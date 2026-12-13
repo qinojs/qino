@@ -34,3 +34,30 @@ test("cms.seo adds public, searchable pages to the sitemap", async () => {
     await fs.remove(dir, { recursive: true });
   }
 });
+
+test("cms.seo lists a content with its own address under its page only", async () => {
+  const dir = await fs.tempDir() + "/";
+  const app = new App({ db: "sqlite::memory:", dir, appUrl: "/site/" });
+  app.stores.add(import.meta.resolve("../../store.json")).add("cms.seo").add("cms.cont.event.category");
+  await app.init();
+  app.languages.setLangs(["en"]);
+  try {
+    const root = await cms(app).node(1);
+    const entry = async (page: Awaited<ReturnType<typeof root.createChild>>) => {
+      const list = await page.createChild({ type: "c", module: "cms.cont.event.category" });
+      return list.createChild({ type: "c", module: "cms.cont.text" });
+    };
+    const top = await root.createChild({ access: 1, searchable: true });
+    const shown = await entry(await top.createChild({ access: 1, searchable: true }));
+    await entry(await top.createChild({ access: 1, searchable: false }));
+
+    const xml = await (await app.fetch(new Request("https://qino.test/site/sitemap.xml"))).text();
+    const locs = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+    const url = async (node: typeof top) => "https://qino.test/site/" + await node.urlSeo("en");
+    assertEquals(locs.sort(), [await url(top), await url(await shown.page()), await url(shown)].sort());
+  } finally {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await app.db.close();
+    await fs.remove(dir, { recursive: true });
+  }
+});

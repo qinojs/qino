@@ -30,13 +30,16 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const langs = app.languages.all;
     const addresses = (n: Node) =>
       Promise.all(langs.map(async (lang) => [lang, base + await n.urlSeo(lang)])).then(Object.fromEntries);
+    // the page's own contents, not those of the pages below it: they come with their own page
+    const conts = async (node: Node): Promise<Node[]> =>
+      (await Promise.all([...(await node.children({ type: "c" })).values()].map(async (c) => [c, ...await conts(c)]))).flat();
     const walk = async (node: Node) => {
       for (const page of (await node.children({ type: "p" })).values()) {
         if (!await page.isPublic() || !await page.isOnline()) continue;
         if (page.vs.searchable) {
           const file = await page.cms.image(page, { use: "share" });
           urls.push({ url: await addresses(page), lastmod: changed.get(page.id), image: file && ctx.req.url.origin + await file.url() });
-          for (const cont of (await page.bough({ type: "c" })).values()) {
+          for (const cont of await conts(page)) {
             if (await hasOwnUrl(cont) && await cont.isPublic() && await cont.isOnline()) urls.push({ url: await addresses(cont), lastmod: changed.get(page.id) });
           }
         }
