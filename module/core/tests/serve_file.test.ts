@@ -63,6 +63,22 @@ test("serveFile: 304 for a matching If-None-Match or If-Modified-Since", () => i
   await stale.body?.cancel();
 }));
 
+test("serveFile: If-None-Match compares weak and strong tags in either direction", () => inDir(async (dir) => {
+  const path = dir + "/a.txt";
+  await fs.write(path, "hello");
+  for (const etag of ['"mine"', 'W/"mine"']) {
+    for (const tag of ['"mine"', 'W/"mine"', '"other", W/"mine"', '*', '"other"']) {
+      const req = new Request("http://x/", { headers: { "if-none-match": tag } });
+      const res = await serveFile(req, path, new Headers({ etag }));
+      assertEquals(res.headers.get("etag"), etag);
+      assertEquals(res.status, tag === '"other"' ? 200 : 304);
+      await res.body?.cancel();
+    }
+  }
+  const req = new Request("http://x/", { headers: { "if-none-match": '"other", "a,b"' } });
+  assertEquals((await serveFile(req, path, new Headers({ etag: 'W/"a,b"' }))).status, 304);
+}));
+
 test("serveFile: single byte ranges", () => inDir(async (dir) => {
   const path = dir + "/a.txt";
   await fs.write(path, "0123456789");

@@ -50,7 +50,11 @@ export async function serveFile(req: Request, path: string, headers: Headers = n
   return send(206, { start, end });
 }
 
+const opaqueTag = (tag: string) => tag.startsWith("W/") ? tag.slice(2) : tag;
+
 /** `If-None-Match` per RFC 9110: a list, `*`, and weak tags all match. */
 function etagMatch(header: string, etag: string) {
-  return header === "*" || header.split(",").some((t) => t.trim().replace(/^W\//, "") === etag);
+  if (header === etag || header === "*") return true;
+  if (!header.includes(",")) return opaqueTag(header) === opaqueTag(etag);
+  return header.match(/"[^"]*"/g)?.includes(opaqueTag(etag)) ?? false;
 }
