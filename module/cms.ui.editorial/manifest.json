@@ -1,0 +1,17 @@
+{
+  "name": "cms.ui.editorial",
+  "description": "Editorial theme for the CMS UI: warm archival paper, sepia hairlines, botanical green & terracotta accents, and Newsreader serif + Inter.",
+  "files": [
+    "manifest.json",
+    "plugin.ts",
+    "pub/ui.css",
+    "pub/module.svg",
+    "pub/font/newsreader.woff2",
+    "pub/font/newsreader.LICENSE",
+    "pub/font/inter.woff2",
+    "pub/font/inter.LICENSE"
+  ],
+  "dependencies": [
+    "u2"
+  ]
+}
