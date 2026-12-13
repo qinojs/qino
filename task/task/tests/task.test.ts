@@ -137,6 +137,15 @@ test("an hourly task advances once and a failed calculation leaves the whole tas
   assertEquals(await tasks(app, 7), []);
 }));
 
+test("a counted series ends after its count, however often it is done", () => withApp(async (app) => {
+  const start = Temporal.Now.plainDateISO().add({ days: 1 });
+  const id = (await add(app, 7, { title: "pill", due: start.toString() }))!;
+  await set(app, 7, id, { repeat: "FREQ=DAILY;COUNT=2", done: true });
+  assertEquals((await tasks(app, 7)).map((t) => [t.due, t.repeat]), [[start.add({ days: 1 }).toString(), "FREQ=DAILY;COUNT=1"]]);
+  await set(app, 7, id, { done: true });
+  assertEquals(await tasks(app, 7), []);
+}));
+
 test("a time in a zone is stored with its offset; a due unreadable is refused", () => withApp(async (app) => {
   const id = (await add(app, 7, { title: "call", due: "2026-07-01T09:00[Europe/Zurich]" }))!;
   assertEquals((await tasks(app, 7))[0].due, "2026-07-01T09:00+02:00[Europe/Zurich]");

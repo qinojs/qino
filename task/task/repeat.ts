@@ -28,3 +28,15 @@ export function next(due: string, rule: string, now = Temporal.Now.zonedDateTime
   const found = nextOccurrence({ start: due, end: due, rrule: rule }, after.toString());
   return found && Temporal.Instant.from(found.start).toZonedDateTimeISO(zoned.timeZoneId).toString();
 }
+
+/**
+ * `rule` for a series moved on from `due` to `to`: a COUNT less the times before `to`, those skipped included,
+ * so the series still ends where it began to. Without a due it counts from today, as `next()` does.
+ */
+export function remaining(due: string, rule: string, to: string, now = Temporal.Now.zonedDateTimeISO()): string {
+  const count = /(^|;)COUNT=(\d+)/i.exec(rule);
+  if (!count) return rule;
+  const start = due || now.toPlainDate().toString(), end = isDate(start) ? Temporal.PlainDate.from(start).add({ days: 1 }).toString() : start;
+  const used = occurrences({ start, end, rrule: rule }, { start, end: to, timeZone: "UTC" }).length;
+  return rule.replace(count[0], `${count[1]}COUNT=${+count[2] - used}`);
+}

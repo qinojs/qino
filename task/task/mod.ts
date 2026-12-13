@@ -1,7 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { sql, unixTime } from "@qino/qino";
 
-import { next, valid } from "./repeat.ts";
+import { next, remaining, valid } from "./repeat.ts";
 
 import type { App } from "@qino/qino";
 
@@ -102,14 +102,14 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
   if (done) {
     // a repeating task comes back at its next time; once its rule ends, it is done
     const row = await app.db.row`SELECT due, repeat FROM task WHERE id = ${id}`;
-    const rule = repeat ?? String(row?.repeat ?? "");
+    const rule = repeat ?? String(row?.repeat ?? ""), from = change.due ?? String(row?.due ?? "");
     let due;
     try {
-      due = rule && next(change.due ?? String(row?.due ?? ""), rule);
+      due = rule && next(from, rule);
     } catch {
       return false;
     }
-    if (due) return !!await app.db.table("task").update({ id, ...change, due, done: 0 });
+    if (due) return !!await app.db.table("task").update({ id, ...change, due, repeat: remaining(from, rule, due), done: 0 });
   }
   const now = unixTime();
   await app.db.table("task").update({ id, ...change, ...(done !== undefined && { done: done ? now : 0 }) });
