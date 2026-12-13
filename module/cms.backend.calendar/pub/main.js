@@ -92,8 +92,22 @@ initNode("backend.calendar", (el) => {
     await load(calendar.range, true);
   });
 
-  calendar.addEventListener("rangechange", (event) => load(event.detail));
-  const now = new Date();
-  calendar.setAttribute("date", `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`);
+  // the shown month lives in the hash (#month=YYYY-MM): reloads and shared links open it again
+  const hash = () => new URLSearchParams(location.hash.slice(1));
+  const month = () => /^\d{4}-\d{2}$/.test(hash().get("month")) ? hash().get("month") : null;
+  const show = () => {
+    const now = new Date();
+    calendar.setAttribute("date", month() ? month() + "-01" : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`);
+  };
+  calendar.addEventListener("rangechange", (event) => {
+    const params = hash(), shown = calendar.getAttribute("date").slice(0, 7);
+    if (params.get("month") !== shown) {
+      params.set("month", shown);
+      history.replaceState(history.state, "", "#" + params);
+    }
+    load(event.detail);
+  });
+  addEventListener("hashchange", () => month() && el.isConnected && calendar.getAttribute("date").slice(0, 7) !== month() && show());
+  show();
   if (calendar.range) load(calendar.range);
 });
