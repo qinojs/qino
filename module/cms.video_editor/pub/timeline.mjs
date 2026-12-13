@@ -1,5 +1,7 @@
 // Interactive multi-track timeline with SVG controls, cut transition badges, drag-drop transitions/effects, keyframes, filmstrips & waveforms.
-import { esc, isAdjacent, TRANSITIONS } from "./model.mjs";
+import { hee } from "@qino/pub/html.js";
+
+import { isAdjacent, TRANSITIONS } from "./model.mjs";
 
 const HEADER_W = 180;
 const TR_SHORT = Object.fromEntries(TRANSITIONS.map((t) => [t.type, t.short || t.label]));
@@ -147,7 +149,7 @@ export class TimelineUI {
       head.className = "-track-head";
       head.innerHTML = `
         <div class=-tr-top>
-          <span class=-tr-name title="${esc(tr.name)}">${esc(tr.name)}</span>
+          <span class=-tr-name title="${hee(tr.name)}">${hee(tr.name)}</span>
           <span class=-tr-btns>
             ${tr.kind !== "text" ? `<button type=button class="-icon${tr.muted ? " -on" : ""}" data-tr=mute title="Mute">${tr.muted ? ICO.muted : ICO.mute}</button>` : ""}
             ${tr.kind !== "audio" ? `<button type=button class="-icon${tr.hidden ? " -on" : ""}" data-tr=hide title="Hide">${ICO.eye}</button>` : ""}

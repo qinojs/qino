@@ -110,7 +110,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
   // `sharedAbove`: a task above is shared, and so this one with it
   const items = (parent: number, above?: Task, sharedAbove = false): HtmlString[] => (children.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-repeat="${task.repeat}"${task.done ? html` class=-done` : ""}>
     <div class=-row>
-      <span class=-check><input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id) ?? ""}</span>
+      <span class=-check><input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id)}</span>
       ${mark(task)}
       <textarea class=-title rows=1 required aria-label="${l.title}">${task.title}</textarea>
       <span class=-side>

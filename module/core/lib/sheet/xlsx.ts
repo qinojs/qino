@@ -1,3 +1,5 @@
+import { hee } from "../../pub/js/html.js";
+
 /** Spreadsheet column name: 0 → A, 25 → Z, 26 → AA. */
 const column = (i: number) => {
   let name = "";
@@ -5,13 +7,10 @@ const column = (i: number) => {
   return name;
 };
 
-const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-
 /** Text as XML: escaped, without what XML cannot hold, cut to what a cell can hold. */
-const text = (value: string) => value
+const text = (value: string) => hee(value
   .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F￾￿]/g, "")
-  .slice(0, 32767)
-  .replace(/[&<>"]/g, (c) => ESC[c]);
+  .slice(0, 32767));
 
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const RELS = "http://schemas.openxmlformats.org/package/2006/relationships";

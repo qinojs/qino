@@ -1,4 +1,4 @@
-import { Output } from "@qino/qino";
+import { clientIp, Output } from "@qino/qino";
 import { forget, halfLife, hit, strength } from "@qino/qino/score";
 
 import { ipKey } from "./ipKey.ts";
@@ -83,10 +83,10 @@ async function keyId(app: App, key: string) {
 const blockedFor = (s: number) => Math.ceil(Math.log2(s / BLOCK) * HALF_LIFE);
 
 /** Before any other work, so static files are covered too. Synchronous unless it delays. */
-export function gate(app: App, ip: string): Promise<void> | void {
+export function gate(app: App, request: Request, peerAddr: string): Promise<void> | void {
   const { keys } = states.get(app)!;
   if (!keys.size) return; // the usual case: nobody is suspect
-  const key = ipKey(ip);
+  const key = ipKey(clientIp(request, peerAddr, app.trustedProxyHops));
   const e = keys.get(key);
   if (!e) return;
   const s = decay(e, now());

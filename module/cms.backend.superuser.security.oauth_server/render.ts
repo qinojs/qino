@@ -8,7 +8,7 @@ import type { Node } from "@qino/qino/cms";
 export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const t = node.app.t;
   const base = ctx.req.url.origin + ctx.req.appUrl.replace(/\/$/, "");
-  return html.async`<div>
+  return html.async`<div class=u2-flex>
   <div class=u2-card>
     <div class=-head>${t`Discovery`}</div>
     <div>

@@ -13,7 +13,6 @@ export const TRACK_KIND = { video: "video", image: "video", audio: "audio", text
 let seq = 1;
 export const uid = (prefix = "id") => `${prefix}_${Date.now().toString(36)}_${(seq++).toString(36)}`;
 export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export function fmtTime(sec) {
   const s = Math.max(0, Number(sec) || 0);
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${(s % 60).toFixed(2).padStart(5, "0")}`;

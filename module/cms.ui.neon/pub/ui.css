@@ -20,6 +20,13 @@
   font-display: swap;
 }
 
+/* u2/more.css sets padding-right: 1.3em !important inside @layer normalize; override in the same layer */
+@layer normalize {
+  :host, .qgCMS {
+    & select:not([size], [multiple]) { padding-inline-end: 2.2em !important; }
+  }
+}
+
 :root, :host, qino-cms {
   --cms-color: #ff2bd6;
   --cms-background: #06030d;
@@ -183,7 +190,6 @@
     background-repeat: no-repeat;
     background-position: right .6em center;
     background-size: 1em;
-    padding-inline-end: 2.1em !important;
   }
   & input:is([type=checkbox], [type=radio]) {
     background-color: #070310;

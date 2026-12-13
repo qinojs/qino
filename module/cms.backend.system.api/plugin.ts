@@ -120,20 +120,22 @@ function routeHtml(r: Route, idx: number, toolJson: string) {
   <div class="-body -route" data-idx="${idx}" data-method="${r.method}" data-path="${r.path}">
     <u2-tabs>
       <h3>Test</h3>
-      <div>
-        <form class="-form u2-table" style="width:auto">
+      <form class="-form u2-stack">
+        <div class="u2-table" style="width:auto">
           ${hasForm ? html`
             ${r.pathParams.length ? html`<div class=-section><b>Path params</b>${paramForm}</div>` : ""}
             ${inputForm           ? html`<div class=-section><b>Body</b>${inputForm}</div>` : ""}
             ${queryForm           ? html`<div class=-section><b>Query</b>${queryForm}</div>` : ""}
           ` : ""}
+        </div>
+        <div>
           <u2-buttongroup>
             <button type=submit>Send</button>
             <button type=button data-check-access="${idx}">Check access</button>
           </u2-buttongroup>
-        </form>
+        </div>
         <u2-code id="api-result-${idx}"></u2-code>
-      </div>
+      </form>
       <h3>Tool-Json</h3>
       <u2-code id="api-tool-${idx}">${toolJson}</u2-code>
     </u2-tabs>

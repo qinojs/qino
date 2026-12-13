@@ -236,7 +236,7 @@ async function moveSetting(app: App, fromPath: string[], toPath: string[]): Prom
   const fromId = await settingId(app, fromPath);
   if (!fromId) return 0;
   const toBasis = await ensurePath(app, toPath.slice(0, -1));
-  const moved = await copySetting(app, fromId, toBasis, toPath[toPath.length - 1]);
+  const moved = await copySetting(app, fromId, toBasis, toPath.at(-1)!);
   await removeSetting(app, fromId);
   return moved;
 }
@@ -329,7 +329,7 @@ function getJsonPath(obj: any, path: string[]): any {
 
 function setJsonPath(obj: any, path: string[], value: any): void {
   for (const key of path.slice(0, -1)) obj = obj[key] ??= {};
-  obj[path[path.length - 1]] = value;
+  obj[path.at(-1)!] = value;
 }
 
 function unsetJsonPath(obj: any, path: string[]): void {

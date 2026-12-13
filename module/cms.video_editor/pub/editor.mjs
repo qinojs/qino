@@ -1,11 +1,12 @@
 // Main workspace controller for /cms.video_editor?file=<id>.
 import { api } from "@qino/pub/api.js";
+import { hee } from "@qino/pub/html.js";
 
 import { corners, getClipBounds } from "./compositor.mjs";
 import { exportProject } from "./exporter.mjs";
 import { InspectorUI } from "./inspector.mjs";
 import { MediaPool } from "./media.mjs";
-import { COLOR_PRESETS, esc, evaluateTransform, fmtTime, ProjectModel, TRANSITIONS } from "./model.mjs";
+import { COLOR_PRESETS, evaluateTransform, fmtTime, ProjectModel, TRANSITIONS } from "./model.mjs";
 import { PlaybackEngine } from "./playback.mjs";
 import { TimelineUI } from "./timeline.mjs";
 
@@ -76,7 +77,7 @@ async function boot(el) {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "-asset-card -text-card";
-    card.innerHTML = `<span class=-card-thumb>${esc(tpl.preview)}</span><span class=-card-title>${esc(tpl.name)}</span>`;
+    card.innerHTML = `<span class=-card-thumb>${hee(tpl.preview)}</span><span class=-card-title>${hee(tpl.name)}</span>`;
     card.onclick = () => {
       const tr = model.tracks.find((t) => t.kind === "text") || model.addTrack("text");
       model.addClip(tr.id, { name: tpl.name, kind: "text", start: playback.time, duration: 4, text: tpl.text, transform: tpl.transform });
@@ -90,7 +91,7 @@ async function boot(el) {
     card.type = "button";
     card.className = "-asset-card";
     card.draggable = true;
-    card.innerHTML = `<span class=-card-thumb style="background:${tc.grad}"></span><span class=-card-title>${esc(tc.label)}</span><span class=-card-sub>${esc(tc.desc)}</span>`;
+    card.innerHTML = `<span class=-card-thumb style="background:${tc.grad}"></span><span class=-card-title>${hee(tc.label)}</span><span class=-card-sub>${hee(tc.desc)}</span>`;
     card.addEventListener("dragstart", (e) => e.dataTransfer.setData("application/x-ve-transition", tc.type));
     card.onclick = () => {
       const sel = model.selected;
@@ -115,7 +116,7 @@ async function boot(el) {
     card.type = "button";
     card.className = "-asset-card";
     card.draggable = true;
-    card.innerHTML = `<span class=-card-thumb style="background:${fx.swatch}"></span><span class=-card-title>${esc(fx.label)}</span>`;
+    card.innerHTML = `<span class=-card-thumb style="background:${fx.swatch}"></span><span class=-card-title>${hee(fx.label)}</span>`;
     card.addEventListener("dragstart", (e) => e.dataTransfer.setData("application/x-ve-effect", key));
     card.onclick = () => {
       const sel = model.selected;
@@ -267,7 +268,7 @@ async function boot(el) {
       card.draggable = true;
       card.innerHTML = `
         <span class=-m-badge>${m.kind.toUpperCase()}</span>
-        <span class=-m-name title="${esc(m.name)}">${esc(m.name)}</span>
+        <span class=-m-name title="${hee(m.name)}">${hee(m.name)}</span>
         <span class=-m-dur>${m.duration ? fmtTime(m.duration) : ""}</span>
         <button type=button class=-m-add title="Add to timeline">+</button>`;
       card.addEventListener("dragstart", (e) => e.dataTransfer.setData("application/x-ve-media", m.id));
@@ -536,7 +537,7 @@ async function boot(el) {
         <div class=-hist-list>
           ${rows.length ? rows.map((r) => `
             <div class=-hist-row>
-              <span>${r.time ? new Date(r.time * 1000).toLocaleString() : "—"} ${r.user ? `· ${esc(r.user)}` : ""}</span>
+              <span>${r.time ? new Date(r.time * 1000).toLocaleString() : "—"} ${r.user ? `· ${hee(r.user)}` : ""}</span>
               <button type=button data-log="${r.log}">Restore</button>
             </div>`).join("") : "<p>No previous versions yet.</p>"}
         </div>
