@@ -242,6 +242,38 @@ test("DbRow: a failed write keeps the values and the row dirty", async () => {
   }
 });
 
+test("Db: retrying a rolled-back flush saves every changed column of every row", async () => {
+  await using db = await testDb();
+  const table = db.table("shop_order");
+  const first = (await table.add<Order>({ id: 1, title: "one" }))!;
+  const second = (await table.add<Order>({ id: 2, title: "two" }))!;
+  let writes = 0;
+  db.on("table:update-before", () => {
+    if (++writes === 2) throw new Error("denied");
+  });
+  first.title = "new";
+  first.note = "keep";
+  second.title = "other";
+  await assertRejects(() => db.flush(), Error, "denied");
+  assertEquals(await db.col`SELECT title FROM shop_order ORDER BY id`, ["one", "two"]);
+  assert(first.$changed && second.$changed);
+  await db.flush();
+  assertEquals(await db.col`SELECT title FROM shop_order ORDER BY id`, ["new", "other"]);
+  assertEquals(await db.one`SELECT note FROM shop_order WHERE id = 1`, "keep");
+  assert(!first.$changed && !second.$changed);
+});
+
+test("Db: a failing afterCommit hook never queues a committed row for retry", async () => {
+  await using db = await testDb();
+  const row = (await db.table("shop_order").add<Order>({ id: 1, title: "old" }))!;
+  db.on("table:update-after", () => db.afterCommit(() => { throw new Error("hook failed"); }));
+  row.title = "saved";
+  await assertRejects(() => db.flush(), Error, "hook failed");
+  assert(!row.$changed);
+  await db.flush();
+  assertEquals(await db.one`SELECT title FROM shop_order`, "saved");
+});
+
 test("DbRow: a second module must extend the class, it cannot replace it", async () => {
   await using db = await testDb();
   class Other extends DbRow {}

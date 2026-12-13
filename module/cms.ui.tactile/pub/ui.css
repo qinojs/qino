@@ -1,0 +1,737 @@
+/* Tactile: a neo-industrial hardware theme for the CMS UI — matte anodized chassis, crisp specular
+   cards, machined obsidian pill controls, and electric lime LED indicators.
+   Loaded after cms/pub/css/ui.css, in the backend page and in the panel's shadow root alike, and only
+   overrides: tokens first, then shared u2 surfaces, then the backend shell, then the panel. */
+
+:root, :host, qino-cms {
+  --cms-color: light-dark(#1a1d21, #c8f135);
+  --cms-background: light-dark(#e5e7ec, #0d0f12);
+}
+
+/* everything else only inside the CMS UI: never on the website */
+:host, .qgCMS {
+  color-scheme: light dark;
+  --in-oklab: ;
+  @supports (background: linear-gradient(in oklab, white, black)) { --in-oklab: in oklab; }
+
+  /* core palette & u2 tokens */
+  --rail: #17191d;
+  --rail-hi: #252931;
+  --rail-line: rgb(255 255 255 / .11);
+  --led: #c8f135;
+  --led-glow: rgb(200 241 53 / .55);
+  --dot-grid: light-dark(rgb(15 23 42 / .055), rgb(255 255 255 / .05));
+
+  --color-bg: light-dark(#fcfcfd, #1b1f26);
+  --color-text: light-dark(#14171c, #eef2f7);
+  --color-area: light-dark(#eef0f4, #242933);
+  --color-line: light-dark(#d2d6df, #2f3642);
+  --color-line-strong: light-dark(#b3bac7, #454e5e);
+  --gray: light-dark(#5b6270, #949dac);
+  --link: light-dark(#1a1d21, #e8edf4);
+  --accent: light-dark(#76960c, #c8f135);
+  /* fixed-chroma base: avoids powerless-hue shifts when --color is near-neutral */
+  --palette-base: light-dark(oklch(.52 .16 250), oklch(.74 .16 250));
+
+  /* geometry & u2 form sizing (var(--rem) works in both backend and panel shadow root) */
+  --rem: 13.5px;
+  --radius: calc(var(--rem) * .9);
+  --control-radius: calc(var(--rem) * .55);
+  --gap: calc(var(--rem) * .95);
+  --control-padding-x: .75em;
+  --control-padding-y: .42em;
+
+  /* layered specular depth */
+  --bevel: light-dark(rgb(255 255 255 / .95), rgb(255 255 255 / .09));
+  --shade-1: light-dark(rgb(15 23 42 / .065), rgb(0 0 0 / .48));
+  --shade-2: light-dark(rgb(15 23 42 / .085), rgb(0 0 0 / .6));
+  --shadow-x: 0;
+  --shadow-y: calc(var(--rem) * .15);
+  --shadow-blur: calc(var(--rem) * .75);
+  --shadow-color: var(--shade-1);
+  --shadow-card: inset 0 1px 0 var(--bevel), 0 1px 2px var(--shade-1), 0 calc(var(--rem) * .6) calc(var(--rem) * 1.75) calc(var(--rem) * -.45) var(--shade-2);
+  --shadow-card-hover: inset 0 1px 0 var(--bevel), 0 2px 5px var(--shade-1), 0 calc(var(--rem) * .85) calc(var(--rem) * 2.2) calc(var(--rem) * -.45) var(--shade-2);
+  --shadow-pill: inset 0 1px 0 var(--bevel), 0 1px 2px var(--shade-1), 0 calc(var(--rem) * .28) calc(var(--rem) * .75) calc(var(--rem) * -.2) var(--shade-2);
+  --shadow-inset: inset 0 1px 2px light-dark(rgb(15 23 42 / .085), rgb(0 0 0 / .55)), 0 1px 0 light-dark(rgb(255 255 255 / .8), rgb(255 255 255 / .04));
+  --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .24), 0 calc(var(--rem) * .28) calc(var(--rem) * .75) calc(var(--rem) * -.2) rgb(0 0 0 / .26);
+  --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .3), 0 2px 6px rgb(0 0 0 / .28), 0 calc(var(--rem) * .55) calc(var(--rem) * 1.4) calc(var(--rem) * -.25) light-dark(rgb(15 23 42 / .36), rgb(200 241 53 / .28));
+
+  --btn-top: light-dark(#2c3038, #d9fa5a);
+  --btn-bot: light-dark(#15171b, #b6df22);
+  --btn-top-hover: light-dark(#373c46, #e2ff73);
+  --btn-bot-hover: light-dark(#1c1f25, #c3eb30);
+  --btn-ink: light-dark(#ffffff, #141b04);
+
+  font-family: "Inter", "SF Pro Text", system-ui, -apple-system, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  color: var(--color-text);
+
+  & a { color: var(--link); }
+  & a:hover { text-underline-offset: .2em; }
+  & svg:has(> use) { fill: currentColor; }
+  & :is(h1, h2, h3) { letter-spacing: -.02em; font-weight: 650; }
+
+  /* machined obsidian pill buttons: grounded shadow lift on hover, zero vertical jitter */
+  & :is(button, .btn):not(.u2-unstyle) {
+    border-radius: 999px;
+    padding-block: .4em;
+    padding-inline: 1.1em;
+    border: 1px solid light-dark(#101215, #9ec418);
+    background: linear-gradient(to bottom var(--in-oklab), var(--btn-top), var(--btn-bot));
+    color: var(--btn-ink);
+    font-weight: 560;
+    letter-spacing: -.005em;
+    box-shadow: var(--shadow-btn);
+    transition: box-shadow .16s ease, border-color .16s ease, background .16s ease;
+    &:not(:disabled):hover {
+      background: linear-gradient(to bottom var(--in-oklab), var(--btn-top-hover), var(--btn-bot-hover));
+      border-color: light-dark(#090a0c, #c8f135);
+      box-shadow: var(--shadow-btn-hover);
+    }
+    &:not(:disabled):active {
+      background: linear-gradient(to bottom var(--in-oklab), var(--btn-bot), var(--btn-top));
+      box-shadow: inset 0 2px 4px rgb(0 0 0 / .42), 0 1px 0 light-dark(rgb(255 255 255 / .5), rgb(255 255 255 / .06));
+    }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  }
+
+  /* subtle circular hover target on unstyled icon actions */
+  & button.u2-unstyle {
+    border-radius: var(--control-radius);
+    transition: background-color .14s;
+    &:not(:disabled):hover { background-color: color-mix(in oklab, var(--color-area), var(--color-line) 35%); }
+  }
+
+  /* secondary modal buttons: crisp elevated white pill */
+  & .u2x-modal .-buttons > button:not(:first-child) {
+    background: linear-gradient(to bottom var(--in-oklab), var(--color-bg), var(--color-area));
+    color: var(--color-text);
+    border-color: var(--color-line);
+    box-shadow: var(--shadow-pill);
+    &:hover {
+      background: linear-gradient(to bottom var(--in-oklab), light-dark(#ffffff, #282e38), var(--color-bg));
+      border-color: var(--color-line-strong);
+      box-shadow: var(--shadow-card);
+    }
+  }
+
+  /* recessed instrument inputs */
+  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select) {
+    background-color: light-dark(#ffffff, #13161b);
+    color: var(--color-text);
+    border: 1px solid var(--color-line);
+    border-radius: var(--control-radius);
+    box-shadow: var(--shadow-inset);
+    transition: border-color .14s, box-shadow .14s, background-color .14s;
+    &:hover { border-color: var(--color-line-strong); }
+    &:focus {
+      border-color: var(--color);
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
+      outline: 0;
+    }
+  }
+  /* crisp geometric chevron visible on both light and dark selects */
+  & select:not([size], [multiple]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237a8290' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.25 8 9.75l3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right .6em center;
+    background-size: 1em;
+    padding-inline-end: 2.1em !important;
+  }
+  & input:is([type=checkbox], [type=radio]) {
+    background-color: light-dark(#fff, #13161b);
+    border-color: var(--color-line-strong);
+    box-shadow: var(--shadow-inset);
+    &:checked { border-color: var(--color); box-shadow: none; }
+    &:checked::before { color: var(--btn-ink); }
+  }
+  & input[type=range] {
+    &::-webkit-slider-runnable-track { background: var(--color-area); border-color: var(--color-line-strong); }
+    &::-moz-range-track { background: var(--color-area); border-color: var(--color-line-strong); }
+  }
+  & input[type=color] { box-shadow: 0 0 0 1px var(--color-line-strong); }
+  & input[type=file] { padding: 0; border: 0; background: none; box-shadow: none; }
+  & input[type=file]::file-selector-button {
+    margin-inline-end: .6em;
+    padding: var(--control-padding-y) .9em;
+    border: 1px dashed var(--color-line-strong);
+    border-radius: 999px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color .14s, box-shadow .14s;
+    &:hover { border-style: solid; border-color: var(--color-text); box-shadow: var(--shadow-pill); }
+  }
+
+  /* segmented controls (u2-buttongroup) */
+  & u2-buttongroup {
+    padding: calc(var(--rem) * .2);
+    border-radius: 999px;
+    background: var(--color-area);
+    border: 1px solid var(--color-line);
+    box-shadow: var(--shadow-inset);
+    gap: calc(var(--rem) * .15);
+    & > :is(button, .btn, a):not(.u2-unstyle) {
+      border-radius: 999px;
+      border: 0;
+      background: transparent;
+      color: var(--gray);
+      box-shadow: none;
+      padding-block: .28em;
+      padding-inline: .85em;
+      &:hover { color: var(--color-text); background: color-mix(in oklab, var(--color-bg), transparent 45%); box-shadow: none; }
+      &:is([aria-pressed="true"], .active) {
+        background: var(--color-bg);
+        color: var(--color-text);
+        box-shadow: var(--shadow-pill);
+      }
+    }
+  }
+
+  /* tabs */
+  & u2-tabs [role="tab"] {
+    color: var(--gray);
+    font-weight: 550;
+    font-size: .92em;
+    border-bottom: 2px solid transparent;
+    transition: color .14s, border-color .14s;
+    &:hover { background: transparent; color: var(--color-text); }
+    &[aria-selected="true"] { color: var(--color-text); border-bottom-color: var(--color); }
+  }
+
+  /* status pills, alerts & accordions */
+  & .u2-badge {
+    border-radius: 999px;
+    font-size: .78em;
+    font-weight: 600;
+    letter-spacing: .01em;
+    font-variant-numeric: tabular-nums;
+    padding-inline: .65em;
+    color: light-dark(#fff, #111316);
+  }
+  & u2-alert {
+    background: color-mix(in oklab, var(--color-bg), var(--led) 14%);
+    border: 1px solid color-mix(in oklab, var(--color-line), var(--led) 40%);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-pill);
+  }
+  & u2-accordion::part(item) {
+    background: var(--color-bg);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-pill);
+  }
+
+  /* dialogs */
+  & dialog {
+    border: 1px solid var(--color-line);
+    border-radius: calc(var(--rem) * 1.1);
+    background: var(--color-bg);
+    box-shadow: inset 0 1px 0 var(--bevel), 0 calc(var(--rem) * 1.7) calc(var(--rem) * 4.2) calc(var(--rem) * -.8) rgb(0 0 0 / .38);
+    overflow: clip;
+    &::backdrop { background: rgb(15 18 24 / .44); backdrop-filter: blur(6px); }
+    & > :is(header, .-head) {
+      background: var(--color-area);
+      color: var(--color-text);
+      border-block-end: 1px solid var(--color-line);
+      font-weight: 600;
+    }
+    & > :is(footer, .-foot) {
+      background: var(--color-area);
+      border-block-start: 1px solid var(--color-line);
+      justify-content: flex-end;
+    }
+  }
+
+  /* settings editor */
+  & .qgSettingsEditor {
+    & > ul { background: transparent; }
+    & .-row { border-color: color-mix(in oklab, var(--color-line), transparent 45%); }
+    & .-row:hover { background: var(--color-area); }
+    @media (prefers-color-scheme: dark) {
+      & :is(.-toggle, .-rem) > a { filter: invert(1); }
+    }
+  }
+
+  /* elevated hardware instrument cards */
+  & .u2-card {
+    background: linear-gradient(to bottom var(--in-oklab), light-dark(#ffffff, #21262f), var(--color-bg));
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+    overflow: clip; /* not hidden: preserves min-content width in flex rows */
+    transition: border-color .16s ease, box-shadow .16s ease;
+    &:has(> a.-head:hover) { border-color: var(--color-line-strong); box-shadow: var(--shadow-card-hover); }
+    & > .-head {
+      display: flex;
+      align-items: center;
+      gap: .6em;
+      background: transparent;
+      color: var(--color-text);
+      border-block-end: 1px solid color-mix(in oklab, var(--color-line), transparent 30%);
+      margin-bottom: 0;
+      padding: calc(var(--rem) * .82) calc(var(--rem) * 1.15);
+      font-weight: 650;
+      font-size: calc(var(--rem) * .96);
+      letter-spacing: -.015em;
+      & :is(button, .btn):not(.u2-unstyle) { font-size: .84em; padding-block: .28em; padding-inline: .85em; }
+    }
+    /* dashed pill cue on linked card headers */
+    & > a.-head {
+      transition: background-color .14s;
+      &::after {
+        content: "→";
+        margin-inline-start: auto;
+        font-size: .85em;
+        font-weight: 500;
+        color: var(--gray);
+        padding: .15em .62em;
+        border: 1px dashed var(--color-line-strong);
+        border-radius: 999px;
+        transition: border-color .14s, color .14s, background-color .14s, box-shadow .14s;
+      }
+      &:hover {
+        background: color-mix(in oklab, var(--color-area), transparent 40%);
+        text-decoration: none;
+        &::after {
+          border-style: solid;
+          border-color: var(--color);
+          background: var(--color);
+          color: var(--btn-ink);
+          box-shadow: var(--shadow-btn);
+        }
+      }
+    }
+  }
+
+  /* precision tabular data tables */
+  & .u2-table {
+    font-variant-numeric: tabular-nums;
+    & > thead > tr {
+      background: color-mix(in oklab, var(--color-area), transparent 35%);
+      color: var(--gray);
+      border-block-end: 1px solid var(--color-line);
+    }
+    & > thead > tr > th {
+      font-size: calc(var(--rem) * .72);
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      padding-block: calc(var(--rem) * .58);
+    }
+    &.-Sticky > thead > tr > th { background-color: var(--color-area); }
+    & > tbody > tr { transition: background-color .1s; }
+    & > tbody > tr > * { border-top-color: color-mix(in oklab, var(--color-line), transparent 45%); }
+    & > tbody > tr:is(:hover, .active) { background-color: color-mix(in oklab, var(--color-area), transparent 25%); }
+    &.cmsBeTree > tbody > tr.-isCont { background: color-mix(in oklab, var(--color-area), transparent 35%); }
+  }
+
+  @media (prefers-contrast: more) {
+    --color-line: light-dark(#8b94a3, #667085);
+    --gray: light-dark(#3b424d, #b8c0cc);
+  }
+}
+
+/* floating obsidian hardware status pill */
+#cmsConsole {
+  display: inline-flex;
+  align-items: center;
+  gap: .55em;
+  padding: calc(var(--rem) * .48) calc(var(--rem) * 1.15);
+  bottom: calc(var(--rem) * 1.1);
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / .14);
+  background: linear-gradient(to bottom var(--in-oklab, ), #262930, #15171b);
+  color: #f4f6f8;
+  font-size: calc(var(--rem) * .9);
+  font-weight: 550;
+  letter-spacing: .01em;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 calc(var(--rem) * .7) calc(var(--rem) * 2) calc(var(--rem) * -.3) rgb(0 0 0 / .45);
+  &::before {
+    content: "";
+    width: .52em;
+    height: .52em;
+    border-radius: 50%;
+    background: var(--led, #c8f135);
+    box-shadow: 0 0 .55em var(--led-glow, rgb(200 241 53 / .6));
+  }
+  &[data-type=warning]::before { background: var(--orange, #f59e0b); box-shadow: 0 0 .55em rgb(245 158 11 / .6); }
+  &[data-type=error]::before { background: var(--red, #ef4444); box-shadow: 0 0 .55em rgb(239 68 68 / .6); }
+  &.-new { transform: scale(1.04); }
+}
+
+
+/* backend shell (cms.layout.backend): matte chassis + framed tactile sidebar */
+
+html.qgCMS {
+  --sidebar-bg: light-dark(#f1f3f6, #14171c);
+  --scrollbar-color-track: transparent;
+  --scrollbar-color-thumb: var(--color-line-strong);
+
+  #container {
+    grid-template-columns: 16.25rem minmax(0, 1fr);
+    grid-template-rows: 3.75rem minmax(0, 1fr);
+    height: 100dvh;
+    background: var(--cms-background);
+  }
+
+  #logo, #nav {
+    background: var(--sidebar-bg);
+    color: var(--color-text);
+    box-shadow: inset -1px 0 0 var(--bevel);
+    border-inline-end: 1px solid var(--color-line);
+  }
+
+  #logo {
+    justify-content: start;
+    padding: 0 1.15rem;
+    border-block-end: 1px solid color-mix(in oklab, var(--color-line), transparent 35%);
+    & svg {
+      height: 1.65rem;
+      & path[fill="#282929"] { fill: var(--color-text); }
+      & path[fill="#fffffe"] { fill: var(--sidebar-bg); }
+      & path[fill="#d01f2b"] { fill: var(--color-text); }
+      & path[fill="#ad1a24"] { fill: var(--accent); }
+    }
+  }
+
+  #nav {
+    padding: .85rem .75rem 1.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+    & ul { margin: 0; }
+    & ul ul {
+      margin: .2rem 0 .35rem 1.15rem;
+      padding-inline-start: .6rem;
+      border-inline-start: 1px solid var(--color-line);
+    }
+    & ul ul .-item { padding-inline-start: .7rem; font-size: .88rem; }
+    & .-item {
+      gap: .62rem;
+      padding: .5rem .8rem;
+      margin-block: .14rem;
+      border-radius: .65rem;
+      border: 1px solid transparent;
+      color: var(--gray);
+      font-size: .92rem;
+      font-weight: 500;
+      transition: background-color .14s, color .14s, box-shadow .14s, border-color .14s;
+      & > svg { width: 1.1rem; height: 1.1rem; flex-shrink: 0; margin: 0; opacity: .72; transition: opacity .14s; }
+      & > .-subIcon { --size: 1.1em; opacity: .55; }
+    }
+    & .-item:hover { background: color-mix(in oklab, var(--color-bg), transparent 30%); color: var(--color-text); & > svg { opacity: 1; } }
+    & .-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    /* elevated specular pill for the active route, with subtle lime LED dot */
+    & .-item.-active {
+      background: linear-gradient(to bottom var(--in-oklab), light-dark(#ffffff, #252b35), light-dark(#f6f8fa, #1c2129));
+      border-color: var(--color-line);
+      color: var(--color-text);
+      font-weight: 650;
+      box-shadow: var(--shadow-pill);
+      & > svg { opacity: 1; }
+      &::after {
+        content: "";
+        position: absolute;
+        inset-inline-end: .55rem;
+        top: 50%;
+        width: .38rem;
+        height: .38rem;
+        border-radius: 50%;
+        background: var(--led);
+        box-shadow: 0 0 .5rem var(--led-glow);
+        translate: 0 -50%;
+      }
+      &:has(> .-subIcon)::after { display: none; }
+    }
+    /* parent of active branch stays recessed so the active leaf owns the lift */
+    & .-item.-active.-hasSub {
+      background: color-mix(in oklab, var(--color-line), transparent 62%);
+      border-color: transparent;
+      box-shadow: none;
+      font-weight: 600;
+    }
+  }
+
+  #toolbar {
+    padding-inline: 1.5rem;
+    background: color-mix(in oklab, var(--cms-background), var(--color-bg) 38%);
+    color: var(--color-text);
+    border-block-end: 1px solid var(--color-line);
+    & u2-breadcrumb {
+      --u2-breadcrumb-separator: "/";
+      --u2-breadcrumb-separator-margin-inline: .5rem;
+      font-size: .92rem;
+      & a {
+        color: var(--gray);
+        font-size: .78rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+      }
+      & a:hover { color: var(--color-text); text-decoration: none; }
+      & > [aria-current] { color: var(--color-text); font-size: 1.05rem; font-weight: 680; letter-spacing: -.02em; }
+    }
+    /* language switcher: recessed segmented track (only when populated) */
+    & nav ul:has(> li) {
+      display: flex;
+      padding: .15rem;
+      margin: 0;
+      list-style: none;
+      border-radius: 999px;
+      background: var(--color-area);
+      border: 1px solid var(--color-line);
+      box-shadow: var(--shadow-inset);
+    }
+    & nav .-item { padding: 0 !important; display: flex; gap: .15rem; color: var(--gray); }
+    & nav a {
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: .74rem;
+      letter-spacing: .05em;
+      padding: .24rem .6rem;
+      border-radius: 999px;
+      transition: background-color .14s, color .14s, box-shadow .14s;
+      &:hover {
+        text-decoration: none;
+        background: var(--color-bg);
+        color: var(--color-text) !important;
+        box-shadow: var(--shadow-pill);
+      }
+    }
+    & [shape=circle] {
+      font-size: .85rem;
+      font-weight: 600;
+      padding: .28rem .75rem;
+      border-radius: 999px;
+      background: var(--color-bg);
+      color: var(--color-text);
+      border: 1px solid var(--color-line);
+      box-shadow: var(--shadow-pill);
+    }
+    & [shape=circle]:has(.-avatar) { padding: .15rem; background: var(--color-bg); }
+    & .-avatar { width: 2rem; height: 2rem; }
+  }
+
+  /* subtle precision dot-matrix drafting surface */
+  #content {
+    gap: 1.25rem;
+    padding: 1.5rem;
+    background: radial-gradient(circle, var(--dot-grid) 1px, transparent 1px) 0 0 / 1.25rem 1.25rem;
+    & > .u2-flex { width: 100%; gap: 1.25rem; }
+  }
+
+  /* keep bar items and content clear of the right-edge obsidian rail without cutting the header line */
+  body:has(qino-cms) #toolbar {
+    padding-inline-end: 4.8rem;
+    @media (max-width: 64rem) { padding-inline-end: calc(var(--rem) * 3.5); }
+  }
+  body:has(qino-cms) #content {
+    padding-inline-end: 4.8rem;
+    @media (max-width: 64rem) { padding-inline-end: calc(var(--rem) * 3.5); }
+  }
+
+  @media (max-width: 56.25rem) {
+    #container { grid-template-columns: minmax(0, 1fr); }
+    #logo { display: none; }
+    #nav {
+      inset: 0 auto auto 0;
+      z-index: 20;
+      width: 2.35rem;
+      height: 2.35rem;
+      margin: .7rem;
+      padding: 0;
+      border: 1px solid var(--color-line);
+      border-radius: 999px;
+      background: var(--color-bg);
+      box-shadow: var(--shadow-pill);
+      &::before { content: "☰"; inset: 0; display: grid; place-items: center; background: none; font-size: 1rem; color: var(--color-text); }
+      & > ul {
+        inset: 3.75rem auto 0 0;
+        width: min(17.5rem, 82vw);
+        padding: .9rem .75rem;
+        background: var(--sidebar-bg);
+        border-inline-end: 1px solid var(--color-line);
+        transform: translateX(-105%);
+        box-shadow: 0 1rem 2.5rem rgb(0 0 0 / .32);
+      }
+      &:where(:hover, :focus-within) > ul { transform: translateX(0); }
+    }
+    #toolbar { padding-inline-start: 3.6rem; }
+    #content { padding: 1rem; }
+  }
+
+  @media (forced-colors: active) {
+    .u2-card, #nav, #toolbar, dialog { border: 1px solid CanvasText; }
+    #nav .-item.-active { outline: 2px solid Highlight; }
+    #nav .-item.-active::after { background: Highlight; }
+  }
+}
+
+
+/* panel (cms.frontend, in the shadow root): obsidian hardware rail + instrument drawer */
+
+:host {
+  #panel {
+    & > .-sidebar {
+      color-scheme: dark;
+      color: #c8cfd9;
+      accent-color: var(--led);
+      background: linear-gradient(to right var(--in-oklab), var(--rail-hi), var(--rail));
+      border-inline-start: 1px solid var(--rail-line);
+      box-shadow: inset 1px 0 0 rgb(255 255 255 / .08), calc(var(--rem) * -.4) 0 calc(var(--rem) * 1.8) rgb(0 0 0 / .28);
+    }
+    & > .-sidebar > .-item { border-bottom: 1px solid rgb(255 255 255 / .06); }
+    /* lime LED bar on the inner edge when open */
+    & > .-sidebar > .-item > .-title {
+      color: #9ba3b0;
+      position: relative;
+      transition: background-color .14s, color .14s;
+      &:hover { background: rgb(255 255 255 / .06); color: #f5f7fa; }
+      &::before {
+        inset: calc(var(--rem) * .5) auto calc(var(--rem) * .5) 2px;
+        width: 3px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--led);
+        box-shadow: 0 0 calc(var(--rem) * .7) var(--led-glow);
+      }
+      & > .-text {
+        font-size: .84em;
+        font-weight: 600;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        padding: 1.05em .72em;
+      }
+    }
+    & > .-sidebar > .-item.-open > .-title { background: rgb(255 255 255 / .1); color: #ffffff; }
+    & > .-sidebar > .-item > .-content {
+      color-scheme: light dark;
+      color: var(--color-text);
+      accent-color: var(--accent);
+      background:
+        radial-gradient(circle, var(--dot-grid) 1px, transparent 1px) 0 0 / calc(var(--rem) * 1.25) calc(var(--rem) * 1.25),
+        var(--cms-background);
+      border-inline-start: 1px solid var(--color-line);
+      box-shadow: calc(var(--rem) * -1.1) 0 calc(var(--rem) * 3) rgb(0 0 0 / .22);
+      width: calc(var(--rem) * 44);
+      padding: calc(var(--rem) * 1.4) calc(var(--rem) * 1.5);
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-line-strong) transparent;
+    }
+
+    & :is(h1, h3) { font-size: 1.25em; font-weight: 680; letter-spacing: -.02em; }
+    & .-standalone > header {
+      border-bottom: 1px solid var(--color-line);
+      padding-bottom: .65em;
+      margin-bottom: 1em;
+    }
+
+    /* tactile card-like accordions */
+    & details {
+      margin-top: calc(var(--rem) * .55);
+      background: var(--color-bg);
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-pill);
+      overflow: clip;
+      transition: border-color .14s, box-shadow .14s;
+      & > summary {
+        font-size: .92em;
+        font-weight: 600;
+        padding: .68em .95em;
+        background: transparent;
+        color: var(--color-text);
+        transition: background-color .14s;
+        &::after { width: 1em; height: 1em; line-height: 1; text-align: center; color: var(--gray); }
+      }
+      &:hover { border-color: var(--color-line-strong); }
+      &[open] {
+        box-shadow: var(--shadow-card);
+        & > summary {
+          background: var(--color-area);
+          color: var(--color-text);
+          border-bottom: 1px solid var(--color-line);
+          box-shadow: inset 3px 0 var(--led);
+        }
+      }
+    }
+
+    /* tactile hardware tiles for adding modules (steady shadow lift, no vertical jitter) */
+    & .-module-boxes.u2-grid {
+      --u2-Gap: calc(var(--rem) * .55);
+      --u2-Items-width: calc(var(--rem) * 7.2);
+      & > div {
+        background: var(--color-bg);
+        color: var(--color-text);
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-pill);
+        padding: calc(var(--rem) * .75) calc(var(--rem) * .5);
+        text-transform: none;
+        font-size: .82em;
+        font-weight: 550;
+        transition: border-color .14s, background .14s, color .14s, box-shadow .14s;
+        &:hover {
+          background: linear-gradient(to bottom var(--in-oklab), var(--btn-top), var(--btn-bot));
+          color: var(--btn-ink);
+          border-color: var(--color);
+          box-shadow: var(--shadow-btn-hover);
+        }
+      }
+      & .-img { order: -1; width: calc(var(--rem) * 1.85); height: calc(var(--rem) * 1.85); margin-block: calc(var(--rem) * .2) calc(var(--rem) * .45); opacity: .88; }
+      & .-title { justify-self: center; text-align: center; }
+    }
+  }
+
+  /* page tree: preserve u2-tree's padding-inline-start indentation; elevated pill on selection */
+  #tree {
+    & u2-tree::part(row) {
+      border-radius: calc(var(--rem) * .5);
+      padding-block: calc(var(--rem) * .22);
+      padding-inline-end: calc(var(--rem) * .5);
+      transition: background-color .1s;
+    }
+    & u2-tree::part(row):hover { background: color-mix(in oklab, var(--color-bg), transparent 35%); }
+    & u2-tree[aria-selected="true"]::part(row) {
+      background: var(--color-bg);
+      box-shadow: var(--shadow-pill), inset -3px 0 var(--led);
+    }
+    & .-title { color: var(--color-text); }
+    & .-title:hover { font-weight: inherit; text-decoration: none; }
+    & [aria-selected="true"] > .-title { color: var(--color-text); font-weight: 650; }
+    & [aria-selected="true"] > .-title::after { content: ""; }
+  }
+
+  /* hardware edit-mode toggle with glowing lime LED state */
+  .qgCMS_editmode_switch {
+    & div {
+      background: #14171c;
+      border: 1px solid rgb(255 255 255 / .2);
+      box-shadow: inset 0 1px 3px rgb(0 0 0 / .75), 0 1px 2px rgb(0 0 0 / .25);
+    }
+    & i { background: #e2e7f0; box-shadow: 0 1px 2px rgb(0 0 0 / .45); }
+    &.-active div {
+      background: color-mix(in oklab, var(--led), #14171c 72%);
+      border-color: color-mix(in oklab, var(--led), transparent 35%);
+    }
+    &.-active i { background: var(--led); box-shadow: 0 0 calc(var(--rem) * .55) var(--led-glow); }
+  }
+
+  /* inline content toolbar: dark obsidian capsule */
+  #qgCmsContPosMenu {
+    border-radius: 999px;
+    padding: calc(var(--rem) * .28) calc(var(--rem) * .6);
+    background: linear-gradient(to bottom var(--in-oklab), var(--rail-hi), var(--rail));
+    color: #f4f6f8;
+    border: 1px solid rgb(255 255 255 / .14);
+    box-shadow: 0 calc(var(--rem) * .55) calc(var(--rem) * 1.4) calc(var(--rem) * -.3) rgb(0 0 0 / .45);
+  }
+
+  @media (forced-colors: active) {
+    #panel > .-sidebar, #panel > .-sidebar > .-item > .-content, #panel details, #qgCmsContPosMenu { border: 1px solid CanvasText; }
+    #panel > .-sidebar > .-item.-open > .-title::before { background: Highlight; }
+  }
+}

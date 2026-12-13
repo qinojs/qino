@@ -218,7 +218,7 @@ async function contactsCard(node: Node, usrId: number) {
           <td><button class=u2-unstyle data-contact-delete="${row.type}:${row.address}" u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`)
         : html.async`<tr><td colspan=4>${t`No contact yet — this user cannot be reached.`}`}
     </table>
-    <form class=-body data-contact-add>
+    <form class="-body u2-stack" data-contact-add>
       <select name=type>
         ${types.map((type) => html`<option value="${type}">${type}</option>`)}
       </select>

@@ -7,6 +7,8 @@ import type { DbTable } from "./DbTable.ts";
 // your subclass. So row-layer members never shadow a column, and `id`, `name`, `value`, `path`
 // remain usable as column names.
 
+export const snapshotDirty = Symbol("snapshotDirty");
+
 const bindings = new WeakMap<object, { names: Set<string>; schemas: WeakSet<object> }>();
 
 /** Tables without a registered class get their own empty subclass, so column accessors are not
@@ -125,6 +127,12 @@ export class DbRow {
     await this.$save();
     this.$receive(await this.#table.selectByID(this.#id));
     return this.#exists ? this : undefined;
+  }
+
+  /** Remember only column names so a retry always writes the latest values. */
+  [snapshotDirty](): () => void {
+    const names = [...this.#dirty];
+    return () => { for (const name of names) this.#dirty.add(name); };
   }
 
   /** Write the changed columns, via the table (db events fire). */

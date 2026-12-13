@@ -187,6 +187,7 @@
     "cms.templateParser": {},
     "cms.text": {},
     "cms.ui.clean": {},
+    "cms.ui.tactile": {},
     "cms.versions": {},
     "cms.video_editor": {},
     "cms.webmcp": {},

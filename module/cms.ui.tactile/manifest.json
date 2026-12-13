@@ -1,0 +1,13 @@
+{
+  "name": "cms.ui.tactile",
+  "description": "Tactile theme for the CMS UI: neo-industrial hardware surfaces, obsidian pills, and lime LED accents.",
+  "files": [
+    "manifest.json",
+    "plugin.ts",
+    "pub/ui.css",
+    "pub/module.svg"
+  ],
+  "dependencies": [
+    "u2"
+  ]
+}

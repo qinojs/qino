@@ -2,6 +2,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { DbTable } from "./DbTable.ts";
+import { snapshotDirty } from "./DbRow.ts";
 import { sql, isTemplate, render, resolveSql, mysqlDialect, sqliteDialect, pgDialect } from "../../deps.ts";
 import { DbDriver } from "./DbDriver.ts";
 import { Emitter } from "../Emitter.ts";
@@ -17,7 +18,7 @@ function firstValue(row: Row): unknown {
   for (const name in row) return row[name];
 }
 
-type Transaction = { hooks: (() => unknown)[] | null; writes?: [DbTable, unknown][] };
+type Transaction = { hooks: (() => unknown)[] | null; writes?: [DbTable, unknown][]; retry?: (() => void)[] };
 type Pending = { dirty?: Set<DbRow>; scheduled?: boolean; flushing?: Set<Promise<void>> };
 
 export class Db extends Emitter<DbEvents> {
@@ -83,7 +84,15 @@ export class Db extends Emitter<DbEvents> {
   async #save(queue: Pending) {
     const rows = queue.dirty!;
     queue.dirty = undefined;
-    const save = async () => { for (const row of rows) await row.$save(); };
+    const save = async () => {
+      // Only a standalone flush retries its rows. An explicit transaction owns its rollback.
+      const retry: (() => void)[] | undefined = queue === this.#pending ? [] : undefined;
+      if (retry) this.#tx.getStore()!.tx.retry = retry;
+      for (const row of rows) {
+        if (retry && row.$changed) retry.push(row[snapshotDirty]());
+        await row.$save();
+      }
+    };
     const tx = this.#tx.getStore()?.tx;
     const write = tx?.hooks ? this.#within(tx, save) : this.transaction(save);
     (queue.flushing ??= new Set()).add(write);
@@ -174,9 +183,11 @@ export class Db extends Emitter<DbEvents> {
     try {
       const r = await this.#driver.transaction(() => this.#within(tx, fn));
       tx.writes = undefined; // a failing afterCommit hook cannot roll back the data
+      tx.retry = undefined;
       for (const hook of tx.hooks!) await hook();
       return r;
     } finally {
+      if (tx.retry) for (const restore of tx.retry) restore();
       // A get() between a write and rollback may have cached uncommitted values.
       if (tx.writes) for (const [table, id] of tx.writes) table.invalidate(id);
       tx.writes = undefined;
