@@ -52,18 +52,14 @@ export const api: ApiTree = {
       description: "Claim an international phone number and send a verification code",
       access: Access.USER,
       input: s.object({ number: s.string() }),
-      execute: ({ number }: Params, ctx: Ctx) => {
-        return addPhone(ctx.app, ctx.userId, String(number));
-      },
+      execute: ({ number }: Params, ctx: Ctx) => addPhone(ctx.app, ctx.userId, String(number)),
     },
     verify: {
       post: {
         description: "Confirm a claimed number with its six-digit SMS code",
         access: Access.USER,
         input: s.object({ number: s.string(), code: s.string() }),
-        execute: ({ number, code }: Params, ctx: Ctx) => {
-          return verifyPhone(ctx.app, ctx.userId, String(number), String(code));
-        },
+        execute: ({ number, code }: Params, ctx: Ctx) => verifyPhone(ctx.app, ctx.userId, String(number), String(code)),
       },
     },
   },
@@ -84,9 +80,7 @@ export const api: ApiTree = {
         put: {
           description: "Make this phone the signed-in user's preferred SMS number",
           access: Access.USER,
-          execute: ({ number }: Params, ctx: Ctx) => {
-            return setMainContact(ctx.app.db, ctx.userId, "phone", String(number));
-          },
+          execute: ({ number }: Params, ctx: Ctx) => setMainContact(ctx.app.db, ctx.userId, "phone", String(number)),
         },
       },
     },

@@ -189,7 +189,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const catFilter = String(ctx.req.query.cat ?? "").trim();
   const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
   const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
-  const perPage = 25;
+  const PER_PAGE = 25;
 
   const counts = { all: 0, published: 0, draft: 0, pending: 0, sticky: 0 };
   const matched: { p: Node; meta?: Row; sticky: boolean; status: "published" | "draft" | "pending" }[] = [];
@@ -218,9 +218,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
     pageSlice = kept;
   }
-  const totalPages = Math.max(1, Math.ceil(pageSlice.length / perPage));
+  const totalPages = Math.max(1, Math.ceil(pageSlice.length / PER_PAGE));
   const curPage = Math.min(pageNo, totalPages);
-  const visibleRows = pageSlice.slice((curPage - 1) * perPage, curPage * perPage);
+  const visibleRows = pageSlice.slice((curPage - 1) * PER_PAGE, curPage * PER_PAGE);
 
   const resolvedRows = await Promise.all(visibleRows.map(async (row) => {
     const [titleObj, url] = await Promise.all([row.p.showTitle(), row.p.url()]);

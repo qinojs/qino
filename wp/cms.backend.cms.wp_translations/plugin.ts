@@ -38,7 +38,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const filter = String(ctx.req.query.show ?? "all");
   const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
   const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
-  const perPage = 25;
+  const PER_PAGE = 25;
   const pages = await sitePages(node.app, 500);
 
   const langCounts = new Map<string, number>(langs.map((l) => [l, 0]));
@@ -66,10 +66,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     matched.push(item);
   }
 
-  const totalPages = Math.max(1, Math.ceil(matched.length / perPage));
+  const totalPages = Math.max(1, Math.ceil(matched.length / PER_PAGE));
   const curPage = Math.min(pageNo, totalPages);
   const visible = await Promise.all(
-    matched.slice((curPage - 1) * perPage, curPage * perPage).map(async (item) => ({
+    matched.slice((curPage - 1) * PER_PAGE, curPage * PER_PAGE).map(async (item) => ({
       ...item,
       values: await Promise.all(item.values.map(async (v) => ({ ...v, url: v.val ? await item.p.url(v.lang) : "" }))),
     })),

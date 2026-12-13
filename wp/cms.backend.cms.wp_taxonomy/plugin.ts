@@ -72,7 +72,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const taxFilter = String(ctx.req.query.tax ?? "all");
   const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
   const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
-  const perPage = 30;
+  const PER_PAGE = 30;
 
   const filtered = all.filter((r) => {
     if (taxFilter !== "all" && String(r.taxonomy) !== taxFilter) return false;
@@ -80,9 +80,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     return true;
   });
   const ordered = orderHierarchical(filtered);
-  const totalPages = Math.max(1, Math.ceil(ordered.length / perPage));
+  const totalPages = Math.max(1, Math.ceil(ordered.length / PER_PAGE));
   const curPage = Math.min(pageNo, totalPages);
-  const visible = ordered.slice((curPage - 1) * perPage, curPage * perPage);
+  const visible = ordered.slice((curPage - 1) * PER_PAGE, curPage * PER_PAGE);
 
   const blogNode = await node.cms.nodeByModule("cms.cont.wp.blog").catch(() => undefined);
   const blogUrl = blogNode ? await (await blogNode.page()).url() : "";

@@ -51,7 +51,7 @@ export const header: HeaderBuilders = {
 export function clientIp(request: Request, peerAddr: string, hops = 0): string {
   if (hops <= 0) return peerAddr;
   const xff = request.headers.get("x-forwarded-for")?.split(",").map(s => s.trim()).filter(Boolean);
-  return xff?.[xff.length - hops] ?? peerAddr;
+  return xff?.at(-hops) ?? peerAddr;
 }
 
 /** Is `host` in a list like "a.ch *.b.ch"? */

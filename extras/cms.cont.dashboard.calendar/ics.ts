@@ -24,7 +24,8 @@ export function parse(text: string, zone: string): Event[] {
   return events;
 }
 
-const unescape = (v: string) => v.replace(/\\n/gi, "\n").replace(/\\([\\;,])/g, "$1");
+// one pass: "\\n" is an escaped backslash and an "n", not a line break
+const unescape = (v: string) => v.replace(/\\([\\;,n])/gi, (_, c) => c === "n" || c === "N" ? "\n" : c);
 
 /** 20261207 → 2026-12-07; 20261207T100000Z → ISO; 20261207T100000 with TZID → zoned. */
 export function time(value: string, params: Record<string, string>, zone: string): string {

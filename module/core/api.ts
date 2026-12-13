@@ -49,9 +49,7 @@ export const api: ApiTree = {
     get: {
       description: "Available languages: all (first = default) and the one this request uses when a call omits `lang`",
       access: Access.PUBLIC,
-      execute: (_: unknown, ctx: Ctx) => {
-        return { all: ctx.app.languages.all, def: ctx.app.languages.def, current: ctx.lang };
-      },
+      execute: (_: unknown, ctx: Ctx) => ({ all: ctx.app.languages.all, def: ctx.app.languages.def, current: ctx.lang }),
     },
   },
 

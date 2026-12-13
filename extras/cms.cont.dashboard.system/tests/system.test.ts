@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { assertEquals } from "@qino/qino/tests";
 
 import { level, stats, tempLevel } from "../plugin.ts";
-import { parseMeminfo, readTemps, type SystemStats } from "../read.ts";
+import { parseMeminfo, readTemps } from "../read.ts";
+
+import type { SystemStats } from "../read.ts";
 
 /** A temporary folder, removed after `fn`. */
 async function inTmp(fn: (dir: string) => Promise<void>) {

@@ -41,8 +41,10 @@ function tokenize(html: string) {
     i = end + 1;
     tokens.push({ t: "open", tag: name, attrs, self: self || VOID.has(name) });
     if (RAW_TEXT.has(name) && !self) {
-      const close = html.toLowerCase().indexOf(`</${name}`, i);
-      const to = close === -1 ? html.length : close;
+      // case-insensitive in place: toLowerCase() may change the length ("İ") and shift the index
+      const close = new RegExp(`</${name}`, "gi");
+      close.lastIndex = i;
+      const to = close.exec(html)?.index ?? html.length;
       if (to > i) tokens.push({ t: "text", value: html.slice(i, to) });
       i = to;
     }

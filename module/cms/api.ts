@@ -25,6 +25,7 @@ const requireModuleAdmin = async (module: string, ctx: Ctx) => {
   if (Number(e.access) < ADMIN) throw new AccessError();
 };
 const before = s.optional(s.string()).describe("Child of this node to insert above. Omit to append.");
+const langParam = s.optional(s.string()).describe("Language code, e.g. \"de\". Default: current language.");
 const settingsPath = s.array(s.string()).describe("Sub-path within settings, e.g. [\"theme\", \"color\"]");
 const fileSource = s.optional(s.string()).describe("http(s) URL to fetch, a data: URI (`data:image/png;name=cat.png;base64,…`) to store inline, or an existing file ID to copy. Omit to create an empty slot");
 const treeQuery = {
@@ -217,7 +218,7 @@ const node = {
     put: {
       description: "Set node title (language-specific)",
       ...nodeWrite,
-      input: s.object({ value: s.string(), lang: s.optional(s.string()).describe("Language code, e.g. \"de\". Default: current language.") }),
+      input: s.object({ value: s.string(), lang: langParam }),
       output: s.object({ changed: s.boolean() }),
       execute: async ({ node, value, lang }: any, ctx: Ctx) => {
         const changed = await node.title(knownLang(ctx, lang), value);
@@ -232,7 +233,7 @@ const node = {
       ...nodeRead,
       query: s.object({
         values: s.optional(s.boolean()).describe("Also return each field's html, so a form needs one request instead of one per field"),
-        lang: s.optional(s.string()).describe("Language code, e.g. \"de\". Default: current language."),
+        lang: langParam,
         names: s.optional(s.string()).describe("Comma-separated field names, e.g. \"title,intro\": answer only these, and create the missing ones when the caller may write. Without it, every field that exists."),
       }),
       execute: async ({ node, values, lang, names }: any, ctx: Ctx) => {
@@ -251,7 +252,7 @@ const node = {
       get: {
         description: "Read a text field as html, null if unset",
         ...nodeRead,
-        query: s.object({ lang: s.optional(s.string()).describe("Language code, e.g. \"de\". Default: current language.") }),
+        query: s.object({ lang: langParam }),
         execute: async ({ node, name, lang }: any, ctx: Ctx) => {
           const text = (await node.texts()).get(name);
           return text ? sanitizeHtml(await text.lang(lang ?? ctx.lang).get(), policyOf(ctx.app)) : null;
@@ -260,7 +261,7 @@ const node = {
       put: {
         description: "Set a node text field (per language). Value is raw HTML, do not escape.",
         ...nodeWrite,
-        input: s.object({ value: s.string(), lang: s.optional(s.string()).describe("Language code, e.g. \"de\". Default: current language.") }),
+        input: s.object({ value: s.string(), lang: langParam }),
         output: s.object({ changed: s.boolean() }),
         execute: async ({ node, name, value, lang }: any, ctx: Ctx) => {
           const changed = await node.text(name, knownLang(ctx, lang), value);
@@ -762,7 +763,7 @@ export const api = {
       put: {
         description: "Set text or title by text ID (inline editor)",
         access: Access.USER,
-        input: s.object({ value: s.string(), lang: s.optional(s.string()).describe("Language code, e.g. \"de\". Default: current language") }),
+        input: s.object({ value: s.string(), lang: langParam }),
         execute: async ({ id, value, lang }: any, ctx: Ctx) => {
           const db = ctx.app.db;
           const lang_ = knownLang(ctx, lang);

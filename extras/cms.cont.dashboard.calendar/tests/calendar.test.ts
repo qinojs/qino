@@ -30,6 +30,11 @@ test("parse unfolds lines and unescapes text", () => {
   assertEquals(events[2].location, "Wolfhalden");
 });
 
+test("parse unescapes in one pass: an escaped backslash before n stays", () => {
+  const ics = ["BEGIN:VEVENT", "SUMMARY:C:\\\\new\\nline\\;x", "DTSTART:20261210T080000Z", "END:VEVENT"].join("\r\n");
+  assertEquals(parse(ics, "UTC")[0].title, "C:\\new\nline;x");
+});
+
 test("between expands recurrences, applies moves and exceptions, drops cancelled", () => {
   const items = between(parse(ICS, "Europe/Zurich"), { start: "2026-12-07", end: "2026-12-21", timeZone: "Europe/Zurich" });
   assertEquals(items.map((i) => i.title), ["Team (moved)", "Holiday"]);

@@ -182,7 +182,7 @@ export class ImageEditor extends FullScreenDialog {
 
     async uploadDialog() {
       const file = await pickFile('image/*');
-      if (!file?.type.match('image.*')) return;
+      if (!file?.type.includes('image')) return;
       this.el('.-img').src = URL.createObjectURL(file);
     }
 

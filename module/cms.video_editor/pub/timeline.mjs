@@ -390,12 +390,14 @@ export class TimelineUI {
     const onMove = (ev) => {
       const dt = (ev.clientX - startX) / this.#pxPerSec;
       let snappedAt = null;
+      const snap = (next) => {
+        if (!this.#snap || ev.altKey) return next;
+        const s = this.#model.snapTime(next, this.#playback.time, clip.id, snapSec);
+        if (s !== next) snappedAt = s;
+        return s;
+      };
       if (mode === "move") {
-        let next = Math.max(0, origStart + dt);
-        if (this.#snap && !ev.altKey) {
-          const s = this.#model.snapTime(next, this.#playback.time, clip.id, snapSec);
-          if (s !== next) { next = s; snappedAt = s; }
-        }
+        const next = snap(Math.max(0, origStart + dt));
         const laneEl = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.(".-track-lane");
         const dstTrackId = laneEl?.dataset.trackId || curTrackId;
         const actualTrackId = this.#model.moveClip(clip.id, dstTrackId, next) || curTrackId;
@@ -404,21 +406,7 @@ export class TimelineUI {
           const targetLane = this.#tracksWrap.querySelector(`.-track-lane[data-track-id="${actualTrackId}"]`);
           if (targetLane && clipEl) targetLane.append(clipEl);
         }
-      } else if (mode === "left") {
-        let next = origStart + dt;
-        if (this.#snap && !ev.altKey) {
-          const s = this.#model.snapTime(next, this.#playback.time, clip.id, snapSec);
-          if (s !== next) { next = s; snappedAt = s; }
-        }
-        this.#model.trimClip(clip.id, "left", next);
-      } else {
-        let next = origEnd + dt;
-        if (this.#snap && !ev.altKey) {
-          const s = this.#model.snapTime(next, this.#playback.time, clip.id, snapSec);
-          if (s !== next) { next = s; snappedAt = s; }
-        }
-        this.#model.trimClip(clip.id, "right", next);
-      }
+      } else this.#model.trimClip(clip.id, mode, snap((mode === "left" ? origStart : origEnd) + dt));
       // Fast 60fps style update without rebuilding filmstrip/waveform DOM during drag
       if (clipEl) {
         clipEl.style.left = `${clip.start * this.#pxPerSec}px`;

@@ -216,11 +216,11 @@ export async function sample(
 /** A QR code as SVG, for slips: the same encoder u2's <u2-qrcode> uses in the browser. */
 export function qr(text: string): string {
   const code = QrCode.encodeText(text, QrCode.Ecc.MEDIUM);
-  const border = 4;
-  const size = code.size + border * 2;
+  const BORDER = 4;
+  const size = code.size + BORDER * 2;
   let path = "";
   for (let y = 0; y < code.size; y++) {
-    for (let x = 0; x < code.size; x++) if (code.getModule(x, y)) path += `M${x + border},${y + border}h1v1h-1z`;
+    for (let x = 0; x < code.size; x++) if (code.getModule(x, y)) path += `M${x + BORDER},${y + BORDER}h1v1h-1z`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">`
     + `<rect width="100%" height="100%" fill="#fff"/><path d="${path}"/></svg>`;

@@ -82,6 +82,12 @@ test("parseTemplate: script/style/textarea content stays raw text", () => {
   assertEquals(el(ast[0]).children.length, 1);
 });
 
+test("parseTemplate: raw text end tag found after text whose lowercase is longer", () => {
+  const ast = parseTemplate("<p>İİ</p><SCRIPT>a<b</Script><i>x</i>");
+  assertEquals(el(ast[1]).children, [{ type: "text", value: "a<b" }]);
+  assertEquals(el(ast[2]).tag, "i");
+});
+
 test("parseTemplate: unclosed raw text element takes the rest", () => {
   const ast = parseTemplate("<style>a { color: red }");
   assertEquals(el(ast[0]).children, [{ type: "text", value: "a { color: red }" }]);

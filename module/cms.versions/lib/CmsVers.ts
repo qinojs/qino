@@ -144,6 +144,6 @@ export function preventDbManipulations(app: App, signal: AbortSignal): void {
 }
 
 export function cacheHeaders(ctx: Ctx): void {
-    const maxAge = 60 * 60 * 24 * 180;
-    ctx.res.headers.set("Cache-Control", `private, max-age=${maxAge}`);
+    const MAX_AGE = 60 * 60 * 24 * 180;
+    ctx.res.headers.set("Cache-Control", `private, max-age=${MAX_AGE}`);
 }

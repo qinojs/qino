@@ -181,7 +181,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <button>${t`Filter`}</button>
       </form>
     </div>
-    <div class=-body>${content}</div>
+    <div>${content}</div>
 
     <dialog id=wp-media-upload closedby=any aria-labelledby=wp-media-upload-t style="width:min(36rem, 92vw)">
       <header>

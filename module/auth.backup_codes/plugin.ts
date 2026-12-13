@@ -18,9 +18,7 @@ export const api: ApiTree = {
   get: {
     description: "How many of the current user's backup codes are still unspent",
     access: Access.USER,
-    execute: async (_: unknown, ctx: Ctx) => {
-      return { left: await left(ctx.app, ctx.userId) };
-    },
+    execute: async (_: unknown, ctx: Ctx) => ({ left: await left(ctx.app, ctx.userId) }),
   },
 
   generate: {
@@ -37,9 +35,7 @@ export const api: ApiTree = {
       description: "Spend one backup code to prove the current user is present",
       access: Access.IDENTIFIED, // also the second factor of a login under way
       input: s.object({ code: s.string() }),
-      execute: async ({ code }: Params, ctx: Ctx) => {
-        return { ok: await spend(ctx, String(code)), left: await left(ctx.app, ctx.userId) };
-      },
+      execute: async ({ code }: Params, ctx: Ctx) => ({ ok: await spend(ctx, String(code)), left: await left(ctx.app, ctx.userId) }),
     },
   },
 };

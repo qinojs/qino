@@ -51,7 +51,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const filter = String(ctx.req.query.level ?? "all");
   const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
   const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
-  const perPage = 25;
+  const PER_PAGE = 25;
   const pages = await sitePages(node.app, 500);
 
   let good = 0, warn = 0, bad = 0, muted = 0;
@@ -84,10 +84,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     matched.push(item);
   }
 
-  const totalPages = Math.max(1, Math.ceil(matched.length / perPage));
+  const totalPages = Math.max(1, Math.ceil(matched.length / PER_PAGE));
   const curPage = Math.min(pageNo, totalPages);
   const visible = await Promise.all(
-    matched.slice((curPage - 1) * perPage, curPage * perPage).map(async (item) => ({ ...item, url: await item.p.url() })),
+    matched.slice((curPage - 1) * PER_PAGE, curPage * PER_PAGE).map(async (item) => ({ ...item, url: await item.p.url() })),
   );
 
   const LEVEL_COLOR: Record<string, string> = { good: "var(--green)", warn: "var(--orange)", bad: "var(--red)", muted: "var(--gray)" };

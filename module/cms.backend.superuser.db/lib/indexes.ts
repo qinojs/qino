@@ -4,9 +4,9 @@ import type { Db } from "@qino/qino";
 
 /** Real indexes of a table, per dialect. `safe` marks plain column indexes that cleanup may drop. */
 export async function tableIndexes(db: Db, table: string) {
+  const indexes = new Map<string, { name: string; fields: string[]; primary: boolean; unique: boolean; type: string; safe: boolean; valid: boolean }>();
   if (db.dialect === "mysql") {
     const rows = await db.query`SHOW INDEX FROM ${sql.id(table)}`;
-    const indexes = new Map<string, { name: string; fields: string[]; primary: boolean; unique: boolean; type: string; safe: boolean; valid: boolean }>();
     for (const row of rows) {
       const name = String(row.Key_name);
       const index = indexes.getOrInsertComputed(name, () => ({
@@ -38,7 +38,6 @@ export async function tableIndexes(db: Db, table: string) {
       LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid
       WHERE ns.nspname = current_schema() AND tbl.relname = ${table}
       ORDER BY ci.relname, k.ord`;
-    const indexes = new Map<string, { name: string; fields: string[]; primary: boolean; unique: boolean; type: string; safe: boolean; valid: boolean }>();
     for (const row of rows) {
       const name = String(row.name);
       const index = indexes.getOrInsertComputed(name, () => ({

@@ -75,7 +75,7 @@ async function invoices(app: App, data: Record<string, Rows>, usrs: Map<number, 
   const payments = groupBy(data.accounting1_invoice_payment, "invoice_id");
   const ids = new Map<number, number>();
   const reminders = app.modules.linked("fin.invoice.reminder");
-  for (const inv of [...data.accounting1_invoice].sort((a, b) => a.id - b.id)) {
+  for (const inv of data.accounting1_invoice.toSorted((a, b) => a.id - b.id)) {
     const usrId = usrs.get(Number(inv.recipient_id)) ?? null;
     const currency = String(inv.currency || "CHF");
     // "Frau Anna Muster", as printed: PHP kept the salutation in a field of its own
@@ -178,7 +178,7 @@ async function subscriptions(app: App, data: Record<string, Rows>, usrs: Map<num
 async function domains(app: App, data: Rows, abos: Rows, usrs: Map<number, number>, subs: Map<number, number>, report: string[]) {
   const domainOf = (title: unknown) => normalize(String(title ?? "").trim().split(/\s+/).pop() ?? "");
   const owners = new Map<string, number>();
-  for (const abo of [...abos].sort((a, b) => a.id - b.id)) {
+  for (const abo of abos.toSorted((a, b) => a.id - b.id)) {
     const name = domainOf(abo.title), usrId = usrs.get(Number(abo.usr_id));
     if (!name || !usrId) continue;
     if (owners.has(name) && owners.get(name) !== usrId) report.push(`domain ${name}: subscriptions of several customers, the newest wins`);

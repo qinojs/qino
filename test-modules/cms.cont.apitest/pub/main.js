@@ -1,6 +1,6 @@
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
+import { hee } from "@qino/pub/html.js";
 
-const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const MUTATION = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 // probe result → glyph + title; ⊘ keeps the CSRF/origin gate apart from a real access denial
@@ -35,10 +35,10 @@ initNode("cont.apitest", (root) => {
 
   function renderIdentities() {
     root.querySelector(".-identities").innerHTML = identities.map((i) =>
-      `<span class="-chip -m-${i.mode}">${esc(i.label)}${i.mode === "bearer" ? ` <button data-rm="${i.id}" title="remove">✕</button>` : ""}</span>`
+      `<span class="-chip -m-${i.mode}">${hee(i.label)}${i.mode === "bearer" ? ` <button data-rm="${i.id}" title="remove">✕</button>` : ""}</span>`
     ).join("");
     root.querySelector("thead .-cells").innerHTML = identities.map((i) =>
-      `<span class="-idcol" data-col="${i.id}" title="re-check this identity">${esc(i.label)}</span>`
+      `<span class="-idcol" data-col="${i.id}" title="re-check this identity">${hee(i.label)}</span>`
     ).join("");
     for (const tr of rows) {
       tr.querySelector(".-cells").innerHTML = identities.map((i) => `<button class="-cell" data-col="${i.id}">·</button>`).join("");

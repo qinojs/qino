@@ -99,13 +99,12 @@ cms.reloadNode = (nid, vars) =>
     document.querySelectorAll('[qcms-id="' + nid + '"]').forEach(el => el.outerHTML = html)
   );
 
-cms.reloadPart = (nid, part, vars) => {
-  return api.cms.node(nid).html.part(part).post({ vars }).then(html => {
+cms.reloadPart = (nid, part, vars) =>
+  api.cms.node(nid).html.part(part).post({ vars }).then(html =>
     document.querySelectorAll('[qcms-id="' + nid + '"] [cms-part="' + part + '"]').forEach(el => {
       if (el.closest('[qcms-id]').matches('[qcms-id="' + nid + '"]')) el.innerHTML = html;
-    });
-  });
-};
+    })
+  );
 
 // global: read by scripts outside this module graph
 globalThis.cms      = cms;

@@ -28,7 +28,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
       const type = direction === "proforma" ? "proforma" : "invoice";
       const kind = direction === "in" ? "in" : "out";
       const id = await create(app, { direction: kind, type, currency: currency.toUpperCase(), lines: [] });
-      return { ok: true, url: await pageUrl({ id: id }) };
+      return { ok: true, url: await pageUrl({ id }) };
     }
     // the editor saves as one types, and gets the invoice back as it will be printed
     if (vars.save) {
@@ -133,7 +133,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
         description: `${await t`Invoice`} ${invoice.number ?? ""}`.trim(),
         usrId: invoice.usr_id == null ? undefined : Number(invoice.usr_id),
         payer: payerOf(invoice),
-        return: await pageUrl({ id: id }),
+        return: await pageUrl({ id }),
       });
       return { ok: true, message: `${await t`Payment`} #${payment.id}: ${payment.redirect}` };
     }

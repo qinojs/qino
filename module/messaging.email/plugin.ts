@@ -44,18 +44,14 @@ export const api: ApiTree = {
       description: "Claim an email address and send a verification code",
       access: Access.USER,
       input: s.object({ address: s.string() }),
-      execute: ({ address }: Params, ctx: Ctx) => {
-        return addEmail(ctx.app, ctx.userId, String(address));
-      },
+      execute: ({ address }: Params, ctx: Ctx) => addEmail(ctx.app, ctx.userId, String(address)),
     },
     verify: {
       post: {
         description: "Confirm a claimed address with its six-digit code",
         access: Access.USER,
         input: s.object({ address: s.string(), code: s.string() }),
-        execute: ({ address, code }: Params, ctx: Ctx) => {
-          return verifyEmail(ctx.app, ctx.userId, String(address), String(code));
-        },
+        execute: ({ address, code }: Params, ctx: Ctx) => verifyEmail(ctx.app, ctx.userId, String(address), String(code)),
       },
     },
   },
@@ -76,9 +72,7 @@ export const api: ApiTree = {
         put: {
           description: "Make this the signed-in user's preferred email address",
           access: Access.USER,
-          execute: ({ address }: Params, ctx: Ctx) => {
-            return setMainContact(ctx.app.db, ctx.userId, "email", String(address));
-          },
+          execute: ({ address }: Params, ctx: Ctx) => setMainContact(ctx.app.db, ctx.userId, "email", String(address)),
         },
       },
     },

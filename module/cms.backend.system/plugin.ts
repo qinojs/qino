@@ -63,7 +63,7 @@ async function render(node: Node) {
   const healthBox = html.async`
 <div class=u2-card>
   <div class=-head>${t`Health`}</div>
-  <div class=-body style="max-height:43.75rem;overflow:auto">
+  <div class=-body style="max-height:43.75rem">
     <div class=healthy_container>
       ${items}
       <span class=-allok hidden style="color:green">&#10003; ${t`All OK`}</span>

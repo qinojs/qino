@@ -71,13 +71,13 @@ export async function compact(app: App, { session, usrId, messages, tools, model
       .map((row) => ({ id: Number(row.id), message: JSON.parse(String(row.message)) })).filter((row) => row.message.role !== "start");
     const sent = from(kept), asked = sent.filter((row) => row.message.role === "user");
     let turns = Math.min(TURNS, asked.length - 1);
-    const tail = () => sent.filter((row) => row.id >= asked[asked.length - turns].id).map((row) => row.message);
+    const tail = () => sent.filter((row) => row.id >= asked.at(-turns)!.id).map((row) => row.message);
     while (turns > 1 && limit && size(tail()) > TAIL * limit) turns--;
     if (turns < 1) return;
     const only = tools.map((tool) => tool.name === REMEMBER ? tool : { ...tool, execute: () => Promise.reject(new ApiError(409, "Not while compacting")) });
     const { text } = await run(app, { messages: [...messages, { role: "system", content: PROMPT(turns) }], tools: only, usrId }, { prefer, model, modelProvider });
     if (!text.trim()) return;
-    const message = { role: "system" as const, content: `Summary of this session before the last turns:\n${text}`, summary: { from: asked[asked.length - turns].id } };
+    const message = { role: "system" as const, content: `Summary of this session before the last turns:\n${text}`, summary: { from: asked.at(-turns)!.id } };
     const id = Number(await app.db.table("ai_session_message").insert({ session_id: session, time: unixTime(), message: JSON.stringify(message) }));
     return { id, message };
   })().catch((e) => (console.error("[ai.agent.sleep] compaction:", errMsg(e)), undefined));

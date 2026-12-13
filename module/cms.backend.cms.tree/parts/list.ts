@@ -71,9 +71,9 @@ export function list(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown
 
     const now = unixTime();
     const endTs = Number(onlineEnd ?? 0);
-    const maxSec = 60 * 60 * 24 * 7;
-    const diff = Math.min(Math.max(endTs - now, 0), maxSec);
-    const color = onlineEnd ? `color-mix(in oklab, var(--green) ${Math.round(100 * diff / maxSec)}%, var(--red))` : "var(--green)"; // red as the end nears
+    const MAX_SEC = 60 * 60 * 24 * 7;
+    const diff = Math.min(Math.max(endTs - now, 0), MAX_SEC);
+    const color = onlineEnd ? `color-mix(in oklab, var(--green) ${Math.round(100 * diff / MAX_SEC)}%, var(--red))` : "var(--green)"; // red as the end nears
     return html`<span style="color:${color}">${date}</span>${badge}`;
   }
 

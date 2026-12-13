@@ -80,10 +80,11 @@ async function mtaStsMode(apex: string, signal?: AbortSignal) {
 // Reads SMTP replies until the final line of one — "250 x" ends a reply, "250-x" continues it.
 async function reply(conn: Conn) {
   let text = "";
+  const dec = new TextDecoder();
   for (let i = 0; i < 16; i++) {
     const chunk = await conn.read();
     if (!chunk) break;
-    text += new TextDecoder().decode(chunk);
+    text += dec.decode(chunk, { stream: true });
     if (/^\d{3} [^\n]*\r?\n$|\n\d{3} [^\n]*\r?\n$/.test(text)) break;
   }
   return text;
