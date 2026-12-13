@@ -186,6 +186,7 @@
     "cms.seo": {},
     "cms.templateParser": {},
     "cms.text": {},
+    "cms.ui.brutalist": {},
     "cms.ui.clean": {},
     "cms.ui.tactile": {},
     "cms.versions": {},

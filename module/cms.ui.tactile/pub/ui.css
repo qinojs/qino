@@ -58,25 +58,26 @@
   --control-padding-x: .75em;
   --control-padding-y: .42em;
 
-  /* layered specular depth */
-  --bevel: light-dark(rgb(255 255 255 / .95), rgb(255 255 255 / .09));
-  --shade-1: light-dark(rgb(15 23 42 / .065), rgb(0 0 0 / .48));
-  --shade-2: light-dark(rgb(15 23 42 / .085), rgb(0 0 0 / .6));
+  /* layered specular depth & machined bevels */
+  --bevel: light-dark(rgb(255 255 255 / .95), rgb(255 255 255 / .1));
+  --bevel-ring: light-dark(rgb(255 255 255 / .65), rgb(255 255 255 / .045));
+  --shade-1: light-dark(rgb(15 23 42 / .08), rgb(0 0 0 / .52));
+  --shade-2: light-dark(rgb(15 23 42 / .11), rgb(0 0 0 / .68));
   --shadow-x: 0;
   --shadow-y: calc(var(--rem) * .15);
   --shadow-blur: calc(var(--rem) * .75);
   --shadow-color: var(--shade-1);
-  --shadow-card: inset 0 1px 0 var(--bevel), 0 1px 2px var(--shade-1), 0 calc(var(--rem) * .6) calc(var(--rem) * 1.75) calc(var(--rem) * -.45) var(--shade-2);
-  --shadow-card-hover: inset 0 1px 0 var(--bevel), 0 2px 5px var(--shade-1), 0 calc(var(--rem) * .85) calc(var(--rem) * 2.2) calc(var(--rem) * -.45) var(--shade-2);
-  --shadow-pill: inset 0 1px 0 var(--bevel), 0 1px 2px var(--shade-1), 0 calc(var(--rem) * .28) calc(var(--rem) * .75) calc(var(--rem) * -.2) var(--shade-2);
-  --shadow-inset: inset 0 1px 2px light-dark(rgb(15 23 42 / .085), rgb(0 0 0 / .55)), 0 1px 0 light-dark(rgb(255 255 255 / .8), rgb(255 255 255 / .04));
-  --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .24), 0 calc(var(--rem) * .28) calc(var(--rem) * .75) calc(var(--rem) * -.2) rgb(0 0 0 / .26);
-  --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .3), 0 2px 6px rgb(0 0 0 / .28), 0 calc(var(--rem) * .55) calc(var(--rem) * 1.4) calc(var(--rem) * -.25) light-dark(rgb(15 23 42 / .36), rgb(200 241 53 / .28));
+  --shadow-card: inset 0 1px 0 var(--bevel), inset 0 0 0 1px var(--bevel-ring), 0 1px 2px var(--shade-1), 0 calc(var(--rem) * .75) calc(var(--rem) * 2) calc(var(--rem) * -.5) var(--shade-2);
+  --shadow-card-hover: inset 0 1px 0 var(--bevel), inset 0 0 0 1px var(--bevel-ring), 0 2px 6px var(--shade-1), 0 calc(var(--rem) * 1.05) calc(var(--rem) * 2.5) calc(var(--rem) * -.5) var(--shade-2);
+  --shadow-pill: inset 0 1px 0 var(--bevel), inset 0 0 0 1px var(--bevel-ring), 0 1px 2px var(--shade-1), 0 calc(var(--rem) * .32) calc(var(--rem) * .8) calc(var(--rem) * -.22) var(--shade-2);
+  --shadow-inset: inset 0 1px 3px light-dark(rgb(15 23 42 / .12), rgb(0 0 0 / .65)), inset 0 0 0 1px light-dark(rgb(15 23 42 / .03), rgb(255 255 255 / .03)), 0 1px 0 light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .05));
+  --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 -1px 0 rgb(0 0 0 / .22), 0 1px 2px rgb(0 0 0 / .28), 0 calc(var(--rem) * .32) calc(var(--rem) * .85) calc(var(--rem) * -.2) rgb(0 0 0 / .3);
+  --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 -1px 0 rgb(0 0 0 / .25), 0 2px 6px rgb(0 0 0 / .32), 0 calc(var(--rem) * .6) calc(var(--rem) * 1.5) calc(var(--rem) * -.25) light-dark(rgb(15 23 42 / .4), rgb(200 241 53 / .3));
 
-  --btn-top: light-dark(#2c3038, #d9fa5a);
-  --btn-bot: light-dark(#15171b, #b6df22);
-  --btn-top-hover: light-dark(#373c46, #e2ff73);
-  --btn-bot-hover: light-dark(#1c1f25, #c3eb30);
+  --btn-top: light-dark(#2e333c, #d5f750);
+  --btn-bot: light-dark(#14161a, #b2dc1c);
+  --btn-top-hover: light-dark(#393f4a, #e0ff6b);
+  --btn-bot-hover: light-dark(#1b1e24, #bfe629);
   --btn-ink: light-dark(#ffffff, #141b04);
 
   --font-1: tactile-inter, system-ui, -apple-system, sans-serif;
@@ -111,6 +112,28 @@
     box-shadow: var(--shadow-pill);
   }
   & :is(u2-time, u2-bytes) { font-family: var(--font-mono); font-size: .88em; font-variant-numeric: tabular-nums; }
+  /* engraved hardware divider & recessed fieldset wells */
+  & hr {
+    border: 0;
+    height: 1px;
+    background: var(--color-line);
+    box-shadow: 0 1px 0 light-dark(rgb(255 255 255 / .85), rgb(255 255 255 / .04));
+  }
+  & fieldset {
+    background: color-mix(in oklab, var(--color-area), transparent 40%);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-inset);
+    & > legend {
+      font-family: var(--font-mono);
+      font-size: .76em;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--gray);
+      padding-inline: .45em;
+    }
+  }
 
   /* machined obsidian pill buttons: grounded shadow lift on hover, zero vertical jitter */
   & :is(button, .btn):not(.u2-unstyle) {
@@ -156,18 +179,19 @@
     }
   }
 
-  /* recessed instrument inputs */
-  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select) {
-    background-color: light-dark(#ffffff, #13161b);
+  /* recessed instrument inputs: carved well at rest, illuminated on focus */
+  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select, u2-rte) {
+    background-color: light-dark(#f5f6f9, #101318);
     color: var(--color-text);
     border: 1px solid var(--color-line);
     border-radius: var(--control-radius);
     box-shadow: var(--shadow-inset);
     transition: border-color .14s, box-shadow .14s, background-color .14s;
-    &:hover { border-color: var(--color-line-strong); }
+    &:hover { border-color: var(--color-line-strong); background-color: light-dark(#fafbfd, #13171d); }
     &:focus {
+      background-color: light-dark(#ffffff, #161b22);
       border-color: var(--color);
-      box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
+      box-shadow: inset 0 1px 2px light-dark(rgb(15 23 42 / .06), rgb(0 0 0 / .45)), 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
       outline: 0;
     }
   }
@@ -180,15 +204,17 @@
     padding-inline-end: 2.1em !important;
   }
   & input:is([type=checkbox], [type=radio]) {
-    background-color: light-dark(#fff, #13161b);
+    background-color: light-dark(#f5f6f9, #101318);
     border-color: var(--color-line-strong);
     box-shadow: var(--shadow-inset);
-    &:checked { border-color: var(--color); box-shadow: none; }
+    &:checked { border-color: var(--color); box-shadow: var(--shadow-btn); }
     &:checked::before { color: var(--btn-ink); }
   }
   & input[type=range] {
-    &::-webkit-slider-runnable-track { background: var(--color-area); border-color: var(--color-line-strong); }
-    &::-moz-range-track { background: var(--color-area); border-color: var(--color-line-strong); }
+    &::-webkit-slider-runnable-track { background: var(--color-area); border-color: var(--color-line-strong); box-shadow: var(--shadow-inset); }
+    &::-moz-range-track { background: var(--color-area); border-color: var(--color-line-strong); box-shadow: var(--shadow-inset); }
+    &::-webkit-slider-thumb { box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 1px 3px rgb(0 0 0 / .35); }
+    &::-moz-range-thumb { box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 1px 3px rgb(0 0 0 / .35); }
   }
   & input[type=color] { box-shadow: 0 0 0 1px var(--color-line-strong); }
   & input[type=file] { padding: 0; border: 0; background: none; box-shadow: none; }
@@ -208,26 +234,50 @@
 
   /* segmented controls (u2-buttongroup) */
   & u2-buttongroup {
+    align-items: center;
     padding: calc(var(--rem) * .2);
     border-radius: 999px;
     background: var(--color-area);
     border: 1px solid var(--color-line);
     box-shadow: var(--shadow-inset);
     gap: calc(var(--rem) * .15);
-    & > :is(button, .btn, a):not(.u2-unstyle) {
+    /* specificity (0,4,2) beats u2-buttongroup's .S.S.S corner reset and our obsidian button hover */
+    & > :is(button, .btn, a):not(.u2-unstyle):not([hidden]) {
       border-radius: 999px;
-      border: 0;
+      border: 1px solid transparent;
       background: transparent;
       color: var(--gray);
       box-shadow: none;
       padding-block: .28em;
       padding-inline: .85em;
-      &:hover { color: var(--color-text); background: color-mix(in oklab, var(--color-bg), transparent 45%); box-shadow: none; }
-      &:is([aria-pressed="true"], .active) {
-        background: var(--color-bg);
+      &:not(:disabled):hover {
+        border-color: transparent;
+        background: color-mix(in oklab, var(--color-bg), transparent 35%);
         color: var(--color-text);
-        box-shadow: var(--shadow-pill);
+        box-shadow: none;
       }
+      &:not(:disabled):active {
+        background: color-mix(in oklab, var(--color-bg), var(--color-line) 25%);
+        box-shadow: var(--shadow-inset);
+      }
+      &:is([aria-pressed="true"], .active, :disabled:not([aria-pressed="false"])) {
+        background: linear-gradient(to bottom var(--in-oklab), light-dark(#ffffff, #282e38), var(--color-bg));
+        border-color: var(--color-line);
+        color: var(--color-text);
+        font-weight: 600;
+        box-shadow: var(--shadow-pill);
+        opacity: 1;
+      }
+    }
+    & > :is(input, select):not(.u2-unstyle):not([hidden]):not([type=checkbox]) {
+      border-radius: 999px;
+      background-color: var(--color-bg);
+      border: 1px solid var(--color-line);
+      box-shadow: var(--shadow-pill);
+      padding-block: .22em;
+      padding-inline: .75em;
+      font-variant-numeric: tabular-nums;
+      &:focus { background-color: light-dark(#ffffff, #1b2028); }
     }
   }
 
@@ -310,9 +360,10 @@
       display: flex;
       align-items: center;
       gap: .6em;
-      background: transparent;
+      background: linear-gradient(to bottom var(--in-oklab), light-dark(rgb(255 255 255 / .6), rgb(255 255 255 / .025)), transparent);
       color: var(--color-text);
-      border-block-end: 1px solid color-mix(in oklab, var(--color-line), transparent 30%);
+      border-block-end: 1px solid color-mix(in oklab, var(--color-line), transparent 22%);
+      box-shadow: 0 1px 0 light-dark(rgb(255 255 255 / .85), rgb(255 255 255 / .03));
       margin-bottom: 0;
       padding: calc(var(--rem) * .82) calc(var(--rem) * 1.15);
       font-weight: 650;
@@ -419,20 +470,23 @@ html.qgCMS {
     grid-template-columns: 16.25rem minmax(0, 1fr);
     grid-template-rows: 3.75rem minmax(0, 1fr);
     height: 100dvh;
-    background: var(--cms-background);
+    background: linear-gradient(180deg var(--in-oklab), light-dark(#ebedf2, #12151a), light-dark(#dfe2e9, #0a0c0f));
   }
 
   #logo, #nav {
-    background: var(--sidebar-bg);
+    background: linear-gradient(to right var(--in-oklab), light-dark(#f5f6f9, #161920), var(--sidebar-bg));
     color: var(--color-text);
-    box-shadow: inset -1px 0 0 var(--bevel);
+    box-shadow: inset -1px 0 0 var(--bevel), 4px 0 18px -8px var(--shade-1);
     border-inline-end: 1px solid var(--color-line);
+    position: relative;
+    z-index: 1;
   }
 
   #logo {
     justify-content: start;
     padding: 0 1.15rem;
-    border-block-end: 1px solid color-mix(in oklab, var(--color-line), transparent 35%);
+    border-block-end: 1px solid color-mix(in oklab, var(--color-line), transparent 25%);
+    box-shadow: inset -1px 0 0 var(--bevel), 0 1px 0 light-dark(rgb(255 255 255 / .8), rgb(255 255 255 / .03));
     & svg {
       height: 1.65rem;
       & path[fill="#282929"] { fill: var(--color-text); }
@@ -490,20 +544,21 @@ html.qgCMS {
       }
       &:has(> .-subIcon)::after { display: none; }
     }
-    /* parent of active branch stays recessed so the active leaf owns the lift */
+    /* parent of active branch stays latched/recessed so the active leaf owns the lift */
     & .-item.-active.-hasSub {
-      background: color-mix(in oklab, var(--color-line), transparent 62%);
-      border-color: transparent;
-      box-shadow: none;
+      background: color-mix(in oklab, var(--color-area), var(--color-line) 28%);
+      border-color: color-mix(in oklab, var(--color-line), transparent 25%);
+      box-shadow: var(--shadow-inset);
       font-weight: 600;
     }
   }
 
   #toolbar {
     padding-inline: 1.5rem;
-    background: color-mix(in oklab, var(--cms-background), var(--color-bg) 38%);
+    background: linear-gradient(to bottom var(--in-oklab), light-dark(#f6f7fa, #181c23), light-dark(#eceef3, #13161c));
     color: var(--color-text);
     border-block-end: 1px solid var(--color-line);
+    box-shadow: inset 0 1px 0 var(--bevel), 0 1px 4px var(--shade-1);
     & u2-breadcrumb {
       --u2-breadcrumb-separator: "/";
       --u2-breadcrumb-separator-margin-inline: .5rem;
@@ -548,11 +603,11 @@ html.qgCMS {
       }
     }
     & [shape=circle] {
-      font-size: .85rem;
+      font-size: .84rem;
       font-weight: 600;
-      padding: .28rem .75rem;
+      padding: .28rem .8rem;
       border-radius: 999px;
-      background: var(--color-bg);
+      background: linear-gradient(to bottom var(--in-oklab), var(--color-bg), var(--color-area));
       color: var(--color-text);
       border: 1px solid var(--color-line);
       box-shadow: var(--shadow-pill);

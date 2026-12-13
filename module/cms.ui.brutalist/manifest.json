@@ -1,0 +1,17 @@
+{
+  "name": "cms.ui.brutalist",
+  "description": "Brutalist theme for the CMS UI: stark architectural borders, hard offset shadows, signal yellow accents, and Space Grotesk + JetBrains Mono.",
+  "files": [
+    "manifest.json",
+    "plugin.ts",
+    "pub/ui.css",
+    "pub/module.svg",
+    "pub/font/space-grotesk.woff2",
+    "pub/font/space-grotesk.LICENSE",
+    "pub/font/jetbrains-mono.woff2",
+    "pub/font/jetbrains-mono.LICENSE"
+  ],
+  "dependencies": [
+    "u2"
+  ]
+}
