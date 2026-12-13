@@ -28,7 +28,7 @@ offset, `2026-12-24T09:00[Europe/Zurich]`: it is stored with it.
 
 `repeat` is an RRULE (RFC 5545), read by the `calendar` module. Marking a repeating task done moves its due to
 the next time after both its due and today, and leaves the tasks below it as they are; once the rule ends, it
-is done. A repeating timestamp needs its time zone, `2026-12-24T09:00+01:00[Europe/Zurich]`. `done` is the time it was done, 0
+is done. A `COUNT` is lowered by the times used, so it counts the whole series. A repeating timestamp needs its time zone, `2026-12-24T09:00+01:00[Europe/Zurich]`. `done` is the time it was done, 0
 while open; marking a task done marks the open tasks below it done too, opening it again opens only it.
 
 `priority` is 0 (none) to `HIGH` (100), any in between, shown in three levels (`level()`), `estimate` the minutes it takes (0 none; `duration()` for `Intl.DurationFormat`). `urgency(task)` weighs a task to order
