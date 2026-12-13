@@ -92,8 +92,8 @@ export const sys = {
   /** "linux", "darwin", "windows" … */
   os: (Deno ? Deno.build.os : process.platform === "win32" ? "windows" : process.platform) as string,
   pid: (Deno ?? process).pid as number,
-  /** URL of the entry module. */
-  mainModule: (Deno ? Deno.mainModule : pathToFileURL(Bun ? Bun.main : process.argv[1]).href) as string,
+  /** URL of the entry module, or the working directory when Node has no entry script. */
+  mainModule: (Deno ? Deno.mainModule : pathToFileURL(Bun ? Bun.main : process.argv[1] ?? "./").href) as string,
 
   /** Like `new Deno.Command(cmd, opt).output()`, but a missing binary rejects instead of throwing. */
   async command(cmd: string, opt: CommandOptions = {}): Promise<CommandOutput> {
