@@ -249,7 +249,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
   return html.async`<div class=u2-flex itemid="${id}">
   <div class=u2-card>
     <div class=-head>${t`User`} ${vs.id}</div>
-    <div style="overflow:auto; padding:0">
+    <div style="padding:0">
       <table class="u2-table -detail">
         <tr>
           <th> ${t`Active`}:
