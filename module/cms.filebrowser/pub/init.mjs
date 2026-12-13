@@ -68,7 +68,7 @@ cms.fileBrowser = class {
     ]);
     const root = await panelRoot;
     const [title, placeholder, upload, cancel, ok] = (await Promise.all([t`Files`, t`Search...`, t`upload`, t`Cancel`, t`ok`])).map(hee);
-    const dialog = document.createElement('dialog');
+    const dialog = document.createElement('dialog', { customElementRegistry: root.customElementRegistry }); // u2-tabs lives in the panel's registry
     dialog.className = 'qgCMS cmsFileBrowser';
     // sources (cms.filebrowser.*) add a tab: <h4 slot=title> + <section> into u2-tabs; they share the input
     dialog.innerHTML = `
