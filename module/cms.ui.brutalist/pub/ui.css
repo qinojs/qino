@@ -730,14 +730,13 @@ html.qgCMS {
     &.-active i { background: #111111; }
   }
 
-  /* inline content toolbar */
+  /* inline content toolbar: background comes inline from the block's outline-color (--cms-color / offline) */
   #qgCmsContPosMenu {
     border-radius: 0;
     padding: calc(var(--rem) * .28) calc(var(--rem) * .55);
-    background: var(--signal);
-    color: var(--signal-ink);
-    border: 2px solid #111111;
-    box-shadow: 3px 3px 0 #111111;
+    color: light-dark(#ffe600, #111111);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--drop);
   }
 
   @media (forced-colors: active) {

@@ -793,13 +793,13 @@ html.qgCMS {
     &.-active i { background: var(--lime); box-shadow: 0 0 10px var(--lime); }
   }
 
+  /* inline content toolbar: background comes inline from the block's outline-color */
   #qgCmsContPosMenu {
     border-radius: var(--control-radius);
     padding: calc(var(--rem) * .28) calc(var(--rem) * .58);
-    background: #0b0418;
-    color: var(--cyan-hot);
-    border: 1.5px solid var(--cyan);
-    box-shadow: var(--glow-cyan);
+    color: #06030d;
+    border: 1.5px solid var(--pink-hot);
+    box-shadow: var(--glow-pink);
   }
 
   @media (forced-colors: active) {

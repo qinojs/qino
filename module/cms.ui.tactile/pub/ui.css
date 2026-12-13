@@ -822,13 +822,12 @@ html.qgCMS {
     &.-active i { background: var(--led); box-shadow: 0 0 calc(var(--rem) * .55) var(--led-glow); }
   }
 
-  /* inline content toolbar: dark obsidian capsule */
+  /* inline content toolbar: background comes inline from the block's outline-color */
   #qgCmsContPosMenu {
     border-radius: 999px;
     padding: calc(var(--rem) * .28) calc(var(--rem) * .6);
-    background: linear-gradient(to bottom var(--in-oklab), var(--rail-hi), var(--rail));
-    color: #f4f6f8;
-    border: 1px solid rgb(255 255 255 / .14);
+    color: light-dark(#f4f6f8, #141b04);
+    border: 1px solid light-dark(rgb(255 255 255 / .14), rgb(0 0 0 / .2));
     box-shadow: 0 calc(var(--rem) * .55) calc(var(--rem) * 1.4) calc(var(--rem) * -.3) rgb(0 0 0 / .45);
   }
 

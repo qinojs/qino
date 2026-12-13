@@ -659,12 +659,12 @@ html.qgCMS {
     &.-active i { background: #fbf9f4; }
   }
 
+  /* inline content toolbar: background comes inline from the block's outline-color */
   #qgCmsContPosMenu {
     border-radius: var(--radius);
     padding: calc(var(--rem) * .26) calc(var(--rem) * .55);
-    background: var(--rail);
-    color: #ede7dc;
-    border: 1px solid rgb(237 231 220 / .16);
+    color: light-dark(#fbf9f4, #121714);
+    border: 1px solid light-dark(rgb(237 231 220 / .16), rgb(0 0 0 / .2));
     box-shadow: 0 calc(var(--rem) * .4) calc(var(--rem) * 1.2) rgb(0 0 0 / .32);
   }
 
