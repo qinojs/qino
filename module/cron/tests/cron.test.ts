@@ -173,10 +173,14 @@ test("cron fires cron:hour and cron:day, in its timezone; a failing listener is 
   try {
     await app.settings.cron.timezone("Pacific/Kiritimati"); // UTC+14: another date than UTC most of the day
     const heard: Record<string, Record<string, unknown>> = {};
-    app.on("cron:hour", (e) => { heard.hour = e; });
-    app.on("cron:day", (e) => { heard.day = e; throw new Error("broken"); });
+    const calls: string[] = [];
+    app.on("cron:hour", () => { calls.push("hour failed"); return Promise.reject(new Error("broken")); });
+    app.on("cron:hour", (e) => { calls.push("hour"); heard.hour = e; });
+    app.on("cron:day", () => { calls.push("day failed"); throw new Error("broken"); });
+    app.on("cron:day", (e) => { calls.push("day"); heard.day = e; });
     assertEquals((await trigger(app, "cron:hour")).ran, ["cron:hour"]);
     assertEquals((await trigger(app, "cron:day")).ran, ["cron:day"]);
+    assertEquals(calls, ["hour failed", "hour", "day failed", "day"]);
     const zoned = Temporal.Instant.fromEpochMilliseconds(Number(heard.hour.time) * 1000).toZonedDateTimeISO("Pacific/Kiritimati");
     assertEquals([heard.hour.hour, heard.hour.date], [zoned.hour, zoned.toPlainDate().toString()]);
     assertEquals(Object.keys(heard.day), ["time", "date", "weekday", "hour"]);

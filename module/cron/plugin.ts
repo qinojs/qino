@@ -51,8 +51,9 @@ Object.assign(App.events, {
 const fire = (event: "cron:hour" | "cron:day") => async (app: App) => {
   const now = Temporal.Now.zonedDateTimeISO(String(await app.settings.cron.timezone));
   const time = Math.floor(now.epochMilliseconds / 1000), weekday = WEEKDAYS[now.dayOfWeek - 1];
-  await app.fire(event, { time, date: now.toPlainDate().toString(), weekday, hour: now.hour })
-    .catch((e) => console.error(`cron: a listener of ${event}:`, e));
+  await app.fire(event, { time, date: now.toPlainDate().toString(), weekday, hour: now.hour }, {
+    onError: (e) => console.error(`cron: a listener of ${event}:`, e),
+  });
 };
 
 /** The time events, for whoever wants to act on time without a job of their own (e.g. flows). */

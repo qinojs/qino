@@ -9,7 +9,7 @@ export type EventDecls = Record<string, { description?: string; data: StandardSc
 // deno-lint-ignore no-explicit-any
 export type EventsOf<D extends EventDecls> = { [K in keyof D]: D[K]["data"] extends StandardSchema<infer T> ? T : never } & { [name: string]: any };
 
-/** Typed event hub: `fire` awaits listeners in order. A throwing listener stops the chain —
+/** Typed event hub: `fire` awaits listeners in order. By default a throwing listener stops the chain —
  * modules throw `Output`/`Redirect` to answer a request. */
 export class Emitter<Events extends Record<string, unknown>> {
     /** The events this class fires. */
@@ -29,10 +29,21 @@ export class Emitter<Events extends Record<string, unknown>> {
         }, { once: true });
     }
 
-    /** Fire listeners in order and return the (possibly changed) event. */
-    async fire<K extends string & keyof Events>(name: K, data: Events[K] = {} as Events[K]): Promise<Events[K]> {
+    /** Fire listeners in order and return the (possibly changed) event.
+     * With onError, report each listener failure and continue with the next listener. */
+    async fire<K extends string & keyof Events>(
+        name: K, data: Events[K] = {} as Events[K], opts?: { onError?: (error: unknown) => void },
+    ): Promise<Events[K]> {
         const list = this.#events[name];
-        if (list) for (const fn of list) { const r = fn(data); if (r) await r; } // sync listeners cost no tick
+        if (list) for (const fn of list) {
+            try {
+                const r = fn(data);
+                if (r) await r; // sync listeners cost no tick
+            } catch (error) {
+                if (!opts?.onError) throw error;
+                await opts.onError(error);
+            }
+        }
         return data;
     }
 }
