@@ -1,7 +1,24 @@
 /* Tactile: a neo-industrial hardware theme for the CMS UI — matte anodized chassis, crisp specular
    cards, machined obsidian pill controls, and electric lime LED indicators.
    Loaded after cms/pub/css/ui.css, in the backend page and in the panel's shadow root alike, and only
-   overrides: tokens first, then shared u2 surfaces, then the backend shell, then the panel. */
+   overrides: fonts and tokens first, then shared u2 surfaces, then the backend shell, then the panel. */
+
+/* Inter & JetBrains Mono, SIL OFL 1.1 (see font/*.LICENSE). Private names so a customer site's own
+   fonts never collide with the CMS UI. */
+@font-face {
+  font-family: tactile-inter;
+  src: url("font/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: tactile-mono;
+  src: url("font/jetbrains-mono.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root, :host, qino-cms {
   --cms-color: light-dark(#1a1d21, #c8f135);
@@ -62,7 +79,9 @@
   --btn-bot-hover: light-dark(#1c1f25, #c3eb30);
   --btn-ink: light-dark(#ffffff, #141b04);
 
-  font-family: "Inter", "SF Pro Text", system-ui, -apple-system, sans-serif;
+  --font-1: tactile-inter, system-ui, -apple-system, sans-serif;
+  --font-mono: tactile-mono, ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-1);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   color: var(--color-text);
@@ -70,7 +89,28 @@
   & a { color: var(--link); }
   & a:hover { text-underline-offset: .2em; }
   & svg:has(> use) { fill: currentColor; }
-  & :is(h1, h2, h3) { letter-spacing: -.02em; font-weight: 650; }
+  & :is(h1, h2, h3) { letter-spacing: -.025em; font-weight: 650; }
+  & :is(code, pre, u2-code) { font-family: var(--font-mono); }
+  & :not(pre) > code {
+    font-size: .88em;
+    padding: .1em .38em;
+    border-radius: .35em;
+    background: var(--color-area);
+    border: 1px solid color-mix(in oklab, var(--color-line), transparent 30%);
+  }
+  & kbd {
+    font-family: var(--font-mono);
+    font-size: .8em;
+    font-weight: 500;
+    padding: .1em .45em;
+    border-radius: .35em;
+    background: var(--color-bg);
+    color: var(--color-text);
+    border: 1px solid var(--color-line);
+    border-bottom-width: 2px;
+    box-shadow: var(--shadow-pill);
+  }
+  & :is(u2-time, u2-bytes) { font-family: var(--font-mono); font-size: .88em; font-variant-numeric: tabular-nums; }
 
   /* machined obsidian pill buttons: grounded shadow lift on hover, zero vertical jitter */
   & :is(button, .btn):not(.u2-unstyle) {
@@ -205,9 +245,10 @@
   /* status pills, alerts & accordions */
   & .u2-badge {
     border-radius: 999px;
-    font-size: .78em;
+    font-family: var(--font-mono);
+    font-size: .74em;
     font-weight: 600;
-    letter-spacing: .01em;
+    letter-spacing: .02em;
     font-variant-numeric: tabular-nums;
     padding-inline: .65em;
     color: light-dark(#fff, #111316);
@@ -285,7 +326,8 @@
       &::after {
         content: "→";
         margin-inline-start: auto;
-        font-size: .85em;
+        font-family: var(--font-mono);
+        font-size: .82em;
         font-weight: 500;
         color: var(--gray);
         padding: .15em .62em;
@@ -316,11 +358,12 @@
       border-block-end: 1px solid var(--color-line);
     }
     & > thead > tr > th {
-      font-size: calc(var(--rem) * .72);
-      font-weight: 650;
+      font-family: var(--font-mono);
+      font-size: calc(var(--rem) * .68);
+      font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: .07em;
-      padding-block: calc(var(--rem) * .58);
+      letter-spacing: .08em;
+      padding-block: calc(var(--rem) * .6);
     }
     &.-Sticky > thead > tr > th { background-color: var(--color-area); }
     & > tbody > tr { transition: background-color .1s; }
@@ -346,9 +389,10 @@
   border: 1px solid rgb(255 255 255 / .14);
   background: linear-gradient(to bottom var(--in-oklab, ), #262930, #15171b);
   color: #f4f6f8;
-  font-size: calc(var(--rem) * .9);
-  font-weight: 550;
-  letter-spacing: .01em;
+  font-family: tactile-mono, ui-monospace, monospace;
+  font-size: calc(var(--rem) * .84);
+  font-weight: 500;
+  letter-spacing: .02em;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 calc(var(--rem) * .7) calc(var(--rem) * 2) calc(var(--rem) * -.3) rgb(0 0 0 / .45);
   &::before {
     content: "";
@@ -437,11 +481,11 @@ html.qgCMS {
         position: absolute;
         inset-inline-end: .55rem;
         top: 50%;
-        width: .38rem;
-        height: .38rem;
+        width: .4rem;
+        height: .4rem;
         border-radius: 50%;
         background: var(--led);
-        box-shadow: 0 0 .5rem var(--led-glow);
+        box-shadow: 0 0 0 2px color-mix(in oklab, var(--led), transparent 72%), 0 0 .5rem var(--led-glow);
         translate: 0 -50%;
       }
       &:has(> .-subIcon)::after { display: none; }
@@ -465,11 +509,12 @@ html.qgCMS {
       --u2-breadcrumb-separator-margin-inline: .5rem;
       font-size: .92rem;
       & a {
+        font-family: var(--font-mono);
         color: var(--gray);
-        font-size: .78rem;
-        font-weight: 600;
+        font-size: .74rem;
+        font-weight: 550;
         text-transform: uppercase;
-        letter-spacing: .06em;
+        letter-spacing: .07em;
       }
       & a:hover { color: var(--color-text); text-decoration: none; }
       & > [aria-current] { color: var(--color-text); font-size: 1.05rem; font-weight: 680; letter-spacing: -.02em; }
@@ -487,10 +532,11 @@ html.qgCMS {
     }
     & nav .-item { padding: 0 !important; display: flex; gap: .15rem; color: var(--gray); }
     & nav a {
+      font-family: var(--font-mono);
       font-weight: 600;
       text-transform: uppercase;
-      font-size: .74rem;
-      letter-spacing: .05em;
+      font-size: .72rem;
+      letter-spacing: .06em;
       padding: .24rem .6rem;
       border-radius: 999px;
       transition: background-color .14s, color .14s, box-shadow .14s;
@@ -520,7 +566,7 @@ html.qgCMS {
     gap: 1.25rem;
     padding: 1.5rem;
     background: radial-gradient(circle, var(--dot-grid) 1px, transparent 1px) 0 0 / 1.25rem 1.25rem;
-    & > .u2-flex { width: 100%; gap: 1.25rem; }
+    & > .u2-flex { width: 100%; gap: 1.25rem; align-items: flex-start; }
   }
 
   /* keep bar items and content clear of the right-edge obsidian rail without cutting the header line */
@@ -599,9 +645,10 @@ html.qgCMS {
         box-shadow: 0 0 calc(var(--rem) * .7) var(--led-glow);
       }
       & > .-text {
-        font-size: .84em;
+        font-family: var(--font-mono);
+        font-size: .78em;
         font-weight: 600;
-        letter-spacing: .08em;
+        letter-spacing: .12em;
         text-transform: uppercase;
         padding: 1.05em .72em;
       }
