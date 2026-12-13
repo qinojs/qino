@@ -275,7 +275,7 @@ async function journal(node: Node, url: URL, from: string, to: string) {
 function entryForm(app: App, accounts: Row[]) {
   const t = app.t;
   const options = html.join(accounts.map((a) => html`<option value="${a.number}">${a.number} ${a.name}`));
-  return html.async`<form data-book>
+  return html.async`<form class=u2-stack data-book>
     <u2-fields>
       ${t`Date`} <input type=date name=date required value="${today()}">
       ${t`Text`} <input name=text required>

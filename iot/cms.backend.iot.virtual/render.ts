@@ -48,7 +48,7 @@ export async function list(node: Node): Promise<HtmlString> {
     </section>
     <section class=u2-card>
       <div class=-head>${t`From a device template`}</div>
-      <form data-apply>
+      <form class=u2-stack data-apply>
         <table class="u2-table -Fields -Flex">
           <tr><th><label for="${id("template")}">${t`Template`}</label></th>
             <td><select id="${id("template")}" name=template required>
@@ -67,7 +67,7 @@ export async function list(node: Node): Promise<HtmlString> {
     </section>
     <section class=u2-card>
       <div class=-head>${t`Add virtual entity`}</div>
-      <form data-virtual>
+      <form class=u2-stack data-virtual>
         <table class="u2-table -Fields -Flex">
           <tr><th><label for="${id("provider")}">${t`Virtual provider`}</label></th>
             <td><select id="${id("provider")}" name=provider required>${options(own)}</select></td></tr>

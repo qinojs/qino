@@ -15,7 +15,7 @@ export function solutionsHtml(data: NonNullable<CheckResult>): HtmlString | stri
     const formFields = Object.entries(solveData.form ?? {}).map(([fname, field]) =>
       html`<tr><td>${cap(fname)}:<td><input name="${fname}" type="${typeof field.type === "string" ? field.type : "text"}">`
     );
-    return html`<form>
+    return html`<form class=u2-stack>
   ${formFields.length ? html`<table><tbody style="vertical-align:baseline">${formFields}</table>` : ""}
   <button data-solution="${solution}">${cap(solution)}</button>
 </form>`;

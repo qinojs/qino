@@ -216,7 +216,7 @@ export function renderValues(app: App, values: Value[], points = new Map<string,
 export function renderActions(app: App, provider: number, list: Action[], endpoints: Entity[]): Promise<HtmlString> {
   const t = app.t, id = (name: string) => `iot-action-${provider}-${name}`;
   if (!list.length) return html.async`<p>${t`No actions were found.`}</p>`;
-  return html.async`<form data-iot-action data-provider="${provider}">
+  return html.async`<form class=u2-stack data-iot-action data-provider="${provider}">
     <table class="u2-table -Fields -Flex">
       <tbody>
         ${field(id("action"), t`Action`, html.async`<input id="${id("action")}" name=action list="${id("list")}" required

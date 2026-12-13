@@ -84,7 +84,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
   return html.async`
 <div class="u2-card -main" style="max-height:90vh; overflow:auto; flex-grow:0">
   <div class=-head>${t`Node render modules`}</div>
-  <div>
+  <div class=u2-flex>
     <input type=search data-search placeholder="${t`Search`}…" autofocus>
     <label>${t`Type`}
       <select data-type-filter>

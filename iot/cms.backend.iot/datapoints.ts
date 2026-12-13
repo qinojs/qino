@@ -26,7 +26,7 @@ export function datapointForm(app: App, point: Partial<Datapoint>, providers?: P
     ${field(id("entity"), t`Entity ID (optional)`, html`<input id="${id("entity")}" name=entity maxlength=191>`)}
     ${field(id("path"), t`Path (optional)`, html.async`<input id="${id("path")}" name=path maxlength=191
       placeholder="${t`Attribute, e.g. brightness; empty for the state`}">`)}` : "";
-  return html.async`<form data-datapoint data-id="${point.id}">
+  return html.async`<form class=u2-stack data-datapoint data-id="${point.id}">
     <table class="u2-table -Fields -Flex">
       ${source}
       ${field(id("name"), t`Name`,
@@ -61,7 +61,7 @@ const { uniqueColor, ageColor } = backend;
 /** A dialog to store a value by hand, e.g. a meter reading. */
 function entry(app: App, point: Datapoint) {
   const t = app.t, id = (name: string) => `iot-measurement-${point.id}-${name}`;
-  return dialog(t`Enter measurement`, point.name, html.async`<form data-measurement data-id="${point.id}">
+  return dialog(t`Enter measurement`, point.name, html.async`<form class=u2-stack data-measurement data-id="${point.id}">
     <table class="u2-table -Fields -Flex">
       ${field(id("value"), html.async`${t`Value`} (${point.unit || point.type})`, html`<input id="${id("value")}"
         name=value type=number required step="${point.type === "state" ? "1" : "any"}"

@@ -39,7 +39,7 @@ function form(node: Node, adapter: Linked, row?: Provider) {
     if (schema["x-html"]?.type === "hidden") return input;
     return field(id, schema.title ?? path.join("."), input);
   });
-  return html.async`<form data-provider-config data-adapter="${adapter.name}" data-provider="${row?.id}">
+  return html.async`<form class=u2-stack data-provider-config data-adapter="${adapter.name}" data-provider="${row?.id}">
     ${rows.filter((_, index) => hidden[index])}
     <table class="u2-table -Fields -Flex">
       ${field(`${prefix}-name`, t`Name`,
