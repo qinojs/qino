@@ -60,21 +60,21 @@ export default async function (widget, { node, dialogs, signal }) {
       : html`<a href="${file.url}" target=_blank title="${file.name}">${file.name}</a>${slot[0] === '_' ? '' : html`<div class=-slot>(${slot})</div>`}`
     }
     <td class=-size>${kb(file.size)}
-    <td class=-handle u2-draghandle><u2-ico icon=drag_indicator>⠿</u2-ico>
-    <td class=-delete><button class=u2-unstyle title="${t`delete`}"><u2-ico icon=delete>✕</u2-ico></button>`;
+    <td class=-handle u2-draghandle><u2-ico icon=drag_indicator aria-hidden=true>⠿</u2-ico>
+    <td class=-delete><button type=button class=u2-unstyle title="${t`delete`}" aria-label="${t`delete`}"><u2-ico icon=delete aria-hidden=true>✕</u2-ico></button>`;
 
   await widget.html`<div class=-media>
     <div class=-tools>
       <button type=button class=-upload>${t`upload`}</button>
       ${files.length > 1 ? html.async`
-        <select class=-sort>
+        <select class=-sort aria-label="${t`sort by...`}">
           <option value>${t`sort by...`}
           <option value=name>${t`Name`}
           <option value=name_reverse>${t`Name reversed`}
           <option value=date>${t`Date`}
           <option value=reverse>${t`reverse`}
         </select>
-        <select class=-purge>
+        <select class=-purge aria-label="${t`delete...`}">
           <option value>${t`delete...`}
           <option value=double>${t`duplicates`}
           <option value=all>${t`all`}

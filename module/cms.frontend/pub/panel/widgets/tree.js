@@ -19,6 +19,7 @@ export default async function (widget, { node, dialogs, signal }) {
       <h3>${t`Structure`}</h3>
       <input id=page-add type=text style="width:50%"
              placeholder="${t`New subpage of "${vs.title}"`} "
+             aria-label="${t`New subpage of "${vs.title}"`}"
              title="${t`The new page will be created as a subpage of the selected page. Press Enter to create the page`}">
     </header>
     <div id=tree></div>
@@ -26,12 +27,12 @@ export default async function (widget, { node, dialogs, signal }) {
   <div class=-standalone>
     <h3>${t`Legend`}</h3>
     <table class="u2-table -NoSideGaps -noborder" style="--u2-Gap:.4rem; width:auto; line-height:1">
-      <tr><td><span class=-access-0 style="font-size:1.7em">&#x2B24;</span><td>${t`No permission`}
-      <tr><td><span class=-access-1 style="font-size:1.7em">&#x2B24;</span><td>${t`View page`}
-      <tr><td><span class=-access-2 style="font-size:1.7em">&#x2B24;</span><td>${t`Edit page`}
-      <tr><td><span class=-access-3 style="font-size:1.7em">&#x2B24;</span><td>${t`Edit page and manage permissions`}
-      <tr><td style="text-align:center"><span style="font-family:'Material Icons';font-size:1.7em">lock</span><td>${t`The page is not publicly accessible`}
-      <tr><td style="text-align:center"><span style="font-family:'Material Icons';font-size:1.7em">schedule</span><td>${t`The page is scheduled and currently not online`}
+      <tr><td><span class=-access-0 style="font-size:1.7em" aria-hidden=true>&#x2B24;</span><td>${t`No permission`}
+      <tr><td><span class=-access-1 style="font-size:1.7em" aria-hidden=true>&#x2B24;</span><td>${t`View page`}
+      <tr><td><span class=-access-2 style="font-size:1.7em" aria-hidden=true>&#x2B24;</span><td>${t`Edit page`}
+      <tr><td><span class=-access-3 style="font-size:1.7em" aria-hidden=true>&#x2B24;</span><td>${t`Edit page and manage permissions`}
+      <tr><td style="text-align:center"><span style="font-family:'Material Icons';font-size:1.7em" aria-hidden=true>lock</span><td>${t`The page is not publicly accessible`}
+      <tr><td style="text-align:center"><span style="font-family:'Material Icons';font-size:1.7em" aria-hidden=true>schedule</span><td>${t`The page is scheduled and currently not online`}
     </table>
   </div>`;
 

@@ -30,12 +30,12 @@ const SIDEBAR_WIDGETS = {
   more: { src: "./widgets/more.js", title: t`More`, tip: t`CMS feedback, change password...` },
 };
 
-const el = Object.assign(document.createElement("div"), { id: "panel", popover: "manual", className: "qgCMS -open -sidebar-open" });
+const el = Object.assign(document.createElement("div"), { id: "panel", popover: "manual", className: "qgCMS -open -sidebar-open", role: "region", ariaLabel: "CMS Panel" });
 // the texts are stored after the first visit: awaiting them is a microtask then
 el.innerHTML = await html.async`<div class=-sidebar>
-  <a class="-item qgCMS_editmode_switch -active" href="" title="Edit (E)"><div><i></i></div></a>
+  <a class="-item qgCMS_editmode_switch -active" href="" title="Edit (E)" aria-label="Edit (E)" aria-pressed=true><div><i></i></div></a>
   ${Object.entries(SIDEBAR_WIDGETS).map(([name, { title, tip }]) => html.async`<div class="-item${name === sidebar.value ? " -open" : ""}" itemid=${name}>
-    <div class=-content widget=${name}></div>
+    <div class=-content widget=${name}${name === sidebar.value ? "" : " inert"}></div>
     <div class=-title><div class=-text title="${tip}">${title}</div></div>
   </div>`)}
   <div class=-sensor></div>
@@ -72,12 +72,18 @@ uiState.addEventListener("changeIn", () => {
 });
 
 function syncSidebar(value) {
-  findAll(el, "> .-sidebar > .-item").forEach((el) => el.classList.remove("-open"));
+  findAll(el, "> .-sidebar > .-item").forEach((item) => {
+    item.classList.remove("-open");
+    const content = findEl(item, "> .-content");
+    if (content) content.inert = true;
+  });
 
   if (value) {
     const item = findEl(el, '> .-sidebar > .-item[itemid="' + value + '"]');
     if (!item) return;
     item.classList.add("-open");
+    const content = findEl(item, "> .-content");
+    if (content) content.inert = false;
     item.focus();
 
     el.classList.add("-open");

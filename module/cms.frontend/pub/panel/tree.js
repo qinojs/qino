@@ -52,7 +52,7 @@ export async function cmsTreeInit(json) {
     const d = el.data;
     const typeMod = d.ptype && d.ptype !== "p" ? " -type-" + d.ptype : "";
     let icon = el.querySelector(":scope > [slot=icon]");
-    if (!icon) { icon = Object.assign(document.createElement("span"), { slot: "icon" }); el.prepend(icon); }
+    if (!icon) { icon = Object.assign(document.createElement("span"), { slot: "icon", ariaHidden: "true" }); el.prepend(icon); }
     icon.className = "-access-" + d.myaccess + typeMod + (!d.visible ? " -invisible" : ""); // Styling: tree.css
     // draggable=false: links are natively draggable and would otherwise hijack the tree DnD.
     let a = el.querySelector(":scope > .-title");
@@ -62,8 +62,8 @@ export async function cmsTreeInit(json) {
     let html = `<span cmstxt="${d.title_id}">${d.title}</span>`;
     if (d.ptype === "c") html += ` <span class=-col1 title="${hee(d.module)}"> ${hee(String(d.module).replace(/^cms\.cont\./, ""))} </span> `;
     html += ` <span class=-col2> ${hee(d.name)} </span> `;
-    if (!d.public) html += "<span class=-private title=private></span>";
-    if (!d.online) html += "<span class=-offline title=offline></span>";
+    if (!d.public) html += "<span class=-private title=private role=img aria-label=private></span>";
+    if (!d.online) html += "<span class=-offline title=offline role=img aria-label=offline></span>";
     a.innerHTML = html;
   }
 
@@ -147,7 +147,7 @@ export async function cmsTreeInit(json) {
   function editNode(node) { // u2-tree has no inline edit
     const titleSpan = node.querySelector(":scope > .-title > span[cmstxt]");
     if (!titleSpan) return;
-    const input = Object.assign(document.createElement("input"), { value: node.data.title });
+    const input = Object.assign(document.createElement("input"), { value: node.data.title, ariaLabel: node.data.title });
     input.style.width = "200px";
     titleSpan.replaceChildren(input);
     input.focus(); input.select();

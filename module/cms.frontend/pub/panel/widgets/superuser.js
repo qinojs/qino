@@ -19,17 +19,17 @@ export default async function (widget, { node, dialogs, signal }) {
   const ref = api['cms.frontend'].files(node.id);
   const list = await ref.get({}, { signal });
 
-  const row = (file) => html`<tr itemid="${file.path}">
+  const row = (file) => html.async`<tr itemid="${file.path}">
     <td>${file.editor ? html`<a href="${file.editor}" target="${encodeURIComponent(file.path)}">${file.name}</a>` : file.name}
     <td>${new Date(file.mtime).toLocaleDateString()}
-    <td class=-remove><u2-ico inline icon=delete>✕</u2-ico>`;
+    <td class=-remove><button type=button class=u2-unstyle aria-label="${t`delete`}"><u2-ico inline icon=delete aria-hidden=true>✕</u2-ico></button>`;
 
   await widget.html`<div class=-files>
-    ${SCOPES.map(([scope, title]) => html`<details open scope="${scope}">
+    ${SCOPES.map(([scope, title]) => html.async`<details open scope="${scope}">
       <summary><span class=-title>${title}</span></summary>
       <div class=-content>
         <table class="u2-table -NoSideGaps">
-          <tr><th colspan=3><input class=-create placeholder=create>
+          <tr><th colspan=3><input class=-create placeholder=create aria-label=create>
           ${list[scope].map(row)}
         </table>
       </div>

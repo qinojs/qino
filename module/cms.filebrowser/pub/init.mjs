@@ -70,10 +70,11 @@ cms.fileBrowser = class {
     const [title, placeholder, upload, cancel, ok] = (await Promise.all([t`Files`, t`Search...`, t`upload`, t`Cancel`, t`ok`])).map(hee);
     const dialog = document.createElement('dialog', { customElementRegistry: root.customElementRegistry }); // u2-tabs lives in the panel's registry
     dialog.className = 'qgCMS cmsFileBrowser';
+    dialog.setAttribute('aria-label', title);
     // sources (cms.filebrowser.*) add a tab: <h4 slot=title> + <section> into u2-tabs; they share the input
     dialog.innerHTML = `
       <form class=-search>
-        <input type=search placeholder="${placeholder}">
+        <input type=search placeholder="${placeholder}" aria-label="${placeholder}">
         <button type=button class=-browse ${this.options.local ? '' : 'hidden'}>${upload}</button>
       </form>
       <u2-tabs>
@@ -218,6 +219,7 @@ cms.fileBrowser = class {
     const showPicked = () => bar.replaceChildren(...[...picked.values()].map(p => {
       const thumb = dom.el('<button type=button></button>');
       thumb.title = p.title;
+      thumb.setAttribute('aria-label', p.title);
       if (p.image) thumb.style.backgroundImage = p.image;
       else thumb.textContent = p.ext;
       thumb.addEventListener('click', () => { picked.delete(p.id); sync(); showPicked(); });

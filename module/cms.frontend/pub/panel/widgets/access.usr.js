@@ -20,7 +20,7 @@ export default async function (widget, { node, signal }) {
   const first = await rows('');
   widget.badge = levelBadges(first.rows);
   await widget.html`<div class=-access>
-    ${partial(first) ? html.async`<input class=-search placeholder="${t`Search`}">` : ''}
+    ${partial(first) ? html.async`<input type=search class=-search placeholder="${t`Search`}" aria-label="${t`Search`}">` : ''}
     <div class=-rows>${first.html}</div>
   </div>`;
 

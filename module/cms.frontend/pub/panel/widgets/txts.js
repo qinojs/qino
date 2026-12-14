@@ -21,6 +21,6 @@ export default async function (widget, { node, signal }) {
   await widget.html`<table class=-txts>
     ${Object.entries(texts).map(([name, text]) => html`<tr>
       <td>${name}
-      <td style="width:70%"><div class=-txt cmstxt=${text.id} contenteditable>${html.raw(text.value)}</div>`)}
+      <td style="width:70%"><div class=-txt cmstxt=${text.id} contenteditable role=textbox aria-multiline=true aria-label="${name}">${html.raw(text.value)}</div>`)}
   </table>`;
 }

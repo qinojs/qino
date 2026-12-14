@@ -42,7 +42,7 @@ if (savedScroll) {
 }
 
 if (editable) {
-  const editToggle = dom.el('<a style="position:fixed; z-index:3; cursor:pointer" class="qgCMS_editmode_switch '+(globalThis.qino.cms.editmode?'-active':'')+' '+(ctx.dev?'-dev':'')+'" title="Edit (E)"><div><i></i></div></a>');
+  const editToggle = dom.el('<a href="" style="position:fixed; z-index:3; cursor:pointer" class="qgCMS_editmode_switch '+(globalThis.qino.cms.editmode?'-active':'')+' '+(ctx.dev?'-dev':'')+'" title="Edit (E)" aria-label="Edit (E)" aria-pressed="'+(globalThis.qino.cms.editmode?'true':'false')+'"><div><i></i></div></a>');
   root.append(editToggle);
   // every switch, also the panel's: the panel is a popover in the top layer and covers this one
   root.addEventListener('click', e => {

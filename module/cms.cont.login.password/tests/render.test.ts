@@ -47,6 +47,7 @@ test("cms.cont.login.password: metadata is wired", () => {
 test("cms.cont.login.password: render shows login form for guests", async () => {
   const ctx = await makeCtx(false);
   const node = {
+    id: 1,
     edit: () => false,
     app: { t: (_strings: TemplateStringsArray) => Promise.resolve("Anmelden") },
     cms: {
@@ -59,12 +60,12 @@ test("cms.cont.login.password: render shows login form for guests", async () => 
 
   const out = String(await requestStorage.run(ctx, () => cms.node.render(node as any, { ctx })));
   assertEquals(out.includes("<form method=post>"), true);
-  assertEquals(out.includes("<input name=email type=text autocomplete=username autocapitalize=none required autofocus>"), true);
+  assertEquals(out.includes('<input id="1_email" name=email type=text autocomplete=username autocapitalize=none required autofocus>'), true);
   assertEquals(out.includes('name=csrfToken value="tok"'), true);
-  assertEquals(out.includes("<input name=pw type=password autocomplete=current-password required>"), true);
-  assertEquals(out.includes("<input name=save_login type=checkbox value=1>"), true);
-  assertEquals(out.includes("[user]"), true);
-  assertEquals(out.includes("[pw]"), true);
+  assertEquals(out.includes('<input id="1_pw" name=pw type=password autocomplete=current-password required>'), true);
+  assertEquals(out.includes('<input id="1_save_login" name=save_login type=checkbox value=1>'), true);
+  assertEquals(out.includes('<label for="1_email">[user]</label>'), true);
+  assertEquals(out.includes('<label for="1_pw">[pw]</label>'), true);
   assertEquals(out.includes('<a href="/forgot">'), true);
 });
 

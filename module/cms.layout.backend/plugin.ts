@@ -80,12 +80,13 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
       const sub = active && subs.length ? html`<ul>${await nav(subs, level + 1)}</ul>` : "";
       const mod = level === 1 ? app.modules.get(String((await child.conts())[0]?.vs?.module ?? "")) : undefined;
       const use = moduleIcon(mod);
-      const icon = use ? html`<svg width=24 height=24 style="flex-shrink:0; height:1.5em; vertical-align:-23.8%">${use}</svg> ` : "";
+      const icon = use ? html`<svg width=24 height=24 aria-hidden=true style="flex-shrink:0; height:1.5em; vertical-align:-23.8%">${use}</svg> ` : "";
       const subIcon = subs.length
         ? html`<u2-ico class=-subIcon icon="${active ? "expand_less" : "expand_more"}" aria-hidden=true>${active ? "⌃" : "⌄"}</u2-ico>`
         : "";
       const classes = `-item ${active ? "-active" : ""} ${subs.length ? "-hasSub" : ""}`;
-      return html`<li><a class="${classes}" style="--level:${level}" href="${await child.url()}">${icon}${
+      const current = child.id !== undefined && child.id === page.id ? html` aria-current=page` : "";
+      return html`<li><a class="${classes}" style="--level:${level}" href="${await child.url()}"${current}>${icon}${
         await (await child.title()).string()}${subIcon}</a>${sub}`;
     })));
   }
@@ -101,7 +102,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
     for (const l of allLangs) {
       if (l === currentLang) continue;
       u.searchParams.set("lang", l);
-      links.push(html`<a style="color:inherit" href="${u.pathname + u.search}">${l}</a> `);
+      links.push(html`<a style="color:inherit" href="${u.pathname + u.search}" lang="${l}" hreflang="${l}">${l}</a> `);
     }
     langHtml = html`<li><span class=-item style="padding:.375rem 1rem; text-align:right">${links}</span>`;
   }
@@ -116,7 +117,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
     <a id=logo href="${backendRoot ? await backendRoot.url() : "/"}" aria-label="Qino">
       ${icons.get(app) ?? "Qino"}
     </a>
-    <nav id=nav>
+    <nav id=nav aria-label=Backend>
       <ul>
         ${navHtml}
       </ul>
@@ -125,19 +126,15 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
       <u2-breadcrumb>${pathHtml}</u2-breadcrumb>
       <!--input type=search id=search placeholder="Search..." style="width:100%; max-width:20rem; background:var(--color-light); border:0; border-radius: var(--radius);"-->
       <div style="margin-left:auto; display:flex; align-items:center; gap:.5rem">
-        <nav>
-          <ul>
-            ${langHtml}
-          </ul>
-        </nav>
+        ${langHtml ? html`<nav aria-label=Languages><ul>${langHtml}</ul></nav>` : ""}
         <div shape=circle size=32>
           ${await avatar(ctx)}
         </div>
       </div>
     </div>
-    <div id=content>
+    <main id=content>
       ${contentHtml}
-    </div>
+    </main>
   </div>`;
 }
 

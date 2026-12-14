@@ -26,7 +26,7 @@ export default async function (widget, { node, signal }) {
     <label><input type=checkbox class=-inherit ${first.inheritsFrom ? 'checked' : ''}> ${t`Group permissions inherited`}</label>
     ${first.inheritsFrom
       ? html.async`<div class=-from>${t`Inherited from`} ${first.inheritsFrom.title}</div>`
-      : html.async`${partial(first) ? html.async`<input class=-search placeholder="${t`Search`}">` : ''}
+      : html.async`${partial(first) ? html.async`<input type=search class=-search placeholder="${t`Search`}" aria-label="${t`Search`}">` : ''}
         <div class=-rows>${list(first)}</div>`}
   </div>`;
 

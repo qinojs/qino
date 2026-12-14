@@ -54,7 +54,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
   const editHtml = edit ? html.async`
         <div class="-alt-edit qgCMS">
-            <input placeholder="${node.app.t`Alt text (screen reader / SEO)`}" cmstxt=${text.id} value="${alt}">
+            <input placeholder="${node.app.t`Alt text (screen reader / SEO)`}" aria-label="${node.app.t`Alt text (screen reader / SEO)`}" cmstxt=${text.id} value="${alt}">
         </div>` : "";
 
   return html.async`<${tag}${tag === "a" ? html` href="${url}"` : ""}>\n    ${imgHtml}${editHtml}\n</${tag}>`;

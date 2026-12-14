@@ -39,17 +39,17 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString | s
   let errorHtml: HtmlString | string = "";
   if (ctx.loginError === "pending") {
     // no failure: the password was right and one more proof is owed; core loads the script that asks
-    errorHtml = html`<div class=loginError>${await t`One more step: confirm it is you.`}</div>`;
+    errorHtml = html`<div class=loginError role=status>${await t`One more step: confirm it is you.`}</div>`;
   } else if (ctx.loginError === "throttled") {
     const secs = ctx.loginRetryAfter ?? 0;
     const msg = secs < 60
       ? await t`Too many attempts. Please try again in ${secs} seconds.`
       : await t`Too many attempts. Please try again in ${Math.ceil(secs / 60)} minutes.`;
-    errorHtml = html`<div class=loginError>${msg}</div>`;
+    errorHtml = html`<div class=loginError role=alert>${msg}</div>`;
   } else if (ctx.loginError) {
     const errorT = await node.text("login failed");
     if (!(await errorT.string())) await errorT.lang("en").set("Your login attempt failed");
-    errorHtml = html`<div class=loginError>${html.raw(await node.showText("login failed"))}</div>`; // sanitized, like every text output
+    errorHtml = html`<div class=loginError role=alert>${html.raw(await node.showText("login failed"))}</div>`; // sanitized, like every text output
   }
 
   const showSaveLogin = settings.saveLogin();
@@ -69,30 +69,30 @@ ${errorHtml}
     ${
       !fixUser
         ? html.async`<tr class=-email>
-      <th>${cms.text(node, "user", {
-          tag: "div",
+      <th><label for="${node.id}_email">${cms.text(node, "user", {
+          tag: "span",
           initial: { en: "E-Mail:", de: "E-Mail:", fr: "E-mail :", it: "E-mail:" },
-        })}
-      <td><input name=email type=text autocomplete=username autocapitalize=none required${
+        })}</label>
+      <td><input id="${node.id}_email" name=email type=text autocomplete=username autocapitalize=none required${
           noAutofocus ? "" : " autofocus"
         }>`
         : ""
     }
     <tr class=-pw>
-      <th>${cms.text(node, "pw", {
-      tag: "div",
+      <th><label for="${node.id}_pw">${cms.text(node, "pw", {
+      tag: "span",
       initial: { en: "Password:", de: "Passwort:", fr: "Mot de passe :", it: "Password:" },
-    })}
-      <td><input name=pw type=password autocomplete=current-password required>
+    })}</label>
+      <td><input id="${node.id}_pw" name=pw type=password autocomplete=current-password required>
     ${
       showSaveLogin
         ? html.async`<tr class=-save_login>
-      <th>
+      <th><label for="${node.id}_save_login">
         ${cms.text(node, "saveLogin", {
-          tag: "div",
+          tag: "span",
           initial: { en: "Stay logged in:", de: "Angemeldet bleiben:", fr: "Rester connecté :", it: "Resta connesso:" },
-        })}
-      <td><label><input name=save_login type=checkbox value=1></label>`
+        })}</label>
+      <td><input id="${node.id}_save_login" name=save_login type=checkbox value=1>`
         : ""
     }
     <tr class=-login>

@@ -41,14 +41,15 @@ export default async function (widget, { node, dialogs, signal }) {
       <h1 style="margin:0">${isPage ? t`Page` : t`Content`}:</h1>
       <div style="display:flex;">
         <input ${editmode ? `cmstxt=${vs.title_id}` : ''} value="${unhee(vs.title)}" placeholder="no title"
+              aria-label="${isPage ? t`Page` : t`Content`}"
               class=u2-unstyle style="flex:1;font-size:1.2em">
-        <svg class=-img fill="var(--color-text)" width=46 height=46 style="margin-top:-.9em">
+        <svg class=-img fill="var(--color-text)" width=46 height=46 style="margin-top:-.9em" aria-hidden=true>
           <use href="${(icon ?? FALLBACK_ICON()) + '#main'}" />
         </svg>
       </div>
 
       <span title="${vs.module}">${isPage ? 'Layout' : t`Module`}:</span>
-      <select class="-changemodule u2-unstyle" style="font-size:inherit;font-weight:bold;">
+      <select class="-changemodule u2-unstyle" aria-label="${isPage ? 'Layout' : t`Module`}" style="font-size:inherit;font-weight:bold;">
         ${!vs.module || modules.some((m) => m.name === vs.module) ? '' : html`<option value="${vs.module}" selected>${shortName(vs.module)}`}
         ${modules.filter((m) => m.kind === (isPage ? 'layout' : 'cont') || m.name === vs.module)
           .map((m) => html`<option value="${m.name}" ${m.name === vs.module ? 'selected' : ''}>${shortName(m.name)}`)}
@@ -57,10 +58,10 @@ export default async function (widget, { node, dialogs, signal }) {
       ${parent
         ? html.async`<span>${t`Parent:`}</span>
             <a class=-editparent href="${parent.url}" style="font-weight:bold;">${parent.title}${parent.type === 'c'
-              ? html` ${shortName(parent.module)} <u2-ico inline icon=edit>✎</u2-ico>`
+              ? html` ${shortName(parent.module)} <u2-ico inline icon=edit aria-hidden=true>✎</u2-ico>`
               : ''}</a>`
         : ''}
-      ${edits.map((e) => html`<a href="${e.url}" style="grid-column: span 2; font-weight:bold">${e.title} <u2-ico inline icon=edit>✎</u2-ico></a>`)}
+      ${edits.map((e) => html`<a href="${e.url}" style="grid-column: span 2; font-weight:bold">${e.title} <u2-ico inline icon=edit aria-hidden=true>✎</u2-ico></a>`)}
     </div>
   </div>`;
 

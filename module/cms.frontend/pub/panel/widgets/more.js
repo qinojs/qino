@@ -42,15 +42,15 @@ export default async function (widget, { dialogs, signal }) {
     <details open>
       <summary><span class=-title>${t`Feedback / Support`}</span></summary>
       <form class=-feedbackform>
-        <textarea name=msg required placeholder="${t`Message to:`} ${me.email}">${draft}</textarea>
+        <textarea name=msg required placeholder="${t`Message to:`} ${me.email}" aria-label="${t`Feedback / Support`}">${draft}</textarea>
         <button>${t`send`}</button>
       </form>
     </details>
     <details>
       <summary><span class=-title>${t`Change password`}</span></summary>
       <form class="-pwchange u2-stack" style="--u2-Gap:.4rem; width:13.4375rem">
-        <input type=password name=new autocomplete=new-password placeholder="${t`new password`}">
-        <input type=password name=new2 autocomplete=new-password placeholder="${t`repeat new password`}">
+        <input type=password name=new autocomplete=new-password placeholder="${t`new password`}" aria-label="${t`new password`}">
+        <input type=password name=new2 autocomplete=new-password placeholder="${t`repeat new password`}" aria-label="${t`repeat new password`}">
         <div><button>${t`change`}</button></div>
       </form>
     </details>
@@ -60,13 +60,13 @@ export default async function (widget, { dialogs, signal }) {
         <table class="u2-table -NoSideGaps">
           <tr>
             <td>${t`Language`}
-            <td><select class=-changelang>
+            <td><select class=-changelang aria-label="${t`Language`}">
               <option value="" ${lang ? '' : 'selected'}>auto (${t`like website`})
               ${langs.all.map((l) => html`<option ${l === lang ? 'selected' : ''}>${l}`)}
             </select>
           <tr>
             <td>${t`Show content in structure?`}
-            <td><input class=-treeShowC type=checkbox ${treeShowC ? 'checked' : ''}>
+            <td><input class=-treeShowC type=checkbox aria-label="${t`Show content in structure?`}" ${treeShowC ? 'checked' : ''}>
         </table>
       </div>
     </details>
@@ -91,7 +91,7 @@ export default async function (widget, { dialogs, signal }) {
     }
     msg.value = '';
     form.insertAdjacentHTML('beforebegin',
-      `<i class=-thanks>${await t`Thank you for your feedback.`} ${await t`We will get back to you as soon as possible.`}</i>`);
+      `<i class=-thanks role=status>${await t`Thank you for your feedback.`} ${await t`We will get back to you as soon as possible.`}</i>`);
   });
   // the draft survives a closed panel; the send clears it server-side
   let draftTimer;

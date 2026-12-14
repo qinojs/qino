@@ -25,9 +25,9 @@ export default async function (widget, { node, signal }) {
 
   const urlRow = (row) => html.async`<tr itemid="${row.lang}">
     <td>${row.lang}
-    <td><input class=-url value="${row.url}" maxlength=180>
-    <td><input class=-custom type=checkbox ${row.custom ? 'checked' : ''} title="${t`custom`}">
-    <td><input class=-target type=checkbox ${row.target ? 'checked' : ''} title="${t`New window`}">`;
+    <td><input class=-url value="${row.url}" maxlength=180 aria-label="${row.lang} URL">
+    <td><input class=-custom type=checkbox ${row.custom ? 'checked' : ''} title="${t`custom`}" aria-label="${t`custom`}">
+    <td><input class=-target type=checkbox ${row.target ? 'checked' : ''} title="${t`New window`}" aria-label="${t`New window`}">`;
 
   await widget.html`<div class=-urls>
     <table class="u2-table -NoSideGaps -noborder">${urls.map(urlRow)}</table>
@@ -35,11 +35,11 @@ export default async function (widget, { node, signal }) {
     <table class="u2-table -NoSideGaps -noborder -links">
       <tr>
         <td class=-base>${base}
-        <td colspan=2><form class=-addForm><input class=-add maxlength=180><button>${t`add`}</button></form>
-      ${redirects.map((r) => html`<tr itemid="${r.request}">
+        <td colspan=2><form class=-addForm><input class=-add maxlength=180 aria-label="${t`Direct links`}"><button>${t`add`}</button></form>
+      ${redirects.map((r) => html.async`<tr itemid="${r.request}">
         <td class=-base>${base}
         <td>${r.request}
-        <td class=-delete>✕`)}
+        <td class=-delete><button type=button class=u2-unstyle aria-label="${t`delete`}">✕</button>`)}
     </table>
   </div>`;
 

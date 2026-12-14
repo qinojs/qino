@@ -34,7 +34,7 @@ export default async function (widget, { signal }) {
   await widget.html`<div class="-add -standalone">
     <header class="u2-flex -Between">
       <h3>${t`Modules`}</h3>
-      <input class=-search placeholder="${t`Search`}..." style="width:50%">
+      <input type=search class=-search placeholder="${t`Search`}..." aria-label="${t`Search`}" style="width:50%">
     </header>
     <div class="add-modules -module-boxes u2-grid">
       ${conts.map((m) => html`<div itemid="${m.name}" title="${m.description}">

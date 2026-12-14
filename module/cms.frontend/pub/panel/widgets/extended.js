@@ -34,13 +34,13 @@ export default async function (widget, { node, superuser, signal }) {
     <table><tbody style="vertical-align:middle">
       <tr>
         <td>${t`Identifier`} (${t`Layout position`}):
-        <td><input class=-name value="${vs.name}">
+        <td><input class=-name value="${vs.name}" aria-label="${t`Identifier`}">
       <tr>
         <td>${t`Base`}:
-        <td><input class=-basis type=qgcms-page value="${vs.basis}">
+        <td><input class=-basis type=qgcms-page value="${vs.basis}" aria-label="${t`Base`}">
     </table>
-    ${t`Subpage definition`}
-    <textarea class=-childXML rows=4>${settings?.childXML}</textarea>
+    <label>${t`Subpage definition`}
+    <textarea class=-childXML rows=4>${settings?.childXML}</textarea></label>
   </div>`;
 
   // Nested widgets, framed like the panel's so the toggle handler persists their state.

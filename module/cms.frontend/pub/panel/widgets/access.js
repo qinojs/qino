@@ -27,12 +27,12 @@ export const searchable = (widget, load) =>
   widget.on('input', '.-search', async (inp) => widget.querySelector('.-rows').innerHTML = await load(inp.value));
 
 /** One radio per level up to `max`; higher levels stay empty cells. */
-export const radios = (name, access, max = 3) => [0, 1, 2, 3].map((v) => v > max ? html`<td>` :
-  html`<td><input type=radio name=${name} value=${v} ${(v ? access == v : !access) ? 'checked' : ''}>`);
+export const radios = (name, access, max = 3, label = '') => HEAD().map((head, v) => v > max ? html`<td>` :
+  html.async`<td><input type=radio name=${name} value=${v} aria-label="${label ? html.async`${label}: ${head}` : head}" ${(v ? access == v : !access) ? 'checked' : ''}>`);
 
 export const row = (label, name, access, max) => html.async`<tr>
   <td>${label}
-  ${radios(name, access, max)}`;
+  ${radios(name, access, max, label)}`;
 
 /** The level table. `label` names the first column, `rows` are pre-rendered. */
 export const table = (label, rows) => html.async`<table class="u2-table -NoSideGaps">
