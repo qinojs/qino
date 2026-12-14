@@ -57,14 +57,15 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
     const prefix = storage + "_";
     const options = new Map(rows.map(row => [String(row.slug), { id: row.id, data: JSON.parse(String(row.options_json)) }]));
     const current = (key: string): Values => options.get(key)!.data[storage] ?? {};
-    if (typeof vars.acf === "string" || typeof vars.wpOptions === "string") {
+    if (typeof vars.acf === "string" || typeof vars.wpOptions === "string" || groups.some(g => typeof vars[g.key] === "string")) {
       try {
         const meta = typeof vars.wpOptions === "string" ? optionMeta(vars.wpOptions, prefix) : null;
         const changes = new Map<string, Values>();
         for (const group of groups) {
-          if (!meta && group.key !== vars.group) continue;
+          const submitted = group.key === vars.group ? vars.acf : vars[group.key];
+          if (!meta && typeof submitted !== "string") continue;
           const fields = valueFields(group.fields).filter(f => f.name && (!meta || meta["_" + prefix + f.name] === f.key));
-          const input = meta ? fromMeta(fields, meta, prefix) : JSON.parse(String(vars.acf));
+          const input = meta ? fromMeta(fields, meta, prefix) : JSON.parse(String(submitted));
           if (meta && !Object.keys(input).length) continue;
           const values = meta ? { ...current(group.key), ...input }
             : Object.fromEntries(fields.filter(f => Object.hasOwn(input, f.name)).map(f => [f.name, input[f.name]]));
@@ -86,25 +87,27 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
     const meta: Values = Object.create(null);
     for (const group of groups) toMeta(group.fields, current(group.key), prefix, meta);
     const exported = Object.entries(meta).map(([option_name, option_value]) => ({ option_name, option_value }));
-    return html.async`<div class="u2-stack wp-split"><nav class=wp-tabs><a href="${base}">${t`Field Groups`}</a>${links}</nav>
+    return html.async`<div class="u2-stack wp-split wp-acf-admin"><nav class=wp-tabs><a href="${base}">${t`Field Groups`}</a>${links}</nav>
       <h2>${page.title}</h2>${notice}
-      ${!groups.length ? html.async`<p>${t`No field groups assigned to this options page.`}</p>` : ""}
-      ${groups.map(group => html.async`<form method=post class=u2-card>${token}
-        <input type=hidden name=page value="${page.key}"><input type=hidden name=group value="${group.key}">
-        <h3 class=-head>${group.title}</h3>
-        <wp-acf-fields class="-body u2-stack" data-group="${JSON.stringify(group)}" data-values="${JSON.stringify(current(group.key))}"></wp-acf-fields>
-        <div class=-body><button>${page.update_button || t`Save Changes`}</button></div>
-      </form>`)}
-      ${groups.length ? html.async`<details class=u2-card>
+      ${!groups.length ? html.async`<p>${t`No field groups assigned to this options page.`}</p>` : html.async`
+      <form method=post class=u2-stack>${token}
+        <input type=hidden name=page value="${page.key}">
+        ${groups.map(group => html`<section class=u2-card>
+          <h3 class=-head>${group.title}</h3>
+          <wp-acf-fields class="-body u2-stack" name="${group.key}" data-group="${JSON.stringify(group)}" data-values="${JSON.stringify(current(group.key))}"></wp-acf-fields>
+        </section>`)}
+        <div><button>${page.update_button || t`Save Changes`}</button></div>
+      </form>
+      <details class=u2-card>
         <summary class=-head>${t`Import / Export option values`} · WP-CLI</summary>
         <form method=post class="-body u2-stack">${token}
           <input type=hidden name=page value="${page.key}">
           <wp-acf-options data-options="${JSON.stringify(exported)}" data-prefix="${prefix}"></wp-acf-options>
         </form>
-      </details>` : ""}
+      </details>`}
     </div>`;
   }
-  return html.async`<div class=wp-split>${notice}
+  return html.async`<div class="wp-split wp-acf-admin">${notice}
     <form method=post>${token}
       <wp-acf-builder class=u2-stack data-base="${base}" data-items="${JSON.stringify(items)}" data-active="${active}"></wp-acf-builder>
     </form>

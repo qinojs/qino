@@ -1,9 +1,10 @@
-import { sql } from "@qino/qino";
+import { hee, sql } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 
 import { expand, valueFields } from "../wp.acf/fields.ts";
 import { serialize, toMeta } from "../wp.acf/meta.ts";
 import { definitions } from "../wp.acf/mod.ts";
+import { taxonomySlug } from "../wp.acf/pub/rules.mjs";
 
 import type { App } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -15,12 +16,37 @@ const cdata = (value: unknown) => "<![CDATA[" + String(value ?? "").replaceAll("
 export async function exportAcfWxr(app: App, lang = app.languages.def) {
   const url = await app.url();
   const creator = new URL(url).hostname;
-  const groups = expand(await definitions(app));
-  const records = await app.db.query`SELECT page_id, group_slug, field_key, value, NULL AS post_type FROM wp_field_value
-    UNION ALL SELECT page_id, NULL, NULL, NULL, post_type FROM wp_acf_post
-    UNION ALL SELECT id, NULL, NULL, NULL, NULL FROM page WHERE module = ${"cms.cont.wp.acf"} ORDER BY page_id`;
+  const defs = await definitions(app);
+  const groups = expand(defs);
+  const taxonomies = new Map([["tag", "post_tag"]]);
+  for (const def of defs) {
+    if (def.key.startsWith("taxonomy_") && def.taxonomy) taxonomies.set(taxonomySlug(String(def.taxonomy)), String(def.taxonomy));
+  }
+  const assignments = app.modules.get("wp.taxonomy") ? sql`UNION ALL
+    SELECT n.page_id, t.taxonomy, t.slug, t.name, NULL, t.id FROM wp_term_node n JOIN wp_term t ON t.id = n.term_id
+    WHERE EXISTS (SELECT 1 FROM wp_field_value v WHERE v.page_id = n.page_id)` : sql``;
+  const records = await app.db.query`SELECT page_id, group_slug, field_key, value, NULL AS post_type, NULL AS term_id FROM wp_field_value
+    UNION ALL SELECT page_id, NULL, NULL, NULL, post_type, NULL FROM wp_acf_post
+    UNION ALL SELECT id, NULL, NULL, NULL, NULL, NULL FROM page WHERE module = ${"cms.cont.wp.acf"} ${assignments} ORDER BY page_id`;
   const types = new Map<number, string>();
+  const byPage = new Map<number, string[]>();
+  const terms = new Map<number, string>();
   const rows = records.filter(row => {
+    if (row.term_id != null) {
+      const id = Number(row.term_id);
+      const taxonomy = taxonomies.get(String(row.group_slug)) ?? String(row.group_slug);
+      const slug = String(row.field_key);
+      const name = cdata(row.value);
+      const ref = `<wp:term_id>${id}</wp:term_id>`;
+      if (taxonomy === "category") terms.set(id, `<wp:category>${ref}<wp:category_nicename>${cdata(slug)}</wp:category_nicename><wp:cat_name>${name}</wp:cat_name></wp:category>`);
+      else if (taxonomy === "post_tag") terms.set(id, `<wp:tag>${ref}<wp:tag_slug>${cdata(slug)}</wp:tag_slug><wp:tag_name>${name}</wp:tag_name></wp:tag>`);
+      else terms.set(id, `<wp:term>${ref}<wp:term_taxonomy>${cdata(taxonomy)}</wp:term_taxonomy><wp:term_slug>${cdata(slug)}</wp:term_slug><wp:term_name>${name}</wp:term_name></wp:term>`);
+      const page = Number(row.page_id);
+      const links = byPage.get(page) ?? [];
+      links.push(`<category domain="${hee(taxonomy)}" nicename="${hee(slug)}">${name}</category>`);
+      byPage.set(page, links);
+      return false;
+    }
     if (row.post_type == null) return true;
     types.set(Number(row.page_id), String(row.post_type));
     return false;
@@ -103,11 +129,13 @@ export async function exportAcfWxr(app: App, lang = app.languages.def) {
       <wp:post_name>${cdata(slug)}</wp:post_name><wp:post_type>${cdata(type)}</wp:post_type>
       <wp:post_parent>${pages.has(Number(page.vs.basis)) ? Number(page.vs.basis) : 0}</wp:post_parent><wp:status>draft</wp:status>
       <content:encoded>${cdata(await content(page))}</content:encoded>
+      ${byPage.get(page.id)?.join("\n") ?? ""}
       ${metadata.join("\n")}</item>`);
   }
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
 <channel><title>ACF</title><link>${cdata(url)}</link><wp:wxr_version>1.2</wp:wxr_version>
 <wp:base_site_url>${cdata(url)}</wp:base_site_url><wp:base_blog_url>${cdata(url)}</wp:base_blog_url>
+${[...terms.values()].join("\n")}
 ${items.join("\n")}</channel></rss>`;
 }

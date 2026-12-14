@@ -1,4 +1,5 @@
 import { valueFields } from "./fields.ts";
+import { taxonomySlug } from "./pub/rules.mjs";
 
 import type { FieldDef, Values } from "./mod.ts";
 
@@ -62,36 +63,65 @@ export function unserialize(raw: string): unknown {
   return result;
 }
 
-export function fromMeta(fields: FieldDef[], meta: Values, prefix = "", ids?: { media: Map<number, number>; pages: Map<number, number> }): Values {
+export function fromMeta(fields: FieldDef[], meta: Values, prefix = "", ids?: { media: Map<number, number>; pages: Map<number, number>; missingPages?: Set<number>; terms?: Map<string, number>; block?: boolean }): Values {
   const pairs = [];
   for (const f of valueFields(fields)) {
     if (!f.name) continue;
     const key = prefix + f.name;
     const ref = meta["_" + key];
-    if (ref != null ? ref !== f.key : !prefix) continue;
-    const raw = meta[key];
+    const keyed = ids?.block && !prefix && ref == null && Object.hasOwn(meta, f.key);
+    if (!keyed && (ref != null ? ref !== f.key : !prefix)) continue;
+    const raw = meta[keyed ? f.key : key];
     if (raw == null && f.type !== "group") continue;
-    let value = typeof raw === "string" ? unserialize(raw) : raw;
-    if (f.type === "group") value = fromMeta(f.sub_fields ?? [], meta, key + "_", ids);
-    if (f.type === "repeater") {
-      const count = Number(value);
-      if (!Number.isSafeInteger(count) || count < 0 || count > Object.keys(meta).length) throw new Error("Invalid ACF row count");
-      value = Array.from({ length: count }, (_, i) => fromMeta(f.sub_fields ?? [], meta, key + "_" + i + "_", ids));
+    let value = typeof raw === "string" && !ids?.block ? unserialize(raw) : raw;
+    // Block editor values can be nested by field key. Saved metadata uses flat, numbered names.
+    function children(fields: FieldDef[], nested: unknown, suffix: string) {
+      if (ids?.block && nested && typeof nested === "object") {
+        const data = { ...nested } as Values;
+        for (const child of valueFields(fields)) {
+          if (child.name && Object.hasOwn(data, child.name) && !Object.hasOwn(data, child.key)) data["_" + child.name] ??= child.key;
+        }
+        return fromMeta(fields, data, "", ids);
+      }
+      return fromMeta(fields, meta, key + suffix, ids);
     }
-    if (f.type === "flexible_content" && Array.isArray(value)) {
-      value = value.map((name, i) => {
-        const layout = Object.values(f.layouts ?? {}).find(l => l.name === name);
-        if (!layout) throw new Error("Missing ACF layout " + name);
-        return { acf_fc_layout: name, ...fromMeta(layout.sub_fields, meta, key + "_" + i + "_", ids) };
-      });
+    if (f.type === "group") value = children(f.sub_fields ?? [], value, "_");
+    if (f.type === "repeater" || f.type === "flexible_content") {
+      const rows = ids?.block && value && typeof value === "object" ? Object.values(value)
+        : f.type === "flexible_content" && Array.isArray(value) ? value : null;
+      if (f.type === "repeater") {
+        const count = rows?.length ?? Number(value);
+        if (!Number.isSafeInteger(count) || count < 0 || !rows && count > Object.keys(meta).length) throw new Error("Invalid ACF row count");
+        value = Array.from({ length: count }, (_, i) => children(f.sub_fields ?? [], rows?.[i], "_" + i + "_"));
+      } else if (rows) {
+        const layouts = Object.values(f.layouts ?? {});
+        value = rows.map((row, i) => {
+          const name = row && typeof row === "object" && "acf_fc_layout" in row ? row.acf_fc_layout : row;
+          const layout = layouts.find(l => l.name === name);
+          if (!layout) throw new Error("Missing ACF layout " + name);
+          return { acf_fc_layout: name, ...children(layout.sub_fields, row, "_" + i + "_") };
+        });
+      }
     }
     if (f.type === "icon_picker" && value && typeof value === "object" && "type" in value && value.type === "media_library" && "value" in value) {
       value.value = ids?.media.get(Number(value.value)) ?? value.value;
     }
-    const map = ["image", "file", "gallery"].includes(f.type) ? ids?.media
-      : ["post_object", "relationship", "page_link"].includes(f.type) ? ids?.pages : undefined;
-    if (map) {
-      const remap = (id: unknown) => map.get(Number(id)) ?? id;
+    if (f.type === "taxonomy" && ids?.terms) {
+      const taxonomy = taxonomySlug(String(f.taxonomy || "category"));
+      const term = (id: unknown) => String(ids.terms?.get(taxonomy + ":" + id) ?? "");
+      value = Array.isArray(value) ? value.map(term).filter(Boolean) : term(value);
+    }
+    if (ids && ["post_object", "relationship", "page_link"].includes(f.type)) {
+      const page = (id: unknown) => {
+        if (!/^\d+$/.test(String(id))) return id;
+        const target = ids.pages.get(Number(id));
+        if (!target && Number(id)) ids.missingPages?.add(Number(id));
+        return target ? String(target) : "";
+      };
+      value = Array.isArray(value) ? value.map(page).filter(Boolean) : page(value);
+    }
+    if (ids && ["image", "file", "gallery"].includes(f.type)) {
+      const remap = (id: unknown) => ids.media.get(Number(id)) ?? id;
       value = Array.isArray(value) ? value.map(remap) : remap(value);
     }
     pairs.push([f.name, value]);

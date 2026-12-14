@@ -1,4 +1,5 @@
 {
+  "Skipped ACF links to WordPress IDs missing from the import": "ACF-Verknüpfungen zu fehlenden WordPress-IDs wurden übersprungen",
   "Import WordPress WXR (XML)": "WordPress WXR (XML) importieren",
   "Import under page": "Importieren unter Seite",
   "Target language": "Zielsprache",

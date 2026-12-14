@@ -1,7 +1,8 @@
-import { ApiError } from "@qino/qino";
+import { ApiError, sql } from "@qino/qino";
 
-import { contextFor, expand, matches } from "./pub/rules.mjs";
+import { contextFor, expand, matches, taxonomySlug } from "./pub/rules.mjs";
 
+import type { Ctx } from "@qino/qino";
 import type { Definition, FieldDef, Values } from "./mod.ts";
 
 export { contextFor, expand, matches };
@@ -10,6 +11,43 @@ export { contextFor, expand, matches };
 export function valueFields(fields: FieldDef[]): FieldDef[] {
   if (!fields.some(f => f.type === "clone")) return fields;
   return fields.flatMap(f => f.type === "clone" ? valueFields(f.sub_fields ?? []) : [f]);
+}
+
+export function loadTerms(fields: FieldDef[], values: Values, terms: Values[]) {
+  for (const field of valueFields(fields)) {
+    if (field.type !== "taxonomy" || !Number(field.load_terms)) continue;
+    const tax = taxonomySlug(String(field.taxonomy || "category"));
+    const ids = terms.filter(t => t.taxonomy === tax).map(t => String(t.id));
+    values[field.name] = ["radio", "select"].includes(String(field.field_type)) ? ids[0] ?? "" : ids;
+  }
+}
+
+// Called inside the field update transaction. A taxonomy shared by several fields is replaced once.
+export async function saveTerms(ctx: Ctx, pageId: number, updates: { fields: FieldDef[]; next: Values }[]) {
+  const assignments = new Map<string, Set<number>>();
+  for (const { fields, next } of updates) {
+    for (const field of valueFields(fields)) {
+      if (field.type !== "taxonomy" || !Number(field.save_terms) || !Object.hasOwn(next, field.name)) continue;
+      if (!ctx.user?.superuser) throw new ApiError(403, "Assigning taxonomy terms requires administrator access");
+      if (!ctx.app.modules.get("wp.taxonomy")) throw new ApiError(422, "Taxonomy module unavailable");
+      const tax = taxonomySlug(String(field.taxonomy || "category"));
+      const ids = assignments.get(tax) ?? new Set<number>();
+      for (const id of [next[field.name]].flat()) {
+        if (id === "" || id == null) continue;
+        if (!Number.isSafeInteger(Number(id)) || Number(id) < 1) throw new ApiError(422, "Invalid term ID");
+        ids.add(Number(id));
+      }
+      assignments.set(tax, ids);
+    }
+  }
+  const { db } = ctx.app;
+  for (const [tax, ids] of assignments) {
+    await db.exec`DELETE FROM wp_term_node WHERE page_id = ${pageId} AND term_id IN (SELECT id FROM wp_term WHERE taxonomy = ${tax})`;
+    if (!ids.size) continue;
+    const result = await db.exec`INSERT INTO wp_term_node (page_id, term_id)
+      SELECT ${pageId}, id FROM wp_term WHERE taxonomy = ${tax} AND id IN (${sql.join([...ids].map(id => sql`${id}`), ", ")})`;
+    if (result.affectedRows !== ids.size) throw new ApiError(422, "Term does not belong to the selected taxonomy");
+  }
 }
 
 export function matchesBlock(group: Definition, block: string, postType: string) {
@@ -53,7 +91,7 @@ export function validate(fields: FieldDef[], values: Values, parent: Values = {}
         String(f.max ?? "") && Number(value) > Number(f.max)) throw invalid();
     }
     if (Number(f.maxlength) > 0 && String(value).length > Number(f.maxlength)) throw invalid();
-    if (f.choices && !f.allow_custom && !f.other_choice && !f.create_options) {
+    if (f.choices && !Number(f.allow_custom) && !Number(f.other_choice) && !Number(f.create_options)) {
       for (const choice of [value].flat()) if (!Object.hasOwn(f.choices, String(choice))) throw invalid();
     }
   }

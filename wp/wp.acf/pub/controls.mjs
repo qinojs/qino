@@ -27,6 +27,29 @@ export function control(label, data, key, type = "text", props = {}) {
   return el("label", { className: "wp-form" }, label, input);
 }
 
+export function sortable(items, redraw) {
+  let dragging;
+  return (handle, index, target = handle) => {
+    handle.draggable = true;
+    handle.ondragstart = event => {
+      dragging = index;
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", String(index + 1));
+    };
+    handle.ondragend = () => dragging = undefined;
+    target.ondragover = event => { if (dragging != null) event.preventDefault(); };
+    target.ondrop = event => {
+      if (dragging == null) return;
+      event.preventDefault();
+      const from = dragging;
+      dragging = undefined;
+      if (from === index) return;
+      items.splice(index, 0, ...items.splice(from, 1));
+      redraw(index);
+    };
+  };
+}
+
 export function moveButtons(items, index, redraw, duplicate = structuredClone) {
   function move(by) {
     items.splice(index + by, 0, ...items.splice(index, 1));

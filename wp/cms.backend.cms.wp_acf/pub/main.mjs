@@ -1,4 +1,4 @@
-import { button, control, el, flex, grid, moveButtons } from "../../wp.acf/pub/controls.mjs";
+import { button, control, el, flex, grid, moveButtons, sortable } from "../../wp.acf/pub/controls.mjs";
 import { expand } from "../../wp.acf/pub/rules.mjs";
 import "../../wp.acf/pub/editor.mjs";
 
@@ -19,6 +19,10 @@ const key = prefix => prefix + "_" + crypto.randomUUID().replaceAll("-", "").sli
 const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 const panel = (title, ...content) => el("div", { className: "u2-card" }, el("div", { className: "-head" }, title), el("div", { className: "-body" }, ...content));
 const section = (title, ...content) => el("details", {}, el("summary", {}, title), ...content);
+
+function tabs(panels) {
+  return el("u2-tabs", {}, ...Object.entries(panels).flatMap(([title, panel]) => [el("h4", {}, title), panel]));
+}
 
 function download(items, filename = "acf-export.json") {
   const url = URL.createObjectURL(new Blob([JSON.stringify(items, null, 2)], { type: "application/json" }));
@@ -61,7 +65,7 @@ function duplicate(item) {
 const OPERATORS = { "==": "is equal to", "!=": "is not equal to" };
 
 function rules(owner, property, choices, options = {}) {
-  const root = el("div");
+  const root = el("div", { className: "u2-stack" });
   const location = property === "location";
   const selector = location ? "param" : "field";
   const operators = location ? OPERATORS : { ...OPERATORS, "==empty": "has no value", "!=empty": "has any value",
@@ -82,15 +86,19 @@ function rules(owner, property, choices, options = {}) {
         const operator = control("Condition", rule, "operator", operators);
         operator.onchange = draw;
         const values = options[rule[selector]];
+        const page = location && ["post", "page", "page_parent"].includes(rule.param);
         const value = rule.operator.endsWith("empty") ? null : control("Value", rule, "value", values && Object.keys(values).length ? values : "text");
-        root.append(flex(j ? "AND" : "", source, operator, value, button("−", () => {
+        if (page && value) value.lastChild.setAttribute("type", "qgcms-page");
+        const remove = button("−", () => {
           group.splice(j, 1);
           if (!group.length) groups.splice(i, 1);
           if (!groups.length && !location) owner[property] = 0;
           draw();
-        })));
+        });
+        remove.title = remove.ariaLabel = "Remove rule";
+        const add = button("+ AND", () => { group.splice(j + 1, 0, create()); draw(); });
+        root.append(el("div", { className: "u2-flex -rule" }, source, operator, value, flex(add, remove)));
       });
-      root.append(button("+ AND", () => { group.push(create()); draw(); }));
     });
     root.append(button(groups.length ? "+ OR" : "Add Rule", () => { owner[property] = [...groups, [create()]]; draw(); }));
   }
@@ -99,33 +107,22 @@ function rules(owner, property, choices, options = {}) {
 }
 
 function fieldList(items, sources, layouts = false, nested = false) {
-  const list = el("div", { className: "u2-stack" });
+  const list = el("div", { className: "u2-stack -fields" });
   const open = new Set();
-  let dragging;
+  const sort = sortable(items, () => {
+    draw();
+    list.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   function draw() {
     list.replaceChildren();
     if (items.length) list.append(el("small", { className: "-columns" }, "#", el("span", {}, "Label"), el("span", {}, "Name"), el("span", {}, layouts ? "Display" : "Type")));
     items.forEach((f, i) => {
       const title = el("summary", { className: "-head" });
       const refresh = () => title.replaceChildren(el("span", { className: "-columns" },
-        String(i + 1), el("strong", {}, f.label || "(no label)"), el("span", {}, f.name), el("span", {}, TYPES[f.type] ?? f.type ?? f.display)));
+        String(i + 1), el("strong", {}, f.label || "(no label)", +f.required ? " *" : ""), el("code", {}, f.name), el("span", {}, TYPES[f.type] ?? f.type ?? f.display)));
       refresh();
       const block = el("details", { open: open.has(f) }, title);
-      title.draggable = true;
-      title.ondragstart = e => {
-        dragging = i;
-        e.dataTransfer.setData("text/plain", f.key);
-      };
-      title.ondragover = e => { if (dragging != null) e.preventDefault(); };
-      title.ondragend = () => dragging = undefined;
-      title.ondrop = e => {
-        if (dragging == null) return;
-        e.preventDefault();
-        items.splice(i, 0, ...items.splice(dragging, 1));
-        dragging = undefined;
-        draw();
-        list.dispatchEvent(new Event("change", { bubbles: true }));
-      };
+      sort(title, i);
       block.ontoggle = () => block.open ? open.add(f) : open.delete(f);
       const label = control(layouts ? "Layout Label" : "Field Label", f, "label");
       const name = control(layouts ? "Layout Name" : "Field Name", f, "name", "text", { pattern: "[a-zA-Z0-9_\\-]*" });
@@ -135,7 +132,7 @@ function fieldList(items, sources, layouts = false, nested = false) {
       };
       const type = layouts ? control("Display", f, "display", ["block", "table", "row"]) : control("Field Type", f, "type", TYPES);
       type.onchange = () => { open.add(f); draw(); };
-      const body = el("div", { className: "-body u2-stack" }, grid(type, label, name), el("code", {}, f.key));
+      const body = el("div", { className: "-body u2-stack" }, grid(type, label, name));
       block.append(body);
       block.addEventListener("input", refresh);
       if (["select", "checkbox", "radio", "button_group"].includes(f.type)) {
@@ -146,16 +143,27 @@ function fieldList(items, sources, layouts = false, nested = false) {
           return [id.trim(), rest.join(":").trim() || id.trim()];
         }));
         body.append(choices);
+        if (f.type === "checkbox") body.append(control("Allow Custom", f, "allow_custom", "checkbox"));
+        if (f.type === "radio") body.append(control("Other", f, "other_choice", "checkbox"));
+        if (["radio", "button_group"].includes(f.type)) body.append(control("Allow Null", f, "allow_null", "checkbox"));
       }
       if (f.type === "repeater") {
         const labels = Object.fromEntries((f.sub_fields ?? []).filter(sub => sub.name).map(sub => [sub.key, sub.label]));
         body.append(grid(control("Layout", f, "layout", ["table", "block", "row"]), control("Collapsed", f, "collapsed", { "": "None", ...labels })));
         if (!nested) body.append(grid(control("Pagination", f, "pagination", "checkbox"), control("Rows per page", f, "rows_per_page", "number", { min: 1, placeholder: "20" })));
       }
-      if (f.type === "taxonomy") body.append(grid(control("Taxonomy", f, "taxonomy"), control("Appearance", f, "field_type", ["checkbox", "multi_select", "radio", "select"])));
+      if (f.type === "taxonomy") {
+        f.taxonomy ||= "category";
+        body.append(grid(control("Taxonomy", f, "taxonomy"), control("Appearance", f, "field_type", {
+          checkbox: "Checkbox", multi_select: "Multi Select", radio: "Radio Buttons", select: "Select",
+        })), grid(control("Return Value", f, "return_format", { id: "Term ID", object: "Term Object" }),
+          control("Allow Null", f, "allow_null", "checkbox"), control("Load Terms", f, "load_terms", "checkbox"),
+          control("Save Terms", f, "save_terms", "checkbox")));
+      }
       if (["date_picker", "time_picker", "date_time_picker"].includes(f.type)) {
         body.append(grid(control("Display Format", f, "display_format"), control("Return Format", f, "return_format")));
       }
+      if (f.type === "true_false") body.append(control("Message", f, "message"));
       if (f.type === "message") body.append(control("Message", f, "message", "textarea"));
       if (["select", "user", "post_object", "page_link"].includes(f.type)) body.append(flex(control("Multiple", f, "multiple", "checkbox"), control("Allow Null", f, "allow_null", "checkbox")));
       if (f.type === "clone") body.append(control("Clone", f, "clone", sources, { multiple: true }),
@@ -180,11 +188,24 @@ function fieldList(items, sources, layouts = false, nested = false) {
         }
         const candidates = Object.fromEntries(items.filter(o => o !== f && o.name).map(o => [o.key, o.label]));
         const values = Object.fromEntries(items.map(o => [o.key, o.type === "true_false" ? { 0: "No", 1: "Yes" } : o.choices]));
-        body.append(section("Validation", control("Required", f, "required", "checkbox")),
-          section("Presentation", control("Instructions", f, "instructions", "textarea"), control("Placeholder", f, "placeholder")),
-          section("Conditional Logic", rules(f, "conditional_logic", candidates, values)));
+        const general = el("div", { className: "u2-stack" }, ...body.children, el("small", {}, "Key · ", el("code", {}, f.key)));
+        const validation = flex(control("Required", f, "required", "checkbox"));
+        if (["text", "textarea", "email", "password", "url"].includes(f.type)) validation.append(control("Character Limit", f, "maxlength", "number", { min: 0 }));
+        const presentation = grid(control("Instructions", f, "instructions", "textarea"));
+        if (["text", "textarea", "email", "number", "url", "password"].includes(f.type)) presentation.append(control("Placeholder", f, "placeholder"));
+        if (f.type === "true_false") presentation.append(control("Stylized UI", f, "ui", "checkbox"),
+          control("On Text", f, "ui_on_text"), control("Off Text", f, "ui_off_text"));
+        if (f.type === "checkbox") presentation.append(control("Toggle All", f, "toggle", "checkbox"));
+        if (["checkbox", "radio", "button_group"].includes(f.type)) presentation.append(control("Layout", f, "layout", ["vertical", "horizontal"]));
+        body.append(tabs({
+          General: general,
+          Validation: validation,
+          Presentation: presentation,
+          "Conditional Logic": rules(f, "conditional_logic", candidates, values),
+        }));
       }
-      body.append(moveButtons(items, i, draw, duplicate));
+      const close = button(layouts ? "Close Layout" : "Close Field", () => { block.open = false; title.focus(); });
+      body.append(el("div", { className: "u2-flex -Between -actions" }, moveButtons(items, i, draw, duplicate), layouts ? el("code", {}, f.key) : null, close));
       list.append(block);
     });
     list.append(button(layouts ? "+ Add Layout" : "+ Add Field", () => {
@@ -193,7 +214,7 @@ function fieldList(items, sources, layouts = false, nested = false) {
       items.push(f);
       open.add(f);
       draw();
-      list.lastElementChild.previousElementSibling.querySelector("input").focus();
+      list.lastElementChild.previousElementSibling.querySelector("input")?.focus();
     }));
   }
   draw();
@@ -231,9 +252,10 @@ class Builder extends HTMLElement {
       current = structuredClone(item);
       const g = current;
       kind = Object.keys(KINDS).find(k => g.key.startsWith(k + "_"));
-      const heading = control("Title", g, "title", "text", { required: true });
+      const heading = control(kind === "group" ? "Field Group Title" : "Title", g, "title", "text", { required: true });
+      g.active ??= true;
       this.replaceChildren(el("a", { href: link({ tab: kind }) }, "← " + KINDS[kind]),
-        el("div", { className: "wp-toolbar" }, heading, el("code", {}, g.key), el("button", {}, "Save Changes")));
+        el("div", { className: "u2-flex -title" }, heading, el("button", {}, "Save Changes")));
       if (kind === "group") {
         const sources = Object.fromEntries(items.flatMap(other => other.fields ? [[other.key, other.title], ...other.fields.map(f => [f.key, other.title + " → " + f.label])] : []));
         const locations = Object.fromEntries(LOCATIONS.map(k => [k, k.split("_").map(word => word[0].toUpperCase() + word.slice(1)).join(" ")]));
@@ -243,10 +265,12 @@ class Builder extends HTMLElement {
           post_status: { publish: "Published", draft: "Draft", future: "Scheduled", pending: "Pending review" },
           page_type: { front_page: "Front Page", top_level: "Top Level Page", child: "Child Page", parent: "Parent Page" },
         };
-        this.append(panel("Fields", fieldList(g.fields, sources)),
-          panel("Settings", el("h4", {}, "Location Rules · Show this field group if"), rules(g, "location", locations, values),
-            section("Presentation", grid(control("Style", g, "style", ["default", "seamless"]), control("Position", g, "position", ["normal", "side", "acf_after_title"]), control("Order No.", g, "menu_order", "number"))),
-            section("Group Settings", control("Active", g, "active", "checkbox"), control("Description", g, "description", "textarea"), control("Show in REST API", g, "show_in_rest", "checkbox"))));
+        const settings = tabs({
+          "Location Rules": el("div", { className: "u2-stack" }, el("strong", {}, "Show this field group if"), rules(g, "location", locations, values)),
+          Presentation: grid(control("Style", g, "style", ["default", "seamless"]), control("Position", g, "position", ["normal", "side", "acf_after_title"]), control("Order No.", g, "menu_order", "number")),
+          "Group Settings": grid(control("Active", g, "active", "checkbox"), control("Description", g, "description", "textarea"), control("Show in REST API", g, "show_in_rest", "checkbox")),
+        });
+        this.append(panel("Fields", fieldList(g.fields, sources)), panel("Settings", settings));
         const preview = section("Preview");
         preview.ontoggle = () => {
           if (!preview.open) return;
@@ -271,7 +295,7 @@ class Builder extends HTMLElement {
       }));
       raw.oninput = () => raw.setCustomValidity("");
       advanced.ontoggle = () => { if (advanced.open) raw.value = JSON.stringify(g, null, 2); };
-      this.append(advanced);
+      this.append(advanced, el("small", {}, "Key · ", el("code", {}, g.key)));
     };
     const list = () => {
       const nav = el("nav", { className: "wp-tabs" });
@@ -303,7 +327,7 @@ class Builder extends HTMLElement {
       const group = kind === "group";
       const columns = group ? ["Title", "Location", "Fields", "Status"] : ["Title", "Key", "Status"];
       const body = el("tbody");
-      const table = el("table", { className: "u2-table" },
+      const table = el("table", { className: "u2-table -definitions" },
         el("thead", {}, el("tr", {}, ...columns.map(text => el("th", { scope: "col" }, text)))), body);
       const locationLabel = rule => {
         const page = rule.param === "options_page" && items.find(p => p.menu_slug === rule.value);
@@ -333,6 +357,7 @@ class Builder extends HTMLElement {
           row.append(locations, el("td", {}, item.fields.length));
         } else row.append(el("td", {}, item.menu_slug || item[kind] || item.key));
         row.append(el("td", {}, item.active === false ? "Inactive" : "Active"));
+        [...row.cells].forEach((cell, index) => cell.dataset.label = columns[index]);
         body.append(row);
       }
       const add = button("+ Add New", () => edit({ key: key(kind), title: "", active: true,

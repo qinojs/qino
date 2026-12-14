@@ -1,4 +1,7 @@
 wp-acf-builder {
+  container-type: inline-size;
+  & u2-tabs { position: relative; }
+  & u2-tabs > [role=tabpanel][hidden] { position: absolute; inline-size: 100%; }
   & .-columns {
     display: grid;
     grid-template-columns: 2em minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr);
@@ -6,8 +9,48 @@ wp-acf-builder {
     flex-grow: 1;
   }
   & summary { display: flex; align-items: center; }
-  & .wp-toolbar { align-items: center; }
   & .u2-table { overflow-wrap: anywhere; }
+  & .-definitions th { white-space: nowrap; }
   & tbody > tr[hidden] { display: none; }
   & .u2-grid { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
+}
+
+.wp-split.wp-acf-admin {
+  max-inline-size: 82rem;
+  & > :is(form, nav, .u2-card) { inline-size: 100%; }
+  & :is(.wp-form, .u2-grid, .u2-stack, .u2-flex, u2-tabs, details) { min-inline-size: 0; }
+  & .wp-form { align-items: start; }
+  & .wp-form > :is(input:not([type=checkbox], [type=radio]), textarea, select) {
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  & .-title, & .-rule { align-items: end; }
+  & .-title > label { flex: 1 1 20rem; }
+  & .-rule > label { flex: 1 1 10rem; }
+  & .-rule > label:nth-child(2) { flex-grow: 0; }
+  & .-actions { align-items: center; }
+  & .u2-stack > button { align-self: start; }
+  & .u2-stack.-fields > button { align-self: end; }
+  & :is(code, .-columns > *) { overflow-wrap: anywhere; min-inline-size: 0; }
+  & :is(.wp-row-actions, .u2-flex) { flex-wrap: wrap; }
+  & .-columns { column-gap: var(--gap); }
+}
+
+wp-acf-builder {
+  @container (max-width: 40rem) {
+    & u2-tabs::part(tablist) { flex-wrap: wrap; }
+    & .-fields .-columns { grid-template-columns: 1.5em minmax(0, 1fr) minmax(6rem, 32%); }
+    & .-fields small.-columns > :nth-child(2) { display: none; }
+    & .-fields .-columns > code { grid-area: 2 / 2 / 3 / -1; }
+    & .-definitions {
+      display: block;
+      & thead { display: none; }
+      & tbody { display: block; }
+      & tbody tr:not([hidden]) { display: flex; flex-wrap: wrap; }
+      & td:first-child { flex-basis: 100%; }
+      & td > div:not(.wp-row-actions) { display: inline; }
+      & td:not(:first-child)::before { content: attr(data-label) " · "; }
+    }
+  }
 }

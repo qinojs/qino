@@ -20,12 +20,14 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const t = node.app.t.in(name);
   let notice = "";
+  let missingPages: number[] = [];
   if (vars.run_import && typeof vars.xml === "string" && vars.xml.trim()) {
     const res = await importWxr(node.app, vars.xml, {
       parentPageId: Number(vars.parent_id) || 1,
       lang: String(vars.lang || ctx.lang),
       downloadMedia: !!vars.download_media,
     });
+    missingPages = res.missingPages;
     notice = `Imported ${res.imported} page(s), ${res.terms} term link(s), ${res.comments} comment(s)${res.media ? `, and ${res.media} media file(s)` : ""}.`;
   }
 
@@ -49,6 +51,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <div class="u2-card -main">
       <div class=-head>${t`Import WordPress WXR (XML)`}</div>
       ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
+      ${missingPages.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF links to WordPress IDs missing from the import`} · ${missingPages.join(", ")}</u2-alert>` : ""}
       <form method=post class=wp-form>${node.cms.formFields(node)}
         <div class=u2-grid style="--u2-Gap:.75rem">
           <label>${t`Import under page`}

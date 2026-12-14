@@ -1,8 +1,9 @@
 import { html, sql } from "@qino/qino";
-import { sanitizeHtml } from "@qino/qino/cms";
+import { sanitizeHtml, WRITE } from "@qino/qino/cms";
 
-import { contextFor, expand, matches, matchesBlock, validate, valueFields } from "../wp.acf/fields.ts";
-import { optionStorage, setPageFields } from "../wp.acf/mod.ts";
+import { contextFor, expand, loadTerms, matches, matchesBlock, saveTerms, validate, valueFields } from "../wp.acf/fields.ts";
+import { taxonomySlug } from "../wp.acf/pub/rules.mjs";
+import { definitions, optionStorage, setPageFields } from "../wp.acf/mod.ts";
 
 import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -42,10 +43,21 @@ function dateLabel(f: FieldDef, value: string, lang: string) {
   });
 }
 
-function display(ctx: Ctx, fields: FieldDef[], values: Values): HtmlString {
+function display(ctx: Ctx, fields: FieldDef[], values: Values, terms: Values[]): HtmlString {
   const appUrl = ctx.req.appUrl;
   function single(f: FieldDef, item: unknown): HtmlString {
     const obj = item && typeof item === "object" ? item as Values : {};
+    if (f.type === "taxonomy" && ctx.app.modules.get("wp.taxonomy")) {
+      const tax = taxonomySlug(String(f.taxonomy || "category"));
+      const term = terms.find(t => t.taxonomy === tax && String(t.id) === String(item));
+      if (term) return html`${term.name}`;
+      ctx.res.html.scripts.add(ctx.req.moduleUrl + "wp.acf/pub/terms.mjs");
+      return html`<wp-acf-term data-taxonomy="${tax}" data-id="${item}">…</wp-acf-term>`;
+    }
+    if (["relationship", "post_object", "page_link"].includes(f.type) && /^[1-9]\d*$/.test(String(item))) {
+      ctx.res.html.scripts.add(ctx.req.moduleUrl + "wp.acf/pub/links.mjs");
+      return html`<wp-acf-page data-id="${item}"><a href="${appUrl}?cmspid=${item}&amp;lang=${ctx.lang}">${f.label}</a></wp-acf-page>`;
+    }
     if (f.type === "icon_picker") {
       if (obj.type === "media_library" && Number(obj.value) > 0) return html`<img loading=lazy src="${appUrl}dbFile/${Number(obj.value)}/" alt="">`;
       if (obj.type === "url" && /^https?:\/\//i.test(String(obj.value))) return html`<img loading=lazy src="${obj.value}" alt="">`;
@@ -58,7 +70,7 @@ function display(ctx: Ctx, fields: FieldDef[], values: Values): HtmlString {
       return f.type === "file" ? html`<a href="${src}">${f.label}</a>` : html`<img loading=lazy src="${src}" alt="">`;
     }
     if (f.type === "true_false") return html`${Number(item) ? f.ui_on_text || "✓" : f.ui_off_text || "—"}`;
-    const url = f.type === "link" ? obj.url : f.type === "url" ? item : "";
+    const url = f.type === "link" ? obj.url : f.type === "url" || f.type === "page_link" ? item : "";
     if (typeof url === "string" && /^(https?:\/\/|\/)/i.test(url)) return html`<a href="${url}">${obj.title || url}</a>`;
     if (typeof item === "object") return html`${obj.address ?? obj.title}`;
     return html`${f.choices?.[String(item)] ?? item}`;
@@ -66,8 +78,14 @@ function display(ctx: Ctx, fields: FieldDef[], values: Values): HtmlString {
   const entries = (defs: FieldDef[], data: Values, context: Values) => {
     const scope = contextFor(defs, data, context);
     const result = new Map<FieldDef, HtmlString>();
+    let hidden = false;
     for (const f of defs) {
-      if (!matches(f.conditional_logic, scope)) continue;
+      if (f.type === "tab" || f.type === "accordion") {
+        hidden = !matches(f.conditional_logic, scope);
+        if (!hidden) result.set(f, html``);
+        continue;
+      }
+      if (hidden || !matches(f.conditional_logic, scope)) continue;
       if (f.type === "clone") {
         const content = entries(f.sub_fields ?? [], data, scope);
         if (content.size && f.display === "group") result.set(f, list(content));
@@ -79,7 +97,7 @@ function display(ctx: Ctx, fields: FieldDef[], values: Values): HtmlString {
       const items = (Array.isArray(value) ? value : [value]).filter(v => v != null && v !== "");
       if (!items.length) continue;
       const children = f.sub_fields ?? [];
-      if (f.type === "repeater" && (!f.layout || f.layout === "table")) {
+      if (f.type === "repeater" && (!f.layout || f.layout === "table") && children.every(child => child.name)) {
         const rows = items.map(row => entries(children, row, scope));
         const columns = children.flatMap(field => field.type === "clone" && field.display !== "group"
           ? valueFields(field.sub_fields ?? []) : [field]).filter(field => rows.some(row => row.has(field)));
@@ -111,9 +129,34 @@ function display(ctx: Ctx, fields: FieldDef[], values: Values): HtmlString {
     }
     return result;
   };
-  const list = (pairs: Map<FieldDef, HtmlString>): HtmlString => html`<dl class=-list>
-    ${Array.from(pairs, ([f, value]) => html`<dt>${f.label}</dt><dd>${value}</dd>`)}
-  </dl>`;
+  function list(pairs: Map<FieldDef, HtmlString>): HtmlString {
+    const result: HtmlString[] = [];
+    let tabs: HtmlString[] = [];
+    let section: FieldDef | undefined;
+    let items: HtmlString[] = [];
+    function flush() {
+      if (!items.length) return;
+      const content = html`<dl class=-list>${items}</dl>`;
+      if (section?.type === "tab") tabs.push(html`<h4>${section.label}</h4><article>${content}</article>`);
+      else if (section) result.push(html`<details${Number(section.open) ? " open" : ""}><summary>${section.label}</summary>${content}</details>`);
+      else result.push(content);
+      items = [];
+    }
+    function endTabs() {
+      if (tabs.length) result.push(html`<u2-tabs>${tabs}</u2-tabs>`);
+      tabs = [];
+    }
+    for (const [f, value] of pairs) {
+      if (f.type === "tab" || f.type === "accordion") {
+        flush();
+        if (f.type !== "tab" || Number(f.endpoint)) endTabs();
+        section = f.type === "accordion" && Number(f.endpoint) ? undefined : f;
+      } else items.push(html`<dt>${f.label}</dt><dd>${value}</dd>`);
+    }
+    flush();
+    endTabs();
+    return html`${result}`;
+  }
   return list(entries(fields, values, {}));
 }
 
@@ -134,12 +177,17 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
     } catch { /* Invalid block settings should not hide the fields. */ }
   }
   const multiple = name && !options;
-  const type = multiple ? sql`UNION ALL SELECT NULL, NULL, NULL, NULL, post_type FROM wp_acf_post WHERE page_id = ${page.id}` : sql``;
-  const fields = options ? sql`` : sql`UNION ALL SELECT group_slug, NULL, NULL, field_key, value
+  const type = multiple ? sql`UNION ALL SELECT NULL, NULL, NULL, NULL, post_type, NULL FROM wp_acf_post WHERE page_id = ${page.id}` : sql``;
+  const fields = options ? sql`` : sql`UNION ALL SELECT group_slug, NULL, NULL, field_key, value, NULL
     FROM wp_field_value WHERE page_id = ${owner} ${multiple ? sql`` : sql`AND group_slug = ${key}`}`;
   const selected = multiple ? sql`slug = ${key} OR slug IN (SELECT group_slug FROM wp_field_value WHERE page_id = ${owner})` : sql`slug = ${key}`;
-  const rows = key ? await node.app.db.query`SELECT slug, fields_json, options_json, NULL AS field_key, NULL AS value FROM wp_field_group
-    WHERE ${selected} OR EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND fields_json LIKE ${'%"type":"clone"%'}) ${fields} ${type}` : [];
+  const hasTerms = !options && node.app.modules.get("wp.taxonomy");
+  const assigned = hasTerms ? sql`UNION ALL SELECT t.taxonomy, NULL, NULL, NULL, t.name, t.id
+    FROM wp_term_node n JOIN wp_term t ON t.id = n.term_id WHERE n.page_id = ${page.id}
+    AND EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND (fields_json LIKE ${'%"type":"taxonomy"%'} OR fields_json LIKE ${'%"type":"clone"%'}))` : sql``;
+  const rows = key ? await node.app.db.query`SELECT slug, fields_json, options_json, NULL AS field_key, NULL AS value, NULL AS term_id FROM wp_field_group
+    WHERE ${selected} OR EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND fields_json LIKE ${'%"type":"clone"%'}) ${fields} ${type} ${assigned}` : [];
+  const terms = rows.filter(row => row.term_id != null).map(row => ({ id: row.term_id, taxonomy: row.slug, name: row.value }));
   const definitions = rows.filter(row => row.fields_json != null);
   const stored = Object.groupBy(rows.filter(row => row.field_key != null), row => String(row.slug));
   const postType = String(rows.find(row => row.slug == null)?.value || (page.vs.visible ? "page" : "post"));
@@ -153,22 +201,40 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
     const values: Values = options
       ? JSON.parse(String(definitions.find(row => row.slug === key)?.options_json))[optionStorage(node.settings.post_id())] ?? {}
       : Object.fromEntries((stored[group.key] ?? []).map(row => [row.field_key, JSON.parse(String(row.value))]));
+    if (hasTerms) loadTerms(group.fields, values, terms);
     if (edit && (vars.group ?? key) === group.key && typeof vars.acf === "string") {
       const submitted = JSON.parse(vars.acf);
       validate(group.fields, submitted);
       const next = Object.fromEntries(valueFields(group.fields).filter(f => f.name && Object.hasOwn(submitted, f.name)).map(f => [f.name, submitted[f.name]]));
-      await setPageFields(node.app, owner, group.key, next);
+      await node.app.db.transaction(async () => {
+        await saveTerms(ctx, page.id, [{ fields: group.fields, next }]);
+        await setPageFields(node.app, owner, group.key, next);
+      });
       for (const [name, value] of Object.entries(next)) values[name] = value;
     }
     sections.push(html.async`
-      ${display(ctx, group.fields, values)}
+      ${display(ctx, group.fields, values, terms)}
       ${edit ? html.async`<details><summary>${node.app.t`Edit`} · ${group.title}</summary>
         <form method=post>${node.cms.formFields(node)}<input type=hidden name=group value="${group.key}">
           <wp-acf-fields data-group="${JSON.stringify(group)}" data-values="${JSON.stringify(values)}"></wp-acf-fields>
           <button>${node.app.t`Save fields`}</button>
         </form></details>` : ""}`);
   }
-  return html.async`<section class="wp-acf u2-width">${sections}${children}</section>`;
+  const source = edit && owner === page.id ? html` data-page="${page.id}" data-group="${key}"` : "";
+  return html.async`<section class="wp-acf u2-width"${source}>${sections}${children}</section>`;
 }
 
-export const cms = { node: { render, settingsSchema, css: ["pub/main.css"] } };
+async function api(node: Node, vars: Values) {
+  if (vars.do !== "groups" || await node.access() < WRITE) return [];
+  const items = await definitions(node.app);
+  const pages = items.filter(p => p.key.startsWith("ui_options_page_") && p.active !== false);
+  return items.filter(g => g.fields && g.active !== false).map(group => ({
+    key: group.key,
+    title: group.title,
+    optionsOnly: !!group.location?.length && group.location.every(and => and.some(rule => rule.param === "options_page" && rule.operator === "==")),
+    options: pages.filter(page => group.location?.length && matches(group.location, { options_page: page.menu_slug }))
+      .map(page => ({ title: page.title, post_id: optionStorage(page.post_id) })),
+  }));
+}
+
+export const cms = { node: { render, settingsSchema, css: ["pub/main.css"], widget: "pub/widget.js", api } };

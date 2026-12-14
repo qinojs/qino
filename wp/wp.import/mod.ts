@@ -5,7 +5,7 @@ import { expand, matchesBlock, valueFields } from "../wp.acf/fields.ts";
 import { fromMeta } from "../wp.acf/meta.ts";
 import { definitions, setPageFields } from "../wp.acf/mod.ts";
 import { setPagePassword } from "../wp.password/mod.ts";
-import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
+import { assignTerm, ensureTerm, slugify } from "../wp.taxonomy/mod.ts";
 import { upsertPageMeta } from "../wp.workflow/mod.ts";
 
 import type { App } from "@qino/qino";
@@ -155,7 +155,7 @@ export async function importWxr(
   app: App,
   xml: string,
   { parentPageId = 1, lang, downloadMedia = false }: { parentPageId?: number; lang?: string; downloadMedia?: boolean } = {},
-): Promise<{ imported: number; comments: number; terms: number; media: number; pageIds: number[] }> {
+): Promise<{ imported: number; comments: number; terms: number; media: number; pageIds: number[]; missingPages: number[] }> {
   const acf = app.modules.get("wp.acf");
   const defs = acf ? await definitions(app) : [];
   const groups = expand(defs);
@@ -211,6 +211,16 @@ export async function importWxr(
     }
   }
 
+  const termIds = new Map<string, number>();
+  const terms = new Map<string, number>();
+  if (groups.length) {
+    for (const [, kind, block] of xml.split("<item>", 1)[0].matchAll(/<wp:(category|tag|term)>([\s\S]*?)<\/wp:\1>/g)) {
+      const id = Number(tagValue(block, "wp:term_id"));
+      const taxonomy = kind === "term" ? tagValue(block, "wp:term_taxonomy") : kind;
+      const slug = tagValue(block, kind === "category" ? "wp:category_nicename" : "wp:" + kind + "_slug");
+      if (id && taxonomy && slug) termIds.set(slugify(taxonomy) + ":" + slugify(slug), id);
+    }
+  }
   const pageByOrigId = new Map<number, Node>();
   const pageIds: number[] = [];
   let commentCount = 0;
@@ -285,6 +295,9 @@ export async function importWxr(
     if (item.sticky) await upsertPageMeta(app, page.id, { sticky: true });
     for (const term of item.terms) {
       const termId = await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug });
+      const tax = slugify(term.taxonomy);
+      const origId = termIds.get(tax + ":" + slugify(term.slug));
+      if (origId) terms.set(tax + ":" + origId, termId);
       await assignTerm(app, page.id, termId);
       termCount++;
     }
@@ -312,28 +325,23 @@ export async function importWxr(
     }
     pageIds.push(page.id);
   }
+  const missingPages = new Set<number>();
   if (groups.length) {
     const pages = new Map(Array.from(pageByOrigId, ([id, page]) => [id, page.id]));
     for (const [cont, block] of blocks) {
-      const data = { ...block.data };
-      for (const field of block.assigned.flatMap(g => valueFields(g.fields))) {
-        if (!field.name || !Object.hasOwn(data, field.key) || Object.hasOwn(data, "_" + field.name)) continue;
-        data[field.name] = data[field.key];
-        data["_" + field.name] = field.key;
-      }
       for (const group of block.assigned) {
-        const values = fromMeta(group.fields, data, "", { pages, media: fileByOrigId });
+        const values = fromMeta(group.fields, block.data, "", { pages, missingPages, terms, media: fileByOrigId, block: true });
         if (Object.keys(values).length) await setPageFields(app, cont.id, group.key, values);
       }
     }
     for (const [i, item] of ordered.entries()) {
       for (const group of groups) {
-        const values = fromMeta(group.fields, item.meta, "", { pages, media: fileByOrigId });
+        const values = fromMeta(group.fields, item.meta, "", { pages, missingPages, terms, media: fileByOrigId });
         if (Object.keys(values).length) await setPageFields(app, pageIds[i], group.key, values);
       }
     }
   }
-  return { imported: pageIds.length, comments: commentCount, terms: termCount, media: mediaCount, pageIds };
+  return { imported: pageIds.length, comments: commentCount, terms: termCount, media: mediaCount, pageIds, missingPages: [...missingPages] };
 }
 
 /** Export public/all CMS pages as portable JSON. */

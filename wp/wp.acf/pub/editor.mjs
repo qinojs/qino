@@ -1,17 +1,22 @@
-import { button, control, el, flex, grid, moveButtons } from "./controls.mjs";
-import { contextFor, matches } from "./rules.mjs";
+import { button, control, el, flex, grid, moveButtons, sortable } from "./controls.mjs";
+import { contextFor, matches, taxonomySlug } from "./rules.mjs";
 
 const TYPES = { textarea: "textarea", wysiwyg: "textarea", number: "number", range: "range", email: "email", url: "url",
-  password: "password", true_false: "checkbox", date_picker: "date", date_time_picker: "datetime-local",
+  password: "password", date_picker: "date", date_time_picker: "datetime-local",
   time_picker: "time", color_picker: "color", oembed: "url" };
 
-function picker(type, label, data, name, multiple, taxonomy) {
+function picker(type, label, data, name, multiple, max) {
+  const relationship = type === "relationship";
   const files = ["gallery", "image", "file"].includes(type);
   const chosen = () => [data[name]].flat().filter(Boolean).map(String);
-  const selected = el("div", { className: "u2-flex" });
+  const selected = el("div", { className: relationship ? "u2-stack" : "u2-flex" });
   const search = el("input", { type: "search", placeholder: files ? "Search media" : "Search" });
   const results = el("div", { className: "u2-stack" });
-  const field = el("fieldset", {}, el("legend", {}, label), selected, search, results);
+  const count = el("small");
+  const field = el("fieldset", {}, el("legend", {}, label));
+  if (relationship) field.append(grid(el("div", { className: "u2-stack" }, search, results),
+    el("div", { className: "u2-stack" }, count, selected)));
+  else field.append(selected, search, results);
   const titles = new Map();
   const config = JSON.parse(document.getElementById("qino-data")?.textContent || "{}");
   const root = config.qino?.appUrl ?? "/";
@@ -21,11 +26,29 @@ function picker(type, label, data, name, multiple, taxonomy) {
     field.dispatchEvent(new Event("input", { bubbles: true }));
   };
   function draw() {
-    selected.replaceChildren(...chosen().map((id, i, ids) => {
+    const ids = chosen();
+    const full = Number(max) > 0 && ids.length >= Number(max);
+    count.textContent = "Selected · " + ids.length + (Number(max) > 0 ? " / " + max : "");
+    for (const choice of results.querySelectorAll("button")) choice.disabled = full || ids.includes(choice.value);
+    const sort = sortable(ids, () => set(ids));
+    selected.replaceChildren(...ids.map((id, i) => {
       const preview = files && type !== "file" && /^\d+$/.test(id) ? el("img", { src: root + "dbFile/" + id + "/w-120/", width: 90, alt: titles.get(id) ?? id }) : null;
       const controls = moveButtons(ids, i, () => set(ids), null);
       if (!multiple) controls.children[0].hidden = controls.children[1].hidden = true;
-      return el("div", {}, preview, el("div", {}, titles.get(id) ?? "#" + id), controls);
+      const title = el("div", {}, titles.get(id) ?? "#" + id);
+      if (!titles.has(id) && ["relationship", "post_object", "page_link"].includes(type) && /^[1-9]\d*$/.test(id)) {
+        import("./links.mjs");
+        const page = el("wp-acf-page", {}, title.textContent);
+        page.dataset.id = id;
+        title.replaceChildren(page);
+      }
+      const row = el("div", {}, preview, title, controls);
+      if (multiple) {
+        const handle = preview ?? title;
+        handle.title = "Drag to reorder";
+        sort(handle, i, row);
+      }
+      return row;
     }));
   }
   let revision = 0;
@@ -36,21 +59,22 @@ function picker(type, label, data, name, multiple, taxonomy) {
       const { api } = await import("@qino/pub/api.js");
       const rows = type === "user"
         ? (await api["cms.frontend.search"].search.get({ pid: config.wpAcf.pageId, search: query })).users.map(user => ({ value: user.id, text: user.title }))
-        : type === "taxonomy"
-        ? (await api["wp.taxonomy"].terms.get(taxonomy ? { taxonomy } : {})).filter(t => t.name.toLowerCase().includes(query.toLowerCase())).map(t => ({ value: t.id, text: t.name }))
         : await api.cms[files ? "files" : "nodes"].get({ q: query });
       if (request !== revision) return;
-      results.replaceChildren(...rows.filter(r => !chosen().includes(String(r.value))).map(row => {
+      results.replaceChildren(...rows.filter(r => relationship || !chosen().includes(String(r.value))).map(row => {
         const id = String(row.value);
         titles.set(id, row.text);
-        return button(row.text, () => {
+        const choice = button(row.text, () => {
           set(multiple ? [...chosen(), id] : [id]);
+          if (relationship) return;
           search.value = "";
           results.replaceChildren();
         });
+        choice.value = id;
+        return choice;
       }));
       draw();
-    } catch (error) { results.textContent = error.message; }
+    } catch (error) { if (request === revision) results.textContent = error.message; }
   }
   let timer;
   search.oninput = () => { clearTimeout(timer); timer = setTimeout(find, 250); };
@@ -59,7 +83,114 @@ function picker(type, label, data, name, multiple, taxonomy) {
   return field;
 }
 
-function input(f, data, redraw, children, pages) {
+function choices(f, label, data) {
+  const multi = f.type === "checkbox";
+  const selected = [data[f.name]].flat().map(String).filter(Boolean);
+  const id = crypto.randomUUID();
+  const list = el("div", { className: f.layout === "horizontal" ? "u2-flex" : "u2-stack" });
+  const box = el("fieldset", {}, el("legend", {}, label), list);
+  const inputs = [];
+  const toggle = multi && +f.toggle ? el("input", { type: "checkbox" }) : null;
+  function sync() {
+    const values = inputs.filter(input => input.checked).map(input => input.value).filter(Boolean);
+    data[f.name] = multi ? [...new Set(values)] : values[0] ?? "";
+    updateToggle();
+  }
+  function add(key, text) {
+    const choice = el("input", { type: multi ? "checkbox" : "radio", value: key, name: id, checked: selected.includes(key) });
+    inputs.push(choice);
+    choice.oninput = sync;
+    list.append(el("label", {}, choice, text));
+    return choice;
+  }
+  if (toggle) {
+    list.append(el("label", {}, toggle, "Toggle All"));
+    toggle.oninput = () => {
+      for (const input of inputs) input.checked = toggle.checked;
+      sync();
+    };
+  }
+  for (const [key, text] of Object.entries(f.choices ?? {})) add(key, text);
+  const custom = selected.filter(key => !Object.hasOwn(f.choices ?? {}, key));
+  function other(key) {
+    const entry = el("input", { type: "text", ariaLabel: "Other", placeholder: "Other", value: key });
+    const choice = add(key, "Other");
+    const row = list.lastChild;
+    list.append(flex(row, entry));
+    entry.oninput = () => {
+      choice.value = entry.value;
+      choice.checked = !!entry.value;
+      sync();
+    };
+  }
+  if (multi && +f.allow_custom) {
+    custom.forEach(other);
+    box.append(button("+ Add choice", () => {
+      other("");
+      updateToggle();
+      list.lastChild.querySelector("input[type=text]").focus();
+    }));
+  } else if (f.type === "radio" && +f.other_choice) other(custom[0] ?? "");
+  if (!multi && +f.allow_null) box.append(button("Clear", () => {
+    for (const input of inputs) input.checked = false;
+    sync();
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  }));
+  function updateToggle() {
+    if (!toggle) return;
+    toggle.checked = !!inputs.length && inputs.every(input => input.checked);
+    toggle.indeterminate = !toggle.checked && inputs.some(input => input.checked);
+  }
+  updateToggle();
+  return box;
+}
+
+function rowLabel(field, row) {
+  if (!field || field.type === "password") return "";
+  const value = row[field.name];
+  if (value == null || value === "") return "";
+  if (typeof value === "object") return value.title || value.address || "";
+  return field.choices?.[value] ?? String(value);
+}
+
+function collapseRow(tr, row, cells, field, closed) {
+  const title = el("td", { colSpan: cells.length });
+  const toggle = button("", () => expand(closed.has(row)));
+  function expand(open) {
+    if (open) closed.delete(row);
+    else {
+      closed.add(row);
+      title.textContent = rowLabel(field, row) || field.label;
+    }
+    title.hidden = open;
+    for (const cell of cells) cell.hidden = !open;
+    toggle.textContent = open ? "▾" : "▸";
+    toggle.ariaExpanded = String(open);
+    toggle.title = toggle.ariaLabel = open ? "Collapse row" : "Expand row";
+  }
+  tr.firstChild.append(toggle);
+  tr.firstChild.after(title);
+  tr.addEventListener("invalid", () => expand(true), true);
+  expand(!closed.has(row));
+}
+
+function taxonomyField(f, label, data) {
+  const container = el("div", {}, label);
+  const type = f.field_type || "checkbox";
+  import("./terms.mjs").then(async ({ terms }) => {
+    if (!container.isConnected) return;
+    const names = await terms(container, taxonomySlug(f.taxonomy));
+    const options = Object.fromEntries(names);
+    const multiple = type === "multi_select";
+    const field = ["checkbox", "radio"].includes(type)
+      ? choices({ ...f, type, choices: options }, label, data)
+      : control(label, data, f.name, multiple ? options : { "": "—", ...options }, { multiple, required: !!+f.required });
+    container.replaceChildren(field);
+  }).catch(error => container.append(el("small", {}, error.message)));
+  return container;
+}
+
+function input(f, data, redraw, children, pages, closed) {
   const { type, name } = f;
   const label = f.label + (Number(f.required) ? " *" : "");
   const required = !!Number(f.required);
@@ -72,10 +203,11 @@ function input(f, data, redraw, children, pages) {
     return el("fieldset", {}, el("legend", {}, label), content);
   }
   if (type === "group") return el("fieldset", {}, el("legend", {}, label), children(f.sub_fields, data[name] ||= {}));
-  if (["file", "image", "gallery", "relationship", "post_object", "page_link", "taxonomy"].includes(type) ||
+  if (type === "taxonomy") return taxonomyField(f, label, data);
+  if (["file", "image", "gallery", "relationship", "post_object", "page_link"].includes(type) ||
     type === "user" && JSON.parse(document.getElementById("qino-data")?.textContent || "{}").wpAcf?.users) {
-    const multiple = !!+f.multiple || ["gallery", "relationship"].includes(type) || ["checkbox", "multi_select"].includes(f.field_type);
-    return picker(type, label, data, name, multiple, f.taxonomy);
+    const multiple = !!+f.multiple || ["gallery", "relationship"].includes(type);
+    return picker(type, label, data, name, multiple, f.max);
   }
   if (type === "icon_picker") {
     const tabs = f.tabs?.length ? f.tabs : ["dashicons", "media_library", "url"];
@@ -105,6 +237,7 @@ function input(f, data, redraw, children, pages) {
       if (size) pages.set(rows, Math.floor(index / size));
       redraw();
     };
+    const sort = sortable(rows, show);
     const collapsed = f.sub_fields?.find(sub => sub.key === f.collapsed);
     const counts = layouts.length ? Object.groupBy(rows, row => row.acf_fc_layout) : {};
     const count = layout => counts[layout.name]?.length ?? 0;
@@ -118,28 +251,43 @@ function input(f, data, redraw, children, pages) {
       const fields = layout?.sub_fields ?? f.sub_fields;
       const controls = moveButtons(rows, i, show, canAdd(layout) ? structuredClone : null);
       controls.lastChild.disabled = rows.length <= +f.min || !!layout && count(layout) <= +layout.min;
+      if (type === "repeater") {
+        const insert = button("+", () => { rows.splice(i, 0, {}); show(i); }, full);
+        insert.title = insert.ariaLabel = "Insert row before";
+        controls.prepend(insert);
+      }
       const content = children(fields, row);
       if (table) {
         const cells = [...content.children].map(box => {
-          const label = box.querySelector("label");
-          if (label?.lastChild instanceof HTMLElement && label.firstChild?.nodeType === Node.TEXT_NODE) {
-            label.lastChild.setAttribute("aria-label", label.firstChild.textContent);
+          const label = box.querySelector(":scope > label.wp-form");
+          const input = label?.querySelector("input, select, textarea");
+          if (input && label.firstChild?.nodeType === Node.TEXT_NODE) {
+            input.setAttribute("aria-label", label.firstChild.textContent);
             label.firstChild.remove();
           }
           return el("td", {}, box);
         });
-        body.append(el("tr", {}, el("td", {}, String(i + 1)), ...cells, el("td", {}, controls)));
+        const handle = el("th", { scope: "row", title: "Drag to reorder" }, String(i + 1));
+        const tr = el("tr", {}, handle, ...cells, el("td", {}, controls));
+        if (collapsed) collapseRow(tr, row, cells, collapsed, closed);
+        sort(handle, i, tr);
+        body.append(tr);
       } else {
-        const summary = el("summary");
-        const label = () => summary.textContent = (i + 1) + ". " + (layout?.label || collapsed && row[collapsed.name] || f.label);
+        const summary = el("summary", { title: "Drag to reorder" });
+        const label = () => summary.textContent = (i + 1) + ". " + (layout?.label || rowLabel(collapsed, row) || f.label);
         label();
         if (collapsed) content.addEventListener("input", label);
-        list.append(el("details", { open: true }, summary, content, controls));
+        const details = el("details", { open: !closed.has(row) }, summary, content, controls);
+        details.addEventListener("invalid", () => details.open = true, true);
+        details.ontoggle = () => details.open ? closed.delete(row) : closed.add(row);
+        sort(summary, i, details);
+        list.append(details);
       }
     }
     const add = row => { rows.push(row); show(rows.length - 1); };
     if (type === "flexible_content") {
-      list.append(flex(...layouts.map(l => button("+ " + l.label, () => add({ acf_fc_layout: l.name }), !canAdd(l)))));
+      const actions = flex(...layouts.map(l => button("+ " + l.label, () => add({ acf_fc_layout: l.name }), !canAdd(l))));
+      list.append(el("details", {}, el("summary", {}, f.button_label || "Add Row"), actions));
     } else list.append(button(f.button_label || "Add Row", () => add({}), full));
     if (last) list.append(flex(
       button("Previous", () => show(start - size), !page),
@@ -155,18 +303,21 @@ function input(f, data, redraw, children, pages) {
       : grid(control("Address", obj, "address"), control("Latitude", obj, "lat", "number", { step: "any" }),
         control("Longitude", obj, "lng", "number", { step: "any" })));
   }
-  if (["checkbox", "radio", "button_group"].includes(type)) {
-    const multi = type === "checkbox";
-    const selected = [value].flat().map(String);
-    const id = crypto.randomUUID();
-    const box = el("fieldset", {}, el("legend", {}, label));
-    for (const [key, text] of Object.entries(f.choices ?? {})) {
-      const choice = el("input", { type: multi ? "checkbox" : "radio", value: key, name: id, checked: selected.includes(key) });
-      choice.oninput = () => data[name] = multi ? Array.from(box.querySelectorAll(":checked"), c => c.value) : key;
-      box.append(el("label", {}, choice, text));
+  if (type === "true_false") {
+    const field = control(label, data, name, "checkbox", { required });
+    const check = field.lastChild;
+    if (+f.ui) {
+      check.role = "switch";
+      check.setAttribute("switch", "");
+      const state = el("span");
+      check.oninput = () => state.textContent = check.checked ? f.ui_on_text || "Yes" : f.ui_off_text || "No";
+      check.oninput();
+      field.append(state);
     }
-    return box;
+    if (f.message) field.append(el("span", {}, f.message));
+    return field;
   }
+  if (["checkbox", "radio", "button_group"].includes(type)) return choices(f, label, data);
   if (type === "select") return control(label, data, name, f.allow_null ? { "": "—", ...f.choices } : f.choices ?? {}, { multiple: !!+f.multiple, required });
   if (type === "user" && (Array.isArray(value) || +f.multiple)) {
     const list = control(label + " · IDs", { ids: [value].flat().filter(Boolean).join(", ") }, "ids", "text", { required });
@@ -198,9 +349,10 @@ export class AcfFields extends HTMLElement {
     if (this.childElementCount) return;
     const group = JSON.parse(this.dataset.group);
     const values = this.values = JSON.parse(this.dataset.values || "{}");
-    const hidden = el("input", { type: "hidden", name: "acf" });
+    const hidden = el("input", { type: "hidden", name: this.getAttribute("name") || "acf" });
     const checks = [];
     const pages = new WeakMap();
+    const closed = new WeakSet();
     const update = () => {
       for (const check of checks) check();
       hidden.value = JSON.stringify(values);
@@ -238,7 +390,7 @@ export class AcfFields extends HTMLElement {
           Object.defineProperty(data, f.name, { value: structuredClone(f.default_value ?? fallback), enumerable: true, writable: true, configurable: true });
         }
         const box = el("fieldset", { style: "min-inline-size:0" },
-          input(f, data, draw, (sub, obj) => render(sub ?? [], obj, context), data === values ? pages : null), f.instructions && el("small", {}, f.instructions));
+          input(f, data, draw, (sub, obj) => render(sub ?? [], obj, context), data === values ? pages : null, closed), f.instructions && el("small", {}, f.instructions));
         checks.push(() => {
           box.disabled = box.hidden = !matches(f.conditional_logic, context);
           box.className = box.hidden ? "" : "u2-unstyle";

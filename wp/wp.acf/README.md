@@ -4,7 +4,7 @@
 
 1. In WordPress, use **ACF → Tools → Export** to download JSON. Use **Tools → Export** for the WXR file containing pages, posts and their metadata.
 2. In Qino, open **Custom Fields (ACF) → Tools**. Import the JSON first. The importer accepts a single Local JSON object or an array. Matching keys replace definitions. Unrecognized settings stay in the JSON.
-3. In **WordPress Import / Export**, import the WXR file. Select media downloads to copy attachments. Fields are linked through WordPress's hidden field-key references. Post relationships can only be remapped when the referenced posts are in the same import.
+3. In **WordPress Import / Export**, import the WXR file. Select media downloads to copy attachments. Fields are linked through WordPress's hidden field-key references. Include the related posts in the same WXR file. Qino remaps their IDs after creating the pages, skips missing targets and lists the missing WordPress IDs in the import result.
 4. To move back, export definitions from **Custom Fields (ACF) → Tools** and import them into ACF. Use **Export ACF content (WXR)** and the WordPress importer for the content. Exported posts are drafts. Map the source site's hostname to an author and enable attachment downloads if needed. The target must be able to reach the source media URLs.
 
 WXR exports pages with ACF values, ordinary text blocks and supported ACF blocks. It is not a site backup. WordPress may skip existing posts and reassign IDs. Check media, taxonomy, user and page references on the destination. Global option values are separate from post metadata and are outside both exports.
@@ -43,11 +43,13 @@ for name, value in values.items():
 
 ## Editing
 
-Open a group title to change the definition. **Location Rules** control which groups appear under **Custom Fields** in page edit mode. Imported custom post types retain their type. For native Qino pages the visibility flag distinguishes pages from posts. The front page and roles use Qino equivalents. ACF-specific WordPress screens, PHP callbacks and third-party field controls are not available.
+Open a group title to change the definition. **Location Rules** control which groups appear under **Custom Fields** in page edit mode. Use **Update** to save all matching groups together. Options pages also validate and save their groups together. Imported custom post types retain their type. For native Qino pages the visibility flag distinguishes pages from posts. The front page and roles use Qino equivalents. ACF-specific WordPress screens, PHP callbacks and third-party field controls are not available.
 
-Add a **cms.cont.wp.acf** content block to show a group publicly. Set **group** to its `group_…` key. Enable **options** to read global values. Open the corresponding **Options Pages** entry to edit those values. Repeated block instances keep their own values. Paired ACF block comments become nested Qino content nodes. If a top-level block has no inline data and matching ACF field references exist in post metadata, Qino infers `usePostMeta` and stores those values on the page. Their ACF boundaries and attributes are restored on WXR export. Inner text is editable HTML. Other Gutenberg block comments are stripped. WordPress still needs the original block registration and theme template to render them there.
+Add a **cms.cont.wp.acf** content block to show a group publicly. In the block’s **Custom Fields** panel choose **Field Group** and **Values from**, then click **Apply**. Choose **This page** for local values or an options page for shared values. Open the corresponding **Options Pages** entry to edit those values. Repeated block instances keep their own values. Paired ACF block comments become nested Qino content nodes. If a top-level block has no inline data and matching ACF field references exist in post metadata, Qino infers `usePostMeta` and stores those values on the page. Their ACF boundaries and attributes are restored on WXR export. Inner text is editable HTML. Other Gutenberg block comments are stripped. WordPress still needs the original block registration and theme template to render them there.
 
-Top-level repeaters support **Pagination** and **Rows per page** in the field editor. Changing pages limits the number of controls on screen. Saving submits all rows and public output includes the entire list.
+Drag a row number or layout heading to reorder items, or use the arrow buttons. The **+** control inserts a row above the current one. **Duplicate** copies it below. Set **Collapsed** to choose the field shown in a closed table row. Top-level repeaters support **Pagination** and **Rows per page** in the field editor. Changing pages limits the number of controls on screen. Saving submits all rows and public output includes the entire list.
+
+For **Relationship**, **Post Object** and **Page Link**, Qino resolves visible page titles and links in the browser using the CMS API and current language. Without JavaScript the field label links to the page by ID.
 
 ## Verification
 
