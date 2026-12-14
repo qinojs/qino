@@ -29,7 +29,7 @@ await app.init();
 - **WordPress WXR Migration**: `wp.import` imports posts, pages (preserving `<wp:post_parent>` hierarchy), `<wp:post_password>` protection, sticky flags, categories/tags, threaded comments, and optional `<wp:attachment_url>` media downloads with `_thumbnail_id` featured image linking.
 - **SEO & Structured Data**: Emits canonical links, OpenGraph/Twitter tags, `x-default` hreflang, `Organization`, `WebSite` (`SearchAction`), `Person`, `BreadcrumbList`, `Product`/`AggregateRating`, and automatic `BlogPosting` JSON-LD on blog posts.
 - **Bilingual (`en` + `de`)**: Includes `locale/de.json` translations for all WP backend screens and frontend blocks.
-- **Multi-Tenant Safe & Fast**: Per-app `WeakMap<App, ...>` hot-path caches (0 extra DB queries on normal requests), batch SQL queries, shared pagination on large admin tables, non-blocking comment email notifications, and full-page LRU + ETag/304 caching (`wp.cache`) with automatic invalidation.
+- **Multi-Tenant Safe & Fast**: Per-app `WeakMap<App, ...>` hot-path caches (0 extra DB queries on normal requests), batch SQL queries, shared pagination on large admin tables, non-blocking comment email notifications.
 
 ## Module Groups
 
@@ -38,7 +38,7 @@ await app.init();
 - **Editorial & Content Modeling**: `wp.workflow`, `cms.backend.cms.wp_posts`, `wp.acf`, `cms.backend.cms.wp_acf`, `cms.cont.wp.acf`, `wp.taxonomy`, `cms.cont.wp.taxonomy`, `cms.backend.cms.wp_taxonomy`, `cms.backend.cms.wp_translations`
 - **SEO & Redirects**: `wp.seo`, `cms.backend.cms.wp_seo_audit`, `wp.redirects`, `cms.backend.cms.wp_redirects`, `cms.cont.wp.breadcrumb`
 - **Content Blocks**: `cms.cont.wp.oembed`, `cms.cont.wp.code`, `cms.cont.wp.callout`, `cms.cont.wp.share`, `cms.cont.wp.menu`, `cms.cont.wp.reusable`, `cms.cont.wp.darkmode`, `cms.cont.wp.register`
-- **Access, Performance & Compliance**: `wp.password`, `wp.maintenance`, `wp.cache`, `wp.consent`
+- **Access, Performance & Compliance**: `wp.password`, `wp.maintenance`, `wp.consent`
 - **Media, Migration, Backup & Webhooks**: `wp.media`, `cms.backend.cms.wp_media`, `wp.import`, `cms.backend.cms.wp_import`, `cms.backend.system.wp_backup`, `wp.webhooks`, `cms.backend.system.wp_webhooks`
 - **Shop Extras (optional)**: `wp.shop_extras`, `cms.cont.wp.reviews`
 - **Starter Bundle**: `starter.wp`

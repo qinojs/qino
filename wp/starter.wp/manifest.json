@@ -14,7 +14,6 @@
     "cms.backend.cms.wp_redirects",
     "cms.cont.wp.breadcrumb",
     "wp.maintenance",
-    "wp.cache",
     "wp.consent",
     "wp.password",
     "wp.workflow",

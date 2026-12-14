@@ -62,7 +62,6 @@ test("wp store: starter.wp boots cleanly with all CMS modules", async () => {
     assert(names.includes("wp.redirects"));
     assert(names.includes("wp.taxonomy"));
     assert(names.includes("wp.workflow"));
-    assert(names.includes("wp.cache"));
     assert(names.includes("wp.consent"));
     assert(names.includes("wp.password"));
     assert(names.includes("wp.maintenance"));
@@ -165,37 +164,6 @@ test("wp.maintenance: returns 503 with Retry-After when enabled", async () => {
     assertEquals(res.status, 503);
     assertEquals(res.headers.get("retry-after"), "120");
     assertStringIncludes(await res.text(), "Maintenance");
-  });
-});
-
-test("wp.cache: caches anonymous GET and invalidates on DB update", async () => {
-  await withWpApp(["wp.cache"], async (app) => {
-    const root = await cms(app).node(1);
-    const page = await root.createChild({ access: 1 });
-    await page.title("en", "Cached Page");
-    const url = `https://example.test/${await page.urlSeo("en")}`;
-
-    const r1 = await app.fetch(new Request(url));
-    assertEquals(r1.status, 200);
-    assertEquals(r1.headers.get("x-wp-cache"), "MISS");
-
-    const r2 = await app.fetch(new Request(url));
-    assertEquals(r2.status, 200);
-    assertEquals(r2.headers.get("x-wp-cache"), "HIT");
-
-    // Each visitor gets the page with their own csrf token, never the one of who filled the cache.
-    const token = (html: string) => html.match(/"csrfToken":\s*"([^"]+)"/)?.[1];
-    const [t1, t2] = [token(await r1.text()), token(await r2.text())];
-    assert(t1 && t2 && t1 !== t2);
-    assertEquals(r2.headers.get("cache-control")?.startsWith("private"), true);
-    // The hit carries the csp the page was rendered with.
-    assertEquals(r2.headers.get("content-security-policy-report-only"), r1.headers.get("content-security-policy-report-only"));
-
-    // Mutate page text -> cache invalidated
-    await (await page.text("main")).lang("en").set("Updated body");
-    const r3 = await app.fetch(new Request(url));
-    assertEquals(r3.status, 200);
-    assertEquals(r3.headers.get("x-wp-cache"), "MISS");
   });
 });
 
@@ -477,34 +445,6 @@ test("wp.import: preserves page hierarchy (wp:post_parent) and post passwords (w
   });
 });
 
-test("wp.cache: emits weak ETag, returns 304 on If-None-Match, and invalidates on WP table writes", async () => {
-  await withWpApp(["wp.cache", "wp.taxonomy"], async (app) => {
-    await app.settings.core.url("https://example.test/");
-    const root = await cms(app).node(1);
-    const page = await root.createChild({ access: 1, searchable: true });
-    await page.title("en", "Cached ETag Page");
-    const url = `https://example.test/${await page.urlSeo("en")}`;
-
-    const r1 = await app.fetch(new Request(url));
-    assertEquals(r1.status, 200);
-    assertEquals(r1.headers.get("x-wp-cache"), "MISS");
-    const etag = r1.headers.get("etag") ?? "";
-    assertStringIncludes(etag, 'W/"');
-
-    await new Promise((r) => setTimeout(r, 20)); // the session data is written in the background
-    const cookie = r1.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-    const r2 = await app.fetch(new Request(url, { headers: { "if-none-match": etag, cookie } }));
-    assertEquals(r2.status, 304);
-    assertEquals(r2.headers.get("x-wp-cache"), "HIT");
-
-    // Mutating a WP table invalidates the cache automatically
-    await app.db.table("wp_term").insert({ taxonomy: "category", slug: "fresh", name: "Fresh", parent_id: 0, description: "" });
-    const r3 = await app.fetch(new Request(url));
-    assertEquals(r3.status, 200);
-    assertEquals(r3.headers.get("x-wp-cache"), "MISS");
-  });
-});
-
 test("cms.cont.wp.darkmode: applies site-wide dark theme boot script & stylesheet on all public pages", async () => {
   await withWpApp(["cms.cont.wp.darkmode"], async (app) => {
     await app.settings.core.url("https://example.test/");
@@ -521,10 +461,7 @@ test("cms.cont.wp.darkmode: applies site-wide dark theme boot script & styleshee
 });
 
 test("security: anonymous callers are rejected on superuser WP APIs", async () => {
-  await withWpApp(["wp.cache", "wp.password", "cms.backend.system.wp_backup"], async (app) => {
-    const r1 = await app.fetch(new Request("https://example.test/api/wp.cache/purge", { method: "POST" }));
-    assertEquals(r1.status >= 401 && r1.status <= 403, true);
-
+  await withWpApp(["wp.password", "cms.backend.system.wp_backup"], async (app) => {
     const r2 = await app.fetch(new Request("https://example.test/api/wp.password/1", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
