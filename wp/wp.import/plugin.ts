@@ -1,11 +1,17 @@
 import { Access, s } from "@qino/qino";
 
+import { exportAcfWxr } from "./acf.ts";
 import { exportPagesJson, importWxr } from "./mod.ts";
 
 import type { ApiTree, Ctx } from "@qino/qino";
 
 export const api: ApiTree = {
   wxr: {
+    get: {
+      description: "Export pages with ACF values as WordPress WXR drafts",
+      access: Access.SUPERUSER,
+      execute: (_args: unknown, ctx: Ctx) => exportAcfWxr(ctx.app, ctx.lang),
+    },
     post: {
       description: "Import a WordPress WXR XML export into CMS pages and taxonomies",
       access: Access.SUPERUSER,

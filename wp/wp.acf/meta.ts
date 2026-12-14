@@ -1,0 +1,141 @@
+import { valueFields } from "./fields.ts";
+
+import type { FieldDef, Values } from "./mod.ts";
+
+// WordPress serializes array-valued metadata with byte lengths, including nested arrays.
+export function serialize(value: unknown): string {
+  if (value == null) return "N;";
+  if (typeof value === "boolean") return `b:${Number(value)};`;
+  if (typeof value === "number") return `${Number.isInteger(value) ? "i" : "d"}:${value};`;
+  if (typeof value === "string") return `s:${new TextEncoder().encode(value).length}:"${value}";`;
+  const pairs = Object.entries(value).map(([k, v]) => serialize(Array.isArray(value) ? Number(k) : k) + serialize(v));
+  return `a:${pairs.length}:{${pairs.join("")}}`;
+}
+
+// Decode data only. PHP objects and references are deliberately unsupported.
+export function unserialize(raw: string): unknown {
+  if (!/^a:\d+:{/.test(raw)) return raw;
+  const data = new TextEncoder().encode(raw);
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let pos = 0;
+  const invalid = () => new Error("Invalid serialized WordPress metadata");
+  function take(token: string) {
+    for (const char of token) if (data[pos++] !== char.charCodeAt(0)) throw invalid();
+  }
+  function number(end: string) {
+    const stop = data.indexOf(end.charCodeAt(0), pos);
+    if (stop <= pos || stop - pos > 32) throw invalid();
+    const value = Number(decoder.decode(data.subarray(pos, stop)));
+    if (!Number.isFinite(value)) throw invalid();
+    pos = stop + 1;
+    return value;
+  }
+  function read(depth: number): unknown {
+    if (depth > 64) throw invalid();
+    const type = String.fromCharCode(data[pos++]);
+    if (type === "N") { take(";"); return null; }
+    take(":");
+    if (type === "i" || type === "d") return number(";");
+    if (type === "b") return !!number(";");
+    if (type !== "a" && type !== "s") throw invalid();
+    const size = number(":");
+    if (!Number.isSafeInteger(size) || size < 0 || size > data.length) throw invalid();
+    if (type === "s") {
+      take('"');
+      const text = decoder.decode(data.subarray(pos, pos + size));
+      pos += size;
+      take('";');
+      return text;
+    }
+    take("{");
+    const pairs: [string | number, unknown][] = [];
+    for (let i = 0; i < size; i++) {
+      const key = read(depth + 1);
+      if (typeof key !== "number" && typeof key !== "string") throw invalid();
+      pairs.push([key, read(depth + 1)]);
+    }
+    take("}");
+    return pairs.every(([key], i) => i === key) ? pairs.map(([, v]) => v) : Object.fromEntries(pairs);
+  }
+  const result = read(0);
+  if (pos !== data.length) throw invalid();
+  return result;
+}
+
+export function fromMeta(fields: FieldDef[], meta: Values, prefix = "", ids?: { media: Map<number, number>; pages: Map<number, number> }): Values {
+  const pairs = [];
+  for (const f of valueFields(fields)) {
+    if (!f.name) continue;
+    const key = prefix + f.name;
+    const ref = meta["_" + key];
+    if (ref != null ? ref !== f.key : !prefix) continue;
+    const raw = meta[key];
+    if (raw == null && f.type !== "group") continue;
+    let value = typeof raw === "string" ? unserialize(raw) : raw;
+    if (f.type === "group") value = fromMeta(f.sub_fields ?? [], meta, key + "_", ids);
+    if (f.type === "repeater") {
+      const count = Number(value);
+      if (!Number.isSafeInteger(count) || count < 0 || count > Object.keys(meta).length) throw new Error("Invalid ACF row count");
+      value = Array.from({ length: count }, (_, i) => fromMeta(f.sub_fields ?? [], meta, key + "_" + i + "_", ids));
+    }
+    if (f.type === "flexible_content" && Array.isArray(value)) {
+      value = value.map((name, i) => {
+        const layout = Object.values(f.layouts ?? {}).find(l => l.name === name);
+        if (!layout) throw new Error("Missing ACF layout " + name);
+        return { acf_fc_layout: name, ...fromMeta(layout.sub_fields, meta, key + "_" + i + "_", ids) };
+      });
+    }
+    if (f.type === "icon_picker" && value && typeof value === "object" && "type" in value && value.type === "media_library" && "value" in value) {
+      value.value = ids?.media.get(Number(value.value)) ?? value.value;
+    }
+    const map = ["image", "file", "gallery"].includes(f.type) ? ids?.media
+      : ["post_object", "relationship", "page_link"].includes(f.type) ? ids?.pages : undefined;
+    if (map) {
+      const remap = (id: unknown) => map.get(Number(id)) ?? id;
+      value = Array.isArray(value) ? value.map(remap) : remap(value);
+    }
+    pairs.push([f.name, value]);
+  }
+  return Object.fromEntries(pairs);
+}
+
+export function toMeta(fields: FieldDef[], values: Values, prefix = "", meta: Values = Object.create(null), media?: Map<number, number>): Values {
+  for (const f of valueFields(fields)) {
+    if (!f.name || !Object.hasOwn(values, f.name)) continue;
+    const key = prefix + f.name;
+    const value = values[f.name];
+    meta["_" + key] = f.key;
+    if (f.type === "group") {
+      meta[key] = "";
+      toMeta(f.sub_fields ?? [], value as Values, key + "_", meta, media);
+    } else if (Array.isArray(value) && ["repeater", "flexible_content"].includes(f.type)) {
+      meta[key] = f.type === "repeater" ? String(value.length) : value.map(row => row.acf_fc_layout);
+      value.forEach((row, i) => {
+        const layout = Object.values(f.layouts ?? {}).find(l => l.name === row.acf_fc_layout);
+        toMeta(layout?.sub_fields ?? f.sub_fields ?? [], row, key + "_" + i + "_", meta, media);
+      });
+    } else if (media && ["gallery", "image", "file"].includes(f.type)) {
+      const remap = (id: unknown) => media.has(Number(id)) ? String(media.get(Number(id))) : id;
+      meta[key] = Array.isArray(value) ? value.map(remap) : remap(value);
+    } else if (media && f.type === "icon_picker" && value && typeof value === "object" && "type" in value && value.type === "media_library" && "value" in value) {
+      meta[key] = { ...value, value: media.get(Number(value.value)) ?? value.value };
+    } else meta[key] = value;
+  }
+  return meta;
+}
+
+// WP-CLI option list JSON contains unrelated settings too. Accept only ACF pairs.
+export function optionMeta(input: string, prefix: string): Values {
+  const rows = JSON.parse(input);
+  if (!Array.isArray(rows)) throw new Error("Expected WP-CLI option list JSON");
+  const meta: Values = Object.create(null);
+  for (const row of rows) {
+    const key = row?.option_name;
+    if (typeof key !== "string" || !Object.hasOwn(row, "option_value")) throw new Error("Invalid WordPress option");
+    if (!key.startsWith(prefix) && !key.startsWith("_" + prefix)) continue;
+    if (Object.hasOwn(meta, key)) throw new Error("Duplicate WordPress option");
+    meta[key] = row.option_value;
+  }
+  return Object.fromEntries(Object.entries(meta).filter(([key]) => key.startsWith("_" + prefix)
+    ? Object.hasOwn(meta, key.slice(1)) : Object.hasOwn(meta, "_" + key)));
+}

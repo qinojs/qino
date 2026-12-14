@@ -1,15 +1,33 @@
 .wp-acf {
   margin-block: 1rem;
 }
-.wp-acf > .-list {
+.wp-acf .-list {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(33%) minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 0.35rem 1rem;
   margin: 0 0 0.75rem;
 }
-.wp-acf > .-list > dt {
+.wp-acf .-list > dt {
   font-weight: 600;
 }
-.wp-acf > .-list > dd {
+.wp-acf .-list > dd {
   margin: 0;
+}
+.wp-acf {
+  container-type: inline-size;
+  & ol > li + li { margin-block-start: 0.75em; }
+  & ol > li > strong { display: block; }
+  & .-rows { overflow-x: auto; }
+  & .-rows table { inline-size: 100%; }
+  & .-rows th { text-align: start; }
+  & .-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  }
+  & img { max-inline-size: 100%; }
+  @container (max-width: 32rem) {
+    & .-list { grid-template-columns: minmax(0, 1fr); }
+    & .-list > dd + dt { margin-block-start: 0.5rem; }
+  }
 }

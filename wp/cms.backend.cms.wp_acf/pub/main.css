@@ -1,0 +1,13 @@
+wp-acf-builder {
+  & .-columns {
+    display: grid;
+    grid-template-columns: 2em minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr);
+    overflow-wrap: anywhere;
+    flex-grow: 1;
+  }
+  & summary { display: flex; align-items: center; }
+  & .wp-toolbar { align-items: center; }
+  & .u2-table { overflow-wrap: anywhere; }
+  & tbody > tr[hidden] { display: none; }
+  & .u2-grid { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
+}

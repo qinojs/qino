@@ -1,32 +1,16 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
-import { parseFields, saveFieldGroup } from "../wp.acf/mod.ts";
+import { expand, matches, validate, valueFields } from "../wp.acf/fields.ts";
+import { fromMeta, optionMeta, toMeta } from "../wp.acf/meta.ts";
+import { importDefinitions, optionStorage } from "../wp.acf/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
-import type { FieldDef } from "../wp.acf/mod.ts";
+import type { Definition, Values } from "../wp.acf/mod.ts";
 
 const { name } = manifest;
-
-const FIELD_TYPES: { value: FieldDef["type"]; label: string }[] = [
-  { value: "text", label: "Text" },
-  { value: "textarea", label: "Textarea" },
-  { value: "number", label: "Number" },
-  { value: "url", label: "URL" },
-  { value: "date", label: "Date" },
-  { value: "boolean", label: "Checkbox (Boolean)" },
-  { value: "select", label: "Select Dropdown" },
-];
-
-function toKey(raw: string): string {
-  return raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-}
-
-function toSlug(raw: string): string {
-  return raw.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
-}
 
 export async function install({ app }: { app: App }): Promise<void> {
   await backend.install(app, name, { en: "Custom Fields (ACF)", de: "Custom Fields (ACF)" });
@@ -36,151 +20,100 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
   await backend.uninstall(app, name);
 }
 
-async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { db } = node.app;
-  const t = node.app.t.in(name);
-  let activeSlug = String(vars.group ?? ctx.req.query.group ?? "").trim();
-
-  if (vars.create_group && typeof vars.title === "string" && vars.title.trim()) {
-    const title = vars.title.trim();
-    const slug = toSlug(String(vars.slug || title)) || `group-${Date.now()}`;
-    const existing = await db.one`SELECT fields_json FROM wp_field_group WHERE slug = ${slug}`;
-    await saveFieldGroup(node.app, slug, title, existing ? parseFields(existing) : []);
-    activeSlug = slug;
-  }
-
-  if (vars.delete_group) {
-    const slug = String(vars.delete_group);
-    await db.table("wp_field_value").deleteWhere({ group_slug: slug });
-    await db.table("wp_field_group").deleteWhere({ slug });
-    if (activeSlug === slug) activeSlug = "";
-  }
-
-  if (activeSlug && (vars.add_field || vars.del_field !== undefined || vars.move_field)) {
-    const row = await db.row`SELECT title, fields_json FROM wp_field_group WHERE slug = ${activeSlug}`;
-    if (row) {
-      const fields = parseFields(row.fields_json);
-      let changed = false;
-
-      if (vars.add_field && typeof vars.field_label === "string" && vars.field_label.trim()) {
-        const label = vars.field_label.trim();
-        const key = toKey(String(vars.field_key || label)) || `field_${fields.length + 1}`;
-        const rawType = String(vars.field_type || "text");
-        const type = (FIELD_TYPES.some((ft) => ft.value === rawType) ? rawType : "text") as FieldDef["type"];
-        const options = type === "select"
-          ? String(vars.field_options ?? "").split(",").map((s) => s.trim()).filter(Boolean)
-          : undefined;
-        const idx = fields.findIndex((f) => f.key === key);
-        const def: FieldDef = options?.length ? { key, label, type, options } : { key, label, type };
-        if (idx >= 0) fields[idx] = def;
-        else fields.push(def);
-        changed = true;
-      }
-
-      if (vars.del_field !== undefined && vars.del_field !== "") {
-        const idx = Number(vars.del_field);
-        if (idx >= 0 && idx < fields.length) {
-          fields.splice(idx, 1);
-          changed = true;
-        }
-      }
-
-      if (typeof vars.move_field === "string") {
-        const [dir, rawIdx] = vars.move_field.split("|");
-        const idx = Number(rawIdx);
-        const delta = dir === "up" ? -1 : 1;
-        if (idx >= 0 && idx + delta >= 0 && idx + delta < fields.length) {
-          [fields[idx], fields[idx + delta]] = [fields[idx + delta], fields[idx]];
-          changed = true;
-        }
-      }
-
-      if (changed) await saveFieldGroup(node.app, activeSlug, String(row.title), fields);
+async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values }) {
+  const { app } = node;
+  const { db } = app;
+  const t = app.t.in(name);
+  const token = node.cms.formFields(node);
+  let notice = html``;
+  let active = String(ctx.req.query.group ?? "");
+  try {
+    if (typeof vars.json === "string") {
+      const saved = await importDefinitions(app, vars.json);
+      active = saved[0]?.key ?? "";
+      notice = await html.async`<u2-alert open variant=success>${t`Changes saved`} (${saved.length})</u2-alert>`;
     }
+    if (typeof vars.remove === "string") {
+      const slug = vars.remove;
+      await db.transaction(async () => {
+        await db.table("wp_field_value").deleteWhere({ group_slug: slug });
+        await db.table("wp_field_group").deleteWhere({ slug });
+      });
+      active = "";
+    }
+  } catch (error) {
+    notice = html`<u2-alert open variant=error>${String(error)}</u2-alert>`;
   }
 
-  const groups = await db.query`SELECT * FROM wp_field_group ORDER BY title`;
-  if (!activeSlug && groups.length) activeSlug = String(groups[0].slug);
-  const active = groups.find((g) => String(g.slug) === activeSlug);
-  const activeFields = active ? parseFields(active.fields_json) : [];
-  const baseUrl = await node.url();
-
-  const groupRows = groups.map((g) => {
-    const slug = String(g.slug);
-    const count = parseFields(g.fields_json).length;
-    const isCurrent = slug === activeSlug;
-    return html.async`<tr${isCurrent ? html` style="background:color-mix(in srgb,var(--wp-accent,#2271b1) 8%,transparent)"` : ""}>
-      <td><a href="${backend.toUrl(baseUrl, { group: slug })}"><b>${g.title}</b></a><br><small><code>${slug}</code> · ${count} ${t`fields`}</small>
-      <td style="text-align:right"><form method=post>${node.cms.formFields(node)}<button name=delete_group value="${slug}" class=u2-unstyle title="${t`Delete group`}">×</button></form>
-    </tr>`;
-  });
-
-  const fieldRows = activeFields.map((f, i) => html.async`<tr>
-    <td><b>${f.label}</b>
-    <td><code>${f.key}</code>
-    <td><small class=u2-badge style="--color:var(--gray)">${f.type}</small>
-    <td><small>${f.options?.join(", ") || "—"}</small>
-    <td style="text-align:right;white-space:nowrap">
-      <form method=post style="display:inline-flex;gap:.35rem">${node.cms.formFields(node)}
-        <input type=hidden name=group value="${activeSlug}">
-        <button name=move_field value="up|${i}" class=u2-unstyle title="${t`Move up`}">↑</button>
-        <button name=move_field value="down|${i}" class=u2-unstyle title="${t`Move down`}">↓</button>
-        <button name=del_field value="${i}" class=u2-unstyle title="${t`Remove field`}">×</button>
-      </form>
-    </tr>`);
-
-  const typeOptions = FIELD_TYPES.map((ft) => html`<option value="${ft.value}">${ft.label}</option>`);
-
-  return html.async`<div class="u2-flex wp-split">
-    <div class="-side" style="display:grid;gap:1rem;align-content:start">
-      <div class=u2-card>
-        <div class=-head>${t`Field Groups`} (${groups.length})</div>
-        ${groups.length
-          ? html.async`<table class=u2-table><tbody>${groupRows}</tbody></table>`
-          : html.async`<div class=-body><small>${t`No field groups yet.`}</small></div>`}
-      </div>
-
-      <div class=u2-card>
-        <div class=-head>${t`New Field Group`}</div>
-        <form method=post class=wp-form>${node.cms.formFields(node)}
-          <label>${t`Title`} <input name=title required placeholder="Team Member"></label>
-          <label>${t`Slug (optional)`} <input name=slug placeholder="team-member"></label>
-          <div class=u2-flex style="--u2-Gap:.5rem; align-items:center"><button name=create_group value=1>${t`Create Group`}</button></div>
+  const rows = await db.query`SELECT id, slug, fields_json, options_json FROM wp_field_group ORDER BY title`;
+  const items: Definition[] = rows.map(row => JSON.parse(String(row.fields_json)));
+  const pages = items.filter(item => item.key.startsWith("ui_options_page_") && item.active !== false);
+  const page = pages.find(item => item.key === (vars.page ?? ctx.req.query.options));
+  const base = await node.url();
+  const links = pages.map(p => html`<a href="${backend.toUrl(base, { options: p.key })}">${p.title}</a>`);
+  if (page) {
+    const groups = expand(items).filter(g => g.location?.length && matches(g.location, { options_page: page.menu_slug }));
+    const storage = optionStorage(page.post_id);
+    const prefix = storage + "_";
+    const options = new Map(rows.map(row => [String(row.slug), { id: row.id, data: JSON.parse(String(row.options_json)) }]));
+    const current = (key: string): Values => options.get(key)!.data[storage] ?? {};
+    if (typeof vars.acf === "string" || typeof vars.wpOptions === "string") {
+      try {
+        const meta = typeof vars.wpOptions === "string" ? optionMeta(vars.wpOptions, prefix) : null;
+        const changes = new Map<string, Values>();
+        for (const group of groups) {
+          if (!meta && group.key !== vars.group) continue;
+          const fields = valueFields(group.fields).filter(f => f.name && (!meta || meta["_" + prefix + f.name] === f.key));
+          const input = meta ? fromMeta(fields, meta, prefix) : JSON.parse(String(vars.acf));
+          if (meta && !Object.keys(input).length) continue;
+          const values = meta ? { ...current(group.key), ...input }
+            : Object.fromEntries(fields.filter(f => Object.hasOwn(input, f.name)).map(f => [f.name, input[f.name]]));
+          validate(group.fields, values);
+          changes.set(group.key, { ...options.get(group.key)!.data, [storage]: values });
+        }
+        if (!changes.size) throw new Error("No matching ACF fields found for this options page");
+        await db.transaction(async () => {
+          for (const [key, data] of changes) {
+            await db.table("wp_field_group").update(options.get(key)!.id, { options_json: JSON.stringify(data) });
+          }
+        });
+        for (const [key, data] of changes) options.get(key)!.data = data;
+        notice = await html.async`<u2-alert open variant=success>${t`Changes saved`}</u2-alert>`;
+      } catch (error) {
+        notice = html`<u2-alert open variant=error>${String(error)}</u2-alert>`;
+      }
+    }
+    const meta: Values = Object.create(null);
+    for (const group of groups) toMeta(group.fields, current(group.key), prefix, meta);
+    const exported = Object.entries(meta).map(([option_name, option_value]) => ({ option_name, option_value }));
+    return html.async`<div class="u2-stack wp-split"><nav class=wp-tabs><a href="${base}">${t`Field Groups`}</a>${links}</nav>
+      <h2>${page.title}</h2>${notice}
+      ${!groups.length ? html.async`<p>${t`No field groups assigned to this options page.`}</p>` : ""}
+      ${groups.map(group => html.async`<form method=post class=u2-card>${token}
+        <input type=hidden name=page value="${page.key}"><input type=hidden name=group value="${group.key}">
+        <h3 class=-head>${group.title}</h3>
+        <wp-acf-fields class="-body u2-stack" data-group="${JSON.stringify(group)}" data-values="${JSON.stringify(current(group.key))}"></wp-acf-fields>
+        <div class=-body><button>${page.update_button || t`Save Changes`}</button></div>
+      </form>`)}
+      ${groups.length ? html.async`<details class=u2-card>
+        <summary class=-head>${t`Import / Export option values`} · WP-CLI</summary>
+        <form method=post class="-body u2-stack">${token}
+          <input type=hidden name=page value="${page.key}">
+          <wp-acf-options data-options="${JSON.stringify(exported)}" data-prefix="${prefix}"></wp-acf-options>
         </form>
-      </div>
-    </div>
-
-    <div class="u2-card -main">
-      ${active
-        ? html.async`
-          <div class=-head>${active.title} · <code>${active.slug}</code> (${activeFields.length})</div>
-          ${fieldRows.length
-            ? html.async`<table class=u2-table>
-              <thead><tr><th>${t`Label`}<th>${t`Key`}<th>${t`Type`}<th>${t`Options`}<th></tr></thead>
-              <tbody>${fieldRows}</tbody>
-            </table>`
-            : html.async`<div class=-body><p><small>${t`No fields in this group yet. Add your first field below.`}</small></p></div>`}
-          <div class=-body style="border-top:1px solid var(--wp-border,color-mix(in srgb,currentColor 14%,transparent))">
-            <h4 style="margin:0 0 .65rem">${t`Add Field`}</h4>
-            <form method=post class=wp-form style="padding:0">${node.cms.formFields(node)}
-              <input type=hidden name=group value="${activeSlug}">
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.65rem">
-                <label>${t`Label`} <input name=field_label required placeholder="Role"></label>
-                <label>${t`Key (auto)`} <input name=field_key placeholder="role"></label>
-                <label>${t`Type`} <select name=field_type>${typeOptions}</select></label>
-                <label>${t`Select Options`} <input name=field_options placeholder="Draft, Active, Archived"></label>
-              </div>
-              <div class=u2-flex style="--u2-Gap:.5rem; align-items:center"><button name=add_field value=1>${t`Add Field`}</button></div>
-            </form>
-          </div>`
-        : html.async`<div class=-body><p>${t`Create a field group on the left to start adding custom fields.`}</p></div>`}
-    </div>
+      </details>` : ""}
+    </div>`;
+  }
+  return html.async`<div class=wp-split>${notice}
+    <form method=post>${token}
+      <wp-acf-builder class=u2-stack data-base="${base}" data-items="${JSON.stringify(items)}" data-active="${active}"></wp-acf-builder>
+    </form>
   </div>`;
 }
 
 export async function backendDashboardWidget(app: App): Promise<HtmlString> {
-  const count = await app.db.one`SELECT count(*) FROM wp_field_group`;
+  const count = await app.db.one`SELECT count(*) FROM wp_field_group WHERE slug LIKE ${"group_%"}`;
   return html.async`<div class=-body><b>${Number(count)}</b> ${app.t`field groups`}</div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { render, js: ["pub/main.mjs"], css: ["pub/main.css"] } };

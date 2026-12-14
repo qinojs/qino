@@ -1,6 +1,9 @@
 import { unhee, unixTime } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 
+import { expand, matchesBlock, valueFields } from "../wp.acf/fields.ts";
+import { fromMeta } from "../wp.acf/meta.ts";
+import { definitions, setPageFields } from "../wp.acf/mod.ts";
 import { setPagePassword } from "../wp.password/mod.ts";
 import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
 import { upsertPageMeta } from "../wp.workflow/mod.ts";
@@ -28,6 +31,8 @@ type WxrItem = {
   sticky: boolean;
   password: string;
   thumbnailId: number;
+  meta: Record<string, string>;
+  rawContent: string;
   content: string;
   excerpt: string;
   pubDate: number;
@@ -51,13 +56,16 @@ function cleanGutenbergHtml(html: string): string {
 }
 
 /** Extract `<wp:postmeta>` value for a given meta key inside an `<item>` block. */
-function metaValue(block: string, key: string): string {
+function postMeta(block: string) {
+  const pairs = [];
   const re = /<wp:postmeta>([\s\S]*?)<\/wp:postmeta>/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(block))) {
-    if (tagValue(m[1], "wp:meta_key") === key) return tagValue(m[1], "wp:meta_value");
+    const raw = m[1].match(/<wp:meta_value>([\s\S]*?)<\/wp:meta_value>/i)?.[1] ?? "";
+    const value = raw.startsWith("<![CDATA[") ? raw.slice(9, -3).replaceAll("]]]]><![CDATA[>", "]]>") : unhee(raw);
+    pairs.push([tagValue(m[1], "wp:meta_key"), value]);
   }
-  return "";
+  return Object.fromEntries(pairs);
 }
 
 /** Extract attachment items (`<wp:post_type>attachment</wp:post_type>`) from WXR XML. */
@@ -76,14 +84,14 @@ function parseWxrAttachments(xml: string): Map<number, { url: string; title: str
 }
 
 /** Parse a WordPress WXR XML export into structured post/page items (including terms, sticky flag, and threaded comments). */
-export function parseWxr(xml: string): WxrItem[] {
+export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrItem[] {
   const items: WxrItem[] = [];
   const itemRe = /<item>([\s\S]*?)<\/item>/gi;
   let m: RegExpExecArray | null;
   while ((m = itemRe.exec(xml))) {
     const block = m[1];
     const type = tagValue(block, "wp:post_type") || "post";
-    if (type !== "post" && type !== "page") continue;
+    if (!types.has(type)) continue;
     const status = tagValue(block, "wp:status") || "draft";
     if (status === "trash" || status === "auto-draft") continue;
 
@@ -118,6 +126,8 @@ export function parseWxr(xml: string): WxrItem[] {
 
     const dateStr = tagValue(block, "wp:post_date_gmt") || tagValue(block, "pubDate");
     const parsedDate = Date.parse(dateStr);
+    const meta = postMeta(block);
+    const rawContent = tagValue(block, "content:encoded");
     items.push({
       origId: Number(tagValue(block, "wp:post_id")) || 0,
       origParent: Number(tagValue(block, "wp:post_parent")) || 0,
@@ -127,8 +137,10 @@ export function parseWxr(xml: string): WxrItem[] {
       status,
       sticky: tagValue(block, "wp:is_sticky") === "1",
       password: tagValue(block, "wp:post_password"),
-      thumbnailId: Number(metaValue(block, "_thumbnail_id")) || 0,
-      content: cleanGutenbergHtml(tagValue(block, "content:encoded")),
+      thumbnailId: Number(meta._thumbnail_id) || 0,
+      meta,
+      rawContent,
+      content: cleanGutenbergHtml(rawContent),
       excerpt: tagValue(block, "excerpt:encoded"),
       pubDate: Number.isFinite(parsedDate) ? Math.floor(parsedDate / 1000) : 0,
       terms,
@@ -144,7 +156,13 @@ export async function importWxr(
   xml: string,
   { parentPageId = 1, lang, downloadMedia = false }: { parentPageId?: number; lang?: string; downloadMedia?: boolean } = {},
 ): Promise<{ imported: number; comments: number; terms: number; media: number; pageIds: number[] }> {
-  const items = parseWxr(xml);
+  const acf = app.modules.get("wp.acf");
+  const defs = acf ? await definitions(app) : [];
+  const groups = expand(defs);
+  const types = new Set(["post", "page"]);
+  for (const def of defs) if (def.active !== false && def.post_type) types.add(String(def.post_type));
+  const items = parseWxr(xml, types);
+  const blocks = new Map<Node, { assigned: typeof groups; data: Record<string, unknown> }>();
   const cm = cms(app);
   const parent = await cm.node(parentPageId);
   const targetLang = lang || app.languages.def;
@@ -200,10 +218,11 @@ export async function importWxr(
 
   for (const item of ordered) {
     const isPublishedOrFuture = item.status === "publish" || item.status === "future";
+    const visible = isPublishedOrFuture && item.type !== "post";
     const targetParent = (item.origParent && pageByOrigId.get(item.origParent)) || parent;
     const page = await targetParent.createChild({
       access: isPublishedOrFuture ? 1 : 0,
-      visible: isPublishedOrFuture && item.type !== "post",
+      visible,
       online_start: item.pubDate || 0,
       searchable: isPublishedOrFuture && !item.password,
     });
@@ -214,12 +233,50 @@ export async function importWxr(
       await page.urlSet(targetLang, { url: `${targetLang}/${item.slug}`, custom: 1 }).catch(() => {});
     }
     if (item.excerpt) await page.text("_description", targetLang, item.excerpt);
-    if (item.content) {
-      let body = item.content;
-      for (const [oldUrl, localUrl] of urlRewrites) body = body.replaceAll(oldUrl, localUrl);
+    if (acf && item.type !== (visible ? "page" : "post")) await app.db.table("wp_acf_post").insert({ page_id: page.id, post_type: item.type });
+    if (item.content || groups.length && item.rawContent.includes("wp:acf/")) {
       const flex = await page.cont("main", "cms.cont.flexible");
-      const textBlock = await flex.createCont({ module: "cms.cont.text" });
-      await textBlock.text("main", targetLang, body);
+      const parents = [{ node: flex, name: "" }];
+      const addText = async (raw: string) => {
+        let body = cleanGutenbergHtml(raw);
+        if (!body) return;
+        for (const [oldUrl, localUrl] of urlRewrites) body = body.replaceAll(oldUrl, localUrl);
+        const textBlock = await parents.at(-1)!.node.createCont({ module: "cms.cont.text" });
+        await textBlock.text("main", targetLang, body);
+      };
+      let pos = 0;
+      if (groups.length && app.modules.get("cms.cont.wp.acf")) {
+        const comments = /<!--\s*(\/?)wp:(acf\/[\w-]+)\s*({(?:(?!-->)[\s\S])*?})?\s*(\/?)-->/g;
+        for (const match of item.rawContent.matchAll(comments)) {
+          const [, close, name, json, single] = match;
+          if (close) {
+            if (parents.at(-1)!.name !== name) continue;
+            await addText(item.rawContent.slice(pos, match.index));
+            parents.pop();
+            pos = match.index + match[0].length;
+            continue;
+          }
+          const assigned = groups.filter(g => matchesBlock(g, name, item.type));
+          if (!assigned.length) continue;
+          let parsed;
+          try { parsed = JSON.parse(json || "{}"); }
+          catch { continue; }
+          const { data, ...attrs } = parsed;
+          const usePostMeta = parents.length === 1 && !Object.keys(data ?? {}).length &&
+            assigned.some(g => valueFields(g.fields).some(f => f.name && item.meta["_" + f.name] === f.key));
+          attrs.name = name;
+          await addText(item.rawContent.slice(pos, match.index));
+          const block = single ? attrs : { blockName: name, attrs };
+          const cont = await parents.at(-1)!.node.createCont({
+            module: "cms.cont.wp.acf",
+            settings: { group: assigned[0].key, block: JSON.stringify(block), usePostMeta },
+          });
+          if (!single) parents.push({ node: cont, name });
+          if (!usePostMeta) blocks.set(cont, { assigned, data: data ?? {} });
+          pos = match.index + match[0].length;
+        }
+      }
+      await addText(item.rawContent.slice(pos));
     }
     const thumbFileId = item.thumbnailId ? fileByOrigId.get(item.thumbnailId) : undefined;
     if (thumbFileId) {
@@ -254,6 +311,27 @@ export async function importWxr(
       }
     }
     pageIds.push(page.id);
+  }
+  if (groups.length) {
+    const pages = new Map(Array.from(pageByOrigId, ([id, page]) => [id, page.id]));
+    for (const [cont, block] of blocks) {
+      const data = { ...block.data };
+      for (const field of block.assigned.flatMap(g => valueFields(g.fields))) {
+        if (!field.name || !Object.hasOwn(data, field.key) || Object.hasOwn(data, "_" + field.name)) continue;
+        data[field.name] = data[field.key];
+        data["_" + field.name] = field.key;
+      }
+      for (const group of block.assigned) {
+        const values = fromMeta(group.fields, data, "", { pages, media: fileByOrigId });
+        if (Object.keys(values).length) await setPageFields(app, cont.id, group.key, values);
+      }
+    }
+    for (const [i, item] of ordered.entries()) {
+      for (const group of groups) {
+        const values = fromMeta(group.fields, item.meta, "", { pages, media: fileByOrigId });
+        if (Object.keys(values).length) await setPageFields(app, pageIds[i], group.key, values);
+      }
+    }
   }
   return { imported: pageIds.length, comments: commentCount, terms: termCount, media: mediaCount, pageIds };
 }

@@ -1,27 +1,84 @@
-import { Access, s } from "@qino/qino";
-import { cms } from "@qino/qino/cms";
+import { Access, ApiError, s, unixTime } from "@qino/qino";
+import { cms, cmsCtx } from "@qino/qino/cms";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
-import { getPageFields, parseFields, saveFieldGroup, setPageFields } from "./mod.ts";
+import { expand, matches, validate, valueFields } from "./fields.ts";
+import { definitions, getPageFields, importDefinitions, setPageFields } from "./mod.ts";
 
-import type { ApiTree, Ctx } from "@qino/qino";
+import type { ApiTree, App, Ctx } from "@qino/qino";
+import type { Values } from "./mod.ts";
 
 export { dbSchema };
+
+export function init(app: App, { signal }: { signal: AbortSignal }) {
+  app.on("html-ready", ({ ctx }) => {
+    if (!ctx.user) return;
+    const { mainNode, editmode } = cmsCtx(ctx);
+    if (!editmode || !mainNode?.exists() || mainNode.vs.module === "cms.layout.backend") return;
+    ctx.res.html.jsData.wpAcf = { pageId: mainNode.id, users: !!app.modules.get("cms.frontend.search") };
+    ctx.res.html.scripts.add(ctx.req.moduleUrl + "wp.acf/pub/page.mjs");
+  }, { signal });
+}
+
+async function editor(ctx: Ctx, pageId: number) {
+  const { app } = ctx;
+  const page = await cms(app).node(pageId);
+  const [items, rows, terms] = await Promise.all([
+    definitions(app),
+    app.db.query`SELECT p.post_type, EXISTS (SELECT 1 FROM page child WHERE child.basis = n.id AND child.type = ${"p"}) AS has_children, v.group_slug, v.field_key, v.value FROM page n
+      LEFT JOIN wp_acf_post p ON p.page_id = n.id LEFT JOIN wp_field_value v ON v.page_id = n.id WHERE n.id = ${pageId}`,
+    app.modules.get("wp.taxonomy")
+      ? app.db.query`SELECT t.taxonomy, t.slug FROM wp_term t JOIN wp_term_node n ON n.term_id = t.id WHERE n.page_id = ${pageId}`
+      : [],
+  ]);
+  const type = String(rows[0]?.post_type || (page.vs.visible ? "page" : "post"));
+  const context = {
+    post_type: type, [type === "page" ? "page" : "post"]: pageId, page_parent: page.vs.basis,
+    page_type: [
+      ...(pageId === 1 ? ["front_page"] : []),
+      pageId === 1 || page.vs.basis === 1 ? "top_level" : "child",
+      ...(Number(rows[0]?.has_children) ? ["parent"] : []),
+    ],
+    post_status: !page.vs.access ? "draft" : Number(page.vs.online_start) > unixTime() ? "future" : "publish",
+    page_template: [page.vs.module, "default"], post_template: [page.vs.module, "default"],
+    post_taxonomy: terms.map(t => t.taxonomy + ":" + t.slug),
+    post_category: terms.filter(t => t.taxonomy === "category").map(t => "category:" + t.slug),
+    current_user: ["logged_in", "viewing_front"],
+    current_user_role: ctx.user?.superuser ? "administrator" : "editor",
+  };
+  const groups = expand(items).filter(g => matches(g.location, context));
+  return groups.map(group => ({
+    group,
+    values: Object.fromEntries(rows.filter(r => r.group_slug === group.key).map(r => [r.field_key, JSON.parse(String(r.value))])),
+  }));
+}
+
+async function canEdit({ pageId }: Record<string, unknown>, ctx: Ctx) {
+  return await (await cms(ctx.app).node(Number(pageId))).access() > 1;
+}
 
 export const api: ApiTree = {
   groups: {
     get: {
-      description: "List custom field groups",
-      access: Access.PUBLIC,
-      execute: (_args: unknown, ctx: Ctx) => ctx.app.db.query`SELECT * FROM wp_field_group ORDER BY title`,
+      description: "Export ACF definitions",
+      access: Access.SUPERUSER,
+      execute: (_args: unknown, ctx: Ctx) => definitions(ctx.app),
     },
     post: {
-      description: "Create or update a custom field group",
+      description: "Import ACF JSON",
       access: Access.SUPERUSER,
-      input: s.object({ slug: s.string(), title: s.string(), fields_json: s.string() }),
-      execute: async ({ slug, title, fields_json }: { slug: string; title: string; fields_json: string }, ctx: Ctx) => {
-        await saveFieldGroup(ctx.app, slug, title, parseFields(fields_json));
-        return { ok: true };
+      input: s.object({ json: s.string() }),
+      execute: ({ json }: { json: string }, ctx: Ctx) => importDefinitions(ctx.app, json),
+    },
+  },
+  editor: {
+    ":pageId": {
+      paramSchema: s.number(),
+      get: {
+        description: "Edit matching field groups",
+        access: Access.USER,
+        guard: canEdit,
+        execute: ({ pageId }: { pageId: number }, ctx: Ctx) => editor(ctx, pageId),
       },
     },
   },
@@ -30,17 +87,23 @@ export const api: ApiTree = {
       paramSchema: s.number(),
       get: {
         description: "Read custom field values for a page and group",
-        access: Access.PUBLIC,
+        access: Access.USER,
         input: s.object({ group: s.string() }),
-        guard: async ({ pageId }: Record<string, unknown>, ctx: Ctx) => (await cms(ctx.app).node(Number(pageId))).isReadable(),
+        guard: canEdit,
         execute: ({ pageId, group }: { pageId: number; group: string }, ctx: Ctx) => getPageFields(ctx.app, pageId, group),
       },
       put: {
         description: "Save custom field values for a page and group",
-        access: Access.SUPERUSER,
-        input: s.object({ group: s.string(), values: s.record(s.string()) }),
-        execute: async ({ pageId, group, values }: { pageId: number; group: string; values: Record<string, string> }, ctx: Ctx) => {
-          await setPageFields(ctx.app, pageId, group, values);
+        access: Access.USER,
+        guard: canEdit,
+        input: s.object({ group: s.string(), values: s.record(s.any()) }),
+        execute: async ({ pageId, group, values }: { pageId: number; group: string; values: Values }, ctx: Ctx) => {
+          const match = (await editor(ctx, pageId)).find(item => item.group.key === group);
+          if (!match) throw new ApiError(422, "Field group does not apply here");
+          const fields = match.group.fields;
+          validate(fields, { ...match.values, ...values });
+          const names = new Set(valueFields(fields).map(f => f.name).filter(Boolean));
+          await setPageFields(ctx.app, pageId, group, Object.fromEntries(Object.entries(values).filter(([name]) => names.has(name))));
           return { ok: true };
         },
       },

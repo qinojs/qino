@@ -74,6 +74,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <div class=-body>
         <p><small>${t`Download all CMS pages, titles, URLs, and schedule timestamps as a portable JSON file.`}</small></p>
         <p><a href="${ctx.req.appUrl}api/wp.import/export" download="qino-pages.json"><button type=button>${t`Download JSON Export`}</button></a></p>
+        ${node.app.modules.get("wp.acf") ? html.async`<p>${t`Import ACF definitions first. Exported pages with ACF values become drafts in WordPress.`}</p>
+          <button type=button data-wxr-export>${t`Export ACF content (WXR)`}</button>` : ""}
       </div>
     </div>
   </div>`;

@@ -1,5 +1,14 @@
 {
   "properties": {
+    "wp_acf_post": {
+      "additionalProperties": {
+        "properties": {
+          "page_id": { "type": "integer", "x-index": "primary", "x-qg-parent": "page", "x-qg-on-parent-delete": "cascade" },
+          "post_type": { "type": "string", "maxLength": 80 }
+        },
+        "required": ["page_id", "post_type"]
+      }
+    },
     "wp_field_group": {
       "additionalProperties": {
         "properties": {
@@ -7,9 +16,10 @@
           "slug": { "type": "string", "maxLength": 80, "x-index": "unique" },
           "title": { "type": "string", "maxLength": 160 },
           "fields_json": { "type": "string", "default": "[]" },
+          "options_json": { "type": "string", "default": "{}" },
           "updated": { "type": "integer", "default": 0 }
         },
-        "required": ["id", "slug", "title", "fields_json", "updated"]
+        "required": ["id", "slug", "title", "fields_json", "options_json", "updated"]
       }
     },
     "wp_field_value": {

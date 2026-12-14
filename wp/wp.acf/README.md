@@ -1,0 +1,54 @@
+# Advanced Custom Fields in Qino
+
+## Moving definitions and content
+
+1. In WordPress, use **ACF → Tools → Export** to download JSON. Use **Tools → Export** for the WXR file containing pages, posts and their metadata.
+2. In Qino, open **Custom Fields (ACF) → Tools**. Import the JSON first. The importer accepts a single Local JSON object or an array. Matching keys replace definitions. Unrecognized settings stay in the JSON.
+3. In **WordPress Import / Export**, import the WXR file. Select media downloads to copy attachments. Fields are linked through WordPress's hidden field-key references. Post relationships can only be remapped when the referenced posts are in the same import.
+4. To move back, export definitions from **Custom Fields (ACF) → Tools** and import them into ACF. Use **Export ACF content (WXR)** and the WordPress importer for the content. Exported posts are drafts. Map the source site's hostname to an author and enable attachment downloads if needed. The target must be able to reach the source media URLs.
+
+WXR exports pages with ACF values, ordinary text blocks and supported ACF blocks. It is not a site backup. WordPress may skip existing posts and reassign IDs. Check media, taxonomy, user and page references on the destination. Global option values are separate from post metadata and are outside both exports.
+
+### Options Pages
+
+Global values travel separately as [WP-CLI option list JSON](https://developer.wordpress.org/cli/commands/option/list/). For the default ACF storage, run this on the WordPress host in a private directory outside the web root, with WP-CLI configured for the source site.
+
+```sh
+wp option list --search='*options_*' --fields=option_name,option_value --format=json --unserialize > options.json
+```
+
+This search can include unrelated settings. Review the file before sharing. In Qino open **Options Pages**, select the page, then expand **Import / Export option values**. Import matches ACF key references within that page. It replaces matching top-level values including whole repeaters, preserves unrelated fields and validates all affected groups before saving. Export includes saved values only. Treat the file as sensitive. Check media and post IDs on the destination.
+
+For custom string storage, use the same `post_id` prefix in the options page, the search and the public block. Two pages using the same group and prefix share values. Numeric post IDs, user and term storage are outside this option-list workflow.
+
+To restore a reviewed Qino export on WordPress, first install the definitions. Back up the destination and use [wp option update](https://developer.wordpress.org/cli/commands/option/update/) for each row. This Python example requires WP-CLI configured for the destination. Adjust the prefix for custom storage. It writes individual options, so failures can leave a partial update.
+
+```python
+import json, subprocess
+
+prefix = "options_"
+with open("acf-options.json", encoding="utf-8") as file:
+    rows = json.load(file)
+values = {row["option_name"]: row["option_value"] for row in rows}
+for name, value in values.items():
+    if name.startswith("_" + prefix) and name[1:] in values and str(value).startswith("field_"):
+        continue
+    if name.startswith(prefix) and "_" + name in values:
+        continue
+    raise ValueError(name)
+for name, value in values.items():
+    subprocess.run(["wp", "option", "update", name, "--format=json"],
+                   input=json.dumps(value), text=True, check=True)
+```
+
+## Editing
+
+Open a group title to change the definition. **Location Rules** control which groups appear under **Custom Fields** in page edit mode. Imported custom post types retain their type. For native Qino pages the visibility flag distinguishes pages from posts. The front page and roles use Qino equivalents. ACF-specific WordPress screens, PHP callbacks and third-party field controls are not available.
+
+Add a **cms.cont.wp.acf** content block to show a group publicly. Set **group** to its `group_…` key. Enable **options** to read global values. Open the corresponding **Options Pages** entry to edit those values. Repeated block instances keep their own values. Paired ACF block comments become nested Qino content nodes. If a top-level block has no inline data and matching ACF field references exist in post metadata, Qino infers `usePostMeta` and stores those values on the page. Their ACF boundaries and attributes are restored on WXR export. Inner text is editable HTML. Other Gutenberg block comments are stripped. WordPress still needs the original block registration and theme template to render them there.
+
+Top-level repeaters support **Pagination** and **Rows per page** in the field editor. Changing pages limits the number of controls on screen. Saving submits all rows and public output includes the entire list.
+
+## Verification
+
+The free ACF 6.8.13 plugin on WordPress 7.2 was used for a JSON and WXR round trip with text, checkboxes, a link, a date and a nested group. WP-CLI 3.0.1 and the free plugin were also used to round-trip global text, checkbox and group values through the Qino options page. The Qino tests cover cloned fields, repeaters, flexible layouts, gallery references, options and block instances. ACF Pro itself was not available for verification.

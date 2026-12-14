@@ -6,7 +6,10 @@ import { assert, assertEquals, assertRejects, assertStringIncludes } from "@qino
 import { resolveEmbed } from "../cms.cont.wp.oembed/plugin.ts";
 import { ensureReusableBlock } from "../cms.cont.wp.reusable/plugin.ts";
 import { createJsonSnapshot } from "../cms.backend.system.wp_backup/plugin.ts";
-import { getPageFields, saveFieldGroup, setPageFields } from "../wp.acf/mod.ts";
+import { expand, matches, validate } from "../wp.acf/fields.ts";
+import { fromMeta, serialize, toMeta, unserialize } from "../wp.acf/meta.ts";
+import { definitions, getPageFields, importDefinitions, setPageFields } from "../wp.acf/mod.ts";
+import { exportAcfWxr } from "../wp.import/acf.ts";
 import { exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
 import { setPagePassword } from "../wp.password/mod.ts";
 import { submitComment } from "../wp.comments/mod.ts";
@@ -40,7 +43,7 @@ async function withWpApp(wpMods: string[], fn: (app: App) => Promise<void>): Pro
     await app.init();
     await fn(app);
   } finally {
-    await new Promise((r) => setTimeout(r, 15));
+    await new Promise((r) => setTimeout(r, 75));
     await app.db.flush();
     for (const mod of app.modules.linked().toReversed()) {
       if (mod.name !== "core") app.modules.unlink(mod.name);
@@ -338,16 +341,15 @@ test("wp.acf, wp.customizer, wp.comments & cms.cont.wp.blog: custom fields, pres
     const post = await blog.createChild({ access: 1, searchable: true });
     await post.title("en", "ACF & Comments Post");
     const postFlex = await post.cont("main", "cms.cont.flexible");
-    const acfBlock = await postFlex.createCont({ module: "cms.cont.wp.acf" });
-    acfBlock.settings.group("recipe");
+    await postFlex.createCont({ module: "cms.cont.wp.acf", settings: { group: "group_recipe" } });
     await postFlex.createCont({ module: "cms.cont.wp.comments" });
 
-    await saveFieldGroup(app, "recipe", "Recipe Info", [
-      { key: "prep", label: "Prep Time", type: "text" },
-      { key: "servings", label: "Servings", type: "number" },
-    ]);
-    await setPageFields(app, post.id, "recipe", { prep: "15 min", servings: "4" });
-    assertEquals((await getPageFields(app, post.id, "recipe")).prep, "15 min");
+    await importDefinitions(app, { key: "group_recipe", title: "Recipe Info", fields: [
+      { key: "field_prep", name: "prep", label: "Prep Time", type: "text" },
+      { key: "field_servings", name: "servings", label: "Servings", type: "number" },
+    ] });
+    await setPageFields(app, post.id, "group_recipe", { prep: "15 min", servings: "4" });
+    assertEquals((await getPageFields(app, post.id, "group_recipe")).prep, "15 min");
 
     // Seed parent + nested reply comment
     const c1 = Number(await app.db.table("wp_comment").insert({
@@ -593,4 +595,317 @@ test("security & privacy: webhooks strip credential fields and publicAuthorName 
   assertEquals(publicAuthorName({ username: "ada@example.test" }), "ada");
   assertEquals(publicAuthorName({ username: "editor" }), "editor");
   assertEquals(publicAuthorName({}), "Author");
+});
+
+test("wp.acf: ACF JSON, cloned fields, validation and WXR round trip", async () => {
+  await withWpApp(["wp.acf", "wp.import", "wp.taxonomy", "wp.workflow", "wp.password"], async app => {
+    await app.settings.core.url("https://example.test/");
+    const group = {
+      key: "group_recipe", title: "Recipe", active: true, location: [[{ param: "post_type", operator: "==", value: "post" }]],
+      fields: [
+        { key: "field_photo", name: "photos", type: "gallery", label: "Photos", return_format: "array" },
+        { key: "field_intro", name: "intro", type: "clone", label: "Introduction", clone: ["group_source"], prefix_name: 1 },
+        { key: "field_steps", name: "steps", type: "flexible_content", label: "Steps", min: 1, layouts: {
+          layout_step: { key: "layout_step", name: "step", label: "Step", sub_fields: [
+            { key: "field_rows", name: "rows", type: "repeater", label: "Rows", sub_fields: [
+              { key: "field_note", name: "note", label: "Note", type: "text", required: 1 },
+            ] },
+          ] },
+        } },
+      ],
+    };
+    const source = { key: "group_source", title: "Source", active: false, fields: [
+      { key: "field_title", name: "title", label: "Title", type: "text", custom_setting: { keep: "yes" } },
+    ] };
+    await importDefinitions(app, JSON.stringify(source));
+    await importDefinitions(app, JSON.stringify([source, group]));
+    assertEquals(await definitions(app), [group, source]);
+    await assertRejects(() => importDefinitions(app, [{ ...source, title: "Changed" }, { key: "invalid" }]));
+    assertEquals(await definitions(app), [group, source]);
+    const groups = expand(await definitions(app));
+    assertEquals(groups.length, 1);
+    const fields = groups[0].fields;
+    assertEquals(fields[1].name, "intro_title");
+    assert(matches(group.location, { post_type: "post" }));
+    assert(!matches(group.location, { post_type: "page" }));
+    await assertRejects(async () => validate(fields, { steps: [] }));
+    const values = { photos: ["13", "17"], intro_title: " Café ]]> 梅 ", steps: [{ acf_fc_layout: "step", rows: [{ note: "Öl" }, { note: "Salt" }] }] };
+    validate(fields, values);
+    const page = await (await cms(app).node(1)).createChild({ access: 1, visible: false });
+    await page.title("en", "Example");
+    await setPageFields(app, page.id, group.key, values);
+    await setPageFields(app, page.id, group.key, { photos: ["17", "13"] });
+    const xml = await exportAcfWxr(app, "en");
+    assertStringIncludes(xml, "_steps_0_rows_1_note");
+    assertStringIncludes(xml, 'a:1:{i:0;s:4:"step";}');
+    const result = await importWxr(app, xml, { lang: "en" });
+    assertEquals(result.imported, 1);
+    assertEquals(await getPageFields(app, result.pageIds[0], group.key), { ...values, photos: ["17", "13"] });
+  });
+});
+
+test("wp.acf: grouped and seamless clones keep flat metadata and independent conditional fields", async () => {
+  const source = { key: "group_address", title: "Address", active: false, fields: [
+    { key: "field_enabled", label: "Show", name: "enabled", type: "true_false" },
+    { key: "field_city", label: "City", name: "city", type: "text", required: 1,
+      conditional_logic: [[{ field: "field_enabled", operator: "==", value: "1" }]] },
+  ] };
+  const clone = (name: string, display: string) => ({
+    key: "field_" + name, name, label: name, type: "clone", clone: [source.key], display, prefix_name: 1,
+  });
+  const group = { key: "group_delivery", title: "Delivery", fields: [
+    clone("home", "group"), { ...clone("work", "seamless"), conditional_logic: [[{ field: "field_show", operator: "==", value: "1" }]] },
+    { key: "field_show", label: "Show work", name: "show", type: "true_false" },
+  ] };
+  const fields = expand([source, group])[0].fields;
+  const values = { home_enabled: "1", home_city: "Zürich", work_enabled: "0", show: "1" };
+  validate(fields, values);
+  await assertRejects(async () => validate(fields, { ...values, home_city: "" }));
+  await assertRejects(async () => validate(fields, { ...values, work_enabled: "1" }));
+  validate(fields, { ...values, show: "0", work_enabled: "1" });
+  const meta = toMeta(fields, values);
+  assertEquals(meta._home_city, "field_city");
+  assert(!Object.hasOwn(meta, "home"));
+  assertEquals(fromMeta(fields, meta), values);
+  const changed = expand([source, { ...group, fields: [clone("home", "seamless"), ...group.fields.slice(1)] }])[0].fields;
+  assertEquals(fromMeta(changed, meta), values);
+  assertEquals(source.fields[1].name, "city");
+});
+
+test("wp.acf: WordPress serialized metadata uses UTF-8 lengths and rejects object payloads", async () => {
+  const raw = 'a:2:{s:5:"title";s:4:"Öl!";s:3:"url";s:1:"/";}';
+  assertEquals(serialize({ title: "Öl!", url: "/" }), raw);
+  assertEquals(unserialize(raw), { title: "Öl!", url: "/" });
+  await assertRejects(async () => unserialize('a:1:{i:0;O:8:"stdClass":0:{}}'));
+});
+
+test("wp.acf: two instances of the same ACF block keep independent data and order", async () => {
+  await withWpApp(["wp.acf", "cms.cont.wp.acf", "wp.import", "wp.taxonomy", "wp.workflow", "wp.password"], async app => {
+    await app.settings.core.url("https://example.test/");
+    await importDefinitions(app, [{
+      key: "group_all", title: "All pages", location: [[{ param: "post_type", operator: "==", value: "page" }]],
+      fields: [{ name: "tagline", label: "Tagline", key: "field_tagline", type: "text" }],
+    }, { key: "group_card", title: "Card",
+      location: [[{ param: "block", operator: "==", value: "acf/card" }]],
+      fields: [{ name: "title", label: "Title", key: "field_card_title", type: "text" }],
+    }]);
+    const block = (title: string) => `<!-- wp:acf/card {"name":"acf/card","data":{"title":"${title}","_title":"field_card_title"},"mode":"preview"} /-->`;
+    const xml = `<rss><channel><item><title>Cards</title><wp:post_type>page</wp:post_type>
+      <content:encoded><![CDATA[${block("First")}<p>Middle</p><!-- wp:acf/card {"data":{"field_card_title":"Last"}} /-->]]></content:encoded></item></channel></rss>`;
+    await importWxr(app, xml, { lang: "en" });
+    const out = await exportAcfWxr(app, "en");
+    assertEquals(out.match(/wp:acf\/card/g)?.length, 2);
+    assertStringIncludes(out, "<wp:post_type><![CDATA[page]]></wp:post_type>");
+    assert(out.indexOf("First") >= 0 && out.indexOf("First") < out.indexOf("Middle") && out.indexOf("Middle") < out.indexOf("Last"));
+    assertStringIncludes(out, '"mode":"preview"');
+  });
+});
+
+test("wp.acf: multiple field groups on a block and page-backed block data", async () => {
+  await withWpApp(["wp.acf", "cms.cont.wp.acf", "wp.import", "wp.taxonomy", "wp.workflow", "wp.password"], async app => {
+    await app.settings.core.url("https://example.test/");
+    const group = (name: string, block: string) => ({
+      key: "group_" + name, title: name, location: [[{ param: "block", operator: "==", value: block }]],
+      fields: [{ key: "field_" + name, name, label: name, type: "text" }],
+    });
+    await importDefinitions(app, [group("subtitle", "acf/banner"), group("headline", "acf/banner"), group("phone", "acf/contact"),
+      group("website", "acf/contact"), group("internal", "acf/staff")]);
+    const xml = `<rss><channel><item><title>Business</title><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+      <content:encoded><![CDATA[<!-- wp:acf/banner {"data":{"headline":"Welcome","_headline":"field_headline","subtitle":"Open daily","_subtitle":"field_subtitle"}} /-->
+        <!-- wp:acf/contact {"mode":"preview"} /-->]]></content:encoded>
+      <wp:postmeta><wp:meta_key>website</wp:meta_key><wp:meta_value>company.test</wp:meta_value></wp:postmeta>
+      <wp:postmeta><wp:meta_key>_website</wp:meta_key><wp:meta_value>field_website</wp:meta_value></wp:postmeta>
+      <wp:postmeta><wp:meta_key>internal</wp:meta_key><wp:meta_value>staff-only</wp:meta_value></wp:postmeta>
+      <wp:postmeta><wp:meta_key>_internal</wp:meta_key><wp:meta_value>field_internal</wp:meta_value></wp:postmeta>
+      <wp:postmeta><wp:meta_key>phone</wp:meta_key><wp:meta_value>123456</wp:meta_value></wp:postmeta>
+      <wp:postmeta><wp:meta_key>_phone</wp:meta_key><wp:meta_value>field_phone</wp:meta_value></wp:postmeta>
+      </item></channel></rss>`;
+    const { pageIds } = await importWxr(app, xml, { lang: "en" });
+    const page = await cms(app).node(pageIds[0]);
+    const flex = await page.cont("main", "cms.cont.flexible");
+    const [banner, contact] = await flex.conts();
+    assertEquals(await getPageFields(app, banner.id, "group_subtitle"), { subtitle: "Open daily" });
+    assertEquals(await getPageFields(app, contact.id, "group_phone"), {});
+    assertEquals(await getPageFields(app, page.id, "group_phone"), { phone: "123456" });
+    const res = await app.fetch(new Request(`https://example.test/${await page.urlSeo("en")}`));
+    const body = await res.text();
+    assert(!body.includes("staff-only"));
+    for (const value of ["Welcome", "Open daily", "123456", "company.test"]) assertStringIncludes(body, value);
+    const out = await exportAcfWxr(app, "en");
+    assertStringIncludes(out, '"subtitle":"Open daily"');
+    assertStringIncludes(out, '"headline":"Welcome"');
+    assertEquals(out.match(/123456/g)?.length, 1);
+    assertStringIncludes(out, "<wp:meta_key><![CDATA[phone]]>");
+    assert(!out.match(/wp:acf\/contact [^>]*"data"/));
+  });
+});
+
+test("wp.acf: nested blocks keep editable child nodes and WXR boundaries", async () => {
+  await withWpApp(["wp.acf", "cms.cont.wp.acf", "wp.import", "wp.taxonomy", "wp.workflow", "wp.password"], async app => {
+    await app.settings.core.url("https://example.test/");
+    await importDefinitions(app, { key: "group_panel", title: "Panel",
+      location: [[{ param: "block", operator: "==", value: "acf/panel" }]],
+      fields: [{ name: "heading", label: "Heading", key: "field_panel_heading", type: "text" }],
+    });
+    const xml = `<rss><channel><item><title>Nested</title><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+      <content:encoded><![CDATA[<!-- wp:acf/panel {"align":"wide"} -->
+        <!-- wp:paragraph --><p>Introduction</p><!-- /wp:paragraph -->
+        <!-- wp:acf/panel {"data":{"heading":"Tip","_heading":"field_panel_heading"}} -->
+        <p>Try it</p><!-- /wp:acf/panel -->
+        <p>Conclusion</p><!-- /wp:acf/panel --><p>Afterwards</p>]]></content:encoded></item></channel></rss>`;
+    const { pageIds } = await importWxr(app, xml, { lang: "en" });
+    const page = await cms(app).node(pageIds[0]);
+    const flex = await page.cont("main", "cms.cont.flexible");
+    const [panel, after] = await flex.conts();
+    assertEquals(after.vs.module, "cms.cont.text");
+    const [intro, tip, end] = await panel.conts();
+    assertEquals([intro.vs.module, tip.vs.module, end.vs.module], ["cms.cont.text", "cms.cont.wp.acf", "cms.cont.text"]);
+    await setPageFields(app, tip.id, "group_panel", { heading: "Edited tip" });
+    const res = await app.fetch(new Request(`https://example.test/${await page.urlSeo("en")}`));
+    const body = await res.text();
+    assertEquals(res.status, 200);
+    assert(/Introduction.*Edited tip.*Try it.*Conclusion.*Afterwards/s.test(body));
+    const out = await exportAcfWxr(app, "en");
+    assertStringIncludes(out, '"align":"wide"');
+    assert(/wp:acf\/panel .*Introduction.*wp:acf\/panel .*Edited tip.*Try it.*\/wp:acf\/panel.*Conclusion.*\/wp:acf\/panel.*Afterwards/s.test(out));
+  });
+});
+
+test("wp.acf: public options block renders nested rows and layouts without editor or hidden values", async () => {
+  await withWpApp(["wp.acf", "cms.cont.wp.acf", "cms.backend.cms.wp_acf"], async app => {
+    await app.settings.core.url("https://example.test/");
+    const root = await cms(app).node(1);
+    const page = await root.createChild({ access: 1, visible: true });
+    await page.title("en", "Recipe");
+    const flex = await page.cont("main", "cms.cont.flexible");
+    const backend = await root.createCont({ module: "cms.backend.cms.wp_acf" });
+    const admin = Number(await app.db.table("usr").insert({ username: "owner@example.test", active: true, superuser: true }));
+    const group = { key: "group_recipe", title: "Recipe", location: [[{ param: "options_page", operator: "==", value: "recipe" }]], fields: [
+      { key: "field_date", name: "date", label: "Date", type: "date_picker", display_format: "d.m.Y" },
+      { key: "field_start", name: "start", label: "Start", type: "date_time_picker", display_format: "Y-m-d g:i A" },
+      { key: "field_rows", name: "rows", label: "Ingredients", type: "repeater", sub_fields: [
+        { key: "field_food", name: "food", label: "Ingredient", type: "text" },
+        { key: "field_secret", name: "secret", label: "Secret", type: "password" },
+        { key: "field_details", name: "details", label: "Details", type: "text", conditional_logic: [[{ field: "field_food", operator: "==", value: "Salt" }]] },
+      ] },
+      { key: "field_method", name: "method", label: "Method", type: "flexible_content", layouts: [
+        { key: "layout_step", name: "step", label: "Step", sub_fields: [{ key: "field_note", name: "note", label: "Note", type: "text" }] },
+      ] },
+    ] };
+    const options = { key: "ui_options_page_recipe", title: "Recipe options", menu_slug: "recipe" };
+    await flex.createCont({ module: "cms.cont.wp.acf", settings: { group: group.key, options: true } });
+    await importDefinitions(app, [group, options]);
+    const acf = JSON.stringify({
+      date: "20270417", start: "2027-04-17 14:30:00",
+      rows: [{ food: "<b>Oil</b>", secret: "private-password", details: "hidden-detail" }, { food: "Salt", details: "Fine" }],
+      method: [{ acf_fc_layout: "step", note: "Stir gently" }],
+    });
+    await runAs(app, admin, "test", () => backend.html({ page: options.key, group: group.key, acf }));
+    const res = await app.fetch(new Request(`https://example.test/${await page.urlSeo("en")}`));
+    const body = await res.text();
+    assertEquals(res.status, 200);
+    assertStringIncludes(body, "17.04.2027");
+    assertStringIncludes(body, "2027-04-17 2:30 PM");
+    assertStringIncludes(body, "<thead>");
+    assertStringIncludes(body, "&lt;b&gt;Oil&lt;/b&gt;");
+    assertStringIncludes(body, "<td>Fine");
+    assertStringIncludes(body, "<ol><li><strong>Step</strong> Stir gently");
+    assert(!/private-password|hidden-detail|wp-acf-fields|wp\.acf\/pub\/editor/.test(body));
+  });
+});
+
+test("wp.acf: backend options, automatic page assignment, editor permissions and saved values", async () => {
+  await withWpApp(["wp.acf", "cms.backend.cms.wp_acf"], async app => {
+    await app.settings.core.url("https://example.test/");
+    const root = await cms(app).node(1);
+    const admin = Number(await app.db.table("usr").insert({ username: "admin@example.test", active: true, superuser: true }));
+    const guest = Number(await app.db.table("usr").insert({ username: "guest@example.test", active: true }));
+    const page = await root.createChild({ access: 1, visible: true });
+    const backend = await root.createCont({ module: "cms.backend.cms.wp_acf" });
+    const group = { key: "group_contact", title: "Contact", fields: [
+      { key: "field_phone", label: "Phone", name: "phone", type: "text", required: 1 },
+    ], location: [[{ param: "post_type", operator: "==", value: "page" }], [{ param: "options_page", operator: "==", value: "contact" }]] };
+    const options = { key: "ui_options_page_contact", title: "Contact details", menu_slug: "contact" };
+    await runAs(app, admin, "test", async () => {
+      const rendered = String(await backend.html({ json: JSON.stringify([group, options]) }));
+      assertStringIncludes(rendered, "wp-acf-builder");
+      assertStringIncludes(rendered, "Contact details");
+      const result = String(await backend.html({ page: options.key, group: group.key, acf: JSON.stringify({ phone: "1234" }) }));
+      assertStringIncludes(result, "wp-acf-fields");
+      assertStringIncludes(result, "1234");
+      const api = app.api["wp.acf"];
+      const groups = await api.editor(page.id).get();
+      assert(Array.isArray(groups));
+      assertEquals(groups[0].group.key, group.key);
+      await api.values(page.id).put({ group: group.key, values: { phone: "5678" } });
+      assertEquals(await getPageFields(app, page.id, group.key), { phone: "5678" });
+      assertEquals(await definitions(app), [group, options]);
+    });
+    await assertRejects(() => runAs(app, guest, "test", () => app.api["wp.acf"].editor(page.id).get()));
+  });
+});
+
+test("wp.acf: option lists respect custom storage, field references and atomic updates", async () => {
+  await withWpApp(["wp.acf", "cms.backend.cms.wp_acf"], async app => {
+    await app.settings.core.url("https://example.test/");
+    const root = await cms(app).node(1);
+    const backend = await root.createCont({ module: "cms.backend.cms.wp_acf" });
+    const admin = Number(await app.db.table("usr").insert({ username: "admin@example.test", active: true, superuser: true }));
+    const main = { key: "ui_options_page_main", title: "Main", menu_slug: "main" };
+    const other = { key: "ui_options_page_other", title: "Other", menu_slug: "other", post_id: "branch" };
+    const location = [main, other].map(page => [{ param: "options_page", operator: "==", value: page.menu_slug }]);
+    await importDefinitions(app, [main, other,
+      { key: "group_address", title: "Address", location, fields: [
+        { key: "field_city", name: "city", label: "City", type: "text" },
+        { key: "field_region", name: "region", label: "Region", type: "text" },
+      ] },
+      { key: "group_hours", title: "Hours", location, fields: [
+        { key: "field_hours", name: "hours", label: "Hours", type: "repeater", sub_fields: [
+          { key: "field_day", name: "day", label: "Day", type: "number", min: 1, max: 7 },
+        ] },
+      ] },
+    ]);
+    const list = (values: Record<string, unknown>) => JSON.stringify(Object.entries(values).map(([option_name, option_value]) => ({ option_name, option_value })));
+    const entries = {
+      branch_city: "Zürich", _branch_city: "field_city", branch_hours: "1", _branch_hours: "field_hours",
+      branch_hours_0_day: "4", _branch_hours_0_day: "field_day", branch_region: "wrong reference",
+      _branch_region: "field_bad", options_city: "wrong prefix", _options_city: "field_city", siteurl: "unrelated",
+    };
+    await runAs(app, admin, "test", async () => {
+      await backend.html({ page: main.key, group: "group_address", acf: JSON.stringify({ city: "Bern" }) });
+      const result = String(await backend.html({ page: other.key, wpOptions: list(entries) }));
+      assertStringIncludes(result, "Zürich");
+      assertStringIncludes(result, "_branch_hours_0_day");
+      assert(!/wrong reference|wrong prefix|unrelated|Bern/.test(result));
+      const invalid = list({ ...entries, branch_city: "Basel", branch_hours_0_day: "8" });
+      assertStringIncludes(String(await backend.html({ page: other.key, wpOptions: invalid })), "Invalid value for Day");
+      const rows = await app.db.query`SELECT slug, options_json FROM wp_field_group WHERE slug LIKE ${"group_%"}`;
+      const data = Object.fromEntries(rows.map(row => [row.slug, JSON.parse(String(row.options_json))]));
+      assertEquals(data.group_address, { options: { city: "Bern" }, branch: { city: "Zürich" } });
+      assertEquals(data.group_hours, { branch: { hours: [{ day: "4" }] } });
+    });
+  });
+});
+
+test("wp.acf: gallery export includes public attachments and keeps private file URLs out", async () => {
+  await withWpApp(["wp.acf", "wp.import"], async app => {
+    await app.settings.core.url("https://example.test/");
+    const page = await (await cms(app).node(1)).createChild({ access: 1, visible: true });
+    await page.title("en", "Gallery");
+    const photo = await app.dbFiles.add(new File(["example"], "sample.jpg", { type: "image/jpeg" }));
+    await photo.setVs({ access: true });
+    const hidden = await app.dbFiles.add(new File(["private"], "private.jpg", { type: "image/jpeg" }));
+    await hidden.setVs({ access: false });
+    await importDefinitions(app, { key: "group_photos", title: "Photos", fields: [
+      { key: "field_gallery", type: "gallery", label: "Gallery", name: "gallery" },
+    ] });
+    await setPageFields(app, page.id, "group_photos", { gallery: [photo.id, hidden.id] });
+    const xml = await exportAcfWxr(app, "en");
+    assertStringIncludes(xml, "<wp:attachment_url>");
+    assertStringIncludes(xml, "sample.jpg");
+    assert(!xml.includes("private.jpg"));
+    const id = xml.match(/<wp:post_id>(\d+)<\/wp:post_id><wp:post_type>attachment/)?.[1];
+    assert(id && Number(id) !== page.id);
+    assertEquals((unserialize(parseWxr(xml)[0].meta.gallery) as string[])[0], id);
+  });
 });
