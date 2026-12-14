@@ -1,7 +1,7 @@
 import { html, sql } from "@qino/qino";
 import { sanitizeHtml, WRITE } from "@qino/qino/cms";
 
-import { contextFor, expand, fieldChanges, loadTerms, matches, matchesBlock, saveTerms, valueFields } from "../wp.acf/fields.ts";
+import { contextFor, expand, fieldChanges, loadTerms, matches, matchesBlock, saveRelationships, saveTerms, valueFields } from "../wp.acf/fields.ts";
 import { taxonomySlug } from "../wp.acf/pub/rules.mjs";
 import { definitions, optionStorage, setPageFields } from "../wp.acf/mod.ts";
 
@@ -185,13 +185,15 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
   const assigned = hasTerms ? sql`UNION ALL SELECT t.taxonomy, NULL, NULL, NULL, t.name, t.id
     FROM wp_term_node n JOIN wp_term t ON t.id = n.term_id WHERE n.page_id = ${page.id}
     AND EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND (fields_json LIKE ${'%"type":"taxonomy"%'} OR fields_json LIKE ${'%"type":"clone"%'}))` : sql``;
+  const savingPage = edit && !block && typeof vars.acf === "string";
   const rows = key ? await node.app.db.query`SELECT slug, fields_json, options_json, NULL AS field_key, NULL AS value, NULLIF(0, 0) AS term_id FROM wp_field_group
-    WHERE ${selected} OR EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND fields_json LIKE ${'%"type":"clone"%'}) ${fields} ${type} ${assigned}` : [];
+    WHERE ${savingPage ? sql`1 = 1` : selected} OR EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND fields_json LIKE ${'%"type":"clone"%'}) ${fields} ${type} ${assigned}` : [];
   const terms = rows.filter(row => row.term_id != null).map(row => ({ id: row.term_id, taxonomy: row.slug, name: row.value }));
   const definitions = rows.filter(row => row.fields_json != null);
   const stored = Object.groupBy(rows.filter(row => row.field_key != null), row => String(row.slug));
   const postType = String(rows.find(row => row.slug == null)?.value || (page.vs.visible ? "page" : "post"));
-  const groups = expand(definitions.map(row => JSON.parse(String(row.fields_json))), multiple ? undefined : key)
+  const items = definitions.map(row => JSON.parse(String(row.fields_json)));
+  const groups = expand(items, multiple ? undefined : key)
     .filter(g => g.key === key || stored[g.key] && matchesBlock(g, name, postType));
   const children = paired ? await Promise.all((await node.conts()).map(child => child.html())) : [];
   if (!groups.length) return html.async`${edit ? html.async`<div class=wp-acf>${node.app.t`Select an ACF field group in block settings.`}</div>` : ""}${children}`;
@@ -207,6 +209,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
       await node.app.db.transaction(async () => {
         await saveTerms(ctx, page.id, [{ fields: group.fields, next }]);
         await setPageFields(node.app, owner, group.key, next);
+        if (savingPage) await saveRelationships(ctx, page.id, items, [{ key: group.key, current: values, next }]);
       });
       for (const [name, value] of Object.entries(next)) values[name] = value;
     }

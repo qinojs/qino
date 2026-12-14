@@ -1,4 +1,5 @@
 import { ApiError, sql } from "@qino/qino";
+import { cms, WRITE } from "@qino/qino/cms";
 
 import { contextFor, expand, matches, taxonomySlug } from "./pub/rules.mjs";
 
@@ -74,6 +75,66 @@ export async function saveTerms(ctx: Ctx, pageId: number, updates: { fields: Fie
     const result = await db.exec`INSERT INTO wp_term_node (page_id, term_id)
       SELECT ${pageId}, id FROM wp_term WHERE taxonomy = ${tax} AND id IN (${sql.join([...ids].map(id => sql`${id}`), ", ")})`;
     if (result.affectedRows !== ids.size) throw new ApiError(422, "Term does not belong to the selected taxonomy");
+  }
+}
+
+// Only top-level post references participate. Write the reverse value directly to avoid chaining.
+export async function saveRelationships(ctx: Ctx, pageId: number, items: Definition[], updates: { key: string; current: Values; next: Values }[]) {
+  const changes = new Map<string, Map<number, boolean>>();
+  const ids = (value: unknown) => new Set([value].flat().filter(Boolean).map(id => {
+    if (!["number", "string"].includes(typeof id) || !/^[1-9]\d*$/.test(String(id)) || !Number.isSafeInteger(Number(id))) {
+      throw new ApiError(422, "Invalid relationship ID");
+    }
+    return Number(id);
+  }));
+  for (const { key, current, next } of updates) {
+    const group = items.find(item => item.key === key);
+    for (const field of group?.fields ?? []) {
+      if (!["relationship", "post_object"].includes(field.type) || !Number(field.bidirectional) ||
+        !Array.isArray(field.bidirectional_target) || !Object.hasOwn(next, field.name)) continue;
+      const before = ids(current[field.name]);
+      const after = ids(next[field.name]);
+      for (const key of field.bidirectional_target) {
+        const targets = changes.get(key) ?? new Map<number, boolean>();
+        for (const id of before) if (!targets.has(id)) targets.set(id, false);
+        for (const id of after) targets.set(id, true);
+        if (targets.size) changes.set(key, targets);
+      }
+    }
+  }
+  if (!changes.size) return;
+  const { app } = ctx;
+  const table = app.db.table("wp_field_value");
+  for (const group of items) {
+    if (group.active === false) continue;
+    for (const field of group.fields ?? []) {
+      const targets = changes.get(field.key);
+      if (!targets || !field.name || !["relationship", "post_object"].includes(field.type)) continue;
+      const rows = await app.db.query`SELECT p.id, v.value FROM page p LEFT JOIN wp_field_value v
+        ON v.page_id = p.id AND v.group_slug = ${group.key} AND v.field_key = ${field.name}
+        WHERE p.type = ${"p"} AND p.id IN (${sql.join([...targets.keys()].map(id => sql`${id}`), ", ")})`;
+      for (const row of rows) {
+        const id = Number(row.id);
+        if (await (await cms(app).node(id)).access() < WRITE) continue;
+        const links = ids(row.value == null ? [] : JSON.parse(String(row.value)));
+        const add = targets.get(id);
+        if (links.has(pageId) === add) continue;
+        if (add) links.add(pageId);
+        else links.delete(pageId);
+        const list = [...links].map(String);
+        const single = field.type === "post_object" && !Number(field.multiple);
+        if (single && list.length > 1 || Number(field.max) > 0 && list.length > Number(field.max)) {
+          throw new ApiError(422, "Target field is full: " + field.label);
+        }
+        const value = JSON.stringify(single ? list[0] ?? "" : list);
+        if (row.value == null) await table.insert({ page_id: id, group_slug: group.key, field_key: field.name, value });
+        else {
+          const result = await app.db.exec`UPDATE wp_field_value SET value = ${value}
+            WHERE page_id = ${id} AND group_slug = ${group.key} AND field_key = ${field.name} AND value = ${row.value}`;
+          if (!result.affectedRows) throw new ApiError(409, "Relationship changed. Reload and try again.");
+        }
+      }
+    }
   }
 }
 

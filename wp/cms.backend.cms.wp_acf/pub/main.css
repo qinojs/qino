@@ -1,4 +1,6 @@
 wp-acf-builder {
+  & .-visual, & .-preview { display: contents; }
+  & .wp-row-actions button[aria-pressed=true] { font-weight: bold; text-decoration: underline; }
   container-type: inline-size;
   & u2-tabs { position: relative; }
   & u2-tabs > [role=tabpanel][hidden] { position: absolute; inline-size: 100%; }

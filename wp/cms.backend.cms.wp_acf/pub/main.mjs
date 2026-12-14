@@ -1,6 +1,8 @@
 import { button, control, el, flex, grid, moveButtons, sortable } from "../../wp.acf/pub/controls.mjs";
 import { expand } from "../../wp.acf/pub/rules.mjs";
+import { parseDefinitions } from "../../wp.acf/pub/definitions.mjs";
 import "../../wp.acf/pub/editor.mjs";
+import "../../wp.acf/pub/links.mjs";
 
 const TYPES = {
   text: "Text", textarea: "Text Area", number: "Number", range: "Range", email: "Email", url: "URL", password: "Password",
@@ -54,7 +56,7 @@ function duplicate(item) {
         delete obj[name];
       }
       if (ids.has(value) && ["key", "field", "parent", "parent_layout", "collapsed"].includes(name)) obj[name] = ids.get(value);
-      else if (name === "clone" && Array.isArray(value)) obj[name] = value.map(id => ids.get(id) ?? id);
+      else if (["clone", "bidirectional_target"].includes(name) && Array.isArray(value)) obj[name] = value.map(id => ids.get(id) ?? id);
       else remap(value);
     }
   }
@@ -106,7 +108,7 @@ function rules(owner, property, choices, options = {}) {
   return root;
 }
 
-function fieldList(items, sources, layouts = false, nested = false) {
+function fieldList(items, sources, layouts = false, nested = false, targets = {}) {
   const list = el("div", { className: "u2-stack -fields" });
   const open = new Set();
   const sort = sortable(items, () => {
@@ -205,11 +207,25 @@ function fieldList(items, sources, layouts = false, nested = false) {
           control("On Text", f, "ui_on_text"), control("Off Text", f, "ui_off_text"));
         if (f.type === "checkbox") presentation.append(control("Toggle All", f, "toggle", "checkbox"));
         if (["checkbox", "radio", "button_group"].includes(f.type)) presentation.append(control("Layout", f, "layout", ["vertical", "horizontal"]));
+        const advanced = {};
+        if (!nested && ["relationship", "post_object"].includes(f.type)) {
+          const toggle = control("Bidirectional", f, "bidirectional", "checkbox");
+          const choices = { [f.key]: "This Field", ...targets };
+          for (const other of items) {
+            if (other !== f && ["relationship", "post_object"].includes(other.type)) choices[other.key] = other.label || other.name;
+          }
+          const target = control("Target Field", f, "bidirectional_target", choices, { multiple: true });
+          const sync = () => target.hidden = !Number(f.bidirectional);
+          toggle.oninput = sync;
+          sync();
+          advanced.Advanced = el("div", { className: "u2-stack" }, toggle, target);
+        }
         body.append(tabs({
           General: general,
           Validation: validation,
           Presentation: presentation,
           "Conditional Logic": rules(f, "conditional_logic", candidates, values),
+          ...advanced,
         }));
       }
       const close = button(layouts ? "Close Layout" : "Close Field", () => { block.open = false; title.focus(); });
@@ -230,6 +246,8 @@ function fieldList(items, sources, layouts = false, nested = false) {
 }
 
 class Builder extends HTMLElement {
+  disconnectedCallback() { this.cleanup?.(); }
+
   connectedCallback() {
     if (this.childElementCount) return;
     const items = JSON.parse(this.dataset.items);
@@ -243,27 +261,28 @@ class Builder extends HTMLElement {
     };
     let kind = new URL(location.href).searchParams.get("tab") || "group";
     if (!Object.hasOwn(KINDS, kind) && kind !== "tools") kind = "group";
-    let current;
+    let dirty = () => false;
+    const guard = event => {
+      if (!dirty()) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    this.cleanup = () => window.removeEventListener("beforeunload", guard);
     const send = (name, value) => {
       payload.name = name;
       payload.value = value;
+      this.cleanup();
       HTMLFormElement.prototype.submit.call(form);
     };
-    form.onsubmit = e => {
-      e.preventDefault();
-      if (current) {
-        if (current.active != null) current.active = !!Number(current.active);
-        send("json", JSON.stringify(current));
-      }
-    };
-    const edit = item => {
-      current = structuredClone(item);
-      const g = current;
+    form.onsubmit = e => e.preventDefault();
+    const edit = (item, original) => {
+      const g = structuredClone(item);
       kind = Object.keys(KINDS).find(k => g.key.startsWith(k + "_"));
       const heading = control(kind === "group" ? "Field Group Title" : "Title", g, "title", "text", { required: true });
       g.active ??= true;
       this.replaceChildren(el("a", { href: link({ tab: kind }) }, "← " + KINDS[kind]),
         el("div", { className: "u2-flex -title" }, heading, el("button", {}, "Save Changes")));
+      const preview = el("fieldset", { className: "-preview" });
       if (kind === "group") {
         const sources = Object.fromEntries(items.flatMap(other => other.fields ? [[other.key, other.title], ...other.fields.map(f => [f.key, other.title + " → " + f.label])] : []));
         const locations = Object.fromEntries(LOCATIONS.map(k => [k, k.split("_").map(word => word[0].toUpperCase() + word.slice(1)).join(" ")]));
@@ -278,32 +297,70 @@ class Builder extends HTMLElement {
           Presentation: grid(control("Style", g, "style", ["default", "seamless"]), control("Position", g, "position", ["normal", "side", "acf_after_title"]), control("Order No.", g, "menu_order", "number")),
           "Group Settings": grid(control("Active", g, "active", "checkbox"), control("Description", g, "description", "textarea"), control("Show in REST API", g, "show_in_rest", "checkbox")),
         });
-        this.append(panel("Fields", fieldList(g.fields, sources)), panel("Settings", settings));
-        const preview = section("Preview");
-        preview.ontoggle = () => {
-          if (!preview.open) return;
+        const targets = Object.fromEntries(items.filter(item => item.key !== g.key && item.active !== false)
+          .flatMap(item => (item.fields ?? []).filter(f => ["relationship", "post_object"].includes(f.type))
+            .map(f => [f.key, item.title + " → " + f.label])));
+        this.append(panel("Fields", fieldList(g.fields, sources, false, false, targets)), panel("Settings", settings));
+        const details = section("Preview", preview);
+        details.ontoggle = () => {
+          if (!details.open) return;
           const fields = el("wp-acf-fields");
           const groups = [...items.filter(item => item.key !== g.key), { ...g, active: true }];
           fields.dataset.group = JSON.stringify(expand(groups, g.key)[0]);
-          preview.querySelector("wp-acf-fields")?.remove();
-          preview.append(fields);
-          for (const input of fields.querySelectorAll("input,textarea,select")) input.setAttribute("form", "acf-preview");
+          preview.replaceChildren(fields);
         };
-        this.append(preview);
+        this.append(details);
       } else if (kind === "ui_options_page") {
         this.append(grid(control("Menu Title", g, "menu_title"), control("Menu Slug", g, "menu_slug", "text", { required: true }), control("Update Button", g, "update_button"), control("Storage prefix", g, "post_id", "text", { placeholder: "options" })));
       } else {
         this.append(grid(control("Key", g, kind, "text", { required: true }), control("Singular Label", g.labels ??= {}, "singular_name"), control("Public", g, "public", "checkbox")));
       }
       if (kind !== "group") this.append(control("Active", g, "active", "checkbox"));
-      const raw = el("textarea", { rows: 14, style: "width:100%" });
-      const advanced = section("Advanced · ACF JSON", raw, button("Apply JSON", () => {
-        try { edit(JSON.parse(raw.value)); }
-        catch (error) { raw.setCustomValidity(error.message); raw.reportValidity(); }
-      }));
-      raw.oninput = () => raw.setCustomValidity("");
-      advanced.ontoggle = () => { if (advanced.open) raw.value = JSON.stringify(g, null, 2); };
-      this.append(advanced, el("small", {}, "Key · ", el("code", {}, g.key)));
+      const raw = el("textarea", { ariaLabel: "ACF JSON", rows: 14, style: "width:100%" });
+      const [back, title, ...panels] = this.children;
+      const visual = el("fieldset", { className: "-visual" }, ...panels);
+      let snapshot = "";
+      const changed = () => raw.value !== snapshot;
+      const lock = () => {
+        visual.inert = visual.disabled = heading.querySelector("input").disabled = changed();
+        raw.setCustomValidity("");
+      };
+      const reset = () => {
+        raw.value = snapshot = JSON.stringify(g, null, 2);
+        lock();
+      };
+      const advanced = section("Advanced · ACF JSON", raw, flex(
+        button("Apply JSON", () => submit(false)), button("Reset JSON", reset)));
+      raw.oninput = lock;
+      raw.onfocus = advanced.ontoggle = () => {
+        if (advanced.open && !changed() && snapshot !== JSON.stringify(g, null, 2)) reset();
+      };
+      this.replaceChildren(back, title, visual, advanced, el("small", {}, "Key · ", el("code", {}, g.key)));
+      original ??= items.some(i => i.key === g.key) ? JSON.stringify(g) : "";
+      dirty = () => changed() || JSON.stringify(g) !== original;
+      window.addEventListener("beforeunload", guard);
+      const submit = persist => {
+        try {
+          const data = parseDefinitions(changed() ? raw.value : g);
+          if (data.length !== 1 || data[0].key !== g.key) throw new Error("Keep the current key. Use Tools to import other definitions.");
+          const next = data[0];
+          if (next.active != null) next.active = !!Number(next.active);
+          if (changed() || !persist) edit(next, original);
+          if (persist && form.reportValidity()) send("json", JSON.stringify(next));
+        } catch (error) {
+          if (!changed()) reset();
+          advanced.open = true;
+          raw.setCustomValidity(error.message);
+          raw.reportValidity();
+        }
+      };
+      form.noValidate = true;
+      form.onsubmit = event => {
+        event.preventDefault();
+        preview.disabled = true;
+        if (changed() || form.reportValidity()) submit(true);
+        preview.disabled = false;
+      };
     };
     const list = () => {
       const nav = el("nav", { className: "wp-tabs" });
@@ -319,7 +376,7 @@ class Builder extends HTMLElement {
         const upload = button("Import JSON", async () => {
           if (!file.files.length) return file.click();
           try {
-            const data = (await Promise.all(Array.from(file.files, async f => JSON.parse(await f.text())))).flat();
+            const data = parseDefinitions((await Promise.all(Array.from(file.files, async f => JSON.parse(await f.text())))).flat());
             if (data.some(item => items.some(old => old.key === item.key))) {
               const { confirm } = await import("@qino/u2/js/dialog/dialog.js");
               if (!await confirm("Replace definitions with matching keys?")) return;
@@ -337,10 +394,16 @@ class Builder extends HTMLElement {
       const body = el("tbody");
       const table = el("table", { className: "u2-table -definitions" },
         el("thead", {}, el("tr", {}, ...columns.map(text => el("th", { scope: "col" }, text)))), body);
+      const all = el("input", { type: "checkbox" });
+      const boxes = [];
       const locationLabel = rule => {
         const page = rule.param === "options_page" && items.find(p => p.menu_slug === rule.value);
         if (page && rule.operator === "==") return el("a", { href: link({ options: page.key }) }, page.title);
-        return rule.param.replaceAll("_", " ") + (rule.operator === "!=" ? " ≠ " : " · ") + rule.value;
+        const label = rule.param.replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
+        const value = ["post", "page", "page_parent"].includes(rule.param) && /^[1-9]\d*$/.test(rule.value)
+          ? el("wp-acf-page", {}, "#" + rule.value) : null;
+        if (value) value.dataset.id = rule.value;
+        return el("span", {}, label, rule.operator === "!=" ? " ≠ " : " · ", value ?? String(rule.value).replaceAll("_", " "));
       };
       for (const item of rows) {
         const remove = button("Delete", async () => {
@@ -354,7 +417,9 @@ class Builder extends HTMLElement {
         remove.classList.add("-danger");
         const target = kind === "ui_options_page" && item.active !== false ? link({ options: item.key }) : href;
         const title = el("strong", {}, el("a", { href: target, title: item.key }, item.title));
-        const row = el("tr", {}, el("td", {}, title, actions));
+        const box = el("input", { type: "checkbox", ariaLabel: "Select " + item.title });
+        boxes.push(box);
+        const row = el("tr", {}, el("td", {}, box, " ", title, actions));
         if (group) {
           const locations = el("td");
           for (const rules of item.location ?? []) {
@@ -371,12 +436,67 @@ class Builder extends HTMLElement {
       const add = button("+ Add New", () => edit({ key: key(kind), title: "", active: true,
         ...group ? { fields: [], location: [[{ param: "post_type", operator: "==", value: "post" }]] } : {} }));
       const search = el("input", { type: "search", placeholder: "Search " + KINDS[kind], ariaLabel: "Search " + KINDS[kind] });
-      search.oninput = () => {
-        const query = search.value.toLowerCase().trim();
-        rows.forEach((item, i) => body.rows[i].hidden = !(item.title + " " + item.key).toLowerCase().includes(query));
+      const toolbar = el("div", { className: "wp-toolbar" }, flex(el("h2", {}, KINDS[kind]), add));
+      this.append(toolbar);
+      if (!rows.length) return this.append(el("p", {}, "No entries yet."));
+      toolbar.append(search);
+      const action = el("select", { ariaLabel: "Bulk actions" }, new Option("Bulk actions", ""),
+        new Option("Export JSON", "export"), new Option("Activate", "activate"), new Option("Deactivate", "deactivate"));
+      const selected = () => rows.filter((_, i) => boxes[i].checked);
+      const apply = button("Apply", () => {
+        const items = selected();
+        if (action.value === "export") download(items);
+        else if (action.value) send(action.value, JSON.stringify(items.map(item => item.key)));
+      });
+      const count = el("output");
+      const empty = el("p", { className: "-body" }, "No matching entries.");
+      const update = () => {
+        const total = boxes.filter(box => !box.disabled).length;
+        const n = selected().length;
+        all.checked = total > 0 && n === total;
+        all.indeterminate = n > 0 && n < total;
+        all.disabled = !total;
+        apply.disabled = !n || !action.value;
+        empty.hidden = !!total;
+        count.value = n ? n + " selected" : total + " items";
       };
-      this.append(el("div", { className: "wp-toolbar" }, flex(el("h2", {}, KINDS[kind] + " (" + rows.length + ")"), add), search),
-        el("div", { className: "u2-card" }, rows.length ? table : el("p", { className: "-body" }, "No entries yet.")));
+      all.onchange = () => {
+        for (const box of boxes) if (!box.disabled) box.checked = all.checked;
+        update();
+      };
+      body.onchange = action.onchange = update;
+      const fieldTerms = list => list.flatMap(f => [f.label, f.name, f.type, TYPES[f.type],
+        ...fieldTerms(f.sub_fields ?? []), ...fieldTerms(Object.values(f.layouts ?? {}))]);
+      const index = rows.map(item => [item.title, item.key, item.description, item.menu_slug, item[kind],
+        ...fieldTerms(item.fields ?? []), ...(item.location || []).flat().map(rule => rule.value)].join(" ").toLowerCase());
+      const filters = el("div", { className: "wp-row-actions" });
+      let status;
+      const filter = () => {
+        const query = search.value.trim().toLowerCase();
+        rows.forEach((item, i) => {
+          const row = body.rows[i];
+          row.hidden = status != null && (item.active !== false) !== status ||
+            !index[i].includes(query) && !row.textContent.toLowerCase().includes(query);
+          boxes[i].disabled = row.hidden;
+          if (row.hidden) boxes[i].checked = false;
+        });
+        update();
+      };
+      search.oninput = filter;
+      for (const [label, active] of [["All"], ["Active", true], ["Inactive", false]]) {
+        const n = rows.filter(item => active == null || (item.active !== false) === active).length;
+        const tab = button(label + " (" + n + ")", () => {
+          status = active;
+          for (const child of filters.children) child.ariaPressed = String(child === tab);
+          filter();
+        });
+        tab.className = "u2-unstyle";
+        tab.ariaPressed = String(active == null);
+        filters.append(tab);
+      }
+      this.append(filters, el("div", { className: "wp-toolbar" }, flex(el("label", {}, all, " Select all"), action, apply), count),
+        el("div", { className: "u2-card" }, table, empty));
+      update();
     };
     const active = items.find(item => item.key === this.dataset.active);
     active ? edit(active) : list();

@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { App, fs, runAs, sql } from "@qino/qino";
-import { cms } from "@qino/qino/cms";
+import { App, fs, getCtx, runAs, sql } from "@qino/qino";
+import { cms, cmsCtx } from "@qino/qino/cms";
 import { assert, assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
 import { resolveEmbed } from "../cms.cont.wp.oembed/plugin.ts";
@@ -766,6 +766,54 @@ test("wp.acf: taxonomy fields remap WXR terms and load assigned categories in th
   });
 });
 
+test("wp.acf: bidirectional page fields repair, remove and restrict reverse links without chaining", async () => {
+  await withWpApp(["wp.acf", "cms.cont.wp.acf"], async app => {
+    await app.settings.core.url("https://example.test/");
+    const root = await cms(app).node(1);
+    const admin = Number(await app.db.table("usr").insert({ username: "admin@example.test", active: true, superuser: true }));
+    const editor = Number(await app.db.table("usr").insert({ username: "writer@example.test", active: true }));
+    const source = await root.createChild({ access: 2, visible: true });
+    const other = await root.createChild({ access: 1, visible: true });
+    const third = await root.createChild({ access: 1, visible: true });
+    const location = [[{ param: "post_type", operator: "==", value: "page" }]];
+    const related = { key: "field_related", name: "related", label: "Related", type: "relationship",
+      bidirectional: 1, bidirectional_target: ["field_related", "field_parent", "field_text"] };
+    const parent = { key: "field_parent", name: "parent", label: "Parent", type: "post_object",
+      bidirectional: 1, bidirectional_target: ["field_chain"] };
+    const chain = { key: "field_chain", name: "chain", label: "Chain", type: "relationship" };
+    await importDefinitions(app, [
+      { key: "group_related", title: "Related", location, fields: [related, chain] },
+      { key: "group_info", title: "Info", location, fields: [parent, { key: "field_text", name: "text", label: "Text", type: "text" }] },
+    ]);
+    const read = (id: number) => getPageFields(app, id, "group_related");
+    const write = (id: number, related: string[]) => app.api["wp.acf"].values(id).put({ group: "group_related", values: { related } });
+    await runAs(app, editor, "test", () => write(source.id, [String(other.id)]));
+    assertEquals(await read(other.id), {});
+    assertEquals(await read(source.id), { related: [String(other.id)] });
+    await runAs(app, admin, "test", async () => {
+      await setPageFields(app, other.id, "group_related", { related: [String(third.id)] });
+      await write(source.id, [String(other.id)]);
+      await write(source.id, [String(other.id)]);
+      assertEquals(await read(other.id), { related: [String(third.id), String(source.id)] });
+      assertEquals(await getPageFields(app, other.id, "group_info"), { parent: String(source.id) });
+      assertEquals(await read(source.id), { related: [String(other.id)] });
+      await assertRejects(() => write(third.id, [String(other.id)]));
+      assertEquals(await read(third.id), {});
+      await assertRejects(() => write(source.id, ["invalid"]));
+      assertEquals(await read(source.id), { related: [String(other.id)] });
+      await write(source.id, []);
+      assertEquals(await read(other.id), { related: [String(third.id)] });
+      assertEquals(await getPageFields(app, other.id, "group_info"), { parent: "" });
+      const block = await source.createCont({ module: "cms.cont.wp.acf", settings: { group: "group_related" } });
+      cmsCtx(getCtx()).editmode = 1;
+      await block.html({ acf: JSON.stringify({ related: [String(other.id)] }) });
+      assertEquals(await getPageFields(app, other.id, "group_info"), { parent: String(source.id) });
+      await write(source.id, [String(source.id)]);
+      assertEquals(await read(source.id), { related: [String(source.id)] });
+    });
+  });
+});
+
 test("wp.acf: relationships remap forward references without linking unrelated local IDs", async () => {
   await withWpApp(["wp.acf", "cms.cont.wp.acf", "wp.import", "wp.taxonomy", "wp.workflow", "wp.password"], async app => {
     await app.settings.core.url("https://example.test/");
@@ -989,6 +1037,13 @@ test("wp.acf: backend options, automatic page assignment, editor permissions and
       await api.values(page.id).put({ group: group.key, values: { phone: "5678" } });
       assertEquals(await getPageFields(app, page.id, group.key), { phone: "5678" });
       assertEquals(await definitions(app), [group, options]);
+      const selection = JSON.stringify([group.key]);
+      await backend.html({ deactivate: selection });
+      assertEquals(await api.editor(page.id).get(), []);
+      assertEquals(await definitions(app), [{ ...group, active: false }, options]);
+      await backend.html({ activate: selection });
+      assertEquals(await api.editor(page.id).get(), [{ group: { ...group, active: true }, values: { phone: "5678" } }]);
+      assertStringIncludes(String(await backend.html({ page: options.key })), "1234");
     });
     await assertRejects(() => runAs(app, guest, "test", () => app.api["wp.acf"].editor(page.id).get()));
   });

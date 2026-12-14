@@ -2,7 +2,7 @@ import { Access, ApiError, s, unixTime } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
-import { expand, fieldChanges, loadTerms, matches, saveTerms } from "./fields.ts";
+import { expand, fieldChanges, loadTerms, matches, saveRelationships, saveTerms } from "./fields.ts";
 import { definitions, getPageFields, importDefinitions, setPageFields } from "./mod.ts";
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
@@ -50,12 +50,12 @@ async function editor(ctx: Ctx, pageId: number) {
     current_user: ["logged_in", "viewing_front"],
     current_user_role: ctx.user?.superuser ? "administrator" : "editor",
   };
-  const groups = expand(items).filter(g => matches(g.location, context));
-  return groups.map(group => {
+  const groups = expand(items).filter(g => matches(g.location, context)).map(group => {
     const values = Object.fromEntries(rows.filter(r => r.group_slug === group.key).map(r => [r.field_key, JSON.parse(String(r.value))]));
     if (app.modules.get("wp.taxonomy")) loadTerms(group.fields, values, terms);
     return { group, values };
   });
+  return { items, groups };
 }
 
 async function canEdit({ pageId }: Record<string, unknown>, ctx: Ctx) {
@@ -63,17 +63,18 @@ async function canEdit({ pageId }: Record<string, unknown>, ctx: Ctx) {
 }
 
 async function save(ctx: Ctx, pageId: number, changes: Record<string, Values>) {
-  const groups = await editor(ctx, pageId);
+  const { items, groups } = await editor(ctx, pageId);
   const updates = Object.entries(changes).map(([key, values]) => {
     const match = groups.find(item => item.group.key === key);
     if (!match) throw new ApiError(422, "Field group does not apply here");
     const fields = match.group.fields;
     const next = fieldChanges(ctx, fields, match.values, values);
-    return { key, fields, next };
+    return { key, fields, current: match.values, next };
   });
   await ctx.app.db.transaction(async () => {
     await saveTerms(ctx, pageId, updates);
     for (const { key, next } of updates) await setPageFields(ctx.app, pageId, key, next);
+    await saveRelationships(ctx, pageId, items, updates);
   });
   return { ok: true };
 }
@@ -99,7 +100,7 @@ export const api: ApiTree = {
         description: "Edit matching field groups",
         access: Access.USER,
         guard: canEdit,
-        execute: ({ pageId }: { pageId: number }, ctx: Ctx) => editor(ctx, pageId),
+        execute: async ({ pageId }: { pageId: number }, ctx: Ctx) => (await editor(ctx, pageId)).groups,
       },
       put: {
         description: "Update assigned field groups together",

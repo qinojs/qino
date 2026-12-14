@@ -1,4 +1,4 @@
-import { html } from "@qino/qino";
+import { html, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
 import { expand, matches, validate, valueFields } from "../wp.acf/fields.ts";
@@ -48,6 +48,26 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
 
   const rows = await db.query`SELECT id, slug, fields_json, options_json FROM wp_field_group ORDER BY title`;
   const items: Definition[] = rows.map(row => JSON.parse(String(row.fields_json)));
+  if (typeof vars.activate === "string" || typeof vars.deactivate === "string") {
+    try {
+      const enabled = typeof vars.activate === "string";
+      const selected = JSON.parse(String(enabled ? vars.activate : vars.deactivate));
+      if (!Array.isArray(selected)) throw new Error("Invalid selection");
+      const keys = new Set(selected);
+      const changes = items.flatMap((item, i) => keys.has(item.key) && (item.active !== false) !== enabled ? [{ item, id: rows[i].id }] : []);
+      await db.transaction(async () => {
+        for (const { item, id } of changes) {
+          await db.table("wp_field_group").update(id, {
+            fields_json: JSON.stringify({ ...item, active: enabled }), updated: unixTime(),
+          });
+        }
+      });
+      for (const { item } of changes) item.active = enabled;
+      notice = await html.async`<u2-alert open variant=success>${t`Changes saved`} (${changes.length})</u2-alert>`;
+    } catch (error) {
+      notice = html`<u2-alert open variant=error>${String(error)}</u2-alert>`;
+    }
+  }
   const pages = items.filter(item => item.key.startsWith("ui_options_page_") && item.active !== false);
   const page = pages.find(item => item.key === (vars.page ?? ctx.req.query.options));
   const base = await node.url();
