@@ -5,13 +5,17 @@ const TYPES = { textarea: "textarea", wysiwyg: "textarea", number: "number", ran
   password: "password", date_picker: "date", date_time_picker: "datetime-local",
   time_picker: "time", color_picker: "color", oembed: "url" };
 
-function picker(type, label, data, name, multiple, max) {
+function picker(f, label, data, multiple) {
+  const { type, name, max } = f;
   const relationship = type === "relationship";
   const files = ["gallery", "image", "file"].includes(type);
+  const images = files && type !== "file";
+  const extensions = String(f.mime_types ?? "").toLowerCase().split(",").map(ext => ext.trim().replace(/^\./, "")).filter(Boolean);
   const chosen = () => [data[name]].flat().filter(Boolean).map(String);
   const selected = el("div", { className: relationship ? "u2-stack" : "u2-flex" });
   const search = el("input", { type: "search", placeholder: files ? "Search media" : "Search" });
-  const results = el("div", { className: "u2-stack" });
+  const results = el("div", { className: images ? "u2-grid" : "u2-stack" });
+  if (images) results.style.gridTemplateColumns = "repeat(auto-fill,minmax(min(8rem,100%),1fr))";
   const count = el("small");
   const field = el("fieldset", {}, el("legend", {}, label));
   if (relationship) field.append(grid(el("div", { className: "u2-stack" }, search, results),
@@ -20,6 +24,7 @@ function picker(type, label, data, name, multiple, max) {
   const titles = new Map();
   const config = JSON.parse(document.getElementById("qino-data")?.textContent || "{}");
   const root = config.qino?.appUrl ?? "/";
+  const thumbnail = (id, alt) => el("img", { loading: "lazy", src: root + "dbFile/" + id + "/w-120/", width: 90, alt });
   const set = ids => {
     data[name] = multiple ? ids : ids[0] ?? "";
     draw();
@@ -32,7 +37,7 @@ function picker(type, label, data, name, multiple, max) {
     for (const choice of results.querySelectorAll("button")) choice.disabled = full || ids.includes(choice.value);
     const sort = sortable(ids, () => set(ids));
     selected.replaceChildren(...ids.map((id, i) => {
-      const preview = files && type !== "file" && /^\d+$/.test(id) ? el("img", { src: root + "dbFile/" + id + "/w-120/", width: 90, alt: titles.get(id) ?? id }) : null;
+      const preview = images && /^\d+$/.test(id) ? thumbnail(id, titles.get(id) ?? id) : null;
       const controls = moveButtons(ids, i, () => set(ids), null);
       if (!multiple) controls.children[0].hidden = controls.children[1].hidden = true;
       const title = el("div", {}, titles.get(id) ?? "#" + id);
@@ -57,22 +62,36 @@ function picker(type, label, data, name, multiple, max) {
     const request = ++revision;
     try {
       const { api } = await import("@qino/pub/api.js");
-      const rows = type === "user"
-        ? (await api["cms.frontend.search"].search.get({ pid: config.wpAcf.pageId, search: query })).users.map(user => ({ value: user.id, text: user.title }))
-        : await api.cms[files ? "files" : "nodes"].get({ q: query });
+      let rows;
+      if (type === "user") {
+        const users = await api["cms.frontend.search"].search.get({ pid: config.wpAcf.pageId, search: query });
+        rows = users.users.map(user => ({ value: user.id, text: user.title }));
+      } else if (files && (config.wpAcf?.media || field.closest("[data-media-library]"))) {
+        const media = await api["wp.media"].files.get({ q: query, type: images ? "image/" : undefined });
+        rows = media.filter(file => +file.size && (+file.access || file.access == null && +file.uses)).map(file => ({ value: file.id, text: file.title || file.name, name: file.name }));
+      } else rows = await api.cms[files ? "files" : "nodes"].get({ q: query });
+      if (files && extensions.length) rows = rows.filter(row => extensions.includes((row.name || row.text).split(".").pop().toLowerCase()));
       if (request !== revision) return;
-      results.replaceChildren(...rows.filter(r => relationship || !chosen().includes(String(r.value))).map(row => {
+      results.replaceChildren(...rows.filter(r => multiple || !chosen().includes(String(r.value))).map(row => {
         const id = String(row.value);
         titles.set(id, row.text);
         const choice = button(row.text, () => {
-          set(multiple ? [...chosen(), id] : [id]);
-          if (relationship) return;
+          const ids = multiple ? chosen() : [];
+          if (type === "gallery" && f.insert === "prepend") ids.unshift(id);
+          else ids.push(id);
+          set(ids);
+          if (multiple) return;
           search.value = "";
           results.replaceChildren();
         });
+        if (images) {
+          choice.className = "u2-unstyle";
+          choice.prepend(thumbnail(id, ""));
+        }
         choice.value = id;
         return choice;
       }));
+      if (!results.childElementCount) results.textContent = "No results found";
       draw();
     } catch (error) { if (request === revision) results.textContent = error.message; }
   }
@@ -179,13 +198,43 @@ function taxonomyField(f, label, data) {
   const type = f.field_type || "checkbox";
   import("./terms.mjs").then(async ({ terms }) => {
     if (!container.isConnected) return;
-    const names = await terms(container, taxonomySlug(f.taxonomy));
-    const options = Object.fromEntries(names);
-    const multiple = type === "multi_select";
-    const field = ["checkbox", "radio"].includes(type)
-      ? choices({ ...f, type, choices: options }, label, data)
-      : control(label, data, f.name, multiple ? options : { "": "—", ...options }, { multiple, required: !!+f.required });
-    container.replaceChildren(field);
+    const taxonomy = taxonomySlug(f.taxonomy);
+    const names = await terms(container, taxonomy);
+    function draw() {
+      const options = Object.fromEntries(names);
+      const multiple = type === "multi_select";
+      const field = ["checkbox", "radio"].includes(type)
+        ? choices({ ...f, type, choices: options }, label, data)
+        : control(label, data, f.name, multiple ? options : { "": "—", ...options }, { multiple, required: !!+f.required });
+      if (type === "select" && !+f.allow_null) field.lastChild.options[0].disabled = true;
+      container.replaceChildren(field);
+      const config = JSON.parse(document.getElementById("qino-data")?.textContent || "{}");
+      if (Number(f.save_terms) && config.wpAcf && !config.wpAcf.createTerms) {
+        for (const input of field.querySelectorAll("input, select, button")) input.disabled = true;
+      }
+      if (!Number(f.add_term ?? 1) || !config.wpAcf?.createTerms && !container.closest("wp-acf-fields[data-create-terms]")) return;
+      const name = el("input", { type: "text", ariaLabel: "Term name", placeholder: "Term name" });
+      const error = el("output");
+      const add = button("Create", async () => {
+        const text = name.value.trim();
+        if (!text) return name.focus();
+        add.disabled = true;
+        try {
+          const { api } = await import("@qino/pub/api.js");
+          const { id } = await api["wp.taxonomy"].terms.post({ taxonomy, name: text });
+          const key = String(id);
+          if (!names.has(key)) names.set(key, text);
+          const current = [data[f.name]].flat().filter(Boolean).map(String);
+          data[f.name] = multiple || type === "checkbox" ? [...new Set([...current, key])] : key;
+          draw();
+          container.dispatchEvent(new Event("input", { bubbles: true }));
+        } catch (e) { error.textContent = e.message; }
+        finally { add.disabled = false; }
+      });
+      name.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add.click(); } };
+      container.append(el("details", {}, el("summary", {}, "+ Add term"), flex(name, add), error));
+    }
+    draw();
   }).catch(error => container.append(el("small", {}, error.message)));
   return container;
 }
@@ -207,7 +256,7 @@ function input(f, data, redraw, children, pages, closed) {
   if (["file", "image", "gallery", "relationship", "post_object", "page_link"].includes(type) ||
     type === "user" && JSON.parse(document.getElementById("qino-data")?.textContent || "{}").wpAcf?.users) {
     const multiple = !!+f.multiple || ["gallery", "relationship"].includes(type);
-    return picker(type, label, data, name, multiple, f.max);
+    return picker(f, label, data, multiple);
   }
   if (type === "icon_picker") {
     const tabs = f.tabs?.length ? f.tabs : ["dashicons", "media_library", "url"];
@@ -215,7 +264,7 @@ function input(f, data, redraw, children, pages, closed) {
     const source = control("Source", icon, "type", tabs);
     source.onchange = () => { icon.value = ""; redraw(); };
     return el("fieldset", {}, el("legend", {}, label), source, icon.type === "media_library"
-      ? picker("image", label, icon, "value", false)
+      ? picker({ type: "image", name: "value" }, label, icon, false)
       : control(icon.type === "url" ? "URL" : "Dashicon", icon, "value", icon.type === "url" ? "url" : "text", { required }));
   }
   if (type === "wysiwyg") {

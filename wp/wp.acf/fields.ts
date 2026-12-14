@@ -13,6 +13,22 @@ export function valueFields(fields: FieldDef[]): FieldDef[] {
   return fields.flatMap(f => f.type === "clone" ? valueFields(f.sub_fields ?? []) : [f]);
 }
 
+export function fieldTaxonomies(fields: FieldDef[]) {
+  const names = new Map<string, string>();
+  function collect(fields: FieldDef[]) {
+    for (const field of fields) {
+      if (field.type === "taxonomy") {
+        const name = String(field.taxonomy || "category");
+        names.set(taxonomySlug(name), name);
+      }
+      if (field.sub_fields) collect(field.sub_fields);
+      for (const layout of Object.values(field.layouts ?? {})) collect(layout.sub_fields);
+    }
+  }
+  collect(fields);
+  return names;
+}
+
 export function loadTerms(fields: FieldDef[], values: Values, terms: Values[]) {
   for (const field of valueFields(fields)) {
     if (field.type !== "taxonomy" || !Number(field.load_terms)) continue;
@@ -20,6 +36,17 @@ export function loadTerms(fields: FieldDef[], values: Values, terms: Values[]) {
     const ids = terms.filter(t => t.taxonomy === tax).map(t => String(t.id));
     values[field.name] = ["radio", "select"].includes(String(field.field_type)) ? ids[0] ?? "" : ids;
   }
+}
+
+export function fieldChanges(ctx: Ctx, fields: FieldDef[], current: Values, submitted: Values) {
+  const context = contextFor(fields, { ...current, ...submitted });
+  const next = Object.fromEntries(valueFields(fields).filter(field => {
+    if (!field.name || !Object.hasOwn(submitted, field.name)) return false;
+    if (field.type !== "taxonomy" || !Number(field.save_terms)) return true;
+    return ctx.user?.superuser && matches(field.conditional_logic, context);
+  }).map(field => [field.name, submitted[field.name]]));
+  validate(fields, { ...current, ...next });
+  return next;
 }
 
 // Called inside the field update transaction. A taxonomy shared by several fields is replaced once.
@@ -34,7 +61,7 @@ export async function saveTerms(ctx: Ctx, pageId: number, updates: { fields: Fie
       const ids = assignments.get(tax) ?? new Set<number>();
       for (const id of [next[field.name]].flat()) {
         if (id === "" || id == null) continue;
-        if (!Number.isSafeInteger(Number(id)) || Number(id) < 1) throw new ApiError(422, "Invalid term ID");
+        if (!["number", "string"].includes(typeof id) || !Number.isSafeInteger(Number(id)) || Number(id) < 1) throw new ApiError(422, "Invalid term ID");
         ids.add(Number(id));
       }
       assignments.set(tax, ids);

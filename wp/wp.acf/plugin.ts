@@ -2,7 +2,7 @@ import { Access, ApiError, s, unixTime } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 
 import dbSchema from "./dbschema.json" with { type: "json" };
-import { expand, loadTerms, matches, saveTerms, validate, valueFields } from "./fields.ts";
+import { expand, fieldChanges, loadTerms, matches, saveTerms } from "./fields.ts";
 import { definitions, getPageFields, importDefinitions, setPageFields } from "./mod.ts";
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
@@ -15,7 +15,11 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
     if (!ctx.user) return;
     const { mainNode, editmode } = cmsCtx(ctx);
     if (!editmode || !mainNode?.exists() || mainNode.vs.module === "cms.layout.backend") return;
-    ctx.res.html.jsData.wpAcf = { pageId: mainNode.id, users: !!app.modules.get("cms.frontend.search") };
+    ctx.res.html.jsData.wpAcf = {
+      pageId: mainNode.id, users: !!app.modules.get("cms.frontend.search"),
+      createTerms: !!ctx.user.superuser && !!app.modules.get("wp.taxonomy"),
+      media: !!ctx.user.superuser && !!app.modules.get("wp.media"),
+    };
     ctx.res.html.scripts.add(ctx.req.moduleUrl + "wp.acf/pub/page.mjs");
   }, { signal });
 }
@@ -64,9 +68,7 @@ async function save(ctx: Ctx, pageId: number, changes: Record<string, Values>) {
     const match = groups.find(item => item.group.key === key);
     if (!match) throw new ApiError(422, "Field group does not apply here");
     const fields = match.group.fields;
-    const names = new Set(valueFields(fields).map(f => f.name).filter(Boolean));
-    const next = Object.fromEntries(Object.entries(values).filter(([name]) => names.has(name)));
-    validate(fields, { ...match.values, ...next });
+    const next = fieldChanges(ctx, fields, match.values, values);
     return { key, fields, next };
   });
   await ctx.app.db.transaction(async () => {

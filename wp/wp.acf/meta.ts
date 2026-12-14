@@ -63,7 +63,24 @@ export function unserialize(raw: string): unknown {
   return result;
 }
 
-export function fromMeta(fields: FieldDef[], meta: Values, prefix = "", ids?: { media: Map<number, number>; pages: Map<number, number>; missingPages?: Set<number>; terms?: Map<string, number>; block?: boolean }): Values {
+// Attachment IDs only have meaning in their source installation.
+function mapMedia(field: FieldDef, value: unknown, media: Map<number, number>, missing?: Set<number>) {
+  function remap(id: unknown) {
+    const source = Number(id);
+    if (!Number.isSafeInteger(source) || source < 1) return "";
+    const target = media.get(source);
+    if (!target) missing?.add(source);
+    return target ? String(target) : "";
+  }
+  if (field.type === "gallery") return [value].flat().map(remap).filter(Boolean);
+  if (field.type === "image" || field.type === "file") return remap(value);
+  if (field.type === "icon_picker" && value && typeof value === "object" && "type" in value && value.type === "media_library" && "value" in value) {
+    return { ...value, value: remap(value.value) };
+  }
+  return value;
+}
+
+export function fromMeta(fields: FieldDef[], meta: Values, prefix = "", ids?: { media: Map<number, number>; missingMedia?: Set<number>; pages: Map<number, number>; missingPages?: Set<number>; terms?: Map<string, number>; block?: boolean }): Values {
   const pairs = [];
   for (const f of valueFields(fields)) {
     if (!f.name) continue;
@@ -103,9 +120,6 @@ export function fromMeta(fields: FieldDef[], meta: Values, prefix = "", ids?: { 
         });
       }
     }
-    if (f.type === "icon_picker" && value && typeof value === "object" && "type" in value && value.type === "media_library" && "value" in value) {
-      value.value = ids?.media.get(Number(value.value)) ?? value.value;
-    }
     if (f.type === "taxonomy" && ids?.terms) {
       const taxonomy = taxonomySlug(String(f.taxonomy || "category"));
       const term = (id: unknown) => String(ids.terms?.get(taxonomy + ":" + id) ?? "");
@@ -120,11 +134,7 @@ export function fromMeta(fields: FieldDef[], meta: Values, prefix = "", ids?: { 
       };
       value = Array.isArray(value) ? value.map(page).filter(Boolean) : page(value);
     }
-    if (ids && ["image", "file", "gallery"].includes(f.type)) {
-      const remap = (id: unknown) => ids.media.get(Number(id)) ?? id;
-      value = Array.isArray(value) ? value.map(remap) : remap(value);
-    }
-    pairs.push([f.name, value]);
+    pairs.push([f.name, ids ? mapMedia(f, value, ids.media, ids.missingMedia) : value]);
   }
   return Object.fromEntries(pairs);
 }
@@ -144,12 +154,7 @@ export function toMeta(fields: FieldDef[], values: Values, prefix = "", meta: Va
         const layout = Object.values(f.layouts ?? {}).find(l => l.name === row.acf_fc_layout);
         toMeta(layout?.sub_fields ?? f.sub_fields ?? [], row, key + "_" + i + "_", meta, media);
       });
-    } else if (media && ["gallery", "image", "file"].includes(f.type)) {
-      const remap = (id: unknown) => media.has(Number(id)) ? String(media.get(Number(id))) : id;
-      meta[key] = Array.isArray(value) ? value.map(remap) : remap(value);
-    } else if (media && f.type === "icon_picker" && value && typeof value === "object" && "type" in value && value.type === "media_library" && "value" in value) {
-      meta[key] = { ...value, value: media.get(Number(value.value)) ?? value.value };
-    } else meta[key] = value;
+    } else meta[key] = media ? mapMedia(f, value, media) : value;
   }
   return meta;
 }

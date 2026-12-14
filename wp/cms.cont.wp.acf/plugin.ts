@@ -1,7 +1,7 @@
 import { html, sql } from "@qino/qino";
 import { sanitizeHtml, WRITE } from "@qino/qino/cms";
 
-import { contextFor, expand, loadTerms, matches, matchesBlock, saveTerms, validate, valueFields } from "../wp.acf/fields.ts";
+import { contextFor, expand, fieldChanges, loadTerms, matches, matchesBlock, saveTerms, valueFields } from "../wp.acf/fields.ts";
 import { taxonomySlug } from "../wp.acf/pub/rules.mjs";
 import { definitions, optionStorage, setPageFields } from "../wp.acf/mod.ts";
 
@@ -185,7 +185,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
   const assigned = hasTerms ? sql`UNION ALL SELECT t.taxonomy, NULL, NULL, NULL, t.name, t.id
     FROM wp_term_node n JOIN wp_term t ON t.id = n.term_id WHERE n.page_id = ${page.id}
     AND EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND (fields_json LIKE ${'%"type":"taxonomy"%'} OR fields_json LIKE ${'%"type":"clone"%'}))` : sql``;
-  const rows = key ? await node.app.db.query`SELECT slug, fields_json, options_json, NULL AS field_key, NULL AS value, NULL AS term_id FROM wp_field_group
+  const rows = key ? await node.app.db.query`SELECT slug, fields_json, options_json, NULL AS field_key, NULL AS value, NULLIF(0, 0) AS term_id FROM wp_field_group
     WHERE ${selected} OR EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND fields_json LIKE ${'%"type":"clone"%'}) ${fields} ${type} ${assigned}` : [];
   const terms = rows.filter(row => row.term_id != null).map(row => ({ id: row.term_id, taxonomy: row.slug, name: row.value }));
   const definitions = rows.filter(row => row.fields_json != null);
@@ -203,9 +203,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
       : Object.fromEntries((stored[group.key] ?? []).map(row => [row.field_key, JSON.parse(String(row.value))]));
     if (hasTerms) loadTerms(group.fields, values, terms);
     if (edit && (vars.group ?? key) === group.key && typeof vars.acf === "string") {
-      const submitted = JSON.parse(vars.acf);
-      validate(group.fields, submitted);
-      const next = Object.fromEntries(valueFields(group.fields).filter(f => f.name && Object.hasOwn(submitted, f.name)).map(f => [f.name, submitted[f.name]]));
+      const next = fieldChanges(ctx, group.fields, values, JSON.parse(vars.acf));
       await node.app.db.transaction(async () => {
         await saveTerms(ctx, page.id, [{ fields: group.fields, next }]);
         await setPageFields(node.app, owner, group.key, next);

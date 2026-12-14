@@ -152,13 +152,18 @@ function fieldList(items, sources, layouts = false, nested = false) {
         body.append(grid(control("Layout", f, "layout", ["table", "block", "row"]), control("Collapsed", f, "collapsed", { "": "None", ...labels })));
         if (!nested) body.append(grid(control("Pagination", f, "pagination", "checkbox"), control("Rows per page", f, "rows_per_page", "number", { min: 1, placeholder: "20" })));
       }
+      if (["image", "file", "gallery"].includes(f.type)) {
+        body.append(control("Return Format", f, "return_format", { array: "Array", url: "URL", id: "ID" }));
+        if (f.type === "gallery") body.append(control("Insert New Images", f, "insert", { append: "At the end", prepend: "At the beginning" }));
+      }
       if (f.type === "taxonomy") {
         f.taxonomy ||= "category";
+        f.add_term ??= 1;
         body.append(grid(control("Taxonomy", f, "taxonomy"), control("Appearance", f, "field_type", {
           checkbox: "Checkbox", multi_select: "Multi Select", radio: "Radio Buttons", select: "Select",
         })), grid(control("Return Value", f, "return_format", { id: "Term ID", object: "Term Object" }),
           control("Allow Null", f, "allow_null", "checkbox"), control("Load Terms", f, "load_terms", "checkbox"),
-          control("Save Terms", f, "save_terms", "checkbox")));
+          control("Save Terms", f, "save_terms", "checkbox"), control("Create Terms", f, "add_term", "checkbox")));
       }
       if (["date_picker", "time_picker", "date_time_picker"].includes(f.type)) {
         body.append(grid(control("Display Format", f, "display_format"), control("Return Format", f, "return_format")));
@@ -191,6 +196,9 @@ function fieldList(items, sources, layouts = false, nested = false) {
         const general = el("div", { className: "u2-stack" }, ...body.children, el("small", {}, "Key · ", el("code", {}, f.key)));
         const validation = flex(control("Required", f, "required", "checkbox"));
         if (["text", "textarea", "email", "password", "url"].includes(f.type)) validation.append(control("Character Limit", f, "maxlength", "number", { min: 0 }));
+        if (["image", "file", "gallery"].includes(f.type)) {
+          validation.append(control("Allowed File Types", f, "mime_types", "text", { placeholder: "jpg, png, webp" }));
+        }
         const presentation = grid(control("Instructions", f, "instructions", "textarea"));
         if (["text", "textarea", "email", "number", "url", "password"].includes(f.type)) presentation.append(control("Placeholder", f, "placeholder"));
         if (f.type === "true_false") presentation.append(control("Stylized UI", f, "ui", "checkbox"),

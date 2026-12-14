@@ -9,6 +9,12 @@
 
 WXR exports pages with ACF values, ordinary text blocks and supported ACF blocks. It is not a site backup. WordPress may skip existing posts and reassign IDs. Check media, taxonomy, user and page references on the destination. Global option values are separate from post metadata and are outside both exports.
 
+### Media
+
+WXR exports public attachments referenced by image, file, gallery and media-library icon fields. For inherited access, the export checks whether a guest can read the file. Missing and private attachments are omitted. On import, enable **Download & import media attachments** to copy files using Qino’s remote file loader. Unresolved attachment IDs are listed in the result and cleared from the imported fields so they cannot point to unrelated files. With `wp.media` active, attachment titles, alternative text, captions and descriptions travel with the files.
+
+The media picker uses the Qino media library for superusers with `wp.media` enabled. Other editors use the CMS file search. **Allowed File Types** filters the picker by filename extension. **Insert New Images** controls which end of a gallery receives new selections.
+
 ### Options Pages
 
 Global values travel separately as [WP-CLI option list JSON](https://developer.wordpress.org/cli/commands/option/list/). For the default ACF storage, run this on the WordPress host in a private directory outside the web root, with WP-CLI configured for the source site.
@@ -50,6 +56,8 @@ Add a **cms.cont.wp.acf** content block to show a group publicly. In the block�
 Drag a row number or layout heading to reorder items, or use the arrow buttons. The **+** control inserts a row above the current one. **Duplicate** copies it below. Set **Collapsed** to choose the field shown in a closed table row. Top-level repeaters support **Pagination** and **Rows per page** in the field editor. Changing pages limits the number of controls on screen. Saving submits all rows and public output includes the entire list.
 
 For **Relationship**, **Post Object** and **Page Link**, Qino resolves visible page titles and links in the browser using the CMS API and current language. Without JavaScript the field label links to the page by ID.
+
+**Taxonomy** fields use the existing `wp.taxonomy` module. For page-level fields, **Load Terms** reads the page’s assignments. **Save Terms** replaces the assignments of that taxonomy when the field is submitted. This requires the same superuser access as Qino’s term assignment API. **Create Terms** lets superusers add terms immediately. Options pages store field values independently of page assignments. WXR uses taxonomy and slug to match terms. Include WordPress term declarations in the source export so the old IDs can be resolved.
 
 ## Verification
 

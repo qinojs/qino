@@ -25,6 +25,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
   const { db } = app;
   const t = app.t.in(name);
   const token = node.cms.formFields(node);
+  const library = ctx.user?.superuser && app.modules.get("wp.media") ? html` data-media-library` : "";
   let notice = html``;
   let active = String(ctx.req.query.group ?? "");
   try {
@@ -87,14 +88,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
     const meta: Values = Object.create(null);
     for (const group of groups) toMeta(group.fields, current(group.key), prefix, meta);
     const exported = Object.entries(meta).map(([option_name, option_value]) => ({ option_name, option_value }));
-    return html.async`<div class="u2-stack wp-split wp-acf-admin"><nav class=wp-tabs><a href="${base}">${t`Field Groups`}</a>${links}</nav>
+    return html.async`<div class="u2-stack wp-split wp-acf-admin"${library}><nav class=wp-tabs><a href="${base}">${t`Field Groups`}</a>${links}</nav>
       <h2>${page.title}</h2>${notice}
       ${!groups.length ? html.async`<p>${t`No field groups assigned to this options page.`}</p>` : html.async`
       <form method=post class=u2-stack>${token}
         <input type=hidden name=page value="${page.key}">
         ${groups.map(group => html`<section class=u2-card>
           <h3 class=-head>${group.title}</h3>
-          <wp-acf-fields class="-body u2-stack" name="${group.key}" data-group="${JSON.stringify(group)}" data-values="${JSON.stringify(current(group.key))}"></wp-acf-fields>
+          <wp-acf-fields class="-body u2-stack" name="${group.key}"${ctx.user?.superuser && app.modules.get("wp.taxonomy") ? html` data-create-terms` : ""} data-group="${JSON.stringify(group)}" data-values="${JSON.stringify(current(group.key))}"></wp-acf-fields>
         </section>`)}
         <div><button>${page.update_button || t`Save Changes`}</button></div>
       </form>
@@ -107,7 +108,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
       </details>`}
     </div>`;
   }
-  return html.async`<div class="wp-split wp-acf-admin">${notice}
+  return html.async`<div class="wp-split wp-acf-admin"${library}>${notice}
     <form method=post>${token}
       <wp-acf-builder class=u2-stack data-base="${base}" data-items="${JSON.stringify(items)}" data-active="${active}"></wp-acf-builder>
     </form>

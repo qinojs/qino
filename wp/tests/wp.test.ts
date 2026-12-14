@@ -11,6 +11,7 @@ import { fromMeta, serialize, toMeta, unserialize } from "../wp.acf/meta.ts";
 import { definitions, getPageFields, importDefinitions, setPageFields } from "../wp.acf/mod.ts";
 import { exportAcfWxr } from "../wp.import/acf.ts";
 import { exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
+import { upsertFileMeta } from "../wp.media/mod.ts";
 import { setPagePassword } from "../wp.password/mod.ts";
 import { submitComment } from "../wp.comments/mod.ts";
 import { assignTerm, ensureTerm, relatedPageIds, termsOfPage } from "../wp.taxonomy/mod.ts";
@@ -635,12 +636,13 @@ test("wp.acf: ACF JSON, cloned fields, validation and WXR round trip", async () 
     await page.title("en", "Example");
     await setPageFields(app, page.id, group.key, values);
     await setPageFields(app, page.id, group.key, { photos: ["17", "13"] });
+    assertEquals(await getPageFields(app, page.id, group.key), { ...values, photos: ["17", "13"] });
     const xml = await exportAcfWxr(app, "en");
     assertStringIncludes(xml, "_steps_0_rows_1_note");
     assertStringIncludes(xml, 'a:1:{i:0;s:4:"step";}');
     const result = await importWxr(app, xml, { lang: "en" });
     assertEquals(result.imported, 1);
-    assertEquals(await getPageFields(app, result.pageIds[0], group.key), { ...values, photos: ["17", "13"] });
+    assertEquals(await getPageFields(app, result.pageIds[0], group.key), { ...values, photos: [] });
   });
 });
 
@@ -712,17 +714,20 @@ test("wp.acf: taxonomy fields remap WXR terms and load assigned categories in th
     await importDefinitions(app, group);
     const xml = `<rss><channel>
       <wp:category><wp:term_id>271</wp:term_id><wp:category_nicename><![CDATA[drinks]]></wp:category_nicename><wp:cat_name>Drinks</wp:cat_name></wp:category>
-      <wp:tag><wp:term_id>272</wp:term_id><wp:tag_slug>coffee</wp:tag_slug><wp:tag_name>Coffee</wp:tag_name></wp:tag>
+      <wp:tag><wp:term_id>272</wp:term_id><wp:tag_slug>coffee</wp:tag_slug><wp:tag_name><![CDATA[Coffee & Tea]]></wp:tag_name></wp:tag>
+      <wp:tag><wp:term_id>273</wp:term_id><wp:tag_slug>loose</wp:tag_slug><wp:tag_name>Loose</wp:tag_name></wp:tag>
       <item><title>Roasts</title><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
       <category domain="category" nicename="drinks"><![CDATA[Drinks]]></category>
       <category domain="post_tag" nicename="coffee"><![CDATA[Coffee & Tea]]></category>
-      <wp:postmeta><wp:meta_key>tags</wp:meta_key><wp:meta_value>${serialize(["272", "271"])}</wp:meta_value></wp:postmeta>
+      <wp:postmeta><wp:meta_key>tags</wp:meta_key><wp:meta_value>${serialize(["272", "271", "273"])}</wp:meta_value></wp:postmeta>
       <wp:postmeta><wp:meta_key>_tags</wp:meta_key><wp:meta_value>field_tags</wp:meta_value></wp:postmeta>
       </item></channel></rss>`;
     const { pageIds } = await importWxr(app, xml, { lang: "en" });
     const page = await cms(app).node(pageIds[0]);
     const [category, tag] = await termsOfPage(app, page.id);
-    const tags = [String(tag.id)];
+    const loose = await app.db.one`SELECT id FROM wp_term WHERE slug = ${"loose"}`;
+    assert(loose);
+    const tags = [String(tag.id), String(loose)];
     assertEquals(await getPageFields(app, page.id, group.key), { tags });
     await runAs(app, admin, "test", async () => {
       const [match] = await app.api["wp.acf"].editor(page.id).get() as { values: unknown }[];
@@ -733,20 +738,28 @@ test("wp.acf: taxonomy fields remap WXR terms and load assigned categories in th
     const res = await app.fetch(new Request(`https://example.test/${await page.urlSeo("en")}`));
     const body = await res.text();
     assertStringIncludes(body, "<dd>Drinks</dd>");
-    assertStringIncludes(body, "<dd>Coffee &amp; Tea</dd>");
+    assertStringIncludes(body, "<dd>Coffee &amp; Tea, <wp-acf-term");
+    assertStringIncludes(body, "wp.acf/pub/terms.mjs");
     const out = await exportAcfWxr(app, "en");
     assertStringIncludes(out, "<wp:category_nicename><![CDATA[drinks]]>");
     assertStringIncludes(out, '<category domain="post_tag" nicename="coffee">');
     const again = await importWxr(app, out, { lang: "en" });
     assertEquals(await getPageFields(app, again.pageIds[0], group.key), { tags });
     assertEquals(await termsOfPage(app, again.pageIds[0]), [category, tag]);
+    const writer = Number(await app.db.table("usr").insert({ username: "writer@example.test", active: true }));
+    await app.db.table("page_access_usr").insert({ page_id: page.id, usr_id: writer, access: 2 });
+    await runAs(app, writer, "test", async () => {
+      await app.api["wp.acf"].editor(page.id).put({ groups: { group_tags: { kind: "", tags: [String(tag.id)] } } });
+      assertEquals(await termsOfPage(app, page.id), [category, tag]);
+      assertEquals(await getPageFields(app, page.id, group.key), { tags: [String(tag.id)] });
+    });
     const bread = await ensureTerm(app, "category", "Bread");
     await runAs(app, admin, "test", async () => {
       const update = (kind: string) => app.api["wp.acf"].editor(page.id).put({ groups: { group_tags: { kind } } });
       await update(String(bread));
       await assertRejects(() => update(String(tag.id)));
       assertEquals((await termsOfPage(app, page.id)).map(t => t.name), ["Bread", "Coffee & Tea"]);
-      assertEquals(await getPageFields(app, page.id, group.key), { tags, kind: String(bread) });
+      assertEquals(await getPageFields(app, page.id, group.key), { tags: [String(tag.id)], kind: String(bread) });
       await update("");
       assertEquals(await termsOfPage(app, page.id), [tag]);
     });
@@ -1097,6 +1110,91 @@ test("wp.acf: gallery export includes public attachments and keeps private file 
     assert(!xml.includes("private.jpg"));
     const id = xml.match(/<wp:post_id>(\d+)<\/wp:post_id><wp:post_type>attachment/)?.[1];
     assert(id && Number(id) !== page.id);
-    assertEquals((unserialize(parseWxr(xml)[0].meta.gallery) as string[])[0], id);
+    assertEquals(unserialize(parseWxr(xml)[0].meta.gallery), [id]);
+    const result = await importWxr(app, xml, { lang: "en" });
+    assertEquals(result.missingMedia, [Number(id)]);
+    assertEquals(await getPageFields(app, result.pageIds[0], "group_photos"), { gallery: [] });
+  });
+});
+
+test("wp.acf: WXR imports public media and metadata without reusing unrelated file IDs", async () => {
+  await withWpApp(["wp.acf", "wp.import", "wp.media", "wp.taxonomy", "wp.workflow", "wp.password"], async app => {
+    await app.settings.core.url("https://example.test/");
+    const page = await (await cms(app).node(1)).createChild({ access: 1, visible: true });
+    await page.title("en", "Portfolio");
+    const source = await app.dbFiles.add(new File(["image"], "beans.jpg", { type: "image/jpeg" }));
+    await source.setVs({ access: true });
+    const meta = { title: "Coffee", alt: "Fresh beans & a cup", caption: "Harvest ]]> 2026", description: "At the farm" };
+    await upsertFileMeta(app, source.id, meta);
+    const group = { key: "group_portfolio", title: "Portfolio", fields: [
+      { name: "photos", key: "field_photos", type: "gallery", label: "Photos" },
+      { name: "icon", key: "field_icon", type: "icon_picker", label: "Icon" },
+      { name: "card", key: "field_card", type: "group", label: "Card", sub_fields: [
+        { name: "cover", key: "field_cover", type: "image", label: "Cover" },
+        { name: "file", key: "field_file", type: "file", label: "File" },
+      ] },
+    ] };
+    await importDefinitions(app, group);
+    const values = (id: string) => ({ photos: id ? [id] : [], icon: { type: "media_library", value: id }, card: { cover: id, file: id } });
+    await setPageFields(app, page.id, group.key, values(String(source.id)));
+    const xml = await exportAcfWxr(app, "en");
+    assertEquals(xml.match(/<wp:attachment_url>/g)?.length, 1);
+    const oldId = Number(parseWxr(xml)[0].meta.card_cover);
+    assert(oldId > 0);
+    const local = await app.dbFiles.add(new File(["unrelated"], "local.jpg"));
+    const collision = xml.replaceAll(String(oldId) + "</wp:post_id><wp:post_type>attachment", String(local.id) + "</wp:post_id><wp:post_type>attachment")
+      .replace("<![CDATA[" + oldId + "]]></wp:meta_value>", "<![CDATA[" + local.id + "]]></wp:meta_value>");
+    const skipped = await importWxr(app, collision, { lang: "en" });
+    assert(skipped.missingMedia.includes(local.id));
+    assertEquals(await getPageFields(app, skipped.pageIds[0], group.key), values(""));
+    const add = app.dbFiles.add.bind(app.dbFiles);
+    let fail = true;
+    app.dbFiles.add = async () => {
+      const file = await add();
+      const replace = file.replaceBy.bind(file);
+      file.replaceBy = async url => {
+        assertStringIncludes(url, "beans.jpg");
+        if (fail) throw new Error("Unavailable");
+        return replace("data:image/jpeg;name=beans.jpg;base64,aW1hZ2U=");
+      };
+      return file;
+    };
+    const failed = await importWxr(app, xml, { lang: "en", downloadMedia: true });
+    assertEquals(failed.missingMedia, [oldId]);
+    assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM file`), 2);
+    fail = false;
+    const success = await importWxr(app, xml, { lang: "en", downloadMedia: true });
+    assertEquals(success.media, 1);
+    assertEquals(success.missingMedia, []);
+    const target = await app.db.row`SELECT file_id, title, alt, caption, description FROM wp_file_meta WHERE file_id != ${source.id}`;
+    assert(target);
+    const { file_id, ...result } = target;
+    assertEquals(result, meta);
+    assertEquals(await getPageFields(app, success.pageIds[0], group.key), values(String(file_id)));
+  });
+});
+
+test("wp.acf: admin WXR export checks inherited gallery access as a guest", async () => {
+  await withWpApp(["wp.acf", "wp.import"], async app => {
+    await app.settings.core.url("https://example.test/");
+    const admin = Number(await app.db.table("usr").insert({ username: "owner@example.test", active: true, superuser: true }));
+    const root = await cms(app).node(1);
+    const page = await root.createChild({ access: 1, visible: true });
+    const draft = await root.createChild({ access: 0 });
+    const visible = await page.addFile(await app.dbFiles.add(new File(["visible"], "public.jpg")), "public");
+    const hidden = await draft.addFile(await app.dbFiles.add(new File(["hidden"], "hidden.jpg")), "hidden");
+    await importDefinitions(app, { key: "group_images", title: "Images", fields: [
+      { key: "field_images", type: "gallery", label: "Gallery", name: "images" },
+    ] });
+    await setPageFields(app, page.id, "group_images", { images: [visible.id, hidden.id] });
+    await runAs(app, admin, "test", async () => {
+      assert(await hidden.access());
+      const before = await app.db.one`SELECT count(*) FROM sess`;
+      const xml = await exportAcfWxr(app, "en");
+      assertEquals(await app.db.one`SELECT count(*) FROM sess`, before);
+      assertStringIncludes(xml, "public.jpg");
+      assert(!xml.includes("hidden.jpg"));
+      assertEquals((unserialize(parseWxr(xml)[0].meta.images) as string[]).length, 1);
+    });
   });
 });

@@ -1,9 +1,10 @@
 import { unhee, unixTime } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 
-import { expand, matchesBlock, valueFields } from "../wp.acf/fields.ts";
+import { expand, fieldTaxonomies, matchesBlock, valueFields } from "../wp.acf/fields.ts";
 import { fromMeta } from "../wp.acf/meta.ts";
 import { definitions, setPageFields } from "../wp.acf/mod.ts";
+import { upsertFileMeta } from "../wp.media/mod.ts";
 import { setPagePassword } from "../wp.password/mod.ts";
 import { assignTerm, ensureTerm, slugify } from "../wp.taxonomy/mod.ts";
 import { upsertPageMeta } from "../wp.workflow/mod.ts";
@@ -40,7 +41,7 @@ type WxrItem = {
   comments: WxrComment[];
 };
 
-const stripCdata = (s: string) => s.replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1").trim();
+const stripCdata = (s: string) => s.replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1").replaceAll("]]]]><![CDATA[>", "]]>").trim();
 
 function tagValue(xml: string, tag: string): string {
   const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i");
@@ -69,8 +70,8 @@ function postMeta(block: string) {
 }
 
 /** Extract attachment items (`<wp:post_type>attachment</wp:post_type>`) from WXR XML. */
-function parseWxrAttachments(xml: string): Map<number, { url: string; title: string }> {
-  const out = new Map<number, { url: string; title: string }>();
+function parseWxrAttachments(xml: string) {
+  const out = new Map<number, { url: string; title: string; alt: string; caption: string; description: string }>();
   const itemRe = /<item>([\s\S]*?)<\/item>/gi;
   let m: RegExpExecArray | null;
   while ((m = itemRe.exec(xml))) {
@@ -78,7 +79,11 @@ function parseWxrAttachments(xml: string): Map<number, { url: string; title: str
     if (tagValue(block, "wp:post_type") !== "attachment") continue;
     const url = tagValue(block, "wp:attachment_url");
     const id = Number(tagValue(block, "wp:post_id")) || 0;
-    if (id && /^https?:\/\//i.test(url)) out.set(id, { url, title: tagValue(block, "title") });
+    if (!id || !/^https?:\/\//i.test(url) || !URL.canParse(url)) continue;
+    out.set(id, {
+      url, title: tagValue(block, "title"), alt: postMeta(block)._wp_attachment_image_alt ?? "",
+      caption: tagValue(block, "excerpt:encoded"), description: tagValue(block, "content:encoded"),
+    });
   }
   return out;
 }
@@ -155,7 +160,7 @@ export async function importWxr(
   app: App,
   xml: string,
   { parentPageId = 1, lang, downloadMedia = false }: { parentPageId?: number; lang?: string; downloadMedia?: boolean } = {},
-): Promise<{ imported: number; comments: number; terms: number; media: number; pageIds: number[]; missingPages: number[] }> {
+): Promise<{ imported: number; comments: number; terms: number; media: number; pageIds: number[]; missingPages: number[]; missingMedia: number[] }> {
   const acf = app.modules.get("wp.acf");
   const defs = acf ? await definitions(app) : [];
   const groups = expand(defs);
@@ -174,14 +179,20 @@ export async function importWxr(
   let mediaCount = 0;
   if (downloadMedia) {
     for (const [origId, att] of parseWxrAttachments(xml)) {
-      const res = await fetch(att.url, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
-      if (!res?.ok) continue;
-      const buf = new Uint8Array(await res.arrayBuffer());
-      if (!buf.byteLength || buf.byteLength > 10_485_760) continue;
-      const filename = new URL(att.url).pathname.split("/").pop() || `media-${origId}`;
-      const mime = res.headers.get("content-type")?.split(";")[0].trim() || "application/octet-stream";
-      const stored = await app.dbFiles.add(new File([buf], filename, { type: mime }));
+      const stored = await app.dbFiles.add();
+      try {
+        await stored.replaceBy(new URL(att.url).href);
+        if (!stored.vs?.size) throw new Error("Empty attachment");
+      } catch {
+        await stored.remove();
+        continue;
+      }
       await stored.setVs({ access: 1 });
+      if (app.modules.get("wp.media")) {
+        await upsertFileMeta(app, stored.id, {
+          title: att.title.slice(0, 200), alt: att.alt.slice(0, 300), caption: att.caption, description: att.description,
+        });
+      }
       urlRewrites.set(att.url, await stored.url());
       fileByOrigId.set(origId, stored.id);
       mediaCount++;
@@ -211,14 +222,20 @@ export async function importWxr(
     }
   }
 
-  const termIds = new Map<string, number>();
+  const taxonomies = fieldTaxonomies(groups.flatMap(group => group.fields));
+  const bySlug = new Map<string, number>();
   const terms = new Map<string, number>();
-  if (groups.length) {
+  if (taxonomies.size) {
     for (const [, kind, block] of xml.split("<item>", 1)[0].matchAll(/<wp:(category|tag|term)>([\s\S]*?)<\/wp:\1>/g)) {
       const id = Number(tagValue(block, "wp:term_id"));
-      const taxonomy = kind === "term" ? tagValue(block, "wp:term_taxonomy") : kind;
+      const tax = kind === "term" ? slugify(tagValue(block, "wp:term_taxonomy")) : kind;
+      if (!taxonomies.has(tax) || !id) continue;
       const slug = tagValue(block, kind === "category" ? "wp:category_nicename" : "wp:" + kind + "_slug");
-      if (id && taxonomy && slug) termIds.set(slugify(taxonomy) + ":" + slugify(slug), id);
+      if (!slug) continue;
+      const name = tagValue(block, kind === "category" ? "wp:cat_name" : "wp:" + kind + "_name");
+      const term = await ensureTerm(app, tax, name, { slug, description: tagValue(block, "wp:" + kind + "_description") });
+      bySlug.set(tax + ":" + slugify(slug), term);
+      terms.set(tax + ":" + id, term);
     }
   }
   const pageByOrigId = new Map<number, Node>();
@@ -294,10 +311,9 @@ export async function importWxr(
     }
     if (item.sticky) await upsertPageMeta(app, page.id, { sticky: true });
     for (const term of item.terms) {
-      const termId = await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug });
-      const tax = slugify(term.taxonomy);
-      const origId = termIds.get(tax + ":" + slugify(term.slug));
-      if (origId) terms.set(tax + ":" + origId, termId);
+      const key = slugify(term.taxonomy) + ":" + slugify(term.slug);
+      const termId = bySlug.get(key) ?? await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug });
+      bySlug.set(key, termId);
       await assignTerm(app, page.id, termId);
       termCount++;
     }
@@ -326,22 +342,24 @@ export async function importWxr(
     pageIds.push(page.id);
   }
   const missingPages = new Set<number>();
+  const missingMedia = new Set<number>();
   if (groups.length) {
     const pages = new Map(Array.from(pageByOrigId, ([id, page]) => [id, page.id]));
+    const ids = { pages, missingPages, terms, media: fileByOrigId, missingMedia };
     for (const [cont, block] of blocks) {
       for (const group of block.assigned) {
-        const values = fromMeta(group.fields, block.data, "", { pages, missingPages, terms, media: fileByOrigId, block: true });
+        const values = fromMeta(group.fields, block.data, "", { ...ids, block: true });
         if (Object.keys(values).length) await setPageFields(app, cont.id, group.key, values);
       }
     }
     for (const [i, item] of ordered.entries()) {
       for (const group of groups) {
-        const values = fromMeta(group.fields, item.meta, "", { pages, missingPages, terms, media: fileByOrigId });
+        const values = fromMeta(group.fields, item.meta, "", ids);
         if (Object.keys(values).length) await setPageFields(app, pageIds[i], group.key, values);
       }
     }
   }
-  return { imported: pageIds.length, comments: commentCount, terms: termCount, media: mediaCount, pageIds, missingPages: [...missingPages] };
+  return { imported: pageIds.length, comments: commentCount, terms: termCount, media: mediaCount, pageIds, missingPages: [...missingPages], missingMedia: [...missingMedia] };
 }
 
 /** Export public/all CMS pages as portable JSON. */
