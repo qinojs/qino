@@ -9,6 +9,10 @@
 
 WXR exports pages with ACF values, ordinary text blocks and supported ACF blocks. It is not a site backup. WordPress may skip existing posts and reassign IDs. Check media, taxonomy, user and page references on the destination. Global option values are separate from post metadata and are outside both exports.
 
+### User references
+
+In **WordPress Import / Export → Map ACF users**, add one row per WordPress user ID and enter the username of an existing active Qino account. The ID input suggests authors declared in the WXR header. You can also type IDs directly for people who did not author a post. Only superusers can map accounts. Unmapped references are cleared and reported after import, including inside grouped fields and blocks. This does not create accounts, change permissions or assign post ownership. For imports through the WXR API, pass `userMapping` with source IDs as keys and Qino usernames as values.
+
 ### Media
 
 WXR exports public attachments referenced by image, file, gallery and media-library icon fields. For inherited access, the export checks whether a guest can read the file. Missing and private attachments are omitted. On import, enable **Download & import media attachments** to copy files using Qino’s remote file loader. Unresolved attachment IDs are listed in the result and cleared from the imported fields so they cannot point to unrelated files. With `wp.media` active, attachment titles, alternative text, captions and descriptions travel with the files.

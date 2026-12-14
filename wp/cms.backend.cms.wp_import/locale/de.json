@@ -1,4 +1,12 @@
 {
+  "This ID is already mapped.": "Diese ID ist bereits zugeordnet.",
+  "Map ACF users": "ACF-Benutzer zuordnen",
+  "Skipped ACF user references without an active Qino account mapping": "ACF-Benutzerverweise ohne Zuordnung zu einem aktiven Qino-Konto wurden übersprungen",
+  "Enter an existing Qino username for each WordPress user ID. Unmapped references are skipped. No accounts are created.": "Gib für jede WordPress-Benutzer-ID einen bestehenden Qino-Benutzernamen an. Verweise ohne Zuordnung werden übersprungen. Es werden keine Konten erstellt.",
+  "WordPress user ID": "WordPress-Benutzer-ID",
+  "Qino username": "Qino-Benutzername",
+  "Add user mapping": "Zuordnung hinzufügen",
+  "Remove": "Entfernen",
   "Skipped ACF media references to attachments that were not imported": "ACF-Medienverweise auf nicht importierte Anhänge wurden übersprungen",
   "Skipped ACF links to WordPress IDs missing from the import": "ACF-Verknüpfungen zu fehlenden WordPress-IDs wurden übersprungen",
   "Import WordPress WXR (XML)": "WordPress WXR (XML) importieren",

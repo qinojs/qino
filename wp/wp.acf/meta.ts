@@ -80,7 +80,7 @@ function mapMedia(field: FieldDef, value: unknown, media: Map<number, number>, m
   return value;
 }
 
-export function fromMeta(fields: FieldDef[], meta: Values, prefix = "", ids?: { media: Map<number, number>; missingMedia?: Set<number>; pages: Map<number, number>; missingPages?: Set<number>; terms?: Map<string, number>; block?: boolean }): Values {
+export function fromMeta(fields: FieldDef[], meta: Values, prefix = "", ids?: { media: Map<number, number>; missingMedia?: Set<number>; pages: Map<number, number>; missingPages?: Set<number>; terms?: Map<string, number>; users?: Map<number, number>; missingUsers?: Set<number>; block?: boolean }): Values {
   const pairs = [];
   for (const f of valueFields(fields)) {
     if (!f.name) continue;
@@ -125,14 +125,17 @@ export function fromMeta(fields: FieldDef[], meta: Values, prefix = "", ids?: { 
       const term = (id: unknown) => String(ids.terms?.get(taxonomy + ":" + id) ?? "");
       value = Array.isArray(value) ? value.map(term).filter(Boolean) : term(value);
     }
-    if (ids && ["post_object", "relationship", "page_link"].includes(f.type)) {
-      const page = (id: unknown) => {
-        if (!/^\d+$/.test(String(id))) return id;
-        const target = ids.pages.get(Number(id));
-        if (!target && Number(id)) ids.missingPages?.add(Number(id));
+    if (ids && ["user", "post_object", "relationship", "page_link"].includes(f.type)) {
+      const users = f.type === "user";
+      const targets = users ? ids.users : ids.pages;
+      const missing = users ? ids.missingUsers : ids.missingPages;
+      const resolve = (id: unknown) => {
+        if (!/^\d+$/.test(String(id))) return users ? "" : id;
+        const target = targets?.get(Number(id));
+        if (!target && Number(id)) missing?.add(Number(id));
         return target ? String(target) : "";
       };
-      value = Array.isArray(value) ? value.map(page).filter(Boolean) : page(value);
+      value = Array.isArray(value) ? value.map(resolve).filter(Boolean) : resolve(value);
     }
     pairs.push([f.name, ids ? mapMedia(f, value, ids.media, ids.missingMedia) : value]);
   }

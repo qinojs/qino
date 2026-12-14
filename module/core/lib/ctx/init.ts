@@ -11,7 +11,7 @@ export async function initRequest(ctx: Ctx): Promise<void> {
   [ctx.sess] = await Promise.all([ctx.sess ?? ctx.app.sessions.loadFromRequest(ctx), initClient(ctx)]);
   if (!ctx.statelessAuth) await loginFromRequest(ctx);
   if (ctx.userId) {
-    const usr = await ctx.app.db.table("usr").get<Usr>(ctx.userId); // one SELECT, then ctx.user is synchronous
+    const usr = await ctx.app.db.table("usr").get<Usr>(ctx.user); // one SELECT, then ctx.user is synchronous
     // a session outlives a deactivated or deleted user; tokens check that themselves
     if (!ctx.statelessAuth && !usr?.active) await logout(ctx);
   }

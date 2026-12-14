@@ -61,10 +61,12 @@ export class Ctx {
   get userId(): number {
     return this.#authUserId || Number(this.sess.data.core.userId() || 0);
   }
+  // held here: the row identity map keeps only weak references, and a collected row comes back unloaded
+  #user: Usr | null = null;
   /** The signed-in user, loaded in initRequest — columns are read synchronously. */
   get user(): Usr | null {
     const id = this.userId;
-    return id ? this.app.db.table("usr").row<Usr>(id) : null;
+    return id ? (this.#user = this.app.db.table("usr").row<Usr>(id)) : null;
   }
   get client(): Client {
     if (!this.clientId) throw new Error("No client id");

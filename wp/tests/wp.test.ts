@@ -814,6 +814,40 @@ test("wp.acf: bidirectional page fields repair, remove and restrict reverse link
   });
 });
 
+test("wp.acf: WXR user references need an explicit active account mapping", async () => {
+  await withWpApp(["wp.acf", "cms.backend.cms.wp_import", "wp.import", "wp.taxonomy", "wp.workflow", "wp.password"], async app => {
+    await app.settings.core.url("https://example.test/");
+    const active = Number(await app.db.table("usr").insert({ username: "reader", active: true }));
+    await app.db.table("usr").insert({ username: "inactive", active: false });
+    const group = { key: "group_authors", title: "Authors", fields: [
+      { key: "field_writer", name: "writer", label: "Writer", type: "user" },
+      { key: "field_team", name: "team", label: "Team", type: "group", sub_fields: [
+        { key: "field_editors", name: "editors", label: "Editors", type: "user", multiple: 1 },
+      ] },
+    ] };
+    await importDefinitions(app, group);
+    const meta = toMeta(group.fields, { writer: String(active), team: { editors: ["3901", "3902", "3903"] } });
+    const xml = `<rss><channel><item><title>Test</title><wp:post_id>40</wp:post_id><wp:post_type>page</wp:post_type>
+      ${Object.entries(meta).map(([key, value]) => `<wp:postmeta><wp:meta_key>${key}</wp:meta_key>
+        <wp:meta_value>${Array.isArray(value) ? serialize(value) : value}</wp:meta_value></wp:postmeta>`).join("")}</item></channel></rss>`;
+    const admin = Number(await app.db.table("usr").insert({ username: "owner", active: true, superuser: true }));
+    const backend = await (await cms(app).node(1)).createCont({ module: "cms.backend.cms.wp_import" });
+    await runAs(app, admin, "test", async () => {
+      const rendered = String(await backend.html({ run_import: "1", xml, acf_user_3901: "reader" }));
+      assertStringIncludes(rendered, "<wp-wxr-users");
+      assertStringIncludes(rendered, "Skipped ACF user references");
+      assertStringIncludes(rendered, active + ", 3902, 3903");
+    });
+    const result = await importWxr(app, xml, { userMapping: { 3901: "reader", 3902: "inactive", 3903: "absent" } });
+    assertEquals(result.missingUsers, [active, 3902, 3903]);
+    assertEquals(await getPageFields(app, result.pageIds[0], group.key), { writer: "", team: { editors: [String(active)] } });
+    const out = await exportAcfWxr(app, "en");
+    const unmapped = await importWxr(app, out);
+    assertEquals(unmapped.missingUsers, [active]);
+    assertEquals(await getPageFields(app, unmapped.pageIds[0], group.key), { writer: "", team: { editors: [] } });
+  });
+});
+
 test("wp.acf: relationships remap forward references without linking unrelated local IDs", async () => {
   await withWpApp(["wp.acf", "cms.cont.wp.acf", "wp.import", "wp.taxonomy", "wp.workflow", "wp.password"], async app => {
     await app.settings.core.url("https://example.test/");

@@ -20,8 +20,9 @@ export const api: ApiTree = {
         parentPageId: s.optional(s.number()),
         lang: s.optional(s.string()),
         downloadMedia: s.optional(s.boolean()),
+        userMapping: s.optional(s.record(s.string())),
       }),
-      execute: ({ xml, ...options }: { xml: string; parentPageId?: number; lang?: string; downloadMedia?: boolean }, ctx: Ctx) =>
+      execute: ({ xml, ...options }: { xml: string; parentPageId?: number; lang?: string; downloadMedia?: boolean; userMapping?: Record<string, string> }, ctx: Ctx) =>
         importWxr(ctx.app, xml, options),
     },
   },

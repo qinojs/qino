@@ -1,4 +1,4 @@
-import { unhee, unixTime } from "@qino/qino";
+import { sql, unhee, unixTime } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 
 import { expand, fieldTaxonomies, matchesBlock, valueFields } from "../wp.acf/fields.ts";
@@ -159,11 +159,24 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
 export async function importWxr(
   app: App,
   xml: string,
-  { parentPageId = 1, lang, downloadMedia = false }: { parentPageId?: number; lang?: string; downloadMedia?: boolean } = {},
-): Promise<{ imported: number; comments: number; terms: number; media: number; pageIds: number[]; missingPages: number[]; missingMedia: number[] }> {
+  { parentPageId = 1, lang, downloadMedia = false, userMapping = {} }: {
+    parentPageId?: number; lang?: string; downloadMedia?: boolean; userMapping?: Record<string, string>;
+  } = {},
+): Promise<{ imported: number; comments: number; terms: number; media: number; pageIds: number[]; missingPages: number[]; missingMedia: number[]; missingUsers: number[] }> {
   const acf = app.modules.get("wp.acf");
   const defs = acf ? await definitions(app) : [];
   const groups = expand(defs);
+  const users = new Map<number, number>();
+  const mapping = Object.entries(userMapping).filter(([id, name]) => /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id)) && name.trim());
+  if (groups.length && mapping.length) {
+    const logins = [...new Set(mapping.map(([, name]) => name.trim()))];
+    const rows = await app.db.query`SELECT id, username FROM usr WHERE active = ${true} AND username IN (${sql.join(logins.map(name => sql`${name}`), ", ")})`;
+    const byName = new Map(rows.map(row => [String(row.username), Number(row.id)]));
+    for (const [id, name] of mapping) {
+      const target = byName.get(name.trim());
+      if (target) users.set(Number(id), target);
+    }
+  }
   const types = new Set(["post", "page"]);
   for (const def of defs) if (def.active !== false && def.post_type) types.add(String(def.post_type));
   const items = parseWxr(xml, types);
@@ -343,9 +356,10 @@ export async function importWxr(
   }
   const missingPages = new Set<number>();
   const missingMedia = new Set<number>();
+  const missingUsers = new Set<number>();
   if (groups.length) {
     const pages = new Map(Array.from(pageByOrigId, ([id, page]) => [id, page.id]));
-    const ids = { pages, missingPages, terms, media: fileByOrigId, missingMedia };
+    const ids = { pages, missingPages, users, missingUsers, terms, media: fileByOrigId, missingMedia };
     for (const [cont, block] of blocks) {
       for (const group of block.assigned) {
         const values = fromMeta(group.fields, block.data, "", { ...ids, block: true });
@@ -359,7 +373,7 @@ export async function importWxr(
       }
     }
   }
-  return { imported: pageIds.length, comments: commentCount, terms: termCount, media: mediaCount, pageIds, missingPages: [...missingPages], missingMedia: [...missingMedia] };
+  return { imported: pageIds.length, comments: commentCount, terms: termCount, media: mediaCount, pageIds, missingPages: [...missingPages], missingMedia: [...missingMedia], missingUsers: [...missingUsers] };
 }
 
 /** Export public/all CMS pages as portable JSON. */

@@ -5,7 +5,7 @@ const TYPES = { textarea: "textarea", wysiwyg: "textarea", number: "number", ran
   password: "password", date_picker: "date", date_time_picker: "datetime-local",
   time_picker: "time", color_picker: "color", oembed: "url" };
 
-function picker(f, label, data, multiple) {
+function picker(f, label, data, multiple, userSearch) {
   const { type, name, max } = f;
   const relationship = type === "relationship";
   const files = ["gallery", "image", "file"].includes(type);
@@ -64,8 +64,9 @@ function picker(f, label, data, multiple) {
       const { api } = await import("@qino/pub/api.js");
       let rows;
       if (type === "user") {
-        const users = await api["cms.frontend.search"].search.get({ pid: config.wpAcf.pageId, search: query });
+        const users = await api["cms.frontend.search"].search.get({ pid: userSearch, search: query });
         rows = users.users.map(user => ({ value: user.id, text: user.title }));
+        for (const row of rows) titles.set(String(row.value), row.text);
       } else if (files && (config.wpAcf?.media || field.closest("[data-media-library]"))) {
         const media = await api["wp.media"].files.get({ q: query, type: images ? "image/" : undefined });
         rows = media.filter(file => +file.size && (+file.access || file.access == null && +file.uses)).map(file => ({ value: file.id, text: file.title || file.name, name: file.name }));
@@ -239,7 +240,7 @@ function taxonomyField(f, label, data) {
   return container;
 }
 
-function input(f, data, redraw, children, pages, closed) {
+function input(f, data, redraw, children, pages, closed, userSearch) {
   const { type, name } = f;
   const label = f.label + (Number(f.required) ? " *" : "");
   const required = !!Number(f.required);
@@ -254,9 +255,9 @@ function input(f, data, redraw, children, pages, closed) {
   if (type === "group") return el("fieldset", {}, el("legend", {}, label), children(f.sub_fields, data[name] ||= {}));
   if (type === "taxonomy") return taxonomyField(f, label, data);
   if (["file", "image", "gallery", "relationship", "post_object", "page_link"].includes(type) ||
-    type === "user" && JSON.parse(document.getElementById("qino-data")?.textContent || "{}").wpAcf?.users) {
+    type === "user" && userSearch) {
     const multiple = !!+f.multiple || ["gallery", "relationship"].includes(type);
-    return picker(f, label, data, multiple);
+    return picker(f, label, data, multiple, userSearch);
   }
   if (type === "icon_picker") {
     const tabs = f.tabs?.length ? f.tabs : ["dashicons", "media_library", "url"];
@@ -397,6 +398,8 @@ export class AcfFields extends HTMLElement {
   connectedCallback() {
     if (this.childElementCount) return;
     const group = JSON.parse(this.dataset.group);
+    const config = JSON.parse(document.getElementById("qino-data")?.textContent || "{}").wpAcf;
+    const userSearch = config?.users ? config.pageId : Number(this.closest("[data-user-search]")?.dataset.userSearch);
     const values = this.values = JSON.parse(this.dataset.values || "{}");
     const hidden = el("input", { type: "hidden", name: this.getAttribute("name") || "acf" });
     const checks = [];
@@ -439,7 +442,7 @@ export class AcfFields extends HTMLElement {
           Object.defineProperty(data, f.name, { value: structuredClone(f.default_value ?? fallback), enumerable: true, writable: true, configurable: true });
         }
         const box = el("fieldset", { style: "min-inline-size:0" },
-          input(f, data, draw, (sub, obj) => render(sub ?? [], obj, context), data === values ? pages : null, closed), f.instructions && el("small", {}, f.instructions));
+          input(f, data, draw, (sub, obj) => render(sub ?? [], obj, context), data === values ? pages : null, closed, userSearch), f.instructions && el("small", {}, f.instructions));
         checks.push(() => {
           box.disabled = box.hidden = !matches(f.conditional_logic, context);
           box.className = box.hidden ? "" : "u2-unstyle";

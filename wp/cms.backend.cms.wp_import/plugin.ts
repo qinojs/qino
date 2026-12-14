@@ -22,14 +22,18 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   let notice = "";
   let missingPages: number[] = [];
   let missingMedia: number[] = [];
+  let missingUsers: number[] = [];
   if (vars.run_import && typeof vars.xml === "string" && vars.xml.trim()) {
     const res = await importWxr(node.app, vars.xml, {
       parentPageId: Number(vars.parent_id) || 1,
       lang: String(vars.lang || ctx.lang),
       downloadMedia: !!vars.download_media,
+      userMapping: ctx.user?.superuser ? Object.fromEntries(Object.entries(vars)
+        .filter(([key]) => /^acf_user_[1-9]\d*$/.test(key)).map(([key, value]) => [key.slice("acf_user_".length), String(value)])) : {},
     });
     missingPages = res.missingPages;
     missingMedia = res.missingMedia;
+    missingUsers = res.missingUsers;
     notice = `Imported ${res.imported} page(s), ${res.terms} term link(s), ${res.comments} comment(s)${res.media ? `, and ${res.media} media file(s)` : ""}.`;
   }
 
@@ -55,6 +59,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
       ${missingPages.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF links to WordPress IDs missing from the import`} · ${missingPages.join(", ")}</u2-alert>` : ""}
       ${missingMedia.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF media references to attachments that were not imported`} · ${missingMedia.join(", ")}</u2-alert>` : ""}
+      ${missingUsers.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF user references without an active Qino account mapping`} · ${missingUsers.join(", ")}</u2-alert>` : ""}
       <form method=post class=wp-form>${node.cms.formFields(node)}
         <div class=u2-grid style="--u2-Gap:.75rem">
           <label>${t`Import under page`}
@@ -71,6 +76,16 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <label>${t`Upload .xml file`} <input type=file accept=".xml,text/xml,application/xml" data-wxr-file></label>
         <label style="display:flex;gap:.4rem;align-items:center"><input type=checkbox name=download_media value=1> ${t`Download & import media attachments`}</label>
         <label>WXR XML <textarea name=xml rows=10 required placeholder="<rss>...</rss>"></textarea></label>
+        ${ctx.user?.superuser && node.app.modules.get("wp.acf") ? html.async`<details><summary>${t`Map ACF users`}</summary><wp-wxr-users class=u2-stack data-duplicate="${t`This ID is already mapped.`}">
+          <p>${t`Enter an existing Qino username for each WordPress user ID. Unmapped references are skipped. No accounts are created.`}</p>
+          <div class=u2-stack></div>
+          <template><div class=u2-flex>
+            <label>${t`WordPress user ID`} <input type=number min=1 required></label>
+            <label>${t`Qino username`} <input type=text autocomplete=off maxlength=191></label>
+            <button type=button>${t`Remove`}</button>
+          </div></template>
+          <button type=button>${t`Add user mapping`}</button>
+        </wp-wxr-users></details>` : ""}
         <div class=u2-flex style="--u2-Gap:.5rem; align-items:center"><button name=run_import value=1>${t`Run Import`}</button></div>
       </form>
     </div>

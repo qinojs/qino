@@ -2,6 +2,8 @@
 import { test } from "node:test";
 import { assertEquals, testContext } from "./deps.ts";
 import { tokenDigest } from "../lib/crypto.ts";
+import { App } from "../lib/App.ts";
+import { fs } from "../lib/fs.ts";
 
 function sessionFake(sessionUserId: number) {
   const writes: unknown[][] = [];
@@ -45,4 +47,16 @@ test("Ctx: a credential's actor is one client and one pinned session, named by a
   assertEquals((await authenticated(7, "api_key:1")).seen.client, seen.client);
   assertEquals((await authenticated(7, "api_key:2")).seen.client === seen.client, false);
   assertEquals((await authenticated(8, "api_key:1")).seen.client === seen.client, false);
+});
+
+test("ctx.user stays loaded after garbage collection", async () => {
+  const gc = (globalThis as any).Bun?.gc ?? (globalThis as any).gc; // node needs --expose-gc
+  if (!gc) return;
+  const app = new App({ db: "sqlite::memory:", dir: await fs.tempDir() + "/" });
+  await app.init();
+  const id = Number(await app.db.table("usr").insert({ username: "gc", superuser: true, pw: "", given_name: "G", family_name: "C" }));
+  const ctx = await testContext({ app, userId: id, set: { app } });
+  for (let i = 0; i < 3; i++) { gc(true); await new Promise((r) => setTimeout(r, 10)); }
+  assertEquals(ctx.user!.$exists, true); // the row identity map holds rows weakly; ctx must not
+  assertEquals(!!ctx.user!.superuser, true);
 });

@@ -58,7 +58,8 @@ export async function testContext(init: TestContextInit = {}): Promise<Ctx> {
   // initRequest loads the user row, which is what makes ctx.user read synchronously — a fake app
   // with a real database has to arrive in the same state.
   const uid = userId || Number(session.data?.core?.userId?.() ?? 0);
-  if (uid) await (appFake.db as Fake).table?.("usr")?.get?.(uid);
+  const usr = uid ? (appFake.db as Fake).table?.("usr") : undefined;
+  await usr?.get?.(usr.row ? ctx.user : uid); // via ctx.user, which holds the row
   for (const [k, v] of Object.entries(set ?? {}))
     Object.defineProperty(ctx, k, { value: v, configurable: true, writable: true });
   return ctx;

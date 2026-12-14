@@ -186,8 +186,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
     FROM wp_term_node n JOIN wp_term t ON t.id = n.term_id WHERE n.page_id = ${page.id}
     AND EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND (fields_json LIKE ${'%"type":"taxonomy"%'} OR fields_json LIKE ${'%"type":"clone"%'}))` : sql``;
   const savingPage = edit && !block && typeof vars.acf === "string";
+  const dependencies = savingPage ? sql`OR fields_json LIKE ${'%"bidirectional_target"%'}` : sql``;
   const rows = key ? await node.app.db.query`SELECT slug, fields_json, options_json, NULL AS field_key, NULL AS value, NULLIF(0, 0) AS term_id FROM wp_field_group
-    WHERE ${savingPage ? sql`1 = 1` : selected} OR EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND fields_json LIKE ${'%"type":"clone"%'}) ${fields} ${type} ${assigned}` : [];
+    WHERE ${selected} OR EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND (fields_json LIKE ${'%"type":"clone"%'} ${dependencies})) ${fields} ${type} ${assigned}` : [];
   const terms = rows.filter(row => row.term_id != null).map(row => ({ id: row.term_id, taxonomy: row.slug, name: row.value }));
   const definitions = rows.filter(row => row.fields_json != null);
   const stored = Object.groupBy(rows.filter(row => row.field_key != null), row => String(row.slug));
