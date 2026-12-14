@@ -23,6 +23,7 @@ export default async function (widget, { dialogs, signal }) {
     setting(['core', 'lang_ns', 'cms']).get({}, { signal }).catch(() => ''),
   ]);
   const treeShowC = cms.panel.state.has('tree_show_c')?.get({ silent: true });
+  const shortcuts = globalThis.qino?.cms?.shortcuts !== false;
 
   widget.head = t`More`;
 
@@ -67,6 +68,9 @@ export default async function (widget, { dialogs, signal }) {
           <tr>
             <td>${t`Show content in structure?`}
             <td><input class=-treeShowC type=checkbox aria-label="${t`Show content in structure?`}" ${treeShowC ? 'checked' : ''}>
+          <tr>
+            <td>${t`Keyboard shortcuts`}
+            <td><input class=-shortcuts type=checkbox aria-label="${t`Keyboard shortcuts`}" ${shortcuts ? 'checked' : ''}>
         </table>
       </div>
     </details>
@@ -114,4 +118,8 @@ export default async function (widget, { dialogs, signal }) {
   // the stored texts are in the old language: drop them before the page comes back
   widget.on('change', '.-changelang', (sel) => setting(['core', 'lang_ns', 'cms']).put({ value: sel.value }).then(forget).then(reload));
   widget.on('change', '.-treeShowC', (inp) => setting(['cms.frontend', 'ui', 'tree_show_c']).put({ value: inp.checked }).then(reload));
+  widget.on('change', '.-shortcuts', (inp) => {
+    globalThis.qino.cms.shortcuts = inp.checked;
+    setting(['cms.frontend', 'shortcuts']).put({ value: inp.checked });
+  });
 }

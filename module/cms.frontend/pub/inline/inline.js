@@ -238,7 +238,7 @@ p.on('mark', obj=>{
   menu.style.cursor = (isDraggable?'move':'default');
 
   if (obj.el.hasAttribute('qcms-offline')) {
-    menu.mod.insertAdjacentHTML('beforeend', '<span style="animation:qgcms_fadeInOut .4s linear alternate infinite; font-family:\'Material Icons\'; font-size:1.2em; line-height:.2; display:inline-block; margin-left:.5em">schedule</span>')
+    menu.mod.insertAdjacentHTML('beforeend', '<span role=img aria-label=offline style="animation:qgcms_fadeInOut .4s linear alternate infinite; font-family:\'Material Icons\'; font-size:1.2em; line-height:.2; display:inline-block; margin-left:.5em">schedule</span>')
   }
   menu.style.backgroundColor = getComputedStyle(obj.el)['outline-color'];
 });

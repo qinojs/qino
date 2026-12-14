@@ -7,7 +7,7 @@ export const lazy = true;
 export const css = `
 .-txts { width:100%; }
 .-txts .-txt { max-height:1.9em; min-height:1.9em; overflow:auto; padding:.4em; resize:vertical;
-  transition:max-height .1s; border:1px solid var(--color-text); outline:none; }
+  transition:max-height .1s; border:1px solid var(--color-text); outline-offset:-1px; }
 .-txts .-txt:hover { max-height:6em; }
 .-txts .-txt:focus { max-height:30em; border-color:var(--cms-color); }
 `;

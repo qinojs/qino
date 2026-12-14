@@ -32,7 +32,7 @@ const kb = (size) => size ? Math.round(size / 1024) + ' KB' : '';
 
 const preview = (file) => file.placeholder ? html`<span></span>` : file.thumb
   ? html`<img src="${file.thumb}" alt="" draggable=true ${file.ext === 'svg' ? 'height=40' : ''}>`
-  : html`<svg viewBox="0 0 70 40"><rect width=70 height=40 fill="var(--cms-color)"></rect>
+  : html`<svg viewBox="0 0 70 40" aria-hidden=true><rect width=70 height=40 fill="var(--cms-color)"></rect>
       <text x=35 y=24 fill=#fff text-anchor=middle>${file.ext}</text></svg>`;
 
 // dynamic: draghandle pulls a cdn dependency that `deno check --all` cannot follow
@@ -53,7 +53,7 @@ export default async function (widget, { node, dialogs, signal }) {
   widget.badge = real.length;
 
   const row = ([slot, file]) => html.async`<tr itemid="${slot}" draggable>
-    <td class="-preview ${file.placeholder ? '-empty' : ''}" ${file.placeholder ? '' : html.async`title="${t`Drag into a text to insert it`}"`}>${preview(file)}<span class=-hint><u2-ico icon=upload>⤒</u2-ico>${file.placeholder ? t`upload` : t`replace`}</span>
+    <td class="-preview ${file.placeholder ? '-empty' : ''}" ${file.placeholder ? '' : html.async`title="${t`Drag into a text to insert it`}"`}>${preview(file)}<span class=-hint><u2-ico icon=upload aria-hidden=true>⤒</u2-ico>${file.placeholder ? t`upload` : t`replace`}</span>
     <td class=-link>${file.placeholder
       // an empty slot by its name: "background" Placeholder
       ? html.async`${slot[0] === '_' ? '' : `"${slot}" `}${t`Placeholder`}`

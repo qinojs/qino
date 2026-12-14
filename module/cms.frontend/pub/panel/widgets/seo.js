@@ -26,7 +26,11 @@ export default async function (widget, { node, signal }) {
               placeholder="${t`max. 156 characters`}" rows=4>${unhee(descr.value)}</textarea></label>
   </div>`;
 
-  const check = (d) => d.classList.toggle('-invalid', !/^.{60,156}$/.test(d.value));
+  const check = (d) => {
+    const invalid = !/^.{60,156}$/.test(d.value);
+    d.classList.toggle('-invalid', invalid);
+    d.setAttribute('aria-invalid', String(invalid));
+  };
   widget.on('input', '.-desc', (d) => { check(d); widget.badge = d.value.trim() ? '' : '!'; });
   check(widget.querySelector('.-desc'));
 }

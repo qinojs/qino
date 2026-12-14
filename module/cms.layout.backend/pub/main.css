@@ -132,7 +132,7 @@ html {
     z-index:1;
     box-shadow: 0 0 .625rem rgba(0,0,0,.4);
   }
-  #nav:hover > ul {
+  #nav:is(:hover, :focus-within) > ul {
     transform: translateY(0);
   }
   #content { padding:2.5rem 0 0 0; }

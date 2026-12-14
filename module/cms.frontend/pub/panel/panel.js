@@ -33,10 +33,10 @@ const SIDEBAR_WIDGETS = {
 const el = Object.assign(document.createElement("div"), { id: "panel", popover: "manual", className: "qgCMS -open -sidebar-open", role: "region", ariaLabel: "CMS Panel" });
 // the texts are stored after the first visit: awaiting them is a microtask then
 el.innerHTML = await html.async`<div class=-sidebar>
-  <a class="-item qgCMS_editmode_switch -active" href="" title="Edit (E)" aria-label="Edit (E)" aria-pressed=true><div><i></i></div></a>
+  <a class="-item qgCMS_editmode_switch -active" href="" role=button title="Edit (E)" aria-label="Edit (E)" aria-pressed=true><div><i></i></div></a>
   ${Object.entries(SIDEBAR_WIDGETS).map(([name, { title, tip }]) => html.async`<div class="-item${name === sidebar.value ? " -open" : ""}" itemid=${name}>
-    <div class=-content widget=${name}${name === sidebar.value ? "" : " inert"}></div>
-    <div class=-title><div class=-text title="${tip}">${title}</div></div>
+    <div id="panel-content-${name}" class=-content tabindex=-1 widget=${name}${name === sidebar.value ? "" : " inert"}></div>
+    <button type=button class="-title u2-unstyle" aria-expanded=${name === sidebar.value ? "true" : "false"} aria-controls="panel-content-${name}"><div class=-text title="${tip}">${title}</div></button>
   </div>`)}
   <div class=-sensor></div>
 </div>`;
@@ -76,6 +76,7 @@ function syncSidebar(value) {
     item.classList.remove("-open");
     const content = findEl(item, "> .-content");
     if (content) content.inert = true;
+    findEl(item, "> .-title")?.setAttribute("aria-expanded", "false");
   });
 
   if (value) {
@@ -84,7 +85,8 @@ function syncSidebar(value) {
     item.classList.add("-open");
     const content = findEl(item, "> .-content");
     if (content) content.inert = false;
-    item.focus();
+    findEl(item, "> .-title")?.setAttribute("aria-expanded", "true");
+    content?.focus({ preventScroll: true });
 
     el.classList.add("-open");
     loadWidget(value);
@@ -104,6 +106,13 @@ el.addEventListener("click", (e) => {
 });
 
 on(findEl(el, "> .-sidebar > .-sensor"), "mouseenter touchstart", () => el.classList.add("-sidebar-open"));
+el.addEventListener("focusin", () => el.classList.add("-sidebar-open"));
+el.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented || !sidebar.value) return;
+  const open = sidebar.value;
+  sidebar.set("");
+  findEl(el, '> .-sidebar > .-item[itemid="' + open + '"] > .-title')?.focus();
+});
 
 on(document, "mousedown touchstart", e => {
   if (e.type === "mousedown" && e.button !== 0) return;

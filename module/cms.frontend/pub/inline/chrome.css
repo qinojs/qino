@@ -74,3 +74,6 @@
   0%   { opacity:0; }
   50%  { opacity:1; }
 }
+@media (prefers-reduced-motion: reduce) {
+  #qgCmsContTrash.-dropTarget, #qgCmsContPosMenu .-mod span { animation: none !important; }
+}

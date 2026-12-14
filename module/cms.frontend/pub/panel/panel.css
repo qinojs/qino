@@ -33,6 +33,16 @@
     align-items: center;
     color: var(--color-bg);
   }
+  /* beats .u2-unstyle.u2-unstyle.u2-unstyle (0,4,0) and theme button.u2-unstyle (0,3,1),
+     while staying below themes' #panel > .-sidebar > .-item > .-title (1,3,0) */
+  & > .-sidebar > .-item > button.-title.u2-unstyle {
+    display: flex;
+    width: 100%;
+    color: var(--color-bg);
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
   & > .-sidebar > .-item > .-title > .-text {
     writing-mode: vertical-lr;
     font-size:1.3em;
@@ -78,7 +88,8 @@
   & > .-sidebar > .-item.-open > .-content {
     transform:translateX(0);
   }
-  & > .-sidebar > .-item.-open > .-title {
+  & > .-sidebar > .-item.-open > .-title,
+  & > .-sidebar > .-item.-open > button.-title.u2-unstyle {
     color: var(--color-text);
   }
 
@@ -137,4 +148,8 @@
     & .-standalone { padding: calc(var(--rem) * .625); }
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    & > .-sidebar > .-item > .-content { transition: none; }
+  }
 }

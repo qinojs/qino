@@ -30,6 +30,7 @@ export const settingsSchema = {
 export const ctxSettingsSchema = {
   properties: {
     tour_seen: { type: "boolean" },
+    shortcuts: { type: "boolean", default: true },
     ui: {
       properties: {
         widget: { additionalProperties: { type: "boolean" } },
@@ -249,6 +250,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
       const qino = html.jsData.qino ??= {};
       qino.cms ??= {};
       qino.cms.uiModule = await uiModule(app); // root.js adopts its ui.css into the shadow root
+      qino.cms.shortcuts = await settings[name]?.shortcuts ?? true;
 
       if ((await cms(app).nodeByPath(["system", "not-found"]))?.id !== node.id) {
         const lastKey = inBackend ? "last_backend_page" : "last_frontend_page";

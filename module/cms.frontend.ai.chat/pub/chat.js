@@ -47,7 +47,7 @@ const alert = (message) => root.alert(message); // the CMS dialogs
 const pick = h("button", { type: "button", className: "-pick", ariaPressed: "false" }, showLabel);
 /** A u2 icon (Material Symbols, as in the panel), the text where it doesn't load. */
 const ico = (name, text) => {
-  const el = h("u2-ico", {}, text);
+  const el = h("u2-ico", { ariaHidden: "true" }, text);
   el.setAttribute("icon", name);
   return el;
 };
@@ -55,7 +55,7 @@ const iconButton = (title, icon) => h("button", { type: "button", className: "u2
 const fresh = iconButton(freshLabel, ico("add_comment", "＋"));
 const detachIco = ico("open_in_new", "⧉");
 const detach = iconButton(detachLabel, detachIco);
-const log = h("div", { className: "-log" });
+const log = h("div", { className: "-log", role: "log", ariaLive: "polite" });
 const down = h("button", {
   type: "button", className: "-down u2-unstyle", hidden: true, title: latestLabel, ariaLabel: latestLabel,
 }, ico("arrow_downward", "↓"));
@@ -67,9 +67,10 @@ const bar = h("div", { className: "-bar" }, h("h3", {}, label), fresh, detach);
 bar.setAttribute("u2-movable-handler", "");
 const box = h("div", { className: "-chat" }, bar,
   h("div", { className: "-scroll" }, log, down), pick, ask); // the arrow over the log, out of its layout
-const content = h("div", { className: "-content" }, box);
-const item = h("div", { className: "-item" },
-  content, h("div", { className: "-title" }, h("div", { className: "-text", title: label }, label)));
+const content = h("div", { id: `panel-content-${ID}`, className: "-content", tabIndex: -1, inert: cms.panel.sidebar.value !== ID }, box);
+const titleBtn = h("button", { type: "button", className: "-title u2-unstyle", ariaExpanded: String(cms.panel.sidebar.value === ID) }, h("div", { className: "-text", title: label }, label));
+titleBtn.setAttribute("aria-controls", `panel-content-${ID}`);
+const item = h("div", { className: "-item" }, content, titleBtn);
 item.setAttribute("itemid", ID);
 root.getElementById("panel").querySelector(":scope > .-sidebar > .-sensor").before(item);
 // detached, the chat is a window of its own in the CMS root, moved by its title bar; a popover, so it is

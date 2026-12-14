@@ -605,11 +605,6 @@ html.qgCMS {
     & > .u2-flex { width: 100%; gap: 1.3rem; align-items: flex-start; }
   }
 
-  body:has(qino-cms) :is(#toolbar, #content) {
-    padding-inline-end: 4.8rem;
-    @media (max-width: 64rem) { padding-inline-end: calc(var(--rem) * 3.5); }
-  }
-
   @media (max-width: 56.25rem) {
     #container { grid-template-columns: minmax(0, 1fr); }
     #logo { display: none; }

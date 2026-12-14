@@ -52,5 +52,9 @@ export default async function (widget, { node, dialogs, signal }) {
     if (e.key === 'Escape') { i.value = ''; i.blur(); }
   });
   // the new page becomes a child of whatever is selected, so the placeholder follows the selection
-  cms.Tree.onActivate = (n) => inp.placeholder = inp.placeholder.replace(/"([^"]*)"/, `"${n.data.title}"`);
+  cms.Tree.onActivate = (n) => {
+    const label = inp.placeholder.replace(/"([^"]*)"/, `"${n.data.title}"`);
+    inp.placeholder = label;
+    inp.ariaLabel = label.trim();
+  };
 }

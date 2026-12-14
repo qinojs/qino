@@ -61,3 +61,6 @@
 @keyframes blink-animation {
   to { opacity: .2; }
 }
+@media (prefers-reduced-motion: reduce) {
+  #tree .-new { animation: none; }
+}

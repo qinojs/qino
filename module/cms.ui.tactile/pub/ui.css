@@ -630,16 +630,6 @@ html.qgCMS {
     & > .u2-flex { width: 100%; gap: 1.25rem; align-items: flex-start; }
   }
 
-  /* keep bar items and content clear of the right-edge obsidian rail without cutting the header line */
-  body:has(qino-cms) #toolbar {
-    padding-inline-end: 4.8rem;
-    @media (max-width: 64rem) { padding-inline-end: calc(var(--rem) * 3.5); }
-  }
-  body:has(qino-cms) #content {
-    padding-inline-end: 4.8rem;
-    @media (max-width: 64rem) { padding-inline-end: calc(var(--rem) * 3.5); }
-  }
-
   @media (max-width: 56.25rem) {
     #container { grid-template-columns: minmax(0, 1fr); }
     #logo { display: none; }
@@ -762,7 +752,6 @@ html.qgCMS {
           background: var(--color-area);
           color: var(--color-text);
           border-bottom: 1px solid var(--color-line);
-          box-shadow: inset 3px 0 var(--led);
         }
       }
     }
