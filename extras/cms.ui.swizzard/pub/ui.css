@@ -85,6 +85,7 @@
     &:focus { border-color: var(--sw-cyan); outline: 1px solid var(--sw-cyan); }
   }
   & textarea { padding-block: 4px; }
+  & select:not([size], [multiple]) { padding-inline-end: 1.8em; }
   & input[type=file] { padding: 0; border: 0; background: none; box-shadow: none; }
   & input[type=file]::file-selector-button {
     min-height: 28px;

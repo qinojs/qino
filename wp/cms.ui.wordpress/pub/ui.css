@@ -81,6 +81,7 @@
     &:focus { border-color: var(--wp-blue); box-shadow: 0 0 0 1px var(--wp-blue); outline: 2px solid transparent; }
   }
   & textarea { padding-block: 2px; }
+  & select:not([size], [multiple]) { padding-inline-end: 1.8em; }
   /* file inputs stay bare, their button a secondary one */
   & input[type=file] { padding: 0; border: 0; background: none; box-shadow: none; }
   & input[type=file]::file-selector-button {
