@@ -218,12 +218,6 @@ html.qgCMS {
     & > .u2-flex { width: 100%; gap: 20px; }
   }
 
-  /* the panel's rail lies on top at the right edge: keep the bar and the content clear of it */
-  body:has(qino-cms) :is(#toolbar, #content) {
-    margin-inline-end: 96px;
-    @media (max-width: 64rem) { margin-inline-end: calc(var(--rem) * 2.5); }
-  }
-
   @media (max-width: 56.25rem) {
     #container { grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); }
     #logo { display: none; }
