@@ -2,7 +2,8 @@
 // content nodes. If the data differs, the old module belongs in cms-legacy instead.
 //
 // Deliberately absent, check before adding: cms.filebrowser.pixabay is a different provider than
-// cms.filebrowser.pexels.
+// cms.filebrowser.pexels. cms.backend.settings is taken over by cms.backend.superuser.settings, which
+// also moves its page; renamed here first, the page would stay where it is.
 export const renamedModules: Record<string, string> = {
   "cms.frontend.1": "cms.frontend",
   "cms.cont.notFound1": "cms.cont.not_found", // both render the "main" text

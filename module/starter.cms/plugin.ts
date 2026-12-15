@@ -123,7 +123,7 @@ async function firstSteps(app: App, root: Node, imprint: Node, privacy: Node) {
     fr: `<p>Le nom et l'adresse proviennent de l'identité. Vérifiez les textes des ${link(imprint, "mentions légales")} et de la ${link(privacy, "déclaration de protection des données")} : en mode édition, les réglages du bloc activent ou désactivent des sections, par exemple le registre du commerce ou un compte utilisateur.</p>`,
     it: `<p>Nome e indirizzo provengono dall'identità. Verificate i testi nel ${link(imprint, "colophon")} e nella ${link(privacy, "dichiarazione sulla protezione dei dati")}: in modalità modifica, le impostazioni del blocco attivano o disattivano le sezioni, per esempio il registro di commercio o un account utente.</p>`,
   });
-  const settings = await moduleLink(app, "cms.backend.settings", "Backend → Settings");
+  const settings = await moduleLink(app, "cms.backend.superuser.settings", "Backend → Superuser → Settings");
   await todo(app, "todo-languages", { en: "Languages", de: "Sprachen", fr: "Langues", it: "Lingue" }, {
     en: `<p>The site speaks English. More languages are set under ${settings} in <i>core → langs</i>, for example <code>de,en</code> — the first one is the default. Titles and texts of these pages already exist in German, French and Italian.</p>`,
     de: `<p>Die Website spricht Englisch. Weitere Sprachen stellen Sie unter ${settings} bei <i>core → langs</i> ein, zum Beispiel <code>de,en</code> — die erste ist die Standardsprache. Titel und Texte dieser Seiten gibt es bereits auf Deutsch, Französisch und Italienisch.</p>`,

@@ -1,8 +1,8 @@
 {
-  "name": "cms.backend.settings",
+  "name": "cms.backend.superuser.settings",
   "description": "Edits application settings through their merged schemas.",
   "dependencies": [
-    "cms.backend"
+    "cms.backend.superuser"
   ],
   "files": [
     "manifest.json",

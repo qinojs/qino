@@ -6,12 +6,12 @@ import manifest from "../manifest.json" with { type: "json" };
 
 const { name, dependencies } = manifest;
 
-test("cms.backend.settings: metadata is wired", () => {
-  assertEquals(name, "cms.backend.settings");
-  assertEquals(dependencies, ["cms.backend"]);
+test("cms.backend.superuser.settings: metadata is wired", () => {
+  assertEquals(name, "cms.backend.superuser.settings");
+  assertEquals(dependencies, ["cms.backend.superuser"]);
 });
 
-test("cms.backend.settings: render adds settings editor and app source", async () => {
+test("cms.backend.superuser.settings: render adds settings editor and app source", async () => {
   const ctx = await testContext();
   const out = String(cms.node.render({}, { ctx }));
   assertEquals(out.includes("<settings-editor"), true);

@@ -1,10 +1,15 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
+import manifest from "./manifest.json" with { type: "json" };
+
 import type { Ctx, App } from "@qino/qino";
 
+const { name } = manifest;
+
 export async function install({ app }: { app: App }): Promise<void> {
-  await backend.install(app, "cms.backend.settings", { en: "Settings", de: "Einstellungen" });
+  await backend.takeOver(app, "cms.backend.settings", name);
+  await backend.install(app, name, { en: "Settings", de: "Einstellungen" });
 }
 
 function render(_node: unknown, { ctx }: { ctx: Ctx }) {
