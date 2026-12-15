@@ -96,6 +96,11 @@ initNode("backend.hosting.backup", (el) => {
       select.form.dataset.type = select.value;
       select.form.querySelector(".-auth-step").hidden = true;
     }
+    const database = event.target.closest("select[data-database]");
+    if (database) {
+      lock(database, () => node.api.post({ verb: "assign", database: database.dataset.database, name: database.value }))
+        .catch(fail).then(() => refresh()).catch(fail);
+    }
   });
 
   el.addEventListener("click", (event) => {

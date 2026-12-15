@@ -5,7 +5,7 @@
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { chmod, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createConnection, createServer } from "node:net";
 import * as nodePath from "node:path";
 import process from "node:process";
@@ -25,6 +25,10 @@ type Host = {
   envFile: string;
   rcloneConf: string;
   downloads: string;
+  /** Assigned databases: `{ database: project }`. */
+  databasesFile: string;
+  /** Staging area for database copies; a snapshot holds them under `<dumps>/<project>/`. */
+  dumps: string;
   self: string;
 };
 type Args = Record<string, unknown>;
@@ -135,13 +139,15 @@ export function buildRcloneRemote(opts: {
   return lines.join("\n") + "\n";
 }
 
-/** Validate restore/dump paths: must stay strictly inside the project directory. */
-export function validatePaths(www: string, name: string, paths: string[]): string[] {
+const within = (root: string, path: string) => path === root || path.startsWith(root + "/");
+
+/** Validate restore/dump paths: must stay strictly inside the project directory or its database copies. */
+export function validatePaths(www: string, name: string, paths: string[], dumps?: string): string[] {
   const root = nodePath.resolve(www, name);
   return paths.map((raw) => {
     if (typeof raw !== "string" || !raw || raw.includes("\0")) throw new Error("invalid path");
     const resolved = raw.startsWith("/") ? nodePath.resolve(raw) : nodePath.resolve(root, raw);
-    if (resolved !== root && !resolved.startsWith(root + "/")) throw new Error(`path outside project: ${raw}`);
+    if (!within(root, resolved) && !(dumps && within(nodePath.resolve(dumps, name), resolved))) throw new Error(`path outside project: ${raw}`);
     return resolved;
   });
 }
@@ -378,9 +384,10 @@ function fetchSnapshots(repo: string, env: NodeJS.ProcessEnv): Promise<SnapshotC
  *  Uses an in-memory snapshot cache (stale-while-revalidate) so page loads stay fast; pass `refresh: true` to bypass. */
 async function status(host: Host, args: Args = {}) {
   const cfg = await loadConfig(host);
-  const [tools, projects, timer, lastLog] = await Promise.all([
+  const [tools, projects, databases, timer, lastLog] = await Promise.all([
     getTools(),
     projectNames(host),
+    databaseList(host),
     timerStatus(),
     run("journalctl", ["-u", "qino-hosting-backup-run.service", "-n", "40", "--no-pager", "-o", "short-iso"], { env: C })
       .then((r) => r.stdout.trim(), () => ""),
@@ -408,6 +415,7 @@ async function status(host: Host, args: Args = {}) {
     timer,
     self: host.self,
     projects,
+    databases,
     snapshots,
     running,
     lastRun,
@@ -417,6 +425,151 @@ async function status(host: Host, args: Args = {}) {
 
 export type Status = Awaited<ReturnType<typeof status>>;
 
+export type Database = { name: string; size: number; project: string };
+
+const assignments = (host: Host): Promise<Record<string, string>> =>
+  readFile(host.databasesFile, "utf8").then(JSON.parse, (e) => {
+    if (e.code === "ENOENT") return {};
+    throw e;
+  });
+
+/** The server's MariaDB databases and the project each belongs to; none without MariaDB. */
+async function databaseList(host: Host): Promise<Database[]> {
+  const sql = `SELECT s.schema_name, COALESCE(SUM(t.data_length + t.index_length), 0)
+    FROM information_schema.schemata s LEFT JOIN information_schema.tables t ON t.table_schema = s.schema_name
+    WHERE s.schema_name NOT IN ('information_schema', 'performance_schema', 'mysql', 'sys')
+    GROUP BY s.schema_name ORDER BY s.schema_name`;
+  const [assigned, rows] = await Promise.all([
+    assignments(host),
+    run("mariadb", ["-N", "-B", "-e", sql], { env: C }).then((r) => r.stdout.trim(), () => ""),
+  ]);
+  return rows.split("\n").filter(Boolean).map((row) => {
+    const [name, size] = row.split("\t");
+    return { name, size: Number(size), project: assigned[name] ?? "" };
+  });
+}
+
+/** Assign a database to a project, whose backups then include it; without `name` it belongs to none. */
+async function assign(host: Host, args: Args) {
+  const database = String(args.database ?? "");
+  const assigned = await assignments(host);
+  if (args.name) {
+    const name = checkName(args.name);
+    if (!(await projectNames(host)).includes(name)) throw new Error(`project not found: ${name}`);
+    if (!(await databaseList(host)).some((d) => d.name === database)) throw new Error(`database not found: ${database}`);
+    assigned[database] = name;
+  } else delete assigned[database];
+  await writeSecret(host.databasesFile, JSON.stringify(assigned, null, 2) + "\n");
+  return { database, name: assigned[database] ?? "" };
+}
+
+/** SQLite files of a project, relative to `root`. Hidden, `cache` and `node_modules` directories are skipped. */
+export async function findSqlite(root: string, dir = ""): Promise<string[]> {
+  const found: string[] = [];
+  for (const e of await readdir(nodePath.join(root, dir), { withFileTypes: true })) {
+    const rel = nodePath.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (!e.name.startsWith(".") && e.name !== "cache" && e.name !== "node_modules") found.push(...await findSqlite(root, rel));
+    } else if (e.isFile() && /\.(sqlite3?|db)$/.test(e.name) && await isSqlite(nodePath.join(root, rel))) found.push(rel);
+  }
+  return found;
+}
+
+async function isSqlite(path: string) {
+  const file = await open(path);
+  try {
+    const { buffer } = await file.read(new Uint8Array(16), 0, 16, 0);
+    return new TextDecoder().decode(buffer) === "SQLite format 3\0";
+  } finally {
+    await file.close();
+  }
+}
+
+/** Restic exclude patterns: the live SQLite files that were copied, never the copies (whatever `.backupignore` says). */
+export function dumpExcludes(root: string, stage: string, sqlite: string[]): string {
+  const literal = (path: string) => path.replace(/[\\*?[\]]/g, "\\$&").replaceAll("$", "$$$$"); // restic expands $VAR, $$ is a $
+  const live = sqlite.flatMap((rel) => ["", "-wal", "-shm", "-journal"].map((end) => literal(nodePath.join(root, rel)) + end));
+  return [...live, `!${literal(stage)}`, `!${literal(stage)}/**`].join("\n") + "\n";
+}
+
+/** Project files are only touched as the project's user: root would follow its symlinks and leave root-owned `-wal` files. */
+const asUser = (name: string, cmd: string[]) => run("runuser", ["-u", name, "--", ...cmd], { cwd: "/", env: C, maxBuffer: MAX_BUF });
+
+const dumpMariadb = (database: string, file: string) => run("mariadb-dump", [
+  "--single-transaction", "--quick", "--routines", "--events", "--skip-dump-date", "--add-drop-database",
+  `--result-file=${file}`, "--databases", "--", database,
+], { env: C, maxBuffer: MAX_BUF });
+
+const stageOf = (host: Host, name: string) => nodePath.resolve(host.dumps, name);
+
+/** Empty staging area of a project: `sqlite/` belongs to its user, `mariadb/` to root. */
+async function openStage(host: Host, name: string) {
+  const stage = stageOf(host, name);
+  await rm(stage, { recursive: true, force: true });
+  await mkdir(nodePath.join(stage, "sqlite"), { recursive: true });
+  await mkdir(nodePath.join(stage, "mariadb"));
+  await ownStage(host, name);
+  return stage;
+}
+
+async function ownStage(host: Host, name: string) {
+  const stage = stageOf(host, name);
+  for (const dir of [host.dumps, stage]) await chmod(dir, 0o711);
+  await chmod(nodePath.join(stage, "mariadb"), 0o700);
+  await chmod(nodePath.join(stage, "sqlite"), 0o700);
+  await run("chown", ["-Rh", `${name}:`, nodePath.join(stage, "sqlite")], { env: C });
+}
+
+async function closeStage(host: Host, name: string) {
+  for (const path of [stageOf(host, name), `${stageOf(host, name)}.exclude`]) await rm(path, { recursive: true, force: true });
+}
+
+/** Consistent copies of a project's databases. One that fails is reported, the others and the files are still backed up. */
+async function dumpDatabases(host: Host, name: string, stage: string) {
+  const root = nodePath.join(host.www, name);
+  const sqlite: string[] = [];
+  const errors: string[] = [];
+  const files = await findSqlite(root).catch((e) => (errors.push(errText(e)), []));
+  for (const rel of files) {
+    const copy = nodePath.join(stage, "sqlite", rel);
+    try {
+      await asUser(name, ["mkdir", "-p", nodePath.dirname(copy)]);
+      await asUser(name, ["sqlite3", "-cmd", ".timeout 10000", nodePath.resolve(root, rel), `.backup ${JSON.stringify(copy)}`]);
+      if (!await isSqlite(copy)) throw new Error("no valid copy");
+      sqlite.push(rel);
+    } catch (e) {
+      await rm(copy, { force: true });
+      errors.push(`${rel}: ${errText(e)}`);
+    }
+  }
+  let mariadb = 0;
+  const assigned = await assignments(host).catch((e) => (errors.push(errText(e)), {}));
+  for (const [database, project] of Object.entries(assigned)) {
+    if (project !== name) continue;
+    const file = nodePath.join(stage, "mariadb", `${encodeURIComponent(database)}.sql`);
+    try {
+      await dumpMariadb(database, file);
+      mariadb++;
+    } catch (e) {
+      await rm(file, { force: true }); // half a dump must not look like a backup
+      errors.push(`${database}: ${errText(e)}`);
+    }
+  }
+  return { sqlite, count: sqlite.length + mariadb, errors };
+}
+
+/** MariaDB databases among the restored copies. One that belongs to another project by now is refused. */
+async function stagedMariadb(host: Host, name: string, stage: string) {
+  const assigned = await assignments(host);
+  return (await readdir(nodePath.join(stage, "mariadb"))).map((file) => {
+    const database = decodeURIComponent(file.replace(/\.sql$/, ""));
+    if (assigned[database] && assigned[database] !== name) throw new Error(`database ${database} belongs to ${assigned[database]}`);
+    return { database, file: nodePath.join(stage, "mariadb", file) };
+  });
+}
+
+const REPLACE_SQLITE = `mkdir -p "$(dirname "$2")" && cp "$1" "$2.restore" && rm -f "$2-wal" "$2-shm" "$2-journal" && mv -f "$2.restore" "$2"`;
+
 /** Run optional project lifecycle hook `backup.sh <action>` as the project user. */
 async function runHook(host: Host, name: string, action: "prepare" | "cleanup" | "restore") {
   const root = nodePath.join(host.www, name);
@@ -425,13 +578,15 @@ async function runHook(host: Host, name: string, action: "prepare" | "cleanup" |
   await run("runuser", ["-u", name, "--", "/bin/sh", hook, action], { cwd: root, env: C, maxBuffer: 1 << 22 });
 }
 
-/** Back up a single project: optional pre-hook, restic snapshot with live progress, optional cleanup. */
+/** Back up a single project: optional pre-hook, database copies, restic snapshot with live progress, cleanup. */
 async function backupOne(host: Host, name: string, env: NodeJS.ProcessEnv, index = 1, total = 1) {
   const root = nodePath.join(host.www, name);
   if (!await exists(root)) throw new Error(`project not found: ${name}`);
   running = { project: name, phase: "prepare", index, total, percent: 0, bytesDone: 0, totalBytes: 0, started: Date.now() };
   await runHook(host, name, "prepare");
   try {
+    const stage = await openStage(host, name);
+    const dumped = await dumpDatabases(host, name, stage);
     running = { ...running, phase: "backup" };
     const targets = [root];
     const unit = nodePath.join(host.units, `${name}.service`);
@@ -442,6 +597,12 @@ async function backupOne(host: Host, name: string, env: NodeJS.ProcessEnv, index
     const args = ["backup", "--json", "--tag", projectTag(name), "--compression", "auto", "--exclude-caches"];
     const ignore = nodePath.join(root, ".backupignore");
     if (await exists(ignore)) args.push("--exclude-file", ignore);
+    if (dumped.count) {
+      targets.push(stage);
+      const excludes = `${stage}.exclude`;
+      await writeSecret(excludes, dumpExcludes(nodePath.resolve(root), stage, dumped.sqlite));
+      args.push("--exclude-file", excludes); // last: its patterns win
+    }
     args.push(...targets);
 
     const stdout = await new Promise<string>((resolve, reject) => {
@@ -462,8 +623,9 @@ async function backupOne(host: Host, name: string, env: NodeJS.ProcessEnv, index
       child.on("error", reject);
       child.on("close", (code) => code === 0 ? resolve(out) : reject(new Error(err.trim() || `restic backup exited ${code}`)));
     });
-    return { name, ...parseBackupSummary(stdout) };
+    return { name, ...parseBackupSummary(stdout), databases: dumped.count, dumpErrors: dumped.errors };
   } finally {
+    await closeStage(host, name);
     await runHook(host, name, "cleanup").catch(() => {});
   }
 }
@@ -475,7 +637,9 @@ async function runBackupJob(host: Host, cfg: Awaited<ReturnType<typeof loadConfi
     for (let i = 0; i < names.length; i++) {
       const name = names[i];
       try {
-        results.push(await backupOne(host, name, cfg.env, i + 1, names.length));
+        const { dumpErrors, ...result } = await backupOne(host, name, cfg.env, i + 1, names.length);
+        results.push(result);
+        for (const error of dumpErrors) errors.push({ name, error });
       } catch (e) {
         errors.push({ name, error: errText(e) });
       }
@@ -522,7 +686,8 @@ async function ls(host: Host, args: Args) {
   const id = checkId(args.id);
   const name = checkName(args.name);
   const root = nodePath.resolve(host.www, name);
-  const target = args.path ? validatePaths(host.www, name, [String(args.path)])[0] : root;
+  const databases = stageOf(host, name);
+  const target = args.path ? validatePaths(host.www, name, [String(args.path)], host.dumps)[0] : root;
   const key = `${cfg.repo}\0${id}\0${target}`;
   let entries = lsCache.get(key);
   if (!entries) {
@@ -531,10 +696,11 @@ async function ls(host: Host, args: Args) {
     if (lsCache.size >= LS_CACHE_MAX) lsCache.delete(lsCache.keys().next().value!);
     lsCache.set(key, entries);
   }
-  return { path: target, root, entries };
+  return { path: target, root: within(databases, target) ? databases : root, databases, entries };
 }
 
-/** Restore a full project or selected paths from a snapshot. Stops unit, archives current state, restores, restarts. */
+/** Restore a full project (with its databases) or selected paths from a snapshot.
+ *  Stops unit, archives current state, restores, restarts. */
 async function restore(host: Host, args: Args) {
   const cfg = await requireConfig(host);
   const id = checkId(args.id);
@@ -543,27 +709,59 @@ async function restore(host: Host, args: Args) {
   const root = nodePath.resolve(host.www, name);
   // an empty selection must not turn into a full restore
   if (Array.isArray(args.paths) && !args.paths.length) throw new Error("nothing selected");
-  const paths = Array.isArray(args.paths) ? validatePaths(host.www, name, args.paths.map(String)) : [root];
+  const paths = Array.isArray(args.paths) ? validatePaths(host.www, name, args.paths.map(String), host.dumps) : [root, stageOf(host, name)];
 
-  const wasActive = await run("systemctl", ["is-active", `${name}.service`], { env: C })
-    .then(() => true, () => false);
-  if (wasActive) await run("systemctl", ["stop", `${name}.service`], { env: C });
-
-  const stamp = new Date().toISOString().replace(/\.\d+Z$/, "Z").replaceAll(":", "-");
-  const safety = nodePath.join(host.archive, `${name}-pre-restore-${stamp}`);
-  await mkdir(safety, { recursive: true });
-  if (await exists(root)) await cp(root, nodePath.join(safety, name), { recursive: true });
+  const include = (list: string[]) =>
+    restic(cfg.env, ["restore", id, "--target", "/", ...list.flatMap((p) => ["--include", p])]);
 
   try {
-    const resticArgs = ["restore", id, "--target", "/"];
-    for (const p of paths) resticArgs.push("--include", p);
-    await restic(cfg.env, resticArgs);
-    if (await exists(root)) await run("chown", ["-R", `${name}:${name}`, root], { env: C });
-    await runHook(host, name, "restore");
+    // database copies first: nothing is stopped or changed yet if they cannot be restored
+    const stage = await openStage(host, name);
+    const copies = paths.filter((p) => within(stage, p));
+    const files = paths.filter((p) => !within(stage, p));
+    if (copies.length) {
+      await include(copies);
+      await ownStage(host, name);
+    }
+    const sqlite = await findSqlite(nodePath.join(stage, "sqlite"));
+    const mariadb = await stagedMariadb(host, name, stage);
+    if (!files.length && !sqlite.length && !mariadb.length) throw new Error("no databases in this selection");
+
+    const wasActive = await run("systemctl", ["is-active", `${name}.service`], { env: C })
+      .then(() => true, () => false);
+    if (wasActive) await run("systemctl", ["stop", `${name}.service`], { env: C });
+
+    const stamp = new Date().toISOString().replace(/\.\d+Z$/, "Z").replaceAll(":", "-");
+    const safety = nodePath.join(host.archive, `${name}-pre-restore-${stamp}`);
+    try {
+      await mkdir(safety, { recursive: true });
+      if (await exists(root)) await cp(root, nodePath.join(safety, name), { recursive: true });
+      if (mariadb.length) {
+        await mkdir(nodePath.join(safety, "mariadb"), { mode: 0o700 });
+        const existing = new Set((await databaseList(host)).map((d) => d.name));
+        for (const { database, file } of mariadb) {
+          if (existing.has(database)) await dumpMariadb(database, nodePath.join(safety, "mariadb", nodePath.basename(file)));
+        }
+      }
+
+      if (files.length) {
+        await include(files);
+        if (await exists(root)) await run("chown", ["-R", `${name}:${name}`, root], { env: C });
+      }
+      for (const rel of sqlite) {
+        await asUser(name, ["sh", "-c", REPLACE_SQLITE, "sh", nodePath.join(stage, "sqlite", rel), nodePath.join(root, rel)]);
+      }
+      for (const { file } of mariadb) await run("sh", ["-c", 'mariadb < "$1"', "sh", file], { env: C, maxBuffer: MAX_BUF });
+      if (files.length) await runHook(host, name, "restore");
+    } catch (e) {
+      throw new Error(`${errText(e)}\nPrevious state: ${safety}`);
+    } finally {
+      if (wasActive) await run("systemctl", ["start", `${name}.service`], { env: C }).catch(() => {});
+    }
+    return { name, id, paths, safety };
   } finally {
-    if (wasActive) await run("systemctl", ["start", `${name}.service`], { env: C }).catch(() => {});
+    await closeStage(host, name);
   }
-  return { name, id, paths, safety };
 }
 
 /** Dump a single file or directory (as tar) from a snapshot to a temporary download file readable by the manager group. */
@@ -571,7 +769,7 @@ async function dump(host: Host, args: Args) {
   const cfg = await requireConfig(host);
   const id = checkId(args.id);
   const name = checkName(args.name);
-  const [target] = validatePaths(host.www, name, [String(args.path ?? "")]);
+  const [target] = validatePaths(host.www, name, [String(args.path ?? "")], host.dumps);
   const isDir = !!args.isDir;
 
   await mkdir(host.downloads, { recursive: true });
@@ -800,9 +998,9 @@ async function authFinish(_host: Host, args: Args) {
   return { token };
 }
 
-const CONCURRENT = new Set(["status", "ls", "download", "authStart", "authFinish"]);
+const CONCURRENT = new Set(["status", "ls", "download", "assign", "authStart", "authFinish"]);
 const verbs: Record<string, (host: Host, args: Args) => Promise<unknown>> = {
-  status, backup, ls, restore, dump, download, forget, check, configure, authStart, authFinish,
+  status, backup, ls, restore, dump, download, forget, check, configure, assign, authStart, authFinish,
 };
 /** Mutating backup operations run sequentially to avoid restic repository lock contention. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -851,6 +1049,8 @@ if (import.meta.main) {
     envFile: env.HOSTING_BACKUP_ENV ?? "/etc/qino-hosting/backup.env",
     rcloneConf: env.HOSTING_RCLONE_CONF ?? "/etc/qino-hosting/rclone.conf",
     downloads: env.HOSTING_BACKUP_DOWNLOADS ?? "/run/qino-hosting-backup/downloads/",
+    databasesFile: env.HOSTING_BACKUP_DATABASES ?? "/etc/qino-hosting/databases.json",
+    dumps: env.HOSTING_BACKUP_DUMPS ?? "/var/lib/qino-hosting-backup/",
     self: (await run("id", ["-gn"])).stdout.trim(),
   };
   const socket = env.HOSTING_BACKUP_SOCKET ?? "/run/qino-hosting-backup/backup.sock";

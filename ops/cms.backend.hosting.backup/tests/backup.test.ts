@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,6 +8,8 @@ import { assertEquals, assertRejects, assertStringIncludes, assertThrows } from 
 
 import {
   buildRcloneRemote,
+  dumpExcludes,
+  findSqlite,
   formatEnv,
   maskRepo,
   parseBackupProgress,
@@ -83,6 +85,10 @@ test("cms.backend.hosting.backup: validatePaths confines paths to project root",
   ]);
   assertThrows(() => validatePaths("/var/www/", "site.ch", ["../other.ch/data/app.sqlite"]));
   assertThrows(() => validatePaths("/var/www/", "site.ch", ["/etc/passwd"]));
+  const copy = "/var/lib/dumps/site.ch/mariadb/site.sql";
+  assertEquals(validatePaths("/var/www/", "site.ch", [copy], "/var/lib/dumps/"), [copy]);
+  assertThrows(() => validatePaths("/var/www/", "site.ch", [copy]));
+  assertThrows(() => validatePaths("/var/www/", "other.ch", [copy], "/var/lib/dumps/"));
   assertThrows(() => validatePaths("/var/www/", "site.ch", ["data/\0bad"]));
 });
 
@@ -149,6 +155,7 @@ const statusFixture = (o: Partial<Status> = {}): Status => ({
   timer: { active: true, next: 1796175000, last: 1796088600 },
   self: "ops.example",
   projects: ["a.ch", "ops.example"],
+  databases: [],
   snapshots: [
     { id: "11111111aaaaaaaa", shortId: "11111111", time: "2026-12-01T02:30:00Z", project: "a.ch", paths: ["/var/www/a.ch"], tags: ["project:a.ch"], dataAdded: 1024, totalBytes: 8192 },
     { id: "22222222bbbbbbbb", shortId: "22222222", time: "2026-12-01T02:30:00Z", project: "ops.example", paths: ["/var/www/ops.example"], tags: ["project:ops.example"], dataAdded: 512, totalBytes: 4096 },
@@ -176,6 +183,42 @@ test("cms.backend.hosting.backup: snapshots dialog renders actions, hides backup
   const self = String(await renderSnapshots(app, "ops.example", [snaps[1]], { isSelf: true, canBackup: false }));
   assertEquals(self.includes(`data-verb=restore`), false);
   assertEquals(self.includes(`data-verb=backup`), false);
+});
+
+test("cms.backend.hosting.backup: findSqlite goes by content, skips caches and hidden directories", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "backup-sqlite-"));
+  try {
+    for (const sub of ["data", "cache", ".local", "node_modules"]) {
+      await mkdir(join(dir, sub));
+      await writeFile(join(dir, sub, "app.sqlite"), "SQLite format 3\0rest");
+    }
+    await writeFile(join(dir, "site.db"), "SQLite format 3\0rest");
+    await writeFile(join(dir, "fake.db"), "{}");
+    assertEquals((await findSqlite(dir)).sort(), ["data/app.sqlite", "site.db"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("cms.backend.hosting.backup: dumpExcludes drops the live files and keeps the copies", () => {
+  assertEquals(dumpExcludes("/var/www/a.ch", "/dumps/a.ch", ["d[1]/$x.db"]).trim().split("\n"), [
+    "/var/www/a.ch/d\\[1\\]/$$x.db",
+    "/var/www/a.ch/d\\[1\\]/$$x.db-wal",
+    "/var/www/a.ch/d\\[1\\]/$$x.db-shm",
+    "/var/www/a.ch/d\\[1\\]/$$x.db-journal",
+    "!/dumps/a.ch",
+    "!/dumps/a.ch/**",
+  ]);
+});
+
+test("cms.backend.hosting.backup: databases can be assigned, unassigned ones are flagged", async () => {
+  const out = String(await renderOverview(app, statusFixture({
+    databases: [{ name: "a_db", size: 10, project: "a.ch" }, { name: "lost_db", size: 20, project: "deleted.ch" }],
+  })));
+  assertStringIncludes(out, `data-database="a_db"`);
+  assertStringIncludes(out, "<option selected>a.ch</option>");
+  assertStringIncludes(out, "1 not backed up");
+  assertEquals(String(await renderOverview(app, statusFixture())).includes("data-database"), false);
 });
 
 test("cms.backend.hosting.backup: unconfigured state opens config form and flags missing tools", async () => {
@@ -212,7 +255,8 @@ test("cms.backend.hosting.backup: helper hands out unknown downloads never, rest
   await writeFile(envFile, formatEnv({ RESTIC_REPOSITORY: "/nonexistent", RESTIC_PASSWORD: "pw" }));
   const sock = join(dir, "backup.sock");
   const server = await serve(sock, {
-    www: dir, units: dir, caddy: dir, archive: dir, envFile, rcloneConf: join(dir, "rclone.conf"), downloads: dir, self: "ops.example",
+    www: dir, units: dir, caddy: dir, archive: dir, envFile, rcloneConf: join(dir, "rclone.conf"), downloads: dir,
+    databasesFile: join(dir, "databases.json"), dumps: join(dir, "dumps"), self: "ops.example",
   });
   try {
     await assertRejects(() => call(sock, "download", { token: "0123456789abcdef01234567" }), Error, "download expired");

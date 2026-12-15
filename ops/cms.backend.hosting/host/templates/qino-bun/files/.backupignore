@@ -1,6 +1,4 @@
 cache/
 node_modules/
 .git/
-data/app.sqlite
-data/app.sqlite-wal
-data/app.sqlite-shm
+

@@ -87,7 +87,33 @@ export function renderOverview(app: App, s: Status): Promise<HtmlString> {
       <tbody>${[...byProject].map(([name, snaps]) => renderProjectRow(app, name, snaps, s))}
     </table></u2-table>
   </div>
+  ${s.databases.length ? renderDatabasesCard(app, s) : ""}
   ${renderConfigCard(app, s)}`;
+}
+
+/** MariaDB databases live outside the project directories: each is backed up with the project it is assigned to. */
+function renderDatabasesCard(app: App, s: Status) {
+  const t = app.t;
+  const open = s.databases.filter((d) => !s.projects.includes(d.project)).length;
+  return html.async`<div class=u2-card>
+    <div class=-head>
+      <span>${t`Databases`}</span>
+      ${open ? badge("warn", html.async`${open} ${t`not backed up`}`) : badge("ok", t`All assigned`)}
+    </div>
+    <u2-table><table class=u2-table>
+      <thead><tr>
+        <th>${t`Database`}
+        <th class=-num>${t`Size`}
+        <th>${t`Back up with project`}
+      <tbody>${s.databases.map((d) => html.async`<tr>
+        <td><b>${d.name}</b>
+        <td class=-num>${bytes(d.size)}
+        <td><select data-database="${d.name}" aria-label="${t`Back up with project`}">
+          <option value="">– ${t`not backed up`} –</option>
+          ${s.projects.map((name) => html`<option${name === d.project ? " selected" : ""}>${name}</option>`)}
+        </select>`)}
+    </table></u2-table>
+  </div>`;
 }
 
 function renderProjectRow(app: App, name: string, snaps: Snapshot[], s: Status) {
@@ -241,7 +267,7 @@ export function renderSnapshots(
         <td class=-num>${bytes(snap.totalBytes)}
         <td class=-actions>
           <button type=button data-browse data-id="${snap.id}" data-name="${name}">${t`Browse`}</button>
-          ${isSelf ? "" : html.async`<button type=button data-verb=restore data-id="${snap.id}" data-name="${name}" u2-confirm="${t`Restore entire project from this snapshot? Current files will be archived first.`}">${t`Restore`}</button>`}
+          ${isSelf ? "" : html.async`<button type=button data-verb=restore data-id="${snap.id}" data-name="${name}" u2-confirm="${t`Restore entire project and its databases from this snapshot? The current state will be archived first.`}">${t`Restore`}</button>`}
           <button type=button data-verb=forget data-id="${snap.id}" u2-confirm="${t`Permanently delete this snapshot?`}">${t`Delete`}</button>`)}
     </table></u2-table>` : html.async`<p>${t`No snapshots yet.`}</p>`}`;
 }
@@ -252,7 +278,7 @@ export async function browser(node: Node, { vars = {} }: { vars?: Record<string,
   if (!id || !name) return "";
   const t = node.app.t;
   const ls = await call(await socketOf(node.app), "ls", { id, name, path: path || undefined })
-    .then((res) => res as { root: string; path: string; entries: Entry[] }, (e) => new Error(errMsg(e)));
+    .then((res) => res as { root: string; path: string; databases: string; entries: Entry[] }, (e) => new Error(errMsg(e)));
   if (ls instanceof Error) {
     return html.async`<div class=-head>
       <button type=button data-snapshots="${name}">← ${t`Snapshots`}</button>
@@ -267,6 +293,9 @@ export async function browser(node: Node, { vars = {} }: { vars?: Record<string,
       <span><b>${name}</b> <code>${id.slice(0, 8)}</code> <code>${rel}</code></span>
       <span class=-actions>
         ${ls.path !== ls.root ? html`<button type=button data-browse ${at(nodePath.dirname(ls.path))}>..</button>` : ""}
+        ${ls.root === ls.databases
+          ? html.async`<button type=button data-browse ${at("")}>${t`Files`}</button>`
+          : html.async`<button type=button data-browse ${at(ls.databases)}>${t`Databases`}</button>`}
         <button type=button data-download data-dir ${at(ls.path)}>${t`Download folder (.tar)`}</button>
         <button type=button data-restore-selected ${at(ls.path)} u2-confirm="${t`Restore the selected files and folders? Current files will be archived first.`}">${t`Restore selected`}</button>
       </span>
