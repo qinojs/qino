@@ -34,7 +34,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     missingPages = res.missingPages;
     missingMedia = res.missingMedia;
     missingUsers = res.missingUsers;
-    notice = `Imported ${res.imported} page(s), ${res.terms} term link(s), ${res.comments} comment(s)${res.media ? `, and ${res.media} media file(s)` : ""}.`;
+    notice = await t`Imported: ${res.imported} page(s), ${res.products} product(s), ${res.terms} term link(s), ${res.comments} comment(s), ${res.media} media file(s).`;
   }
 
   const cm = node.cms;

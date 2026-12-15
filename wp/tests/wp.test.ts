@@ -10,14 +10,14 @@ import { expand, matches, validate } from "../wp.acf/fields.ts";
 import { fromMeta, serialize, toMeta, unserialize } from "../wp.acf/meta.ts";
 import { definitions, getPageFields, importDefinitions, setPageFields } from "../wp.acf/mod.ts";
 import { exportAcfWxr } from "../wp.import/acf.ts";
-import { exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
+import { cf7Fields, exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
 import { upsertFileMeta } from "../wp.media/mod.ts";
 import { setPagePassword } from "../wp.password/mod.ts";
 import { submitComment } from "../wp.comments/mod.ts";
 import { assignTerm, ensureTerm, relatedPageIds, termsOfPage } from "../wp.taxonomy/mod.ts";
 import { sanitizeWebhookData } from "../wp.webhooks/plugin.ts";
 import { signPayload } from "../wp.webhooks/mod.ts";
-import { createPreviewToken, publicAuthorName } from "../wp.workflow/mod.ts";
+import { createPreviewToken, publicAuthorName, upsertPageMeta } from "../wp.workflow/mod.ts";
 
 const CORE_MODS = [
   "cms",
@@ -33,13 +33,18 @@ const CORE_MODS = [
   "u2",
 ];
 
-async function withWpApp(wpMods: string[], fn: (app: App) => Promise<void>): Promise<void> {
+async function withWpApp(wpMods: string[], fn: (app: App) => Promise<void>, shopMods: string[] = []): Promise<void> {
   const dir = await fs.tempDir({ prefix: "qino-wp-test-" });
   const app = new App({ dir, db: "sqlite::memory:" });
   app.stores.add(new URL("../../module/store.json", import.meta.url));
   const wpStore = app.stores.add(new URL("../store.json", import.meta.url));
   for (const m of CORE_MODS) app.modules.add(new URL(`../../module/${m}/plugin.ts`, import.meta.url));
   for (const m of wpMods) wpStore.add(m);
+  if (shopMods.length) {
+    app.stores.add(new URL("../../fin/store.json", import.meta.url));
+    const shopStore = app.stores.add(new URL("../../shop/store.json", import.meta.url));
+    for (const m of shopMods) shopStore.add(m);
+  }
   try {
     await app.init();
     await fn(app);
@@ -243,6 +248,143 @@ test("wp.taxonomy & wp.import: WXR import creates pages, terms, and related quer
     await assignTerm(app, p2, extra);
     const exported = await exportPagesJson(app, "en");
     assert(exported.some((p) => p.id === p1 && p.title === "First Post"));
+  });
+});
+
+test("wp.import: site title, page titles in sections, the WordPress menu and Elementor layouts", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    const elementor = JSON.stringify([{ elType: "section", elements: [{ elType: "column", elements: [
+      { elType: "widget", widgetType: "heading", settings: { title: "Built with Elementor", header_size: "h2" } },
+      { elType: "widget", widgetType: "button", settings: { text: "Ask now", link: { url: "https://example.test/ask" } } },
+      { elType: "widget", widgetType: "unknown-widget", settings: { title: "dropped" } },
+    ] }] }]);
+    const item = (id: number, title: string, type: string, extra = "") => `<item><title>${title}</title>
+      <wp:post_id>${id}</wp:post_id><wp:post_type>${type}</wp:post_type><wp:status>publish</wp:status>
+      <wp:post_date_gmt>2026-01-15 10:00:00</wp:post_date_gmt>${extra}</item>`;
+    const menuItem = (id: number, order: number, target: number) => item(id, "", "nav_menu_item", `<wp:menu_order>${order}</wp:menu_order>
+      <wp:postmeta><wp:meta_key>_menu_item_type</wp:meta_key><wp:meta_value><![CDATA[post_type]]></wp:meta_value></wp:postmeta>
+      <wp:postmeta><wp:meta_key>_menu_item_object_id</wp:meta_key><wp:meta_value><![CDATA[${target}]]></wp:meta_value></wp:postmeta>`);
+    const wxr = `<rss><channel><title>My WP Site</title>
+      ${item(1, "About", "page", "<wp:post_name>about</wp:post_name><content:encoded><![CDATA[<p>About us</p>]]></content:encoded>")}
+      ${item(2, "Offer", "page", `<wp:postmeta><wp:meta_key>_elementor_edit_mode</wp:meta_key><wp:meta_value><![CDATA[builder]]></wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_elementor_data</wp:meta_key><wp:meta_value><![CDATA[${elementor}]]></wp:meta_value></wp:postmeta>`)}
+      ${item(3, "Hidden", "page")}
+      ${item(4, "News", "post", "<content:encoded><![CDATA[<p>Hello</p>]]></content:encoded>")}
+      ${menuItem(10, 1, 2)}${menuItem(11, 2, 1)}
+    </channel></rss>`;
+    const existing = await (await cms(app).node(1)).createChild({ access: 1, visible: true });
+    await existing.title("en", "About"); // the site's own page of that title, as a starter makes one
+    await app.db.table("page_redirect").insert({ request: "", redirect: String(existing.id) }); // and the start page
+    assertEquals(await existing.urlSeo("en"), "en/about");
+    const { pageIds: [about, offer, hidden, post] } = await importWxr(app, wxr, { lang: "en" });
+    assertEquals(await app.settings.identity.name, "My WP Site");
+
+    const html = async (id: number) => {
+      const flex = await (await cms(app).node(id)).cont("main", "cms.cont.flexible");
+      const [section] = await flex.conts();
+      assertEquals(section.vs.module, "cms.cont.section");
+      return String(await (await (await section.cont("main", "cms.cont.text")).text("main")).lang("en").get());
+    };
+    assertEquals(await html(about), "<h1>About</h1><p>About us</p>");
+    assertStringIncludes(await html(post), '<h1>News</h1><p><time datetime="2026-01-15T10:00:00.000Z">');
+    const offerHtml = await html(offer);
+    assertStringIncludes(offerHtml, "<h2>Built with Elementor</h2>");
+    assertStringIncludes(offerHtml, '<a class=btn href="https://example.test/ask">Ask now</a>');
+    assert(!offerHtml.includes("dropped"));
+
+    // the menu decides the navigation: listed pages visible in its order, the rest hidden
+    const nodes = await Promise.all([about, offer, hidden].map((id) => cms(app).node(id)));
+    assertEquals(nodes.map((n) => !!n.vs.visible), [true, true, false]);
+    assertEquals(!!(await cms(app).node(existing.id)).vs.visible, false); // shown once: the imported one
+    // which takes over its address and the redirects to it
+    assertEquals(await (await cms(app).node(about)).urlSeo("en"), "en/about");
+    assert((await existing.urlSeo("en")) !== "en/about");
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${""}`, String(about));
+    const order = [...(await (await cms(app).node(1)).children({ type: "p" })).keys()].filter((id) => [about, offer].includes(Number(id))).map(Number);
+    assertEquals(order, [offer, about]);
+  });
+});
+
+test("wp.import: WooCommerce products into the shop, its pages onto the site's", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    const meta = (pairs: Record<string, string>) => Object.entries(pairs)
+      .map(([k, v]) => `<wp:postmeta><wp:meta_key>${k}</wp:meta_key><wp:meta_value><![CDATA[${v}]]></wp:meta_value></wp:postmeta>`).join("");
+    const item = (id: number, title: string, type: string, extra = "", parent = 0) => `<item><title>${title}</title>
+      <wp:post_id>${id}</wp:post_id><wp:post_parent>${parent}</wp:post_parent><wp:post_type>${type}</wp:post_type>
+      <wp:status>publish</wp:status>${extra}</item>`;
+    const wxr = `<rss><channel><title>Shop Site</title>
+      ${item(1, "Shop", "page")}
+      ${item(2, "Cart", "page", "<content:encoded><![CDATA[<!-- wp:shortcode -->[woocommerce_cart]<!-- /wp:shortcode -->]]></content:encoded>")}
+      ${item(3, "Mug", "product", `<content:encoded><![CDATA[<p>Stoneware</p>]]></content:encoded>` +
+        meta({ _regular_price: "15", _sale_price: "12", _price: "12", _sku: "MUG", _weight: "0.4", _height: "9.5" }))}
+      ${item(4, "Shirt", "product", meta({ _price: "25" }))}
+      ${item(5, "Shirt - Blue, L", "product_variation", meta({ attribute_pa_color: "Blue", attribute_size: "L", _price: "25" }), 4)}
+      ${item(6, "Shirt - Red", "product_variation", meta({ _price: "27" }), 4)}
+    </channel></rss>`;
+    const shop = await (await cms(app).node(1)).createChild({ access: 1, visible: true });
+    await shop.title("en", "Shop");
+    const res = await importWxr(app, wxr, { lang: "en" });
+    assertEquals([res.imported, res.products], [0, 2]); // "Shop" is the site's, the cart WooCommerce's own
+
+    const list = await cms(app).nodeByModule("cms.cont.shop.category");
+    assertEquals((await list!.page()).id, shop.id);
+    const [mug, shirt] = [...(await list!.conts()).values()];
+    assertEquals(String(await mug.title("en")), "Mug");
+    assertEquals(String(await (await mug.text("main")).lang("en").get()), "<p>Stoneware</p>");
+    const [row] = await app.db.query`SELECT price, sku, weight, height FROM shop_product WHERE id = ${mug.id}`;
+    assertEquals([row.price, row.sku, row.weight, row.height].map(String), ["1200", "MUG", "400", "95"]);
+    const variants = await app.db.query`SELECT id, price FROM shop_variant WHERE product_id = ${shirt.id} ORDER BY sort`;
+    assertEquals(variants.map((v) => Number(v.price)), [2500, 2700]);
+    const names = await Promise.all(variants.map(async (v) => String(await (await shirt.text(`variant_${v.id}`)).lang("en").get())));
+    assertEquals(names, ["Blue, L", "Red"]);
+  }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
+});
+
+test("wp.import: Contact Form 7 templates become form fields", () => {
+  const { fields, submit } = cf7Fields(`<label> Your name
+    [text* your-name autocomplete:name] </label>
+<label> Your email [email* your-email autocomplete:email] </label>
+<label> Topic [select topic "Offer" "Support"] </label>
+<label> Your message (optional) [textarea your-message] </label>
+[acceptance privacy] I accept the privacy policy [/acceptance]
+[submit "Send now"]`);
+  assertEquals(submit, "Send now");
+  assertEquals(fields.map((f) => [f.name, f.type, f.required, f.label]), [
+    ["name", "text", true, "Your name"],
+    ["email", "email", true, "Your email"],
+    ["topic", "select", false, "Topic"],
+    ["message", "textarea", false, "Your message (optional)"],
+    ["privacy", "checkbox", true, "I accept the privacy policy"],
+  ]);
+  assertEquals(fields[0].autocomplete, "name");
+  assertEquals(fields[2].options, ["Offer", "Support"]);
+});
+
+test("wp.consent: the banner only where something waits for consent", async () => {
+  await withWpApp(["wp.consent"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const page = await (await cms(app).node(1)).createChild({ access: 1 });
+    await page.title("en", "Plain");
+    const url = `https://example.test/${await page.urlSeo("en")}`;
+    assert(!(await (await app.fetch(new Request(url))).text()).includes("<u2-cookiebanner"));
+
+    app.on("route", ({ ctx }) => { ctx.res.html.head += '<script type="text/plain" data-wp-consent="analytics">track()</script>'; });
+    assertStringIncludes(await (await app.fetch(new Request(url))).text(), "<u2-cookiebanner");
+  });
+});
+
+test("cms.backend.cms.wp_posts: lists a pinned, protected draft with its row actions", async () => {
+  await withWpApp(["cms.backend.cms.wp_posts", "wp.workflow", "wp.password"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const root = await cms(app).node(1);
+    const draft = await root.createChild({ access: 0 });
+    await draft.title("en", "Secret draft");
+    await upsertPageMeta(app, draft.id, { sticky: true });
+    await setPagePassword(app, draft.id, "pw");
+    const backend = await root.createCont({ module: "cms.backend.cms.wp_posts" });
+    const admin = Number(await app.db.table("usr").insert({ username: "owner@example.test", active: true, superuser: true }));
+    const out = String(await runAs(app, admin, "test", async () => String(await backend.html())));
+    for (const text of ["Secret draft", "Pinned", "Protected", "Publish", "Quick Edit", "Pending Review"]) assertStringIncludes(out, text);
   });
 });
 
@@ -852,7 +994,7 @@ test("wp.acf: nested block field keys become ordered WordPress rows and survive 
       const { pageIds } = await importWxr(app, source, { lang: "en" });
       const page = await cms(app).node(pageIds[0]);
       const flex = await page.cont("main", "cms.cont.flexible");
-      return getPageFields(app, (await flex.conts())[0].id, group.key);
+      return getPageFields(app, (await flex.conts()).find((c) => c.vs.module === "cms.cont.wp.acf")!.id, group.key);
     };
     const expected = { sections: [{ acf_fc_layout: "menu", drinks: [{ item: { name: "Öl" } }, { item: { name: "Café" } }] }] };
     assertEquals(await read(xml), expected);
@@ -885,7 +1027,7 @@ test("wp.acf: multiple field groups on a block and page-backed block data", asyn
     const { pageIds } = await importWxr(app, xml, { lang: "en" });
     const page = await cms(app).node(pageIds[0]);
     const flex = await page.cont("main", "cms.cont.flexible");
-    const [banner, contact] = await flex.conts();
+    const [, banner, contact] = await flex.conts(); // first: the title
     assertEquals(await getPageFields(app, banner.id, "group_subtitle"), { subtitle: "Open daily" });
     assertEquals(await getPageFields(app, contact.id, "group_phone"), {});
     assertEquals(await getPageFields(app, page.id, "group_phone"), { phone: "123456" });
@@ -918,8 +1060,8 @@ test("wp.acf: nested blocks keep editable child nodes and WXR boundaries", async
     const { pageIds } = await importWxr(app, xml, { lang: "en" });
     const page = await cms(app).node(pageIds[0]);
     const flex = await page.cont("main", "cms.cont.flexible");
-    const [panel, after] = await flex.conts();
-    assertEquals(after.vs.module, "cms.cont.text");
+    const [title, panel, after] = await flex.conts();
+    assertEquals([title.vs.module, after.vs.module], ["cms.cont.section", "cms.cont.section"]);
     const [intro, tip, end] = await panel.conts();
     assertEquals([intro.vs.module, tip.vs.module, end.vs.module], ["cms.cont.text", "cms.cont.wp.acf", "cms.cont.text"]);
     await setPageFields(app, tip.id, "group_panel", { heading: "Edited tip" });

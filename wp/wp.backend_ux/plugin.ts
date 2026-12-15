@@ -34,10 +34,15 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const isDashboard = !!dashboard && (await dashboard.page()).id === main.id;
     const siteUrl = home ? await home.url() : `${ctx.req.appUrl}${ctx.lang}/`;
 
+    const t = app.t.in("wp.backend_ux");
+    const [glance, pending, review, visit, jump, jumpTo] = await Promise.all([
+      t`At a Glance`, t`Pending Comments`, t`Review →`, t`Visit Site`, t`Quick Jump`, t`Jump to backend, page, or user…`,
+    ]);
     ctx.res.html.jsData.wpPalette = {
       searchUrl: `${ctx.req.appUrl}api/wp.backend_ux/search`,
       glanceUrl: isDashboard ? `${ctx.req.appUrl}api/wp.backend_ux/glance` : "",
       siteUrl,
+      labels: { glance, pending, review, visit, jump, jumpTo },
     };
     ctx.res.html.styles.add(ctx.req.moduleUrl + "wp.backend_ux/pub/ux.css");
     ctx.res.html.scripts.add(ctx.req.moduleUrl + "wp.backend_ux/pub/ux.js");
@@ -60,8 +65,9 @@ export const api: ApiTree = {
         };
 
         const [pages, drafts, comments, pendingComments, terms, files, errors404, pendingList] = await Promise.all([
-          db.one`SELECT count(*) FROM page WHERE type = ${"p"} AND access = ${1}`,
-          db.one`SELECT count(*) FROM page WHERE type = ${"p"} AND access = ${0}`,
+          // the site's pages: the backend's own pages are not content
+          db.one`SELECT count(*) FROM page WHERE type = ${"p"} AND access = ${1} AND module NOT IN (${"cms.layout.backend"}, ${"cms.layout.system"})`,
+          db.one`SELECT count(*) FROM page WHERE type = ${"p"} AND access = ${0} AND module NOT IN (${"cms.layout.backend"}, ${"cms.layout.system"})`,
           has("wp_comment") ? db.one`SELECT count(*) FROM wp_comment WHERE status = ${"approved"}` : 0,
           has("wp_comment") ? db.one`SELECT count(*) FROM wp_comment WHERE status = ${"pending"}` : 0,
           has("wp_term") ? db.one`SELECT count(*) FROM wp_term` : 0,
@@ -80,23 +86,29 @@ export const api: ApiTree = {
           urlOf("cms.backend.config.wp_customizer"),
         ]);
 
+        const t = ctx.app.t.in("wp.backend_ux");
+        const L = Object.fromEntries(await Promise.all(Object.entries({
+          published: t`Published`, drafts: t`Drafts`, comments: t`Comments`, pending: t`pending`, terms: t`Terms`,
+          media: t`Media`, paths404: t`404 Paths`, write: t`Write Post / Page`, customize: t`Customize Site`,
+          seo: t`SEO Audit`, library: t`Media Library`, guest: t`Guest`,
+        }).map(async ([key, text]) => [key, await text])));
         return {
           stats: [
-            { label: "Published", count: Number(pages), url: postsUrl },
-            { label: "Drafts", count: Number(drafts), url: postsUrl && backend.toUrl(postsUrl, { status: "draft" }) },
-            { label: "Comments", count: Number(comments), note: Number(pendingComments) ? `${pendingComments} pending` : "", url: commentsUrl },
-            { label: "Terms", count: Number(terms), url: taxUrl },
-            { label: "Media", count: Number(files), url: mediaUrl },
-            { label: "404 Paths", count: Number(errors404), url: redirectsUrl },
+            { label: L.published, count: Number(pages), url: postsUrl },
+            { label: L.drafts, count: Number(drafts), url: postsUrl && backend.toUrl(postsUrl, { status: "draft" }) },
+            { label: L.comments, count: Number(comments), note: Number(pendingComments) ? `${pendingComments} ${L.pending}` : "", url: commentsUrl },
+            { label: L.terms, count: Number(terms), url: taxUrl },
+            { label: L.media, count: Number(files), url: mediaUrl },
+            { label: L.paths404, count: Number(errors404), url: redirectsUrl },
           ].filter((s) => s.url),
           shortcuts: [
-            postsUrl && { label: "Write Post / Page", url: postsUrl },
-            customizerUrl && { label: "Customize Site", url: customizerUrl },
-            seoUrl && { label: "SEO Audit", url: seoUrl },
-            mediaUrl && { label: "Media Library", url: mediaUrl },
+            postsUrl && { label: L.write, url: postsUrl },
+            customizerUrl && { label: L.customize, url: customizerUrl },
+            seoUrl && { label: L.seo, url: seoUrl },
+            mediaUrl && { label: L.library, url: mediaUrl },
           ].filter(Boolean),
           pending: pendingList.map((c) => ({
-            author: String(c.author_name || "Guest"),
+            author: String(c.author_name || L.guest),
             excerpt: String(c.body || "").slice(0, 90),
             url: commentsUrl && backend.toUrl(commentsUrl, { status: "pending" }),
           })),

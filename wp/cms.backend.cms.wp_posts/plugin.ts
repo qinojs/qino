@@ -58,7 +58,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       const tid = await ensureTerm(node.app, "category", cat);
       await assignTerm(node.app, created.id, tid);
     }
-    notice = publish ? `Published #${created.id}.` : `Saved draft #${created.id}.`;
+    notice = publish ? await t`Published #${created.id}.` : await t`Saved draft #${created.id}.`;
   }
 
   // Bulk Actions
@@ -83,7 +83,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         await upsertMeta(node.app, pid, { sticky: false });
       }
     }
-    if (ids.length) notice = `Applied "${action}" to ${ids.length} item(s).`;
+    if (ids.length) notice = await t`Applied "${action}" to ${ids.length} item(s).`;
   }
 
   // Inline Quick Edit
@@ -114,7 +114,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       } else if (typeof vars.qe_password === "string" && vars.qe_password.trim()) {
         await setPagePassword(node.app, pid, vars.qe_password.trim(), String(vars.qe_password_hint ?? "").trim());
       }
-      notice = `Updated #${pid}.`;
+      notice = await t`Updated #${pid}.`;
     }
   }
 
@@ -123,12 +123,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const target = await cm.node(pid);
     await target.set({ access: 1, searchable: true });
     await upsertMeta(node.app, pid, { status: "approved" });
-    notice = `Published page #${pid}.`;
+    notice = await t`Published page #${pid}.`;
   }
   if (vars.pending_id) {
     const pid = Number(vars.pending_id);
     await upsertMeta(node.app, pid, { status: "pending_review", authorId: ctx.user?.id ?? 0 });
-    notice = `Marked #${pid} as Pending Review.`;
+    notice = await t`Marked #${pid} as Pending Review.`;
   }
   if (vars.toggle_sticky) {
     const pid = Number(vars.toggle_sticky);
@@ -139,7 +139,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const pid = Number(vars.preview_id);
     const target = await cm.node(pid);
     const { token } = await createPreviewToken(node.app, pid, { usrId: ctx.user?.id ?? 0 });
-    notice = `Preview URL: ${await target.url()}?wp_preview=${token}`;
+    notice = await t`Preview URL: ${await target.url()}?wp_preview=${token}`;
   }
   if (vars.duplicate_id) {
     const pid = Number(vars.duplicate_id);
@@ -162,7 +162,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         }
       }
       for (const tid of await db.col`SELECT term_id FROM wp_term_node WHERE page_id = ${pid}`) await assignTerm(node.app, copy.id, Number(tid));
-      notice = `Duplicated "${origTitle}" as draft #${copy.id}.`;
+      notice = await t`Duplicated "${origTitle}" as draft #${copy.id}.`;
     }
   }
 
@@ -234,24 +234,24 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
     const authorId = Number(meta?.author_id ?? 0);
     const author = users.get(authorId) ?? "—";
-    const statusLabel = status === "published" ? "Published" : status === "pending" ? "Pending Review" : "Draft";
+    const statusLabel = status === "published" ? t`Published` : status === "pending" ? t`Pending Review` : t`Draft`;
     const onlineStartVal = toDatetimeLocal(p.vs.online_start);
     const isProtected = pwHints.has(p.id);
     const pwHint = pwHints.get(p.id) ?? "";
     const dlgId = `wp-qe-${p.id}`;
 
     items.push(html.async`<tr>
-      <td style="width:1.75rem"><input type=checkbox name=ids value="${p.id}" form=wp-bulk-form aria-label="Select ${title}">
+      <td style="width:1.75rem"><input type=checkbox name=ids value="${p.id}" form=wp-bulk-form aria-label="${t`Select`} ${title}">
       <td>
-        ${sticky ? html`<small class=u2-badge>Pinned</small> ` : ""}${isProtected ? html`<small class=u2-badge style="--color:var(--gray)">Protected</small> ` : ""}<b><a href="${url}?cms_editmode=1">${title}</a></b>
+        ${sticky ? html.async`<small class=u2-badge>${t`Pinned`}</small> ` : ""}${isProtected ? html.async`<small class=u2-badge style="--color:var(--gray)">${t`Protected`}</small> ` : ""}<b><a href="${url}?cms_editmode=1">${title}</a></b>
         <form method=post class=wp-row-actions>${node.cms.formFields(node)}
-          <a href="${url}?cms_editmode=1">Edit</a>
+          <a href="${url}?cms_editmode=1">${t`Edit`}</a>
           <button type=button class=u2-unstyle command=show-modal commandfor="${dlgId}">${t`Quick Edit`}</button>
-          <a href="${url}" target=_blank>View</a>
-          ${status !== "published" ? html`<button class=u2-unstyle name=publish_id value="${p.id}">Publish</button>` : ""}
-          <button class=u2-unstyle name=toggle_sticky value="${p.id}">${sticky ? "Unpin" : "Pin"}</button>
-          <button class=u2-unstyle name=duplicate_id value="${p.id}">Duplicate</button>
-          <button class=u2-unstyle name=preview_id value="${p.id}">Preview Link</button>
+          <a href="${url}" target=_blank>${t`View`}</a>
+          ${status !== "published" ? html.async`<button class=u2-unstyle name=publish_id value="${p.id}">${t`Publish`}</button>` : ""}
+          <button class=u2-unstyle name=toggle_sticky value="${p.id}">${sticky ? t`Unpin` : t`Pin`}</button>
+          <button class=u2-unstyle name=duplicate_id value="${p.id}">${t`Duplicate`}</button>
+          <button class=u2-unstyle name=preview_id value="${p.id}">${t`Preview Link`}</button>
         </form>
       <td>${author}
       <td><div style="display:flex;flex-wrap:wrap;gap:.25rem;max-width:16rem">${termNames.slice(0, 4).map((n) => html`<small class=u2-badge style="--color:var(--gray)">${n}</small>`)}${termNames.length > 4 ? html`<small class=u2-badge style="--color:var(--gray)">+${termNames.length - 4}</small>` : ""}</div>
@@ -268,9 +268,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <div class=u2-grid style="--u2-Gap:.75rem">
           <label>${t`Status`}
             <select name=qe_status>
-              <option value=published${status === "published" ? " selected" : ""}>Published</option>
-              <option value=draft${status === "draft" ? " selected" : ""}>Draft</option>
-              <option value=pending${status === "pending" ? " selected" : ""}>Pending Review</option>
+              <option value=published${status === "published" ? " selected" : ""}>${t`Published`}</option>
+              <option value=draft${status === "draft" ? " selected" : ""}>${t`Draft`}</option>
+              <option value=pending${status === "pending" ? " selected" : ""}>${t`Pending Review`}</option>
             </select>
           </label>
           <label>${t`Author`}
@@ -282,8 +282,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         </div>
         <label>${t`Publish date`} <input type=datetime-local name=qe_online_start value="${onlineStartVal}"></label>
         <div class=u2-grid style="--u2-Gap:.75rem">
-          <label>${t`Page password`} <input type=password name=qe_password autocomplete=new-password placeholder="${isProtected ? "•••••• (leave blank to keep)" : "Optional visitor password"}"></label>
-          <label>${t`Password hint`} <input name=qe_password_hint value="${pwHint}" placeholder="Optional hint"></label>
+          <label>${t`Page password`} <input type=password name=qe_password autocomplete=new-password placeholder="${isProtected ? t`•••••• (leave blank to keep)` : t`Optional visitor password`}"></label>
+          <label>${t`Password hint`} <input name=qe_password_hint value="${pwHint}" placeholder="${t`Optional hint`}"></label>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:1rem">
           <label style="display:inline-flex;align-items:center;gap:.4rem"><input type=checkbox name=qe_sticky value=1${sticky ? " checked" : ""}> ${t`Pin to top`}</label>
@@ -352,9 +352,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <div class="u2-card -side">
       <div class=-head>${t`Quick Draft`}</div>
       <form method=post class=wp-form>${node.cms.formFields(node)}
-        <label>${t`Title`} <input name=title required placeholder="What's on your mind?"></label>
-        <label>${t`Category`} <input name=category placeholder="News"></label>
-        <label>${t`Content`} <textarea name=body rows=5 placeholder="Write a quick note…"></textarea></label>
+        <label>${t`Title`} <input name=title required placeholder="${t`What's on your mind?`}"></label>
+        <label>${t`Category`} <input name=category placeholder="${t`News`}"></label>
+        <label>${t`Content`} <textarea name=body rows=5 placeholder="${t`Write a quick note…`}"></textarea></label>
         <div class=u2-flex style="--u2-Gap:.5rem; align-items:center">
           <button name=quick_save value=draft>${t`Save Draft`}</button>
           <button name=quick_save value=publish>${t`Publish`}</button>

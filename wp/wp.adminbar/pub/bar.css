@@ -1,85 +1,89 @@
+/* Metrics and colours follow the WordPress admin bar (32px, 13px system font, #1d2327). */
 body.wp-has-adminbar {
-  padding-top: 2.25rem;
+  padding-top: 32px;
 }
 #wp-adminbar {
   position: fixed;
   inset-block-start: 0;
   inset-inline: 0;
-  height: 2.25rem;
-  z-index: 9500;
+  height: 32px;
+  z-index: 99999;
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding-inline: 0.75rem;
   background: #1d2327;
-  color: #f0f0f1;
-  font: 500 0.8125rem/1 system-ui, -apple-system, sans-serif;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08), 0 0.125rem 0.5rem rgba(0, 0, 0, 0.16);
+  color: #c3c4c7;
+  font: 400 13px/32px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
 }
 #wp-adminbar.-editmode {
   padding-inline-end: 3.75rem;
 }
 #wp-adminbar > .-group {
   display: flex;
-  align-items: center;
-  gap: 0.25rem;
 }
 #wp-adminbar a,
 #wp-adminbar button {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 0.35rem;
-  color: inherit;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px 0 7px;
+  color: #f0f0f1;
   background: none;
   border: 0;
-  padding: 0.3rem 0.55rem;
-  border-radius: 0.25rem;
+  border-radius: 0;
   font: inherit;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
 }
 #wp-adminbar a:hover,
-#wp-adminbar button:hover {
+#wp-adminbar a:focus-visible,
+#wp-adminbar button:hover,
+#wp-adminbar button:focus-visible,
+#wp-adminbar .-menu:hover > a {
   background: #2c3338;
   color: #72aee6;
 }
 #wp-adminbar svg {
-  width: 0.95rem;
-  height: 0.95rem;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
+  color: #c3c4c7;
 }
-#wp-adminbar .-badge {
-  display: inline-flex;
+#wp-adminbar :is(a, button):hover svg,
+#wp-adminbar .-menu:hover > a svg {
+  color: #72aee6;
+}
+#wp-adminbar .-status {
+  display: flex;
   align-items: center;
-  gap: 0.3rem;
-  font-size: 0.75rem;
-  padding: 0.18rem 0.55rem;
-  border-radius: 99em;
-  background: rgba(255, 255, 255, 0.1);
-  color: #dcdcde;
+  gap: 6px;
+  padding: 0 8px 0 7px;
 }
-#wp-adminbar .-badge::before {
+#wp-adminbar .-status::before {
   content: "";
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 99em;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   background: #00a32a;
 }
-#wp-adminbar .-badge[data-status="Draft"]::before { background: #dba617; }
-#wp-adminbar .-badge[data-status="Pending Review"]::before { background: #72aee6; }
-#wp-adminbar .-count {
-  display: inline-grid;
+#wp-adminbar .-status[data-status="Draft"]::before {
+  background: #dba617;
+}
+#wp-adminbar .-status[data-status="Pending Review"]::before {
+  background: #72aee6;
+}
+#wp-adminbar .-avatar {
+  display: grid;
   place-items: center;
-  min-width: 1.15rem;
-  height: 1.15rem;
-  padding-inline: 0.25rem;
-  border-radius: 99em;
-  background: #d63638;
-  color: #fff;
-  font-size: 0.7rem;
-  font-weight: 700;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #8c8f94;
+  background: #50575e;
+}
+#wp-adminbar .-avatar svg {
+  width: 14px;
+  height: 14px;
 }
 #wp-adminbar .-menu {
   position: relative;
@@ -89,37 +93,50 @@ body.wp-has-adminbar {
   position: absolute;
   inset-block-start: 100%;
   inset-inline-start: 0;
-  min-width: 11rem;
-  padding: 0.35rem;
+  min-width: 100%;
+  padding: 6px 0;
   background: #2c3338;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0.3rem;
-  box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.35);
-  z-index: 9600;
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.2);
+  z-index: 99999;
 }
 #wp-adminbar .-menu:hover > .-drop,
 #wp-adminbar .-menu:focus-within > .-drop {
-  display: grid;
-  gap: 0.1rem;
+  display: block;
 }
 #wp-adminbar .-menu > .-drop > a {
-  padding: 0.4rem 0.6rem;
+  height: 26px;
+  padding: 0 10px;
+  line-height: 26px;
+  color: rgba(240, 246, 252, 0.7);
 }
-@media (max-width: 48rem) {
+#wp-adminbar .-menu > .-drop > a:hover {
+  color: #72aee6;
+}
+/* Narrow screens: taller bar, icons only (as in WordPress). */
+@media (max-width: 782px) {
+  body.wp-has-adminbar {
+    padding-top: 46px;
+  }
   #wp-adminbar {
-    padding-inline: 0.35rem;
-    gap: 0.2rem;
+    height: 46px;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  #wp-adminbar::-webkit-scrollbar { display: none; }
+  #wp-adminbar::-webkit-scrollbar {
+    display: none;
+  }
   #wp-adminbar a,
   #wp-adminbar button {
-    padding: 0.3rem 0.4rem;
-    font-size: 0.78rem;
+    height: 46px;
+    padding: 0 10px;
   }
-  #wp-adminbar .-badge,
-  #wp-adminbar > .-group:last-child {
+  #wp-adminbar > .-group > :is(a, button) > .-label,
+  #wp-adminbar .-menu > a > .-label,
+  #wp-adminbar .-status {
     display: none;
+  }
+  #wp-adminbar svg {
+    width: 26px;
+    height: 26px;
   }
 }

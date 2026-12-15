@@ -62,12 +62,12 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const [
       statusLabel, newLabel, postPageLabel, taxLabel, acfLabel, mediaLabel, seoLabel,
       editPageLabel, exitEditLabel, customizeLabel, previewLabel, copiedLabel,
-      howdyLabel, pendingLabel,
+      pendingLabel,
     ] = await Promise.all([
       status === "Pending Review" ? t`Pending Review` : status === "Published" ? t`Published` : t`Draft`,
       t`New`, t`Post / Page`, t`Category / Tag`, t`Custom Fields`, t`Media Library`, t`SEO Audit`,
       t`Edit Page`, t`Exit Edit`, t`Customize`, t`Preview Link`, t`Copied`,
-      t`Howdy`, t`pending comment(s)`,
+      t`pending comment(s)`,
     ]);
 
     ctx.res.html.jsData.wpAdminBar = {
@@ -100,7 +100,6 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
         customize: customizeLabel,
         preview: previewLabel,
         copied: copiedLabel,
-        howdy: howdyLabel,
         pending: pendingLabel,
       },
     };

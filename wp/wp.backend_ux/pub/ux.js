@@ -12,6 +12,8 @@ if (nav) {
 const dataEl = document.getElementById("qino-data");
 const cfg = dataEl ? JSON.parse(dataEl.textContent || "{}").wpPalette : null;
 
+const L = cfg?.labels || {};
+
 if (cfg) {
   let dlg = null;
   const openPalette = () => {
@@ -19,8 +21,9 @@ if (cfg) {
     dlg = document.createElement("dialog");
     dlg.className = "wp-palette-dialog";
     dlg.setAttribute("closedby", "any");
-    dlg.setAttribute("aria-label", "Quick Jump");
-    dlg.innerHTML = `<div><input type="search" placeholder="Jump to backend, page, or user… (↑↓ Enter · Esc)"><ul></ul></div>`;
+    dlg.setAttribute("aria-label", L.jump || "Quick Jump");
+    dlg.innerHTML = `<div><input type="search"><ul></ul></div>`;
+    dlg.querySelector("input").placeholder = `${L.jumpTo || "Jump to backend, page, or user…"} (↑↓ Enter · Esc)`;
     const input = dlg.querySelector("input");
     const list = dlg.querySelector("ul");
     let activeIdx = 0;
@@ -87,12 +90,14 @@ if (cfg) {
 
     const visit = document.createElement("a");
     visit.href = cfg.siteUrl || "/";
-    visit.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span>Visit Site</span>`;
+    visit.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span></span>`;
+    visit.querySelector("span").textContent = L.visit || "Visit Site";
 
     const searchBtn = document.createElement("button");
     searchBtn.type = "button";
     searchBtn.className = "u2-unstyle";
-    searchBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span>Quick Jump</span> <kbd>Ctrl+K</kbd>`;
+    searchBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span></span> <kbd>Ctrl+K</kbd>`;
+    searchBtn.querySelector("span").textContent = L.jump || "Quick Jump";
     searchBtn.addEventListener("click", openPalette);
 
     tools.append(visit, searchBtn);
@@ -112,7 +117,7 @@ if (cfg) {
 
       const head = document.createElement("div");
       head.className = "-head";
-      head.textContent = "At a Glance";
+      head.textContent = L.glance || "At a Glance";
 
       const body = document.createElement("div");
       const grid = document.createElement("div");
@@ -146,7 +151,7 @@ if (cfg) {
         const listWrap = document.createElement("div");
         listWrap.style.cssText = "margin-top:.85rem;padding-top:.75rem;border-top:1px solid var(--gray-lighter,color-mix(in srgb,currentColor 12%,transparent));display:grid;gap:.35rem;font-size:.875em";
         const h = document.createElement("strong");
-        h.textContent = "Pending Comments";
+        h.textContent = L.pending || "Pending Comments";
         listWrap.append(h);
         for (const p of res.pending) {
           const row = document.createElement("a");
@@ -157,7 +162,7 @@ if (cfg) {
           b.textContent = `${p.author}: `;
           left.append(b, document.createTextNode(p.excerpt));
           const act = document.createElement("small");
-          act.textContent = "Review →";
+          act.textContent = L.review || "Review →";
           row.append(left, act);
           listWrap.append(row);
         }

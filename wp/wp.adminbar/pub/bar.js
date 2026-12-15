@@ -28,7 +28,11 @@ if (cfg && !document.getElementById("wp-adminbar")) {
     const a = document.createElement("a");
     a.href = href;
     a.innerHTML = icon;
-    a.append(document.createTextNode(text));
+    if (!text) return a;
+    const span = document.createElement("span");
+    span.className = "-label";
+    span.textContent = text;
+    a.append(span);
     return a;
   };
   const makeBtn = (icon, text, onClick) => {
@@ -36,6 +40,7 @@ if (cfg && !document.getElementById("wp-adminbar")) {
     b.type = "button";
     b.innerHTML = icon;
     const span = document.createElement("span");
+    span.className = "-label";
     span.textContent = text;
     b.append(span);
     b.addEventListener("click", () => onClick(b, span));
@@ -45,6 +50,13 @@ if (cfg && !document.getElementById("wp-adminbar")) {
   const L = cfg.labels || {};
   left.append(makeLink(ICONS.dashboard, cfg.siteName, cfg.backendUrl));
 
+  if (cfg.customizerUrl) left.append(makeLink(ICONS.sliders, L.customize || "Customize", cfg.customizerUrl));
+  // Comments with their pending count, shown even at 0 (as in WordPress).
+  if (cfg.commentsUrl) {
+    const cLink = makeLink(ICONS.comment, String(cfg.pendingComments), `${cfg.commentsUrl}?status=pending`);
+    cLink.title = `${cfg.pendingComments} ${L.pending || "pending comment(s)"}`;
+    left.append(cLink);
+  }
   // "+ New" WordPress dropdown (uses dynamically resolved backend URLs)
   const newWrap = document.createElement("div");
   newWrap.className = "-menu";
@@ -61,20 +73,10 @@ if (cfg && !document.getElementById("wp-adminbar")) {
   const editUrl = new URL(location.href);
   editUrl.searchParams.set("cms_editmode", cfg.editmode ? "0" : "1");
   left.append(makeLink(cfg.editmode ? ICONS.check : ICONS.edit, cfg.editmode ? (L.exitEdit || "Exit Edit") : (L.editPage || "Edit Page"), editUrl.href));
-  if (cfg.customizerUrl) left.append(makeLink(ICONS.sliders, L.customize || "Customize", cfg.customizerUrl));
-  if (cfg.commentsUrl && cfg.pendingComments > 0) {
-    const cLink = makeLink(ICONS.comment, "", `${cfg.commentsUrl}?status=pending`);
-    const countPill = document.createElement("span");
-    countPill.className = "-count";
-    countPill.textContent = String(cfg.pendingComments);
-    cLink.append(countPill);
-    cLink.title = `${cfg.pendingComments} ${L.pending || "pending comment(s)"}`;
-    left.append(cLink);
-  }
   if (cfg.seoUrl) drop.append(makeLink("", L.seo || "SEO Audit", cfg.seoUrl));
 
   const badge = document.createElement("span");
-  badge.className = "-badge";
+  badge.className = "-status";
   badge.dataset.status = cfg.status;
   badge.textContent = L.status || cfg.status;
   left.append(badge);
@@ -98,7 +100,12 @@ if (cfg && !document.getElementById("wp-adminbar")) {
 
   const right = document.createElement("div");
   right.className = "-group";
-  right.append(makeLink(ICONS.user, `${L.howdy || "Howdy"}, ${cfg.username}`, cfg.backendUrl));
+  const account = makeLink("", cfg.username, cfg.backendUrl);
+  const avatar = document.createElement("span");
+  avatar.className = "-avatar";
+  avatar.innerHTML = ICONS.user;
+  account.append(avatar);
+  right.append(account);
 
   bar.append(left, right);
   document.body.prepend(bar);

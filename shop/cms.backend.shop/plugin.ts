@@ -1,6 +1,7 @@
 import { html, sql, unixTime } from "@qino/qino";
 import { backend, renderDashboard } from "@qino/qino/cms.backend";
 import { currency, shopT } from "@qino/qino/cms.shop";
+import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
 
@@ -46,6 +47,7 @@ async function card(node: Node, module: string, title: Promise<string>, rows: (u
 function newestOrders(app: App, url: string): Promise<HtmlString[]> {
   return app.db.table("shop_order").all<Order>`WHERE status <> ${"cart"} ORDER BY ordered DESC LIMIT ${LIST}`.then((orders) => Promise.all(orders.map(async (o) => html`<tr u2-href>
     <td><a href="${backend.toUrl(url, { id: o.$id })}">${o.$id}</a>
+    <td>${u2.el.time(o.ordered)}
     <td>${o.party("bill")?.name}
     <td>${(await o.currencyRow())?.show(Number(o.total)) ?? o.total}`)));
 }

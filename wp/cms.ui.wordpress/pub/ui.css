@@ -1,22 +1,25 @@
-/* WordPress: the CMS UI in the look of wp-admin ("Default" color scheme) — dark admin menu with a blue
-   current item, a dark admin bar, white postboxes on #f0f0f1, and a block-editor-like panel.
+/* WordPress: the CMS UI in the look of wp-admin ("Modern" color scheme, the default since WP 7) — dark
+   admin menu with a blue current item, a dark admin bar, white postboxes on #f0f0f0, and a
+   block-editor-like panel.
    Loaded after cms/pub/css/ui.css, in the backend page and in the panel's shadow root alike, and only
    overrides: tokens first, then the backend shell, then the panel. wp-admin has no dark mode: light only. */
 
 :root, :host, qino-cms {
-  --cms-color: #2271b1;
-  --cms-background: #f0f0f1;
+  --cms-color: #3858e9;
+  --cms-background: #f0f0f0;
 }
 
 /* everything else only inside the CMS UI: never on the website */
 :host, .qgCMS {
   color-scheme: light;
-  --wp-blue: #2271b1;
-  --wp-blue-dark: #135e96;
-  --wp-menu: #1d2327;
-  --wp-menu-sub: #2c3338;
-  --wp-menu-text: #f0f0f1;
-  --wp-menu-hover: #72aee6;
+  --wp-blue: #3858e9;
+  --wp-blue-dark: #2145e6; /* --wp-admin-theme-color-darker-10 */
+  --wp-blue-darker: #183ad6; /* -darker-20 */
+  --wp-menu: #1e1e1e;
+  --wp-menu-sub: #0c0c0c;
+  --wp-menu-text: #fff;
+  --wp-menu-icon: #f3f1f1;
+  --wp-menu-hover: #7b90ff; /* submenu links; top items turn blue instead */
   --link: var(--wp-blue);
   --radius: 4px;
   --gap: var(--rem);
@@ -47,32 +50,33 @@
 
   /* .button-primary */
   & :is(button, .btn):not(.u2-unstyle) {
-    min-height: 30px;
-    padding: 0 10px;
-    border: 1px solid var(--wp-blue);
-    border-radius: 3px;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 2px;
     background: var(--wp-blue);
     color: #fff;
     font-size: 13px;
-    font-weight: 400;
+    font-weight: 500;
     box-shadow: none;
-    &:hover { background: var(--wp-blue-dark); border-color: var(--wp-blue-dark); }
+    &:hover { background: var(--wp-blue-dark); }
     &:focus-visible { outline: 0; box-shadow: 0 0 0 1px #fff, 0 0 0 3px var(--wp-blue); }
   }
   /* .button-secondary: every dialog button after the first (Cancel …) */
   & .u2x-modal .-buttons > button:not(:first-child) {
-    background: #f6f7f7;
+    border-color: var(--wp-blue);
+    background: transparent;
     color: var(--wp-blue);
-    &:hover { background: #f0f0f1; color: var(--wp-blue-dark); border-color: var(--wp-blue-dark); }
+    &:hover { background: rgb(56 88 233 / .04); color: var(--wp-blue-darker); border-color: var(--wp-blue-darker); }
   }
   /* inputs: grey border, blue ring on focus */
   & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select) {
-    min-height: 30px;
+    min-height: 32px;
     padding: 0 8px;
-    border: 1px solid #8c8f94;
-    border-radius: 4px;
+    border: 1px solid #949494;
+    border-radius: 2px;
     background-color: #fff;
-    color: #2c3338;
+    color: #1e1e1e;
     box-shadow: none;
     &:focus { border-color: var(--wp-blue); box-shadow: 0 0 0 1px var(--wp-blue); outline: 2px solid transparent; }
   }
@@ -80,17 +84,17 @@
   /* file inputs stay bare, their button a secondary one */
   & input[type=file] { padding: 0; border: 0; background: none; box-shadow: none; }
   & input[type=file]::file-selector-button {
-    min-height: 30px;
+    min-height: 32px;
     margin-inline-end: 8px;
-    padding: 0 10px;
+    padding: 0 12px;
     border: 1px solid var(--wp-blue);
-    border-radius: 3px;
-    background: #f6f7f7;
+    border-radius: 2px;
+    background: transparent;
     color: var(--wp-blue);
     font: inherit;
     cursor: pointer;
   }
-  & input:is([type=checkbox], [type=radio]) { border-color: #8c8f94; background-color: #fff; accent-color: #3582c4; }
+  & input:is([type=checkbox], [type=radio]) { border-color: #949494; background-color: #fff; accent-color: var(--wp-blue); }
   /* the count bubble of the admin menu */
   & .u2-badge { border-radius: 9px; color: #fff; font-size: 11px; font-weight: 600; }
 
@@ -131,6 +135,13 @@
     & > tbody > tr > * { border-top-color: transparent; }
     & > tbody > tr:nth-child(odd) { background: #f6f7f7; }
     &.cmsBeTree > tbody > tr.-isCont { background: #f0f6fc; }
+  }
+
+  /* .row-actions: plain links, shown when the row is pointed at (always on touch screens) */
+  /* the buttons are .u2-unstyle, which resets with tripled specificity: match it */
+  & .wp-row-actions :is(a, .u2-unstyle.u2-unstyle.u2-unstyle) { color: var(--link); text-decoration: none; cursor: pointer; }
+  @media (hover: hover) {
+    & tr:not(:hover, :focus-within) .wp-row-actions { opacity: 0; }
   }
 }
 
@@ -197,7 +208,7 @@ html.qgCMS {
   /* #adminmenu */
   #nav {
     color-scheme: dark;
-    padding: 0 0 12px;
+    padding: 12px 0;
     background: var(--wp-menu);
     color: var(--wp-menu-text);
     box-shadow: none;
@@ -210,10 +221,15 @@ html.qgCMS {
       color: var(--wp-menu-text);
       font-size: 14px;
       line-height: 1.3;
-      & > svg { width: 20px; height: 20px; flex-shrink: 0; margin: 0; fill: rgb(240 246 252 / .6); }
+      & > svg { width: 20px; height: 20px; flex-shrink: 0; margin: 0; fill: var(--wp-menu-icon); }
       & > .-subIcon { display: none; }
     }
-    & .-item:hover { background: var(--wp-menu-sub); color: var(--wp-menu-hover); & > svg { fill: var(--wp-menu-hover); } }
+    /* Modern: a top item turns blue under the pointer */
+    & .-item:hover { background: var(--wp-blue); color: #fff; & > svg { fill: #fff; } }
+    /* a 4px stripe in the text colour marks the link under the pointer (also in the submenu) */
+    & .-item:is(:hover, :focus-visible) { box-shadow: inset 4px 0 0 0 currentColor; transition: box-shadow .1s linear; }
+    /* the count bubble: blue in Modern */
+    & .u2-badge { background: var(--wp-blue); }
     & .-item:focus-visible { outline: 2px solid var(--wp-menu-hover); outline-offset: -2px; }
     /* the current item: blue, with the notch pointing at the page */
     & .-item.-active {
@@ -232,12 +248,12 @@ html.qgCMS {
     }
     /* .wp-submenu */
     & ul ul {
-      padding: 7px 0 8px;
+      padding: 6px 0;
       background: var(--wp-menu-sub);
       & .-item {
         min-height: 0;
-        padding: 5px 12px 5px calc(12px * (var(--level) - 1)); /* deeper levels step in */
-        color: rgb(240 246 252 / .7);
+        padding: 5px 16px 5px calc(14px * (var(--level) - 1)); /* deeper levels step in */
+        color: #bcbcbc;
         font-size: 13px;
         & > svg { display: none; }
       }
