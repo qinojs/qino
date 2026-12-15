@@ -130,11 +130,10 @@ export class Redirect extends Output {
 // urlize
 const TRANSLIT: Record<string, string> = {
   ä: "ae", ö: "oe", ü: "ue", Ä: "ae", Ö: "oe", Ü: "ue",
-  ß: "ss", æ: "ae", œ: "oe", þ: "th", ð: "dh", "&": "and", "&amp;": "and",
+  ß: "ss", æ: "ae", œ: "oe", þ: "th", ð: "dh", "&amp;": "-",
 };
-// longest first: "&amp;" must win over "&"
 const TRANSLIT_RE = new RegExp(
-  Object.keys(TRANSLIT).sort((a, b) => b.length - a.length).map(RegExp.escape).join("|"), "g");
+  Object.keys(TRANSLIT).map(RegExp.escape).join("|"), "g");
 export function urlize(str: string): string {
   return str
     .replace(TRANSLIT_RE, m => TRANSLIT[m])

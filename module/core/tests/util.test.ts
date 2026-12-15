@@ -66,7 +66,8 @@ test("util: html renders sync .html() too, and throws on what only html.async ca
 });
 
 test("util: urlize transliterates and normalizes text", () => {
-  assertEquals(urlize(" Äpfel & Öl — 100% "), "aepfel-and-oel-100");
+  assertEquals(urlize(" Äpfel & Öl — 100% "), "aepfel-oel-100");
+  assertEquals(urlize("Beiträge &amp; Seiten"), "beitraege-seiten");
   assertEquals(urlize("foo---bar"), "foo-bar");
 });
 

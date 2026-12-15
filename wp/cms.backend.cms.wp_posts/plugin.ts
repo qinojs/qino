@@ -194,6 +194,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const counts = { all: 0, published: 0, draft: 0, pending: 0, sticky: 0 };
   const matched: { p: Node; meta?: Row; sticky: boolean; status: "published" | "draft" | "pending" }[] = [];
   for (const p of allPages) {
+    // Named non-searchable pages are utility/system pages created by starters (account, search, cart …).
+    if (p.vs.name && !p.vs.searchable) continue;
     const meta = metas.get(p.id);
     const isPublic = await p.isPublic();
     const sticky = !!meta?.sticky;

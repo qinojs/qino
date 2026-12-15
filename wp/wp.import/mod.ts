@@ -39,6 +39,7 @@ type WxrItem = {
   content: string;
   excerpt: string;
   pubDate: number;
+  author: string;
   terms: { taxonomy: string; slug: string; name: string }[];
   comments: WxrComment[];
   /** Polylang: the item's language and the group of its translations */
@@ -204,6 +205,22 @@ function parseWxrAttachments(xml: string) {
   return out;
 }
 
+function parseWxrAuthors(xml: string): Map<string, { id: number; name: string }> {
+  const out = new Map<string, { id: number; name: string }>();
+  const re = /<wp:author>([\s\S]*?)<\/wp:author>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(xml))) {
+    const b = m[1];
+    const login = tagValue(b, "wp:author_login");
+    if (!login) continue;
+    const name = tagValue(b, "wp:author_display_name")
+      || [tagValue(b, "wp:author_first_name"), tagValue(b, "wp:author_last_name")].filter(Boolean).join(" ")
+      || login;
+    out.set(login, { id: Number(tagValue(b, "wp:author_id")) || 0, name });
+  }
+  return out;
+}
+
 /** Parse a WordPress WXR XML export into structured post/page items (including terms, sticky flag, and threaded comments). */
 export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrItem[] {
   const items: WxrItem[] = [];
@@ -272,6 +289,7 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
       content: cleanGutenbergHtml(rawContent),
       excerpt: tagValue(block, "excerpt:encoded"),
       pubDate: Number.isFinite(parsedDate) ? Math.floor(parsedDate / 1000) : 0,
+      author: tagValue(block, "dc:creator"),
       terms,
       comments,
       lang,
@@ -294,7 +312,7 @@ export async function importWxr(
   const groups = expand(defs);
   const users = new Map<number, number>();
   const mapping = Object.entries(userMapping).filter(([id, name]) => /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id)) && name.trim());
-  if (groups.length && mapping.length) {
+  if (mapping.length) {
     const logins = [...new Set(mapping.map(([, name]) => name.trim()))];
     const rows = await app.db.query`SELECT id, username FROM usr WHERE active = ${true} AND username IN (${sql.join(logins.map(name => sql`${name}`), ", ")})`;
     const byName = new Map(rows.map(row => [String(row.username), Number(row.id)]));
@@ -309,6 +327,7 @@ export async function importWxr(
   const shop = !!app.modules.get("cms.cont.shop.product");
   if (shop) types.add("product").add("product_variation");
   const isProduct = (item: WxrItem) => item.type === "product" || item.type === "product_variation";
+  const authors = parseWxrAuthors(xml);
   const all = parseWxr(xml, types);
   const items = all.filter((item) => !isProduct(item));
   const blocks = new Map<Node, { assigned: typeof groups; data: Record<string, unknown> }>();
@@ -473,12 +492,17 @@ export async function importWxr(
       // the original's text blocks, in order; a translation fills them first
       const texts = textsOf.get(page) ?? textsOf.set(page, []).get(page)!;
       let next = 0;
-      // the title on top, as WordPress themes show it; posts with their date
+      // the title on top, as WordPress themes show it; posts with their date and author
       const date = item.type === "post" && item.pubDate ? new Date(item.pubDate * 1000) : undefined;
-      let heading = `<h1>${hee(item.title)}</h1>` +
-        (date ? `<p><time datetime="${date.toISOString()}">${hee(date.toLocaleDateString(lang, { dateStyle: "long" }))}</time></p>` : "");
+      const author = item.author ? authors.get(item.author) : undefined;
+      const authorName = author?.name || item.author;
+      const byline = item.type === "post" ? [
+        date ? `<time datetime="${date.toISOString()}">${hee(date.toLocaleDateString(lang, { dateStyle: "long" }))}</time>` : "",
+        authorName ? hee(authorName) : "",
+      ].filter(Boolean).join(" · ") : "";
+      let heading = `<h1>${hee(item.title)}</h1>` + (byline ? `<p>${byline}</p>` : "");
       // a WXR of our own export carries that title already
-      const own = new RegExp(`^\\s*${RegExp.escape(`<h1>${hee(item.title)}</h1>`)}(\\s*<p><time [^>]*>[^<]*</time></p>)?`);
+      const own = new RegExp(`^\\s*${RegExp.escape(`<h1>${hee(item.title)}</h1>`)}(\\s*<p><time [^>]*>[^<]*</time>(?: · [^<]*)?</p>)?`);
       const addText = async (raw: string): Promise<void> => {
         // a Contact Form 7 shortcode becomes a form of its own, an embed (YouTube …) an embed block, between the texts around it
         const shortcode = forms.size ? raw.match(/\[contact-form-7\s[^\]]*?id="([^"]+)"[^\]]*\]/) : null;
@@ -562,7 +586,10 @@ export async function importWxr(
     if (thumbFileId && !original) {
       await app.db.table("page_file").insert({ page_id: page.id, name: "img", file_id: thumbFileId });
     }
-    if (item.sticky) await upsertPageMeta(app, page.id, { sticky: true });
+    const authorId = item.author ? users.get(authors.get(item.author)?.id ?? 0) : undefined;
+    if (item.sticky || authorId) {
+      await upsertPageMeta(app, page.id, { ...(item.sticky ? { sticky: true } : {}), ...(authorId ? { authorId } : {}) });
+    }
     for (const term of item.terms) {
       const key = slugify(term.taxonomy) + ":" + slugify(term.slug);
       const termId = bySlug.get(key) ?? await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug });

@@ -499,18 +499,45 @@ test("wp.consent: the banner only where something waits for consent", async () =
   });
 });
 
-test("cms.backend.cms.wp_posts: lists a pinned, protected draft with its row actions", async () => {
+test("cms.backend.cms.wp_posts: lists a pinned, protected draft with its row actions and skips starter utility pages", async () => {
   await withWpApp(["cms.backend.cms.wp_posts", "wp.workflow", "wp.password"], async (app) => {
     await app.settings.core.url("https://example.test/");
     const root = await cms(app).node(1);
     const draft = await root.createChild({ access: 0 });
     await draft.title("en", "Secret draft");
+    const util = await root.createChild({ name: "account", access: 1, visible: true, searchable: false });
+    await util.title("en", "My account");
     await upsertPageMeta(app, draft.id, { sticky: true });
     await setPagePassword(app, draft.id, "pw");
     const backend = await root.createCont({ module: "cms.backend.cms.wp_posts" });
     const admin = Number(await app.db.table("usr").insert({ username: "owner@example.test", active: true, superuser: true }));
     const out = String(await runAs(app, admin, "test", async () => String(await backend.html())));
     for (const text of ["Secret draft", "Pinned", "Protected", "Publish", "Quick Edit", "Pending Review"]) assertStringIncludes(out, text);
+    assert(!out.includes("My account"), "starter utility pages stay out of Posts & Pages");
+  });
+});
+
+test("wp.import: posts show their WXR author and map author_id when userMapping is given", async () => {
+  await withWpApp(["wp.import", "wp.workflow", "wp.taxonomy"], async (app) => {
+    const uid = Number(await app.db.table("usr").insert({ username: "jane@example.test", active: true }));
+    const wxr = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+      <wp:author><wp:author_id>4</wp:author_id><wp:author_login><![CDATA[jane]]></wp:author_login><wp:author_display_name><![CDATA[Jane Doe]]></wp:author_display_name></wp:author>
+      <item>
+        <title>Authored Post</title>
+        <dc:creator><![CDATA[jane]]></dc:creator>
+        <wp:post_id>9</wp:post_id>
+        <wp:post_type>post</wp:post_type>
+        <wp:status>publish</wp:status>
+        <wp:post_date_gmt>2025-05-01 10:00:00</wp:post_date_gmt>
+        <content:encoded><![CDATA[<p>Body</p>]]></content:encoded>
+      </item>
+    </channel></rss>`;
+    const res = await importWxr(app, wxr, { lang: "en", userMapping: { "4": "jane@example.test" } });
+    const page = await cms(app).node(res.pageIds[0]);
+    const [section] = await (await page.cont("main", "cms.cont.flexible")).conts();
+    const text = String(await (await (await section.cont("main", "cms.cont.text")).text("main")).lang("en").get());
+    assertStringIncludes(text, "Jane Doe");
+    assertEquals(Number(await app.db.one`SELECT author_id FROM wp_page_meta WHERE page_id = ${page.id}`), uid);
   });
 });
 
