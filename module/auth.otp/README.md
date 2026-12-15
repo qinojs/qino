@@ -18,8 +18,8 @@ Telegram has neither. All are `second`: a code can only go to a user the request
 
 Nothing to set up here. The channel is the enrolment, and verifying contacts is the job of
 [messaging](../messaging/) — `usr_contact` holds only verified addresses, a chat id comes from a
-real update, a push endpoint from the browser. So **adding a contact adds a factor** and needs the
-same protection.
+real update, a push endpoint from the browser. So **adding a contact adds a factor**: the
+verbs that let users add or remove one of their own need a fresh proof (`requireStepUp`).
 
 ## The code
 

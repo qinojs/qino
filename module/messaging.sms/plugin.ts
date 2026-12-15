@@ -51,6 +51,7 @@ export const api: ApiTree = {
     post: {
       description: "Claim an international phone number and send a verification code",
       access: Access.USER,
+      requireStepUp: true, // a verified number receives sign-in codes
       input: s.object({ number: s.string() }),
       execute: ({ number }: Params, ctx: Ctx) => addPhone(ctx.app, ctx.userId, String(number)),
     },
@@ -71,6 +72,7 @@ export const api: ApiTree = {
       delete: {
         description: "Delete one of the signed-in user's phone numbers",
         access: Access.USER,
+        requireStepUp: true,
         execute: async ({ number }: Params, ctx: Ctx) => {
           await removeContact(ctx.app.db, ctx.userId, "phone", String(number));
           return { ok: true };

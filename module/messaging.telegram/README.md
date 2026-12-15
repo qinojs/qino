@@ -32,12 +32,13 @@ deleted right away.
 
 ## Linking
 
-1. The signed-in user asks for their link: `GET messagingTelegram/link` → `{ url, chats }`.
+1. The signed-in user asks for their link: `POST messagingTelegram/link` → `{ url }`. It needs a fresh
+   proof ([auth](../auth/)), since a linked chat receives sign-in codes. `GET` lists the linked chats.
 2. They open `https://t.me/<bot>?start=<token>` and press **Start**.
 3. Telegram posts the update to the webhook; the `chat_id` lands in `telegram_chat`.
 
 [cms.cont.my.telegram](../cms.cont.my.telegram/) offers this as a page element. The link is
-never rendered into the HTML (a cached page would show an expired one), and the page polls for the
+only fetched when the user wants to connect, and the page polls for the
 connection while the user is in Telegram, since nothing else tells it that Start was pressed.
 
 `/stop` in the chat unlinks it, as does `DELETE messagingTelegram/link`. Linking an already linked

@@ -31,17 +31,22 @@ export const api: ApiTree = {
 
   link: {
     get: {
-      description: "Deep link that connects the signed-in user's Telegram, plus the chats already linked",
+      description: "The chats linked to the signed-in user",
       access: Access.USER,
-      execute: async (_: unknown, ctx: Ctx) => {
-        const [url, chats] = await Promise.all([linkUrl(ctx.app, ctx.userId), userChats(ctx.app, ctx.userId)]);
-        return { url, chats };
-      },
+      execute: async (_: unknown, ctx: Ctx) => ({ chats: await userChats(ctx.app, ctx.userId) }),
+    },
+
+    post: {
+      description: "Deep link that connects the signed-in user's Telegram",
+      access: Access.USER,
+      requireStepUp: true, // a linked chat receives sign-in codes
+      execute: async (_: unknown, ctx: Ctx) => ({ url: await linkUrl(ctx.app, ctx.userId) }),
     },
 
     delete: {
       description: "Disconnect Telegram for the signed-in user",
       access: Access.USER,
+      requireStepUp: true,
       execute: async (_: unknown, ctx: Ctx) => {
         await ctx.app.db.exec`DELETE FROM telegram_chat WHERE usr_id = ${ctx.userId}`;
         return { ok: true };

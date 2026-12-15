@@ -43,6 +43,7 @@ export const api: ApiTree = {
     post: {
       description: "Claim an email address and send a verification code",
       access: Access.USER,
+      requireStepUp: true, // a verified address can reset the password
       input: s.object({ address: s.string() }),
       execute: ({ address }: Params, ctx: Ctx) => addEmail(ctx.app, ctx.userId, String(address)),
     },
@@ -63,6 +64,7 @@ export const api: ApiTree = {
       delete: {
         description: "Delete one of the signed-in user's email addresses",
         access: Access.USER,
+        requireStepUp: true,
         execute: async ({ address }: Params, ctx: Ctx) => {
           await removeContact(ctx.app.db, ctx.userId, "email", String(address));
           return { ok: true };

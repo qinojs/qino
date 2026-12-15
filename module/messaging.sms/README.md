@@ -50,6 +50,8 @@ The authenticated API flow is:
 3. `PUT messagingSms/phone/<number>/main` selects the main number.
 4. `GET messagingSms/phones` lists `{ phones, pending }`; `DELETE messagingSms/phone/<number>` removes one.
 
+Claiming and removing need a fresh proof ([auth](../auth/#requiring-a-fresh-proof)).
+
 The number is the identity before and after verification. **`usr_contact` holds verified numbers
 only**, as `type: "phone"` (not "sms"), so WhatsApp or Signal could use the same rows. Pending
 claims, codes and limits are handled by [messaging](../messaging/#verifying-a-contact). Numbers
