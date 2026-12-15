@@ -78,6 +78,7 @@ html {
   display:flex;
   flex-wrap:wrap;
   align-items:flex-start;
+  align-content:flex-start;
   flex:1;
   gap: 1rem;
   padding:2rem;

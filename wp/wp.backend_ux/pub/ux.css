@@ -278,7 +278,8 @@ button.wp-preset-card {
   align-items: center;
   gap: 0.5rem;
   margin-inline-end: 0.75rem;
-  & :is(a, button) {
+  /* .u2-unstyle resets with tripled specificity (display too): match it */
+  & :is(a, .u2-unstyle.u2-unstyle.u2-unstyle) {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
