@@ -5,6 +5,7 @@ import { ChannelError, outbox, pendingContacts } from "@qino/qino/messaging";
 
 import { deliver as transmit } from "../lib/provider.ts";
 import { addPhone, approvePhone, messagingChannel, send, setProvider, verifyPhone } from "../mod.ts";
+import { api } from "../plugin.ts";
 
 import type { SmsProvider } from "../mod.ts";
 
@@ -268,4 +269,12 @@ test("what our own failure held back goes out on the next run", async () => {
   assertEquals(done.due, null);
   assertEquals(done.error, null);
   assert(Number(done.sent) > 0, "went out");
+});
+
+// it receives sign-in codes, so an open session is not enough to change it
+test("adding or removing one's own phone number needs a fresh proof", () => {
+  // deno-lint-ignore no-explicit-any
+  assertEquals((api as any).phones.post.requireStepUp, true);
+  // deno-lint-ignore no-explicit-any
+  assertEquals((api as any).phone[":number"].delete.requireStepUp, true);
 });

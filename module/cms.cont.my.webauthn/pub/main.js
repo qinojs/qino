@@ -51,7 +51,7 @@ initNode("cont.my.webauthn", async (el) => {
     add.textContent = labels.adding;
     show();
     try {
-      const result = await wa.register({ name: name.value.trim() || await wa.guessName() });
+      const result = await wa.register({ name: name.value.trim() });
       if (!result.ok) throw new Error(result.error);
       name.value = "";
       await load();

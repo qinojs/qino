@@ -63,7 +63,7 @@ export class WebAuthn {
       credentialId:      WebAuthn.#enc(credential.rawId),
       clientDataJSON:    WebAuthn.#enc(credential.response.clientDataJSON),
       attestationObject: WebAuthn.#enc(credential.response.attestationObject),
-      name: opts.name ?? await this.guessName(),
+      name: opts.name || await this.guessName(credential),
     });
   }
 
@@ -130,8 +130,13 @@ export class WebAuthn {
     return WebAuthn.isSupported() && (await PublicKeyCredential.isConditionalMediationAvailable?.() ?? false);
   }
 
-  async guessName() {
+  /** A name for a new credential: what made it, not what this device has built in. */
+  async guessName(credential) {
     try {
+      if (credential?.authenticatorAttachment === "cross-platform") {
+        // a phone (via QR code) also counts as cross-platform
+        return credential.response.getTransports().includes("hybrid") ? "Passkey" : await t`Hardware key`;
+      }
       if (!await WebAuthn.isPlatformAuthenticatorAvailable()) return await t`Hardware key`;
       const ua = navigator.userAgent;
       if (/iPhone|iPad/i.test(ua)) return "Face ID / Touch ID";

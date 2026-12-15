@@ -6,6 +6,7 @@ import dbSchema from "../dbschema.json" with { type: "json" };
 import { linkToken, readLinkToken } from "../lib/link.ts";
 import { webhook } from "../lib/webhook.ts";
 import { send } from "../mod.ts";
+import { api } from "../plugin.ts";
 
 import type { Ctx } from "@qino/qino";
 
@@ -202,4 +203,12 @@ test("chat arrays and user selectors add up without duplicate deliveries", async
   } finally {
     bot.restore();
   }
+});
+
+// it receives sign-in codes, so an open session is not enough to change it
+test("adding or removing one's own Telegram chat needs a fresh proof", () => {
+  // deno-lint-ignore no-explicit-any
+  assertEquals((api as any).link.post.requireStepUp, true);
+  // deno-lint-ignore no-explicit-any
+  assertEquals((api as any).link.delete.requireStepUp, true);
 });

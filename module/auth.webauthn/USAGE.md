@@ -23,6 +23,29 @@ Akzeptiert wird die Origin des Requests, wenn ihr Host unter der `rpId` liegt od
 (`/.well-known/webauthn`, Related Origins) — so bleiben Passkeys auch nach einem Domainwechsel gültig,
 solange die alte Domain als `rpId` gesetzt ist und weiter auf die App zeigt.
 
+## Welche Authenticatoren
+
+Jeder, der den Login auch bestehen kann: eingebaute (Touch ID, Windows Hello), Passwort-Manager, das Handy
+per QR-Code und FIDO2-Keys wie YubiKeys. Die Registrierung schränkt die Art nicht ein
+(kein `authenticatorAttachment`):
+
+- **Der Hardware-Key ist der stärkste Faktor.** Der private Schlüssel verlässt ihn nie und wird nicht
+  über ein Cloud-Konto synchronisiert. Wer den Key nicht besitzt, kommt damit nicht hinein.
+- **Er ist der Ersatzweg.** Ein Passkey, der nur auf einem Gerät liegt, geht mit dem Gerät verloren. Darum
+  mindestens zwei registrieren, z.B. Laptop und Key oder zwei Keys.
+
+Verlangt wird bei der Registrierung dasselbe wie beim Login, sonst liesse sich ein Key
+registrieren, der sich danach nicht anmelden kann:
+
+| Option                         | Grund                                                                        |
+|--------------------------------|------------------------------------------------------------------------------|
+| `residentKey: "required"`      | Der Login fragt keinen Benutzernamen ab, der Key muss das Konto selbst kennen. |
+| `userVerification: "required"` | PIN oder Biometrie: Ein gefundener oder gestohlener Key allein genügt nicht. |
+
+Folgen: Ein Hardware-Key braucht eine PIN (der Browser richtet sie bei Bedarf ein) und belegt pro Konto
+einen Speicherplatz auf dem Key. Reine U2F-Keys ohne FIDO2 werden abgelehnt. Bereits registrierte
+Passkeys sind nicht betroffen.
+
 ## API
 
 Basis: `{appUrl}api/auth.webauthn/`

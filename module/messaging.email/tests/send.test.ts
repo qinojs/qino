@@ -5,6 +5,7 @@ import { outbox, pendingContacts } from "@qino/qino/messaging";
 
 import { inbound } from "../lib/settings.ts";
 import { addEmail, messagingChannel, send, setTransport, verifyEmail } from "../mod.ts";
+import { api } from "../plugin.ts";
 
 import type { App } from "@qino/qino";
 
@@ -331,4 +332,12 @@ test("a user verifies an address by mailed code and cannot claim another user's"
   await assertRejects(() => addEmail(app, 2, "three@qino.test"), ApiError, "mailbox unknown");
 
   await close(app);
+});
+
+// it receives sign-in codes, so an open session is not enough to change it
+test("adding or removing one's own e-mail address needs a fresh proof", () => {
+  // deno-lint-ignore no-explicit-any
+  assertEquals((api as any).emails.post.requireStepUp, true);
+  // deno-lint-ignore no-explicit-any
+  assertEquals((api as any).email[":address"].delete.requireStepUp, true);
 });

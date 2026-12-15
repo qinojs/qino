@@ -101,6 +101,16 @@ test("auth.webauthn: public login challenge stores challenge state without extra
   assertEquals(execs.length, 0);
 });
 
+test("auth.webauthn: registration takes any authenticator that can pass the login", async () => {
+  const { app } = makeApp();
+  const c = await testContext({ app, userId: 7, sess: { data: { core: { userId: () => 7, via: () => ({}) } } } });
+  const out = await requestStorage.run(c, () =>
+    invoke(api, "POST", "/register/challenge")
+  ) as any;
+  // no authenticatorAttachment: that would shut out hardware keys
+  assertEquals(out.publicKey.authenticatorSelection, { residentKey: "required", userVerification: "required" });
+});
+
 test("auth.webauthn: rpId defaults to the host of core.url without www", async () => {
   const { app } = makeApp();
   app.settings = { core: { url: "https://www.example.ch/" }, "auth.webauthn": {} };

@@ -151,7 +151,8 @@ export const api: ApiTree = {
               pubKeyCredParams: [{ alg: -7, type: "public-key" }, { alg: -257, type: "public-key" }],
               timeout: CHALLENGE_TTL * 1000,
               attestation: "none",
-              authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "preferred", userVerification: "preferred" },
+              // any authenticator, but only what login can use: it names no credential and demands the PIN or biometrics
+              authenticatorSelection: { residentKey: "required", userVerification: "required" },
             },
           };
         },
@@ -190,7 +191,7 @@ export const api: ApiTree = {
               expectedChallenge: stored.challenge,
               expectedOrigin,
               expectedRPID: rpId,
-              requireUserVerification: false,
+              requireUserVerification: true,
             });
           } catch {
             return { ok: false, error: "verification_failed" };
