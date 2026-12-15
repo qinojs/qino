@@ -102,7 +102,7 @@ test("a task with tasks below shows how many of them are done, at any depth", ()
   await add(app, 7, { title: "beside", parent_id: top });
   const out = await render(app, 7);
   assertStringIncludes(out, `<progress class=-progress value=1 max=3 title="1 of 3 done"></progress>`);
-  assertStringIncludes(out, `value=1 max=1`);
+  assertStringIncludes(out, `value=1 max=1 title="1 of 1 done"`);
   assertEquals(out.match(/-progress/g)?.length, 2);
 }));
 
@@ -146,7 +146,7 @@ test("set to a task, only the tasks below it, under its title; who may not see i
   await add(app, 7, { title: "elsewhere" });
   const out = await render(app, 7, {}, top);
   assertStringIncludes(out, "data-root=" + top);
-  assertStringIncludes(out, `<h2 class=-head>fair <progress class=-progress value=1 max=3`);
+  assertStringIncludes(out, `<h2 class=-head>fair <small title="1 of 3 done">1 / 3</small></h2>`);
   assertEquals(["flyer", "print"].every((title) => out.includes(`>${title}</textarea>`)), true);
   assertEquals(/>(fair|elsewhere|plan)<\/textarea>/.test(out), false);
   assertStringIncludes(out, `class="-due -late"`); // after the fair, though the fair has no row

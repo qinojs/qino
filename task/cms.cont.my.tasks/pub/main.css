@@ -150,9 +150,8 @@
     display: flex;
     align-items: center;
     gap: .75rem;
-    .-progress {
-      position: static;
-      inline-size: 4rem;
+    small {
+      white-space: nowrap;
     }
   }
   .-show {

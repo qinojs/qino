@@ -71,8 +71,11 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
       ) SELECT above AS id, COUNT(*) AS n, SUM(CASE WHEN done > 0 THEN 1 ELSE 0 END) AS done FROM sub GROUP BY above` : [],
   ]);
   const progress = new Map(await Promise.all(below.map(async (r) => {
-    const done = Number(r.done), n = Number(r.n);
-    return [Number(r.id), html`<progress class=-progress value=${done} max=${n} title="${await t`${done} of ${n} done`}"></progress>`] as const;
+    const id = Number(r.id), done = Number(r.done), n = Number(r.n);
+    const title = await t`${done} of ${n} done`;
+    return [id, id === root
+      ? html`<small title="${title}">${done} / ${n}</small>`
+      : html`<progress class=-progress value=${done} max=${n} title="${title}"></progress>`] as const;
   })));
   const sharedIds = new Set(shared.map(Number));
   const who = new Map(names.map((u) => [Number(u.id), person(u).name]));

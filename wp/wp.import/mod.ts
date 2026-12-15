@@ -27,6 +27,7 @@ type WxrItem = {
   origParent: number;
   title: string;
   slug: string;
+  link: string;
   type: string;
   status: string;
   sticky: boolean;
@@ -220,6 +221,7 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
       origParent: Number(tagValue(block, "wp:post_parent")) || 0,
       title: tagValue(block, "title") || "Untitled",
       slug: tagValue(block, "wp:post_name"),
+      link: tagValue(block, "link"),
       type,
       status,
       sticky: tagValue(block, "wp:is_sticky") === "1",
@@ -284,7 +286,8 @@ export async function importWxr(
     }
   }
   // the WordPress site title, unless the site has a name already
-  const siteName = tagValue(xml.split("<item>", 1)[0], "title");
+  const channel = xml.split("<item>", 1)[0];
+  const siteName = tagValue(channel, "title");
   if (siteName && app.modules.get("identity") && !await app.settings.identity.name) await app.settings.identity.name(siteName);
 
   // Optional attachment download into Qino dbFiles (with URL rewrite map + featured image map).
@@ -352,6 +355,15 @@ export async function importWxr(
       terms.set(tax + ":" + id, term);
     }
   }
+  // old links keep working: the address WordPress published leads to the imported node, unless the site uses it
+  const base = tagValue(channel, "link").replace(/\/*$/, "/");
+  const keepLink = async (item: WxrItem, node: Node) => {
+    if (item.status !== "publish" || !base.startsWith("http") || !item.link.startsWith(base)) return;
+    const request = item.link.slice(base.length);
+    if (!request || request.includes("?")) return;
+    const used = await app.db.one`SELECT 1 FROM page_redirect WHERE request = ${request} UNION ALL SELECT 1 FROM page_url WHERE url = ${request} LIMIT 1`;
+    if (!used) await app.db.table("page_redirect").insert({ request, redirect: String(node.id) });
+  };
   const pageByOrigId = new Map<number, Node>();
   const pageOf = new Map<WxrItem, Node>();
   const taken = new Map<Node, { url: string; holder: number }>();
@@ -372,6 +384,7 @@ export async function importWxr(
       if (same) {
         if (item.origId) pageByOrigId.set(item.origId, same);
         pageOf.set(item, same);
+        await keepLink(item, same);
         continue;
       }
       if (item.rawContent.trim()) continue;
@@ -384,6 +397,7 @@ export async function importWxr(
     });
     if (item.origId) pageByOrigId.set(item.origId, page);
     pageOf.set(item, page);
+    await keepLink(item, page);
     if (item.password) await setPagePassword(app, page.id, item.password);
     await page.title(targetLang, item.title);
     if (item.slug) {
@@ -530,7 +544,7 @@ export async function importWxr(
       await sibling.urlsGen(targetLang);
     }
   }
-  const products = shop ? await importProducts(app, all.filter(isProduct), { parent, lang: targetLang, files: fileByOrigId }) : 0;
+  const products = shop ? await importProducts(app, all.filter(isProduct), { parent, lang: targetLang, files: fileByOrigId, keepLink }) : 0;
   const missingPages = new Set<number>();
   const missingMedia = new Set<number>();
   const missingUsers = new Set<number>();
@@ -562,8 +576,10 @@ async function titled(parent: Node, title: string, lang: string): Promise<Node |
 }
 
 /** WooCommerce products into the site's first product list, else onto a page "Shop"; variations become
- *  variants. WooCommerce's default units: kg and cm. */
-async function importProducts(app: App, items: WxrItem[], { parent, lang, files }: { parent: Node; lang: string; files: Map<number, number> }) {
+ *  variants, categories and tags terms. WooCommerce's default units: kg and cm. */
+async function importProducts(app: App, items: WxrItem[], { parent, lang, files, keepLink }: {
+  parent: Node; lang: string; files: Map<number, number>; keepLink: (item: WxrItem, node: Node) => Promise<void>;
+}) {
   if (!items.some((item) => item.type === "product")) return 0;
   let list = await cms(app).nodeByModule("cms.cont.shop.category");
   if (!list) {
@@ -591,6 +607,12 @@ async function importProducts(app: App, items: WxrItem[], { parent, lang, files 
     await app.db.table("shop_product").ensure({ id: node.id, price: price(item.meta), ...sizes(item.meta) });
     const file = files.get(item.thumbnailId);
     if (file) await app.db.table("page_file").insert({ page_id: node.id, name: "img", file_id: file });
+    // its categories and tags; product_type and product_visibility are WooCommerce's bookkeeping
+    for (const term of item.terms) {
+      if (term.taxonomy !== "product_cat" && term.taxonomy !== "product_tag") continue;
+      await assignTerm(app, node.id, await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug }));
+    }
+    await keepLink(item, node);
     byOrigId.set(item.origId, node);
     count++;
   }

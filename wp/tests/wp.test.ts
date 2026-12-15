@@ -312,10 +312,12 @@ test("wp.import: WooCommerce products into the shop, its pages onto the site's",
     const item = (id: number, title: string, type: string, extra = "", parent = 0) => `<item><title>${title}</title>
       <wp:post_id>${id}</wp:post_id><wp:post_parent>${parent}</wp:post_parent><wp:post_type>${type}</wp:post_type>
       <wp:status>publish</wp:status>${extra}</item>`;
-    const wxr = `<rss><channel><title>Shop Site</title>
-      ${item(1, "Shop", "page")}
+    const wxr = `<rss><channel><title>Shop Site</title><link>https://old.test/wp</link>
+      ${item(1, "Shop", "page", "<link>https://old.test/wp/shop/</link>")}
       ${item(2, "Cart", "page", "<content:encoded><![CDATA[<!-- wp:shortcode -->[woocommerce_cart]<!-- /wp:shortcode -->]]></content:encoded>")}
-      ${item(3, "Mug", "product", `<content:encoded><![CDATA[<p>Stoneware</p>]]></content:encoded>` +
+      ${item(3, "Mug", "product", `<link>https://old.test/wp/product/mug/</link><content:encoded><![CDATA[<p>Stoneware</p>]]></content:encoded>
+        <category domain="product_type" nicename="simple"><![CDATA[simple]]></category>
+        <category domain="product_cat" nicename="kitchen"><![CDATA[Kitchen]]></category>` +
         meta({ _regular_price: "15", _sale_price: "12", _price: "12", _sku: "MUG", _weight: "0.4", _height: "9.5" }))}
       ${item(4, "Shirt", "product", meta({ _price: "25" }))}
       ${item(5, "Shirt - Blue, L", "product_variation", meta({ attribute_pa_color: "Blue", attribute_size: "L", _price: "25" }), 4)}
@@ -337,6 +339,10 @@ test("wp.import: WooCommerce products into the shop, its pages onto the site's",
     assertEquals(variants.map((v) => Number(v.price)), [2500, 2700]);
     const names = await Promise.all(variants.map(async (v) => String(await (await shirt.text(`variant_${v.id}`)).lang("en").get())));
     assertEquals(names, ["Blue, L", "Red"]);
+    assertEquals((await termsOfPage(app, mug.id)).map((t) => [t.taxonomy, t.name]), [["product-cat", "Kitchen"]]);
+    // the old address leads to it
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${"product/mug/"}`, String(mug.id));
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${"shop/"}`, String(shop.id));
   }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
 });
 
