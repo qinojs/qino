@@ -1,0 +1,8 @@
+[qcms-mod="backend.shop.orders"] {
+
+  /* cms.shop's orderTable(): price and total */
+  & .-lines :is(th, td):nth-child(n+4),
+  & .-lines td:last-child {
+    text-align: right;
+  }
+}

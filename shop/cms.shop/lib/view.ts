@@ -20,8 +20,9 @@ export async function lineImage(line: Line): Promise<HtmlString | ""> {
   return file ? cms_image(file, { alt: line.name, width: 60 }) : "";
 }
 
-/** An order as a table: its lines, what the shop added, tax and total. For the backend and the customer. */
-export async function orderTable(order: Order): Promise<HtmlString> {
+/** An order as a table: its lines, what the shop added, tax and total. For the backend and the customer.
+ *  `article` shows a line's name its own way, e.g. linked. */
+export async function orderTable(order: Order, { article = (line) => line.name }: { article?: (line: Line) => unknown } = {}): Promise<HtmlString> {
   const t = shopT(order.$app);
   const [currency, { rates, total }, lines, extras] = await Promise.all([order.currencyRow(), order.totals(), order.lines(), order.extras()]);
   const money = (v: number) => currency?.show(v) ?? v;
@@ -34,7 +35,7 @@ export async function orderTable(order: Order): Promise<HtmlString> {
     <th>${t`Total`}
   <tbody>${lines.map((l) => html.async`<tr>
     <td class=-image>${lineImage(l)}
-    <td>${l.name}<div class=-description>${l.describe().then(descriptionHtml)}</div>
+    <td>${article(l)}<div class=-description>${l.describe().then(descriptionHtml)}</div>
     <td>${Number(l.quantity)}
     <td>${money(Number(l.price))}
     <td>${money(l.total())}`)}

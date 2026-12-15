@@ -1,12 +1,12 @@
 import { html, sql, sqlSearch } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { orderTable, refOf, shopT } from "@qino/qino/cms.shop";
+import { orderTable, productUrl, refOf, shopT } from "@qino/qino/cms.shop";
 
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
-import type { Order, Party, Status } from "@qino/qino/cms.shop";
+import type { Line, Order, Party, Status } from "@qino/qino/cms.shop";
 
 const { name } = manifest;
 const STATUSES: Status[] = ["ordered", "paid", "canceled"];
@@ -63,14 +63,14 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
       <th>${t`Ordered`}
       <th>${t`Customer`}
       <th>${t`Country`}
-      <th>${t`Total`}
+      <th style="text-align:right">${t`Total`}
       <th>${t`Status`}
     <tbody>${orders.slice(0, PER_PAGE).map(async (o) => html.async`<tr u2-href>
       <td><a href="${link({ id: o.$id })}">${o.$id}</a>
       <td>${date(carts ? o.created : o.ordered)}
       <td>${o.party("bill")?.name}
       <td>${o.country}
-      <td>${(await o.currencyRow())?.show(carts ? (await o.totals()).total : Number(o.total)) ?? o.total}
+      <td style="text-align:right">${(await o.currencyRow())?.show(carts ? (await o.totals()).total : Number(o.total)) ?? o.total}
       <td>${names[o.status] ?? o.status}`)}
   </table>
   <div>
@@ -78,6 +78,16 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
     ${more ? html.async`<a href="${link({ page: page + 1 })}">${t`Older`}</a>` : ""}
   </div>
 </div>`;
+}
+
+/** A line's name, linked to its product in the backend and, if that is online, to its page; plain where the product is gone. */
+async function article(node: Node, line: Line): Promise<unknown> {
+  const product = line.product_id ? await line.product() : undefined;
+  const page = await product?.node();
+  if (!product || !page?.exists()) return line.name;
+  const [target, online] = await Promise.all([node.cms.nodeByModule("cms.backend.shop.products"), page.isOnline()]);
+  const name = target ? html`<a href="${backend.toUrl(await target.url(), { id: product.$id })}">${line.name}</a>` : line.name;
+  return html.async`${name}${online ? html.async` <a href="${productUrl(product)}" target=_blank title="${shopT(node.app)`Open the page`}"><u2-ico inline icon=open_in_new>↗</u2-ico></a>` : ""}`;
 }
 
 /** One order as it was placed: lines, what the shop added, totals, parties, and what to do with it. */
@@ -89,7 +99,7 @@ async function detail(node: Node, id: number): Promise<HtmlString> {
   return html.async`<div class=u2-flex data-order="${id}">
   <div class=u2-card>
     <div class=-head>${t`Order`} ${id} · ${(await labels(app))[order.status] ?? order.status}</div>
-    ${orderTable(order)}
+    <div class=-lines style="padding:0">${orderTable(order, { article: (line) => article(node, line) })}</div>
   </div>
   <div class=u2-card>
     <div class=-head>${t`Customer`}</div>
@@ -121,4 +131,4 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
   return { ok: true };
 }
 
-export const cms = { node: { render, api, js: ["pub/main.js"] } };
+export const cms = { node: { render, api, css: ["pub/main.css"], js: ["pub/main.js"] } };

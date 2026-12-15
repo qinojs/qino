@@ -49,7 +49,7 @@ function newestOrders(app: App, url: string): Promise<HtmlString[]> {
     <td><a href="${backend.toUrl(url, { id: o.$id })}">${o.$id}</a>
     <td>${u2.el.time(o.ordered)}
     <td>${o.party("bill")?.name}
-    <td>${(await o.currencyRow())?.show(Number(o.total)) ?? o.total}`)));
+    <td style="text-align:right">${(await o.currencyRow())?.show(Number(o.total)) ?? o.total}`)));
 }
 
 async function bestsellers(app: App, url: string): Promise<HtmlString[]> {
@@ -93,7 +93,7 @@ async function backendDashboardWidget(app: App, page: Node): Promise<HtmlString>
     <tbody>${orders.map(async (o) => html.async`<tr u2-href>
       <td>${url ? html`<a href="${backend.toUrl(url, { id: o.$id })}">${o.$id}</a>` : o.$id}
       <td>${o.party("bill")?.name}
-      <td>${(await o.currencyRow())?.show(Number(o.total)) ?? o.total}
+      <td style="text-align:right">${(await o.currencyRow())?.show(Number(o.total)) ?? o.total}
       <td>${status[o.status]}`)}
   </table>` : ""}`;
 }
