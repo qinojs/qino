@@ -717,5 +717,19 @@
   "Send code again": "Code erneut senden",
   "Verification code sent.": "Bestätigungscode gesendet.",
   "Yes": "Ja",
-  "Copied.": "Kopiert."
+  "Copied.": "Kopiert.",
+  "Version": "Version",
+  "Server": "Server",
+  "failed": "fehlgeschlagen",
+  "Languages": "Sprachen",
+  "Public address": "Öffentliche Adresse",
+  "Development mode": "Entwicklungsmodus",
+  "on": "ein",
+  "Largest tables": "Größte Tabellen",
+  "Largest folders": "Größte Ordner",
+  "All variables": "Alle Variablen",
+  "Used by this app": "Von dieser App belegt",
+  "Disk space": "Speicherplatz",
+  "Free disk space": "Freier Speicherplatz",
+  "{0} more": "{0} weitere"
 }

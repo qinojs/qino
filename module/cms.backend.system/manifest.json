@@ -1,6 +1,6 @@
 {
   "name": "cms.backend.system",
-  "description": "Shows runtime, database, cache, and health information.",
+  "description": "Shows health, version, server, database and storage information.",
   "dependencies": [
     "cms.backend"
   ],
@@ -8,11 +8,13 @@
     "healthChecks.ts",
     "lib/healthRegistry.ts",
     "lib/instanceMarker.ts",
+    "lib/sizeTable.ts",
     "lib/solutions.ts",
     "manifest.json",
     "mod.ts",
     "nodeApi.ts",
-    "parts/statistic.ts",
+    "parts/database.ts",
+    "parts/storage.ts",
     "plugin.ts",
     "pub/main.css",
     "pub/main.js",

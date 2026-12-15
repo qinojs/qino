@@ -1,11 +1,13 @@
-import { fs, html, sql, sys } from "@qino/qino";
+import { html, sys } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import * as u2 from "@qino/qino/u2";
 
+import denoJson from "../../deno.json" with { type: "json" };
 import { findCheck, getHealthChecks } from "./lib/healthRegistry.ts";
 import { cap, solutionsHtml } from "./lib/solutions.ts";
 import { markInstance } from "./lib/instanceMarker.ts";
-import statistic, { dbTableStats, details as statisticDetails } from "./parts/statistic.ts";
+import { database, dbSizes, dbVariables } from "./parts/database.ts";
+import storage from "./parts/storage.ts";
 import api from "./nodeApi.ts";
 
 import type { App, HtmlString } from "@qino/qino";
@@ -21,215 +23,116 @@ export async function install({ app }: { app: App }): Promise<void> {
   await backend.install(app, "cms.backend.system", { en: "System", de: "System" });
 }
 
-async function render(node: Node) {
-  const app = node.app;
-  const { t, db } = app;
+/** Severities that mean something is wrong; the others are maintenance and stay on the health page. */
+const PROBLEMS = ["error", "warning", "notice"];
 
-  // ── server info ────────────────────────────────────────────────────────
-
-  const mem = sys.memoryUsage();
-  const load = sys.loadavg();
-  const now = Date.now();
-  const appStartIso = new Date(now - performance.now()).toISOString();
-  const osStartIso  = new Date(now - sys.osUptime() * 1000).toISOString(); // requires --allow-sys
-
-  const serverInfoHtml = html.async`
-<div class=u2-card style="flex-basis: auto">
-  <div class=-head>${t`System info`}</div>
-  <div style="padding:0">
-    <table class=u2-table style="white-space:nowrap">
-      <tr><td>${t`Runtime`}:<td>${sys.runtime}
-      <tr><td>${t`PID`}:<td>${sys.pid}
-      <tr><td>${t`App Uptime`}:<td>${u2.el.time(appStartIso, { second: true })}
-      <tr><td>${t`Server Uptime`}:<td>${u2.el.time(osStartIso, { second: true })}
-      <tr><td>${t`System Load`}:<td>${load[0].toFixed(2)} (1m) / ${load[1].toFixed(2)} (5m)
-      <tr><td>${t`Heap (Used/Total)`}:<td><u2-bytes>${mem.heapUsed}</u2-bytes> / <u2-bytes>${mem.heapTotal}</u2-bytes>
-      <tr><td>${t`External`}:<td><u2-bytes>${mem.external}</u2-bytes>
-      <tr><td>${t`RSS (actual RAM)`}:<td><u2-bytes>${mem.rss}</u2-bytes>
-      <tr><td>${t`APP-Path`}:<td>${app.dir}
-    </table>
+// Whatever takes time is an empty `cms-part` here, which the client loads after the page.
+function render(node: Node) {
+  const { t } = node.app;
+  return html.async`
+<div class=u2-flex>
+  ${health(node)}
+  ${qino(node.app)}
+  ${server(node.app)}
+  ${database(node)}
+  <div class=u2-card>
+    <div class=-head>${t`Disk space`}</div>
+    <div cms-part=storage aria-busy=true style="padding:0">…</div>
   </div>
 </div>`;
+}
 
-  // ── health checks ──────────────────────────────────────────────────────
-  // Placeholders only — the client runs the checks one by one through the `health-item` part.
-  const items = (await getHealthChecks(app)).map(({ type, mod, name }) =>
+// Placeholders only — the client runs the checks one by one through the `health-item` part.
+async function health(node: Node) {
+  const { app } = node;
+  const { t } = app;
+  const items = (await getHealthChecks(app)).filter(({ type }) => PROBLEMS.includes(type)).map(({ type, mod, name }) =>
     html`<div class=healthy_item data-type="${type}" data-mod="${mod}" data-name="${name}">
   <small>${mod}</small><br>
   <strong>${cap(name)}</strong>
 </div>`
   );
-
-  const healthBox = html.async`
+  return html.async`
 <div class=u2-card>
   <div class=-head>${t`Health`}</div>
   <div class=-body style="max-height:43.75rem">
     <div class=healthy_container>
       ${items}
       <span class=-allok hidden style="color:green">&#10003; ${t`All OK`}</span>
+      ${healthLink(node)}
     </div>
   </div>
 </div>`;
+}
 
-  // ── db config (per dialect) ──────────────────────────────────────────────
-  const dbBox = renderDbBox(node);
+async function healthLink(node: Node) {
+  const url = (await backend.toModuleUrl(node, "cms.backend.system.health"))();
+  return url ? html.async`<a href="${url}">${node.app.t`All checks`}</a>` : "";
+}
 
-  // ── locales / time ─────────────────────────────────────────────────────
-  const osIso   = new Date().toISOString();
-  const dbIso   = String(await db.one`${sql.raw(dbUtcNowSql(db.dialect))}`);
-  const localesBox = html.async`
+/** The version in a pinned CDN url: ".../u2@2.0.0/" → "2.0.0". */
+const pinned = (url: string) => url.match(/@v?([^/@]+)\/$/)?.[1];
+
+async function qino(app: App) {
+  const { t, modules, languages } = app;
+  const address = await app.settings.core.url;
+  const failed = modules.failures().size;
+  return html.async`
 <div class=u2-card>
-  <div class=-head>${t`Time`}</div>
+  <div class=-head>Qino</div>
   <div style="padding:0">
     <table class=u2-table>
-      <tr>
-        <td>${t`OS`}
-        <td>${osIso.slice(0, 19).replace("T", " ")}
-        <td>UTC+0
-      <tr>
-        <td>${t`DB`}
-        <td>${dbIso.slice(0, 19).replace("T", " ")}
-        <td>UTC+0
-      <tr>
-        <td>${t`Browser`}
-        <td class=-browser-time>
-        <td class=-browser-tz>
+      <tr><td>${t`Version`}:<td>${denoJson.version}
+      <tr><td>u2:<td>${pinned(denoJson.imports["@qino/u2/"])}
+      <tr><td>item.js:<td>${pinned(denoJson.imports["@qino/item-cdn/"])}
+      <tr><td>${t`Modules`}:<td>${modules.linked().length}${failed ? html.async` <span class=u2-badge style="--color:var(--red)">${failed} ${t`failed`}</span>` : ""}
+      <tr><td>${t`Languages`}:<td>${languages.all.join(", ")}
+      <tr><td>${t`Public address`}:<td>${address ? backend.link(address) : "–"}
+      <tr><td>${t`Development mode`}:<td>${app.dev ? t`on` : t`off`}
+      <tr><td>${t`Directory`}:<td>${app.dir}
     </table>
   </div>
 </div>`;
+}
 
-  // ── storage ───────────────────────────────────────────────────────────
-  const statsBox = html.async`
-<div class=u2-card>
-  <div class=-head>${t`Storage`}</div>
-  ${statistic(node)}
-</div>`;
-
+function server(app: App) {
+  const { t } = app;
+  const osStart = new Date(Date.now() - sys.osUptime() * 1000).toISOString(); // requires --allow-sys
   return html.async`
-<div class=u2-flex>
-  ${serverInfoHtml}
-  ${healthBox}
-  ${dbBox}
-  ${localesBox}
-  ${statsBox}
-</div>`;
-}
-
-export async function backendDashboardWidget(app: App): Promise<HtmlString> {
-  const t = app.t;
-  let errors = 0, warnings = 0;
-  for (const { type, run } of await getHealthChecks(app)) {
-    if (type !== "error" && type !== "warning") continue; // the other severities are not counted, so do not pay for them
-    try { if (!await run()) continue; } catch { continue; }
-    type === "error" ? errors++ : warnings++;
-  }
-
-  const badge = (n: number, label: string, color: string) =>
-    n ? html`<span class=u2-badge style="--color:${color}">${n} ${label}</span> ` : "";
-
-  const statusHtml = (errors || warnings)
-    ? html`${badge(errors, await t`Errors`, "var(--red)")}${badge(warnings, await t`Warnings`, "var(--orange)")}`
-    : html`<span style="color:var(--green)">&#10003; ${await t`All OK`}</span>`;
-
-  // DB top tables
-  const tables = await dbTableStats(app.db).catch(() => []);
-  tables.sort((a, b) => b.bytes - a.bytes);
-  const dbRows = tables.slice(0, 3).map((tbl) =>
-    html`<tr><td>${tbl.name}<td style="text-align:right"><u2-bytes>${tbl.bytes}</u2-bytes>`
-  );
-
-  // Cache size
-  let cacheSize = 0, cacheCount = 0;
-  async function measureCache(dir: string) {
-    for (const entry of await fs.list(dir).catch(() => [])) {
-      if (entry.isDirectory) { await measureCache(dir + entry.name + "/"); continue; }
-      cacheSize += await fs.size(dir + entry.name, { ttl: 0 }) ?? 0;
-      cacheCount++;
-    }
-  }
-  await measureCache(app.dir + "cache/");
-
-  return html.async`<div class=-body>${statusHtml}</div>
-<div style="overflow:auto; padding:0">
-<table class=u2-table style="white-space:nowrap">${systemInfoRows(app)}</table>
-<table class=u2-table style="white-space:nowrap;margin-top:1px">
-  <thead><tr><th>${t`Top DB tables`}<th style="text-align:right">${t`Size`}
-  <tbody>${dbRows}
-</table>
-<table class=u2-table style="white-space:nowrap;margin-top:1px">
-  <tr><td>${t`Cache files`}:<td>${cacheCount}
-  <tr><td>${t`Cache size`}:<td><u2-bytes>${cacheSize}</u2-bytes>
-</table>
-</div>`;
-}
-
-function systemInfoRows(app: App) {
-  const t = app.t;
-  const mem = sys.memoryUsage();
-  const load = sys.loadavg();
-  const appStartIso = new Date(Date.now() - performance.now()).toISOString();
-  return html.async`
-  <tr><td>${t`Runtime`}:<td>${sys.runtime}
-  <tr><td>${t`Uptime`}:<td>${u2.el.time(appStartIso, { second: true })}
-  <tr><td>${t`Load (1m/5m/15m)`}:<td>${load[0].toFixed(2)} / ${load[1].toFixed(2)} / ${load[2].toFixed(2)}
-  <tr><td>${t`RAM (RSS)`}:<td><u2-bytes>${mem.rss}</u2-bytes>
-  <tr><td>${t`Heap`}:<td><u2-bytes>${mem.heapUsed}</u2-bytes> / <u2-bytes>${mem.heapTotal}</u2-bytes>
-  <tr><td>${t`External`}:<td><u2-bytes>${mem.external}</u2-bytes>`;
-}
-
-// SQL for "now in UTC" as an ISO string, independent of driver date parsing.
-function dbUtcNowSql(dialect: string) {
-  if (dialect === "postgres") return `SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-  if (dialect === "sqlite") return "SELECT strftime('%Y-%m-%dT%H:%M:%SZ','now')";
-  return "SELECT DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%dT%H:%i:%sZ')";
-}
-
-const kvTable = (rows: [string, string][]) =>
-  html`<table class=u2-table><tbody>${rows.map(([k, v]) => html`<tr><td>${k}<td>${v}`)}</table>`;
-
-// Summary card with a "Details" button that lazy-loads the dialect-specific `db-details` part.
-function dbCard(title: string, summaryRows: HtmlString[]) {
-  return html`
 <div class=u2-card>
-  <div class=-head>${title}</div>
-  <table class=u2-table style="width:auto"><tbody>${summaryRows}</table>
-  <div class=-body cms-part=db-details style="max-width:30rem; max-height:30rem; overflow:auto">
-    <button data-load-part=db-details>Details</button>
+  <div class=-head>${t`Server`}</div>
+  <div style="padding:0">
+    <table class=u2-table>
+      ${processRows(app)}
+      <tr><td>${t`Server Uptime`}:<td>${u2.el.time(osStart, { second: true })}
+      <tr><td>${t`PID`}:<td>${sys.pid}
+    </table>
   </div>
 </div>`;
 }
 
-function renderDbBox(node: Node) {
-  if (node.app.db.dialect === "postgres") return postgresBox(node);
-  if (node.app.db.dialect === "sqlite") return sqliteBox(node);
-  return mysqlBox(node);
+function processRows({ t }: App) {
+  const mem = sys.memoryUsage();
+  const load = sys.loadavg();
+  const appStart = new Date(Date.now() - performance.now()).toISOString();
+  return html.async`
+  <tr><td>${t`Runtime`}:<td>${sys.runtime}
+  <tr><td>${t`App Uptime`}:<td>${u2.el.time(appStart, { second: true })}
+  <tr><td>${t`Load (1m/5m/15m)`}:<td>${load.map((n) => n.toFixed(2)).join(" / ")}
+  <tr><td>${t`RAM (RSS)`}:<td><u2-bytes>${mem.rss}</u2-bytes>
+  <tr><td>${t`Heap`}:<td><u2-bytes>${mem.heapUsed}</u2-bytes> / <u2-bytes>${mem.heapTotal}</u2-bytes>`;
 }
 
-async function mysqlBox(node: Node) {
-  const db = node.app.db;
-  const RELEVANT = ["version", "max_allowed_packet", "innodb_buffer_pool_size", "max_connections"];
-  const map = await db.indexCol<string>`SHOW VARIABLES WHERE ${sql.in("Variable_name", RELEVANT)}`;
-  const fmt = (name: string, value: string) =>
-    (name === "max_allowed_packet" || name === "innodb_buffer_pool_size")
-      ? (Number(value) / 1024 / 1024).toFixed(1) + " MB" : value;
-  const rows = RELEVANT.map((n) => html`<tr><td>${n}<td>${fmt(n, map.get(n) ?? "")}`);
-  return dbCard("MySQL", rows);
-}
-
-async function postgresBox(node: Node) {
-  const db = node.app.db;
-  const NAMES = ["server_version", "max_connections", "shared_buffers", "work_mem"];
-  const rows = await db.query`SELECT name, setting, unit FROM pg_settings WHERE ${sql.in("name", NAMES)} ORDER BY name`;
-  const body = rows.map((r: Record<string, string>) => html`<tr><td>${r.name}<td>${r.setting + (r.unit ? " " + r.unit : "")}`);
-  return dbCard("PostgreSQL", body);
-}
-
-async function sqliteBox(node: Node) {
-  const db = node.app.db;
-  const PRAGMAS = ["journal_mode", "page_size", "foreign_keys"];
-  const rows = [html`<tr><td>version<td>${await db.one`SELECT sqlite_version()`}`];
-  for (const p of PRAGMAS) rows.push(html`<tr><td>${p}<td>${await db.one`PRAGMA ${sql.raw(p)}`}`);
-  return dbCard("SQLite", rows);
+// Only what is known at once: the dashboard waits for its widgets.
+export async function backendDashboardWidget(app: App, page: Node): Promise<HtmlString> {
+  const link = await healthLink(page);
+  return html.async`<div style="overflow:auto; padding:0">
+<table class=u2-table style="white-space:nowrap">
+  <tr><td>Qino:<td>${denoJson.version}
+  ${processRows(app)}
+</table>
+</div>
+${link ? html.async`<div class=-body>${app.t`Health`}: ${link}</div>` : ""}`;
 }
 
 // One health box, run on demand: nothing when the check passes.
@@ -246,22 +149,6 @@ async function healthItem(node: Node, { vars }: { vars: Record<string, unknown> 
   <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;margin-top:.5rem">${solutionsHtml(data)}</div>`;
 }
 
-async function dbDetails(node: Node) {
-  const db = node.app.db;
-  if (db.dialect === "postgres") {
-    const rows = await db.query`SELECT name, setting FROM pg_settings ORDER BY name`;
-    return kvTable(rows.map((r: Record<string, string>) => [r.name, String(r.setting)]));
-  }
-  if (db.dialect === "sqlite") {
-    const PRAGMAS = ["journal_mode", "page_size", "cache_size", "foreign_keys", "synchronous", "auto_vacuum"];
-    const rows: [string, string][] = [];
-    for (const p of PRAGMAS) rows.push([p, String(await db.one`PRAGMA ${sql.raw(p)}` ?? "")]);
-    return kvTable(rows);
-  }
-  const vars = await db.query`SHOW VARIABLES`;
-  return kvTable(vars.map((r: Record<string, string>) => [r.Variable_name, String(r.Value)]));
-}
-
 export const cms = {
   node: {
     css: ["pub/main.css"],
@@ -269,9 +156,9 @@ export const cms = {
     render,
     api,
     parts: {
-      statistic,
-      "statistic-details": statisticDetails,
-      "db-details": dbDetails,
+      storage,
+      "db-sizes": dbSizes,
+      "db-variables": dbVariables,
       "health-item": healthItem,
     },
   },
