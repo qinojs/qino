@@ -1,4 +1,4 @@
-import { Access, s, sqlSearch } from "@qino/qino";
+import { Access, s, sql, sqlSearch } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 import { backend } from "@qino/qino/cms.backend";
 
@@ -11,11 +11,24 @@ const EDITORIAL_GROUPS = [
   { name: "subscriber", cms_access: 0 },
 ];
 
-/** Seed standard WordPress-like editorial groups if missing. */
+// where WordPress users go out of habit; a redirect is only looked up for an address nothing else has
+const WP_ADMIN = ["wp-admin", "wp-admin/", "wp-login.php"];
+
+/** Seed standard WordPress-like editorial groups if missing; lead /wp-admin and /wp-login.php to the backend. */
 export async function install({ app }: { app: App }): Promise<void> {
   for (const g of EDITORIAL_GROUPS) {
     if (!await app.db.one`SELECT id FROM grp WHERE name = ${g.name}`) await app.db.table("grp").insert(g);
   }
+  const page = await (await cms(app).nodeByModule("cms.backend"))?.page();
+  if (!page) return;
+  for (const request of WP_ADMIN) {
+    if (!await app.db.one`SELECT 1 FROM page_redirect WHERE request = ${request}`) await app.db.table("page_redirect").insert({ request, redirect: String(page.id) });
+  }
+}
+
+export async function uninstall({ app }: { app: App }): Promise<void> {
+  const page = await (await cms(app).nodeByModule("cms.backend"))?.page();
+  if (page) await app.db.exec`DELETE FROM page_redirect WHERE redirect = ${String(page.id)} AND ${sql.in("request", WP_ADMIN)}`;
 }
 
 /** Only who may open the backend: its page is accessible. */

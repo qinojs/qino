@@ -346,6 +346,126 @@ test("wp.import: WooCommerce products into the shop, its pages onto the site's",
   }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
 });
 
+test("wp.import: posts go to the posts page, the one page WordPress left empty", async () => {
+  await withWpApp(["wp.import", "cms.cont.wp.blog"], async (app) => {
+    const item = (id: number, title: string, type: string, extra = "") => `<item><title>${title}</title>
+      <wp:post_id>${id}</wp:post_id><wp:post_type>${type}</wp:post_type><wp:status>publish</wp:status>${extra}</item>`;
+    const text = (html: string) => `<content:encoded><![CDATA[${html}]]></content:encoded>`;
+    const wxr = `<rss><channel><title>Blog Site</title>
+      ${item(1, "About", "page", text("<p>About us</p>"))}
+      ${item(2, "News", "page")}
+      ${item(3, "First", "post", "<wp:post_name>first</wp:post_name>" + text("<p>One</p>") +
+        `<category domain="category" nicename="news"><![CDATA[News]]></category><category domain="language" nicename="en"><![CDATA[English]]></category>`)}
+      ${item(4, "Second", "post", text("<p>Two</p>"))}
+    </channel></rss>`;
+    const { pageIds: [about, news, first, second] } = await importWxr(app, wxr, { lang: "en" });
+    const list = await cms(app).nodeByModule("cms.cont.wp.blog");
+    assertEquals((await list!.page()).id, news);
+    for (const id of [first, second]) assertEquals(Number((await cms(app).node(id)).vs.basis), news);
+    assertEquals(Number((await cms(app).node(about)).vs.basis), 1);
+    assertEquals(await (await cms(app).node(first)).urlSeo("en"), "en/first");
+    // Polylang's language is its bookkeeping, no term
+    assertEquals((await termsOfPage(app, first)).map((t) => t.name), ["News"]);
+
+    // a second import finds the blog
+    const again = await importWxr(app, `<rss><channel>${item(5, "Third", "post", text("<p>Three</p>"))}</channel></rss>`, { lang: "en" });
+    assertEquals(Number((await cms(app).node(again.pageIds[0])).vs.basis), news);
+  });
+});
+
+test("wp.import: embeds become embed blocks, [caption] a figure", async () => {
+  await withWpApp(["wp.import", "cms.cont.wp.oembed"], async (app) => {
+    const video = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    const content = `<p>Intro</p>
+<!-- wp:embed {"url":"${video}","type":"video","providerNameSlug":"youtube"} -->
+<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">${video}</div></figure>
+<!-- /wp:embed -->
+[caption id="attachment_1" width="300"]<img src="a.jpg" alt="A"> A sunset[/caption]
+[embed]https://unknown.test/x[/embed]`;
+    const wxr = `<rss><channel><item><title>Media</title><wp:post_id>1</wp:post_id><wp:post_type>page</wp:post_type>
+      <wp:status>publish</wp:status><content:encoded><![CDATA[${content}]]></content:encoded></item></channel></rss>`;
+    const { pageIds: [id] } = await importWxr(app, wxr, { lang: "en" });
+    const flex = await (await cms(app).node(id)).cont("main", "cms.cont.flexible");
+    const blocks = await Promise.all([...(await flex.conts()).values()].map(async (section) => {
+      const [block] = [...(await section.conts()).values()];
+      return block.vs.module === "cms.cont.text" ? String(await (await block.text("main")).lang("en").get()) : String(block.settings.url());
+    }));
+    assertEquals(blocks, [
+      "<h1>Media</h1><p>Intro</p>",
+      video,
+      '<figure><img src="a.jpg" alt="A"><figcaption>A sunset</figcaption></figure>',
+      '<p><a href="https://unknown.test/x">https://unknown.test/x</a></p>',
+    ]);
+  });
+});
+
+test("wp.import: Polylang translations become the languages of one page", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.langs("de,fr");
+    const item = (id: number, title: string, lang: string, group: string, extra = "") => `<item><title>${title}</title>
+      <link>https://old.test/${lang}/${id}/</link><wp:post_id>${id}</wp:post_id><wp:post_type>page</wp:post_type>
+      <wp:status>publish</wp:status>${extra}
+      <category domain="language" nicename="${lang}"><![CDATA[${lang}]]></category>
+      <category domain="post_translations" nicename="${group}"><![CDATA[${group}]]></category></item>`;
+    const text = (html: string) => `<content:encoded><![CDATA[${html}]]></content:encoded>`;
+    const wxr = `<rss><channel><title>Bilingual</title><link>https://old.test</link>
+      ${item(1, "Über uns", "de", "pll_a", "<wp:post_name>ueber-uns</wp:post_name>" + text("<p>Wir</p>"))}
+      ${item(2, "À propos", "fr", "pll_a", "<wp:post_name>a-propos</wp:post_name>" + text("<p>Nous</p>"))}
+      ${item(3, "Team", "de", "pll_b", "<wp:post_parent>1</wp:post_parent>" + text("<p>Alle</p>"))}
+      ${item(4, "Équipe", "fr", "pll_b", "<wp:post_parent>2</wp:post_parent>" + text("<p>Tous</p>"))}
+      ${item(5, "Only English", "en", "", text("<p>Hi</p>"))}
+    </channel></rss>`;
+    const res = await importWxr(app, wxr);
+    assertEquals(res.imported, 3);
+    const [about, team, other] = await Promise.all(res.pageIds.map((id) => cms(app).node(id)));
+    assertEquals([String(await about.title("de")), String(await about.title("fr"))], ["Über uns", "À propos"]);
+    assertEquals([await about.urlSeo("de"), await about.urlSeo("fr")], ["de/ueber-uns", "fr/a-propos"]);
+    const [section] = [...(await (await about.cont("main", "cms.cont.flexible")).conts()).values()];
+    const block = await (await section.cont("main", "cms.cont.text")).text("main");
+    assertEquals([String(await block.lang("de").get()), String(await block.lang("fr").get())],
+      ["<h1>Über uns</h1><p>Wir</p>", "<h1>À propos</h1><p>Nous</p>"]);
+    assertEquals(Number(team.vs.basis), about.id); // the translated parent is the same page
+    assertEquals(String(await team.title("fr")), "Équipe");
+    assertEquals(String(await other.title("de")), "Only English"); // a language the site lacks: its default
+    // both old addresses lead to the page
+    assertEquals(await app.db.query`SELECT request FROM page_redirect WHERE redirect = ${String(about.id)} ORDER BY request`
+      .then((rows) => rows.map((r) => r.request)), ["de/1/", "fr/2/"]);
+  });
+});
+
+test("wp.backend_ux: /wp-admin and /wp-login.php lead to the backend", async () => {
+  await withWpApp(["wp.backend_ux"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const backend = await (await cms(app).nodeByModule("cms.backend"))!.page();
+    for (const path of ["wp-admin", "wp-admin/", "wp-login.php"]) {
+      const res = await app.fetch(new Request(`https://example.test/${path}`));
+      assertEquals(res.status, 301);
+      assertEquals(new URL(res.headers.get("location")!).pathname, "/" + await backend.urlSeo(app.languages.def));
+    }
+  });
+});
+
+test("wp.import: Yoast titles, descriptions and noindex, not its templates", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    const meta = (pairs: Record<string, string>) => Object.entries(pairs)
+      .map(([k, v]) => `<wp:postmeta><wp:meta_key>${k}</wp:meta_key><wp:meta_value><![CDATA[${v}]]></wp:meta_value></wp:postmeta>`).join("");
+    const item = (id: number, title: string, extra: string) => `<item><title>${title}</title><wp:post_id>${id}</wp:post_id>
+      <wp:post_type>page</wp:post_type><wp:status>publish</wp:status><content:encoded><![CDATA[<p>x</p>]]></content:encoded>${extra}</item>`;
+    const wxr = `<rss><channel>
+      ${item(1, "Offer", meta({ _yoast_wpseo_title: "Best offer in town", _yoast_wpseo_metadesc: "All you need.", "_yoast_wpseo_opengraph-title": "Look!" }))}
+      ${item(2, "Thanks", meta({ _yoast_wpseo_title: "%%title%% %%sep%% %%sitename%%", "_yoast_wpseo_meta-robots-noindex": "1" }))}
+    </channel></rss>`;
+    const { pageIds: [offer, thanks] } = await importWxr(app, wxr, { lang: "en" });
+    const text = async (id: number, name: string) => {
+      const texts = await (await cms(app).node(id)).texts();
+      return texts.has(name) ? String(await texts.get(name)!.lang("en").get()) : undefined;
+    };
+    assertEquals(await Promise.all(["_title", "_description", "_share_title"].map((n) => text(offer, n))), ["Best offer in town", "All you need.", "Look!"]);
+    assertEquals(await text(thanks, "_title"), undefined);
+    assertEquals([!!(await cms(app).node(offer)).vs.searchable, !!(await cms(app).node(thanks)).vs.searchable], [true, false]);
+  });
+});
+
 test("wp.import: Contact Form 7 templates become form fields", () => {
   const { fields, submit } = cf7Fields(`<label> Your name
     [text* your-name autocomplete:name] </label>

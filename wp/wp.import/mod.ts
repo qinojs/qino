@@ -1,6 +1,7 @@
 import { hee, sql, unhee, unixTime } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 
+import { resolveEmbed } from "../cms.cont.wp.oembed/plugin.ts";
 import { expand, fieldTaxonomies, matchesBlock, valueFields } from "../wp.acf/fields.ts";
 import { fromMeta } from "../wp.acf/meta.ts";
 import { definitions, setPageFields } from "../wp.acf/mod.ts";
@@ -40,6 +41,9 @@ type WxrItem = {
   pubDate: number;
   terms: { taxonomy: string; slug: string; name: string }[];
   comments: WxrComment[];
+  /** Polylang: the item's language and the group of its translations */
+  lang: string;
+  translations: string;
 };
 
 const stripCdata = (s: string) => s.replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1").replaceAll("]]]]><![CDATA[>", "]]>").trim();
@@ -56,6 +60,38 @@ function tagValue(xml: string, tag: string): string {
 function cleanGutenbergHtml(html: string): string {
   return html.replace(/<!--\s*\/?wp:[\s\S]*?-->/g, "").trim();
 }
+
+/** `[caption]` (classic editor) as the figure WordPress renders it. */
+export const captions = (html: string) => html.replace(/\[caption[^\]]*\]\s*((?:<a\b[^>]*>\s*)?<img\b[^>]*>(?:\s*<\/a>)?)([\s\S]*?)\[\/caption\]/g,
+  (_, img, text) => `<figure>${img}${text.trim() ? `<figcaption>${text.trim()}</figcaption>` : ""}</figure>`);
+
+/** The first embed in it: a block (`wp:embed`, older `wp:core-embed/…`) or an `[embed]` shortcode. */
+function findEmbed(html: string): { index: number; length: number; url: string } | undefined {
+  const m = html.match(/<!--\s*wp:(embed|core-embed\/[\w-]+)\s*(\{[\s\S]*?\})?\s*-->[\s\S]*?<!--\s*\/wp:\1\s*-->|\[embed[^\]]*\]\s*(\S+?)\s*\[\/embed\]/);
+  if (!m) return;
+  let url = m[3] ?? "";
+  try { url ||= String(JSON.parse(m[2] ?? "{}").url ?? ""); }
+  catch { /* no attributes */ }
+  return { index: m.index!, length: m[0].length, url };
+}
+
+/** What Yoast or Rank Math keep for search engines and shared links. A value with template variables
+ *  (`%%title%% %%sep%% %%sitename%%`) is the plugin's default: Qino makes its own. */
+function seoMeta(meta: Record<string, string>) {
+  const own = (...keys: string[]) => keys.map((key) => meta[key]?.trim()).find((value) => value && !/%[\w-]+%/.test(value)) ?? "";
+  return {
+    title: own("_yoast_wpseo_title", "rank_math_title"),
+    description: own("_yoast_wpseo_metadesc", "rank_math_description"),
+    shareTitle: own("_yoast_wpseo_opengraph-title", "rank_math_facebook_title"),
+    shareDescription: own("_yoast_wpseo_opengraph-description", "rank_math_facebook_description"),
+    noindex: meta["_yoast_wpseo_meta-robots-noindex"] === "1" || /noindex/.test(meta.rank_math_robots ?? ""),
+  };
+}
+
+/** Taxonomies WordPress and its plugins keep for themselves: the menu, the theme, Polylang's languages and
+ *  translation groups, WooCommerce's product types and visibility. */
+const bookkeeping = new Set(["nav_menu", "wp_theme", "wp_template_part_area", "language", "post_translations",
+  "term_language", "term_translations", "product_type", "product_visibility"]);
 
 /** Without what WooCommerce renders itself: its shortcodes and blocks (cart, checkout, my account). */
 const withoutWoo = (html: string) => html
@@ -181,9 +217,13 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
     if (status === "trash" || status === "auto-draft") continue;
 
     const terms: WxrItem["terms"] = [];
+    let lang = "", translations = "";
     const catRe = /<category\s+domain="([^"]+)"\s+nicename="([^"]+)"[^>]*>([\s\S]*?)<\/category>/gi;
     let cm: RegExpExecArray | null;
     while ((cm = catRe.exec(block))) {
+      if (cm[1] === "language") lang = cm[2];
+      if (cm[1] === "post_translations") translations = cm[2];
+      if (bookkeeping.has(cm[1])) continue;
       const domain = cm[1] === "post_tag" ? "tag" : cm[1];
       terms.push({ taxonomy: domain, slug: cm[2], name: stripCdata(cm[3].trim()) });
     }
@@ -234,6 +274,8 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
       pubDate: Number.isFinite(parsedDate) ? Math.floor(parsedDate / 1000) : 0,
       terms,
       comments,
+      lang,
+      translations,
     });
   }
   return items;
@@ -274,6 +316,7 @@ export async function importWxr(
   const parent = await cm.node(parentPageId);
   const targetLang = lang || app.languages.def;
   const hasComments = !!app.modules.get("wp.comments");
+  const embeds = !!app.modules.get("cms.cont.wp.oembed");
   // Contact Form 7 templates, by id and by hash (the shortcode names either)
   const forms = new Map<string, string>();
   if (app.modules.get("cms.cont.form")) {
@@ -364,6 +407,10 @@ export async function importWxr(
     const used = await app.db.one`SELECT 1 FROM page_redirect WHERE request = ${request} UNION ALL SELECT 1 FROM page_url WHERE url = ${request} LIMIT 1`;
     if (!used) await app.db.table("page_redirect").insert({ request, redirect: String(node.id) });
   };
+  const empty: WxrItem[] = [];
+  // Polylang: a translation is the same page in another language, its texts the same blocks
+  const translated = new Map<string, Node>();
+  const textsOf = new Map<Node, Node[]>();
   const pageByOrigId = new Map<number, Node>();
   const pageOf = new Map<WxrItem, Node>();
   const taken = new Map<Node, { url: string; holder: number }>();
@@ -375,67 +422,95 @@ export async function importWxr(
     const isPublishedOrFuture = item.status === "publish" || item.status === "future";
     const visible = isPublishedOrFuture && item.type !== "post";
     const targetParent = (item.origParent && pageByOrigId.get(item.origParent)) || parent;
+    const lang = app.languages.all.includes(item.lang) ? item.lang : targetLang;
+    const group = lang === item.lang && item.translations;
+    const original = group ? translated.get(group) : undefined;
+    const seo = seoMeta(item.meta);
     // a page WordPress leaves to a plugin (the shop, the posts page, the cart) is empty or only the plugin's
     // shortcode, with no blocks and no fields of its own (ACF refers to them by "field_…" keys): the site's page of that
     // title is it; one that only a plugin fills, Qino has no use for
     const fields = Object.values(item.meta).some((value) => value.startsWith("field_"));
-    if (item.type === "page" && !fields && !withoutWoo(item.rawContent).replace(/<!--\s*\/?wp:shortcode\s*-->/g, "").trim()) {
-      const same = await titled(targetParent, item.title, targetLang);
+    if (!original && item.type === "page" && !fields && !withoutWoo(item.rawContent).replace(/<!--\s*\/?wp:shortcode\s*-->/g, "").trim()) {
+      const same = await titled(targetParent, item.title, lang);
       if (same) {
+        if (group) translated.set(group, same);
         if (item.origId) pageByOrigId.set(item.origId, same);
         pageOf.set(item, same);
         await keepLink(item, same);
         continue;
       }
       if (item.rawContent.trim()) continue;
+      empty.push(item);
     }
-    const page = await targetParent.createChild({
+    const page = original ?? await targetParent.createChild({
       access: isPublishedOrFuture ? 1 : 0,
       visible,
       online_start: item.pubDate || 0,
-      searchable: isPublishedOrFuture && !item.password,
+      searchable: isPublishedOrFuture && !item.password && !seo.noindex,
     });
+    if (group && !original) translated.set(group, page);
     if (item.origId) pageByOrigId.set(item.origId, page);
-    pageOf.set(item, page);
+    if (!original) pageOf.set(item, page);
     await keepLink(item, page);
-    if (item.password) await setPagePassword(app, page.id, item.password);
-    await page.title(targetLang, item.title);
+    if (item.password && !original) await setPagePassword(app, page.id, item.password);
+    await page.title(lang, item.title);
     if (item.slug) {
       // an address the site uses already stays its own: the page keeps the generated one (unless it replaces its holder, below)
-      const url = `${targetLang}/${item.slug}`;
-      const holder = Number(await app.db.one`SELECT page_id FROM page_url WHERE url = ${url}`);
-      if (holder) taken.set(page, { url, holder });
-      else await page.urlSet(targetLang, { url, custom: 1 }).catch(() => {});
+      const url = `${lang}/${item.slug}`;
+      const holder = Number(await app.db.one`SELECT page_id FROM page_url WHERE url = ${url} AND page_id <> ${page.id}`);
+      if (holder && lang === targetLang) taken.set(page, { url, holder });
+      else if (!holder) await page.urlSet(lang, { url, custom: 1 }).catch(() => {});
     }
-    if (item.excerpt) await page.text("_description", targetLang, item.excerpt);
-    if (acf && item.type !== (visible ? "page" : "post")) await app.db.table("wp_acf_post").insert({ page_id: page.id, post_type: item.type });
+    if (seo.description || item.excerpt) await page.text("_description", lang, seo.description || item.excerpt);
+    if (seo.title) await page.text("_title", lang, seo.title);
+    if (seo.shareTitle) await page.text("_share_title", lang, seo.shareTitle);
+    if (seo.shareDescription) await page.text("_share_description", lang, seo.shareDescription);
+    if (!original && acf && item.type !== (visible ? "page" : "post")) await app.db.table("wp_acf_post").insert({ page_id: page.id, post_type: item.type });
     {
       const flex = await page.cont("main", "cms.cont.flexible");
       await flex.settings.__inited(true); // the flexible would add a starter of its own
       const parents = [{ node: flex, name: "" }];
+      // the original's text blocks, in order; a translation fills them first
+      const texts = textsOf.get(page) ?? textsOf.set(page, []).get(page)!;
+      let next = 0;
       // the title on top, as WordPress themes show it; posts with their date
       const date = item.type === "post" && item.pubDate ? new Date(item.pubDate * 1000) : undefined;
       let heading = `<h1>${hee(item.title)}</h1>` +
-        (date ? `<p><time datetime="${date.toISOString()}">${hee(date.toLocaleDateString(targetLang, { dateStyle: "long" }))}</time></p>` : "");
+        (date ? `<p><time datetime="${date.toISOString()}">${hee(date.toLocaleDateString(lang, { dateStyle: "long" }))}</time></p>` : "");
       // a WXR of our own export carries that title already
       const own = new RegExp(`^\\s*${RegExp.escape(`<h1>${hee(item.title)}</h1>`)}(\\s*<p><time [^>]*>[^<]*</time></p>)?`);
       const addText = async (raw: string): Promise<void> => {
-        // a Contact Form 7 shortcode becomes a form of its own, between the texts around it
+        // a Contact Form 7 shortcode becomes a form of its own, an embed (YouTube …) an embed block, between the texts around it
         const shortcode = forms.size ? raw.match(/\[contact-form-7\s[^\]]*?id="([^"]+)"[^\]]*\]/) : null;
         if (shortcode && forms.has(shortcode[1])) {
           await addText(raw.slice(0, shortcode.index));
-          await addForm(forms.get(shortcode[1])!);
+          if (!original) await addForm(forms.get(shortcode[1])!);
           return addText(raw.slice(shortcode.index! + shortcode[0].length));
         }
-        let body = heading + cleanGutenbergHtml(raw).replace(heading ? own : /^$/, "");
+        const embed = embeds ? findEmbed(raw) : undefined;
+        if (embed) {
+          await addText(raw.slice(0, embed.index));
+          if (original) { /* the original has it */ }
+          else if (resolveEmbed(embed.url)) {
+            const block = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.wp.oembed");
+            await block.settings.url(embed.url);
+          }
+          else if (/^https?:\/\//.test(embed.url)) await addText(`<p><a href="${hee(embed.url)}">${hee(embed.url)}</a></p>`);
+          return addText(raw.slice(embed.index + embed.length));
+        }
+        let body = heading + captions(cleanGutenbergHtml(raw)).replace(heading ? own : /^$/, "");
         if (!body.replace(/<p>\s*<\/p>/g, "").trim()) return;
         heading = "";
         for (const [oldUrl, localUrl] of urlRewrites) body = body.replaceAll(oldUrl, localUrl);
         // top level: a section, the shape of a page in cms.layout.standard.2 (gives the content its width)
-        const textBlock = parents.length === 1
-          ? await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.text")
-          : await parents.at(-1)!.node.createCont({ module: "cms.cont.text" });
-        await textBlock.text("main", targetLang, body);
+        let textBlock = original && texts[next++];
+        if (!textBlock) {
+          textBlock = parents.length === 1
+            ? await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.text")
+            : await parents.at(-1)!.node.createCont({ module: "cms.cont.text" });
+          if (!original) texts.push(textBlock);
+        }
+        await textBlock.text("main", lang, body);
       };
       const addForm = async (template: string) => {
         const { fields: list, submit } = cf7Fields(template);
@@ -443,14 +518,14 @@ export async function importWxr(
         const fields = await form.cont("main", "cms.cont.form.fields");
         for (const f of list) {
           await fields.settings.fields[f.name]({ type: f.type, required: f.required, ...(f.autocomplete && { autocomplete: f.autocomplete }) });
-          await fields.text(f.name + "_title", targetLang, f.label);
-          if (f.options.length) await fields.text(f.name + "_options", targetLang, f.options.join("\n"));
+          await fields.text(f.name + "_title", lang, f.label);
+          if (f.options.length) await fields.text(f.name + "_options", lang, f.options.join("\n"));
         }
         await fields.settings.field_order(list.map((f) => f.name).join(","));
-        if (submit) await form.text("button_submit", targetLang, submit);
+        if (submit) await form.text("button_submit", lang, submit);
       };
       let pos = 0;
-      if (groups.length && app.modules.get("cms.cont.wp.acf")) {
+      if (!original && groups.length && app.modules.get("cms.cont.wp.acf")) {
         const comments = /<!--\s*(\/?)wp:(acf\/[\w-]+)\s*({(?:(?!-->)[\s\S])*?})?\s*(\/?)-->/g;
         for (const match of item.rawContent.matchAll(comments)) {
           const [, close, name, json, single] = match;
@@ -484,7 +559,7 @@ export async function importWxr(
       await addText(item.rawContent.slice(pos));
     }
     const thumbFileId = item.thumbnailId ? fileByOrigId.get(item.thumbnailId) : undefined;
-    if (thumbFileId) {
+    if (thumbFileId && !original) {
       await app.db.table("page_file").insert({ page_id: page.id, name: "img", file_id: thumbFileId });
     }
     if (item.sticky) await upsertPageMeta(app, page.id, { sticky: true });
@@ -512,12 +587,12 @@ export async function importWxr(
         if (c.origId) idMap.set(c.origId, newId);
         commentCount++;
       }
-      if (app.modules.get("cms.cont.wp.comments")) {
-        const flex = await page.cont("main", "cms.cont.flexible");
+      const flex = await page.cont("main", "cms.cont.flexible");
+      if (app.modules.get("cms.cont.wp.comments") && ![...(await flex.conts()).values()].some((c) => c.vs.module === "cms.cont.wp.comments")) {
         await flex.createCont({ module: "cms.cont.wp.comments" });
       }
     }
-    pageIds.push(page.id);
+    if (!original) pageIds.push(page.id);
   }
   // the WordPress menu: what it lists is shown in the navigation, in its order; the rest is not
   const menu = parseWxrMenu(xml).map((entry) => pageByOrigId.get(entry.objectId)).filter((page) => !!page);
@@ -543,6 +618,15 @@ export async function importWxr(
       await page.urlSet(targetLang, { url: wanted.url, custom: 1 });
       await sibling.urlsGen(targetLang);
     }
+  }
+  // the posts page: WordPress names it in an option a WXR lacks; the site's blog, else the one page left empty
+  const posts = [...pageOf].filter(([item, page]) => item.type === "post" && Number(page.vs.basis) === parent.id).map(([, page]) => page);
+  const blog = ["cms.cont.wp.blog", "cms.cont.blog"].find((name) => app.modules.get(name));
+  if (posts.length && blog) {
+    const list = await cm.nodeByModule(blog);
+    const home = list ? await list.page() : empty.length === 1 ? pageOf.get(empty[0]) : undefined;
+    if (home && !list) await (await (await home.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.section" })).cont("main", blog);
+    if (home) for (const page of posts) await home.insertBefore(page);
   }
   const products = shop ? await importProducts(app, all.filter(isProduct), { parent, lang: targetLang, files: fileByOrigId, keepLink }) : 0;
   const missingPages = new Set<number>();
@@ -607,7 +691,7 @@ async function importProducts(app: App, items: WxrItem[], { parent, lang, files,
     await app.db.table("shop_product").ensure({ id: node.id, price: price(item.meta), ...sizes(item.meta) });
     const file = files.get(item.thumbnailId);
     if (file) await app.db.table("page_file").insert({ page_id: node.id, name: "img", file_id: file });
-    // its categories and tags; product_type and product_visibility are WooCommerce's bookkeeping
+    // its categories and tags
     for (const term of item.terms) {
       if (term.taxonomy !== "product_cat" && term.taxonomy !== "product_tag") continue;
       await assignTerm(app, node.id, await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug }));

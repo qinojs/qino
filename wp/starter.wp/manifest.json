@@ -1,6 +1,6 @@
 {
   "name": "starter.wp",
-  "description": "WordPress-parity starter bundle: Admin Bar, Blog, Threaded Comments, All Posts + Quick Draft, SEO Audit & SERP, Translation Matrix, ACF Custom Fields, Site Customizer, Taxonomy, Workflow, Consent, Cache, Media Library, Webhooks, WXR Import, Backup, and Content Blocks.",
+  "description": "WordPress-parity starter bundle: Admin Bar, Blog, Threaded Comments, All Posts + Quick Draft, SEO Audit & SERP, Translation Matrix, ACF Custom Fields, Site Customizer, Taxonomy, Workflow, Consent, Media Library, Webhooks, WXR Import, Backup, and Content Blocks.",
   "dependencies": [
     "core",
     "cms",
