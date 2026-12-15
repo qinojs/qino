@@ -6,10 +6,10 @@ import manifest from "./manifest.json" with { type: "json" };
 import type { Node } from "@qino/qino/cms";
 
 const LONG = 30 * 60_000;
-const STEP_UP = new Set(["dump", "restore", "forget", "configure", "assign"]);
+const STEP_UP = new Set(["dump", "restore", "forget", "configure", "assign", "schedule"]);
 
 /** `backup` (starts in background with live progress) and `check` run directly; `restore`, `forget`, `configure`,
- *  `assign` and `dump` (a download) need a fresh passkey or other step-up. */
+ *  `assign`, `schedule` and `dump` (a download) need a fresh passkey or other step-up. */
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
   const t = node.app.t;
   const socket = String(await node.app.settings[manifest.name].socket);
@@ -27,6 +27,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
   }
   if (verb === "forget") return { message: ((await call(socket, "forget", id ? { id } : {}, LONG)) as { log: string }).log || "OK" };
   if (verb === "assign") return call(socket, "assign", { database: vars.database, name });
+  if (verb === "schedule") return call(socket, "schedule", { name, daily: vars.daily });
   if (verb === "configure") {
     const { type, host, port, user, pass, token, driveId, driveType, repo, rcloneConfig, password, keepDaily, keepWeekly, keepMonthly } = vars;
     const res = await call(socket, "configure", {

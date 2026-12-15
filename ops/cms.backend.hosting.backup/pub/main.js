@@ -96,11 +96,13 @@ initNode("backend.hosting.backup", (el) => {
       select.form.dataset.type = select.value;
       select.form.querySelector(".-auth-step").hidden = true;
     }
-    const database = event.target.closest("select[data-database]");
-    if (database) {
-      lock(database, () => node.api.post({ verb: "assign", database: database.dataset.database, name: database.value }))
-        .catch(fail).then(() => refresh()).catch(fail);
-    }
+    const field = event.target;
+    const { database, daily } = field.dataset;
+    const data = database ? { verb: "assign", database, name: field.value }
+      : daily ? { verb: "schedule", name: daily, daily: field.checked }
+      : null;
+    // refresh after a failure too: the field shows what is stored
+    if (data) lock(field, () => node.api.post(data)).catch(fail).then(refresh).catch(fail);
   });
 
   el.addEventListener("click", (event) => {

@@ -66,7 +66,7 @@ export function renderOverview(app: App, s: Status): Promise<HtmlString> {
       <span>${t`Projects & Snapshots`}</span>
       ${s.configured ? badge("ok", s.repo) : badge("warn", t`Not configured`)}
       <span class=-actions>
-        ${s.configured ? html.async`<button type=button data-verb=backup${s.running ? " disabled" : ""} u2-confirm="${t`Back up all projects now and apply retention?`}">${t`Back up all`}</button>
+        ${s.configured ? html.async`<button type=button data-verb=backup${s.running ? " disabled" : ""} u2-confirm="${t`Back up all daily projects now and apply retention?`}">${t`Back up all`}</button>
         <button type=button data-verb=forget${s.running ? " disabled" : ""} u2-confirm="${t`Apply retention policy and prune old snapshots?`}">${t`Prune`}</button>
         <button type=button data-verb=check>${t`Check`}</button>` : ""}
         <button type=button data-refresh>${t`Refresh`}</button>
@@ -79,6 +79,7 @@ export function renderOverview(app: App, s: Status): Promise<HtmlString> {
     <u2-table><table class="u2-table -projects">
       <thead><tr>
         <th>${t`Project`}
+        <th>${t`Daily`}
         <th>${t`Last backup`}
         <th class=-num>${t`Added`}
         <th class=-num>${t`Size`}
@@ -106,7 +107,7 @@ function renderDatabasesCard(app: App, s: Status) {
         <th class=-num>${t`Size`}
         <th>${t`Back up with project`}
       <tbody>${s.databases.map((d) => html.async`<tr>
-        <td><b>${d.name}</b>
+        <td><b>${d.name}</b>${s.skipped.includes(d.project) ? html.async` ${badge("off", t`not daily`)}` : ""}
         <td class=-num>${bytes(d.size)}
         <td><select data-database="${d.name}" aria-label="${t`Back up with project`}">
           <option value="">– ${t`not backed up`} –</option>
@@ -120,8 +121,10 @@ function renderProjectRow(app: App, name: string, snaps: Snapshot[], s: Status) 
   const t = app.t;
   const latest = snaps[0];
   const isLive = s.projects.includes(name);
+  const daily = !s.skipped.includes(name);
   return html.async`<tr>
-    <td><b>${name}</b>${!isLive ? html.async` ${badge("off", t`archived`)}` : ""}
+    <td><b>${name}</b>${!isLive ? html.async` ${badge("off", t`archived`)}` : daily ? "" : html.async` ${badge("off", t`not daily`)}`}
+    <td>${isLive ? html.async`<input type=checkbox data-daily="${name}" aria-label="${t`Back up daily`}"${daily ? " checked" : ""}>` : ""}
     <td>${latest?.time ? u2.el.time(toUnix(latest.time)) : "–"}
     <td class=-num>${bytes(latest?.dataAdded)}
     <td class=-num>${bytes(latest?.totalBytes)}

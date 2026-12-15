@@ -27,6 +27,8 @@ type Host = {
   downloads: string;
   /** Assigned databases: `{ database: project }`. */
   databasesFile: string;
+  /** Projects left out of the daily run: `[project]`. */
+  skipFile: string;
   /** Staging area for database copies; a snapshot holds them under `<dumps>/<project>/`. */
   dumps: string;
   self: string;
@@ -384,9 +386,10 @@ function fetchSnapshots(repo: string, env: NodeJS.ProcessEnv): Promise<SnapshotC
  *  Uses an in-memory snapshot cache (stale-while-revalidate) so page loads stay fast; pass `refresh: true` to bypass. */
 async function status(host: Host, args: Args = {}) {
   const cfg = await loadConfig(host);
-  const [tools, projects, databases, timer, lastLog] = await Promise.all([
+  const [tools, projects, skipped, databases, timer, lastLog] = await Promise.all([
     getTools(),
     projectNames(host),
+    skippedProjects(host),
     databaseList(host),
     timerStatus(),
     run("journalctl", ["-u", "qino-hosting-backup-run.service", "-n", "40", "--no-pager", "-o", "short-iso"], { env: C })
@@ -415,6 +418,7 @@ async function status(host: Host, args: Args = {}) {
     timer,
     self: host.self,
     projects,
+    skipped,
     databases,
     snapshots,
     running,
@@ -427,11 +431,24 @@ export type Status = Awaited<ReturnType<typeof status>>;
 
 export type Database = { name: string; size: number; project: string };
 
-const assignments = (host: Host): Promise<Record<string, string>> =>
-  readFile(host.databasesFile, "utf8").then(JSON.parse, (e) => {
-    if (e.code === "ENOENT") return {};
+const readJson = <T>(path: string, fallback: T): Promise<T> =>
+  readFile(path, "utf8").then(JSON.parse, (e) => {
+    if (e.code === "ENOENT") return fallback;
     throw e;
   });
+const writeJson = (path: string, data: unknown) => writeSecret(path, JSON.stringify(data, null, 2) + "\n");
+
+const assignments = (host: Host) => readJson<Record<string, string>>(host.databasesFile, {});
+const skippedProjects = (host: Host) => readJson<string[]>(host.skipFile, []);
+
+/** Include a project in the daily run (the default) or leave it out; it can still be backed up on its own. */
+async function schedule(host: Host, args: Args) {
+  const name = checkName(args.name);
+  if (typeof args.daily !== "boolean") throw new Error("daily must be true or false");
+  const others = (await skippedProjects(host)).filter((n) => n !== name);
+  await writeJson(host.skipFile, args.daily ? others : [...others, name].sort());
+  return { name, daily: args.daily };
+}
 
 /** The server's MariaDB databases and the project each belongs to; none without MariaDB. */
 async function databaseList(host: Host): Promise<Database[]> {
@@ -459,7 +476,7 @@ async function assign(host: Host, args: Args) {
     if (!(await databaseList(host)).some((d) => d.name === database)) throw new Error(`database not found: ${database}`);
     assigned[database] = name;
   } else delete assigned[database];
-  await writeSecret(host.databasesFile, JSON.stringify(assigned, null, 2) + "\n");
+  await writeJson(host.databasesFile, assigned);
   return { database, name: assigned[database] ?? "" };
 }
 
@@ -659,15 +676,20 @@ async function runBackupJob(host: Host, cfg: Awaited<ReturnType<typeof loadConfi
   }
 }
 
-/** Back up one project or all projects (with retention prune when backing up all).
+/** The projects of the daily run. An unreadable skip list skips nothing: one backup too many beats a missing one. */
+async function dailyProjects(host: Host) {
+  const skipped = await skippedProjects(host).catch((): string[] => []);
+  return (await projectNames(host)).filter((name) => !skipped.includes(name));
+}
+
+/** Back up one project or all projects of the daily run (then with retention prune).
  *  With `async: true`, returns immediately while progress is exposed via `status.running`. */
 async function backup(host: Host, args: Args) {
   const cfg = await requireConfig(host);
   if (running) throw new Error(`backup already running (${running.project || running.phase})`);
+  const names = args.name ? [checkName(args.name)] : await dailyProjects(host);
+  if (!names.length) throw new Error("no projects to back up");
   await mkdir(cfg.env.RESTIC_CACHE_DIR, { recursive: true });
-
-  const names = args.name ? [checkName(args.name)] : await projectNames(host);
-  if (!names.length) throw new Error("no projects found");
   const prune = !args.name;
 
   if (args.async) {
@@ -998,9 +1020,9 @@ async function authFinish(_host: Host, args: Args) {
   return { token };
 }
 
-const CONCURRENT = new Set(["status", "ls", "download", "assign", "authStart", "authFinish"]);
+const CONCURRENT = new Set(["status", "ls", "download", "assign", "schedule", "authStart", "authFinish"]);
 const verbs: Record<string, (host: Host, args: Args) => Promise<unknown>> = {
-  status, backup, ls, restore, dump, download, forget, check, configure, assign, authStart, authFinish,
+  status, backup, ls, restore, dump, download, forget, check, configure, assign, schedule, authStart, authFinish,
 };
 /** Mutating backup operations run sequentially to avoid restic repository lock contention. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -1050,6 +1072,7 @@ if (import.meta.main) {
     rcloneConf: env.HOSTING_RCLONE_CONF ?? "/etc/qino-hosting/rclone.conf",
     downloads: env.HOSTING_BACKUP_DOWNLOADS ?? "/run/qino-hosting-backup/downloads/",
     databasesFile: env.HOSTING_BACKUP_DATABASES ?? "/etc/qino-hosting/databases.json",
+    skipFile: env.HOSTING_BACKUP_SKIP ?? "/etc/qino-hosting/backup-skip.json",
     dumps: env.HOSTING_BACKUP_DUMPS ?? "/var/lib/qino-hosting-backup/",
     self: (await run("id", ["-gn"])).stdout.trim(),
   };

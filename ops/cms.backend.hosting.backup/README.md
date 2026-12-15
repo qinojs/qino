@@ -15,6 +15,8 @@ Built on **`restic`** (block-level deduplication, zstd compression, encryption, 
   consistent copy (`sqlite3 ".backup ..."`) into the snapshot instead of the live file.
 - **MariaDB:** Databases live outside the project, so each is assigned to one in the panel, which flags those
   that belong to none. The helper dumps them as root with `mariadb-dump`; no passwords needed.
+- **Daily by default:** Every project takes part in the daily run unless its **Daily** switch is off. "Back up all"
+  leaves it out too; backing it up on its own still works, and its snapshots stay until deleted.
 - **A failing database copy** is reported as an error of the run; the files are still backed up.
 - **Anything else:** If a project contains a `backup.sh`, the helper invokes it as the project user with
   `prepare` before the snapshot, `cleanup` after, and `restore` after files were restored.

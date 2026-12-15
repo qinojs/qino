@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -155,6 +155,7 @@ const statusFixture = (o: Partial<Status> = {}): Status => ({
   timer: { active: true, next: 1796175000, last: 1796088600 },
   self: "ops.example",
   projects: ["a.ch", "ops.example"],
+  skipped: [],
   databases: [],
   snapshots: [
     { id: "11111111aaaaaaaa", shortId: "11111111", time: "2026-12-01T02:30:00Z", project: "a.ch", paths: ["/var/www/a.ch"], tags: ["project:a.ch"], dataAdded: 1024, totalBytes: 8192 },
@@ -221,6 +222,16 @@ test("cms.backend.hosting.backup: databases can be assigned, unassigned ones are
   assertEquals(String(await renderOverview(app, statusFixture())).includes("data-database"), false);
 });
 
+test("cms.backend.hosting.backup: projects are backed up daily unless left out", async () => {
+  const on = String(await renderOverview(app, statusFixture()));
+  assertStringIncludes(on, `data-daily="a.ch" aria-label="Back up daily" checked>`);
+  assertEquals(on.includes("not daily"), false);
+  const off = String(await renderOverview(app, statusFixture({ skipped: ["a.ch"] })));
+  assertStringIncludes(off, `data-daily="a.ch" aria-label="Back up daily">`);
+  assertStringIncludes(off, "not daily");
+  assertStringIncludes(off, `data-verb=backup data-name="a.ch"`);
+});
+
 test("cms.backend.hosting.backup: unconfigured state opens config form and flags missing tools", async () => {
   const out = String(await renderOverview(app, statusFixture({
     configured: false,
@@ -256,10 +267,18 @@ test("cms.backend.hosting.backup: helper hands out unknown downloads never, rest
   const sock = join(dir, "backup.sock");
   const server = await serve(sock, {
     www: dir, units: dir, caddy: dir, archive: dir, envFile, rcloneConf: join(dir, "rclone.conf"), downloads: dir,
-    databasesFile: join(dir, "databases.json"), dumps: join(dir, "dumps"), self: "ops.example",
+    databasesFile: join(dir, "databases.json"), skipFile: join(dir, "skip.json"), dumps: join(dir, "dumps"), self: "ops.example",
   });
   try {
     await assertRejects(() => call(sock, "download", { token: "0123456789abcdef01234567" }), Error, "download expired");
+    await assertRejects(() => call(sock, "schedule", { name: "a.ch" }), Error, "daily must be");
+    await call(sock, "schedule", { name: "b.ch", daily: false });
+    await call(sock, "schedule", { name: "a.ch", daily: false });
+    await call(sock, "schedule", { name: "b.ch", daily: true });
+    assertEquals(JSON.parse(await readFile(join(dir, "skip.json"), "utf8")), ["a.ch"]);
+    await writeFile(join(dir, "a.ch.service"), "");
+    await mkdir(join(dir, "a.ch"));
+    await assertRejects(() => call(sock, "backup"), Error, "no projects to back up");
     await assertRejects(() => call(sock, "restore", { id: "11111111aaaaaaaa", name: "a.ch", paths: [] }), Error, "nothing selected");
   } finally {
     server.close();
