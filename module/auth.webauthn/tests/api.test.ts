@@ -8,7 +8,7 @@ import manifest from "../manifest.json" with { type: "json" };
 
 const { name } = manifest;
 
-function makeApp() {
+function makeApp(creds: string[] = []) {
   const challenges: Record<string, unknown>[] = [];
   const execs: Array<[string, unknown[]]> = [];
   const app = {
@@ -17,6 +17,7 @@ function makeApp() {
     db: {
       row: () => null,
       all: () => [],
+      col: () => creds,
       exec: (sql: string, params: unknown[]) => execs.push([sql, params]),
       table: (name: string) => ({
         row: (id: number) => name === "usr" && id ? { id, superuser: false } : null,
@@ -102,13 +103,14 @@ test("auth.webauthn: public login challenge stores challenge state without extra
 });
 
 test("auth.webauthn: registration takes any authenticator that can pass the login", async () => {
-  const { app } = makeApp();
+  const { app } = makeApp(["cred-1"]);
   const c = await testContext({ app, userId: 7, sess: { data: { core: { userId: () => 7, via: () => ({}) } } } });
   const out = await requestStorage.run(c, () =>
     invoke(api, "POST", "/register/challenge")
   ) as any;
   // no authenticatorAttachment: that would shut out hardware keys
   assertEquals(out.publicKey.authenticatorSelection, { residentKey: "required", userVerification: "required" });
+  assertEquals(out.publicKey.excludeCredentials, [{ id: "cred-1", type: "public-key" }]);
 });
 
 test("auth.webauthn: rpId defaults to the host of core.url without www", async () => {

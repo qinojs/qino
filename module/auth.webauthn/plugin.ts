@@ -133,11 +133,14 @@ export const api: ApiTree = {
         access: Access.USER,
         requireStepUp: true,
         execute: async (_: unknown, ctx: Ctx) => {
-          const db  = ctx.app.db;
-          const rpId = await getRpId(ctx.app);
+          const db = ctx.app.db;
           const challenge = randB64(32);
-          const token     = await storeChallenge(db, challenge, ctx.userId, "register");
-          const usr       = ctx.user; // loaded with the request
+          const [rpId, creds, token] = await Promise.all([
+            getRpId(ctx.app),
+            db.col`SELECT credential_id FROM webauthn_credential WHERE usr_id = ${ctx.userId}`,
+            storeChallenge(db, challenge, ctx.userId, "register"),
+          ]);
+          const usr = ctx.user; // loaded with the request
           return {
             token,
             publicKey: {
@@ -153,6 +156,7 @@ export const api: ApiTree = {
               attestation: "none",
               // any authenticator, but only what login can use: it names no credential and demands the PIN or biometrics
               authenticatorSelection: { residentKey: "required", userVerification: "required" },
+              excludeCredentials: creds.map((id) => ({ id, type: "public-key" })),
             },
           };
         },

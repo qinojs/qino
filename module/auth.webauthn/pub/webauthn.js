@@ -51,10 +51,12 @@ export class WebAuthn {
           ...publicKey,
           challenge: WebAuthn.#dec(publicKey.challenge),
           user: { ...publicKey.user, id: WebAuthn.#dec(publicKey.user.id) },
+          excludeCredentials: publicKey.excludeCredentials?.map((c) => ({ ...c, id: WebAuthn.#dec(c.id) })),
         },
       });
     } catch (e) {
       if (e.name === "NotAllowedError") throw new Error(await t`Cancelled.`);
+      if (e.name === "InvalidStateError") throw new Error(await t`This passkey is already registered.`);
       throw e;
     }
 
