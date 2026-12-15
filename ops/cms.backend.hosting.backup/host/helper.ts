@@ -293,18 +293,24 @@ async function toolVersion(bin: string, flag = "version"): Promise<string | null
   return run(bin, [flag], { env: C }).then((r) => r.stdout.split("\n")[0].trim() || null, () => null);
 }
 
+/** Unix seconds of a systemd timestamp in UTC (`Wed 2026-12-16 02:38:24 UTC`), null if there is none. */
+export function parseTimestamp(text = ""): number | null {
+  const [, date, time] = /(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) UTC$/.exec(text) ?? [];
+  return date ? Date.parse(`${date}T${time}Z`) / 1000 : null;
+}
+
 async function timerStatus() {
-  const show = await run("systemctl", ["show", "--timestamp=unix",
-    "-p", "ActiveState,NextElapseUSecRealtime,LastTriggerUSec", "qino-hosting-backup.timer"], { env: C })
+  // timers ignore --timestamp=unix, but follow TZ
+  const show = await run("systemctl", ["show",
+    "-p", "ActiveState,NextElapseUSecRealtime,LastTriggerUSec", "qino-hosting-backup.timer"], { env: { ...C, TZ: "UTC" } })
     .then((r) => Object.fromEntries(r.stdout.trim().split("\n").map((l) => {
       const i = l.indexOf("=");
       return [l.slice(0, i), l.slice(i + 1)];
     })), () => ({} as Record<string, string>));
-  const num = (v = "") => /^\d+$/.test(v) && v !== "0" ? Math.floor(Number(v) / 1e6) : null;
   return {
     active: show.ActiveState === "active",
-    next: num(show.NextElapseUSecRealtime),
-    last: num(show.LastTriggerUSec),
+    next: parseTimestamp(show.NextElapseUSecRealtime),
+    last: parseTimestamp(show.LastTriggerUSec),
   };
 }
 

@@ -19,6 +19,7 @@ import {
   parseRcloneAuthToken,
   parseRcloneAuthUrl,
   parseSnapshots,
+  parseTimestamp,
   serve,
   validateAuthCallback,
   validatePaths,
@@ -52,6 +53,12 @@ test("cms.backend.hosting.backup: parseEnv and formatEnv roundtrip", () => {
   assertEquals(parsed.RESTIC_PASSWORD, "s3cr3t'pw");
   assertEquals(parsed.OTHER, "quoted");
   assertEquals("EMPTY" in parsed, false);
+});
+
+test("cms.backend.hosting.backup: parseTimestamp reads systemd times, null without one", () => {
+  assertEquals(parseTimestamp("Wed 2026-12-16 02:38:24 UTC"), Date.UTC(2026, 11, 16, 2, 38, 24) / 1000);
+  assertEquals(parseTimestamp(""), null);
+  assertEquals(parseTimestamp(undefined), null);
 });
 
 test("cms.backend.hosting.backup: maskRepo hides embedded passwords", () => {
