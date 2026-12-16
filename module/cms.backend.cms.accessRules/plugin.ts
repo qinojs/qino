@@ -1,4 +1,4 @@
-import { html, isEmptyObject } from "@qino/qino";
+import { getCtx, html, isEmptyObject } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import { invalidateStandards } from "@qino/qino/cms.accessRules";
 
@@ -16,29 +16,38 @@ export async function install({ app }: { app: App }): Promise<void> {
 const clamp = (v: unknown, min = 0) => Math.min(Math.max(min, Number(v) || 0), 3);
 const level = (v: unknown) => (v === "" || v == null ? "" : String(clamp(v)));
 
+/** The highest level the user may set for a module: only superusers go above what the module sets itself,
+ *  or whoever has this page could open e.g. cms.cont.dbtable for their own group and reach any table. */
+const maxLevel = (app: App, module: string) =>
+  getCtx().user?.superuser ? 3 : app.modules.get(module)?.plugin.cms?.node?.access ?? 3;
+
 /** One handler for every edit: override cell, CAP row, standard column, bulk (standard/override), add group. */
 function save(node: Node, vars: Record<string, unknown>) {
   if (isEmptyObject(vars)) return;
   return node.app.db.transaction(async () => {
     const app = node.app, db = app.db;
-  const modules = () => String(vars.modules ?? "").split(",").filter(Boolean);
+  const modules = () => String(vars.modules ?? "").split(",").filter((m) => app.modules.get(m));
+  const limit = (module: string, access: string) => access && String(Math.min(Number(access), maxLevel(app, module)));
   const setOverride = async (module: string, grpId: number, access: string) => {
+    access = limit(module, access);
     const table = db.table("cms_module_access_grp"), id = { module, grp_id: grpId };
     if (access === "") await table.delete(id);
     else await table.ensure({ ...id, access: Number(access) });
   };
-  const setStandard = (module: string, access: string) =>
-    db.table("module").update(module, { cms_access: access === "" ? null : Number(access) });
+  const setStandard = (module: string, access: string) => {
+    access = limit(module, access);
+    return db.table("module").update(module, { cms_access: access === "" ? null : Number(access) });
+  };
 
   if (vars.set_override !== undefined) { // single override cell
     const module = String(vars.module ?? ""), grpId = Number(vars.grp) || 0;
-    if (module && grpId) await setOverride(module, grpId, level(vars.access));
+    if (app.modules.get(module) && grpId) await setOverride(module, grpId, level(vars.access));
   } else if (vars.set_cap !== undefined) { // grp.cms_access
     const grpId = Number(vars.grp) || 0;
     if (grpId) await db.table("grp").update(grpId, { cms_access: clamp(vars.access, 1) });
   } else if (vars.set_standard !== undefined) { // module.cms_access
     const module = String(vars.module ?? "");
-    if (module) await setStandard(module, level(vars.access));
+    if (app.modules.get(module)) await setStandard(module, level(vars.access));
     invalidateStandards(app);
   } else if (vars.bulk_standard !== undefined) { // set standard of many modules
     for (const m of modules()) await setStandard(m, level(vars.access));
@@ -94,7 +103,7 @@ async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown
       const v = raw === "" ? "" : String(Math.min(Number(raw), Number(g.cms_access) || 3));
       return html`<td class=-cell data-kind=override data-module="${module}" data-grp="${g.id}" data-raw="${raw}" v="${v}">${word[v]}`;
     });
-    trParts.push(html`<tr data-name="${module}">
+    trParts.push(html`<tr data-name="${module}" data-max="${maxLevel(app, module)}">
       <td><input type=checkbox data-check>
       <td>${module}
       <td style="text-align:right">${Number(row.used) || ""}

@@ -16,7 +16,6 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | S17 | Seitenbaum zeigt jedem User URL, Name und Zeitfenster gesperrter Nodes | niedrig, falls diese Daten vertraulich sein sollen | eingeloggte User |
 | C2 | Generische Schreib-APIs loggen Geheimnisse im Klartext | mittel | Zugriff auf Request-Logs oder deren Backups |
 | A2 | Template-Referenzen `node=<id>` umgehen die Rechte des Zielknotens | mittel | Editoren eines Knotens |
-| A3 | Wer die Zugriffsregeln bedient, kann Superuser werden | mittel | User mit Zugriff auf `cms.backend.cms.accessRules` |
 | A5 | Neue Messaging-Empfänger werden ohne frischen Nachweis zum OTP-Faktor | mittel | wer eine Session hat |
 | A6 | Entzogene Gruppen gelten weiter (gecachte `usr.grps()`) | niedrig | User mit entzogener Gruppe |
 | N2 | Unterseitendefinition und Vorgabe-Modul der Liste umgehen `cms.node.access` | hoch | Editoren eines Knotens |
@@ -106,14 +105,6 @@ Einschränkung: Logs sind nicht öffentlich; normale Requests mit Feld `pw` werd
 `resolveNodeSpec()` löst eine numerische ID ohne Rechteprüfung auf ([cms.templateParser/render.ts](../../module/cms.templateParser/render.ts#L68)). Text, Titel, Bild und Inhalte des fremden Knotens werden gelesen, fehlende Texte angelegt und Inhalte darunter eingefügt. Wer einen Knoten mit Template editieren darf, liest damit private Knoten und schreibt in sie.
 
 Vorschlag: für fremde Knoten `isReadable()` vor dem Lesen und `access() >= 2` vor dem Anlegen; gleich für text/link/image/cont.
-
-### A3. Wer die Zugriffsregeln bedient, kann Superuser werden
-
-*Aus dem Code.*
-
-Wer ein Panel sieht, darf es ganz benutzen. In den Zugriffsregeln ([plugin.ts](../../module/cms.backend.cms.accessRules/plugin.ts#L24)) gibt ein User damit auch seiner eigenen Gruppe jede Stufe auf jedem Modul, etwa 3 auf `cms.cont.dbtable`. Dann richtet er eine Liste auf `usr` ein und setzt sich selbst als Superuser. Die Seite ist wie jede Backend-Seite anfangs nur für Superuser offen; es betrifft also nur, wem jemand sie freigibt.
-
-Zu entscheiden: Reicht ein Hinweis auf der Seite, oder dürfen nur Superuser Module über deren eigene Stufe heben?
 
 ### A5. Neue Messaging-Empfänger werden ohne frischen Nachweis zum OTP-Faktor
 

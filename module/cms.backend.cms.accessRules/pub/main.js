@@ -3,7 +3,7 @@ import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 // deny (0) only exists on the standard column (module off); caps/overrides cycle 1..max
 const nextCap = (v) => (v === "1" ? "2" : v === "2" ? "3" : "1");                    // grp cap: 1→2→3→1
-const nextStd = (v) => (v === "" ? "0" : v === "3" ? "" : String(Number(v) + 1));   // standard: ""→0→1→2→3→""
+const nextStd = (v, max) => (v === "" ? "0" : Number(v) + 1 > max ? "" : String(Number(v) + 1)); // standard: ""→0→1..max→""
 const nextUpTo = (v, max) => (v === "" ? "1" : Number(v) + 1 > max ? "" : String(Number(v) + 1)); // override: ""→1..max→""
 
 initNode("backend.cms.accessRules", (el) => {
@@ -15,6 +15,7 @@ initNode("backend.cms.accessRules", (el) => {
     cell.setAttribute("v", v);
     cell.textContent = v === "" && own ? `(${labels[own]})` : labels[v] ?? "–";
   };
+  const rowMax = (el) => Number(el.closest("tr").dataset.max); // above the module's own level only for superusers
   const grpCap = (grp) => Number(el.querySelector(`td.-cell[data-kind=cap][data-grp="${grp}"]`)?.getAttribute("v")) || 3;
 
   // override cells show the effective value: raw DB value clamped by the group's CAP
@@ -30,8 +31,8 @@ initNode("backend.cms.accessRules", (el) => {
     if (!cell) return;
     const kind = cell.dataset.kind, cur = cell.getAttribute("v") ?? "";
     const next = kind === "cap" ? nextCap(cur)
-      : kind === "override" ? nextUpTo(cur, grpCap(cell.dataset.grp)) // can't exceed the group's cap
-      : nextStd(cur);
+      : kind === "override" ? nextUpTo(cur, Math.min(grpCap(cell.dataset.grp), rowMax(cell))) // can't exceed the group's cap
+      : nextStd(cur, rowMax(cell));
     const vars = { access: next };
     if (kind === "cap") { vars.set_cap = 1; vars.grp = cell.dataset.grp; }
     else if (kind === "standard") { vars.set_standard = 1; vars.module = cell.dataset.module; }
@@ -68,17 +69,18 @@ initNode("backend.cms.accessRules", (el) => {
     let v = el.querySelector("[data-bulk]").value;
     const rows = [...el.querySelectorAll("tbody tr[data-name]")].filter((tr) => tr.querySelector("[data-check]").checked);
     if (!rows.length) return;
+    const upTo = (tr) => v === "" ? "" : String(Math.min(Number(v), rowMax(tr))); // as the server does
     const modules = rows.map((tr) => tr.dataset.name).join(",");
     if (col === "standard") {
       await post({ bulk_standard: 1, modules, access: v });
-      rows.forEach((tr) => setCell(tr.querySelector("td[data-kind=standard]"), v));
+      rows.forEach((tr) => setCell(tr.querySelector("td[data-kind=standard]"), upTo(tr)));
     } else {
       if (v !== "") v = String(Math.min(Number(v), grpCap(col))); // can't exceed the group's cap
       await post({ bulk_override: 1, modules, grp: col, access: v });
       rows.forEach((tr) => {
         const c = tr.querySelector(`td[data-kind=override][data-grp="${col}"]`);
-        c.dataset.raw = v;
-        setCell(c, v);
+        c.dataset.raw = upTo(tr);
+        setCell(c, upTo(tr));
       });
     }
     rows.forEach((tr) => tr.querySelector("[data-check]").checked = false);

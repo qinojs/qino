@@ -94,7 +94,8 @@ Semantics of the levels *on this axis*:
   editors can edit its texts but not add new ones.
 
 Backend UI: *cms.backend.cms.accessRules* — one matrix for all three sources
-(CAP row, standard column, override cells).
+(CAP row, standard column, override cells). Whoever has the page lowers modules; only superusers raise one above
+its own level.
 
 
 ## Invariants
