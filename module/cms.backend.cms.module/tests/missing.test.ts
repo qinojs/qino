@@ -30,6 +30,7 @@ test("cms.backend.cms.module: modules nodes name but nothing renders are listed 
 
     await app.settings.core.langs("en, de");
     const german = await app.t.with({ lang: "de" }, () => render({ mod: "cms.backend.cms.module" }));
+    assertStringIncludes(german, "<th>Standardzugriff");
     assertStringIncludes(german, "<td>Admin"); // what the superuser may do
     assertStringIncludes(german, "<td>(lesen)"); // what the module sets itself
     assertStringIncludes(await render({ mod: "cms.cont.text" }), "<td>(insertable)"); // it sets nothing

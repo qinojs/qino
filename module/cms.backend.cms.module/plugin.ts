@@ -115,7 +115,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
         <th data-sort-handler>${t`Module`}
         <th data-sort-handler>${t`Type`}
         <th data-sort-handler>${t`Used`}
-        <th data-sort-handler title="${t`Default access for everyone`}">${t`Standard`}
+        <th data-sort-handler title="${t`What everyone may do with the module; in brackets: set by the module itself`}">${t`Default access`}
         <th data-sort-handler>${t`Last change`}
       <tbody>${trs}
       <tfoot><tr>
@@ -242,7 +242,7 @@ async function renderDetail(node: Node, ctx: Ctx, modName: string, message: stri
       <tr><th>${t`Type`}<td>${modType(modName)}${missing ? html.async` <small>${t`missing`}</small>` : ""}
       <tr><th>${t`Used`}<td>${usedTotal}
       <tr><th>${t`Module access`}<td>${accessWord(access)}
-      <tr><th>${t`Standard`}<td>${stdWord(standard, ownAccess(app, modName))}
+      <tr><th>${t`Default access`}<td>${stdWord(standard, ownAccess(app, modName))}
       ${codeUrl ? html.async`<tr><th>${t`Code`}<td><a href="${codeUrl}">cms.backend.superuser.module</a>` : ""}
     </table>
     ${message ? html`<div class=-body><strong>${message}</strong></div>` : ""}
