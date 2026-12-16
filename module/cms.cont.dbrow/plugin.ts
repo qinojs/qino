@@ -3,7 +3,7 @@
 // list's detail page.
 import { hee, html } from "@qino/qino";
 import * as u2 from "@qino/qino/u2";
-import { api, Query, route, settingsSchema as listSchema, show } from "@qino/qino/cms.cont.dbtable";
+import { api, guard, Query, route, settingsSchema as listSchema, show } from "@qino/qino/cms.cont.dbtable";
 
 import manifest from "./manifest.json" with { type: "json" };
 
@@ -32,7 +32,7 @@ async function row(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string, u
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   u2.assets(ctx, ["class/table/table.css", "class/card/card.css"]);
-  if (!await Query.of(node)) return html.async`<div class=u2-card><div>${node.app.t`Choose the table in the widget.`}</div></div>`;
+  if (!await Query.of(node)) return html.async`<div class=u2-card><div>${node.app.t.in("cms.cont.dbtable")`Choose the table in the widget.`}</div></div>`;
   return html.async`<div class=u2-card data-id="${ctx.req.query.id}">
 	${node.cms.text(node, "title", { tag: "h2", class: "-head" })}
 	<div cms-part=row>${row(node, { ctx, vars: {} })}</div>
@@ -41,6 +41,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
 export function init(app: App, { signal }: { signal: AbortSignal }) {
   app.on("route", ({ ctx }: { ctx: Ctx }) => route(app, ctx, manifest.name), { signal });
+  guard(app, signal, manifest.name);
 }
 
 export const cms = {

@@ -1,7 +1,9 @@
 // A database table as a list: search, filters, order, pages, edit in place, new rows, copy,
 // delete, export; a row links to its detail page. The table, its fields (along references into
-// other tables too) and what each field allows are set in the node's widget.
-import { csv, getCtx, header, hee, html, isTrustedOrigin, Output, safeEqual, sql, xlsx } from "@qino/qino";
+// other tables too) and what each field allows are set in the node's widget, by a superuser.
+import { isDeepStrictEqual } from "node:util";
+
+import { AccessError, csv, getCtx, header, hee, html, isTrustedOrigin, Output, requestStorage, safeEqual, sql, xlsx } from "@qino/qino";
 import { cms as cmsOf } from "@qino/qino/cms";
 import * as u2 from "@qino/qino/u2";
 
@@ -18,7 +20,7 @@ const flag = (description: string) => ({ type: "boolean", description });
 export const settingsSchema = {
   properties: {
     table: { type: "string", description: "The table listed." },
-    where: { type: "string", description: "An SQL condition every row of the list meets (trusted: only editors set it)." },
+    where: { type: "string", description: "An SQL condition every row of the list meets (trusted: only superusers set it)." },
     limit: { type: "integer", default: 20, description: "Rows per page." },
     order: { type: "string", description: "Default order: field names, each optionally followed by DESC, separated by comma." },
     search: { type: "string", description: "Search text a user starts with." },
@@ -55,6 +57,9 @@ export const settingsSchema = {
   },
 };
 
+/** What the list reaches and allows: for superusers to set, since it opens any table. */
+const CONFIG = ["table", "where", "fields", "delete", "copy", "export"];
+
 /** A user's search, order and filters per list. */
 export const ctxSettingsSchema = { properties: { nodes: { additionalProperties: { type: "string" } } } };
 
@@ -83,7 +88,7 @@ async function paging(node: Node, q: Query, page: unknown): Promise<Paging> {
 /** The pager: above the list and outside its part, so it stays in place as the list reloads and keeps the focus; the list tells it where it stands. */
 const pager = (node: Node, { page, pages, total }: Paging) => html.async`<div class=-pager ${pages < 2 ? "hidden" : ""}>
 	<u2-pagination total=${pages} current=${page}></u2-pagination>
-	<span>${node.app.t`Total`}: <span class=-total>${total}</span></span>
+	<span>${node.app.t.in(NAME)`Total`}: <span class=-total>${total}</span></span>
 </div>`;
 
 /** The part: a page of the list's rows. */
@@ -93,7 +98,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string, 
 }
 
 async function table(node: Node, q: Query, { page, pages, total, limit }: Paging) {
-  const t = node.app.t, edit = await node.edit();
+  const t = node.app.t.in(NAME), edit = await node.edit();
   const fields = q.shown(), detailPage = String(q.settings.detail_page ?? "");
   const detailUrl = detailPage ? await pageUrl(node, detailPage) : "";
   const del = q.settings.delete && q.primary ? `<td class=-action><button type=button class=u2-unstyle data-do=delete>${icon("delete", await t`Delete`)}</button>` : "";
@@ -147,7 +152,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   u2.assets(ctx, ["class/table/table.css", "class/card/card.css", "class/unstyle/unstyle.css", "el/ico/ico.js", "el/ico/ico.css", "el/pagination/pagination.js", "el/pagination/pagination.css", "attr/href/href.js"]);
   if (node.settings.search_reset()) await setState(ctx, node, (s) => delete s.search);
   const q = await query(node, ctx);
-  const t = node.app.t;
+  const t = node.app.t.in(NAME);
   if (!q) return html.async`<div class=u2-card><div>${t`Choose the table in the widget.`}</div></div>`;
   const user = await state(ctx, node), page = await paging(node, q, 1);
 
@@ -193,7 +198,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 }
 
 /** What the list asks, and the widget. Who may see the list may use it, as the fields allow; the
- *  widget's questions need editing rights. */
+ *  widget's questions need editing rights, setting the list up a superuser. */
 export async function api(node: Node, vars: Record<string, unknown>) {
   const app = node.app, db = node.db, ctx = getCtx();
   if (["tables", "table", "columns", "add", "remove", "sql"].includes(String(vars.do))) return widgetApi(node, vars);
@@ -274,10 +279,13 @@ export async function api(node: Node, vars: Record<string, unknown>) {
  *  fields, and the resulting SQL. */
 async function widgetApi(node: Node, vars: Record<string, unknown>) {
   if (await node.access() < 2) return { error: "no access" };
+  const superuser = !!getCtx().user?.superuser;
+  if (vars.do === "tables" && !superuser) return { tables: [], types: [] }; // the widget offers what is left
+  if (!superuser) return { error: "no access" };
   const app = node.app, tables = await app.db.listTables();
   switch (vars.do) {
     case "tables":
-      return { tables, types: TYPES };
+      return { superuser, tables, types: TYPES };
     case "table": {
       // the fields were columns of the old table: they go, their labels with them
       const table = String(vars.table ?? "");
@@ -386,8 +394,28 @@ async function handleRoute(app: App, ctx: Ctx, name: string, id: number) {
   throw new Output("ok");
 }
 
+/** Only a superuser inserts nodes of the module `name` and changes their CONFIG; code without a user may. */
+export function guard(app: App, signal: AbortSignal, name = NAME) {
+  cmsOf(app).on("module:access", (e) => {
+    if (e.module === name && !e.user?.superuser) e.access = Math.min(e.access, 2); // 3 = insertable
+  }, { signal });
+  app.db.on("table:update-before", async ({ table, id, data }) => {
+    if (String(table) !== "page" || data?.settings === undefined) return;
+    const user = requestStorage.getStore()?.user;
+    if (!user || user.superuser) return;
+    const pageId = Number(table.entryIdValues(id)?.id);
+    const row = await app.db.row`SELECT module, settings FROM page WHERE id = ${pageId}`;
+    if (row?.module !== name) return;
+    const [old, next] = [row.settings, data.settings].map((v) => JSON.parse(String(v || "{}")));
+    if (CONFIG.every((key) => isDeepStrictEqual(old[key], next[key]))) return;
+    cmsOf(app).clearCache(pageId); // its settings hold the refused value
+    throw new AccessError("Only a superuser sets up what the list reaches");
+  }, { signal });
+}
+
 export function init(app: App, { signal }: { signal: AbortSignal }) {
   app.on("route", ({ ctx }: { ctx: Ctx }) => route(app, ctx), { signal });
+  guard(app, signal);
 }
 
 export const cms = {

@@ -1,11 +1,14 @@
 /* Panel widget: the table, its columns — along references into other tables too —, what each field
    allows, the list's options and the SQL it makes. Each change saves itself. `setup()` makes it for
-   nodes showing the table otherwise: only some `flags`, without the `list` options. */
+   nodes showing the table otherwise: only some `flags`, without the `list` options. Who is no
+   superuser gets only the options on how the list shows. */
 import { html, unhee } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
-import { t } from '@qino/pub/t.js';
+import { t as all } from '@qino/pub/t.js';
 
 import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
+
+const t = all.in('cms.cont.dbtable');
 
 export const css = `
 .-dbtable {
@@ -51,7 +54,7 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
   const ref = api.cms.node(node.id);
   const call = (vars) => ref.api.post(vars);
   const lang = document.documentElement.lang;
-  const [settings, texts, { tables, types }] = await Promise.all([
+  const [settings, texts, { superuser, tables, types }] = await Promise.all([
     ref.settings.get({}, { signal }),
     ref.texts.get({ values: true, lang }, { signal }),
     call({ do: 'tables' }),
@@ -114,8 +117,10 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
   };
 
   await widget.html`<div class=-dbtable>
-    <label>${t`Table`}:<select class=-table>${option('', settings.table, '–')}${tables.map((tb) => option(tb, settings.table))}</select></label>
+    ${superuser ? html.async`<label>${t`Table`}:<select class=-table>${option('', settings.table, '–')}${tables.map((tb) => option(tb, settings.table))}</select></label>`
+      : html.async`<p>${t`Table`}: ${settings.table || '–'}</p><u2-alert open>${t`Superuser required to change the table, fields and permissions.`}</u2-alert>`}
     ${settings.table ? html.async`
+      ${superuser ? html.async`
       <details ${names.length ? '' : 'open'}><summary>${t`Columns`}</summary>
         <div class=-tree>${columns(settings.table, '')}</div>
       </details>
@@ -124,20 +129,20 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
           <div class=-th><span></span><span>${t`Field`}</span><span>${t`Type`}</span>${FLAGS.map(([, label]) => html.async`<span class=-flag>${label}</span>`)}<span></span></div>
           <div class=-list u2-dropzone>${names.map(field)}</div>
         </div>
-      </details>
+      </details>` : ''}
       ${list ? html.async`<details><summary>${t`List`}</summary>
         <label>${t`Rows per page`}:<input type=number setting=limit value="${settings.limit ?? 20}" min=1></label>
         <label>${t`Order`}:<input setting=order value="${settings.order}" placeholder="name, date DESC" list=dbtable-fields></label>
         <label>${t`Search text to start with`}:<input setting=search value="${settings.search}"></label>
         <label><input type=checkbox setting=search_reset ${checked(settings.search_reset)}> ${t`Each visit starts with it`}</label>
-        <label><input type=checkbox setting=delete ${checked(settings.delete)}> ${t`Rows can be deleted`}</label>
+        ${superuser ? html.async`<label><input type=checkbox setting=delete ${checked(settings.delete)}> ${t`Rows can be deleted`}</label>
         <label><input type=checkbox setting=copy ${checked(settings.copy)}> ${t`Rows can be copied`}</label>
-        <label><input type=checkbox setting=export ${checked(settings.export)}> ${t`Export`}</label>
+        <label><input type=checkbox setting=export ${checked(settings.export)}> ${t`Export`}</label>` : ''}
         <label>${t`Detail page of a row`} (id/URL):<input setting=detail_page value="${settings.detail_page}"></label>
-        <label>${t`Only rows where`} (SQL):<textarea setting=where>${settings.where}</textarea></label>
+        ${superuser ? html.async`<label>${t`Only rows where`} (SQL):<textarea setting=where>${settings.where}</textarea></label>` : ''}
         <datalist id=dbtable-fields>${names.map((n) => html`<option value="${n}">`)}</datalist>
-      </details>` : html.async`<label>${t`Only rows where`} (SQL):<textarea setting=where>${settings.where}</textarea></label>`}
-      <details class=-sqlBox><summary>SQL</summary><pre class=-sql></pre></details>` : ''}
+      </details>` : superuser ? html.async`<label>${t`Only rows where`} (SQL):<textarea setting=where>${settings.where}</textarea></label>` : ''}
+      ${superuser ? html`<details class=-sqlBox><summary>SQL</summary><pre class=-sql></pre></details>` : ''}` : ''}
   </div>`;
 
   bindSettings(widget, ref);

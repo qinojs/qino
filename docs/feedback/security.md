@@ -6,7 +6,7 @@ Befunde aus mehreren statischen Reviews. Nichts aus [issues.md](issues.md) oder 
 
 Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS wurden nur per Grep auf Senken geprüft, `mcp` nur überflogen.
 
-Die Einstufung von N1–N3 setzt voraus, dass Schreibrecht gegenüber Superuser eine Sicherheitsgrenze ist; das ist noch zu entscheiden (siehe N1).
+**Entschieden (2026-12-16):** Schreibrecht gegenüber Superuser ist eine Sicherheitsgrenze: Ein Redaktor darf nicht zum Superuser werden können. Was `cms.cont.dbtable`/`dbrow` erreicht und erlaubt, stellt deshalb nur ein Superuser ein.
 
 | # | Befund | Schwere | Wer kann es |
 | --- | --- | --- | --- |
@@ -19,7 +19,6 @@ Die Einstufung von N1–N3 setzt voraus, dass Schreibrecht gegenüber Superuser 
 | A3 | Backend-Panels schreiben beim Rendern schon mit Leserecht | mittel | Leser der betroffenen Panels |
 | A5 | Neue Messaging-Empfänger werden ohne frischen Nachweis zum OTP-Faktor | mittel | wer eine Session hat |
 | A6 | Entzogene Gruppen gelten weiter (gecachte `usr.grps()`) | niedrig | User mit entzogener Gruppe |
-| N1 | Editor wird Superuser über `cms.cont.dbtable` | hoch | Editoren eines Knotens |
 | N2 | Editor legt sich jedes Backend-Panel als eigenen Inhalt an | hoch | Editoren eines Knotens |
 | N3 | Schreibrecht führt zu JavaScript im App-Origin | hoch | Editoren eines Knotens |
 | N4 | Jeder eingeloggte User verändert fremde KI-Agenten | hoch, wo `ai.agent` läuft | eingeloggte User |
@@ -131,16 +130,6 @@ Vorschlag: neuen Empfänger nur mit frischem Nachweis eines bisherigen Faktors v
 
 Vorschlag: Cache bei `usr_grp`-Änderungen verwerfen oder pro Request laden.
 
-### N1. Editor wird Superuser über `cms.cont.dbtable`
-
-*Getestet, inklusive Selbst-Beförderung.*
-
-Mit Schreibrecht auf einem Knoten lässt sich ein dbtable-Block anlegen und das Widget auf jede Tabelle stellen, auch `usr` oder `sess` ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L283)). Die Liste zeigt danach `usr.pw`, und das Update ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L211)) setzt die eigene Spalte `superuser` auf 1. Dazu kommt rohes SQL aus den Node-Settings in `where` ([query.ts](../../module/cms.cont.dbtable/lib/query.ts#L180)) und `ref_where` ([types.ts](../../module/cms.cont.dbtable/lib/types.ts#L104)); der Code nennt es „trusted", schreiben darf es aber jeder Editor per `PUT /api/cms/node/:node/settings/where`.
-
-Vorher zu entscheiden: Ist Schreibrecht gegenüber Superuser eine Sicherheitsgrenze? A2, A3 und der `CODE_ACCESS`-Kommentar behandeln es so. Falls nein, entfallen N1–N3 und A2, und das gehört als Entscheidung oben ins Dokument.
-
-Vorschlag: Tabellenwahl und SQL-Settings nur für Superuser; alternativ schliesst der Deny-Default aus N2 das Anlegen, dann bleibt aber das rohe SQL für Editoren bestehender Blöcke offen.
-
 ### N2. Editor legt sich jedes Backend-Panel als eigenen Inhalt an
 
 *Anlegen getestet, die SQL-Ausführung darin nicht.*
@@ -157,7 +146,7 @@ Vorschlag: Das Gate fürs Anlegen und Zuweisen wird zur Sicherheitsprüfung, und
 
 `cms.cont.html` lässt seinen Code bewusst schon mit WRITE bearbeiten; wer einer Gruppe nicht traut, soll ihr Recht auf das Modul senken ([api.ts](../../module/cms.cont.html/api.ts#L11-L16)). Das Skript läuft bei jedem Besucher, auch bei Superusern. Zudem bekommt, wer mit WRITE einen Block oder eine Seite anlegt, darauf automatisch Stufe 3 ([api.ts](../../module/cms/api.ts#L379), [api.ts](../../module/cms/api.ts#L309)); eine Einschränkung auf ADMIN hielte also nicht.
 
-Hängt an der Entscheidung aus N1. Falls Schreibrecht eine Grenze ist: Der Ersteller bekommt höchstens sein Recht auf dem Elternknoten statt fest 3 (`copy` vergibt ebenfalls 3), und Code-Module fallen unter das Gate aus N2.
+Vorschlag: Der Ersteller bekommt höchstens sein Recht auf dem Elternknoten statt fest 3 (`copy` vergibt ebenfalls 3), und Code-Module fallen unter das Gate aus N2.
 
 ### N4. Jeder eingeloggte User verändert fremde KI-Agenten
 
@@ -259,7 +248,7 @@ Zu entscheiden: bleibt „eingeloggt = darf Kosten verursachen" die Regel? Falls
 
 *Aus dem Code.*
 
-Die IoT-API ist „superuser-only" ([api.ts](../../iot/iot/api.ts#L11)). Ein Editor legt aber `cms.cont.iot.values` mit `provider: 0` an und sieht alle Entitäten aller Provider ([plugin.ts](../../iot/cms.cont.iot.values/plugin.ts#L10)); über `cms.cont.iot.command` führt er jedes gespeicherte Kommando aus ([plugin.ts](../../iot/cms.cont.iot.command/plugin.ts#L36)). Ein weiterer Fall von N1/N2, hängt an derselben Entscheidung.
+Die IoT-API ist „superuser-only" ([api.ts](../../iot/iot/api.ts#L11)). Ein Editor legt aber `cms.cont.iot.values` mit `provider: 0` an und sieht alle Entitäten aller Provider ([plugin.ts](../../iot/cms.cont.iot.values/plugin.ts#L10)); über `cms.cont.iot.command` führt er jedes gespeicherte Kommando aus ([plugin.ts](../../iot/cms.cont.iot.command/plugin.ts#L36)). Ein weiterer Fall von N2.
 
 Vorschlag: mit N2 lösen (mächtige Module per Default nicht einfügbar), sonst Provider- und Kommando-Wahl in den Node-Settings nur für Superuser.
 

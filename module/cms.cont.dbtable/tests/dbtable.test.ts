@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import { strFromU8, unzipSync } from "fflate";
-import { App, Ctx, fs, Output, requestStorage, runAs } from "@qino/qino";
+import { AccessError, App, Ctx, fs, invoke, Output, requestStorage, runAs } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
-import { assertEquals } from "@qino/qino/tests";
+import { assertEquals, assertRejects } from "@qino/qino/tests";
 
 import { Field, Query } from "../lib/query.ts";
 import { choices } from "../lib/types.ts";
@@ -183,4 +183,51 @@ test("cms.cont.dbtable: the list downloads as Excel file, as CSV on request", as
 test("cms.cont.dbtable: a choice's label may hold a \"=\"", () => {
   const f = Object.assign(new Field(), { set: { choices: "a=x = 1\nb\nc = C" } });
   assertEquals(choices(f), [["a", "x = 1"], ["b", "b"], ["c", "C"]]);
+});
+
+test("cms.cont.dbtable: an editor neither inserts a list nor changes what it reaches", async () => {
+  const { app, page, close } = await setup();
+  try {
+    await app.settings.core.url("https://example.test/");
+    const node = await list(page);
+    const usr = async (superuser: number) => Number(await app.db.table("usr").insert({ username: `u${superuser}@example.test`, active: 1, superuser }));
+    const editor = await usr(0), su = await usr(1);
+    await page.changeUser(editor, 3);
+    await node.changeUser(editor, 3);
+    const call = (who: number, method: string, path: string, input: Record<string, unknown> = {}) =>
+      runAs(app, who, "test", () => invoke(app.apiTree, method, `cms/node/${path}`, { input }));
+    const stored = async () => JSON.parse(String(await app.db.one`SELECT settings FROM page WHERE id = ${node.id}`));
+    const before = await stored();
+
+    const refused = (path: string, value: unknown) => assertRejects(() => call(editor, "PUT", path, { value }), AccessError);
+    await refused(`${node.id}/settings/table`, "usr");
+    await refused(`${node.id}/settings/where`, "1=1");
+    await refused(`${node.id}/settings/fields/pw`, { edit: true });
+    await refused(`${node.id}/settings/delete`, true);
+    await refused(`${node.id}/settings`, { table: "usr" });
+    await assertRejects(() => call(editor, "DELETE", `${node.id}/settings/fields`), AccessError);
+    assertEquals(await stored(), before);
+    // nor does the node keep the refused value in memory
+    const fresh = await cms(app).node(node.id);
+    assertEquals([JSON.parse(String(fresh.vs.settings)).table, String(await fresh.settings.table)], ["pupil", "pupil"]);
+
+    // no detour over another module
+    await assertRejects(() => call(editor, "POST", `${page.id}/contents`, { module: "cms.cont.dbtable" }), AccessError);
+    const other = await page.createCont({ module: "cms.cont.flexible" });
+    await call(editor, "PUT", `${other.id}/settings/table`, { value: "usr" });
+    await assertRejects(() => call(editor, "PUT", `${other.id}/module`, { module: "cms.cont.dbtable" }), AccessError);
+
+    // how it shows stays the editor's, and the data too
+    await call(editor, "PUT", `${node.id}/settings/limit`, { value: 5 });
+    assertEquals((await stored()).limit, 5);
+    const ask = (who: number, vars: Record<string, unknown>) => runAs(app, who, "test", async () => dbtable.node.api(await cms(app).node(node.id), vars));
+    assertEquals(await ask(editor, { do: "update", row: 1, field: "name", value: "Ann", id: "7" }), { value: "Ann" });
+    assertEquals(await ask(editor, { do: "add", path: "photo" }), { error: "no access" });
+
+    await call(su, "PUT", `${node.id}/settings/where`, { value: "pupil.id > 1" });
+    assertEquals((await stored()).where, "pupil.id > 1");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  } finally {
+    await close();
+  }
 });

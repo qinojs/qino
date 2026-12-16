@@ -1,8 +1,10 @@
 // The list of cms.cont.dbtable: search, filters, order, pages, edits in place, new rows in a
 // dialog, copy, delete, uploads.
 import { api } from '@qino/pub/api.js';
-import { t } from '@qino/pub/t.js';
+import { t as all } from '@qino/pub/t.js';
 import { initNode } from '@qino/m/cms/pub/js/cms.js';
+
+const t = all.in('cms.cont.dbtable');
 
 const debounce = (fn, ms) => { let timer; return (...a) => { clearTimeout(timer); timer = setTimeout(() => fn(...a), ms); }; };
 const dialogs = () => import('@qino/u2/js/dialog/dialog.js');
