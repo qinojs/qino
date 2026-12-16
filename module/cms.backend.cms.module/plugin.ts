@@ -32,17 +32,21 @@ const ownAccess = (app: App, module: string): number | undefined => {
 const isContent = (app: App, module: string) => !!app.modules.get(module)?.plugin.cms?.node;
 const contentModules = (app: App) => app.modules.linked().map((mod) => mod.name).filter((n) => isContent(app, n)).sort();
 
-/** Names the levels 0-3 in the user's language. */
+/** Names the levels 0-3 in the user's language, after a dot in the CMS's access colour; `own`: in brackets. */
 const word = async (labels: Promise<string>[]) => {
   const list = await Promise.all(labels);
-  return (v: unknown) => v == null ? "–" : list[Number(v)] ?? "?";
+  return (v: unknown, own = false) => {
+    if (v == null) return "–";
+    const label = list[Number(v)] ?? "?";
+    return html`<span class="-access-${Number(v)}" aria-hidden=true>⬤</span> ${own ? `(${label})` : label}`;
+  };
 };
 const accessWords = (t: T) => word([t`none`, t`read`, t`edit`, t`admin`]);
 // module.cms_access: null = the module's own cms.node.access, 0 = off for everyone, 1-3 = default level (see cms/ACCESS.md)
 // the module's own level in brackets, as in cms.backend.cms.accessRules
 const stdWords = async (t: T) => {
   const level = await word([t`deny`, t`read`, t`edit`, t`insertable`]);
-  return (standard: unknown, own?: number) => standard == null && own != null ? `(${level(own)})` : level(standard);
+  return (standard: unknown, own?: number) => standard == null ? level(own, true) : level(standard);
 };
 
 export const ctxSettingsSchema = {
@@ -92,7 +96,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
       <td><a href="${u.search}">${modName}</a>${missing.has(modName) ? html` <small>${lMissing}</small>` : ""}
       <td>${type}
       <td style="text-align:right" data-value="${row.used}">${Number(row.used) || ""}
-      <td>${stdWord(mods.get(modName)?.cms_access, ownAccess(app, modName))}
+      <td data-value="${mods.get(modName)?.cms_access ?? ownAccess(app, modName) ?? ""}">${stdWord(mods.get(modName)?.cms_access, ownAccess(app, modName))}
       <td data-value="${row.changed ?? 0}">${u2.el.time(row.changed)}`);
   }
 
@@ -220,7 +224,7 @@ async function renderDetail(node: Node, ctx: Ctx, modName: string, message: stri
       <td><a href="${await n.url()}">${n.id}</a>
       <td>${row.type === "c" ? lCont : lPage}
       <td class=-where>${await backend.breadcrumb(node, n.id)}
-      <td>${accessWord(nodeAccess)}`);
+      <td data-value="${nodeAccess}">${accessWord(nodeAccess)}`);
   }
 
   // Only modules the user may assign (module axis = admin) are swap targets.
