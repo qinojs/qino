@@ -40,4 +40,10 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           generate_release_notes: true
 
-      - run: deno publish --allow-slow-types
+      # Without these entries deno publish turns our own `@qino/qino/…` imports into `jsr:` ones, which
+      # point at the version being published: jsr cannot resolve them. Mapped, they become relative.
+      - name: Map own exports to files
+        run: |
+          jq '.imports += (.exports | with_entries(.key |= "@qino/qino" + .[1:]))' deno.json > "$RUNNER_TEMP/deno.json"
+          mv "$RUNNER_TEMP/deno.json" deno.json
+      - run: deno publish --allow-slow-types --allow-dirty
