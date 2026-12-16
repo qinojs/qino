@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { readdir } from "node:fs/promises";
-import { AccessError, App, fs, invoke, runAs } from "@qino/qino";
+import { App, fs, invoke, runAs } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import { invalidateStandards } from "@qino/qino/cms.accessRules";
 import { assertEquals, assertRejects } from "@qino/qino/tests";
@@ -57,22 +57,6 @@ test("cms.node.access: a closed module keeps its level and can be copied, only s
     await assertRejects(() => call(editor, "PUT", `node/${users.id}/settings/allow_login_as`, { value: true }));
     const text = await insert(editor, "cms.cont.text"), login = await insert(su, "cms.cont.login");
     assertEquals([await access(editor, text.id), await access(editor, login.id), await access(su, login.id)], [3, 2, 3]);
-
-    // Nodes are made from settings later, maybe by a superuser: naming a module needs the right to insert it.
-    const put = (who: number, path: string, value: unknown) => call(who, "PUT", `node/${page.id}/settings${path}`, { value });
-    const xml = (...names: string[]) => `<page>${names.map((name) => `<cont><cont module="${name}"/></cont>`).join("")}</page>`;
-    await assertRejects(() => put(editor, "/childXML", xml("cms.cont.text", "cms.backend.users")), AccessError);
-    await assertRejects(() => put(editor, "", { childXML: xml("cms.backend.users") }), AccessError);
-    await assertRejects(() => put(editor, "/default module", "cms.backend.users"), AccessError);
-    await put(editor, "/default module", "cms.cont.text");
-    await put(editor, "/childXML", xml("cms.cont.text"));
-    // what a superuser put there works for everybody, and stays when an editor changes the rest
-    await put(su, "/childXML", xml("cms.cont.login"));
-    await put(editor, "/childXML", xml("cms.cont.login", "cms.cont.text"));
-    const { id } = await call(editor, "POST", `node/${page.id}/children`, { title: "Sub" });
-    const made = await runAs(app, su, "test", async () =>
-      [...(await (await cms(app).node(Number(id))).bough({ type: "c" })).values()].map((n) => n.vs.module));
-    assertEquals(["cms.cont.login", "cms.cont.text"].every((name) => made.includes(name)), true);
 
     const copy = await call(editor, "POST", `node/${login.id}/copy`);
     assertEquals(await access(editor, Number(copy.id)), 2);

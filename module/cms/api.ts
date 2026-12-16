@@ -4,13 +4,11 @@ import { $item, s, sql, sqlSearch, Access, AccessError, ApiError, ConflictError,
 import { cms } from "./lib/CMS.ts";
 import { cmsCtx } from "./lib/CmsContext.ts";
 import { ADMIN } from "./lib/access.ts";
-import { parseXml } from "./lib/parseXml.ts";
 import { policyOf, sanitizeHtml } from "./lib/sanitize.ts";
 import * as fns from "./api-exports.ts";
 
-import type { App, Ctx } from "@qino/qino";
+import type { Ctx } from "@qino/qino";
 import type { Node } from "./lib/Node.ts";
-import type { XmlNode } from "./lib/parseXml.ts";
 
 
 // Reading is open to anyone; more than read needs a user (without one, page.access gives at most 1).
@@ -25,24 +23,6 @@ const requireModuleAdmin = async (module: string, ctx: Ctx) => {
   if (!ctx.app.modules.get(module)) throw new ValidationError([{ message: `Unknown module "${module}"`, path: ["module"] }]);
   if (await cms(ctx.app).moduleAccess(module, ctx.user) < ADMIN) throw new AccessError();
 };
-
-/** Modules a setting names: as its value ("default module") or in a subpage definition (childXML). */
-function modulesIn(value: unknown, app: App): string[] {
-  if (value && typeof value === "object") return Object.values(value).flatMap((v) => modulesIn(v, app));
-  if (typeof value !== "string") return [];
-  const inXml = (node: XmlNode | null): string[] => node ? [node.attrs.module, ...node.children.flatMap(inXml)] : [];
-  return [value, ...value.includes("<") ? inXml(parseXml(value)) : []].filter((name) => name && app.modules.get(name));
-}
-
-/** Nodes are created from such settings later, maybe by a superuser: whoever names a module must be
- *  allowed to insert it. What is there already may stay. */
-async function checkModules(node: Node, value: unknown, ctx: Ctx) {
-  const named = modulesIn(value, ctx.app);
-  if (!named.length) return;
-  const had = new Set(modulesIn(JSON.parse(String(node.vs.settings || "{}")), ctx.app));
-  for (const module of new Set(named)) if (!had.has(module)) await requireModuleAdmin(module, ctx);
-}
-
 const before = s.optional(s.string()).describe("Child of this node to insert above. Omit to append.");
 const langParam = s.optional(s.string()).describe("Language code, e.g. \"de\". Default: current language.");
 const settingsPath = s.array(s.string()).describe("Sub-path within settings, e.g. [\"theme\", \"color\"]");
@@ -641,8 +621,7 @@ const node = {
         description: "Set node settings at path",
         ...nodeWrite,
         input: s.object({ value: s.any().describe("Value to set (any JSON type)") }),
-        execute: async ({ node, path, value }: any, ctx: Ctx) => {
-          await checkModules(node, value, ctx);
+        execute: async ({ node, path, value }: any) => {
           await node.settings[$item].sub(path).set(value);
           return { ok: true };
         },

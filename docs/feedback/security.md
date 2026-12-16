@@ -19,6 +19,7 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | A3 | Backend-Panels schreiben beim Rendern schon mit Leserecht | mittel | Leser der betroffenen Panels |
 | A5 | Neue Messaging-Empfänger werden ohne frischen Nachweis zum OTP-Faktor | mittel | wer eine Session hat |
 | A6 | Entzogene Gruppen gelten weiter (gecachte `usr.grps()`) | niedrig | User mit entzogener Gruppe |
+| N2 | Unterseitendefinition und Vorgabe-Modul der Liste umgehen `cms.node.access` | hoch | Editoren eines Knotens |
 | N3 | Schreibrecht führt zu JavaScript im App-Origin | hoch | Editoren eines Knotens |
 | N4 | Jeder eingeloggte User verändert fremde KI-Agenten | hoch, wo `ai.agent` läuft | eingeloggte User |
 | N5 | Agenten-Suche zeigt Nachrichten fremder Sessions | mittel | eingeloggte User; braucht Embedding-Collection |
@@ -128,6 +129,14 @@ Vorschlag: neuen Empfänger nur mit frischem Nachweis eines bisherigen Faktors v
 `Usr.grps()` merkt sich die Gruppen in der Row ([rows.ts](../../module/core/lib/rows.ts#L35)); die Row lebt in der app-weiten Identity-Map. Das Entfernen aus `usr_grp` ([cms.backend.users/nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L86)) leert den Cache nicht, die CMS-Rechte nutzen ihn weiter ([Node.ts](../../module/cms/lib/Node.ts#L148)).
 
 Vorschlag: Cache bei `usr_grp`-Änderungen verwerfen oder pro Request laden.
+
+### N2. Unterseitendefinition und Vorgabe-Modul der Liste umgehen `cms.node.access`
+
+*Im Code gelesen, nicht getestet.*
+
+Ein Editor kann in `childXML` ([Node.ts](../../module/cms/lib/Node.ts#L581)) oder als „default module“ von [cms.cont.items](../../module/cms.cont.items/plugin.ts#L34) ein Backend-Panel eintragen. Der Knoten entsteht mit der nächsten Unterseite bzw. beim Anzeigen der leeren Liste, und Stufe 1 genügt zum Benutzen. Eine Prüfung beim Anlegen genügt nicht: Legt ein Superuser die Unterseite an, entsteht das Modul trotzdem.
+
+Verworfen (2026-12-17): in der Settings-API alle Werte nach Modulnamen absuchen. Der Kern deutet keine Werte fremder Einstellungen.
 
 ### N3. Schreibrecht führt zu JavaScript im App-Origin
 

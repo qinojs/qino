@@ -599,8 +599,7 @@ export class Node {
 
     /** childXML attributes accepted as node fields */
     static #xmlAttrs = new Set(["module", "online_end", "online_start", "visible", "public", "name"]);
-    /** Build descendant nodes from a "subpage definition" (childXML template). Which modules it may name is
-     *  checked when it is written (settings API), not here: the one adding the page did not choose them. */
+    /** Build descendant nodes from a "subpage definition" (childXML template). */
     async fromXml(xml: string): Promise<void> {
         const root = parseXml(xml);
         if (root) await this.#fromXmlNode(root);
