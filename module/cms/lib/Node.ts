@@ -346,10 +346,8 @@ export class Node {
         const ctx = getCtx();
         const textLang = lang == null ? await dbText.orFallback(ctx.lang) : dbText.lang(lang);
         let text = await textLang.get();
-        if (text !== "") { // an empty text has nothing to resolve and nothing to sanitize
-            text = await resolveText(this.cms, text, !(await this.edit()));
-            text = sanitizeHtml(text, policyOf(this.app)); // last step: nothing may change it after sanitizing
-        }
+        if (text.includes("cmspid://") || text.includes("/dbFile/")) text = await resolveText(this.cms, text, !(await this.edit()));
+        if (/[<&>]/.test(text)) text = sanitizeHtml(text, policyOf(this.app)); // plain text without markup needs no HTML parse
         return {
             lang: textLang.lang,
             id: textLang.text.id,
