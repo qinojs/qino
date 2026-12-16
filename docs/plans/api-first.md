@@ -40,7 +40,7 @@ den DOM-Tausch will. Ersteres ist sauberer, heisst aber alle `vars`-Aufrufe umba
 ## 2. Node-Aktion adressierbar machen
 
 `POST cms/node/:id/api` ist eine Route für alle Modul-Aktionen; die Aktion steht im Body
-([api.ts](../../module/cms/api.ts#L629)), das Modul verzweigt per `if (vars.save)`
+([api.ts](../../module/cms/api.ts#L628)), das Modul verzweigt per `if (vars.save)`
 ([nodeApi.ts](../../module/cms.backend.config.identity/nodeApi.ts#L25)). Ein `api.on` auf „Modul
 installiert“ ist so nicht möglich.
 
@@ -74,7 +74,7 @@ Hier aktualisiert der Aufrufer selbst — es wirkt also nur beim eigenen Klick:
 [Image-Editor](../../module/cms.image_editor/pub/dbFileImageEditor.js#L190). Kein Event, keine Route.
 
 `POST cms/node/:id/files` ersetzt das nicht: es nimmt nur einen String (URL, `data:`-URI oder File-ID,
-[api.ts](../../module/cms/api.ts#L454)) — also Base64 im JSON, ohne Streaming und Fortschritt.
+[api.ts](../../module/cms/api.ts#L453)) — also Base64 im JSON, ohne Streaming und Fortschritt.
 
 Offen: Binär-Body pro Route in der api erlauben (dann ist der Upload eine normale Route mit Event),
 oder multipart behalten und nur ein Event nachschieben.

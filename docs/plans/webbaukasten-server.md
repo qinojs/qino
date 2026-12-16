@@ -44,7 +44,9 @@ Prozess, eigener Code). Für den Start reicht A — es existiert.
 Heute hat die Site einen `su`. Ein Baukasten-Kunde darf nicht alles: keine Module installieren,
 kein `cms.backend.superuser.*`, kein Code. Nötig ist ein Besitzer, der inhaltlich alles darf,
 technisch aber nur, was sein Tarif freigibt. Das Zugriffsmodell (0–3, node- + Modul-Achse in
-cms.accessRules) sollte das tragen — **prüfen, bevor etwas Neues entsteht**. Unser Support behält den
+cms.accessRules) sollte das tragen — **prüfen, bevor etwas Neues entsteht**. Module begrenzen sich
+inzwischen selbst (`cms.node.access`): Backend-Module und `cms.cont.ts` fügt nur der Superuser ein,
+`cms.cont.html` dagegen jeder Redaktor. Unser Support behält den
 superuser (siehe J).
 
 ### E3. Wo lebt die Verwaltung?

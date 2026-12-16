@@ -9,7 +9,7 @@ Each entry names the code, what it costs, what bounds it, and what makes it grow
 
 | Where | Bound by |
 |---|---|
-| [CMS.ts:29](../module/cms/lib/CMS.ts#L29) — node identity map | nothing: every node ever touched, per app, for the process lifetime |
+| [CMS.ts:29](../module/cms/lib/CMS.ts#L30) — node identity map | nothing: every node ever touched, per app, for the process lifetime |
 | [LangManager.ts:20](../module/core/lib/LangManager.ts#L20) — `smalltext` index | full table per `lang × namespace`, never evicted |
 | [ReqBody.ts:51](../module/core/lib/ctx/ReqBody.ts#L51) — body parsing | `core.uploadMaxFileSize`, default 100 MB, **per concurrent request** |
 | [sanitize.ts:39](../module/core/lib/sanitize.ts#L39) — sanitized-HTML cache | 500 entries per policy, but entry size is the text size |
@@ -23,7 +23,7 @@ Each entry names the code, what it costs, what bounds it, and what makes it grow
 ### The big one: node caching
 
 `CMS.#nodes` holds a `Promise<Node>` per id, and each `Node` lazily holds its texts, files, urls and
-children ([Node.ts:34-41](../module/cms/lib/Node.ts#L34-L41)). Nodes are strong references, so the
+children ([Node.ts:34-41](../module/cms/lib/Node.ts#L36-L43)). Nodes are strong references, so the
 `DbRow` identity map underneath — which is `WeakRef`-based and would otherwise collect
 ([DbTable.ts:289](../module/core/lib/db/DbTable.ts#L289)) — cannot release anything a node still points
 at. On a site with many pages, memory tracks "pages ever requested since boot", not "pages in use".
@@ -85,7 +85,7 @@ operator-triggered.
 | [sanitize.ts](../module/core/lib/sanitize.ts) — `sanitize-html` | a full HTML parse per text, on every render path; cached |
 | [LangManager.ts:143](../module/core/lib/LangManager.ts#L143) — md5 of a text `t\`\`` meets for the first time | cheap, once per text and process |
 | [init.ts:65](../module/core/lib/ctx/init.ts#L65) — logging | md5 of url and referer, plus the JSON stringify of the body, per request |
-| [Node.bough()](../module/cms/lib/Node.ts#L322) | recursive: one children-query per node in the subtree |
+| [Node.bough()](../module/cms/lib/Node.ts#L339) | recursive: one children-query per node in the subtree |
 | [Db.loadTables()](../module/core/lib/db/Db.ts#L187) | full introspection at boot and after every module install |
 
 ### bcrypt blocks the event loop

@@ -16,14 +16,14 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | S17 | Seitenbaum zeigt jedem User URL, Name und Zeitfenster gesperrter Nodes | niedrig, falls diese Daten vertraulich sein sollen | eingeloggte User |
 | C2 | Generische Schreib-APIs loggen Geheimnisse im Klartext | mittel | Zugriff auf Request-Logs oder deren Backups |
 | A2 | Template-Referenzen `node=<id>` umgehen die Rechte des Zielknotens | mittel | Editoren eines Knotens |
-| A3 | Backend-Panels schreiben beim Rendern schon mit Leserecht | mittel | Leser der betroffenen Panels |
+| A3 | Wer die Zugriffsregeln bedient, kann Superuser werden | mittel | User mit Zugriff auf `cms.backend.cms.accessRules` |
 | A5 | Neue Messaging-Empfänger werden ohne frischen Nachweis zum OTP-Faktor | mittel | wer eine Session hat |
 | A6 | Entzogene Gruppen gelten weiter (gecachte `usr.grps()`) | niedrig | User mit entzogener Gruppe |
 | N2 | Unterseitendefinition und Vorgabe-Modul der Liste umgehen `cms.node.access` | hoch | Editoren eines Knotens |
 | N3 | Schreibrecht führt zu JavaScript im App-Origin | hoch | Editoren eines Knotens |
 | N4 | Jeder eingeloggte User verändert fremde KI-Agenten | hoch, wo `ai.agent` läuft | eingeloggte User |
 | N5 | Agenten-Suche zeigt Nachrichten fremder Sessions | mittel | eingeloggte User; braucht Embedding-Collection |
-| N6 | Neue dbtable-Felder sind standardmässig editierbar, auch für Besucher | mittel | anonym, auf öffentlichen Listen |
+| N6 | Neue dbtable-Felder sind standardmässig editierbar, auch für Besucher | mittel | anonym, wo ein Superuser eine öffentliche Liste einrichtet |
 | N7 | dbtable-Typ `html` gibt ungefiltert aus | mittel | wer das Feld bearbeiten darf |
 | N8 | Node-Settings sind für jeden Leser offen | mittel | anonym, auf öffentlichen Knoten |
 | N9 | Web-Push nimmt anonym jeden Endpoint und jeden Kanal an | mittel | anonym |
@@ -107,16 +107,13 @@ Einschränkung: Logs sind nicht öffentlich; normale Requests mit Feld `pw` werd
 
 Vorschlag: für fremde Knoten `isReadable()` vor dem Lesen und `access() >= 2` vor dem Anlegen; gleich für text/link/image/cont.
 
-### A3. Backend-Panels schreiben beim Rendern schon mit Leserecht
+### A3. Wer die Zugriffsregeln bedient, kann Superuser werden
 
-Mehrere Panels schreiben in `render()` und prüfen nur Lesbarkeit und CSRF:
+*Aus dem Code.*
 
-- Access Rules: Modul-Rechte, Gruppen-Caps und Overrides ([plugin.ts](../../module/cms.backend.cms.accessRules/plugin.ts#L61)) — ein Leser kann seiner eigenen Gruppe Rechte geben.
-- Redirects anlegen/ändern/löschen ([plugin.ts](../../module/cms.backend.cms.redirects/plugin.ts#L26)).
-- Benutzer anlegen ([plugin.ts](../../module/cms.backend.users/plugin.ts#L31)), Gruppen anlegen ([plugin.ts](../../module/cms.backend.groups/plugin.ts#L29)).
-- Domains in den Domain-Monitor aufnehmen ([render.ts](../../ops/cms.backend.domain_monitor/render.ts#L530)).
+Wer ein Panel sieht, darf es ganz benutzen. In den Zugriffsregeln ([plugin.ts](../../module/cms.backend.cms.accessRules/plugin.ts#L24)) gibt ein User damit auch seiner eigenen Gruppe jede Stufe auf jedem Modul, etwa 3 auf `cms.cont.dbtable`. Dann richtet er eine Liste auf `usr` ein und setzt sich selbst als Superuser. Die Seite ist wie jede Backend-Seite anfangs nur für Superuser offen; es betrifft also nur, wem jemand sie freigibt.
 
-Vorschlag: vor jedem Schreiben `node.access() >= 2`, oder die Writes in die `nodeApi` verschieben und `render()` lesend halten (passt zu [api-first.md](../plans/api-first.md) Punkt 1).
+Zu entscheiden: Reicht ein Hinweis auf der Seite, oder dürfen nur Superuser Module über deren eigene Stufe heben?
 
 ### A5. Neue Messaging-Empfänger werden ohne frischen Nachweis zum OTP-Faktor
 
@@ -126,7 +123,7 @@ Vorschlag: neuen Empfänger nur mit frischem Nachweis eines bisherigen Faktors v
 
 ### A6. Entzogene Gruppen gelten weiter (gecachte `usr.grps()`)
 
-`Usr.grps()` merkt sich die Gruppen in der Row ([rows.ts](../../module/core/lib/rows.ts#L35)); die Row lebt in der app-weiten Identity-Map. Das Entfernen aus `usr_grp` ([cms.backend.users/nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L86)) leert den Cache nicht, die CMS-Rechte nutzen ihn weiter ([Node.ts](../../module/cms/lib/Node.ts#L148)).
+`Usr.grps()` merkt sich die Gruppen in der Row ([rows.ts](../../module/core/lib/rows.ts#L35)); die Row lebt in der app-weiten Identity-Map. Das Entfernen aus `usr_grp` ([cms.backend.users/nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L86)) leert den Cache nicht, die CMS-Rechte nutzen ihn weiter ([Node.ts](../../module/cms/lib/Node.ts#L157)).
 
 Vorschlag: Cache bei `usr_grp`-Änderungen verwerfen oder pro Request laden.
 
@@ -142,9 +139,9 @@ Verworfen (2026-12-17): in der Settings-API alle Werte nach Modulnamen absuchen.
 
 *Getestet.*
 
-`cms.cont.html` lässt seinen Code bewusst schon mit WRITE bearbeiten; wer einer Gruppe nicht traut, soll ihr Recht auf das Modul senken ([api.ts](../../module/cms.cont.html/api.ts#L11-L16)). Das Skript läuft bei jedem Besucher, auch bei Superusern. Zudem bekommt, wer mit WRITE einen Block oder eine Seite anlegt, darauf automatisch Stufe 3 ([api.ts](../../module/cms/api.ts#L379), [api.ts](../../module/cms/api.ts#L309)); eine Einschränkung auf ADMIN hielte also nicht.
+`cms.cont.html` lässt seinen Code bewusst schon mit WRITE bearbeiten; wer einer Gruppe nicht traut, soll ihr Recht auf das Modul senken ([api.ts](../../module/cms.cont.html/api.ts#L11-L16)). Das Skript läuft bei jedem Besucher, auch bei Superusern. Zudem bekommt, wer mit WRITE einen Block oder eine Seite anlegt, darauf automatisch Stufe 3 ([api.ts](../../module/cms/api.ts#L378), [api.ts](../../module/cms/api.ts#L308)); eine Einschränkung auf ADMIN hielte also nicht.
 
-Vorschlag: Der Ersteller bekommt höchstens sein Recht auf dem Elternknoten statt fest 3 (`copy` vergibt ebenfalls 3), und Code-Module setzen `cms.node.access` auf 2 ([ACCESS.md](../../module/cms/ACCESS.md)).
+Vorschlag: `cms.cont.html` setzt `cms.node.access` auf 2 ([ACCESS.md](../../module/cms/ACCESS.md)) und verlangt für den Code ADMIN. Die Modul-Stufe deckelt auch die 3 des Erstellers; Code schreiben dann nur noch Superuser und Gruppen, denen `cms.accessRules` es erlaubt. Das nimmt Redaktoren den HTML-Block und braucht deshalb eine Entscheidung.
 
 ### N4. Jeder eingeloggte User verändert fremde KI-Agenten
 
@@ -166,7 +163,7 @@ Vorschlag: Über die API nur die Sessions des Fragenden durchsuchen. Ob der Agen
 
 *Aus dem Code; ein bestehender Test zeigt das Update ohne Login ([dbtable.test.ts](../../module/cms.cont.dbtable/tests/dbtable.test.ts#L72)).*
 
-„Who may see the list may use it" ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L195)), und das Widget legt eigene Spalten mit `edit: true` an ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L315)). Auf einer öffentlichen Seite kann damit nach dem Hinzufügen eines Felds jeder Besucher jede erreichbare Zeile ändern.
+„Who may see the list may use it" ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L196)), und das Widget legt eigene Spalten mit `edit: true` an ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L316)). Auf einer öffentlichen Seite kann damit nach dem Hinzufügen eines Felds jeder Besucher jede erreichbare Zeile ändern.
 
 Vorschlag: `edit` per Default aus; die Regel selbst bleibt.
 
@@ -182,7 +179,7 @@ Vorschlag: `sanitizeHtml(..., policyOf(app))` wie bei Texten.
 
 *Getestet: anonymes Lesen eines gesetzten `where`.*
 
-`GET /api/cms/node/:node/settings` läuft unter `nodeRead` ([api.ts](../../module/cms/api.ts#L614)), auch `shape` liefert sie. Sichtbar werden etwa die Empfänger-Adressen von Formularen ([plugin.ts](../../module/cms.cont.form/plugin.ts#L16)) und das SQL von dbtable. Ein Modul mit Secret in den Node-Settings fand sich nicht (Suche nach Feldnamen), die Route wäre dafür aber offen.
+`GET /api/cms/node/:node/settings` läuft unter `nodeRead` ([api.ts](../../module/cms/api.ts#L613)), auch `shape` liefert sie. Sichtbar werden etwa die Empfänger-Adressen von Formularen ([plugin.ts](../../module/cms.cont.form/plugin.ts#L16)) und das SQL von dbtable. Ein Modul mit Secret in den Node-Settings fand sich nicht (Suche nach Feldnamen), die Route wäre dafür aber offen.
 
 Vorschlag: Lesen der Settings und `shape` mit `nodeWrite`; vorher prüfen, ob Frontend-Code sie als Leser braucht.
 
@@ -315,7 +312,7 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 - [cms.cont.wp.blog/plugin.ts](../../wp/cms.cont.wp.blog/plugin.ts#L152-L157): Prüft nur `node.exists() && node.vs.module === "cms.cont.wp.blog"`, nicht `await node.isReadable()` — der Titel privater/offline Blog-Seiten sowie öffentlich gesetzte Kindseiten sind über den Feed-Endpunkt abrufbar.
 
 ### G6o. `wp`-Backend-Panels ändern beliebige Zielseiten ohne `target.access()`-Prüfung
-- [cms.backend.cms.wp_posts/plugin.ts](../../wp/cms.backend.cms.wp_posts/plugin.ts#L39-L168), [cms.backend.cms.wp_seo_audit/plugin.ts](../../wp/cms.backend.cms.wp_seo_audit/plugin.ts#L38-L49), [cms.backend.cms.wp_translations/plugin.ts](../../wp/cms.backend.cms.wp_translations/plugin.ts#L29-L37): Mutieren beliebige übergebene `page_id`s (Titel, SEO-Texte, `searchable`, `access`, Passwort, Preview-Token) ohne pro Ziel-Node `await target.access() >= 2` zu prüfen (anders als [cms.backend.cms.module/plugin.ts](../../module/cms.backend.cms.module/plugin.ts#L126)).
+- [cms.backend.cms.wp_posts/plugin.ts](../../wp/cms.backend.cms.wp_posts/plugin.ts#L39-L168), [cms.backend.cms.wp_seo_audit/plugin.ts](../../wp/cms.backend.cms.wp_seo_audit/plugin.ts#L38-L49), [cms.backend.cms.wp_translations/plugin.ts](../../wp/cms.backend.cms.wp_translations/plugin.ts#L29-L37): Mutieren beliebige übergebene `page_id`s (Titel, SEO-Texte, `searchable`, `access`, Passwort, Preview-Token) ohne pro Ziel-Node `await target.access() >= 2` zu prüfen (anders als [cms.backend.cms.module/plugin.ts](../../module/cms.backend.cms.module/plugin.ts#L128)).
 
 ### G6p. `cms.backend.cms.wp_redirects`: `add_rule` validiert URL-Schema von `target` nicht
 - [cms.backend.cms.wp_redirects/plugin.ts](../../wp/cms.backend.cms.wp_redirects/plugin.ts#L24-L35): Anders als `promote_id` direkt darunter ([L41](../../wp/cms.backend.cms.wp_redirects/plugin.ts#L41)) prüft `add_rule` das Ziel-Schema nicht und akzeptiert auch `javascript:`/`data:`-Ziele.
@@ -421,7 +418,7 @@ Vorschlag: Streaming-Multipart-Parser, der Dateien direkt in Tempfiles schreibt.
 
 `GET /api/core/settings/core` liefert einem Superuser (und damit jedem Superuser-Key, MCP eingeschlossen) auch `core._secret` ([core/plugin.ts](../../module/core/plugin.ts#L61)), aus dem sich Geraete-Hashes und alle Signaturen ableiten (`keyed`, `grant.sign`). Heute ist `_secret` das einzige `_`-Setting.
 
-Vorschlag: ein gemeinsamer Helfer fuer die drei Settings-Routen — App ([core/api.ts](../../module/core/api.ts#L117)), ctx ([core/api.ts](../../module/core/api.ts#L139)), Node ([cms/api.ts](../../module/cms/api.ts#L617)): Lesen und Schema lassen `_`-Keys aus, `PUT`/`DELETE` auf einen Pfad mit `_`-Segment werden abgelehnt. Ein Objekt-`PUT` auf die Ebene darueber darf `_`-Keys nicht mitueberschreiben (pruefen, ob `set()` fehlende Keys loescht). Der Settings-Editor schreibt pro Blatt und laeuft unveraendert weiter.
+Vorschlag: ein gemeinsamer Helfer fuer die drei Settings-Routen — App ([core/api.ts](../../module/core/api.ts#L117)), ctx ([core/api.ts](../../module/core/api.ts#L139)), Node ([cms/api.ts](../../module/cms/api.ts#L616)): Lesen und Schema lassen `_`-Keys aus, `PUT`/`DELETE` auf einen Pfad mit `_`-Segment werden abgelehnt. Ein Objekt-`PUT` auf die Ebene darueber darf `_`-Keys nicht mitueberschreiben (pruefen, ob `set()` fehlende Keys loescht). Der Settings-Editor schreibt pro Blatt und laeuft unveraendert weiter.
 
 Grenze: das schliesst den strukturierten Weg (API, Editor, MCP), nicht den Superuser selbst — `cms.backend.superuser.db`, `.db.query`, `.db.search` und `.state` lesen die Datenbank roh, und jede Backend-Seite ist per `GET /api/cms/node/<id>/html` auch mit einem Key renderbar.
 

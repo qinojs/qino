@@ -32,17 +32,18 @@ node axis = max( node level, page_access_usr, page_access_grp )
 | | `1` | public (guests read) |
 | | `null` | inherited from the parent node |
 | `page_access_usr` | 0–3 per (page, user) | personal grant |
-| `page_access_grp` | 0–3 per (page, group) | group grant; highest group wins |
+| `page_access_grp` | 0–3 per (page, group) | group grant; highest group wins. Only on a node with a level of its own |
 
 A node with `access = null` takes its parent's node-axis value (**before** the
-module axis, see invariants) and combines it with its own grants.
+module axis, see invariants) and combines it with the personal grants on itself. Group grants
+belong to the node the access is inherited from; on the inheriting node they have no effect.
 
 Computed in `Node.access()` / `#calcUsrAccess` (`lib/Node.ts`), cached per
 request in `cmsCtx(ctx).accessCache`. Other modules can adjust the result in the
 `node:access` event.
 
-Code files that run in the app origin (`cms.cont.html`, the layout templates)
-need **3** on their node: editors (2) maintain the content, admins (3) the code.
+The template files of a layout need **3** on its node: editors (2) maintain the content, admins (3) the code.
+The files of a `cms.cont.html` block need 2: whoever edits the block edits its code.
 
 Backend UI: *cms.backend.cms.tree.access* (per-page group matrix),
 *cms.backend.groups* (groups & members).

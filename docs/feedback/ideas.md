@@ -140,7 +140,7 @@ Vorschlag: ein kleines Test-Target, das zumindest `core`, `cms`, `fin` und `shop
 
 ### 6. Assets/CSP deklarativ statt in jedem `init()`
 
-Viele Plugins registrieren in `init()` nur bedingte Frontend-Assets ([qino/module/cms.text/plugin.ts](../../module/cms.text/plugin.ts#L6), [qino/module/cms.filebrowser/plugin.ts](../../module/cms.filebrowser/plugin.ts#L37), [qino/module/cms.image_editor/plugin.ts](../../module/cms.image_editor/plugin.ts#L71), aehnlich die ai-/pexels-Hooks). Analog zur bestehenden `nodeExports`-Konvention ([qino/module/cms/lib/Node.ts](../../module/cms/lib/Node.ts#L178)) koennte ein deklaratives `cms.ready = { minAccess, editmode, scripts, csp }` zentral ausgewertet werden.
+Viele Plugins registrieren in `init()` nur bedingte Frontend-Assets ([qino/module/cms.text/plugin.ts](../../module/cms.text/plugin.ts#L6), [qino/module/cms.filebrowser/plugin.ts](../../module/cms.filebrowser/plugin.ts#L37), [qino/module/cms.image_editor/plugin.ts](../../module/cms.image_editor/plugin.ts#L71), aehnlich die ai-/pexels-Hooks). Analog zur bestehenden `nodeExports`-Konvention ([qino/module/cms/lib/Node.ts](../../module/cms/lib/Node.ts#L187)) koennte ein deklaratives `cms.ready = { minAccess, editmode, scripts, csp }` zentral ausgewertet werden.
 
 Vorbedingung: `minAccess`/`editmode`/`csp` sauber definieren, sonst entsteht eine dritte Halbkonvention.
 
@@ -262,7 +262,7 @@ Bewusst zurueckgestellt, aktuell nicht zur Umsetzung vorgesehen.
 | --- | ---: | --- |
 | 288. Init-Modul pro Flexible-Container (frueher `$vars['init-child-module']`) | 8 | Erst wenn gebraucht; heute reicht das App-Setting. Weg: das Layout gibt beim Anlegen `node.cont("foot", { settings: { "default module": "…" } })` mit, die Init in [cms.cont.flexible](../../module/cms.cont.flexible/plugin.ts#L36) liest `node.settings["default module"]()` vor dem App-Setting. Render-Variablen gehen nicht: der Client ueberschreibt sie. |
 | 180. CSP `enforce` statt `report only` | 3 | Blockiert von `style=""`- und `onclick=`-Attributen. Report-only laeuft und meldet; der Schritt auf enforce lohnt erst, wenn die Attribute weg sind. |
-| 218. childXML ohne Tiefen-/Mengenbegrenzung | 10 | Mittelfristig unwichtig. Die Begrenzung machte `#fromXmlNode` komplizierter, als das Risiko wert ist — `childXML` ist nur ueber (superuser-nahe) Settings editierbar. |
+| 218. childXML ohne Tiefen-/Mengenbegrenzung | 10 | Mittelfristig unwichtig. Die Begrenzung machte `#fromXmlNode` komplizierter, als das Risiko wert ist. Das ungepruefte Modul darin steht als N2 in [security.md](security.md). |
 | 45. HSTS erreicht `dbFile`- und statische Responses nicht | 10 | HSTS ist host-weit: eine Antwort armiert die Policy fuer den ganzen Host, jede weitere ist Wiederholung. Kein Loch, nur Ungleichmaessigkeit. |
 | 254. Transform-Cache waere fuer generische Quellen nicht inhaltsadressiert | 8 | Der Cache ist heute inhaltsadressiert: jede Quelle ist ein `DbFile`, und dessen Pfad *ist* die md5. Der Mangel betrifft nur hypothetische Quellen mit veraenderlichem Pfad, die es nicht gibt. |
 | 221. Node-/File-Suche liefert fertiges HTML mit Inline-Styles | 3 | Die Combobox ist bewusst generisch: sie nimmt beliebiges `html` pro Option. Der Server ist die eine Stelle, die weiss, wie ein Seiten- und wie ein Datei-Treffer aussieht — reine Daten hiessen, dass jede Ansicht beide Formen kennen und verzweigen muss. Ein Bot liest das Markup ohnehin, und `value` steht schon drin. |
@@ -309,7 +309,7 @@ Solange nur dbfiles transformiert werden, ist das kein reales Problem. Erst ein 
 
 ### 221. Node-/File-Suche liefert fertiges HTML mit Inline-Styles
 
-`searchNodes()`/`searchFiles()` bauen pro Treffer einen fertigen `html`-String, inklusive Inline-Styles: Eltern-Titel als `<i style="font-size:10px;display:block">` ([qino/module/cms/api-exports.ts](../../module/cms/api-exports.ts#L272)), Thumbnail als `<div style="background:url(...); float:left">` ([qino/module/cms/api-exports.ts](../../module/cms/api-exports.ts#L308)).
+`searchNodes()`/`searchFiles()` bauen pro Treffer einen fertigen `html`-String, inklusive Inline-Styles: Eltern-Titel als `<i style="font-size:10px;display:block">` ([qino/module/cms/api-exports.ts](../../module/cms/api-exports.ts#L271)), Thumbnail als `<div style="background:url(...); float:left">` ([qino/module/cms/api-exports.ts](../../module/cms/api-exports.ts#L307)).
 
 Zurueckgestellt, weil der Vertrag so gewollt ist: die Combobox nimmt beliebiges `html` pro Option ([qino/module/core/pub/js/qg/combobox.js](../../module/core/pub/js/qg/combobox.js#L49)) und bleibt damit generisch. Reine Daten wuerden bedeuten, dass jede Ansicht Seiten- und Datei-Treffer getrennt rendert — `rte.js` mischt beide in eine Liste ([qino/module/cms.frontend/pub/inline/rte.js](../../module/cms.frontend/pub/inline/rte.js#L117)). Mehr Code an mehr Stellen fuer wenig Gewinn; als JSON-Endpunkt ist das Markup lesbar und `value` liefert, was ein Aufrufer zum Handeln braucht.
 
@@ -317,7 +317,7 @@ Was bleibt: die `style=""`-Attribute gehoeren zu dem, was 180 (CSP `enforce`) bl
 
 ### 277. Datei-Volltextsuche faellt ausserhalb MySQL auf `LIKE %s%` zurueck
 
-Die Suche im extrahierten Dateitext nutzt auf MySQL den Fulltext-Index (`MATCH ... AGAINST`), auf allen anderen Dialekten ein `LIKE %s%`. Drei Stellen: [cms.filebrowser/plugin.ts](../../module/cms.filebrowser/plugin.ts#L66), [cms/api-exports.ts](../../module/cms/api-exports.ts#L291) und die Backend-Liste [cms.backend.superuser.dbfiles/plugin.ts](../../module/cms.backend.superuser.dbfiles/plugin.ts#L98), wo der Fallback auch `f.name` mitnimmt. Der Fallback ist ein Full-Scan und findet nur Substrings, keine Woerter — `MATCH` findet `Rechnung` in `Rechnungen`, `LIKE %Rechnung%` findet `Rechnung` mitten in einem anderen Wort.
+Die Suche im extrahierten Dateitext nutzt auf MySQL den Fulltext-Index (`MATCH ... AGAINST`), auf allen anderen Dialekten ein `LIKE %s%`. Drei Stellen: [cms.filebrowser/plugin.ts](../../module/cms.filebrowser/plugin.ts#L66), [cms/api-exports.ts](../../module/cms/api-exports.ts#L290) und die Backend-Liste [cms.backend.superuser.dbfiles/plugin.ts](../../module/cms.backend.superuser.dbfiles/plugin.ts#L98), wo der Fallback auch `f.name` mitnimmt. Der Fallback ist ein Full-Scan und findet nur Substrings, keine Woerter — `MATCH` findet `Rechnung` in `Rechnungen`, `LIKE %Rechnung%` findet `Rechnung` mitten in einem anderen Wort.
 
 Vorschlag: pro Dialekt der passende Volltext-Mechanismus (SQLite FTS5, Postgres `tsvector`) hinter einer gemeinsamen Bau-Funktion, analog zu `sqlSearch`. Gehoert zum Dialekt-Konzept, nicht in die einzelnen Suchen.
 
@@ -364,7 +364,7 @@ hochgeladenes HTML wird per Mime-Downgrade zu `text/plain`, SVG bekommt `script-
 ### 218. childXML ohne Tiefen-/Mengenbegrenzung
 
 `#fromXmlNode()` erzeugt rekursiv Pages/Conts aus der `childXML`-Einstellung ohne Tiefen- oder
-Mengenlimit und setzt auch `module` ungeprueft ([qino/module/cms/lib/Node.ts](../../module/cms/lib/Node.ts#L598)).
+Mengenlimit und setzt auch `module` ungeprueft, an `cms.node.access` vorbei (N2 in [security.md](security.md)) ([qino/module/cms/lib/Node.ts](../../module/cms/lib/Node.ts#L607)).
 
 Umgesetzt und am 2026-08-19 wieder verworfen: ein durch die Rekursion gereichtes Budget plus
 Tiefenzaehler. Funktionierte, war aber mehr Maschinerie, als der Fall verlangt.
@@ -470,6 +470,6 @@ Das passt zur vorhandenen Kompaktheit, macht Reviews aber viel leichter.
 
 ### 169. `CMS.filter()` mischt zwei Filtersprachen
 
-`CMS.filter()` akzeptiert sowohl Options-Objekte als auch Tags-Arrays mit eigener Semantik ([qino/module/cms/lib/CMS.ts](../../module/cms/lib/CMS.ts#L144)). Beim Lesen der Aufrufer ist dadurch schwer sichtbar, welche Regeln gerade greifen.
+`CMS.filter()` akzeptiert sowohl Options-Objekte als auch Tags-Arrays mit eigener Semantik ([qino/module/cms/lib/CMS.ts](../../module/cms/lib/CMS.ts#L152)). Beim Lesen der Aufrufer ist dadurch schwer sichtbar, welche Regeln gerade greifen.
 
 Vorschlag: Tags als benannte Presets im Options-Objekt modellieren oder zwei Methoden anbieten.
