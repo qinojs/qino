@@ -65,14 +65,18 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     }
     // the link itself carries href, aria-current, cmsLink<ID> and cmsOffline
     const items = await Promise.all(children.map(async (child) => {
-      if (!(await child.showTitle()).plain()) return "";
-      const sub = child.vs.type === "p" ? await list(child, depth + 1) : "";
+      const title = await child.showTitle();
+      if (!title.plain()) return "";
+      const [link, sub] = await Promise.all([
+        node.cms.link(child, title.html()),
+        child.vs.type === "p" ? list(child, depth + 1) : "",
+      ]);
       const classes = [
         path.has(child.id) ? "cmsInside" : "",
         child.id === activePage.id ? "cmsActive" : "",
         sub ? "cmsHasSub" : "",
       ].filter(Boolean).join(" ");
-      return `<li${classes ? ` class="${classes}"` : ""}>${await node.cms.link(child)}${sub}</li>`;
+      return `<li${classes ? ` class="${classes}"` : ""}>${link}${sub}</li>`;
     }));
     const out = items.join("");
     return out ? `<ul>${out}</ul>` : "";

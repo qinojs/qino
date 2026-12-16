@@ -171,10 +171,10 @@ export class CMS extends Emitter<CmsEvents> {
     return asked?.vs.type === "c" && Number(asked.vs.basis) === node.id ? asked : undefined;
   }
 
-  async link(node: Node | number): Promise<HtmlString> {
+  async link(node: Node | number, title?: HtmlString | string): Promise<HtmlString> {
     const page = await this.node(Number(node));
-    const [attrs, title] = await Promise.all([this.linkAttributes(page), page.showTitle()]);
-    return html.raw(`<a${attrsHtml(attrs)}>${title}</a>`);
+    const [attrs, raw] = await Promise.all([this.linkAttributes(page), title ?? page.showTitle()]);
+    return html`<a${html.raw(attrsHtml(attrs))}>${title !== undefined ? raw : html.raw(String(raw))}</a>`;
   }
 
   async linkAttributes(node: Node | number): Promise<Record<string, string>> {

@@ -180,17 +180,17 @@ function setting(node: Node, path: string): TemplateValue | undefined {
 async function templateValues(named: Set<string>, node: Node) {
   const values: Record<string, TemplateValue> = {};
   const made = modulePlaceholders<Node>(node.app);
-  for (const name of named) {
+  await Promise.all([...named].map(async (name) => {
     if (name.startsWith("settings.")) {
       const value = setting(node, name.slice("settings.".length));
       if (value) values[name] = value;
-      continue;
+      return;
     }
     const make = made[name];
-    if (!make) { await warn(node, `unknown placeholder {{${name}}}`); continue; }
+    if (!make) { await warn(node, `unknown placeholder {{${name}}}`); return; }
     const value = await make(node.app, node);
     if (value) values[name] = value;
-  }
+  }));
   return values;
 }
 
