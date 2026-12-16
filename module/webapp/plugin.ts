@@ -49,7 +49,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.on("route", ({ ctx }) => route(ctx), { signal });
   app.on("html-ready", ({ ctx }) => {
     const key = ctx.req.url.host + ctx.req.appUrl;
-    const ttl = ctx.dev ? 0 : ctx.userId ? 60_000 : 5 * 60_000;
+    const ttl = ctx.dev ? 0 : ctx.userId ? 10_000 : 5 * 60_000;
     if (ttl && cached?.key === key && performance.now() - cached.at < ttl) return applyHead(ctx, cached);
     return buildHead(ctx, key).then((entry) => {
       if (!ctx.dev) cached = entry;
