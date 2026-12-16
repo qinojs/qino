@@ -26,10 +26,12 @@ function render(node: Node, opts: { ctx: Ctx }) {
 function renderState(node: Node, { ctx }: { ctx: Ctx }) {
   ctx.res.html.importMap.set(DUMP_JS, DUMP_JS); // ugly
   ctx.res.csp["script-src"][DUMP_JS] = true;
+  const now = performance.now();
+  const files = [...serveFile.cache].map(([path, v]) => ({ path, size: v.bytes.byteLength, ageSec: Math.round((now - v.at) / 1000) }));
   return html`
     ${dumpBox("Server / app", node.app, 2)}
     ${dumpBox("Context", ctx, 2)}
-    ${dumpBox("File cache", serveFile.cache(), 3)}
+    ${dumpBox("File cache", { bytes: files.reduce((s, f) => s + f.size, 0), files }, 3)}
     ${clientCtxBox("Client / ctx (qino.js)")}`;
 }
 

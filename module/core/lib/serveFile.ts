@@ -63,6 +63,7 @@ function etagMatch(header: string, etag: string) {
   return header.match(/"[^"]*"/g)?.includes(opaqueTag(etag)) ?? false;
 }
 
+/* --- RAM cache ----------------------------------------------------------------------------- */
 // Small static files cached in RAM; above MIN_CACHE idle pressure ramps up toward MAX_CACHE.
 const MAX_FILE = 256 * 1024, MIN_CACHE = 2 * 1024 * 1024, MAX_CACHE = 8 * 1024 * 1024, IDLE_MS = 10 * 60_000;
 const cache = new Map<string, { bytes: Uint8Array<ArrayBuffer>; mtime: number; at: number }>();
@@ -90,16 +91,11 @@ function readCached(path: string, size: number, mtime: number) {
         if ((pressure <= 0 || now - v.at < IDLE_MS * (1 - pressure)) && cacheBytes + bytes.byteLength <= MAX_CACHE) break;
         cache.delete(k); cacheBytes -= v.bytes.byteLength;
       }
-      cache.set(path, { bytes, mtime, at: performance.now() });
+      cache.set(path, { bytes, mtime, at: now });
       cacheBytes += bytes.byteLength;
     }
     return bytes;
   }, () => undefined);
 }
 
-/** Snapshot of the RAM file cache (for diagnostics). */
-serveFile.cache = (): { bytes: number; max: number; files: { path: string; size: number; ageSec: number }[] } => ({
-  bytes: cacheBytes,
-  max: MAX_CACHE,
-  files: [...cache].map(([path, v]) => ({ path, size: v.bytes.byteLength, ageSec: Math.round((performance.now() - v.at) / 1000) })),
-});
+serveFile.cache = cache;
