@@ -12,7 +12,7 @@ const node: StandardSchema<Node> = s.instance(Node).describe("The node.");
 export const cmsEvents = {
   "node:construct": { description: "A node was loaded.", data: s.object({ node }) },
   "node:access": {
-    description: "What may this user do with the node? Module axis on top of the node's own access.",
+    description: "What may this user do with the node? The module axis is applied after it.",
     data: s.object({
       node,
       user: s.optional(s.instance(Usr).describe("The user, none when anonymous.")),
@@ -20,7 +20,7 @@ export const cmsEvents = {
     }),
   },
   "module:access": {
-    description: "What may this user do with the module? Module axis, without a node.",
+    description: "What may this user do with nodes of the module? Starts with the module's own cms.node.access.",
     data: s.object({
       module: s.string().describe("The module's name."),
       user: s.optional(s.instance(Usr).describe("The user, none when anonymous.")),

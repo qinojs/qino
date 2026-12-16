@@ -3,8 +3,9 @@ import { Emitter, hee, html, getCtx, sql, tableRef, scopeCache } from "@qino/qin
 import { Node } from "./Node.ts";
 import { cmsCtx } from "./CmsContext.ts";
 import { cmsEvents } from "./CmsEvents.ts";
+import { ADMIN } from "./access.ts";
 
-import type { HtmlString, App, Module, Db, DbFile, DbText } from "@qino/qino";
+import type { HtmlString, App, Module, Db, DbFile, DbText, Usr } from "@qino/qino";
 import type { CmsEvents } from "./CmsEvents.ts";
 
 // Per-app instances, set in the plugin's init, read by cms()/cms.get(). Not exported from mod.ts.
@@ -130,6 +131,13 @@ export class CMS extends Emitter<CmsEvents> {
 
   getLayouts(): Record<string, Module> {
     return this.#modules("cms.layout.");
+  }
+
+  /** What the user (none: a guest) may do with nodes of the module. The module's own `cms.node.access`
+   *  is the default, `module:access` may change it. */
+  async moduleAccess(module: string, user?: Usr | null): Promise<number> {
+    const access = user?.superuser ? ADMIN : this.app.modules.get(module)?.plugin.cms?.node?.access ?? ADMIN;
+    return Number((await this.fire("module:access", { module, user: user ?? undefined, access })).access);
   }
 
   /** Linked modules only. */

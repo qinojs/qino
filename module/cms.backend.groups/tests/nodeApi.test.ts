@@ -4,8 +4,8 @@ import { assertEquals, testContext } from "@qino/qino/tests";
 
 import nodeApi from "../nodeApi.ts";
 
-function makeNode(db: unknown, access = 2) {
-  return { access: () => access, app: { db } };
+function makeNode(db: unknown) {
+  return { app: { db } };
 }
 
 function makeDb(opts: { emailUserId?: number }) {

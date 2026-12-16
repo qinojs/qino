@@ -113,12 +113,21 @@ export class Node {
         const key = `${this.id}:${usrId}`;
         const hit = cache.get(key);
         if (hit !== undefined) return hit;
-        const access = (await this.cms.fire("node:access", { node: this, user: user ?? undefined, access: await this.#rawAccess(user) })).access;
+        let access = (await this.cms.fire("node:access", { node: this, user: user ?? undefined, access: await this.#rawAccess(user) })).access;
+        if (access > 0 && !user?.superuser) access = Math.min(access, await this.#moduleLevel(user));
         cache.set(key, access);
         return access;
     }
 
-    /** Node access before node:access adjustments (module axis). Children inherit this, so a
+    /** The module axis for this node: a logged-in user never gets less than a guest. */
+    async #moduleLevel(user?: Usr | null) {
+        const module = String(this.vs.module ?? "");
+        const level = await this.cms.moduleAccess(module, user);
+        if (level > 0 || !user || !await this.isPublic()) return level;
+        return Math.min(1, await this.cms.moduleAccess(module));
+    }
+
+    /** Node access before node:access adjustments and the module axis. Children inherit this, so a
      *  parent's module rules don't apply to them. */
     async #rawAccess(user?: Usr | null) {
         const cache = cmsCtx(getCtx()).accessCache;
@@ -590,7 +599,8 @@ export class Node {
 
     /** childXML attributes accepted as node fields */
     static #xmlAttrs = new Set(["module", "online_end", "online_start", "visible", "public", "name"]);
-    /** Build descendant nodes from a "subpage definition" (childXML template). */
+    /** Build descendant nodes from a "subpage definition" (childXML template). Which modules it may name is
+     *  checked when it is written (settings API), not here: the one adding the page did not choose them. */
     async fromXml(xml: string): Promise<void> {
         const root = parseXml(xml);
         if (root) await this.#fromXmlNode(root);

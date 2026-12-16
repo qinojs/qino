@@ -19,7 +19,6 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | A3 | Backend-Panels schreiben beim Rendern schon mit Leserecht | mittel | Leser der betroffenen Panels |
 | A5 | Neue Messaging-Empfänger werden ohne frischen Nachweis zum OTP-Faktor | mittel | wer eine Session hat |
 | A6 | Entzogene Gruppen gelten weiter (gecachte `usr.grps()`) | niedrig | User mit entzogener Gruppe |
-| N2 | Editor legt sich jedes Backend-Panel als eigenen Inhalt an | hoch | Editoren eines Knotens |
 | N3 | Schreibrecht führt zu JavaScript im App-Origin | hoch | Editoren eines Knotens |
 | N4 | Jeder eingeloggte User verändert fremde KI-Agenten | hoch, wo `ai.agent` läuft | eingeloggte User |
 | N5 | Agenten-Suche zeigt Nachrichten fremder Sessions | mittel | eingeloggte User; braucht Embedding-Collection |
@@ -33,7 +32,7 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | N14 | Bestellbestätigung geht ungeprüft und unbegrenzt an `bill_email` | niedrig | anonym |
 | N15 | SEO-Cache pro gefälschtem Host | niedrig, solange `core.hosts` leer ist | anonym |
 | M1 | KI-, Web- und Browser-API ohne Budget pro User | mittel | eingeloggte User, mit `auto_create` jeder mit einem Google-Konto |
-| M2 | IoT-Blöcke umgehen die Superuser-Regel der IoT-API | wie N2 | Editoren eines Knotens |
+| M2 | Platzierte IoT- und Registrierungsblöcke lassen sich von Editoren umstellen | hoch, wo platziert | Editoren eines Knotens |
 | M3 | WebAuthn nimmt jede Subdomain von `rpId` als Origin | niedrig | wer eine Subdomain kontrolliert, bei leerem `core.hosts` |
 | M4 | Zustimmung zu den AGB nur im Browser geprüft | niedrig | anonym |
 | M5 | 404-Tracking schreibt ohne Limit | niedrig | anonym |
@@ -130,23 +129,13 @@ Vorschlag: neuen Empfänger nur mit frischem Nachweis eines bisherigen Faktors v
 
 Vorschlag: Cache bei `usr_grp`-Änderungen verwerfen oder pro Request laden.
 
-### N2. Editor legt sich jedes Backend-Panel als eigenen Inhalt an
-
-*Anlegen getestet, die SQL-Ausführung darin nicht.*
-
-`requireModuleAdmin` lässt jedes verlinkte Modul zu; sein Kommentar sagt „editorial, not security", und ohne `cms.accessRules` ist alles einfügbar ([api.ts](../../module/cms/api.ts#L22)). Ein Editor kann so `cms.backend.superuser.db.query` unter seine Seite hängen. Die Konsole prüft nur CSRF ([render.ts](../../module/cms.backend.superuser.db.query/render.ts#L40)), was zu „Zugriff = Nutzung" passt, aber den Zugriff hat er sich selbst gegeben. `starter.cms` gibt Editoren Schreibrecht ab Root ([plugin.ts](../../module/starter.cms/plugin.ts#L29)) und enthält `cms.accessRules` nicht; `cms.backend.users` und `cms.backend.superuser.module` sind dort verlinkt.
-
-Ebenso fehlt der Deny-Default für den Zugriff auf bestehende mächtige Backend-Panel-Knoten (SQL-Konsole [db.query/render.ts](../../module/cms.backend.superuser.db.query/render.ts#L19), [db.cleanup/nodeApi.ts](../../module/cms.backend.superuser.db.cleanup/nodeApi.ts#L17), State-Dump, Request-Log, FileEditor): frisch installiert hängen sie nur an den Node-Rechten statt an `module.cms_access = 0`.
-
-Vorschlag: Das Gate fürs Anlegen und Zuweisen wird zur Sicherheitsprüfung, und mächtige Module deklarieren `cms.default_access = 0` im Manifest (wird beim Install in `module.cms_access` vorbelegt — neues Vokabular, also vorher entscheiden). Kein Superuser-Check in den Panels selbst.
-
 ### N3. Schreibrecht führt zu JavaScript im App-Origin
 
 *Getestet.*
 
 `cms.cont.html` lässt seinen Code bewusst schon mit WRITE bearbeiten; wer einer Gruppe nicht traut, soll ihr Recht auf das Modul senken ([api.ts](../../module/cms.cont.html/api.ts#L11-L16)). Das Skript läuft bei jedem Besucher, auch bei Superusern. Zudem bekommt, wer mit WRITE einen Block oder eine Seite anlegt, darauf automatisch Stufe 3 ([api.ts](../../module/cms/api.ts#L379), [api.ts](../../module/cms/api.ts#L309)); eine Einschränkung auf ADMIN hielte also nicht.
 
-Vorschlag: Der Ersteller bekommt höchstens sein Recht auf dem Elternknoten statt fest 3 (`copy` vergibt ebenfalls 3), und Code-Module fallen unter das Gate aus N2.
+Vorschlag: Der Ersteller bekommt höchstens sein Recht auf dem Elternknoten statt fest 3 (`copy` vergibt ebenfalls 3), und Code-Module setzen `cms.node.access` auf 2 ([ACCESS.md](../../module/cms/ACCESS.md)).
 
 ### N4. Jeder eingeloggte User verändert fremde KI-Agenten
 
@@ -244,13 +233,13 @@ Vorschlag: Cache unabhängig vom Host halten und die Basis beim Ausliefern einse
 
 Zu entscheiden: bleibt „eingeloggt = darf Kosten verursachen" die Regel? Falls nein, ein Budget pro User (aus `ai.stats` gerechnet) oder ein Recht auf die Kosten-Verben.
 
-### M2. IoT-Blöcke umgehen die Superuser-Regel der IoT-API
+### M2. Platzierte IoT- und Registrierungsblöcke lassen sich von Editoren umstellen
 
 *Aus dem Code.*
 
-Die IoT-API ist „superuser-only" ([api.ts](../../iot/iot/api.ts#L11)). Ein Editor legt aber `cms.cont.iot.values` mit `provider: 0` an und sieht alle Entitäten aller Provider ([plugin.ts](../../iot/cms.cont.iot.values/plugin.ts#L10)); über `cms.cont.iot.command` führt er jedes gespeicherte Kommando aus ([plugin.ts](../../iot/cms.cont.iot.command/plugin.ts#L36)). Ein weiterer Fall von N2.
+Einfügen können diese Blöcke nur noch Superuser (`access: 2`). Steht einer da, ändert ein Editor aber seine Einstellungen: bei `cms.cont.iot.values` den Provider (0 = alle Entitäten aller Provider, [plugin.ts](../../iot/cms.cont.iot.values/plugin.ts#L10)), bei `cms.cont.iot.command` das Kommando ([plugin.ts](../../iot/cms.cont.iot.command/plugin.ts#L36)), bei `cms.cont.wp.register` die Gruppe neuer Konten und die Freigabe ([plugin.ts](../../wp/cms.cont.wp.register/plugin.ts#L58)) und damit den Weg in jede Gruppe.
 
-Vorschlag: mit N2 lösen (mächtige Module per Default nicht einfügbar), sonst Provider- und Kommando-Wahl in den Node-Settings nur für Superuser.
+Vorschlag: diese Einstellungen nur für Superuser, wie die Einrichtung von `cms.cont.dbtable` (siehe 22).
 
 ### M3. WebAuthn nimmt jede Subdomain von `rpId` als Origin
 

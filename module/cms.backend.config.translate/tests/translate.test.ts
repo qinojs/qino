@@ -48,7 +48,7 @@ test("translate: bulk actions stay in the chosen namespace", async () => {
   for (const namespace of ["", "shop", "fin"]) await app.db.table("smalltext").insert({ hash: "Save", namespace, original: "Save", count: 3 });
   const ctx = await Ctx.create(app, new Request("http://test/"), { appUrl: "/" });
   await requestStorage.run(ctx, async () => {
-    const api = (vars: Record<string, unknown>) => cms.node.api({ app, access: () => 2 } as unknown as Node, vars);
+    const api = (vars: Record<string, unknown>) => cms.node.api({ app } as unknown as Node, vars);
     const rows = async () => (await app.db.query`SELECT namespace, count FROM smalltext ORDER BY namespace`).map((r) => `${r.namespace}:${r.count}`);
 
     await api({ count_clean: 1, ns: "shop" });
@@ -90,7 +90,7 @@ test("translate: the counter shows only while a module counts", async () => {
   await app.init();
   const ctx = await Ctx.create(app, new Request("http://test/"), { appUrl: "/" });
   await requestStorage.run(ctx, async () => {
-    const node = { app, access: () => 2 } as unknown as Node;
+    const node = { app } as unknown as Node;
     const shown = async () => String(await cms.node.parts.table(node, { ctx, vars: {} })).includes("data-sort=count");
     await cms.node.api(node, { toggle_counter: 1 });
     assertEquals(await shown(), false);
@@ -120,7 +120,7 @@ test("translate: from the English, only what is missing", async () => {
     return Promise.resolve(Response.json({ translations: [{ text: "enregistrer" }] }));
   }) as typeof fetch;
   try {
-    const node = { app, access: () => 2 } as unknown as Node;
+    const node = { app } as unknown as Node;
     assertEquals(await requestStorage.run(ctx, () => cms.node.api(node, { translate_untranslated: 1, ns: "x" })), { translated: 1 });
   } finally {
     globalThis.fetch = realFetch;

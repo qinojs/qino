@@ -14,9 +14,9 @@ async function app_() {
   return app;
 }
 
-// Access to the panel is the right to use it — write access is the only gate.
-const call = (app: App, vars: Record<string, unknown>, access = 2) =>
-  nodeApi({ access: () => Promise.resolve(access), app } as unknown as Node, vars);
+// Access to the panel is the right to use it.
+const call = (app: App, vars: Record<string, unknown>) =>
+  nodeApi({ app } as unknown as Node, vars);
 
 test("backend.locale.currency: the daily job is switched from here", async () => {
   await using app = await app_();
@@ -26,14 +26,12 @@ test("backend.locale.currency: the daily job is switched from here", async () =>
   assertEquals(String(await app.settings["locale.currency"].update), "daily");
 
   assertEquals(await call(app, { every: "sometimes" }), false); // not a frequency
-  assertEquals(await call(app, { every: "never" }, 1), false);  // read access only
   assertEquals(String(await app.settings["locale.currency"].update), "daily");
 });
 
-// What "now" does when it reaches the source is updateRates()' business and tested there.
-test("backend.locale.currency: fetching by hand needs write access", async () => {
+// What "now" does is updateRates()' business and tested there.
+test("backend.locale.currency: an unknown action is refused", async () => {
   await using app = await app_();
-  assertEquals(await call(app, { now: 1 }, 1), false);
   assertEquals(await call(app, { nonsense: 1 }), false);
 });
 
@@ -75,7 +73,6 @@ test("backend.locale.currency: a rate can be set and cleared by hand", async () 
   assertEquals(await app.db.one`SELECT rate_to_usd FROM currency WHERE id = ${"CHF"}`, null);
 
   assertEquals(await call(app, { rate: "QQQ", value: "1" }), false); // no such currency
-  assertEquals(await call(app, { rate: "CHF", value: "1" }, 1), false); // read access only
 });
 
 test("backend.locale.currency: rates are editable while the job is off", async () => {

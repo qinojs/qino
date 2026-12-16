@@ -14,7 +14,7 @@ test("smalltext export rejects invalid locale files", async () => {
     languages: { export: () => ({ broken: { en: { next: "Broken" } } }) },
     modules: { get: (name: string) => ({ dir: `${root}/${name}/` }) },
   };
-  const node = { app, access: () => 2 };
+  const node = { app };
 
   try {
     await assertRejects(() => cms.node.api(node as never, { preview: 1 }), ConflictError, "Invalid locale file: broken/locale/en.json");
@@ -34,7 +34,7 @@ test("smalltext export writes only files that differ", async () => {
     languages: { export: () => ({ same: { en: { next: "Next" } }, other: { en: { next: "Next" } } }) },
     modules: { get: (name: string) => ({ dir: `${root}/${name}/` }) },
   };
-  const node = { app, access: () => 2 };
+  const node = { app };
 
   try {
     assertEquals(await cms.node.api(node as never, { export: 1 }), { written: [root + "/other/locale/en.json"], skipped: [] });

@@ -10,7 +10,11 @@ initNode("backend.cms.accessRules", (el) => {
   const nid = Number(cms.el.nid(el));
   const post = (vars) => api.cms.node(nid).html.post({ vars });
   const labels = JSON.parse(el.dataset.labels || "{}");
-  const setCell = (cell, v) => { cell.setAttribute("v", v); cell.textContent = labels[v] ?? "–"; };
+  const setCell = (cell, v) => {
+    const own = cell.dataset.own; // the module's own level, in force without a standard
+    cell.setAttribute("v", v);
+    cell.textContent = v === "" && own ? `(${labels[own]})` : labels[v] ?? "–";
+  };
   const grpCap = (grp) => Number(el.querySelector(`td.-cell[data-kind=cap][data-grp="${grp}"]`)?.getAttribute("v")) || 3;
 
   // override cells show the effective value: raw DB value clamped by the group's CAP

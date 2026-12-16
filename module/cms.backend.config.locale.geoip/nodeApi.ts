@@ -3,7 +3,6 @@ import { geoip, NAMES } from "@qino/qino/locale.geoip";
 import type { Node } from "@qino/qino/cms";
 
 export default async function (node: Node, vars: Record<string, unknown>): Promise<unknown> {
-  if (await node.access() < 2) return false;
   const { app } = node;
 
   if ("source" in vars) {

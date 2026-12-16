@@ -114,7 +114,7 @@ async function setup(access = 3) {
     },
   } });
   cmsInstances.set(ctx.app, {
-    fire: (_name: string, e: unknown) => e, // no module:access handler → event unchanged
+    moduleAccess: () => 3,
     node: (id: number) => nodes.get(Number(id)) ?? { exists: () => undefined },
     getModules: () => ({ "cms.cont.text": { dir: undefined, description: "Rich text", plugin: { cms: { node: { settingsSchema: { properties: { cols: {} } } } } } } }),
     getLayouts: () => ({ "cms.layout.system": { dir: undefined, description: "", plugin: {} } }),
@@ -371,7 +371,7 @@ test("cms api: modules lists content and layout modules, module adds the schema"
 test("cms api: modules hides what the user may not insert", async () => {
   const { ctx } = await setup();
   // deno-lint-ignore no-explicit-any
-  (cmsInstances.get(ctx.app) as any).fire = (_n: string, e: any) => ({ ...e, access: 2 }); // below ADMIN
+  (cmsInstances.get(ctx.app) as any).moduleAccess = () => 2; // below ADMIN
   await requestStorage.run(ctx, async () => {
     assertEquals(await invoke(api, "GET", "/modules"), []);
   });

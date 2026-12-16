@@ -36,12 +36,12 @@ export const dbSchema = {
   },
 };
 
-/** Module-axis access for a user (or guest); undefined = no rule. module.cms_access is the default
- *  (0 = off, null = no rule); a group override replaces it, capped by the group's cms_access. The
- *  most permissive group wins. */
-async function moduleCap(app: App, module: string, user?: Usr | null) {
+/** What cms.accessRules says about the module for a user (or guest); undefined = nothing.
+ *  module.cms_access is the default (0 = off), without it the module's `own` level. A group override
+ *  replaces it, capped by the group's cms_access. The most permissive group wins. */
+async function moduleCap(app: App, module: string, own: number, user?: Usr | null) {
   const std = (await standards(app)).get(module); // undefined = no rule
-  const base = std ?? 3;
+  const base = std ?? own;
   const grps = user ? (await user.grps?.() ?? []).map(Number).filter(Boolean) : [];
   let cap = std; // the default applies to everyone, groups can only improve on it
   if (grps.length) {
@@ -60,26 +60,9 @@ async function moduleCap(app: App, module: string, user?: Usr | null) {
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
-  // limit node access by the module axis, but never below the guest level (standard = 0 hides it
-  // for guests too).
-  cms(app).on("node:access", (e) => {
-    if (!e.access || e.user?.superuser) return;
-    const module = String(e.node.module?.name ?? "");
-    if (!module) return;
-    return (async () => {
-      const cap = await moduleCap(app, module, e.user);
-      if (cap == null) return;
-      if (!e.user) { e.access = Math.min(e.access, cap); return; }
-      const guest = (await standards(app)).get(module) === 0 ? 0 : (await e.node.isPublic()) ? 1 : 0;
-      e.access = Math.max(Math.min(e.access, cap), guest);
-    })();
-  }, { signal });
-
-  // module picker/add: lower e.access to what the user may do with this module
-  cms(app).on("module:access", (e) => {
+  // set, not only lowered: a rule may also open a module that closes itself
+  cms(app).on("module:access", async (e) => {
     if (e.user?.superuser) return;
-    return moduleCap(app, String(e.module), e.user).then((cap) => {
-      if (cap != null) e.access = Math.min(e.access, cap);
-    });
+    e.access = await moduleCap(app, String(e.module), e.access, e.user) ?? e.access;
   }, { signal });
 }

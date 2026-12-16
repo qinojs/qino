@@ -11,7 +11,7 @@ effective(user, node) = min( node axis, module axis of the node's own module )
 ```
 
 - The **node axis** is part of `cms` and works without other modules.
-- The **module axis** is optional (module `cms.accessRules`).
+- The **module axis** starts with the level the module itself sets; `cms.accessRules` (optional) overrides it.
 
 Principle: **access = usage**. Whoever reaches a node may use all functions of its
 module — no extra superuser checks in module code. Backend pages are normal CMS
@@ -48,14 +48,31 @@ Backend UI: *cms.backend.cms.tree.access* (per-page group matrix),
 *cms.backend.groups* (groups & members).
 
 
-## Module axis (optional module `cms.accessRules`)
+## Module axis
+
+A module can limit what everyone but superusers does with its nodes — no database, no other module needed:
+
+```ts
+export const cms = { node: { render, access: 2 } }; // usable and editable, not insertable
+```
+
+Without `access` it is 3. Every shipped `cms.backend.*` module closes itself (a test checks it), with 1:
+whoever sees its page uses it without limits (a panel never asks for more on its own node), only the node itself
+(settings, title, copying) is closed. Blocks editors
+rarely place themselves (login, lists of database rows, server code) set 2. It also counts for nodes that exist:
+nobody but a superuser gets 3 on them. Copying and moving such a node needs no right to insert it. A
+node setting that names modules (`childXML`, "default module") is checked when it is written: naming one needs the
+right to insert it, since anybody may create nodes from it later.
+
+### Overriding it: `cms.accessRules`
 
 "What may this user do with content of module X?" — independent of the node.
-Three sources:
+Three sources, all
+above the module's own level:
 
 | Source | Values | Meaning |
 | --- | --- | --- |
-| `module.cms_access` ("standard") | `null` | no rule — the axis does not exist for this module |
+| `module.cms_access` ("standard") | `null` | no rule — the module's own level counts |
 | | `0` deny | module off for **everyone** incl. guests; only explicit group overrides (and superusers) see it |
 | | `1–3` | default level for everyone |
 | `grp.cms_access` ("CAP") | `null` | group is irrelevant for the module axis |
@@ -63,8 +80,8 @@ Three sources:
 | `cms_module_access_grp` ("override") | 0–3 per (module, group) | replaces the standard for this group — but never exceeds the group's CAP |
 
 ```
-per group   = min( CAP, override ?? standard ?? 3 )
-module axis = max( standard ?? -, best group )        // most permissive group wins
+per group   = min( CAP, override ?? standard ?? own level )
+module axis = max( standard ?? -, best group ) ?? own level   // most permissive group wins
 ```
 
 Semantics of the levels *on this axis*:
@@ -72,9 +89,8 @@ Semantics of the levels *on this axis*:
 - **1 read** — see rendered content of the module.
 - **2 edit** — edit existing content of the module. Rendering-wise identical to 3.
 - **3 insertable (admin)** — also: the module shows up in the add-picker and
-  can be assigned to nodes (`contents.post`, `module.put`). This is an editorial
-  rule, not a security one — assigning a module never raises rights (the axis only
-  lowers). Example: the superuser places a special module once (`standard = 2`);
+  can be assigned to nodes (`contents.post`, `module.put`). Since access is usage,
+  this also keeps editors from giving themselves a powerful module. Example: the superuser places a special module once (`standard = 2`);
   editors can edit its texts but not add new ones.
 
 Backend UI: *cms.backend.cms.accessRules* — one matrix for all three sources
@@ -97,11 +113,10 @@ Backend UI: *cms.backend.cms.accessRules* — one matrix for all three sources
 ## Events (between cms and cms.accessRules)
 
 - `node:access` `{ node, user, access }` — on the cms (`cms(app).on`), fired by `Node.access()` with the raw
-  node-axis value; handlers change `access` for **this node only**.
-  `cms.accessRules` applies the module axis here.
-- `module:access` `{ module, user, access }` — on the cms too, for the module axis without a node
-  (add-picker `add.ts`, `requireModuleAdmin` in `api.ts`). Default `access: 3`;
-  without `cms.accessRules` everything is insertable.
+  node-axis value; handlers change `access` for **this node only**. The module axis is applied afterwards.
+- `module:access` `{ module, user, access }` — on the cms too, the module axis: fired by `cms.moduleAccess()`
+  for a node's module, the add-picker and `requireModuleAdmin` (`api.ts`). Starts with the module's own level
+  (else 3); `cms.accessRules` sets it.
 
 
 ## Caching

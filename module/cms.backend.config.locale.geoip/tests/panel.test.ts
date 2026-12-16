@@ -14,8 +14,8 @@ async function app_() {
   return app;
 }
 
-const call = (app: App, vars: Record<string, unknown>, access = 2) =>
-  nodeApi({ access: () => Promise.resolve(access), app } as unknown as Node, vars);
+const call = (app: App, vars: Record<string, unknown>) =>
+  nodeApi({ app } as unknown as Node, vars);
 
 test("backend.locale.geoip: the source is switched from here", async () => {
   await using app = await app_();
@@ -24,8 +24,6 @@ test("backend.locale.geoip: the source is switched from here", async () => {
   assertEquals(String(await app.settings["locale.geoip"].source), "rir");
 
   assertEquals(await call(app, { source: "other" }), false); // not a source
-  assertEquals(await call(app, { source: "dbip" }, 1), false); // read access only
-  assertEquals(await call(app, { now: 1 }, 1), false);
   assertEquals(await call(app, { nonsense: 1 }), false);
   assertEquals(String(await app.settings["locale.geoip"].source), "rir");
 });
@@ -55,7 +53,6 @@ test("backend.locale.geoip: the panel shows source, state and the own address", 
   }
   assertEquals(res, { country: "AU" });
   assertEquals(await call(app, { ip: "127.0.0.1" }), { country: null });
-  assertEquals(await call(app, { ip: "1.0.0.1" }, 1), false); // read access only
   await requestStorage.run(ctx, async () => {
     assertStringIncludes(String(await panel.node.render({ app } as unknown as Node, { ctx })), "Loaded: 0k IPv4, 0k IPv6 ranges");
   });

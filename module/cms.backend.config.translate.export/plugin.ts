@@ -30,7 +30,6 @@ async function diffFile(ns: string, lang: string, file: string, map: Record<stri
 
 // Namespace maps to a module dir (empty ns = core); files land in <module>/locale/<lang>.json
 async function api(node: Node, vars: any): Promise<any> {
-  if (await node.access() < 2) return false;
   const preview = "preview" in vars;
   if (!preview && !("export" in vars)) return false;
 

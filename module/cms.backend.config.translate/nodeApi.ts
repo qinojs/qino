@@ -16,7 +16,6 @@ function matchCase(translated: string, original: string) {
 
 export default async function api(node: Node, vars: any): Promise<any> {
   const ctx = getCtx();
-  if (await node.access() < 2) return false;
 
   const db = node.app.db;
   const languages = node.app.languages, langs = languages.all;
