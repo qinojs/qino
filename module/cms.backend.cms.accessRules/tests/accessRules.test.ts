@@ -39,6 +39,8 @@ test("cms.backend.cms.accessRules: only superusers raise a module above its own 
 
     const german = await runAs(app, su, "test", () => app.t.with({ lang: "de" }, async () => String(await panel.html())));
     assertEquals(german.includes("gesperrt"), true);
+    await post(su, { set_standard: 1, module: "cms.cont.text", access: "" });
+    assertEquals((await post(su, {})).includes("(insertable)"), true); // no rule, and the module sets nothing
 
     // what a superuser raised, others may lower or remove
     await post(admin, { set_standard: 1, module: "cms.cont.dbtable", access: 0 });

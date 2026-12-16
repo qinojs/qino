@@ -22,8 +22,11 @@ const modType = (n: string) => n.match(/^cms\.(cont|layout|backend)\b/)?.[1] ?? 
 /** Module axis of the current user. */
 const modAccess = (app: App, module: string) => cmsOf(app).moduleAccess(module, getCtx().user);
 
-/** The level the module itself sets for everyone, if any. */
-const ownAccess = (app: App, module: string): number | undefined => app.modules.get(module)?.plugin.cms?.node?.access;
+/** The level the module itself gives everyone, 3 if it says nothing; undefined for a missing module. */
+const ownAccess = (app: App, module: string): number | undefined => {
+  const node = app.modules.get(module)?.plugin.cms?.node;
+  return node && (node.access ?? ADMIN);
+};
 
 /** A module that can render a node — itself or through its template.html — those are the ones listed here. */
 const isContent = (app: App, module: string) => !!app.modules.get(module)?.plugin.cms?.node;
@@ -36,7 +39,11 @@ const word = async (labels: Promise<string>[]) => {
 };
 const accessWords = (t: T) => word([t`none`, t`read`, t`edit`, t`admin`]);
 // module.cms_access: null = the module's own cms.node.access, 0 = off for everyone, 1-3 = default level (see cms/ACCESS.md)
-const stdWords = (t: T) => word([t`deny`, t`read`, t`edit`, t`insertable`]);
+// the module's own level in brackets, as in cms.backend.cms.accessRules
+const stdWords = async (t: T) => {
+  const level = await word([t`deny`, t`read`, t`edit`, t`insertable`]);
+  return (standard: unknown, own?: number) => standard == null && own != null ? `(${level(own)})` : level(standard);
+};
 
 export const ctxSettingsSchema = {
   properties: { 
@@ -85,7 +92,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
       <td><a href="${u.search}">${modName}</a>${missing.has(modName) ? html` <small>${lMissing}</small>` : ""}
       <td>${type}
       <td style="text-align:right" data-value="${row.used}">${Number(row.used) || ""}
-      <td>${stdWord(mods.get(modName)?.cms_access ?? ownAccess(app, modName))}
+      <td>${stdWord(mods.get(modName)?.cms_access, ownAccess(app, modName))}
       <td data-value="${row.changed ?? 0}">${u2.el.time(row.changed)}`);
   }
 
@@ -235,7 +242,7 @@ async function renderDetail(node: Node, ctx: Ctx, modName: string, message: stri
       <tr><th>${t`Type`}<td>${modType(modName)}${missing ? html.async` <small>${t`missing`}</small>` : ""}
       <tr><th>${t`Used`}<td>${usedTotal}
       <tr><th>${t`Module access`}<td>${accessWord(access)}
-      <tr><th>${t`Standard`}<td>${stdWord(standard ?? ownAccess(app, modName))}
+      <tr><th>${t`Standard`}<td>${stdWord(standard, ownAccess(app, modName))}
       ${codeUrl ? html.async`<tr><th>${t`Code`}<td><a href="${codeUrl}">cms.backend.superuser.module</a>` : ""}
     </table>
     ${message ? html`<div class=-body><strong>${message}</strong></div>` : ""}
