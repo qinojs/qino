@@ -121,7 +121,8 @@ Worth stating, because they look like they should be:
 
 - **Cron** ([scheduler.ts](../module/cron/scheduler.ts)) — one unref'd timer per app, polls every 60 s by
   default, concurrent runs share one promise.
-- **Session data** — stored in the `sess` row, not in process memory.
+- **Session data** — stored in the `sess` row; the 1000 most recently used sessions are also kept in memory
+  ([SessionManager.ts](../module/core/lib/SessionManager.ts)), so run one process per database.
 - **DbRow identity maps** ([DbTable.ts:289](../module/core/lib/db/DbTable.ts#L289)) — `WeakRef` plus a
   `FinalizationRegistry`, self-cleaning as long as nothing holds a strong reference.
 - **uncdn** ([mod.ts](../module/uncdn/mod.ts)) — 1 MB per asset, 50 MB total by default.

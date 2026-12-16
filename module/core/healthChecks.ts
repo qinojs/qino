@@ -350,6 +350,7 @@ export async function cleanLogs(app: App): Promise<string> {
 
   const idleBefore = unixTime() - await app.sessions.maxIdle(); // same limit as load()
   const sessClearRes = await db.exec`UPDATE sess SET token = NULL, data = '' WHERE access < ${idleBefore} AND token IS NOT NULL`;
+  app.sessions.clear();
   msg += sessClearRes.affectedRows + " sess-tokens cleared\n";
 
   const sessRes = await db.exec`DELETE FROM sess WHERE token IS NULL AND ${notLinked(db, "sess")}`;

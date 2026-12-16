@@ -25,6 +25,7 @@ async function app() {
   await db.table("usr_contact").insert({ usr_id: 1, type: "email", address: "one@qino.test" });
   return {
     db,
+    sessions: { revoke: (usrId: number) => db.exec`DELETE FROM sess WHERE usr_id = ${usrId}` },
     [Symbol.asyncDispose]: () => db.close(),
     t: fakeT,
     modules: { linked: () => [{ name: "cms.cont.password_reset", plugin }] },

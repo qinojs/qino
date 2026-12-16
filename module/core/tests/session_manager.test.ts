@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
-import { assertEquals, testContext } from "./deps.ts";
+import { assertEquals, assertRejects, testContext } from "./deps.ts";
 import { unixTime } from "../lib/util.ts";
 import { Session, SessionManager } from "../lib/SessionManager.ts";
 import { tokenDigest } from "../lib/crypto.ts";
@@ -111,7 +111,7 @@ test("SessionManager: setCookieIfNew sends a plain cookie on http: requests", as
 
 test("SessionManager: setCookieIfNew sends the cookie only once per session", async () => {
   const sessions = new SessionManager(fakeApp(fakeDb()));
-  const ctx = await testContext({ sess: { token: "token", isNew: true, cookieSent: false } });
+  const ctx = await testContext({ sess: { token: "token", isNew: true } });
 
   sessions.setCookieIfNew(ctx);
   sessions.setCookieIfNew(ctx);
@@ -171,4 +171,64 @@ test("SessionManager: an unreadable access time expires the session", async () =
   db.setRow({ id: 7, data: "{}" }); // no access column -> must not read as "still fresh"
   const res = await new SessionManager(fakeApp(db)).load("token-1");
   assertEquals(res.isNew, true);
+});
+
+test("SessionManager: parallel and repeated loads share one SELECT and one session", async () => {
+  const db = fakeDb();
+  db.setRow({ id: 7, data: "{}", access: unixTime() });
+  const sessions = new SessionManager(fakeApp(db));
+  const [a, b] = await Promise.all([sessions.load("token-1"), sessions.load("token-1")]);
+  assertEquals(a === b, true);
+  assertEquals(await sessions.load("token-1") === a, true);
+  assertEquals(db.calls.length, 1);
+});
+
+test("SessionManager: a cached session still expires", async () => {
+  const db = fakeDb();
+  db.setRow({ id: 7, data: "{}", access: unixTime() });
+  const sessions = new SessionManager(fakeApp(db));
+  const sess = await sessions.load("token-1");
+  sess.access -= 31 * 24 * 60 * 60;
+  assertEquals((await sessions.load("token-1")).isNew, true);
+});
+
+test("SessionManager: a failed load is not cached", async () => {
+  const db = fakeDb(), { row } = db;
+  const sessions = new SessionManager(fakeApp(db));
+  db.row = () => { throw new Error("db down"); };
+  await assertRejects(() => sessions.load("token-1"));
+  db.row = row;
+  db.setRow({ id: 7, data: "{}", access: unixTime() });
+  assertEquals((await sessions.load("token-1")).id, "7");
+});
+
+test("SessionManager: visits without a cookie don't push sessions out of the cache", async () => {
+  const db = fakeDb();
+  db.setRow({ id: 7, data: "{}", access: unixTime() });
+  const sessions = new SessionManager(fakeApp(db));
+  const sess = await sessions.load("token-1");
+  for (let i = 0; i < 1001; i++) await sessions.load();
+  assertEquals(await sessions.load("token-1") === sess, true);
+});
+
+test("SessionManager: revoke also ends a session loaded while it runs", async () => {
+  const db = fakeDb(), { exec } = db;
+  db.setRow({ id: 7, data: "{}", access: unixTime(), usr_id: 5 });
+  const sessions = new SessionManager(fakeApp(db));
+  db.exec = (...a: any[]) => {
+    sessions.load("token-1"); // reads the row before it is gone
+    return new Promise((done) => setTimeout(() => { db.setRow(null); done(exec(...a)); }, 5)) as any;
+  };
+  await sessions.revoke(5);
+  assertEquals((await sessions.load("token-1")).isNew, true);
+});
+
+test("SessionManager: regenerateId ends the old token", async () => {
+  const db = fakeDb();
+  db.setRow({ id: 9, data: "{}", access: unixTime() });
+  const sessions = new SessionManager(fakeApp(db));
+  await sessions.load("old-token");
+  await sessions.regenerateId("old-token");
+  db.setRow(null);
+  assertEquals((await sessions.load("old-token")).isNew, true);
 });

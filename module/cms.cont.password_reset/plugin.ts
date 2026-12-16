@@ -16,7 +16,7 @@ export const tickets: Record<string, TicketKind> = {
       const pw = String((input as { pw: string }).pw);
       await app.db.table("usr").update(usrId, { pw: await pwHash(pw) });
       // end all sessions, including remember-me — a reset also undoes an account takeover
-      await app.db.exec`DELETE FROM sess WHERE usr_id = ${usrId}`;
+      await app.sessions.revoke(usrId);
       await app.db.exec`UPDATE client_usr SET save_login = ${false} WHERE usr_id = ${usrId}`;
       await app.db.exec`UPDATE client SET usr_id = 0 WHERE usr_id = ${usrId}`;
     },
