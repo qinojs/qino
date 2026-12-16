@@ -4,12 +4,12 @@
   "files": [
     "manifest.json",
     "plugin.ts",
-    "pub/ui.css",
-    "pub/module.svg",
-    "pub/font/inter.woff2",
     "pub/font/inter.LICENSE",
+    "pub/font/inter.woff2",
+    "pub/font/jetbrains-mono.LICENSE",
     "pub/font/jetbrains-mono.woff2",
-    "pub/font/jetbrains-mono.LICENSE"
+    "pub/module.svg",
+    "pub/ui.css"
   ],
   "dependencies": [
     "u2"

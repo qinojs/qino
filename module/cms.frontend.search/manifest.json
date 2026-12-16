@@ -1,6 +1,16 @@
 {
   "name": "cms.frontend.search",
   "description": "Searches pages, contents, files and users from the CMS administration panel, including node module names.",
-  "dependencies": ["cms.frontend"],
-  "files": ["manifest.json", "plugin.ts", "search.ts", "pub/init.js", "pub/widget.js", "README.md", "pub/module.svg"]
+  "dependencies": [
+    "cms.frontend"
+  ],
+  "files": [
+    "README.md",
+    "manifest.json",
+    "plugin.ts",
+    "pub/init.js",
+    "pub/module.svg",
+    "pub/widget.js",
+    "search.ts"
+  ]
 }

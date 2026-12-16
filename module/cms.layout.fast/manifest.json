@@ -1,0 +1,12 @@
+{
+  "name": "cms.layout.fast",
+  "description": "Minimal, zero-JS, zero-external-CSS frontend layout optimized for lowest transfer size and fastest rendering.",
+  "dependencies": [
+    "cms"
+  ],
+  "files": [
+    "manifest.json",
+    "plugin.ts",
+    "pub/module.svg"
+  ]
+}
