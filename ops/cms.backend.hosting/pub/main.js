@@ -21,7 +21,17 @@ initNode("backend.hosting", (el) => {
   };
 
   el.addEventListener("click", (event) => {
-    if (event.target.closest("[data-refresh]")) return refresh().catch((e) => show(e?.message || String(e)));
+    const again = event.target.closest("[data-refresh]");
+    if (again) {
+      again.disabled = true;
+      const load = async (part, html) => el.querySelector(`[cms-part=${part}]`).innerHTML = await html;
+      return Promise.all([
+        load("list", node.html.part("list").post({ vars: { refresh: "1" } })),
+        load("updates", node.html.part("updates").get()),
+      ])
+        .catch((e) => show(e?.message || String(e)))
+        .finally(() => again.disabled = false);
+    }
     const button = event.target.closest("[data-verb]");
     if (!button) return;
     const { verb, name } = button.dataset;

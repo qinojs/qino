@@ -119,9 +119,28 @@ async function caddy(dir: string) {
   return texts.flatMap(parseCaddy);
 }
 
-async function disk(dir: string) {
-  const { stdout } = await run("du", ["-sb", dir]).catch(() => ({ stdout: "" }));
-  return num(stdout.split("\t")[0]);
+const SIZE_TTL = 5 * 60_000;
+const sizes = new Map<string, { bytes: number | null; at: number }>();
+const measuring = new Map<string, Promise<number | null>>();
+
+function measure(dir: string) {
+  const job = measuring.get(dir) ?? run("du", ["-sb", dir]).catch(() => ({ stdout: "" })).then(({ stdout }) => {
+    const bytes = num(stdout.split("\t")[0]);
+    sizes.set(dir, { bytes, at: Date.now() });
+    measuring.delete(dir);
+    return bytes;
+  });
+  measuring.set(dir, job);
+  return job;
+}
+
+/** Size of a directory. `du` walks every file, so the last known size is returned, and measured again in the
+ *  background once it is older than `SIZE_TTL`; `fresh` waits for a new one. */
+async function disk(dir: string, fresh = false) {
+  const last = sizes.get(dir);
+  if (fresh || !last) return measure(dir);
+  if (Date.now() - last.at > SIZE_TTL) measure(dir);
+  return last.bytes;
 }
 
 async function templates(dir: string) {
@@ -143,17 +162,30 @@ async function server(host: Host) {
   };
 }
 
-/** Every project with state, resources, listening sockets and domains, and the server. CPU is measured over one second. */
-async function list(host: Host) {
+/** Over how long the CPU use is measured, in ms. */
+const CPU_WINDOW = 250;
+
+/** Every project with state, resources, listening sockets and domains, and the server.
+ *  `refresh`: measure the directories now, not from the last known size. */
+async function list(host: Host, args: Args = {}) {
   const all = await names(host);
   const units = all.map((n) => `${n}.service`);
-  const [before, sites, ss] = await Promise.all([show(units), caddy(host.caddy), run("ss", ["-lntpH"])]);
-  const listen = await parseSs(ss.stdout, unitOf);
-  await new Promise((r) => setTimeout(r, 1000));
-  const after = await show(units);
-  const projects = await Promise.all(all.map(async (name) => {
-    const unit = `${name}.service`, p = after.get(unit) ?? {};
-    const cpu = (num(p.CPUUsageNSec) ?? NaN) - (num(before.get(unit)?.CPUUsageNSec) ?? NaN);
+  const sampled = async () => ({ at: performance.now(), units: await show(units) });
+  const sampling = sampled().then(async (before) => {
+    await new Promise((r) => setTimeout(r, CPU_WINDOW));
+    return [before, await sampled()];
+  });
+  const [[before, after], sites, listen, disks, info] = await Promise.all([
+    sampling,
+    caddy(host.caddy),
+    run("ss", ["-lntpH"]).then((ss) => parseSs(ss.stdout, unitOf)),
+    Promise.all(all.map((name) => disk(host.www + name, !!args.refresh))),
+    server(host),
+  ]);
+  const nanos = (after.at - before.at) * 1e6;
+  const projects = await Promise.all(all.map(async (name, i) => {
+    const unit = `${name}.service`, p = after.units.get(unit) ?? {};
+    const cpu = (num(p.CPUUsageNSec) ?? NaN) - (num(before.units.get(unit)?.CPUUsageNSec) ?? NaN);
     const sockets = listen.get(unit) ?? [];
     const ports = sockets.map((s) => Number(s.split(":").pop()));
     const current = num(p.MemoryCurrent), cache = current == null ? null : await fileCache(p.ControlGroup);
@@ -166,14 +198,14 @@ async function list(host: Host) {
       restarts: num(p.NRestarts),
       memory: current == null ? null : current - (cache ?? 0), // without the page cache, like the server's "used"
       cache,
-      cpu: Number.isNaN(cpu) ? null : Math.round(cpu / 1e7), // percent of one core
+      cpu: Number.isNaN(cpu) ? null : Math.round(cpu / nanos * 100), // percent of one core
       tasks: num(p.TasksCurrent),
-      disk: await disk(host.www + name),
+      disk: disks[i],
       listen: sockets,
       domains: sites.filter((s) => s.ports.some((port) => ports.includes(port))).flatMap((s) => s.domains),
     };
   }));
-  return { server: await server(host), projects };
+  return { server: info, projects };
 }
 
 export type List = Awaited<ReturnType<typeof list>>;
@@ -303,6 +335,7 @@ async function remove(host: Host, args: Args) {
   }
   await move(`${host.www}${name}`, `${to}www`);
   await run("userdel", [name]).catch(() => {});
+  sizes.delete(host.www + name);
   const stillServed = (await caddy(host.caddy)).filter((s) => s.domains.includes(name)).flatMap((s) => s.domains);
   return { archive: to, stillServed };
 }

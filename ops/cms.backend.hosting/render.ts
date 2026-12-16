@@ -17,11 +17,11 @@ export function render(node: Node): Promise<HtmlString> {
 }
 
 /** The helper's answer to `verb`, rendered, or a card saying it does not answer. */
-async function ask<T>(node: Node, verb: string, title: (t: App["t"]) => Promise<string>, fn: (app: App, data: T) => Promise<HtmlString>) {
+async function ask<T>(node: Node, verb: string, title: (t: App["t"]) => Promise<string>, fn: (app: App, data: T) => Promise<HtmlString>, args = {}) {
   const app = node.app;
   const t = app.t;
   const socket = String(await app.settings[manifest.name].socket);
-  return call(socket, verb).then(
+  return call(socket, verb, args).then(
     (data) => fn(app, data as T),
     (e) => html.async`<div class=u2-card>
       <div class=-head><span>${title(t)}</span></div>
@@ -30,7 +30,9 @@ async function ask<T>(node: Node, verb: string, title: (t: App["t"]) => Promise<
   );
 }
 
-export const list = (node: Node): Promise<HtmlString> => ask(node, "list", (t) => t`Projects`, renderList);
+/** `vars.refresh`: measure the directory sizes anew, they may be some minutes old otherwise. */
+export const list = (node: Node, { vars = {} }: { vars?: Record<string, string> } = {}): Promise<HtmlString> =>
+  ask(node, "list", (t) => t`Projects`, renderList, vars.refresh ? { refresh: true } : {});
 export const updates = (node: Node): Promise<HtmlString> => ask(node, "updates", (t) => t`Updates`, renderUpdates);
 
 const bytes = (n: number | null | undefined) => n == null ? "–" : html`<u2-bytes>${n}</u2-bytes>`;
