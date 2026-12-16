@@ -435,6 +435,12 @@ Schluessel externer Dienste (`core.keys.*`, AI-Provider, Telegram-Token, SMTP) m
 
 Ein Key erbt die vollen Rechte seines Besitzers — bei einem Superuser inklusive roher Datenbank ueber die Backend-Module (siehe 19). Ein Scope pro Key (z.B. „nur lesen“, „ohne Superuser-Rechte“, bestimmte Api-Pfade) wuerde Maschinen-Credentials an der Wurzel begrenzen. Neues Konzept, braucht einen Entwurf: wo der Scope greift (`Access`-Pruefung in `invoke()`, Node-Access beim Rendern) und wie er im Key gespeichert wird.
 
+### 22. Einzelne Node-Settings nur für Superuser
+
+`cms.cont.dbtable`/`dbrow` sperren ihre Einrichtung für Redaktoren erst beim Schreiben in die DB ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts), `guard`). Restlücke, aus dem Code abgeleitet: Settings werden 25 ms gesammelt gespeichert; ändern Redaktor und Superuser im selben Moment denselben Block, könnte die Änderung des Redaktors mitgehen.
+
+Idee, vorerst zurückgestellt (2026-12-16): eine Markierung im `settingsSchema` (z.B. `x-superuser`), die die Settings-API beim Schreiben und Lesen durchsetzt. Löst auch M2 und einen Teil von N8. Die Einrichtung in `app.settings` abzulegen ginge ebenfalls, verliert aber Kopieren, Löschen und Versionen.
+
 ### 282. Formular-Kopie an die eingegebene Adresse als Spam-Relay
 
 Mit "Kopie an diese Adresse" (`is-recipient`) schickt die Site den Formularinhalt an die Adresse, die der
