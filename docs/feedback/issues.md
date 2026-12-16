@@ -20,7 +20,7 @@ Gaps, bugs and friction found while using qino.
 - **Stylesheet order depends on timing**: nested nodes add their css while rendering in parallel, so the first render after a start can link the same files in another order than later ones; with equal specificity another rule wins. `module/cms/lib/Node.ts` `html`, seen on two pages of z3280-murten.ch (Deno and Bun alike).
 - **Remember-Me greift nicht für passwort-/usernamelose Accounts**: [login.ts#L42-L43](../../module/core/lib/auth/login.ts#L42-L43), [L64](../../module/core/lib/auth/login.ts#L64), [L154-L156](../../module/core/lib/auth/login.ts#L154-L156).
 - **Fehlerberichte: `unsupported_ua` wird nie gesetzt** (#280): `m_error_report.unsupported_ua` bleibt immer 0 („oldies"-Balken in [cms.backend.superuser.error_report/plugin.ts#L162](../../module/cms.backend.superuser.error_report/plugin.ts#L162)); in `addReport()` ([error_report/plugin.ts#L136](../../module/error_report/plugin.ts#L136)) gegen browserCheck-Mindestversionen prüfen oder Anzeige streichen.
-- **Kleine UI-/i18n-Mängel** (aus a11y-Audit): `externMediaDialog` ([rte.js#L170-L206](../../module/cms.frontend/pub/inline/rte.js#L170-L206)) wird an `document.body` statt `cms.panelRoot` angehängt (verliert CMS-Styles); `cms.image_editor` ([imageEditor.js#L191-L237](../../module/cms.image_editor/pub/imageEditor.js#L191-L237)) hat hartcodierte deutsche Texte statt `t`; `cms.filebrowser` ([init.mjs#L48,L86-L87](../../module/cms.filebrowser/pub/init.mjs#L48)) fehlen `type=button`.
+- **Kleine UI-/i18n-Mängel** (Bedienbarkeit: [a11y.md](a11y.md)): `externMediaDialog` ([rte.js#L170-L206](../../module/cms.frontend/pub/inline/rte.js#L170-L206)) wird an `document.body` statt `cms.panelRoot` angehängt (verliert CMS-Styles); `cms.image_editor` ([imageEditor.js#L191-L237](../../module/cms.image_editor/pub/imageEditor.js#L191-L237)) hat hartcodierte deutsche Texte statt `t`; `cms.filebrowser` ([init.mjs#L48,L86-L87](../../module/cms.filebrowser/pub/init.mjs#L48)) fehlen `type=button`.
 
 ---
 
@@ -36,9 +36,9 @@ Review-Funde aus Codex, Claude, Gemini, Mistral und einem Security-Scan (zuletzt
 | --- | ---: | ---: | ---: | ---: |
 | 330. `DbTable.ensure()` TOCTOU: parallele Erst-Writes werfen statt upzudaten | **** | ** | 16 | +20 |
 | 292. Row-Cache sieht Writes per rohem SQL nicht | **** | *** | 12 | +30 |
-| 299. Nicht abgewartete Session-Writes fehlen dem nächsten Request | *** | ** | 12 | +15 |
+| 299. Nicht abgewartete Session-Writes (samt CSRF-Token) fehlen dem nächsten Request | *** | ** | 12 | +25 |
 | 304. `fin`: Boolean-Settings ohne `isOn()`, Währungs-Check, MWST & Races | **** | *** | 12 | +60 |
-| 305. `shop`: `vars.id`-Kollision, Stock/Rent-Lücken, Währung & Storno | **** | *** | 12 | +80 |
+| 305. `shop`: Stock/Rent-Lücken, Währung & Storno | **** | *** | 12 | +80 |
 | 309. `DbFile`: `max: false` wird `true`, Cache-Leichen & Extension-Regex | *** | ** | 12 | +20 |
 | 310. `SettingItem`: Skalar-Overwrite lässt verwaiste Kinder stehen | *** | ** | 12 | +15 |
 | 313. Postgres `ILIKE`, `int4`-Overflow, `sequenceIssue()` & MySQL-Dialekte | *** | ** | 12 | +30 |
@@ -54,10 +54,9 @@ Review-Funde aus Codex, Claude, Gemini, Mistral und einem Security-Scan (zuletzt
 | 316. `ai`: Tool-Bilder, Fal-Polling, Batch-Abbruch & Sleep-Race | *** | *** | 9 | +50 |
 | 318. Timer-, Datei- und Stream-Leaks (`ai`, `cron`, `browser`, `fetch`-Bodies) | *** | *** | 9 | +35 |
 | 319. Client-JS Crashes, Subpath-Bruch & verbleibende Leaks | *** | *** | 9 | +50 |
-| 325. `fin.hosting`, `fin.invoice.inbox` & `fin.accounting`: `sync()` N+1, Alias & Export | *** | *** | 9 | +45 |
+| 325. `fin.hosting`, `fin.invoice.inbox` & `fin.accounting.export`: Hostname-Match, IBAN & Export | *** | *** | 9 | +20 |
 | 327. `ai`: `turn.ts` Cancel-Queue, `notes.ts` & `discover` Chunk-Limit | *** | *** | 9 | +30 |
 | 334. `#freeze()`: Extra-Inserts ohne Transaktion → doppelte Zustellkosten | *** | *** | 9 | +10 |
-| 335. CSRF-Token-Race: gemint pro Request, geschrieben debounced → dauerhafte 403er | *** | *** | 9 | +15 |
 | 336. `allocate()` ohne Transaktion — halbe Zuordnungen als Dauerzustand | *** | *** | 9 | +5 |
 | 343. Weitere Korrektheits-Bugs in Core, CMS & Modulen (Gemini-Durchgang) | *** | *** | 9 | +80 |
 | 187. `initLog`-Dedup ist nicht race-frei | **** | **** | 8 | +120 |
@@ -77,34 +76,33 @@ Review-Funde aus Codex, Claude, Gemini, Mistral und einem Security-Scan (zuletzt
 
 ### 292. Row-Cache sieht Writes per rohem SQL nicht
 
-Die Identity-Map hält geladene Zeilen ohne Ablauf (`rowTtl = 0`, [DbTable.ts](../../module/core/lib/db/DbTable.ts#L280)) und wird nur über die `table:*-after`-Events invalidiert ([Db.ts](../../module/core/lib/db/Db.ts#L36)), also nur bei Writes über `DbTable`. Rund 120 Stellen schreiben per `db.exec` mit `UPDATE`/`DELETE`, z.B. `UPDATE usr SET iban` ([nodeApi.ts](../../fin/cms.backend.fin.invoice.inbox/nodeApi.ts#L60)) oder `UPDATE client SET usr_id = 0` ([plugin.ts](../../module/cms.cont.password_reset/plugin.ts#L21)). Eine noch referenzierte Zeile liefert danach den alten Wert; ob sie noch referenziert ist, entscheidet der GC (WeakRef). Nicht reproduzierbar.
+Die Identity-Map hält geladene Zeilen ohne Ablauf (`rowTtl = 0`, [DbTable.ts](../../module/core/lib/db/DbTable.ts#L269)) und wird nur über die `table:*-after`-Events invalidiert ([Db.ts](../../module/core/lib/db/Db.ts#L39)), also nur bei Writes über `DbTable`. Rund 120 Stellen schreiben per `db.exec` mit `UPDATE`/`DELETE`, z.B. `UPDATE usr SET iban` ([nodeApi.ts](../../fin/cms.backend.fin.invoice.inbox/nodeApi.ts#L60)) oder `UPDATE client SET usr_id = 0` ([plugin.ts](../../module/cms.cont.password_reset/plugin.ts#L21)). Eine noch referenzierte Zeile liefert danach den alten Wert; ob sie noch referenziert ist, entscheidet der GC (WeakRef). Nicht reproduzierbar.
 
 Vorschlag: `db.exec` invalidiert die betroffene Tabelle als Ganzes (Tabellenname aus `sql.id()` im Fragment oder explizit). Vorher messen, ob `invalidateAll` pro Tabelle billig genug ist.
 
-### 299. Nicht abgewartete Session-Writes fehlen dem nächsten Request
+### 299. Nicht abgewartete Session-Writes (samt CSRF-Token) fehlen dem nächsten Request
 
-Dank `SessionManager.#cache` ([SessionManager.ts#L62,L82-L86](../../module/core/lib/SessionManager.ts#L62)) teilen sich Requests mit bereits gecachtem Token jetzt dieselbe `Session`-Instanz. Offen bleibt das Fenster direkt nach `#create()` ([L135-L142](../../module/core/lib/SessionManager.ts#L135-L142)) und `regenerateId()` ([L103-L115](../../module/core/lib/SessionManager.ts#L103-L115)) (dort wird bewusst nicht vorab gecacht) sowie nach Cache-Eviction (>1000) oder Neustart, weil ein Write auf `ctx.sess.data` erst nach `setTimeout(0)` in der DB landet.
+Dank `SessionManager.#cache` ([SessionManager.ts#L62,L82-L86](../../module/core/lib/SessionManager.ts#L62)) teilen sich Requests mit bereits gecachtem Token jetzt dieselbe `Session`-Instanz. Offen bleibt das Fenster direkt nach `#create()` ([L135-L142](../../module/core/lib/SessionManager.ts#L135-L142)) und `regenerateId()` ([L103-L115](../../module/core/lib/SessionManager.ts#L103-L115)) (dort wird bewusst nicht vorab gecacht) sowie nach Cache-Eviction (>1000) oder Neustart, weil ein Write auf `ctx.sess.data` erst nach `setTimeout(0)` in der DB landet. Schlimmster Fall ist das CSRF-Token: [Ctx.ts#L76-L80](../../module/core/lib/ctx/Ctx.ts#L76-L80) erzeugt es erst beim Lesen in `sess.data`; geht es verloren, folgen 403er.
 
-Vorschlag: am Ende des Requests auf einen laufenden Session-Write warten — kostet nur Requests, die wirklich schreiben. item.js bietet dafür keine öffentliche API („warte auf den laufenden Write“), es bräuchte eine kleine neue. Vorher entscheiden.
+Vorschlag: das CSRF-Token direkt ins INSERT von `#create()`/`regenerateId()` legen. Für den Rest am Ende des Requests auf einen laufenden Session-Write warten — kostet nur Requests, die wirklich schreiben. item.js bietet dafür keine öffentliche API („warte auf den laufenden Write“), es bräuchte eine kleine neue. Vorher entscheiden.
 
 ### 304. `fin`: Boolean-Settings ohne `isOn()`, Währungs-Check, MWST & Races
 
-- **Booleans:** [fin.subscription/mod.ts#L245-L247](../../fin/fin.subscription/mod.ts#L245-L247) & [fin.invoice.reminder/mod.ts#L22-L23](../../fin/fin.invoice.reminder/mod.ts#L22-L23) lesen persistierte Booleans ohne `isOn()` (`"false"` ist truthy).
+- **Booleans:** [fin.subscription/mod.ts#L210](../../fin/fin.subscription/mod.ts#L210) & [fin.invoice.reminder/mod.ts#L22-L23](../../fin/fin.invoice.reminder/mod.ts#L22-L23) lesen persistierte Booleans ohne `isOn()` (`"false"` ist truthy).
 - **Währung:** [fin.invoice/mod.ts#L423-L438](../../fin/fin.invoice/mod.ts#L423-L438) (`allocate()`/Bank-Match) und [cms.shop/plugin.ts#L86-L93](../../shop/cms.shop/plugin.ts#L86-L93) prüfen die Währung nicht.
 - **MWST:** [fin.accounting.ch/mod.ts#L65-L72](../../fin/fin.accounting.ch/mod.ts#L65-L72) zählt unversteuerte `vatInput`-Ausgleiche in die Vorsteuer.
-- **TOCTOU:** [fin.bank/mod.ts#L71-L89](../../fin/fin.bank/mod.ts#L71-L89) (doppelte Zahlung) & [fin.payment/mod.ts#L176-L189](../../fin/fin.payment/mod.ts#L176-L189) (doppelter Refund).
+- **TOCTOU:** [fin.bank/mod.ts#L71-L89](../../fin/fin.bank/mod.ts#L71-L89) (doppelte Zahlung) & [fin.payment/mod.ts#L176-L189](../../fin/fin.payment/mod.ts#L176-L189) (doppelter Refund); Muster dagegen: [ideas.md](ideas.md) #30.
 - **Sonstiges:** [fin.payment.qrbill/lib/reference.ts#L31-L34](../../fin/fin.payment.qrbill/lib/reference.ts#L31-L34) (Nicht-CH/LI-IBAN als QR-IBAN), [fin.subscription/mod.ts#L80-L81](../../fin/fin.subscription/mod.ts#L80-L81) (`usrId === 0` liefert alle Abos; negatives `interval_count` → Endlosschleife), [fin.accounting/mod.ts#L172-L192](../../fin/fin.accounting/mod.ts#L172-L192) (`reopen()`/`businessYear()`).
 
-### 305. `shop`: `vars.id`-Kollision, Stock/Rent-Lücken, Währung & Storno
+### 305. `shop`: Stock/Rent-Lücken, Währung & Storno
 
-- **`vars.id`-Kollision:** [cms.backend.shop.products/plugin.ts#L119](../../shop/cms.backend.shop.products/plugin.ts#L119), [L151](../../shop/cms.backend.shop.products/plugin.ts#L151), [L247](../../shop/cms.backend.shop.products/plugin.ts#L247) überschreibt Produkt-ID mit Zeilen-ID (`NaN` bei Composite-Keys → Postgres-Crash).
 - **Stock & Storno:** [cms.shop.stock/plugin.ts#L33-L56](../../shop/cms.shop.stock/plugin.ts#L33-L56) (keine Summenprüfung über Zeilen, Cart-Cancel-Inflation, Oversell-Race); [cms.backend.shop.orders/plugin.ts#L115-L122](../../shop/cms.backend.shop.orders/plugin.ts#L115-L122) erlaubt Un-Canceling (doppelte Rückbuchung); [cms.backend.shop/plugin.ts#L54-L56](../../shop/cms.backend.shop/plugin.ts#L54-L56) zählt Stornos bei Bestsellern.
-- **Miete & Gutscheine:** [cms.shop.rent/plugin.ts#L54-L76](../../shop/cms.shop.rent/plugin.ts#L54-L76) (Doppelbuchung über Zeilen / ohne `data.rent`), [cms.cont.shop.rent/plugin.ts#L23-L24](../../shop/cms.cont.shop.rent/plugin.ts#L23-L24) (DST-Verschiebung); [cms.shop.coupon/plugin.ts#L38-L45](../../shop/cms.shop.coupon/plugin.ts#L38-L45), [L65-L68](../../shop/cms.shop.coupon/plugin.ts#L65-L68) (negativer Total/`-0`, Fixwährungspreise), [L78-L81](../../shop/cms.shop.coupon/plugin.ts#L78-L81) (Storno eines nie bestellten `cart` bucht `use.spent` trotzdem auf `shop_coupon.value` auf).
+- **Miete & Gutscheine:** [cms.shop.rent/plugin.ts#L60-L61](../../shop/cms.shop.rent/plugin.ts#L60-L61) (ohne `data.rent` entfällt die Verfügbarkeitsprüfung), [cms.cont.shop.rent/plugin.ts#L23-L24](../../shop/cms.cont.shop.rent/plugin.ts#L23-L24) (DST-Verschiebung); [cms.shop.coupon/plugin.ts#L38-L45](../../shop/cms.shop.coupon/plugin.ts#L38-L45), [L65-L68](../../shop/cms.shop.coupon/plugin.ts#L65-L68) (negativer Total/`-0`, Fixwährungspreise), [L78-L81](../../shop/cms.shop.coupon/plugin.ts#L78-L81) (Storno eines nie bestellten `cart` bucht `use.spent` trotzdem auf `shop_coupon.value` auf; Double-Spend: [security.md](security.md) #332).
 - **Währungen:** [cms.shop/lib/rows.ts#L369-L371](../../shop/cms.shop/lib/rows.ts#L369-L371) (Deaktivierung verfälscht Altbestellungen); [cms.backend.shop.settings/plugin.ts#L44-L48](../../shop/cms.backend.shop.settings/plugin.ts#L44-L48) (0 oder mehrere Hauptwährungen).
 
 ### 309. `DbFile`: `max: false` wird `true`, Cache-Leichen & Extension-Regex
 
-[DbFileManager.ts#L196](../../module/core/lib/DbFileManager.ts#L196) (`max: false` → `true`, `undefined`-Optionen in URL), [L232-L244](../../module/core/lib/DbFileManager.ts#L232-L244) & [L307](../../module/core/lib/DbFileManager.ts#L307) (`remove()`/`extractText()` lassen Cache veraltet), [L155](../../module/core/lib/DbFileManager.ts#L155) / [File.ts#L14](../../module/core/lib/File.ts#L14) (Extension-Regex bei Verzeichnis-Punkten/punktlosen Namen).
+[DbFileManager.ts#L195](../../module/core/lib/DbFileManager.ts#L195) (`max: false` → `true`, `undefined`-Optionen in URL), [L232-L244](../../module/core/lib/DbFileManager.ts#L232-L244) & [L307](../../module/core/lib/DbFileManager.ts#L307) (`remove()`/`extractText()` lassen Cache veraltet), [L155](../../module/core/lib/DbFileManager.ts#L155) / [File.ts#L14](../../module/core/lib/File.ts#L14) (Extension-Regex bei Verzeichnis-Punkten/punktlosen Namen).
 
 ### 310. `SettingItem`: Skalar-Overwrite lässt verwaiste Kinder stehen
 
@@ -125,7 +123,7 @@ Vorschlag: am Ende des Requests auf einen laufenden Session-Write warten — kos
 
 ### 331. `patch`-Migration: `required` ohne Default bricht Postgres-Boot dauerhaft
 
-Qino migriert Module immer mit `migrate(patch: true)` ([ModuleManager.ts#L380](../../module/core/lib/ModuleManager.ts#L380)). In `item.js` wird im `ALTER`-Pfad `required` zu `NOT NULL` ohne Default-Synthese ([pg/to-db.js#L154](file:///var/www/workplace/nuxodin/item.js/tools/schema/db/pg/to-db.js#L154)). Ein neues `required`-Feld ohne `default` auf einer nicht-leeren Postgres-Tabelle bricht jeden weiteren Boot. Vorschlag (in `item.js`): `ADD COLUMN … NOT NULL DEFAULT <neutral>` + `DROP DEFAULT`, oder `required` nur applikativ erzwingen.
+Qino migriert Module immer mit `migrate(patch: true)` ([ModuleManager.ts#L380](../../module/core/lib/ModuleManager.ts#L380)). In `item.js` wird im `ALTER`-Pfad `required` zu `NOT NULL` ohne Default-Synthese ([pg/to-db.js#L154](../../../../nuxodin/item.js/tools/schema/db/pg/to-db.js#L154)). Ein neues `required`-Feld ohne `default` auf einer nicht-leeren Postgres-Tabelle bricht jeden weiteren Boot. Vorschlag (in `item.js`): `ADD COLUMN … NOT NULL DEFAULT <neutral>` + `DROP DEFAULT`, oder `required` nur applikativ erzwingen.
 
 ### 333. `fin.payment.create()`: TOCTOU erzeugt zwei QR-Rechnungen pro Doppelklick
 
@@ -133,7 +131,7 @@ Qino migriert Module immer mit `migrate(patch: true)` ([ModuleManager.ts#L380](.
 
 ### 340. Rohes `LIKE` statt `sqlSearch()` (Wildcards & Postgres Case-Sensitivity)
 
-[cms.backend.superuser.dbfiles/plugin.ts#L100](../../module/cms.backend.superuser.dbfiles/plugin.ts#L100), [cms.backend.cms.history/plugin.ts#L42](../../module/cms.backend.cms.history/plugin.ts#L42), [cms.backend.config.translate/plugin.ts#L44](../../module/cms.backend.config.translate/plugin.ts#L44), [cms.backend.superuser.requests.log/plugin.ts#L117](../../module/cms.backend.superuser.requests.log/plugin.ts#L117) (Nicht-MySQL-Fallback), [cms.backend.users/parts/list.ts#L19-L20](../../module/cms.backend.users/parts/list.ts#L19-L20), [cms.filebrowser/plugin.ts#L67](../../module/cms.filebrowser/plugin.ts#L67), [cms/api-exports.ts#L292-L298](../../module/cms/api-exports.ts#L292-L298), [cms.cont.dbtable/lib/query.ts#L193](../../module/cms.cont.dbtable/lib/query.ts#L193).
+[cms.backend.superuser.dbfiles/plugin.ts#L98](../../module/cms.backend.superuser.dbfiles/plugin.ts#L98), [cms.backend.cms.history/plugin.ts#L42](../../module/cms.backend.cms.history/plugin.ts#L42), [cms.backend.config.translate/plugin.ts#L61](../../module/cms.backend.config.translate/plugin.ts#L61), [cms.backend.superuser.requests.log/plugin.ts#L117](../../module/cms.backend.superuser.requests.log/plugin.ts#L117) (Nicht-MySQL-Fallback), [cms.backend.users/parts/list.ts#L19-L20](../../module/cms.backend.users/parts/list.ts#L19-L20), [cms/api-exports.ts#L296-L298](../../module/cms/api-exports.ts#L296-L298), [cms.cont.dbtable/lib/query.ts#L193](../../module/cms.cont.dbtable/lib/query.ts#L193). Der Volltext-Rückfall der Dateisuche steht in [ideas.md](ideas.md) #277.
 
 ### 342. Rejected-Promise-Caches ohne Eviction (`LangManager`, `shop`, `sandbox`)
 
@@ -153,21 +151,21 @@ Dateilisten ergänzen und beim Prüfen des Stores mit den ausgelieferten Dateien
 
 ### 258. App-Lifecycle bei Re-Init und Shutdown unvollständig
 
-- `App.init()` hat keinen Schutz gegen Mehrfachaufruf ([App.ts](../../module/core/lib/App.ts#L121)). (Der ModuleManager überspringt gelinkte Module und bricht bei Fehlern das Signal ab — erledigt.)
-- Fehler beim Laden der Locales werden nur geloggt und verhindern den Link nicht ([ModuleManager.ts](../../module/core/lib/ModuleManager.ts#L378)).
-- `Symbol.asyncDispose` schliesst nur die Datenbank ([App.ts](../../module/core/lib/App.ts#L128)). Es fehlt ein Shutdown für Modul-Signale, Timer und Hintergrund-Writes (`Session.touch()`, `initLog`, Sprach-Write: [SessionManager.ts](../../module/core/lib/SessionManager.ts#L50), [init.ts](../../module/core/lib/ctx/init.ts#L47), [LangManager.ts](../../module/core/lib/LangManager.ts#L41)). Fire-and-forget bleibt, aber beim Shutdown/Test-Ende braucht es ein Warten auf offene Writes (früher Issue 189).
+- `App.init()` hat keinen Schutz gegen Mehrfachaufruf ([App.ts](../../module/core/lib/App.ts#L113)). (Der ModuleManager überspringt gelinkte Module und bricht bei Fehlern das Signal ab — erledigt.)
+- Fehler beim Laden der Locales werden nur geloggt und verhindern den Link nicht ([ModuleManager.ts](../../module/core/lib/ModuleManager.ts#L397)).
+- `Symbol.asyncDispose` schliesst nur die Datenbank ([App.ts](../../module/core/lib/App.ts#L120)). Es fehlt ein Shutdown für Modul-Signale, Timer und Hintergrund-Writes (`Session.touch()`, `initLog`, Sprach-Write: [SessionManager.ts](../../module/core/lib/SessionManager.ts#L50), [init.ts](../../module/core/lib/ctx/init.ts#L57), [LangManager.ts](../../module/core/lib/LangManager.ts#L141)). Fire-and-forget bleibt, aber beim Shutdown/Test-Ende braucht es ein Warten auf offene Writes (früher Issue 189).
 
 Vorschlag: Lifecycle und Fehlerverhalten für Locales festlegen; beim Shutdown Module abbrechen und Hintergrundarbeit vor dem DB-Close abschliessen.
 
 ### 315. `Node`: `#removeChild()`, Rejected-Promise-Cache & `scopeCache`
 
-- [Node.ts#L706](../../module/cms/lib/Node.ts#L706) (`#removeChild()` lässt Platzhalter-Dateien zurück).
-- [Node.ts#L279-L295](../../module/cms/lib/Node.ts#L279-L295), [L410-L431](../../module/cms/lib/Node.ts#L410-L431) (`#children`/`#files`/`#urls` cachen abgelehnte Promises dauerhaft); [CMS.ts#L52-L57](../../module/cms/lib/CMS.ts#L52-L57) (`clearCache()`/`clearUrlCache()` ignorieren `scopeCache`).
+- [Node.ts#L710](../../module/cms/lib/Node.ts#L710) (`#removeChild()` lässt Platzhalter-Dateien zurück).
+- [Node.ts#L290](../../module/cms/lib/Node.ts#L290), [L418](../../module/cms/lib/Node.ts#L418) (`#children`/`#files`/`#urls` cachen abgelehnte Promises dauerhaft); [CMS.ts#L52-L57](../../module/cms/lib/CMS.ts#L52-L57) (`clearCache()`/`clearUrlCache()` ignorieren `scopeCache`).
 
 ### 316. `ai`: Tool-Bilder, Fal-Polling, Batch-Abbruch & Sleep-Race
 
 - [ai/lib/openai.ts#L51-L63](../../module/ai/lib/openai.ts#L51-L63) (`shown()` verliert Tool-Bilder bei folgendem Text-Tool-Ergebnis), [ai/lib/fal.ts#L62-L67](../../module/ai/lib/fal.ts#L62-L67) (Endlos-Polling bei Status ≠ `COMPLETED`), [ai/lib/openai.batch.ts#L24](../../module/ai/lib/openai.batch.ts#L24), [L42-L44](../../module/ai/lib/openai.batch.ts#L42-L44) (ein kaputtes JSON bricht gesamten Batch ab).
-- [ai.agent.sleep/lib/sleep.ts#L165-L167](../../module/ai.agent.sleep/lib/sleep.ts#L165-L167), [L192-L231](../../module/ai.agent.sleep/lib/sleep.ts#L192-L231) (Merge/Apply-Races, hängender `"merge"`-Status), [ai.user_memory/plugin.ts#L74-L78](../../module/ai.user_memory/plugin.ts#L74-L78) (`usr_id = 0`/Crash ohne Request-Kontext), [cms.backend.ai.agents/plugin.ts#L481](../../module/cms.backend.ai.agents/plugin.ts#L481) (`SyntaxError` bei Nicht-JSON-Tool-Result).
+- [ai.agent.sleep/lib/sleep.ts#L165-L167](../../module/ai.agent.sleep/lib/sleep.ts#L165-L167), [L179-L231](../../module/ai.agent.sleep/lib/sleep.ts#L179-L231) (Merge/Apply-Races, hängender `"merge"`-Status), [ai.user_memory/plugin.ts#L74-L78](../../module/ai.user_memory/plugin.ts#L74-L78) (`usr_id = 0`/Crash ohne Request-Kontext), [cms.backend.ai.agents/plugin.ts#L486](../../module/cms.backend.ai.agents/plugin.ts#L486) (`SyntaxError` bei Nicht-JSON-Tool-Result).
 
 ### 318. Timer-, Datei- und Stream-Leaks (`ai`, `cron`, `browser`, `fetch`-Bodies)
 
@@ -176,13 +174,12 @@ Vorschlag: Lifecycle und Fehlerverhalten für Locales festlegen; beim Shutdown M
 ### 319. Client-JS Crashes, Subpath-Bruch & verbleibende Leaks
 
 - [cms.frontend/pub/panel/widgets/sets.js#L6](../../module/cms.frontend/pub/panel/widgets/sets.js#L6) (hardcodet `/api/...`), [ApiClient.js#L86-L87](../../module/core/pub/js/ApiClient.js#L86-L87) (Crash bei JSON `null`-Error), [cms.frontend/pub/inline/dropPaste.js#L120](../../module/cms.frontend/pub/inline/dropPaste.js#L120) (`caretRangeFromPoint` bricht Firefox).
-- Ausgeloggte `my.*`-Widgets (8× `cms.cont.my.*`, 4× `cms.cont.fin.my.*`, z.B. [cms.cont.my.emails/pub/main.js#L12-L79](../../module/cms.cont.my.emails/pub/main.js#L12-L79)), dauerhaft deaktivierte Buttons ([cms.cont.password_reset/pub/main.js#L12-L23](../../module/cms.cont.password_reset/pub/main.js#L12-L23), [cms.cont.shop.buy/pub/main.js#L14-L24](../../shop/cms.cont.shop.buy/pub/main.js#L14-L24)), Draft-Autosave-Crash ([cms.backend.fin.invoice/pub/main.js#L55](../../fin/cms.backend.fin.invoice/pub/main.js#L55)), Leaks ([b1_slideshow.js#L53-L58](../../cms-legacy/cms.cont.slideshow.schwups3/pub/b1_slideshow.js#L53-L58), `talk`-Doppelklick in [cms.backend.ai.chat/pub/main.js#L132-L141](../../module/cms.backend.ai.chat/pub/main.js#L132-L141)).
+- Ausgeloggte `my.*`-Widgets (8× `cms.cont.my.*`, 4× `cms.cont.fin.my.*`, z.B. [cms.cont.my.emails/pub/main.js#L12-L79](../../module/cms.cont.my.emails/pub/main.js#L12-L79)), dauerhaft deaktivierte Buttons ([cms.cont.password_reset/pub/main.js#L12-L23](../../module/cms.cont.password_reset/pub/main.js#L12-L23), [cms.cont.shop.buy/pub/main.js#L14-L24](../../shop/cms.cont.shop.buy/pub/main.js#L14-L24)), Leaks ([b1_slideshow.js#L53-L58](../../cms-legacy/cms.cont.slideshow.schwups3/pub/b1_slideshow.js#L53-L58), `talk`-Doppelklick in [cms.backend.ai.chat/pub/main.js#L132-L141](../../module/cms.backend.ai.chat/pub/main.js#L132-L141)).
 
-### 325. `fin.hosting`, `fin.invoice.inbox` & `fin.accounting`: Hostname-Match, Export & Payment-Order
+### 325. `fin.hosting`, `fin.invoice.inbox` & `fin.accounting.export`: Hostname-Match, IBAN & Export
 
-- [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133): `kindIn()` matcht Hostname.
-- [fin.invoice.inbox/lib/read.ts#L87](../../fin/cms.backend.fin.invoice.inbox/lib/read.ts#L87): IBAN nicht uppercased; [cms.backend.fin.accounting.export/lib/export.ts#L49-L50](../../fin/cms.backend.fin.accounting.export/lib/export.ts#L49-L50): Accounting-Export überschreibt doppelte Belegnamen und leert geschlossene GuV-Salden; kleine UX-Mismatches in [fin.subscription/nodeApi.ts#L72-L77](../../fin/cms.backend.fin.subscription/nodeApi.ts#L72-L77).
-- [fin.accounting/lib/auto.ts#L137](../../fin/fin.accounting/lib/auto.ts#L137), [L174-L178](../../fin/fin.accounting/lib/auto.ts#L174-L178): `onPayment()` liest `invoice.paid` auf `payment:change`; läuft der Listener vor `fin.invoice`'s `allocate()`, wird `uncollectible` mit veraltetem `paid` ausgebucht.
+- [fin.hosting/mod.ts#L371](../../fin/fin.hosting/mod.ts#L371): `kindIn()` matcht Hostname.
+- [fin.invoice.inbox/lib/read.ts#L85](../../fin/cms.backend.fin.invoice.inbox/lib/read.ts#L85): IBAN nicht uppercased; [cms.backend.fin.accounting.export/lib/export.ts#L49-L50](../../fin/cms.backend.fin.accounting.export/lib/export.ts#L49-L50): Accounting-Export überschreibt doppelte Belegnamen und leert geschlossene GuV-Salden.
 
 ### 327. `ai`: `turn.ts` Cancel-Queue, `notes.ts` & `discover` Chunk-Limit
 
@@ -191,10 +188,6 @@ Vorschlag: Lifecycle und Fehlerverhalten für Locales festlegen; beim Shutdown M
 ### 334. `#freeze()`: Extra-Inserts ohne Transaktion → doppelte Zustellkosten
 
 [cms.shop/lib/rows.ts#L538-L561](../../shop/cms.shop/lib/rows.ts#L538-L561): Extra-Zeilen werden sofort per `insert` geschrieben, der Bestellstatus erst im späteren `db.flush()`. Bei Absturz dazwischen fügt ein erneutes `place()` die Extras (z. B. Zustellkosten) doppelt ein. Vorschlag: in dieselbe Transaktion ziehen.
-
-### 335. CSRF-Token-Race: gemint pro Request, geschrieben debounced → dauerhafte 403er
-
-[Ctx.ts#L76-L80](../../module/core/lib/ctx/Ctx.ts#L76-L80) mintet das Token lazy in debounced `sess.data` ([SessionManager.ts#L31](../../module/core/lib/SessionManager.ts#L31)). Für bereits gecachte Sessions durch `SessionManager.#cache` behoben; direkt nach `#create()`/`regenerateId()` (nicht vorab gecacht) bleibt das Race-Fenster noch offen (Spezialfall von #299). Vorschlag: Token beim Session-Erstellen/`regenerateId` synchron ins INSERT legen.
 
 ### 336. `allocate()` ohne Transaktion — halbe Zuordnungen als Dauerzustand
 
@@ -207,7 +200,7 @@ Vorschlag: Lifecycle und Fehlerverhalten für Locales festlegen; beim Shutdown M
 
 ### 187. `initLog`-Dedup ist nicht race-frei
 
-Die Log-Tabellen für URL und User-Agent werden per `SELECT` + `INSERT` ohne Unique-Constraint befüllt ([init.ts](../../module/core/lib/ctx/init.ts#L71), [dbschema.json](../../module/core/dbschema.json#L203), [dbschema.json](../../module/core/dbschema.json#L220)). Parallel entstehen dort weiterhin Duplikate (`log_ip` hat inzwischen `unique` + `.catch(find)` in [log_dict.test.ts](../../module/core/tests/log_dict.test.ts)).
+Die Log-Tabellen für URL und User-Agent werden per `SELECT` + `INSERT` ohne Unique-Constraint befüllt ([init.ts](../../module/core/lib/ctx/init.ts#L74), [dbschema.json](../../module/core/dbschema.json#L194), [dbschema.json](../../module/core/dbschema.json#L211)). Parallel entstehen dort weiterhin Duplikate (`log_ip` hat inzwischen `unique` + `.catch(find)` in [log_dict.test.ts](../../module/core/tests/log_dict.test.ts)).
 
 Vorschlag: Unique-Index auf die Dedup-Spalten und ein dialektfähiges Upsert/Insert-Ignore mit `id`-Rückgabe.
 
@@ -219,7 +212,7 @@ Vorschlag: Das Ergebnis von `find_tools` vermerkt die Treffer als `known`, wie d
 
 ### 291. Newsletter-Platzhalter sperrt das OAuth-Login derselben Adresse
 
-Ein Newsletter-Abo legt einen inaktiven User mit verifizierter E-Mail an ([plugin.ts](../../module/cms.cont.newsletter/plugin.ts#L41)). Meldet sich dieselbe Person später per OAuth an, findet `contactOwner` den Platzhalter ([plugin.ts](../../module/auth.oauth/plugin.ts#L166)), `login()` lehnt den inaktiven User ab: „oauth login denied" statt eines Kontos, auch mit `auto_create`. Der Passwort-Reset schickt aus demselben Grund keinen Link.
+Ein Newsletter-Abo legt einen inaktiven User mit verifizierter E-Mail an ([plugin.ts](../../module/cms.cont.newsletter/plugin.ts#L41)). Meldet sich dieselbe Person später per OAuth an, findet `contactOwner` den Platzhalter ([plugin.ts](../../module/auth.oauth/plugin.ts#L94)), `login()` lehnt den inaktiven User ab: „oauth login denied" statt eines Kontos, auch mit `auto_create`. Der Passwort-Reset schickt aus demselben Grund keinen Link.
 
 Zu entscheiden: darf ein Login über einen Provider einen Platzhalter ohne Passwort aktivieren? Gruppen sind allgemein (Newsletter ist eine), der Platzhalter ist also ein echter User.
 
@@ -235,7 +228,7 @@ Zu entscheiden: darf ein Login über einen Provider einen Platzhalter ohne Passw
 ### 344. Browser-UI: `click` statt `submit`, Listener-Leak & Client-Races
 
 - `click` statt `submit`: [cms.backend.superuser.security.oauth_server/pub/main.js#L7-L16](../../module/cms.backend.superuser.security.oauth_server/pub/main.js#L7-L16), [cms.backend.system.health/pub/main.js#L36-L51](../../module/cms.backend.system.health/pub/main.js#L36-L51).
-- [cms.backend.newsletter/pub/main.js#L4](../../module/cms.backend.newsletter/pub/main.js#L4), [L24](../../module/cms.backend.newsletter/pub/main.js#L24) (`visibilitychange` ohne `{ signal }`), [wp.backend_ux/pub/ux.js#L34-L52](../../wp/wp.backend_ux/pub/ux.js#L34-L52) (parallele `fetch()` ohne Abort/Sequenz), [cms.cont.fin.my.invoices/pub/main.js#L90-L92](../../fin/cms.cont.fin.my.invoices/pub/main.js#L90-L92) (`tab === null` bei geblocktem Popup), [wp.adminbar/pub/bar.js#L56](../../wp/wp.adminbar/pub/bar.js#L56) (`?`-Anhang).
+- [cms.backend.newsletter/pub/main.js#L4](../../module/cms.backend.newsletter/pub/main.js#L4), [L24](../../module/cms.backend.newsletter/pub/main.js#L24) (`visibilitychange` ohne `{ signal }`), [cms.cont.fin.my.invoices/pub/main.js#L90-L92](../../fin/cms.cont.fin.my.invoices/pub/main.js#L90-L92) & [cms.backend.fin.invoice/pub/main.js#L99](../../fin/cms.backend.fin.invoice/pub/main.js#L99) (`tab === null` bei geblocktem Popup).
 
 ### 290. CMS-Suche schneidet vor dem Rechte-Filter ab
 
@@ -245,13 +238,15 @@ Vorschlag: `searchable` und den Teilbaum von `startPage` schon im SQL einschrän
 
 ### 321. Kleinere Einzel-Bugs in Core, Backend, IoT & Ops
 
-[api/types.ts#L42](../../module/core/lib/api/types.ts#L42) (`RESERVED` fehlt `"paramSchema"`), [Emitter.ts#L26-L29](../../module/core/lib/Emitter.ts#L26-L29) & [c1.js#L56](../../module/core/pub/js/c1.js#L56) (`off()` während Dispatch), [crypto.ts#L34](../../module/core/lib/crypto.ts#L34) (`uid` max 22) & [L75-L87](../../module/core/lib/crypto.ts#L75-L87) (`grant.verify` legt `grantKey` bei Probe an), [core/healthChecks.ts#L251](../../module/core/healthChecks.ts#L251) (löscht Remote-`pub/`), [dbfiles.transform/plugin.ts#L83-L209](../../module/cms.backend.superuser.dbfiles.transform/plugin.ts#L83-L209) (Importzeit-Cache), [messaging.telegram/render.ts#L128-L129](../../module/cms.backend.superuser.messaging.telegram/render.ts#L128-L129) (`c.username`-Kollision), [system.api/plugin.ts#L27-L35](../../module/cms.backend.system.api/plugin.ts#L27-L35) (async `access()`), [newsletter/render.ts#L258-L262](../../module/cms.backend.newsletter/render.ts#L258-L262) (`!failed`), [cms.module/plugin.ts#L139](../../module/cms.backend.cms.module/plugin.ts#L139) (`r.username` statt `usr_id`), [iot.record/plugin.ts#L52-L56](../../iot/iot.record/plugin.ts#L52-L56) (`iot:change`-Duplikate), [domain_monitor/lib/check.ts#L189-L190](../../ops/cms.backend.domain_monitor/lib/check.ts#L189-L190) (case-sensitiver SAN), [hosting/host/helper.ts#L65-L66](../../ops/cms.backend.hosting/host/helper.ts#L65-L66) (`parseSs()`/`addresses()`).
+[api/types.ts#L42](../../module/core/lib/api/types.ts#L42) (`RESERVED` fehlt `"paramSchema"`), [Emitter.ts#L26-L29](../../module/core/lib/Emitter.ts#L26-L29) & [c1.js#L56](../../module/core/pub/js/c1.js#L56) (`off()` während Dispatch), [crypto.ts#L34](../../module/core/lib/crypto.ts#L34) (`uid` max 22) & [L81-L86](../../module/core/lib/crypto.ts#L81-L86) (`grant.verify` legt `grantKey` bei Probe an), [core/healthChecks.ts#L276](../../module/core/healthChecks.ts#L276) (löscht Remote-`pub/`), [dbfiles.transform/plugin.ts#L83-L209](../../module/cms.backend.superuser.dbfiles.transform/plugin.ts#L83-L209) (Importzeit-Cache), [messaging.telegram/render.ts#L128-L129](../../module/cms.backend.superuser.messaging.telegram/render.ts#L128-L129) (`c.username`-Kollision), [system.api/plugin.ts#L27-L35](../../module/cms.backend.system.api/plugin.ts#L27-L35) (async `access()`), [cms.module/plugin.ts#L139](../../module/cms.backend.cms.module/plugin.ts#L139) (`r.username` statt `usr_id`), [domain_monitor/lib/check.ts#L189-L190](../../ops/cms.backend.domain_monitor/lib/check.ts#L189-L190) (case-sensitiver SAN), [hosting/host/helper.ts#L65-L66](../../ops/cms.backend.hosting/host/helper.ts#L65-L66) (`parseSs()`/`addresses()`).
 
 ### 328. Weitere Nebenfunde in Core, CMS, IoT, Meta & Legacy
 
-[contacts.ts#L73-L83](../../module/core/lib/contacts.ts#L73-L83) (`addContact` TOCTOU), [pdfDecode.ts#L15](../../module/core/lib/transform/transformers/pdfDecode.ts#L15) (fehlendes `magick.available()`), [svgDecode.ts#L18](../../module/core/lib/transform/transformers/svgDecode.ts#L18) (`ratio()`-Regex), [qino.js#L9-L17](../../module/core/pub/js/qino.js#L9-L17) (frühes Freeze), [SettingsEditor.mjs#L80-L109](../../module/core/pub/js/SettingsEditor.mjs#L80-L109) (Debounce/`#load`-Race), [ddConts.js#L25-L38](../../module/cms.frontend/pub/inline/ddConts.js#L25-L38) (Drag-Drop), [vers.mjs#L42-L46](../../module/cms.versions/pub/vers.mjs#L42-L46) (Null-Derefs), [cms.cont.form.fields/plugin.ts#L63-L75](../../module/cms.cont.form.fields/plugin.ts#L63-L75) (Pflicht-File ohne Meldung), [cms.cont.table/nodeApi.ts#L13-L78](../../module/cms.cont.table/nodeApi.ts#L13-L78) & [widget.js#L42-L44](../../module/cms.cont.table/pub/widget.js#L42-L44) (Ghost-Daten/Race), [emailguard/plugin.ts#L54-L55](../../module/emailguard/plugin.ts#L54-L55) (ungerade `"`), [browser/lib/proxy.ts#L37-L40](../../module/browser/lib/proxy.ts#L37-L40) (DNS-Disconnect), [iot.virtual/plugin.ts#L12-L27](../../iot/iot.virtual/plugin.ts#L12-L27) (deaktivierte Provider), [iot.homeassistant/connection.ts#L344-L349](../../iot/iot.homeassistant/connection.ts#L344-L349) (Startup-Race), [migrate_from_php/accounting/import.ts#L177](../../meta/migrate_from_php/accounting/import.ts#L177) (Crash ohne `accounting1_abo1`), [cms.cont.redirect/plugin.ts#L93-L98](../../module/cms.cont.redirect/plugin.ts#L93-L98) (`u2-alert` ohne `u2.assets()`), [cms.backend.ai.agents/pub/main.css#L9-L22](../../module/cms.backend.ai.agents/pub/main.css#L9-L22) (`start`-Role nicht klappbar).
+[contacts.ts#L73-L83](../../module/core/lib/contacts.ts#L73-L83) (`addContact` TOCTOU), [pdfDecode.ts#L15](../../module/core/lib/transform/transformers/pdfDecode.ts#L15) (fehlendes `magick.available()`), [svgDecode.ts#L18](../../module/core/lib/transform/transformers/svgDecode.ts#L18) (`ratio()`-Regex), [qino.js#L9-L17](../../module/core/pub/js/qino.js#L9-L17) (frühes Freeze), [SettingsEditor.mjs#L80-L109](../../module/core/pub/js/SettingsEditor.mjs#L80-L109) (Debounce/`#load`-Race), [ddConts.js#L25-L38](../../module/cms.frontend/pub/inline/ddConts.js#L25-L38) (Drag-Drop), [vers.mjs#L42-L46](../../module/cms.versions/pub/vers.mjs#L42-L46) (Null-Derefs), [cms.cont.form.fields/plugin.ts#L63-L75](../../module/cms.cont.form.fields/plugin.ts#L63-L75) (Pflicht-File ohne Meldung), [cms.cont.table/nodeApi.ts#L13-L78](../../module/cms.cont.table/nodeApi.ts#L13-L78) & [widget.js#L42-L44](../../module/cms.cont.table/pub/widget.js#L42-L44) (Ghost-Daten/Race), [emailguard/plugin.ts#L54-L55](../../module/emailguard/plugin.ts#L54-L55) (ungerade `"`), [browser/lib/proxy.ts#L37-L40](../../module/browser/lib/proxy.ts#L37-L40) (DNS-Disconnect), [iot.virtual/plugin.ts#L12-L27](../../iot/iot.virtual/plugin.ts#L12-L27) (deaktivierte Provider), [iot.homeassistant/connection.ts#L344-L349](../../iot/iot.homeassistant/connection.ts#L344-L349) (Startup-Race), [migrate_from_php/accounting/import.ts#L230](../../meta/migrate_from_php/accounting/import.ts#L230) (Crash ohne `accounting1_abo1`), [cms.cont.redirect/plugin.ts#L93-L98](../../module/cms.cont.redirect/plugin.ts#L93-L98) (`u2-alert` ohne `u2.assets()`), [cms.backend.ai.agents/pub/main.css#L9-L22](../../module/cms.backend.ai.agents/pub/main.css#L9-L22) (`start`-Role nicht klappbar).
 
 ### 345. `wp`-Module: URL-`?`-Anhang, Redirects/Media/Shop/Workflow/SEO
 
-- `?`-Anhang an `page.url()` (doppeltes `?` bei `?cmspid=`): [wp_posts#L143](../../wp/cms.backend.cms.wp_posts/plugin.ts#L143), [wp_seo_audit#L104](../../wp/cms.backend.cms.wp_seo_audit/plugin.ts#L104), [wp_translations#L84](../../wp/cms.backend.cms.wp_translations/plugin.ts#L84), [wp_taxonomy#L115](../../wp/cms.backend.cms.wp_taxonomy/plugin.ts#L115), [wp.reusable#L118](../../wp/cms.cont.wp.reusable/plugin.ts#L118), [wp.taxonomy#L70](../../wp/cms.cont.wp.taxonomy/plugin.ts#L70), [wp.author#L50](../../wp/cms.cont.wp.author/plugin.ts#L50).
-- [wp.seo/plugin.ts#L21](../../wp/wp.seo/plugin.ts#L21) (`searchPageIds` ohne Invalidierung), [cms.cont.wp.breadcrumb/plugin.ts#L61](../../wp/cms.cont.wp.breadcrumb/plugin.ts#L61) (CSS-Backslash-Escaping), [wp.redirects/plugin.ts#L193](../../wp/wp.redirects/plugin.ts#L193) (500 bei bestehender Zeile), [cms.backend.cms.wp_media/plugin.ts#L54](../../wp/cms.backend.cms.wp_media/plugin.ts#L54) (`page_file` statt `dbFile.used()`), [wp.shop_extras/plugin.ts#L34-L47](../../wp/wp.shop_extras/plugin.ts#L34-L47) (bedingungsloses `usr_grp.delete()`), [wp_taxonomy#L22-L37](../../wp/cms.backend.cms.wp_taxonomy/plugin.ts#L22-L37) (Parent-Zyklus), [wp.reactions#L43-L45](../../wp/cms.cont.wp.reactions/plugin.ts#L43-L45) (TOCTOU), [domain_monitor/plugin.ts#L52-L58](../../ops/cms.backend.domain_monitor/plugin.ts#L52-L58) (Legacy-Rename in `install()`).
+- `?`-Anhang an `page.url()` (doppeltes `?` bei `?cmspid=`): [wp_posts#L142](../../wp/cms.backend.cms.wp_posts/plugin.ts#L142), [L249-L250](../../wp/cms.backend.cms.wp_posts/plugin.ts#L249-L250), [wp_seo_audit#L103](../../wp/cms.backend.cms.wp_seo_audit/plugin.ts#L103), [wp_translations#L83](../../wp/cms.backend.cms.wp_translations/plugin.ts#L83), [wp_taxonomy#L115](../../wp/cms.backend.cms.wp_taxonomy/plugin.ts#L115), [wp.reusable#L118](../../wp/cms.cont.wp.reusable/plugin.ts#L118), [wp.taxonomy#L70](../../wp/cms.cont.wp.taxonomy/plugin.ts#L70), [wp.author#L50](../../wp/cms.cont.wp.author/plugin.ts#L50), [wp.adminbar/pub/bar.js#L56](../../wp/wp.adminbar/pub/bar.js#L56).
+- Text ohne `hee()` ins `<p>`: [wp_posts#L54](../../wp/cms.backend.cms.wp_posts/plugin.ts#L54) (Quick Draft), [wp.reusable#L46](../../wp/cms.cont.wp.reusable/plugin.ts#L46) (Titel). Kein XSS, die Ausgabe läuft durch den Sanitizer ([Node.ts#L350](../../module/cms/lib/Node.ts#L350)), aber ein `<` im Text zerstört den Inhalt.
+- [wp.backend_ux/pub/ux.js#L34-L52](../../wp/wp.backend_ux/pub/ux.js#L34-L52) (parallele `fetch()` ohne Abort/Sequenz).
+- [wp.seo/plugin.ts#L21](../../wp/wp.seo/plugin.ts#L21) (`searchPageIds` ohne Invalidierung), [cms.cont.wp.breadcrumb/plugin.ts#L61](../../wp/cms.cont.wp.breadcrumb/plugin.ts#L61) (CSS-Backslash-Escaping), [wp.redirects/plugin.ts#L193](../../wp/wp.redirects/plugin.ts#L193) (500 bei bestehender Zeile), [cms.backend.cms.wp_media/plugin.ts#L54](../../wp/cms.backend.cms.wp_media/plugin.ts#L54) (`page_file` statt `dbFile.used()`), [wp.shop_extras/plugin.ts#L34-L47](../../wp/wp.shop_extras/plugin.ts#L34-L47) (bedingungsloses `usr_grp.delete()`), [wp_taxonomy#L22-L37](../../wp/cms.backend.cms.wp_taxonomy/plugin.ts#L22-L37) (Parent-Zyklus), [wp.reactions#L43-L45](../../wp/cms.cont.wp.reactions/plugin.ts#L43-L45) (TOCTOU).

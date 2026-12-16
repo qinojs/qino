@@ -1,18 +1,12 @@
 # Security-Review: Qino-Module
 
-Stand 2026-09-29: Die bestehenden Befunde wurden anhand ihrer betroffenen Codepfade aktualisiert. Das ursprüngliche Review umfasste `core` (Request-Pfad, Auth, Session, Grants, dbFile, Transform, API), `cms`, `auth.*`, `oauth_server`, `mcp`, `security`, `fileEditor`, `uncdn`, `shorturl`, `ticket`, `cms.cont.password_reset`, `cms.cont.html`, `cms.text`, `cms.versions`, `cms.frontend`. Nur Neues — nichts aus [ISSUES.md](issues.md) oder [FEATURES-IDEAS.md](ideas.md#zurueckgestellt), nichts gegen getroffene Entscheidungen (#122, keine JWKS-Prüfung, Zugriff = Nutzung).
+Befunde aus mehreren statischen Reviews. Nichts aus [issues.md](issues.md) oder [ideas.md](ideas.md#zurueckgestellt), nichts gegen getroffene Entscheidungen (#122, keine JWKS-Prüfung, Zugriff = Nutzung).
 
-> **Wichtig:** Die Befunde sind aus dem Code abgeleitet; ein Angriff wurde nicht reproduziert. Vor einer Umsetzung Code-Link, Reproduzierbarkeit und gewünschtes Verhalten bestätigen. Erledigtes wird gelöscht, nicht als „done“ markiert.
+> **Wichtig:** Aus dem Code abgeleitet, ein Angriff wurde nur reproduziert, wo „Getestet" steht. Vor einer Umsetzung Code-Link, Reproduzierbarkeit und gewünschtes Verhalten bestätigen. Erledigtes wird gelöscht, nicht als „done" markiert.
 
-Die Befunde C1–C3 stammen aus einem weiteren statischen Review der Qino-Revision `b002d3803203cb54a188aaaf8608b2e5d615ccfe`. Schwerpunkt waren Request-Pfad, Sessions, API-Guards, CMS-API und Node-Zugriff, Dateiauslieferung, Benutzerverwaltung und OAuth-Server. Der Review war kein vollständiger Audit; zwei Durchläufe brachen wegen eines Nutzungslimits ab. Die Hinweise wurden danach am Code geprüft.
+Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS wurden nur per Grep auf Senken geprüft, `mcp` nur überflogen.
 
-Die Befunde A1–A9 stammen aus einem statischen Scan der Revision `f3f81566660ebd5de1a011fb4870493a41a3c2f7` (früher `ISSUES-SECURITY2.md`; dessen Funde zu Kontosperre, OAuth-Einlösung und Domain-Monitor stehen unter C1, C3 und Issue 256). Am 2026-10-20 am Code nachgeprüft: alle noch offen.
-
-Die Befunde N1–N15 stammen aus einem Durchgang vom 2026-11-05 auf der Revision `a0503d98`, Schwerpunkt: was das ursprüngliche Review nicht umfasste (`fin`, `shp3`, `ai.*`, `sandbox`, `messaging.*`, `cms.cont.dbtable`, Formulare, XSS-Senken). Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS nur per Grep auf Senken, `oauth_server` und `mcp` nur überflogen. Anders als oben ist bei einigen vermerkt, was gegen eine App mit SQLite im Speicher getestet wurde; der Rest ist aus dem Code abgeleitet. Die Einstufung von N1–N3 setzt voraus, dass Schreibrecht gegenüber Superuser eine Sicherheitsgrenze ist; das ist noch zu entscheiden (siehe N1).
-
-Die Befunde M1–M5 stammen aus einem Durchgang vom 2026-11-10 (Schwerpunkt: neu seit `a0503d98`, vor allem `shop/`, `browser`, `pdf`, Zahlungsanbieter). Was dort ausserhalb des Core lag, ist umgesetzt; hier steht, was eine Entscheidung braucht.
-
-Die Befunde G6b–G7h stammen aus einem Gemini-Durchgang (2026-12, zusammengeführt aus `ISSUES-GEMINI.md`).
+Die Einstufung von N1–N3 setzt voraus, dass Schreibrecht gegenüber Superuser eine Sicherheitsgrenze ist; das ist noch zu entscheiden (siehe N1).
 
 | # | Befund | Schwere | Wer kann es |
 | --- | --- | --- | --- |
@@ -48,20 +42,17 @@ Die Befunde G6b–G7h stammen aus einem Gemini-Durchgang (2026-12, zusammengefü
 | K1 | App-Schlüssel `core._secret` liegt in der DB | mittel | Zugriff auf DB oder Backup |
 | G6b | `wp.redirects`: `is_regex` ohne ReDoS-Schutz | niedrig | Superuser (Regex-Eingabe) |
 | G6d | `cms.cont.wp.register`: unverifizierte E-Mail direkt in `usr_contact` & case-sensitiver Username-Check | mittel | anonym (Registrierung) |
-| G6e | `wp.backend_ux`: Quick-Jump-Suche zeigt Seiten ohne Rechteprüfung | mittel | jeder `backendUser` |
+| G6e | `wp.backend_ux`: Quick-Jump-Suche zeigt Seiten und alle `usr.username` ohne Rechteprüfung | mittel | jeder `backendUser` |
 | G6f | `cms.backend.system.wp_backup`: `SKIP_TABLES`-Denylist übersieht Geheimnisse anderer Module | hoch | Zugriff auf `wp_backup` |
-| G6g | `cms.backend.cms.wp_posts`: Quick Draft schreibt `vars.body` unescaped in `<p>` | mittel | Editor im `wp_posts`-Panel |
 | G6h | `fin.payment.stripe`: Webhook prüft `t`-Timestamp nicht auf Vorhandensein / Replay-Fenster | mittel | extern (Webhook) |
-| G6i | `wp.seo`: `html-ready` injiziert Custom-HTML/-CSS/-JS auch auf Nicht-CMS-Seiten (`/authorize` u. a.) | mittel | Admin-Config wirkt auf Auth-Seiten |
-| G6j | `wp.backend_ux`: Quick-Jump-Suche listet alle `usr.username` (inkl. Superuser) | mittel | jeder `backendUser` |
+| G6i | `wp.seo`, `wp.customizer` & `cms.cont.wp.darkmode`: `html-ready` injiziert auch auf Nicht-CMS-Seiten (`/authorize` u. a.) | mittel | Admin-Config wirkt auf Auth-Seiten |
 | G6k | `auth.oauth`: `jwtPayload()` ohne `try/catch` & `exp` nicht verpflichtend | mittel | IdP / Token-Antwort |
-| G6l | `auth.webauthn` & `stepUpDialog.js`: Übersetzung unescaped in `innerHTML` | niedrig | wer Übersetzungen bearbeitet |
+| G6l | Übersetzungen landen unescaped in `innerHTML` (Step-up, Panel, `my.*`) | niedrig | wer Übersetzungen bearbeitet |
 | G6m | `calendar/ics.ts`: Keine CR/LF-Bereinigung in `ORGANIZER`, `UID`, `URL`, `IMAGE` | niedrig | Editoren von Kalenderdaten |
 | G6n | `cms.cont.wp.blog`: Feed-Endpunkt (`?wp_feed=json\|rss`) prüft `node.isReadable()` nicht | mittel | anonym |
 | G6o | `wp`-Backend-Panels ändern beliebige Zielseiten ohne `target.access()`-Prüfung | hoch | Zugriff auf `wp_posts` / `wp_seo_audit` / `wp_translations` |
 | G6p | `cms.backend.cms.wp_redirects`: `add_rule` validiert URL-Schema von `target` nicht | mittel | Zugriff auf `wp_redirects` |
 | G6q | `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log` | niedrig | anonym |
-| G6r | `wp.customizer`: `html-ready` auf Nicht-CMS-Seiten & `PRESETS[presetKey]` ohne `Object.hasOwn` | niedrig | wie G6i |
 | G6s | `fin.invoice`: `internal_note` über Kunden-API (`Access.USER`) offengelegt | mittel | eingeloggte Kunden |
 | G6t | `oauth_server`: Newline-Injection in `validRedirectUri()` umgeht HTTPS-/Loopback-Prüfung | hoch | Client-Registrierung |
 | G6u | `ops/cms.backend.hosting.backup`: INI- & `.env`-Newline-Injection im Root-Backup-Helper | hoch | Admin / Backup-Konfiguration |
@@ -74,14 +65,12 @@ Die Befunde G6b–G7h stammen aus einem Gemini-Durchgang (2026-12, zusammengefü
 | G7b | `fin.invoice`: Entwurfs-Dateien über `dbFile:access-fallback` abrufbar | mittel | betroffener Kunde |
 | G7c | `cms.backend.fin.invoice`: Unescaped `e.message` in un-sandboxed `<iframe srcdoc>` | mittel | Backend-Ansicht |
 | G7d | `cms.backend.superuser.shorturl` & `newsletter`: `<a href>` ohne URL-Schema-Prüfung | mittel | wer URLs anlegt |
-| G7e | `cms.cont.wp.darkmode` & `wp.consent`: `html-ready` injiziert auf Nicht-CMS-Seiten | niedrig | wie G6i/G6r |
-| G7f | `auth.backup_codes`, `auth.otp`, `auth.totp`: Unescaped `t` in `stepup.js` | niedrig | wie G6l |
 | G7g | `cms.versions`: `publish-node` erlaubt beliebigen Editoren unbegrenzte permanente SQL-Views | mittel | Editor einer einzelnen Seite |
-| G7h | Browser-XSS über unescaped `innerHTML` in Panel-Tree, SQL-Autocomplete & `my.*`-Übersetzungen | mittel | Editoren / DB-Namen / Übersetzungen |
+| G7h | Browser-XSS über unescaped `innerHTML` in Panel-Tree & SQL-Autocomplete | mittel | Editoren / DB-Namen |
 
 ### S3. Passwort-Reset beendet API-Keys und OAuth-Tokens nicht, Passwort-Änderung gar nichts
 
-Der Reset meldet Sessions und Remember-me-Geräte ab ([cms.cont.password_reset/plugin.ts](../../module/cms.cont.password_reset/plugin.ts#L16)), aber API-Keys und OAuth-Tokens (Refresh 30 Tage) bleiben gültig. Passwort ändern im Konto ([core/api.ts](../../module/core/api.ts#L99)) oder durch einen Admin ([cms.backend.users/nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L75)) beendet gar nichts.
+Der Reset meldet Sessions und Remember-me-Geräte ab ([cms.cont.password_reset/plugin.ts](../../module/cms.cont.password_reset/plugin.ts#L16)), aber API-Keys und OAuth-Tokens (Refresh 30 Tage) bleiben gültig. Passwort ändern im Konto ([core/api.ts](../../module/core/api.ts#L74)) oder durch einen Admin ([cms.backend.users/nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L72)) beendet gar nichts.
 
 Vorschlag: `logoutEverywhere(app, usrId, { keep?: Ctx, credentials?: boolean })` in [login.ts](../../module/core/lib/auth/login.ts) neben `logout()`. Beendet Sessions und Remember-me (ausser `keep`) und feuert `auth:logout` `{ usrId, credentials }`; bei `credentials` löschen `auth.api_keys` und `oauth_server` ihre Keys/Tokens. Das Passwort setzt weiterhin der Aufrufer (der Rehash beim Login darf nicht abmelden). Reset und Admin rufen mit `credentials: true`, die Konto-Änderung mit `keep: ctx`.
 
@@ -93,13 +82,13 @@ Prüfen: eine Datei mit abweichendem deklariertem MIME-Typ über einen echten Up
 
 ### S16. OAuth-Server: offene Registrierung, volle Rechte und kein erzwungener Frame-Schutz der Consent-Seite
 
-`dynamicRegistration` ist per Default an ([oauth_server/plugin.ts](../../module/oauth_server/plugin.ts#L13)); jeder kann einen Client mit beliebigem Namen und zulässiger Redirect-URL registrieren ([mod.ts](../../module/oauth_server/mod.ts#L134)). Ein bewilligtes Token hat alle Rechte des Users, was die Consent-Seite ausdrücklich sagt ([mod.ts](../../module/oauth_server/mod.ts#L120), [view.ts](../../module/oauth_server/lib/view.ts#L39)). Das ermöglicht Phishing für Superuser-Tokens mit 30 Tagen Refresh, falls ein Superuser zustimmt. `frame-ancestors 'self'` ist inzwischen im Core vorgesehen ([ResCsp.ts](../../module/core/lib/ctx/ResCsp.ts#L21)), wird standardmäßig aber nur als Report-Only-CSP gesendet ([plugin.ts](../../module/core/plugin.ts#L67), [plugin.ts](../../module/core/plugin.ts#L230)); die OAuth-Seite setzt kein `X-Frame-Options`. Bei fremden Sites begrenzt `SameSite=Lax` das Clickjacking, bei einer angreiferkontrollierten Subdomain derselben Site nicht zwingend.
+`dynamicRegistration` ist per Default an ([oauth_server/plugin.ts](../../module/oauth_server/plugin.ts#L13)); jeder kann einen Client mit beliebigem Namen und zulässiger Redirect-URL registrieren ([mod.ts](../../module/oauth_server/mod.ts#L134)). Ein bewilligtes Token hat alle Rechte des Users, was die Consent-Seite ausdrücklich sagt ([mod.ts](../../module/oauth_server/mod.ts#L120), [view.ts](../../module/oauth_server/lib/view.ts#L39)). Das ermöglicht Phishing für Superuser-Tokens mit 30 Tagen Refresh, falls ein Superuser zustimmt. `frame-ancestors 'self'` ist inzwischen im Core vorgesehen ([ResCsp.ts](../../module/core/lib/ctx/ResCsp.ts#L25)), wird standardmäßig aber nur als Report-Only-CSP gesendet ([plugin.ts](../../module/core/plugin.ts#L82), [plugin.ts](../../module/core/plugin.ts#L265)); die OAuth-Seite setzt kein `X-Frame-Options`. Bei fremden Sites begrenzt `SameSite=Lax` das Clickjacking, bei einer angreiferkontrollierten Subdomain derselben Site nicht zwingend.
 
 Vorschlag: Frame-Schutz für die Consent-Seite erzwingen. Ob offene Registrierung und volle User-Rechte zulässig sind, als OAuth-Vertrauensmodell entscheiden; erst daraus folgen Änderungen an Registrierung oder Token-Rechten.
 
 ### S17. Seitenbaum zeigt jedem User URL, Name und Zeitfenster gesperrter Nodes
 
-`GET /api/cms/tree` braucht nur `Access.USER` und listet mit `access: 0` alle Nodes ([api-exports.ts](../../module/cms/api-exports.ts#L59)). `nodeToJson()` verbirgt nur den Titel; `url`, `name`, `module` und `onlineStart/End` gehen mit ([api-exports.ts](../../module/cms/api-exports.ts#L10)). Ein normaler User sieht so Struktur und URLs geschützter Bereiche.
+`GET /api/cms/tree` braucht nur `Access.USER` und listet mit `access: 0` alle Nodes ([api-exports.ts](../../module/cms/api-exports.ts#L61)). `nodeToJson()` verbirgt nur den Titel; `url`, `name`, `module` und `onlineStart/End` gehen mit ([api-exports.ts](../../module/cms/api-exports.ts#L11)). Ein normaler User sieht so Struktur und URLs geschützter Bereiche.
 
 Falls diese Metadaten vertraulich sein sollen: für Nodes ohne Zugriff nur `id`, `numChildren` und `myaccess` liefern. Die bisherige Baumansicht zeigt solche Nodes absichtlich an; nur der Titel wird maskiert.
 
@@ -107,9 +96,9 @@ Falls diese Metadaten vertraulich sein sollen: für Nodes ohne Zugriff nur `id`,
 
 *CWE-532, statisch sicher.*
 
-`initLog()` maskiert nur anhand des JSON-Schlüssels: `pw` wird erkannt, `value` nicht; der Body landet in `log.post` ([init.ts](../../module/core/lib/ctx/init.ts#L42), [init.ts](../../module/core/lib/ctx/init.ts#L63)). Die Benutzerverwaltung sendet `{ save, name, value }` ([main.js](../../module/cms.backend.users/pub/main.js#L67)) — beim Passwort steht also `name: "pw"`, das Passwort aber in `value`. Gehasht wird erst im Handler ([nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L75)), geloggt schon vorher ([App.ts](../../module/core/lib/App.ts#L168)).
+`initLog()` maskiert nur anhand des JSON-Schlüssels: `pw` wird erkannt, `value` nicht; der Body landet in `log.post` ([init.ts](../../module/core/lib/ctx/init.ts#L44), [init.ts](../../module/core/lib/ctx/init.ts#L65)). Die Benutzerverwaltung sendet `{ save, name, value }` ([main.js](../../module/cms.backend.users/pub/main.js#L70)) — beim Passwort steht also `name: "pw"`, das Passwort aber in `value`. Gehasht wird erst im Handler ([nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L72)), geloggt schon vorher ([App.ts](../../module/core/lib/App.ts#L159)).
 
-Gleiches gilt für Geheimnisse, die per `PUT /api/core/settings/:path*` als `{ value }` gesetzt werden ([api.ts](../../module/core/api.ts#L137)). Der Log-Viewer zeigt die POST-Daten an ([plugin.ts](../../module/cms.backend.superuser.requests.log/plugin.ts#L110)). Wer Logs oder Backups hat, bekommt so Klartext-Passwörter und Geheimnisse.
+Gleiches gilt für Geheimnisse, die per `PUT /api/core/settings/:path*` als `{ value }` gesetzt werden ([api.ts](../../module/core/api.ts#L117)). Der Log-Viewer zeigt die POST-Daten an ([plugin.ts](../../module/cms.backend.superuser.requests.log/plugin.ts#L149)). Wer Logs oder Backups hat, bekommt so Klartext-Passwörter und Geheimnisse.
 
 Einschränkung: Logs sind nicht öffentlich; normale Requests mit Feld `pw` werden maskiert. Kein Duplikat von Issue 187.
 
@@ -129,20 +118,20 @@ Mehrere Panels schreiben in `render()` und prüfen nur Lesbarkeit und CSRF:
 
 - Access Rules: Modul-Rechte, Gruppen-Caps und Overrides ([plugin.ts](../../module/cms.backend.cms.accessRules/plugin.ts#L61)) — ein Leser kann seiner eigenen Gruppe Rechte geben.
 - Redirects anlegen/ändern/löschen ([plugin.ts](../../module/cms.backend.cms.redirects/plugin.ts#L26)).
-- Benutzer anlegen ([plugin.ts](../../module/cms.backend.users/plugin.ts#L30)), Gruppen anlegen ([plugin.ts](../../module/cms.backend.groups/plugin.ts#L34)).
-- Domains in den Domain-Monitor aufnehmen ([render.ts](../../ops/cms.backend.domain_monitor/render.ts#L527)).
+- Benutzer anlegen ([plugin.ts](../../module/cms.backend.users/plugin.ts#L31)), Gruppen anlegen ([plugin.ts](../../module/cms.backend.groups/plugin.ts#L29)).
+- Domains in den Domain-Monitor aufnehmen ([render.ts](../../ops/cms.backend.domain_monitor/render.ts#L530)).
 
 Vorschlag: vor jedem Schreiben `node.access() >= 2`, oder die Writes in die `nodeApi` verschieben und `render()` lesend halten (passt zu [api-first.md](../plans/api-first.md) Punkt 1).
 
 ### A5. Neue Messaging-Empfänger werden ohne frischen Nachweis zum OTP-Faktor
 
-Web-Push-Abo ([messaging.webpush/plugin.ts](../../module/messaging.webpush/plugin.ts#L45-L58)) lässt sich noch mit der Session allein verknüpfen (`messaging.sms` und `messaging.telegram` verlangen inzwischen `requireStepUp: true`). Mit `auth.otp` ist ein Code an diesen neuen Empfänger danach ein frischer Step-up ([auth.otp/mod.ts](../../module/auth.otp/mod.ts#L11)) — er erlaubt Passwortwechsel oder API-Keys. Eine gestohlene, aber nicht frische Session wird so voll.
+Web-Push-Abo ([messaging.webpush/plugin.ts](../../module/messaging.webpush/plugin.ts#L45-L58)) lässt sich noch mit der Session allein verknüpfen (`messaging.sms` und `messaging.telegram` verlangen inzwischen `requireStepUp: true`). Mit `auth.otp` ist ein Code an diesen neuen Empfänger danach ein frischer Step-up ([auth.otp/mod.ts](../../module/auth.otp/mod.ts#L28)) — er erlaubt Passwortwechsel oder API-Keys. Eine gestohlene, aber nicht frische Session wird so voll.
 
 Vorschlag: neuen Empfänger nur mit frischem Nachweis eines bisherigen Faktors verknüpfen, oder erst dann als Login-Faktor werten.
 
 ### A6. Entzogene Gruppen gelten weiter (gecachte `usr.grps()`)
 
-`Usr.grps()` merkt sich die Gruppen in der Row ([rows.ts](../../module/core/lib/rows.ts#L35)); die Row lebt in der app-weiten Identity-Map. Das Entfernen aus `usr_grp` ([cms.backend.users/nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L81)) leert den Cache nicht, die CMS-Rechte nutzen ihn weiter ([Node.ts](../../module/cms/lib/Node.ts#L146)).
+`Usr.grps()` merkt sich die Gruppen in der Row ([rows.ts](../../module/core/lib/rows.ts#L35)); die Row lebt in der app-weiten Identity-Map. Das Entfernen aus `usr_grp` ([cms.backend.users/nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L86)) leert den Cache nicht, die CMS-Rechte nutzen ihn weiter ([Node.ts](../../module/cms/lib/Node.ts#L148)).
 
 Vorschlag: Cache bei `usr_grp`-Änderungen verwerfen oder pro Request laden.
 
@@ -150,7 +139,7 @@ Vorschlag: Cache bei `usr_grp`-Änderungen verwerfen oder pro Request laden.
 
 *Getestet, inklusive Selbst-Beförderung.*
 
-Mit Schreibrecht auf einem Knoten lässt sich ein dbtable-Block anlegen und das Widget auf jede Tabelle stellen, auch `usr` oder `sess` ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L245)). Die Liste zeigt danach `usr.pw`, und das Update ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L181)) setzt die eigene Spalte `superuser` auf 1. Dazu kommt rohes SQL aus den Node-Settings in `where` ([query.ts](../../module/cms.cont.dbtable/lib/query.ts#L152)) und `ref_where` ([types.ts](../../module/cms.cont.dbtable/lib/types.ts#L104)); der Code nennt es „trusted", schreiben darf es aber jeder Editor per `PUT /api/cms/node/:node/settings/where`.
+Mit Schreibrecht auf einem Knoten lässt sich ein dbtable-Block anlegen und das Widget auf jede Tabelle stellen, auch `usr` oder `sess` ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L283)). Die Liste zeigt danach `usr.pw`, und das Update ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L211)) setzt die eigene Spalte `superuser` auf 1. Dazu kommt rohes SQL aus den Node-Settings in `where` ([query.ts](../../module/cms.cont.dbtable/lib/query.ts#L180)) und `ref_where` ([types.ts](../../module/cms.cont.dbtable/lib/types.ts#L104)); der Code nennt es „trusted", schreiben darf es aber jeder Editor per `PUT /api/cms/node/:node/settings/where`.
 
 Vorher zu entscheiden: Ist Schreibrecht gegenüber Superuser eine Sicherheitsgrenze? A2, A3 und der `CODE_ACCESS`-Kommentar behandeln es so. Falls nein, entfallen N1–N3 und A2, und das gehört als Entscheidung oben ins Dokument.
 
@@ -160,9 +149,9 @@ Vorschlag: Tabellenwahl und SQL-Settings nur für Superuser; alternativ schliess
 
 *Anlegen getestet, die SQL-Ausführung darin nicht.*
 
-`requireModuleAdmin` lässt jedes verlinkte Modul zu; sein Kommentar sagt „editorial, not security", und ohne `cms.accessRules` ist alles einfügbar ([api.ts](../../module/cms/api.ts#L22)). Ein Editor kann so `cms.backend.superuser.db.query` unter seine Seite hängen. Die Konsole prüft nur CSRF ([render.ts](../../module/cms.backend.superuser.db.query/render.ts#L40)), was zu „Zugriff = Nutzung" passt, aber den Zugriff hat er sich selbst gegeben. `starter.cms` gibt Editoren Schreibrecht ab Root ([plugin.ts](../../module/starter.cms/plugin.ts#L28)) und enthält `cms.accessRules` nicht; `cms.backend.users` und `cms.backend.superuser.module` sind dort verlinkt.
+`requireModuleAdmin` lässt jedes verlinkte Modul zu; sein Kommentar sagt „editorial, not security", und ohne `cms.accessRules` ist alles einfügbar ([api.ts](../../module/cms/api.ts#L22)). Ein Editor kann so `cms.backend.superuser.db.query` unter seine Seite hängen. Die Konsole prüft nur CSRF ([render.ts](../../module/cms.backend.superuser.db.query/render.ts#L40)), was zu „Zugriff = Nutzung" passt, aber den Zugriff hat er sich selbst gegeben. `starter.cms` gibt Editoren Schreibrecht ab Root ([plugin.ts](../../module/starter.cms/plugin.ts#L29)) und enthält `cms.accessRules` nicht; `cms.backend.users` und `cms.backend.superuser.module` sind dort verlinkt.
 
-Ebenso fehlt der Deny-Default für den Zugriff auf bestehende mächtige Backend-Panel-Knoten (SQL-Konsole [db.query/render.ts](../../module/cms.backend.superuser.db.query/render.ts#L17), [db.cleanup/nodeApi.ts](../../module/cms.backend.superuser.db.cleanup/nodeApi.ts#L14), State-Dump, Request-Log, FileEditor): frisch installiert hängen sie nur an den Node-Rechten statt an `module.cms_access = 0`.
+Ebenso fehlt der Deny-Default für den Zugriff auf bestehende mächtige Backend-Panel-Knoten (SQL-Konsole [db.query/render.ts](../../module/cms.backend.superuser.db.query/render.ts#L19), [db.cleanup/nodeApi.ts](../../module/cms.backend.superuser.db.cleanup/nodeApi.ts#L17), State-Dump, Request-Log, FileEditor): frisch installiert hängen sie nur an den Node-Rechten statt an `module.cms_access = 0`.
 
 Vorschlag: Das Gate fürs Anlegen und Zuweisen wird zur Sicherheitsprüfung, und mächtige Module deklarieren `cms.default_access = 0` im Manifest (wird beim Install in `module.cms_access` vorbelegt — neues Vokabular, also vorher entscheiden). Kein Superuser-Check in den Panels selbst.
 
@@ -170,9 +159,9 @@ Vorschlag: Das Gate fürs Anlegen und Zuweisen wird zur Sicherheitsprüfung, und
 
 *Getestet.*
 
-Code in `cms.cont.html` braucht ADMIN, „editors (WRITE) maintain the content" ([api.ts](../../module/cms.cont.html/api.ts#L12)). Wer aber mit WRITE einen Block oder eine Seite anlegt, bekommt darauf automatisch Stufe 3 ([api.ts](../../module/cms/api.ts#L379), [api.ts](../../module/cms/api.ts#L306)) und schreibt danach `codefiles/js`. Das Skript läuft bei jedem Besucher, auch bei Superusern. Gleiches gilt für die Layouts mit Codefiles.
+`cms.cont.html` lässt seinen Code bewusst schon mit WRITE bearbeiten; wer einer Gruppe nicht traut, soll ihr Recht auf das Modul senken ([api.ts](../../module/cms.cont.html/api.ts#L11-L16)). Das Skript läuft bei jedem Besucher, auch bei Superusern. Zudem bekommt, wer mit WRITE einen Block oder eine Seite anlegt, darauf automatisch Stufe 3 ([api.ts](../../module/cms/api.ts#L379), [api.ts](../../module/cms/api.ts#L309)); eine Einschränkung auf ADMIN hielte also nicht.
 
-Vorschlag: Der Ersteller bekommt höchstens sein Recht auf dem Elternknoten statt fest 3, oder Code-Module fallen unter das Gate aus N2. Prüfen, was am Ersteller-Recht sonst hängt (`copy` vergibt ebenfalls 3).
+Hängt an der Entscheidung aus N1. Falls Schreibrecht eine Grenze ist: Der Ersteller bekommt höchstens sein Recht auf dem Elternknoten statt fest 3 (`copy` vergibt ebenfalls 3), und Code-Module fallen unter das Gate aus N2.
 
 ### N4. Jeder eingeloggte User verändert fremde KI-Agenten
 
@@ -186,7 +175,7 @@ Vorschlag: Agenten und ihre Erinnerungen bekommen einen Besitzer, ändern dürfe
 
 *Aus dem Code; im Test fehlte die Embedding-Collection.*
 
-Sessions gehören dem, der sie begonnen hat, „nobody else sees it" ([api.ts](../../module/ai.agent/api.ts#L10)). `POST /api/ai.agent/agent/:agent/search` liefert aber jedem eingeloggten User Text aus allen Sessions des Agenten ([api.ts](../../module/ai.agent/api.ts#L61), [search.ts](../../module/ai.agent/lib/search.ts#L18)), samt Tool-Ergebnissen, falls diese mit indexiert werden (prüfen).
+Sessions gehören dem, der sie begonnen hat, „nobody else sees it" ([api.ts](../../module/ai.agent/api.ts#L10)). `POST /api/ai.agent/agent/:agent/search` liefert aber jedem eingeloggten User Text aus allen Sessions des Agenten ([api.ts](../../module/ai.agent/api.ts#L88), [search.ts](../../module/ai.agent/lib/search.ts#L18)), samt Tool-Ergebnissen, falls diese mit indexiert werden (prüfen).
 
 Vorschlag: Über die API nur die Sessions des Fragenden durchsuchen. Ob der Agent selbst weiter alles findet, ist getrennt zu entscheiden, sonst erfragt man es über ihn.
 
@@ -194,7 +183,7 @@ Vorschlag: Über die API nur die Sessions des Fragenden durchsuchen. Ob der Agen
 
 *Aus dem Code; ein bestehender Test zeigt das Update ohne Login ([dbtable.test.ts](../../module/cms.cont.dbtable/tests/dbtable.test.ts#L72)).*
 
-„Who may see the list may use it" ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L167)), und das Widget legt eigene Spalten mit `edit: true` an ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L284)). Auf einer öffentlichen Seite kann damit nach dem Hinzufügen eines Felds jeder Besucher jede erreichbare Zeile ändern.
+„Who may see the list may use it" ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L195)), und das Widget legt eigene Spalten mit `edit: true` an ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L315)). Auf einer öffentlichen Seite kann damit nach dem Hinzufügen eines Felds jeder Besucher jede erreichbare Zeile ändern.
 
 Vorschlag: `edit` per Default aus; die Regel selbst bleibt.
 
@@ -242,7 +231,7 @@ Vorschlag: bedingtes Insert (`INSERT … SELECT … WHERE SUM + amount >= 0`) od
 
 *Aus dem Code.*
 
-`return` wird ungeprüft gespeichert ([api.ts](../../fin/fin.invoice/api.ts#L182), [mod.ts](../../fin/fin.payment/mod.ts#L113)) und `payment/return/<token>` leitet dorthin weiter ([plugin.ts](../../fin/fin.payment/plugin.ts#L75)). Wer eine Rechnung hat, baut so einen Link auf die Site, der nach aussen führt. `auth.oauth` und `ai.chatgpt` begrenzen ihre Rückkehrziele bereits.
+`return` wird ungeprüft gespeichert ([api.ts](../../fin/fin.invoice/api.ts#L182), [mod.ts](../../fin/fin.payment/mod.ts#L114)) und `payment/return/<token>` leitet dorthin weiter ([plugin.ts](../../fin/fin.payment/plugin.ts#L75)). Wer eine Rechnung hat, baut so einen Link auf die Site, der nach aussen führt. `auth.oauth` und `ai.chatgpt` begrenzen ihre Rückkehrziele bereits.
 
 Vorschlag: im API-Verb nur Ziele derselben App zulassen; `create()` bleibt für Module frei. `cms.shop` macht das seit 2026-11-10 schon so ([api.ts](../../shop/cms.shop/api.ts#L67)), offen ist noch `fin.invoice`.
 
@@ -250,7 +239,7 @@ Vorschlag: im API-Verb nur Ziele derselben App zulassen; `create()` bleibt für 
 
 *Aus dem Code.*
 
-Das Gruppen-Panel lässt Mitglieder nur von Superusern und Gruppenmitgliedern verwalten ([nodeApi.ts](../../module/cms.backend.groups/nodeApi.ts#L7)); `set_grp` im Benutzer-Panel prüft das nicht ([nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L83)) und nimmt auch sich selbst in jede Gruppe auf. Praktisch gering, weil dasselbe Panel die Passwörter von Nicht-Superusern setzt. Aber die Regel gilt nur an einer von zwei Stellen.
+Das Gruppen-Panel lässt Mitglieder nur von Superusern und Gruppenmitgliedern verwalten ([nodeApi.ts](../../module/cms.backend.groups/nodeApi.ts#L7)); `set_grp` im Benutzer-Panel prüft das nicht ([nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L86)) und nimmt auch sich selbst in jede Gruppe auf. Praktisch gering, weil dasselbe Panel die Passwörter von Nicht-Superusern setzt. Aber die Regel gilt nur an einer von zwei Stellen.
 
 Vorschlag: dieselbe Prüfung, oder die Regel als überflüssig streichen.
 
@@ -258,7 +247,7 @@ Vorschlag: dieselbe Prüfung, oder die Regel als überflüssig streichen.
 
 *Aus dem Code.*
 
-`shp3` ist gelöscht, das Muster steckt jetzt in `cms.shop`: die Adresse setzt der Besucher (`PUT cart/party`, [api.ts](../../shop/cms.shop/api.ts#L194)), die Bestätigung geht bei jeder Bestellung dorthin ([plugin.ts](../../shop/cms.shop.mail/plugin.ts#L49)), mit von ihm gewählten Adressfeldern im Text (escaped). Die Site verschickt so Mails an fremde Adressen. Dasselbe Muster wie #282 unten.
+Die Adresse setzt der Besucher (`PUT cart/party`, [api.ts](../../shop/cms.shop/api.ts#L194)), die Bestätigung geht bei jeder Bestellung dorthin ([plugin.ts](../../shop/cms.shop.mail/plugin.ts#L49)), mit von ihm gewählten Adressfeldern im Text (escaped). Die Site verschickt so Mails an fremde Adressen. Dasselbe Muster wie #282 unten.
 
 Vorschlag: Limit pro Client oder IP über das `suspicious`-Signal; bei Bedarf Spam-Check wie beim Formular.
 
@@ -266,7 +255,7 @@ Vorschlag: Limit pro Client oder IP über das `suspicious`-Signal; bei Bedarf Sp
 
 *Aus dem Code.*
 
-`robots.txt` und `sitemap.xml` cachen pro `origin` ohne Eviction ([plugin.ts](../../module/seo/plugin.ts#L36)). Solange `core.hosts` leer ist, wird jeder Host angenommen ([plugin.ts](../../module/core/plugin.ts#L180)); jeder neue baut die ganze Sitemap und bleibt im Speicher.
+`robots.txt` und `sitemap.xml` cachen pro `origin` ohne Eviction ([plugin.ts](../../module/seo/plugin.ts#L36)). Solange `core.hosts` leer ist, wird jeder Host angenommen ([plugin.ts](../../module/core/plugin.ts#L183)); jeder neue baut die ganze Sitemap und bleibt im Speicher.
 
 Vorschlag: Cache unabhängig vom Host halten und die Basis beim Ausliefern einsetzen, oder die Einträge begrenzen.
 
@@ -274,7 +263,7 @@ Vorschlag: Cache unabhängig vom Host halten und die Basis beim Ausliefern einse
 
 *Aus dem Code.*
 
-`ai.api` gibt jedem eingeloggten User Text, Bilder, Musik und Sprache mit frei gewähltem Modell ([api.ts](../../module/ai.api/api.ts#L7)), `ai.web` sucht und crawlt bis 100 Seiten pro Aufruf ([plugin.ts](../../module/ai.web/plugin.ts#L53)). Mit `auto_create` bei einem OAuth-Provider ([plugin.ts](../../module/auth.oauth/plugin.ts#L170)) ist „eingeloggt" jeder mit einem Konto dort. Die Kosten der Site sind dann nach oben offen. `browser` ist seit 2026-11-10 auf 5 offene Seiten pro User begrenzt ([api.ts](../../module/browser/api.ts#L11)).
+`ai.api` gibt jedem eingeloggten User Text, Bilder, Musik und Sprache mit frei gewähltem Modell ([api.ts](../../module/ai.api/api.ts#L7)), `ai.web` sucht und crawlt bis 100 Seiten pro Aufruf ([plugin.ts](../../module/ai.web/plugin.ts#L53)). Mit `auto_create` bei einem OAuth-Provider ([plugin.ts](../../module/auth.oauth/plugin.ts#L98)) ist „eingeloggt" jeder mit einem Konto dort. Die Kosten der Site sind dann nach oben offen. `browser` ist seit 2026-11-10 auf 5 offene Seiten pro User begrenzt ([api.ts](../../module/browser/api.ts#L11)).
 
 Zu entscheiden: bleibt „eingeloggt = darf Kosten verursachen" die Regel? Falls nein, ein Budget pro User (aus `ai.stats` gerechnet) oder ein Recht auf die Kosten-Verben.
 
@@ -306,7 +295,7 @@ Vorschlag: die Checkbox schreibt per `cart/data` (`{ accepted: … }`) in die Be
 
 *Aus dem Code.*
 
-Jede 404-Antwort schreibt eine Zeile in `m_error_report` ([plugin.ts](../../module/error_report/plugin.ts#L170)), anders als die Browser-Reports ohne Intake-Limit. Ein Scanner füllt die Tabelle beliebig. Seit 2026-11-10 wartet die Antwort wenigstens nicht mehr auf die Zeile; das Intake-Limit zählt jetzt pro IP und App statt pro Client (der ohne Cookie jedes Mal neu war).
+Jede 404-Antwort schreibt eine Zeile in `m_error_report` ([plugin.ts](../../module/error_report/plugin.ts#L179)), anders als die Browser-Reports ohne Intake-Limit. Ein Scanner füllt die Tabelle beliebig. Seit 2026-11-10 wartet die Antwort wenigstens nicht mehr auf die Zeile; das Intake-Limit zählt jetzt pro IP und App statt pro Client (der ohne Cookie jedes Mal neu war).
 
 Vorschlag: dasselbe Limit pro IP, aber mit eigenem Zähler, damit eine Seite mit vielen fehlenden Bildern die JS-Reports nicht verdrängt.
 
@@ -324,30 +313,25 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 ### G6d. `cms.cont.wp.register`: Unverifizierte E-Mail direkt in `usr_contact` & case-sensitiver Username-Check
 - [cms.cont.wp.register/plugin.ts](../../wp/cms.cont.wp.register/plugin.ts#L37-L54): Schreibt die ungeprüfte Registrierungs-E-Mail direkt in `usr_contact` (Vertrag in [contacts.ts](../../module/core/lib/contacts.ts#L8): dort stehen nur verifizierte Adressen) und prüft `usr.username` case-sensitiv statt per `LOWER(TRIM(username))` wie in [login.ts](../../module/core/lib/auth/login.ts#L51).
 
-### G6e. `wp.backend_ux`: Quick-Jump-Suche zeigt Seiten ohne Rechteprüfung
-- [wp.backend_ux/plugin.ts](../../wp/wp.backend_ux/plugin.ts#L138-L150): `api.search.get` verlangt nur `backendUser` (`access > 0` auf `cms.backend`), durchsucht danach aber alle CMS-Seiten unter Root ohne `child.access()`/`isReadable()` zu prüfen.
+### G6e. `wp.backend_ux`: Quick-Jump-Suche zeigt Seiten und alle `usr.username` ohne Rechteprüfung
+- [wp.backend_ux/plugin.ts](../../wp/wp.backend_ux/plugin.ts#L157-L179): `api.search.get` verlangt nur `backendUser`. Backend-Seiten filtert sie per `child.access()`, die CMS-Seiten unter Root nicht. Usernames (auch von Superusern) liefert sie ohne Zugriff auf `cms.backend.users` (anders als [cms.frontend.search/search.ts](../../module/cms.frontend.search/search.ts#L126-L132)).
 
 ### G6f. `cms.backend.system.wp_backup`: Hardcodierte `SKIP_TABLES`-Denylist übersieht Geheimnisse anderer Module
 - [cms.backend.system.wp_backup/plugin.ts](../../wp/cms.backend.system.wp_backup/plugin.ts#L12-L15): Schliesst Core-Auth-Tabellen aus, exportiert aber u. a. `wp_webhook` (`secret`), `wp_page_password` (`password_hash`), `wp_preview_token`, `oauth_provider` (`client_secret`) und `ai_provider` (API-Keys).
 
-### G6g. `cms.backend.cms.wp_posts`: Quick Draft schreibt `vars.body` unescaped in `<p>`
-- [cms.backend.cms.wp_posts/plugin.ts](../../wp/cms.backend.cms.wp_posts/plugin.ts#L55): `textBlock.text("main", ctx.lang, \`<p>${body}</p>\`)` escaped den Textarea-Inhalt nicht per `hee(body)`.
-
 ### G6h. `fin.payment.stripe`: Webhook prüft `t`-Timestamp nicht auf Vorhandensein / Replay-Fenster
 - [fin.payment.stripe/lib/provider.ts](../../fin/fin.payment.stripe/lib/provider.ts#L112-L114): Fehlt `t` im `stripe-signature`-Header, wird dennoch HMAC über `"undefined." + body` berechnet statt sofort `[]` zurückzugeben; zudem wird das Alter von `t` nicht gegen Replay geprüft.
 
-### G6i. `wp.seo`: `html-ready` injiziert `headHtml`/`customCss`/`customJs` auch auf Nicht-CMS-Seiten
-- [wp.seo/plugin.ts](../../wp/wp.seo/plugin.ts#L117-L129): Prüft nur `c.mainNode?.vs.module === "cms.layout.backend"`, nicht ob `c.mainNode` überhaupt existiert — dadurch werden Custom-HTML/-CSS/-JS auch auf `/authorize` (OAuth-Login/Consent), 401-Passwort- und 503-Wartungsseiten injiziert.
-
-### G6j. `wp.backend_ux`: Quick-Jump-Suche listet alle `usr.username` (inkl. Superuser) ohne Rechteprüfung
-- [wp.backend_ux/plugin.ts](../../wp/wp.backend_ux/plugin.ts#L152-L158): Ergänzend zu G6e fragt `api.search.get` direkt `SELECT id, username FROM usr` ab und liefert allen `backendUser`-Benutzern sämtliche Usernames (auch Superuser), ohne Zugriff auf `cms.backend.users` oder `superuser`-Filter zu prüfen (anders als [cms.frontend.search/search.ts](../../module/cms.frontend.search/search.ts#L126-L132)).
+### G6i. `wp.seo`, `wp.customizer` & `cms.cont.wp.darkmode`: `html-ready` injiziert auch auf Nicht-CMS-Seiten
+- [wp.seo/plugin.ts](../../wp/wp.seo/plugin.ts#L117-L129), [wp.customizer/plugin.ts](../../wp/wp.customizer/plugin.ts#L30), [cms.cont.wp.darkmode/plugin.ts](../../wp/cms.cont.wp.darkmode/plugin.ts#L14): Prüfen nur `c.mainNode?.vs.module === "cms.layout.backend"`, nicht ob `c.mainNode` überhaupt existiert. Custom-HTML/-CSS/-JS landen so auch auf `/authorize` (OAuth-Login/Consent), 401-Passwort- und 503-Wartungsseiten.
 
 ### G6k. `auth.oauth`: `jwtPayload()` ohne `try/catch` & `exp` nicht verpflichtend
 - [auth.oauth/lib/provider.ts](../../module/auth.oauth/lib/provider.ts#L11-L13), [L119-L125](../../module/auth.oauth/lib/provider.ts#L119-L125): `jwtPayload(tok.id_token)` wirft bei fehlerhaftem Base64/JSON einen ungefangenen Fehler (HTTP 500 statt 400/502); zudem prüft `(claims.exp && claims.exp < unixTime())` nur bei truthy `exp` und akzeptiert Tokens ohne bzw. mit `exp: 0`.
 
-### G6l. `auth.webauthn/pub/stepup.js` & `core/pub/js/stepUpDialog.js`: Übersetzung unescaped in `innerHTML`
-- [auth.webauthn/pub/stepup.js](../../module/auth.webauthn/pub/stepup.js#L8): `root.innerHTML = \`<button type=button>${await t\`Use passkey\`}</button><output></output>\`` setzt den übersetzten String ohne `hee()` bzw. `html.async` in `innerHTML` ein.
-- [stepUpDialog.js](../../module/core/pub/js/stepUpDialog.js#L71-L74): `proveForm()` setzt `${await t\`Confirm\`}` ebenfalls ohne `hee()` in `root.innerHTML` ein.
+### G6l. Übersetzungen landen unescaped in `innerHTML` (Step-up, Panel, `my.*`)
+- Step-up: [stepUpDialog.js](../../module/core/pub/js/stepUpDialog.js#L71-L74), [auth.webauthn](../../module/auth.webauthn/pub/stepup.js#L8), [auth.backup_codes](../../module/auth.backup_codes/pub/stepup.js#L9), [auth.otp](../../module/auth.otp/pub/stepup.js#L10-L11), [auth.totp](../../module/auth.totp/pub/stepup.js#L9).
+- Panel: [more.js](../../module/cms.frontend/pub/panel/widgets/more.js#L97-L98).
+- `list.innerHTML = labels.empty` in 9 `my.*`-Modulen: [cms.cont.my.webauthn](../../module/cms.cont.my.webauthn/pub/main.js#L32-L41), `totp`, `api_keys`, `phones`, `oauth`, `emails`, `fin.my.domains`, `fin.my.invoices`, `fin.my.subscriptions`.
 
 ### G6m. `calendar/ics.ts`: Keine CR/LF-Bereinigung in `ORGANIZER`, `UID`, `URL`, `IMAGE`
 - [calendar/ics.ts](../../module/calendar/ics.ts#L27), [L33-L40](../../module/calendar/ics.ts#L33-L40): `organizer.name` entfernt nur `"`, aber weder `organizer.name`/`organizer.email` noch `entry.id`/`entry.url`/`entry.image`/`entry.status` entfernen `\r`/`\n` — Zeilenumbrüche können beliebige ICS-Properties injizieren.
@@ -364,9 +348,6 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 ### G6q. `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log`
 - [wp.consent/plugin.ts](../../wp/wp.consent/plugin.ts#L47-L66): Öffentlicher POST-Endpunkt (`Access.PUBLIC`) ohne Rate-Limit oder Zeilen-Cap; bei aktivem `logConsent` kann jeder anonyme Client die Tabelle mit 2-KB-Zeilen fluten (analog zu M5).
 
-### G6r. `wp.customizer`: `html-ready` injiziert auf Nicht-CMS-Seiten & `PRESETS[presetKey]` ohne `Object.hasOwn`
-- [wp.customizer/plugin.ts](../../wp/wp.customizer/plugin.ts#L30), [L36](../../wp/wp.customizer/plugin.ts#L36): Prüft wie `wp.seo` (G6i) nur `mainNode?.vs.module === "cms.layout.backend"`, nicht ob `mainNode` existiert; zudem erfolgt `PRESETS[presetKey]` ohne `Object.hasOwn()`.
-
 ### G6s. `fin.invoice`: `internal_note` wird über die Kunden-API (`Access.USER`) offengelegt
 - [fin.invoice/api.ts](../../fin/fin.invoice/api.ts#L40-L43): `shown()` entfernt nur `data` für Nicht-Superuser, liefert aber alle übrigen Spalten von `invoice` — einschliesslich `internal_note` („ours alone, never printed") — an angemeldete Kunden (`GET /api/fin.invoice/invoices`, `GET /api/fin.invoice/invoice/:id`).
 
@@ -380,7 +361,7 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 - [wp.redirects/plugin.ts](../../wp/wp.redirects/plugin.ts#L93-L97): `/^https?:\/\//i` wird erst nach dem Einsetzen von `$1..$n` aus dem Request-Pfad geprüft (z. B. `old/* → $1` erlaubt `/old/https://evil.com`); zudem expandiert sequenzielles `replaceAll` Platzhalter innerhalb bereits eingesetzter Captures.
 
 ### G6w. `wp.taxonomy`: Öffentliche Related-API gibt private/Entwurfs-Seiten-IDs preis
-- [wp.taxonomy/plugin.ts](../../wp/wp.taxonomy/plugin.ts#L78-L85): `api.page.:pageId.related.get` (`Access.PUBLIC`) gibt `relatedPageIds()` ohne `node.isReadable()`-Filter zurück (anders als [cms.cont.wp.taxonomy/plugin.ts](../../wp/cms.cont.wp.taxonomy/plugin.ts#L80)).
+- [wp.taxonomy/plugin.ts](../../wp/wp.taxonomy/plugin.ts#L78-L85): `api.page.:pageId.related.get` (`Access.PUBLIC`) prüft nur die angefragte Seite; die IDs aus `relatedPageIds()` gehen ohne `isReadable()`-Filter raus (anders als [cms.cont.wp.taxonomy/plugin.ts](../../wp/cms.cont.wp.taxonomy/plugin.ts#L80)).
 
 ### G6x. `wp.workflow`: `pending_review`-Seiten für eingeloggte Nicht-Editoren lesbar
 - [wp.workflow/plugin.ts](../../wp/wp.workflow/plugin.ts#L62-L65): `node:access` prüft `e.access === 1 && !e.user` — anonyme Besucher werden gesperrt, aber eingeloggte Benutzer mit Leserecht (`access === 1`) sehen `pending_review`-Seiten.
@@ -403,19 +384,12 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 ### G7d. `cms.backend.superuser.shorturl` & `cms.backend.newsletter`: `<a href>` ohne URL-Schema-Prüfung
 - [cms.backend.superuser.shorturl/plugin.ts](../../module/cms.backend.superuser.shorturl/plugin.ts#L66) & [cms.backend.newsletter/render.ts](../../module/cms.backend.newsletter/render.ts#L410): Rendern `shorturl.url` direkt in `<a href="${url}">` ohne `http(s):`-Prüfung (wie `backend.link()`).
 
-### G7e. `cms.cont.wp.darkmode` & `wp.consent`: `html-ready` injiziert auf Nicht-CMS-Seiten (Ergänzung zu G6i/G6r)
-- [cms.cont.wp.darkmode/plugin.ts](../../wp/cms.cont.wp.darkmode/plugin.ts#L14) & [wp.consent/plugin.ts](../../wp/wp.consent/plugin.ts#L23): Prüfen nicht, ob `c.mainNode` existiert (injizieren Skript/Banner auf `/authorize` u. a.).
-
-### G7f. `auth.backup_codes`, `auth.otp`, `auth.totp`: Unescaped `t` in `stepup.js` (Ergänzung zu G6l)
-- [auth.backup_codes/pub/stepup.js](../../module/auth.backup_codes/pub/stepup.js#L9), [auth.otp/pub/stepup.js](../../module/auth.otp/pub/stepup.js#L10-L11), [auth.totp/pub/stepup.js](../../module/auth.totp/pub/stepup.js#L9): Setzen übersetzte Strings ohne `hee()` in HTML-Strings für `proveForm()` (`innerHTML`).
-
 ### G7g. `cms.versions`: `publish-node` erlaubt beliebigen Editoren unbegrenzte permanente SQL-Views
 - [cms.versions/plugin.ts](../../module/cms.versions/plugin.ts#L78-L88), [serverInterface.ts](../../module/cms.versions/serverInterface.ts#L10-L23), [Vers.ts](../../module/cms.versions/lib/Vers.ts#L97-L119): `POST /api/cms.versions/publish-node` (`Access.USER`) übergibt beliebige `toSpace`/`fromSpace`/`fromLog`-Werte an `ensureView()`. Jeder Benutzer mit Edit-Recht auf einer einzelnen Seite kann beliebig viele permanente `_vers_0_space_<N>_<table>`-Views in der DB anlegen und `dbState(db).views` im RAM unbegrenzt wachsen lassen.
 
-### G7h. Browser-XSS über unescaped `innerHTML` in Panel-Tree, SQL-Autocomplete & Übersetzungen
+### G7h. Browser-XSS über unescaped `innerHTML` in Panel-Tree & SQL-Autocomplete
 - [cms.frontend/pub/panel/tree.js](../../module/cms.frontend/pub/panel/tree.js#L61), [L158](../../module/cms.frontend/pub/panel/tree.js#L158): `editNode()` schreibt rohes `input.value` in `node.data.title`, und `renderNode()` setzt `${d.title}` unescaped in `a.innerHTML`.
 - [cms.backend.superuser.db.query/pub/main.js](../../module/cms.backend.superuser.db.query/pub/main.js#L64): Setzt DB-Tabellen-/Spaltennamen unescaped in `box.innerHTML`.
-- [cms.frontend/pub/panel/widgets/more.js](../../module/cms.frontend/pub/panel/widgets/more.js#L97-L98) sowie die `list.innerHTML = labels.empty`-Zuweisungen in 9 `my.*`-Modulen ([cms.cont.my.webauthn](../../module/cms.cont.my.webauthn/pub/main.js#L32-L41), `totp`, `api_keys`, `phones`, `oauth`, `emails`, `fin.my.domains`, `fin.my.invoices`, `fin.my.subscriptions`): setzen übersetzte Strings unescaped als HTML ein.
 
 ---
 
@@ -434,15 +408,15 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 
 `safeFetch()` ist inzwischen solide: Verbindung auf die geprüfte IP gepinnt, Redirects neu geprüft, `100.64.0.0/10` und IPv6-Sonderbereiche abgedeckt ([fileStream.ts](../../module/core/lib/fileStream.ts#L93), [fileStream.ts](../../module/core/lib/fileStream.ts#L147)).
 
-Offen: Aufrufer mit direktem `fetch` — AI, OAuth, Übersetzung und der Domain-Monitor, der Redirects einer eingegebenen Domain ohne `safeFetch` folgt ([check.ts](../../ops/cms.backend.domain_monitor/lib/check.ts#L264); Scan-Fund vom 2026-09-29). Feste Provider-URLs sind weniger kritisch als frei wählbare Ziele.
+Offen: Aufrufer mit direktem `fetch` — AI, OAuth, Übersetzung und der Domain-Monitor, der Redirects einer eingegebenen Domain ohne `safeFetch` folgt ([check.ts](../../ops/cms.backend.domain_monitor/lib/check.ts#L260); Scan-Fund vom 2026-09-29). Feste Provider-URLs sind weniger kritisch als frei wählbare Ziele.
 
 Vorschlag: Aufrufe mit nicht vertrauenswürdigen Zielen über `safeFetch`; Timeouts, Grössenlimits und erlaubte Ziele pro Dienst.
 
 ### 263. Datei-Transformationen haben keine harten Limits
 
-Öffentliche `dbFile`-URLs akzeptieren beliebig grosse Werte für Dimension, Seite, Frame, Zoom, DPR und Qualität ([DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L281)). Jeder Wert erzeugt einen Cache-Eintrag und kann externe Prozesse starten.
+Öffentliche `dbFile`-URLs akzeptieren beliebig grosse Werte für Dimension, Seite, Frame, Zoom, DPR und Qualität ([DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L333)). Jeder Wert erzeugt einen Cache-Eintrag und kann externe Prozesse starten.
 
-Schon vorhanden: geteilte laufende Jobs, globale Parallelitätsgrenze ([limit.ts](../../module/core/lib/transform/limit.ts)), Pipeline-Timeout ([FileTransformer.ts](../../module/core/lib/transform/FileTransformer.ts#L181)), `DbFile.url()` auf `TransformOptions` + Grant begrenzt ([DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L214)).
+Schon vorhanden: geteilte laufende Jobs, globale Parallelitätsgrenze ([limit.ts](../../module/core/lib/transform/limit.ts)), Pipeline-Timeout ([FileTransformer.ts](../../module/core/lib/transform/FileTransformer.ts#L52)), `DbFile.url()` auf `TransformOptions` + Grant begrenzt ([DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L191)).
 
 Offen: Obergrenzen, Cache-Quota mit Eviction, Abbruch mit dem Request, kurzes Negativ-Caching bei Fehlern ([FileTransformer.ts](../../module/core/lib/transform/FileTransformer.ts#L118)).
 
@@ -456,9 +430,9 @@ Der Deckel wird beim Berechnen aus `coupon.value` gelesen ([cms.shop.coupon/plug
 
 ### 44. App-Pfad-Policy ist zu grob und nur lexikalisch
 
-`assertAllowedPath()` erlaubt App-Root und alle Modulverzeichnisse ([App.ts](../../module/core/lib/App.ts#L233-L241)), und `fileEditor.save` nutzt dieselbe Policy zum Schreiben ([fileEditor/plugin.ts](../../module/fileEditor/plugin.ts#L7)). Lesen, Editieren und Installieren sind damit nicht getrennt.
+`assertAllowedPath()` erlaubt App-Root und alle Modulverzeichnisse ([App.ts](../../module/core/lib/App.ts#L233-L241)), und `fileEditor.save` nutzt dieselbe Policy zum Schreiben ([fileEditor/plugin.ts](../../module/fileEditor/plugin.ts#L22)). Lesen, Editieren und Installieren sind damit nicht getrennt.
 
-Zudem prüfen `assertAllowedPath()` und `pubPath()` nur den Pfadstring, nicht den realen Pfad ([App.ts](../../module/core/lib/App.ts#L233-L241), [Ctx.ts](../../module/core/lib/ctx/Ctx.ts#L109)): Ein Symlink kann nach aussen zeigen. Der Root selbst wird wegen `root + sep` abgelehnt.
+Zudem prüfen `assertAllowedPath()` und `pubPath()` nur den Pfadstring, nicht den realen Pfad ([App.ts](../../module/core/lib/App.ts#L233-L241), [Ctx.ts](../../module/core/lib/ctx/Ctx.ts#L124)): Ein Symlink kann nach aussen zeigen. Der Root selbst wird wegen `root + sep` abgelehnt.
 
 Vorschlag: drei Policies (`assertPublicPath`, `assertEditablePath`, `assertInstallPath`) mit `realPath()`-Roots. Bei neuen Dateien den realen Parent prüfen; ein offenes Handle verkleinert das TOCTOU-Fenster. Roots nach dem Modul-Init einmal berechnen und cachen (früher Issue 165).
 
@@ -468,11 +442,10 @@ Vorschlag: drei Policies (`assertPublicPath`, `assertEditablePath`, `assertInsta
 
 Vorschlag: Streaming-Multipart-Parser, der Dateien direkt in Tempfiles schreibt. Gesamtgrösse, Einzeldatei, Anzahl Dateien/Felder und Zeit getrennt begrenzen; Cleanup wie bisher pro Request.
 
-### Weitere Einzel-Funde (XSS, Sanitizer, Zugriff, OOM)
+### Weitere Einzel-Funde (Sanitizer, Zugriff, OOM)
 
 - **Chunked `res.arrayBuffer()` ohne Streaming-Limit vor Grössenprüfung:** [ai.web/readers/fetch.ts#L28-L31](../../module/ai.web/readers/fetch.ts#L28-L31), [uncdn/plugin.ts#L66-L67](../../module/uncdn/plugin.ts#L66-L67).
-- **Stored XSS:** [cms.cont.wp.reusable/plugin.ts#L46](../../wp/cms.cont.wp.reusable/plugin.ts#L46) (`title` unescaped).
-- **Sanitizer / Style-Injection / Zugriffsprüfungen:** [cms/lib/sanitize.ts#L42](../../module/cms/lib/sanitize.ts#L42) (Protokoll-Regeln überschreiben sich), [cms.cont.image/plugin.ts#L35-L39](../../module/cms.cont.image/plugin.ts#L35-L39) (`cssLen`), [cms.cont.login.password/plugin.ts#L60-L61](../../module/cms.cont.login.password/plugin.ts#L60-L61) / [cms.cont.trash/plugin.ts#L14-L21](../../module/cms.cont.trash/plugin.ts#L14-L21) / [cms.cont.not_found/plugin.ts#L32-L36](../../module/cms.cont.not_found/plugin.ts#L32-L36) (`isReadable`/Denylist), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (Alias-Owner-Wechsel umgeht Abo-Check).
+- **Sanitizer / Style-Injection / Zugriffsprüfungen:** [cms/lib/sanitize.ts#L42](../../module/cms/lib/sanitize.ts#L42) (Protokoll-Regeln überschreiben sich), [cms.cont.image/plugin.ts#L35-L39](../../module/cms.cont.image/plugin.ts#L35-L39) (`cssLen`), [cms.cont.login.password/plugin.ts#L60-L61](../../module/cms.cont.login.password/plugin.ts#L60-L61) / [cms.cont.trash/plugin.ts#L14-L21](../../module/cms.cont.trash/plugin.ts#L14-L21) (`isReadable`/Denylist), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (Alias-Owner-Wechsel umgeht Abo-Check).
 
 ---
 
@@ -480,9 +453,9 @@ Vorschlag: Streaming-Multipart-Parser, der Dateien direkt in Tempfiles schreibt.
 
 ### 19. `_`-Settings gibt keine API heraus, auch nicht dem Superuser
 
-`GET /api/core/settings/core` liefert einem Superuser (und damit jedem Superuser-Key, MCP eingeschlossen) auch `core._secret` ([core/plugin.ts](../../module/core/plugin.ts#L47)), aus dem sich Geraete-Hashes und alle Signaturen ableiten (`keyed`, `grant.sign`). Heute ist `_secret` das einzige `_`-Setting.
+`GET /api/core/settings/core` liefert einem Superuser (und damit jedem Superuser-Key, MCP eingeschlossen) auch `core._secret` ([core/plugin.ts](../../module/core/plugin.ts#L61)), aus dem sich Geraete-Hashes und alle Signaturen ableiten (`keyed`, `grant.sign`). Heute ist `_secret` das einzige `_`-Setting.
 
-Vorschlag: ein gemeinsamer Helfer fuer die drei Settings-Routen — App ([core/api.ts](../../module/core/api.ts#L143)), ctx ([core/api.ts](../../module/core/api.ts#L172)), Node ([cms/api.ts](../../module/cms/api.ts#L594)): Lesen und Schema lassen `_`-Keys aus, `PUT`/`DELETE` auf einen Pfad mit `_`-Segment werden abgelehnt. Ein Objekt-`PUT` auf die Ebene darueber darf `_`-Keys nicht mitueberschreiben (pruefen, ob `set()` fehlende Keys loescht). Der Settings-Editor schreibt pro Blatt und laeuft unveraendert weiter.
+Vorschlag: ein gemeinsamer Helfer fuer die drei Settings-Routen — App ([core/api.ts](../../module/core/api.ts#L117)), ctx ([core/api.ts](../../module/core/api.ts#L139)), Node ([cms/api.ts](../../module/cms/api.ts#L617)): Lesen und Schema lassen `_`-Keys aus, `PUT`/`DELETE` auf einen Pfad mit `_`-Segment werden abgelehnt. Ein Objekt-`PUT` auf die Ebene darueber darf `_`-Keys nicht mitueberschreiben (pruefen, ob `set()` fehlende Keys loescht). Der Settings-Editor schreibt pro Blatt und laeuft unveraendert weiter.
 
 Grenze: das schliesst den strukturierten Weg (API, Editor, MCP), nicht den Superuser selbst — `cms.backend.superuser.db`, `.db.query`, `.db.search` und `.state` lesen die Datenbank roh, und jede Backend-Seite ist per `GET /api/cms/node/<id>/html` auch mit einem Key renderbar.
 

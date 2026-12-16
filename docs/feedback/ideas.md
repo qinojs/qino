@@ -26,19 +26,19 @@ Unschoene Eventnamen (Konvention `bereich:ding-verb`, kebab-case; `-before`/`-af
 
 ### 293. `ctx.logId` als Promise erzwingt Sonderregeln in der Db
 
-Jeder Insert/Update stempelt `log_id` und wartet dafür auf den Log-Insert des Requests ([plugin.ts](../../module/core/plugin.ts#L218), [init.ts](../../module/core/lib/ctx/init.ts#L92)). Daraus folgen `transaction:before` ([plugin.ts](../../module/core/plugin.ts#L227), [Db.ts](../../module/core/lib/db/Db.ts#L127)), `db.unit` ([Db.ts](../../module/core/lib/db/Db.ts#L141)) und die Regel, dass `*-after`-Hooks `logId` nicht awaiten dürfen. Auf SQLite belegt jeder Request für das Log eine Transaktion auf der einzigen Verbindung.
+Jeder Insert/Update stempelt `log_id` und wartet dafür auf den Log-Insert des Requests ([plugin.ts](../../module/core/plugin.ts#L232), [init.ts](../../module/core/lib/ctx/init.ts#L96)). Daraus folgen `transaction:before` ([plugin.ts](../../module/core/plugin.ts#L236), [Db.ts](../../module/core/lib/db/Db.ts#L127)), `db.unit` ([Db.ts](../../module/core/lib/db/Db.ts#L141)) und die Regel, dass `*-after`-Hooks `logId` nicht awaiten dürfen. Auf SQLite belegt jeder Request für das Log eine Transaktion auf der einzigen Verbindung.
 
 Vorschlag: Log-ID in der App vergeben (z.B. eindeutige ID statt Auto-Increment), dann ist sie synchron, und `transaction:before`/`unit` fallen weg. Ändert das Schema der Log-Tabellen (`log.id`, alle `log_id`-Spalten): Kompatibilität zum PHP-Schema prüfen. Hängt mit 187 zusammen.
 
 ### 295. Modul-Routen sind Pfadvergleiche ohne Router
 
-Rund 20 Module hängen an `route` und vergleichen `ctx.req.appPath` selbst (z.B. [mcp](../../module/mcp/plugin.ts#L6), [telegram](../../module/messaging.telegram/plugin.ts#L27), [webauthn](../../module/auth.webauthn/plugin.ts#L59)); `api` und `dbFile` sind in [App.ts](../../module/core/lib/App.ts#L173) fest verdrahtet. Kollisionen zwischen Modulen fallen nicht auf, Routen lassen sich nicht auflisten — anders als beim api-Tree.
+Rund 20 Module hängen an `route` und vergleichen `ctx.req.appPath` selbst (z.B. [mcp](../../module/mcp/plugin.ts#L6), [telegram](../../module/messaging.telegram/plugin.ts#L27), [webauthn](../../module/auth.webauthn/plugin.ts#L59)); `api` und `dbFile` sind in [App.ts](../../module/core/lib/App.ts#L174) fest verdrahtet. Kollisionen zwischen Modulen fallen nicht auf, Routen lassen sich nicht auflisten — anders als beim api-Tree.
 
 Vorschlag: deklarierte Routen pro Modul (Export wie `api` oder kleiner Praefix-Dispatcher `app.route(prefix, fn)` als `Map` ueber das erste Pfadsegment), Kollisionsprüfung beim Link wie `checkCollisions`. Jeder Request zahlt heute alle `route`-Listener; ein O(1)-Map-Lookup hält den Hotpath schnell und lässt `"route"` für Catch-alls wie das CMS frei (verwandt mit #7 und #191).
 
 ### 296. Core ist Kernel und Standardbibliothek zugleich
 
-Neben `App`, `Db`, `Ctx` liegen ffmpeg, OCR, pandoc, xlsx, User-Agent-Parsing, Kontakte und Login-Faktoren im Core; [mod.ts](../../module/core/mod.ts) exportiert rund 120 Namen flach, [util.ts](../../module/core/lib/util.ts) ist ein Sammelbecken. Core kennt zudem u2: Import-Map und erweiterte CSP auf jeder HTML-Seite ([plugin.ts](../../module/core/plugin.ts#L158), dort selbst als „Open" markiert).
+Neben `App`, `Db`, `Ctx` liegen ffmpeg, OCR, pandoc, xlsx, User-Agent-Parsing, Kontakte und Login-Faktoren im Core; [mod.ts](../../module/core/mod.ts) exportiert rund 120 Namen flach, [util.ts](../../module/core/lib/util.ts) ist ein Sammelbecken. Core kennt zudem u2: Import-Map und erweiterte CSP auf jeder HTML-Seite ([plugin.ts](../../module/core/plugin.ts#L161), dort selbst als „Open" markiert).
 
 Vorschlag: Transform, Sheets und Kontakte als eigene Module bzw. Unterpfade (`qinojs/transform`), `util.ts` nach Themen teilen. Geschmacksfrage mit viel Umbau; nur zusammen mit dem npm-Paketschnitt angehen.
 
@@ -89,7 +89,7 @@ Vorschlag: `/api/core/health` oder ein Core-/System-Endpoint mit minimalem Statu
 ### 12. Request-Body und Query nur auf Wunsch loggen
 
 Core serialisiert standardmaessig den kompletten geparsten Body ins Log und persistiert die volle URL
-inklusive Query ([qino/module/core/lib/ctx/init.ts](../../module/core/lib/ctx/init.ts#L70)). Secrets
+inklusive Query ([qino/module/core/lib/ctx/init.ts](../../module/core/lib/ctx/init.ts#L65)). Secrets
 werden per Key-Blocklist maskiert; wer gar keine Bodies aufbewahren will, kann das heute nicht
 abschalten.
 
@@ -114,13 +114,13 @@ sichern, bei unveraendertem Inhalt keine Zeile. Eine Funktion in core, die `file
 `cms.cont.html` gemeinsam aufrufen; die tmp-Backups entfallen.
 
 Bewusst nicht ueber `dbfiles`: dessen `deleteUnlinkedDbFiles()`
-([qino/module/core/lib/DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L16)) raeumt weg, was
+([qino/module/core/lib/DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L18)) raeumt weg, was
 niemand referenziert — eine Historie, die der Garbage-Collector loeschen kann, ist keine. Das
 md5-Dedup ist bei dieser Dateigroesse den Anschluss an den Layer nicht wert.
 
-### 23. Minimale persistente Job-Queue (`job`-Tabelle + Worker)
+### 31. Minimale persistente Job-Queue (`job`-Tabelle + Worker)
 
-Langsame Seiteneffekte wie Bestell-Mails ([qino/shop/cms.shop.mail/plugin.ts](../../shop/cms.shop.mail/plugin.ts#L62-L65)), PDF-Erzeugung, Webhooks oder AI-Nachbearbeitung blockieren heute entweder den Request oder laufen als ungesicherte Background-Promises, die bei einem Prozess-Neustart verloren gehen.
+Langsame Seiteneffekte wie Bestell-Mails ([qino/shop/cms.shop.mail/plugin.ts](../../shop/cms.shop.mail/plugin.ts#L62)), PDF-Erzeugung, Webhooks oder AI-Nachbearbeitung blockieren heute entweder den Request oder laufen als ungesicherte Background-Promises, die bei einem Prozess-Neustart verloren gehen.
 
 Vorschlag: eine kleine `job`-Tabelle in Core (oder einem schlanken Modul auf Basis von `cron`) mit Retry, Backoff und einfacher Backend-Uebersicht. Haelt den Request-Pfad dauerhaft leicht, ohne eine externe Queue-Infrastruktur einzufuehren.
 
@@ -140,25 +140,25 @@ Vorschlag: ein kleines Test-Target, das zumindest `core`, `cms`, `fin` und `shop
 
 ### 6. Assets/CSP deklarativ statt in jedem `init()`
 
-Viele Plugins registrieren in `init()` nur bedingte Frontend-Assets ([qino/module/cms.text/plugin.ts](../../module/cms.text/plugin.ts#L37), [qino/module/cms.filebrowser/plugin.ts](../../module/cms.filebrowser/plugin.ts#L37), [qino/module/cms.image_editor/plugin.ts](../../module/cms.image_editor/plugin.ts#L74), aehnlich die ai-/pexels-Hooks). Analog zur bestehenden `nodeExports`-Konvention ([qino/module/cms/lib/Node.ts](../../module/cms/lib/Node.ts#L136)) koennte ein deklaratives `cms.ready = { minAccess, editmode, scripts, csp }` zentral ausgewertet werden.
+Viele Plugins registrieren in `init()` nur bedingte Frontend-Assets ([qino/module/cms.text/plugin.ts](../../module/cms.text/plugin.ts#L6), [qino/module/cms.filebrowser/plugin.ts](../../module/cms.filebrowser/plugin.ts#L37), [qino/module/cms.image_editor/plugin.ts](../../module/cms.image_editor/plugin.ts#L71), aehnlich die ai-/pexels-Hooks). Analog zur bestehenden `nodeExports`-Konvention ([qino/module/cms/lib/Node.ts](../../module/cms/lib/Node.ts#L178)) koennte ein deklaratives `cms.ready = { minAccess, editmode, scripts, csp }` zentral ausgewertet werden.
 
 Vorbedingung: `minAccess`/`editmode`/`csp` sauber definieren, sonst entsteht eine dritte Halbkonvention.
 
 ### 283. `Ctx` mit optionalem HTTP-Teil
 
-Ein `Ctx` wird heute immer aus einem `Request` gebaut ([Ctx.ts](../../module/core/lib/ctx/Ctx.ts#L83)). Arbeit ohne Request (Agents, Jobs) laeuft deshalb ueber `runAs` mit einem internen Request auf `core.url`, ohne Header, Body und IP ([runAs.ts](../../module/core/lib/ctx/runAs.ts)) — ein Kompromiss. Andere Frameworks trennen "wer handelt" (Rails `Current`, Laravel Jobs, Django `user.has_perm`) vom HTTP-Request.
+Ein `Ctx` wird heute immer aus einem `Request` gebaut ([Ctx.ts](../../module/core/lib/ctx/Ctx.ts#L86)). Arbeit ohne Request (Agents, Jobs) laeuft deshalb ueber `runAs` mit einem internen Request auf `core.url`, ohne Header, Body und IP ([runAs.ts](../../module/core/lib/ctx/runAs.ts)) — ein Kompromiss. Andere Frameworks trennen "wer handelt" (Rails `Current`, Laravel Jobs, Django `user.has_perm`) vom HTTP-Request.
 
 Sauberer: `Ctx` = Identitaet, Session, Settings, Sprache, Log; `ctx.req`/`ctx.res` nur, wenn ein Request da ist. Aufwand: `ctx.req` wird rund 350-mal gelesen, auch indirekt beim Rendern. Erst angehen, wenn der Kompromiss irgendwo drueckt.
 
 ### 26. Typisierte Settings-Reads
 
-Persistierte Settings kommen als Strings zurueck ([qino/module/core/lib/SettingItem.ts](../../module/core/lib/SettingItem.ts)). Aufrufer pruefen wiederholt `!!await settings.flag` (`"false"` ist truthy, z.B. [fin.subscription/mod.ts](../../fin/fin.subscription/mod.ts#L245-L247)).
+Persistierte Settings kommen als Strings zurueck ([qino/module/core/lib/SettingItem.ts](../../module/core/lib/SettingItem.ts)). Aufrufer pruefen wiederholt `!!await settings.flag` (`"false"` ist truthy, z.B. [fin.subscription/mod.ts](../../fin/fin.subscription/mod.ts#L210)).
 
-Vorschlag: beim Lesen anhand eines vorhandenen `settingsSchema` koerzieren oder kleine typisierte Accessoren (`.bool()`, `.num()`) direkt am Setting-Item anbieten.
+Vorschlag: beim Lesen anhand eines vorhandenen `settingsSchema` koerzieren oder kleine typisierte Accessoren (`.bool()`, `.num()`) direkt am Setting-Item anbieten (Fundstellen: [issues.md](issues.md) #304).
 
 ### 27. Async-Cache-Primitiv gegen Poisoned Promises
 
-An mehreren Stellen ([Node.ts](../../module/cms/lib/Node.ts), [shop.ts](../../shop/cms.shop/lib/shop.ts), [iot.virtual/mod.ts](../../iot/iot.virtual/mod.ts), [tesseract.ts](../../module/core/lib/transform/tesseract.ts), [magick.ts](../../module/core/lib/transform/magick.ts)) werden `Map<..., Promise<...>>`-Caches von Hand gebaut — oft ohne Eviction bei Rejection (ein transienter Fehler vergiftet den Cache dauerhaft) oder ohne In-Flight-Deduplikation.
+An mehreren Stellen ([Node.ts](../../module/cms/lib/Node.ts), [iot.virtual/mod.ts](../../iot/iot.virtual/mod.ts), [tesseract.ts](../../module/core/lib/transform/tesseract.ts), [magick.ts](../../module/core/lib/transform/magick.ts)) werden `Map<..., Promise<...>>`-Caches von Hand gebaut — oft ohne Eviction bei Rejection (ein transienter Fehler vergiftet den Cache dauerhaft) oder ohne In-Flight-Deduplikation.
 
 Vorschlag: ein winziger Core-Helfer (z.B. `cachedMap` / `once`) mit automatischem Evict bei Rejection und sauberer `scopeCache`-Anbindung (vgl. [issues.md](issues.md) #315, #342).
 
@@ -169,13 +169,13 @@ es geht jeweils um das Konzept, nicht um die alte Implementierung.
 
 ### 7. Ein Modul beansprucht einen Request exklusiv
 
-`nux` hatte eine einheitliche Modulkette, bei der das erste Modul mit Rueckgabe den Request uebernimmt. `qino` trennt feste Core-Routen und additive Events; das ist robuster fuer Rendering, aber weniger offen fuer "dieses Modul beantwortet den Request exklusiv" ([qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L162)).
+`nux` hatte eine einheitliche Modulkette, bei der das erste Modul mit Rueckgabe den Request uebernimmt. `qino` trennt feste Core-Routen und additive Events; das ist robuster fuer Rendering, aber weniger offen fuer "dieses Modul beantwortet den Request exklusiv" ([qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L161)).
 
 Vorschlag: nicht aus `nux` uebernehmen, aber als kleines optionales `request`-/`route`-Hook-Konzept pruefen, falls Module spaeter eigene Top-Level-Routes beanspruchen sollen.
 
 ### 8. UnCDN schreibt transitive Imports um
 
-`qino` rewritet HTML-Importstellen, cached geholte Dateien aber unveraendert ([qino/module/uncdn/plugin.ts](../../module/uncdn/plugin.ts#L80), [qino/module/uncdn/plugin.ts](../../module/uncdn/plugin.ts#L119)). `nux` hatte die Idee, `import ... from "https://..."` in gecachten Modulen rekursiv auf lokale Proxy-URLs umzuschreiben.
+`qino` rewritet HTML-Importstellen, cached geholte Dateien aber unveraendert ([qino/module/uncdn/plugin.ts](../../module/uncdn/plugin.ts#L80), [qino/module/uncdn/plugin.ts](../../module/uncdn/plugin.ts#L138)). `nux` hatte die Idee, `import ... from "https://..."` in gecachten Modulen rekursiv auf lokale Proxy-URLs umzuschreiben.
 
 Vorschlag: nur als spaetere Offline-/Proxy-Verbesserung pruefen und qinos SSRF-/Fetch-Policy unbedingt behalten.
 
@@ -185,7 +185,7 @@ Vorschlag: nur als spaetere Offline-/Proxy-Verbesserung pruefen und qinos SSRF-/
 
 Vorschlag: nur als Konzept abgleichen, nicht die alte Implementierung kopieren.
 
-### 10. FK-Spalten erben den Typ vom Parent-PK
+### 33. FK-Spalten erben den Typ vom Parent-PK
 
 `qino` loest Parent-Beziehungen ueber `x-qg-parent` bereits auf ([qino/module/core/lib/db/DbField.ts](../../module/core/lib/db/DbField.ts#L58)), FK-Spalten wiederholen ihren Typ aber teils von Hand ([qino/module/cms.filebrowser/plugin.ts](../../module/cms.filebrowser/plugin.ts#L16)). `nux` hatte hier eine kleine DRY-Idee.
 
@@ -205,7 +205,7 @@ Vorschlag: den Scope aus der Row-Schicht heraushalten und stattdessen daran haen
 
 ### 18. `UNIQUE(basis, offset)` auf `qg_setting`
 
-`SettingItem.reader()` legt eine fehlende Row beim Lesen an ([qino/module/core/lib/SettingItem.ts](../../module/core/lib/SettingItem.ts#L18)) — das ist gewollt, denn ohne Row wuerde item.js einen frisch autovivifizierten Branch fuer ein Primitive halten und beim naechsten Write pro Kind eine zweite Zeile einfuegen ([qino/module/core/lib/SettingItem.ts](../../module/core/lib/SettingItem.ts#L33)). Ungeschuetzt ist nur die Gleichzeitigkeit: zwei parallele Reads desselben fehlenden Keys fuegen beide ein, und die Duplikate raeumt hinterher ein Health-Check auf ([qino/module/core/healthChecks.ts](../../module/core/healthChecks.ts#L65)).
+`SettingItem.reader()` legt eine fehlende Row beim Lesen an ([qino/module/core/lib/SettingItem.ts](../../module/core/lib/SettingItem.ts#L20)) — das ist gewollt, denn ohne Row wuerde item.js einen frisch autovivifizierten Branch fuer ein Primitive halten und beim naechsten Write pro Kind eine zweite Zeile einfuegen ([qino/module/core/lib/SettingItem.ts](../../module/core/lib/SettingItem.ts#L33)). Ungeschuetzt ist nur die Gleichzeitigkeit: zwei parallele Reads desselben fehlenden Keys fuegen beide ein, und die Duplikate raeumt hinterher ein Health-Check auf ([qino/module/core/healthChecks.ts](../../module/core/healthChecks.ts#L83)).
 
 Vorschlag: die Eindeutigkeit dort erzwingen, wo sie gilt — `UNIQUE(basis, offset)` auf `qg_setting`, Insert als Upsert. Der Health-Check faellt danach weg. Voraussetzung: bestehende Duplikate einmalig bereinigen, und ein dialektneutraler Upsert-Weg im Db-Treiber.
 
@@ -217,24 +217,24 @@ Vorschlag: als verbindliche Konvention (und ggf. kleiner Helper) Zustandsueberga
 
 ## CMS
 
-### 11. `cmspid`/`lang` auf die kanonische URL umleiten
+### 32. `cmspid`/`lang` auf die kanonische URL umleiten
 
 Eine Page laesst sich ueber `?cmspid=<id>` rendern, unabhaengig davon, welche URL im URL-Mapping auf sie
 zeigt. Derselbe Inhalt ist damit unter zwei Adressen erreichbar — die kanonische und die Parameter-Form.
 
 Vorschlag: `cmspid` (und `lang`) als Einstieg behalten, aber auf die gemappte URL weiterleiten, statt
-direkt zu rendern. Beruehrt das Backend, das `cmspid` als Arbeitsadresse nutzt.
+direkt zu rendern — nur ausserhalb des Edit-Modus, dort ist `?cmspid=` gewollt.
 
 ### 279. Combobox fuer dynamische Listen (z. B. Benutzer)
 
 Auswahllisten laden heute alles vorab: die Benutzerauswahl im Messaging-Panel holt jeden Benutzer
-ohne Limit ([qino/module/cms.backend.superuser.messaging/plugin.ts](../../module/cms.backend.superuser.messaging/plugin.ts#L333)).
+ohne Limit ([qino/module/cms.backend.superuser.messaging/plugin.ts](../../module/cms.backend.superuser.messaging/plugin.ts#L357)).
 Bei vielen Benutzern wird das langsam und unbedienbar.
 
 Vorschlag: ein gutes Combobox-Modul, das beim Tippen serverseitig sucht (Tastatur, Screenreader,
 Mehrfachauswahl); eventuell in u2 zu realisieren, damit es jeder Konsument nutzen kann.
 
-### 288. Row-Widgets fuer Module ohne eigene Backend-Seite
+### 34. Row-Widgets fuer Module ohne eigene Backend-Seite
 
 Adresse ([user.profile](../../module/user.profile/)) und Bild ([user.image](../../module/user.image/))
 eines anderen Benutzers sieht und bearbeitet im Backend niemand (ohne fin). Eine Karte in der Benutzer-
@@ -303,13 +303,13 @@ Vorschlag, sobald qino mit mehreren Prozessen laufen soll: Cache-Invalidierung u
 
 ### 254. Transform-Cache waere fuer generische Quellen nicht inhaltsadressiert
 
-Der Cache-Key ist Pfad + Dateigroesse + Optionen + Toolchain ([qino/module/core/lib/transform/FileTransformer.ts](../../module/core/lib/transform/FileTransformer.ts#L110)). Das ist in der Praxis inhaltsadressiert, denn der einzige Nutzer ist `DbFile`, und dessen Pfad ist die md5 des Inhalts — andere Bytes, anderer Pfad, anderer Key. Der Transformer ist aber generisch exportiert: eine Quelle mit veraenderlichem Pfad bekaeme bei gleicher Groesse den alten Treffer. `knownMime` beeinflusst die Pipeline und steht ebenfalls nicht im Key.
+Der Cache-Key ist Pfad + Dateigroesse + Optionen + Toolchain ([qino/module/core/lib/transform/FileTransformer.ts](../../module/core/lib/transform/FileTransformer.ts#L144)). Das ist in der Praxis inhaltsadressiert, denn der einzige Nutzer ist `DbFile`, und dessen Pfad ist die md5 des Inhalts — andere Bytes, anderer Pfad, anderer Key. Der Transformer ist aber generisch exportiert: eine Quelle mit veraenderlichem Pfad bekaeme bei gleicher Groesse den alten Treffer. `knownMime` beeinflusst die Pipeline und steht ebenfalls nicht im Key.
 
 Solange nur dbfiles transformiert werden, ist das kein reales Problem. Erst ein zweiter Nutzer mit eigenen Pfaden macht es zu einem — dann entweder Content-Hash fuer solche Quellen oder die Inhaltsadressierung als dokumentierte Voraussetzung, plus den effektiven MIME-Typ im Key. Der `DbFile`-Hotpath soll billig bleiben.
 
 ### 221. Node-/File-Suche liefert fertiges HTML mit Inline-Styles
 
-`searchNodes()`/`searchFiles()` bauen pro Treffer einen fertigen `html`-String, inklusive Inline-Styles: Eltern-Titel als `<i style="font-size:10px;display:block">` ([qino/module/cms/api-exports.ts](../../module/cms/api-exports.ts#L260)), Thumbnail als `<div style="background:url(...); float:left">` ([qino/module/cms/api-exports.ts](../../module/cms/api-exports.ts#L298)).
+`searchNodes()`/`searchFiles()` bauen pro Treffer einen fertigen `html`-String, inklusive Inline-Styles: Eltern-Titel als `<i style="font-size:10px;display:block">` ([qino/module/cms/api-exports.ts](../../module/cms/api-exports.ts#L272)), Thumbnail als `<div style="background:url(...); float:left">` ([qino/module/cms/api-exports.ts](../../module/cms/api-exports.ts#L308)).
 
 Zurueckgestellt, weil der Vertrag so gewollt ist: die Combobox nimmt beliebiges `html` pro Option ([qino/module/core/pub/js/qg/combobox.js](../../module/core/pub/js/qg/combobox.js#L49)) und bleibt damit generisch. Reine Daten wuerden bedeuten, dass jede Ansicht Seiten- und Datei-Treffer getrennt rendert — `rte.js` mischt beide in eine Liste ([qino/module/cms.frontend/pub/inline/rte.js](../../module/cms.frontend/pub/inline/rte.js#L117)). Mehr Code an mehr Stellen fuer wenig Gewinn; als JSON-Endpunkt ist das Markup lesbar und `value` liefert, was ein Aufrufer zum Handeln braucht.
 
@@ -317,7 +317,7 @@ Was bleibt: die `style=""`-Attribute gehoeren zu dem, was 180 (CSP `enforce`) bl
 
 ### 277. Datei-Volltextsuche faellt ausserhalb MySQL auf `LIKE %s%` zurueck
 
-Die Suche im extrahierten Dateitext nutzt auf MySQL den Fulltext-Index (`MATCH ... AGAINST`), auf allen anderen Dialekten ein `LIKE %s%`. Drei Stellen: [cms.filebrowser/plugin.ts](../../module/cms.filebrowser/plugin.ts#L67), [cms/api-exports.ts](../../module/cms/api-exports.ts#L278) und die Backend-Liste [cms.backend.superuser.dbfiles/plugin.ts](../../module/cms.backend.superuser.dbfiles/plugin.ts#L97), wo der Fallback auch `f.name` mitnimmt. Der Fallback ist ein Full-Scan und findet nur Substrings, keine Woerter — `MATCH` findet `Rechnung` in `Rechnungen`, `LIKE %Rechnung%` findet `Rechnung` mitten in einem anderen Wort.
+Die Suche im extrahierten Dateitext nutzt auf MySQL den Fulltext-Index (`MATCH ... AGAINST`), auf allen anderen Dialekten ein `LIKE %s%`. Drei Stellen: [cms.filebrowser/plugin.ts](../../module/cms.filebrowser/plugin.ts#L66), [cms/api-exports.ts](../../module/cms/api-exports.ts#L291) und die Backend-Liste [cms.backend.superuser.dbfiles/plugin.ts](../../module/cms.backend.superuser.dbfiles/plugin.ts#L98), wo der Fallback auch `f.name` mitnimmt. Der Fallback ist ein Full-Scan und findet nur Substrings, keine Woerter — `MATCH` findet `Rechnung` in `Rechnungen`, `LIKE %Rechnung%` findet `Rechnung` mitten in einem anderen Wort.
 
 Vorschlag: pro Dialekt der passende Volltext-Mechanismus (SQLite FTS5, Postgres `tsvector`) hinter einer gemeinsamen Bau-Funktion, analog zu `sqlSearch`. Gehoert zum Dialekt-Konzept, nicht in die einzelnen Suchen.
 
@@ -343,7 +343,7 @@ Falls es doch angefasst wird, bleiben zwei Teile uebrig — der zweite ist der i
 ### 45. HSTS erreicht `dbFile`- und statische Responses nicht
 
 `Strict-Transport-Security` entsteht im `route`-Hook auf `ctx.res.headers`
-([core/plugin.ts](../../module/core/plugin.ts#L171)). Statische Dateien antworten vor `Ctx.create()`
+([core/plugin.ts](../../module/core/plugin.ts#L219)). Statische Dateien antworten vor `Ctx.create()`
 und sehen den Hook nie ([App.ts](../../module/core/lib/App.ts#L146)); `dbFile` feuert ihn zwar, baut
 aber eine eigene `Response` und verwirft `ctx.res`.
 
@@ -364,7 +364,7 @@ hochgeladenes HTML wird per Mime-Downgrade zu `text/plain`, SVG bekommt `script-
 ### 218. childXML ohne Tiefen-/Mengenbegrenzung
 
 `#fromXmlNode()` erzeugt rekursiv Pages/Conts aus der `childXML`-Einstellung ohne Tiefen- oder
-Mengenlimit und setzt auch `module` ungeprueft ([qino/module/cms/lib/Node.ts](../../module/cms/lib/Node.ts#L625)).
+Mengenlimit und setzt auch `module` ungeprueft ([qino/module/cms/lib/Node.ts](../../module/cms/lib/Node.ts#L598)).
 
 Umgesetzt und am 2026-08-19 wieder verworfen: ein durch die Rekursion gereichtes Budget plus
 Tiefenzaehler. Funktionierte, war aber mehr Maschinerie, als der Fall verlangt.
@@ -377,9 +377,9 @@ weitgehend erledigt: wer die Vorlage setzen darf, darf den Baum ohnehin bauen.
 ### 180. CSP `enforce` statt `report only`
 
 `report only` ist Default und aktiv: der Header wird gesetzt, Inline-Scripts und -Styles bekommen
-ihre Hashes ([core/plugin.ts](../../module/core/plugin.ts#L69), [core/plugin.ts](../../module/core/plugin.ts#L205)),
+ihre Hashes ([core/plugin.ts](../../module/core/plugin.ts#L82), [core/plugin.ts](../../module/core/plugin.ts#L265)),
 Verstoesse landen ueber `report-to`/`report-uri` im `error_report`-Modul
-([error_report/plugin.ts](../../module/error_report/plugin.ts#L64)).
+([error_report/plugin.ts](../../module/error_report/plugin.ts#L89)).
 
 Offen ist nur `enforce`. Blocker: die `style=""`-Attribute (Hashes decken sie nicht ab, dafuer
 braeuchte es `'unsafe-hashes'`) und die verbleibenden `onclick=`-Attribute im Backend.
@@ -394,9 +394,9 @@ umstellen; vorerst unveraendert lassen.
 ### 23. UnCDN-Cache hat keine automatische Eviction
 
 Ist der Deckel erreicht (`maxCacheBytes`, default 50 MB), antwortet jeder weitere Miss mit
-507 "Cache full" ([uncdn/plugin.ts](../../module/uncdn/plugin.ts#L70)) — dauerhaft, denn nichts
+507 "Cache full" ([uncdn/plugin.ts](../../module/uncdn/plugin.ts#L69)) — dauerhaft, denn nichts
 raeumt von selbst auf. Es gibt zwar einen Cleanup, der `app.dir + "cache/"` samt uncdn-Unterordner
-nach `atime` aelter als zwei Tage durchgeht ([healthChecks.ts](../../module/core/healthChecks.ts#L254)),
+nach `atime` aelter als zwei Tage durchgeht ([healthChecks.ts](../../module/core/healthChecks.ts#L253)),
 aber der ist eine Handlung im Backend und wird erst ab 100 alten Dateien angeboten.
 
 Der urspruengliche Punkt — `directorySize()` laeuft bei jedem Miss rekursiv ueber den Cache
@@ -422,11 +422,11 @@ Jahr max-age — der Browser holt jedes Asset einmal pro Besucher, es gibt keine
 
 ### 11. Locale-Import laeuft bei jedem frischen Modul-Link
 
-`#linkOne()` importiert bei jedem frischen Modul-Link die Locale-Dateien; bei einem neuen App-Boot damit erneut. Bereits gelinkte Module werden bei erneutem `init()` inzwischen uebersprungen ([ModuleManager.ts](../../module/core/lib/ModuleManager.ts#L218)). `#loadLocales()` liest JSON und schreibt ohne Inhaltsvergleich ueber `LangManager.import()` in `smalltext` ([ModuleManager.ts](../../module/core/lib/ModuleManager.ts#L378)).
+`#linkOne()` importiert bei jedem frischen Modul-Link die Locale-Dateien; bei einem neuen App-Boot damit erneut. Bereits gelinkte Module werden bei erneutem `init()` inzwischen uebersprungen ([ModuleManager.ts](../../module/core/lib/ModuleManager.ts#L228)). `#loadLocales()` liest JSON und schreibt ohne Inhaltsvergleich ueber `LangManager.import()` in `smalltext` ([ModuleManager.ts](../../module/core/lib/ModuleManager.ts#L386)).
 
 Vorschlag: Locale-Import checksum-basiert machen oder im Dev-Modus aggressiver, im Prod-Modus sparsamer. Das wuerde Bootzeit und unnoetige DB-Reads reduzieren, ohne die Modul-Konvention zu aendern.
 
-### 84. Locale-Import schreibt noch einzeln
+### 84. Locale-Import bleibt N+1
 
 `LangManager.import()` laedt vorhandene Eintraege inzwischen gesammelt in einem `SELECT ... LEFT JOIN` und ueberspringt Writes, wenn nichts fehlt ([LangManager.ts](../../module/core/lib/LangManager.ts#L184)). Fehlende Eintraege werden in der Transaktion aber noch einzeln eingefuegt (`INSERT` pro Eintrag).
 
@@ -434,31 +434,31 @@ Vorschlag: fehlende Writes batchen oder einen dialektfaehigen Upsert nutzen. Die
 
 ### 197. Request-lokaler Zustand haengt stark an `getCtx()`
 
-`Ctx` nutzt AsyncLocalStorage, und mehrere Manager-Funktionen brauchen implizit einen laufenden Request ([qino/module/core/lib/ctx/Ctx.ts](../../module/core/lib/ctx/Ctx.ts#L116), [qino/module/core/lib/DbTextManager.ts](../../module/core/lib/DbTextManager.ts#L78), [qino/module/core/lib/DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L181)).
+`Ctx` nutzt AsyncLocalStorage, und mehrere Manager-Funktionen brauchen implizit einen laufenden Request ([qino/module/core/lib/ctx/Ctx.ts](../../module/core/lib/ctx/Ctx.ts#L137), [qino/module/core/lib/DbTextManager.ts](../../module/core/lib/DbTextManager.ts#L78), [qino/module/core/lib/DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L88)).
 
 Vorschlag: explizites `app.runScope(fn)` fuer Request/Cron/Test-Kontexte pruefen, damit Nicht-HTTP-Pfade sauberer werden.
 
 ### 191. Technische Routen laufen noch durch die volle Request-Initialisierung
 
-Statische Dateien koennen frueh bedient werden, aber `dbFile` und `api` laufen nach `initRequest()` durch Client/Session/Auth/Settings/Lang/Log ([qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L153), [qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L165), [qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L170)). `favicon.ico` laeuft seit 2026-08-12 zusaetzlich durch den ganzen Render — bewusst in Kauf genommen, damit der Pfad ueberhaupt von einem Modul bedienbar wird.
+Statische Dateien koennen frueh bedient werden, aber `dbFile` und `api` laufen nach `initRequest()` durch Client/Session/Auth/Settings/Lang/Log ([qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L159), [qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L174), [qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L181)). `favicon.ico` laeuft seit 2026-08-12 zusaetzlich durch den ganzen Render — bewusst in Kauf genommen, damit der Pfad ueberhaupt von einem Modul bedienbar wird.
 
 Vorschlag: fuer wirklich technische Pfade eine leichte Vorroute oder abgestufte Init-Pipeline pruefen.
 
 ### 144. FileEditor hat keinen Lost-Update-Schutz
 
-Der Editor liest Dateiinhalt und rendert ihn ohne Version/Hash in die Seite ([qino/module/fileEditor/view/codemirror.ts](../../module/fileEditor/view/codemirror.ts#L62), [qino/module/fileEditor/view/codemirror.ts](../../module/fileEditor/view/codemirror.ts#L71)). Beim Speichern wird nur ein Backup angelegt und dann direkt geschrieben ([qino/module/fileEditor/plugin.ts](../../module/fileEditor/plugin.ts#L12), [qino/module/fileEditor/plugin.ts](../../module/fileEditor/plugin.ts#L16)). Zwei offene Tabs oder zwei User koennen sich dadurch gegenseitig still ueberschreiben.
+Der Editor liest Dateiinhalt und rendert ihn ohne Version/Hash in die Seite ([qino/module/fileEditor/view/codemirror.ts](../../module/fileEditor/view/codemirror.ts#L57), [qino/module/fileEditor/view/codemirror.ts](../../module/fileEditor/view/codemirror.ts#L65)). Beim Speichern wird nur ein Backup angelegt und dann direkt geschrieben ([qino/module/fileEditor/plugin.ts](../../module/fileEditor/plugin.ts#L29), [qino/module/fileEditor/plugin.ts](../../module/fileEditor/plugin.ts#L30)). Zwei offene Tabs oder zwei User koennen sich dadurch gegenseitig still ueberschreiben.
 
 Vorschlag: `mtime` oder Content-Hash beim Rendern mitschicken und beim Save vergleichen. Bei Konflikt nicht schreiben, sondern Diff/Reload anbieten. Der bestehende Backup ist gut als Rettungsnetz, aber kein Konflikt-Signal.
 
 ### 184. Passwort-Policy ist nur Mindestlaenge 8
 
-Die Passwort-Aenderung prueft nur `length < 8` ([qino/module/core/api.ts](../../module/core/api.ts#L60), [qino/module/core/api.ts](../../module/core/api.ts#L70)). Fuer ein CMS mit Backend-Accounts ist das eine sehr kleine zentrale Policy.
+Die Passwort-Aenderung prueft nur `length < 8` ([qino/module/core/api.ts](../../module/core/api.ts#L81)). Fuer ein CMS mit Backend-Accounts ist das eine sehr kleine zentrale Policy.
 
 Vorschlag: eine erweiterbare Passwort-Policy an zentraler Stelle, z.B. Mindestlaenge, optionale Blocklist und spaeter Kontext fuer Admin-/Normaluser.
 
 ### 10. Admin-Plugins sind funktional gut, aber strukturell breit
 
-Einzelne Backend-Plugins sind inzwischen 20KB-Einzeldateien, z.B. Error-Report ([qino/module/cms.backend.superuser.error_report/plugin.ts](../../module/cms.backend.superuser.error_report/plugin.ts#L32)) (Request-Log wurde bereits aufgeteilt). Sie mischen Action-Handling, Query-Bau, Rendering und kleine View-Helpers.
+Einzelne Backend-Plugins sind inzwischen 20KB-Einzeldateien, z.B. Error-Report ([qino/module/cms.backend.superuser.error_report/plugin.ts](../../module/cms.backend.superuser.error_report/plugin.ts#L49)) (Request-Log wurde bereits aufgeteilt). Sie mischen Action-Handling, Query-Bau, Rendering und kleine View-Helpers.
 
 Vorschlag: ohne Framework und ohne neue Architektur pro grossem Plugin drei lokale Dateien:
 

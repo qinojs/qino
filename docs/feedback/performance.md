@@ -5,31 +5,29 @@ Remaining server and frontend/browser performance improvements measured against 
 ## Frontend / Browser
 
 1. **Enable bfcache via `Cache-Control: no-cache` on public GETs (`!ctx.user`)**  
-   `qino/module/core/lib/App.ts:214` currently sets `no-cache, no-store` on all HTML responses, which disables Chrome bfcache. Switching unauthenticated GET responses to `no-cache` enables `pageshow.persisted === true` (**0 ms** back/forward navigation).
-2. **Do not load `cms/pub/js/cms.js` for anonymous visitors (see also #298 below)**  
-   `qino/module/cms.layout.standard.2/plugin.ts:32` (and other layouts) unconditionally adds `cms.js`, even though `cms.frontend` already loads it in edit mode. Removing it for anonymous visitors saves **−16 KB, −5 requests, 0 ms JS** (and drops `<script type=importmap>` + `<script id=qino-data>` when no other scripts are present). For interactive public pages, see #298 (slimming `cms.js` + `modulepreload`).
+   [App.ts#L214](../../module/core/lib/App.ts#L214) currently sets `no-cache, no-store` on all HTML responses, which disables Chrome bfcache. Switching unauthenticated GET responses to `no-cache` enables `pageshow.persisted === true` (**0 ms** back/forward navigation).
+2. **Do not load `cms/pub/js/cms.js` for anonymous visitors**  
+   [standard.2](../../module/cms.layout.standard.2/plugin.ts#L32), [houdini](../../module/cms.layout.houdini/plugin.ts#L44), [claude1](../../module/cms.layout.claude1/plugin.ts#L32) and [system](../../module/cms.layout.system/plugin.ts#L12) add it unconditionally, even though `cms.frontend` already loads it in edit mode. Removing it saves **−16 KB, −5 requests, 0 ms JS** (and drops `<script type=importmap>` + `<script id=qino-data>` when no other scripts are present). Pages with interactive modules still need it: #298.
 3. **Drop `u2/auto.js` in finished layouts**  
-   `qino/module/cms.layout.standard.2/plugin.ts:28` — loads `projects.json` (14.1 KB) and attaches a global `MutationObserver`. Removing it saves **−24 KB, −10 requests** (Load `618 ms → 547 ms`).
-4. **Bundle and minify u2 CSS into a single stylesheet**  
-   Replaces 7+ separate CSS requests with one file: **−76 ms FCP / −352 ms Load** on Mobile 4G.
-5. **Tone down expensive u2 CSS rules**  
-   `hyphens: auto`, `text-wrap: pretty/balance`, `:has(+...)`, `* { line-height: var(--line-height) }`, `transition: all`, and `backdrop-filter: blur` (`standard.1`). On large pages (1,700 DOM nodes), removing these reduced Chrome Layout time by **−27%** and Style Recalc by **−15%**.
-6. **HTTP compression (gzip / brotli)**  
+   Loaded by [standard.2](../../module/cms.layout.standard.2/plugin.ts#L28), [standard.1](../../module/cms.layout.standard.1/plugin.ts#L20), [deck.1](../../module/cms.layout.deck.1/plugin.ts#L20), [houdini](../../module/cms.layout.houdini/plugin.ts#L27), [claude1](../../module/cms.layout.claude1/plugin.ts#L23) and [system](../../module/cms.layout.system/plugin.ts#L11). Its cost, unbundled CSS and expensive CSS rules are tracked in [u2](../../../../u2/docs/feedback/performance.md).
+4. **`backdrop-filter: blur` in layouts**  
+   [standard.1](../../module/cms.layout.standard.1/pub/main.css), [deck.1](../../module/cms.layout.deck.1/pub/main.css), [claude1](../../module/cms.layout.claude1/pub/main.css): costly to composite, especially on mobile.
+5. **HTTP compression (gzip / brotli)**  
    If not handled by a reverse proxy (e.g. Caddy), compressing HTML/CSS/JS reduces transfer size by **−52% to −65%**.
-7. **Omit `qcms-id` / `qcms-mod` / `qcms-name` outside edit mode**  
-   `qino/module/cms/lib/Node.ts:194-204` — saves ~0.4–1.5 KB of HTML per page (verify no frontend CSS/JS selects on these attributes first).
+6. **Omit `qcms-id` / `qcms-mod` / `qcms-name` outside edit mode**  
+   [Node.ts#L194-L204](../../module/cms/lib/Node.ts#L194-L204) — saves ~0.4–1.5 KB of HTML per page (verify no frontend CSS/JS selects on these attributes first).
 
 ## Server (Live Rendering)
 
 1. **Only populate `csrfToken` in `App.ts` when scripts are present**  
-   `qino/module/core/lib/App.ts:204-208` reads `ctx.csrfToken` unconditionally, triggering an extra `UPDATE sess` for new visitors even on script-free pages (e.g. `cms.layout.fast`).
+   [App.ts#L204-L208](../../module/core/lib/App.ts#L204-L208) reads `ctx.csrfToken` unconditionally, triggering an extra `UPDATE sess` for new visitors even on script-free pages (e.g. `cms.layout.fast`).
 2. **Parallelize `CMS.filter()` and `hreflang` URL generation**  
-   - `qino/module/cms/lib/CMS.ts:151-161`: sequential `for ... await` over child nodes (`isReadable()`, `access()`, `title()`).
-   - `qino/module/cms/lib/render.ts:59-60`: sequential `for (const l of langs) await speaker.url(l)` for `rel="alternate"` links.
+   - [CMS.ts#L151-L161](../../module/cms/lib/CMS.ts#L151-L161): sequential `for ... await` over child nodes (`isReadable()`, `access()`, `title()`).
+   - [render.ts#L59-L60](../../module/cms/lib/render.ts#L59-L60): sequential `for (const l of langs) await speaker.url(l)` for `rel="alternate"` links.
 3. **Lazy session & lazy client on anonymous cookieless GETs**  
-   `qino/module/core/lib/SessionManager.ts`, `qino/module/core/lib/ctx/init.ts:24-33` — currently runs 2 blocking DB `INSERT`s (`client` + `sess`) for every first-time visitor or bot. Deferring until write/auth cuts **−50% cold p95 / +39% cold req/s** (adds complexity in `core`).
+   [SessionManager.ts#L135-L142](../../module/core/lib/SessionManager.ts#L135-L142), [init.ts#L24-L33](../../module/core/lib/ctx/init.ts#L24-L33) — currently runs 2 blocking DB `INSERT`s (`client` + `sess`) for every first-time visitor or bot. Deferring until write/auth cuts **−50% cold p95 / +39% cold req/s** (adds complexity in `core`).
 4. **Access-log batching (with lazy `ctx.logId`)**  
-   `qino/module/core/lib/ctx/init.ts:57-101` — each request runs a background `INSERT INTO log`, contending on the SQLite write lock. Batching yields **+38% warm throughput / −45% concurrent p95** on SQLite (higher complexity in `core`).
+   [init.ts#L57-L101](../../module/core/lib/ctx/init.ts#L57-L101) — each request runs a background `INSERT INTO log`, contending on the SQLite write lock. Batching yields **+38% warm throughput / −45% concurrent p95** on SQLite (higher complexity in `core`).
 
 ---
 
@@ -44,6 +42,7 @@ Remaining server and frontend/browser performance improvements measured against 
 | 341. Request-Pfad & N+1 in CMS/Core (`Node.html`, `dbfiles`, `dbtable`, `Intl`, DNS) | *** | *** | 9 | +50 |
 | 171. CMS-Baum macht N+1-Queries | **** | **** | 8 | +140 |
 | 351. Produktversand fragt Tarife einzeln pro Warenkorbposition ab | ** | ** | 8 | +10 |
+| 278. Extrahierter Dateitext gehört nicht in die Zeile `file` | ** | *** | 6 | +40 |
 | 322. N+1-Queries & blockierende Aufrufe in Modulen | *** | **** | 6 | +80 |
 
 ### 298. Browser-Seiten laden mehr JS als sie brauchen
@@ -65,7 +64,7 @@ Ziel: so schnell laden, wie es technisch geht. Leitlinien:
 
 ### 306. 3 DB-Queries pro anonymem Request nach Session-Ablauf
 
-[login.ts#L39-L45](../../module/core/lib/auth/login.ts#L39-L45), [L64-L69](../../module/core/lib/auth/login.ts#L64-L69): Bleibt `client.usr_id` bei `save_login = false` gesetzt, prüft jeder anonyme Folgerequest erneut gegen die DB.
+[login.ts#L39-L45](../../module/core/lib/auth/login.ts#L39-L45), [L64-L69](../../module/core/lib/auth/login.ts#L64-L69): Bleibt `client.usr_id` bei `save_login = false` gesetzt, prüft jeder anonyme Folgerequest erneut gegen die DB. Gleiche Stelle wie „Remember-Me" in [issues.md](issues.md).
 
 ### 338. Prozessweite `Map`-Caches ohne Eviction & unbegrenzter NDJSON-Puffer
 
@@ -97,7 +96,7 @@ Vorschlag: Teilbäume ebenenweise laden, Titel/Access gebündelt holen oder die 
 
 ### 322. N+1-Queries & blockierende Aufrufe in Modulen
 
-[cms.accessRules/plugin.ts#L42-L60](../../module/cms.accessRules/plugin.ts#L42-L60), [DbTextManager.ts#L58-L67](../../module/core/lib/DbTextManager.ts#L58-L67), [cms.shop.mail/plugin.ts#L62-L64](../../shop/cms.shop.mail/plugin.ts#L62-L64) (blockierender SMTP), [cms.shop.minimum/plugin.ts#L22-L28](../../shop/cms.shop.minimum/plugin.ts#L22-L28), [cms.shop.options/plugin.ts#L15-L20](../../shop/cms.shop.options/plugin.ts#L15-L20), [cms.cont.shop.cart/plugin.ts#L32-L43](../../shop/cms.cont.shop.cart/plugin.ts#L32-L43), [cms.cont.dbtable/lib/types.ts#L94-L108](../../module/cms.cont.dbtable/lib/types.ts#L94-L108), sequenzielle `await t` in ~12 `cms.cont.my.*`-Skripten ([cms.cont.my.totp/pub/main.js#L17-L33](../../module/cms.cont.my.totp/pub/main.js#L17-L33)), [ai.user_memory/plugin.ts#L63-L70](../../module/ai.user_memory/plugin.ts#L63-L70), [translate.export/plugin.ts#L48-L54](../../module/cms.backend.config.translate.export/plugin.ts#L48-L54), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (N+1 Subscription-Scans bei `sync()`), [ai.embed/mod.ts#L55-L57](../../module/ai.embed/mod.ts#L55-L57) (redundante `candidates()`-Query), [wp.workflow/plugin.ts#L56-L59](../../wp/wp.workflow/plugin.ts#L56-L59) (N+1 auf `?wp_preview=`), [xlsx.ts#L12-L30](../../module/core/lib/sheet/xlsx.ts#L12-L30) (Allokationen), Admin-Perf: [superuser.module/stores.ts#L159](../../module/cms.backend.superuser.module/stores.ts#L159), [superuser.db.score/render.ts#L36-L41](../../module/cms.backend.superuser.db.score/render.ts#L36-L41), [cms.backend.ai/render.ts#L186-L254](../../module/cms.backend.ai/render.ts#L186-L254), [cms.backend.ai/lib/sources.ts#L258-L262](../../module/cms.backend.ai/lib/sources.ts#L258-L262), [ai/lib/batch.ts#L64](../../module/ai/lib/batch.ts#L64).
+[cms.accessRules/plugin.ts#L42-L60](../../module/cms.accessRules/plugin.ts#L42-L60), [DbTextManager.ts#L58-L67](../../module/core/lib/DbTextManager.ts#L58-L67), [cms.shop.mail/plugin.ts#L62-L64](../../shop/cms.shop.mail/plugin.ts#L62-L64) (blockierender SMTP), [cms.shop.minimum/plugin.ts#L22-L28](../../shop/cms.shop.minimum/plugin.ts#L22-L28), [cms.shop.options/plugin.ts#L15-L20](../../shop/cms.shop.options/plugin.ts#L15-L20), [cms.cont.shop.cart/plugin.ts#L32-L43](../../shop/cms.cont.shop.cart/plugin.ts#L32-L43), [cms.cont.dbtable/lib/types.ts#L94-L108](../../module/cms.cont.dbtable/lib/types.ts#L94-L108), sequenzielle `await t` in ~12 `cms.cont.my.*`-Skripten ([cms.cont.my.totp/pub/main.js#L17-L33](../../module/cms.cont.my.totp/pub/main.js#L17-L33)), [ai.user_memory/plugin.ts#L63-L70](../../module/ai.user_memory/plugin.ts#L63-L70), [translate.export/plugin.ts#L48-L54](../../module/cms.backend.config.translate.export/plugin.ts#L48-L54), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (N+1 Subscription-Scans bei `sync()`), [ai.embed/mod.ts#L55-L57](../../module/ai.embed/mod.ts#L55-L57) (redundante `candidates()`-Query), [wp.workflow/plugin.ts#L53-L59](../../wp/wp.workflow/plugin.ts#L53-L59) (N+1 auf `?wp_preview=`), [xlsx.ts#L12-L30](../../module/core/lib/sheet/xlsx.ts#L12-L30) (Allokationen), Admin-Perf: [superuser.module/stores.ts#L159](../../module/cms.backend.superuser.module/stores.ts#L159), [superuser.db.score/render.ts#L36-L41](../../module/cms.backend.superuser.db.score/render.ts#L36-L41), [cms.backend.ai/render.ts#L186-L254](../../module/cms.backend.ai/render.ts#L186-L254), [cms.backend.ai/lib/sources.ts#L258-L262](../../module/cms.backend.ai/lib/sources.ts#L258-L262), [ai/lib/batch.ts#L64](../../module/ai/lib/batch.ts#L64).
 
 ### 278. Extrahierter Dateitext gehört nicht in die Zeile `file`
 
