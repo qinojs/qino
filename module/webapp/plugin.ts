@@ -45,8 +45,17 @@ Object.assign(App.events, {
 } satisfies EventDecls);
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
+  let cached: Awaited<ReturnType<typeof buildHead>> | undefined;
   app.on("route", ({ ctx }) => route(ctx), { signal });
-  app.on("html-ready", ({ ctx }) => head(ctx), { signal });
+  app.on("html-ready", ({ ctx }) => {
+    const key = ctx.req.url.host + ctx.req.appUrl;
+    const ttl = ctx.dev ? 0 : ctx.userId ? 60_000 : 5 * 60_000;
+    if (ttl && cached?.key === key && performance.now() - cached.at < ttl) return applyHead(ctx, cached);
+    return buildHead(ctx, key).then((entry) => {
+      if (!ctx.dev) cached = entry;
+      applyHead(ctx, entry);
+    });
+  }, { signal });
 }
 
 function route(ctx: Ctx) {
@@ -72,8 +81,7 @@ async function serveManifest(ctx: Ctx) {
   throw new Output(body, { headers });
 }
 
-async function head(ctx: Ctx) {
-  const html = ctx.res.html;
+async function buildHead(ctx: Ctx, key: string) {
   const settings = ctx.app.settings.webapp;
   const [data, identityIcon, telephoneDetection] = await Promise.all([
     manifest(ctx),
@@ -82,19 +90,26 @@ async function head(ctx: Ctx) {
   ]);
   const icon = Array.isArray(data.icons) ? data.icons[0] as Record<string, unknown> | undefined : undefined;
   const iconSrc = String(icon?.src ?? "");
+  const links: [string, Record<string, string>][] = [[ctx.req.appUrl + "manifest.webmanifest", { rel: "manifest" }]];
+  const metas: [string, string][] = [];
 
-  html.link[ctx.req.appUrl + "manifest.webmanifest"] = { rel: "manifest" };
-  if (iconSrc) html.link[iconSrc] = { rel: "icon", ...(icon?.type ? { type: String(icon.type) } : {}) };
-  if (data.theme_color) html.meta["theme-color"] = String(data.theme_color);
-  if (identityIcon) html.link[await identityIcon.url({ w: 180, h: 180, fmt: "png", q: 90 })] = { rel: "apple-touch-icon" };
+  if (iconSrc) links.push([iconSrc, { rel: "icon", ...(icon?.type ? { type: String(icon.type) } : {}) }]);
+  if (data.theme_color) metas.push(["theme-color", String(data.theme_color)]);
+  if (identityIcon) links.push([await identityIcon.url({ w: 180, h: 180, fmt: "png", q: 90 }), { rel: "apple-touch-icon" }]);
   if (data.display && data.display !== "browser") { // needed, checked 2026
-    html.meta["apple-mobile-web-app-capable"] = "yes";
-    if (data.short_name) html.meta["apple-mobile-web-app-title"] = String(data.short_name);
+    metas.push(["apple-mobile-web-app-capable", "yes"]);
+    if (data.short_name) metas.push(["apple-mobile-web-app-title", String(data.short_name)]);
     const style = String(await settings.appleStatusBarStyle ?? "");
-    if (style) html.meta["apple-mobile-web-app-status-bar-style"] = style;
+    if (style) metas.push(["apple-mobile-web-app-status-bar-style", style]);
   }
   if (!telephoneDetection) {
-    html.meta["format-detection"] = "telephone=no";
-    html.meta.SKYPE_TOOLBAR = "SKYPE_TOOLBAR_PARSER_COMPATIBLE";
+    metas.push(["format-detection", "telephone=no"], ["SKYPE_TOOLBAR", "SKYPE_TOOLBAR_PARSER_COMPATIBLE"]);
   }
+  return { key, links, metas, at: performance.now() };
+}
+
+function applyHead(ctx: Ctx, entry: Awaited<ReturnType<typeof buildHead>>) {
+  const html = ctx.res.html;
+  for (const [url, attrs] of entry.links) html.link[url] = attrs;
+  for (const [name, content] of entry.metas) html.meta[name] = content;
 }
