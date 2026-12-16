@@ -8,8 +8,8 @@ The manifest's `id`, `scope` and `start_url` are always the app's base URL — o
 one web app, so no settings for them.
 
 It serves `manifest.webmanifest`, redirects the usual favicon and Apple touch-icon requests to the
-identity icon, and adds the `<meta>` and `<link>` elements to HTML pages. Modules can extend the
-manifest:
+identity icon, and adds the `<meta>` and `<link>` elements to HTML pages (cached per app for 5 min
+for guests and 10 s for signed-in users; off in dev mode). Modules can extend the manifest:
 
 ```ts
 app.on("webapp:manifest", ({ manifest }) => {

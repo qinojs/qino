@@ -6,6 +6,7 @@
     "identity"
   ],
   "files": [
+    "README.md",
     "lib/el.ts",
     "lib/fontAxes.ts",
     "manifest.json",

@@ -13,6 +13,7 @@ Each entry names the code, what it costs, what bounds it, and what makes it grow
 | [LangManager.ts:20](../module/core/lib/LangManager.ts#L20) — `smalltext` index | full table per `lang × namespace`, never evicted |
 | [ReqBody.ts:51](../module/core/lib/ctx/ReqBody.ts#L51) — body parsing | `core.uploadMaxFileSize`, default 100 MB, **per concurrent request** |
 | [sanitize.ts:39](../module/core/lib/sanitize.ts#L39) — sanitized-HTML cache | 500 entries per policy, but entry size is the text size |
+| [serveFile.ts:68](../module/core/lib/serveFile.ts#L68) — static file RAM cache | 8 MB total (≤ 256 KB per file); above 2 MB idle entries evict faster, validated by `fs.stat()` |
 | [limit.ts](../module/core/lib/transform/limit.ts) — external process cap | `navigator.hardwareConcurrency` decoders at their peak |
 | [DbFileManager.ts:35](../module/core/lib/DbFileManager.ts#L35), [DbTextManager.ts:10](../module/core/lib/DbTextManager.ts#L10) | nothing: one object per file/text id, per app |
 | [geocode.ts:39](../module/cms.cont.map.openstreet/lib/geocode.ts#L39) — miss cache | nothing: one entry per distinct address string |
