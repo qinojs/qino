@@ -10,6 +10,7 @@ test("cms.backend.cms.accessRules: only superusers raise a module above its own 
   store.add("cms.cont.text").add("cms.cont.dbtable").add("cms.backend.cms.accessRules");
   await app.init();
   await app.settings.core.url("https://example.test/");
+  await app.settings.core.langs("en, de");
   try {
     const usr = async (superuser: boolean) => Number(await app.db.table("usr").insert({ username: `u${superuser}`, active: true, superuser }));
     const admin = await usr(false), su = await usr(true);
@@ -35,6 +36,9 @@ test("cms.backend.cms.accessRules: only superusers raise a module above its own 
       assertEquals(await Promise.all(both.map(override)), [own, 3]);
       assertEquals((await post(who, {})).includes(`data-name="cms.cont.dbtable" data-max="${own}"`), true);
     }
+
+    const german = await runAs(app, su, "test", () => app.t.with({ lang: "de" }, async () => String(await panel.html())));
+    assertEquals(german.includes("gesperrt"), true);
 
     // what a superuser raised, others may lower or remove
     await post(admin, { set_standard: 1, module: "cms.cont.dbtable", access: 0 });

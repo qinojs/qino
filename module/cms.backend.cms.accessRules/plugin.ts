@@ -66,7 +66,7 @@ function save(node: Node, vars: Record<string, unknown>) {
 }
 
 async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown> }) {
-  const app = node.app, t = app.t, db = app.db;
+  const app = node.app, t = app.t.in(name), db = app.db;
   await save(node, vars);
 
   const [groupRows, overrideRows, moduleRows, other] = await Promise.all([
@@ -169,9 +169,10 @@ async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown
 }
 
 export function backendDashboardWidget(app: App): Promise<HtmlString> {
+  const t = app.t.in(name);
   return html.async`<div class=-body>
-    <b>${app.db.one`SELECT count(*) FROM cms_module_access_grp`}</b> ${app.t`module group rules`}<br>
-    <small>${app.db.one`SELECT count(*) FROM grp WHERE cms_access > 0`} ${app.t`groups with cap`}</small>
+    <b>${app.db.one`SELECT count(*) FROM cms_module_access_grp`}</b> ${t`module group rules`}<br>
+    <small>${app.db.one`SELECT count(*) FROM grp WHERE cms_access > 0`} ${t`groups with cap`}</small>
   </div>`;
 }
 

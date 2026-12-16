@@ -1,0 +1,16 @@
+{
+  "Access rules": "Zugriffsregeln",
+  "Cap": "Obergrenze (CAP)",
+  "Default for everyone; deny = module off": "Vorgabe für alle; gesperrt = Modul aus",
+  "Set checked": "Markierte setzen",
+  "deny": "gesperrt",
+  "edit": "bearbeiten",
+  "groups with cap": "Gruppen mit Obergrenze",
+  "insertable": "einfügbar",
+  "module group rules": "Modulregeln für Gruppen",
+  "new group": "neue Gruppe",
+  "read": "lesen",
+  "save": "speichern",
+  "standard": "Standard",
+  "— none —": "— keine Regel —"
+}

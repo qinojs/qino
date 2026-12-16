@@ -6,6 +6,7 @@
     "cms.accessRules"
   ],
   "files": [
+    "locale/de.json",
     "manifest.json",
     "plugin.ts",
     "pub/main.css",
