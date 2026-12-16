@@ -185,7 +185,7 @@ test("cms.cont.dbtable: a choice's label may hold a \"=\"", () => {
   assertEquals(choices(f), [["a", "x = 1"], ["b", "b"], ["c", "C"]]);
 });
 
-test("cms.cont.dbtable: an editor neither inserts a list nor changes what it reaches", async () => {
+test("cms.cont.dbtable: an editor uses the list but neither inserts nor sets one up", async () => {
   const { app, page, close } = await setup();
   try {
     await app.settings.core.url("https://example.test/");
@@ -199,33 +199,18 @@ test("cms.cont.dbtable: an editor neither inserts a list nor changes what it rea
     const stored = async () => JSON.parse(String(await app.db.one`SELECT settings FROM page WHERE id = ${node.id}`));
     const before = await stored();
 
-    const refused = (path: string, value: unknown) => assertRejects(() => call(editor, "PUT", path, { value }), AccessError);
-    await refused(`${node.id}/settings/table`, "usr");
-    await refused(`${node.id}/settings/where`, "1=1");
-    await refused(`${node.id}/settings/fields/pw`, { edit: true });
-    await refused(`${node.id}/settings/delete`, true);
-    await refused(`${node.id}/settings`, { table: "usr" });
+    for (const [path, value] of [["/table", "usr"], ["/where", "1=1"], ["/fields/pw", { edit: true }], ["/limit", 5], ["", { table: "usr" }]])
+      await assertRejects(() => call(editor, "PUT", `${node.id}/settings${path}`, { value }), AccessError);
     await assertRejects(() => call(editor, "DELETE", `${node.id}/settings/fields`), AccessError);
     assertEquals(await stored(), before);
-    // nor does the node keep the refused value in memory
-    const fresh = await cms(app).node(node.id);
-    assertEquals([JSON.parse(String(fresh.vs.settings)).table, String(await fresh.settings.table)], ["pupil", "pupil"]);
 
     // no detour over another module
     await assertRejects(() => call(editor, "POST", `${page.id}/contents`, { module: "cms.cont.dbtable" }), AccessError);
     const other = await page.createCont({ module: "cms.cont.flexible" });
     await call(editor, "PUT", `${other.id}/settings/table`, { value: "usr" });
     await assertRejects(() => call(editor, "PUT", `${other.id}/module`, { module: "cms.cont.dbtable" }), AccessError);
-    // not even when a site opens the module to editors: what the list reaches stays the superuser's
-    const open = new AbortController();
-    cms(app).on("module:access", (e) => { e.access = 3; }, { signal: open.signal });
-    await assertRejects(() => call(editor, "PUT", `${other.id}/module`, { module: "cms.cont.dbtable" }), AccessError);
-    await call(editor, "POST", `${page.id}/contents`, { module: "cms.cont.dbtable" });
-    open.abort();
 
-    // how it shows stays the editor's, and the data too
-    await call(editor, "PUT", `${node.id}/settings/limit`, { value: 5 });
-    assertEquals((await stored()).limit, 5);
+    // the data is theirs, as the fields allow
     const ask = (who: number, vars: Record<string, unknown>) => runAs(app, who, "test", async () => dbtable.node.api(await cms(app).node(node.id), vars));
     assertEquals(await ask(editor, { do: "update", row: 1, field: "name", value: "Ann", id: "7" }), { value: "Ann" });
     assertEquals(await ask(editor, { do: "add", path: "photo" }), { error: "no access" });

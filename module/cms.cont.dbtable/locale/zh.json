@@ -20,6 +20,5 @@
   "Rows can be copied": "行可复制",
   "Rows can be deleted": "行可删除",
   "Rows offered": "提供的行",
-  "Search text to start with": "初始搜索文本",
-  "Superuser required to change the table, fields and permissions.": "更改表、字段和权限需要超级用户。"
+  "Search text to start with": "初始搜索文本"
 }

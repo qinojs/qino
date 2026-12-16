@@ -20,6 +20,5 @@
   "Rows can be copied": "يمكن نسخ الصفوف",
   "Rows can be deleted": "يمكن حذف الصفوف",
   "Rows offered": "الصفوف المعروضة",
-  "Search text to start with": "نص البحث الأولي",
-  "Superuser required to change the table, fields and permissions.": "يلزم مستخدم متميز لتغيير الجدول والحقول والأذونات."
+  "Search text to start with": "نص البحث الأولي"
 }

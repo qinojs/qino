@@ -20,6 +20,5 @@
   "Rows can be copied": "Строки можно копировать",
   "Rows can be deleted": "Строки можно удалять",
   "Rows offered": "Предлагаемые строки",
-  "Search text to start with": "Начальный текст поиска",
-  "Superuser required to change the table, fields and permissions.": "Для изменения таблицы, полей и прав требуется суперпользователь."
+  "Search text to start with": "Начальный текст поиска"
 }

@@ -6,7 +6,7 @@ Befunde aus mehreren statischen Reviews. Nichts aus [issues.md](issues.md) oder 
 
 Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS wurden nur per Grep auf Senken geprüft, `mcp` nur überflogen.
 
-**Entschieden (2026-12-16):** Schreibrecht gegenüber Superuser ist eine Sicherheitsgrenze: Ein Redaktor darf nicht zum Superuser werden können. Was `cms.cont.dbtable`/`dbrow` erreicht und erlaubt, stellt deshalb nur ein Superuser ein.
+**Entschieden (2026-12-16):** Schreibrecht gegenüber Superuser ist eine Sicherheitsgrenze: Ein Redaktor darf nicht zum Superuser werden können. Was `cms.cont.dbtable`/`dbrow` erreicht und erlaubt, stellt deshalb nur ein Superuser ein (`access: 1` im Modul).
 
 | # | Befund | Schwere | Wer kann es |
 | --- | --- | --- | --- |
@@ -248,7 +248,7 @@ Zu entscheiden: bleibt „eingeloggt = darf Kosten verursachen" die Regel? Falls
 
 Einfügen können diese Blöcke nur noch Superuser (`access: 2`). Steht einer da, ändert ein Editor aber seine Einstellungen: bei `cms.cont.iot.values` den Provider (0 = alle Entitäten aller Provider, [plugin.ts](../../iot/cms.cont.iot.values/plugin.ts#L10)), bei `cms.cont.iot.command` das Kommando ([plugin.ts](../../iot/cms.cont.iot.command/plugin.ts#L36)), bei `cms.cont.wp.register` die Gruppe neuer Konten und die Freigabe ([plugin.ts](../../wp/cms.cont.wp.register/plugin.ts#L58)) und damit den Weg in jede Gruppe.
 
-Vorschlag: diese Einstellungen nur für Superuser, wie die Einrichtung von `cms.cont.dbtable` (siehe 22).
+Vorschlag: `access: 1` statt 2, wie bei `cms.cont.dbtable`.
 
 ### M3. WebAuthn nimmt jede Subdomain von `rpId` als Origin
 
@@ -432,12 +432,6 @@ Schluessel externer Dienste (`core.keys.*`, AI-Provider, Telegram-Token, SMTP) m
 ### 21. Scope pro API-Key
 
 Ein Key erbt die vollen Rechte seines Besitzers — bei einem Superuser inklusive roher Datenbank ueber die Backend-Module (siehe 19). Ein Scope pro Key (z.B. „nur lesen“, „ohne Superuser-Rechte“, bestimmte Api-Pfade) wuerde Maschinen-Credentials an der Wurzel begrenzen. Neues Konzept, braucht einen Entwurf: wo der Scope greift (`Access`-Pruefung in `invoke()`, Node-Access beim Rendern) und wie er im Key gespeichert wird.
-
-### 22. Einzelne Node-Settings nur für Superuser
-
-`cms.cont.dbtable`/`dbrow` sperren ihre Einrichtung für Redaktoren erst beim Schreiben in die DB ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts), `guard`). Restlücke, aus dem Code abgeleitet: Settings werden 25 ms gesammelt gespeichert; ändern Redaktor und Superuser im selben Moment denselben Block, könnte die Änderung des Redaktors mitgehen.
-
-Idee, vorerst zurückgestellt (2026-12-16): eine Markierung im `settingsSchema` (z.B. `x-superuser`), die die Settings-API beim Schreiben und Lesen durchsetzt. Löst auch M2 und einen Teil von N8. Die Einrichtung in `app.settings` abzulegen ginge ebenfalls, verliert aber Kopieren, Löschen und Versionen.
 
 ### 282. Formular-Kopie an die eingegebene Adresse als Spam-Relay
 

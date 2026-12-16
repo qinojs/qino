@@ -3,7 +3,7 @@
 // list's detail page.
 import { hee, html } from "@qino/qino";
 import * as u2 from "@qino/qino/u2";
-import { api, guard, Query, route, settingsSchema as listSchema, show } from "@qino/qino/cms.cont.dbtable";
+import { api, Query, route, settingsSchema as listSchema, show } from "@qino/qino/cms.cont.dbtable";
 
 import manifest from "./manifest.json" with { type: "json" };
 
@@ -41,12 +41,11 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
 export function init(app: App, { signal }: { signal: AbortSignal }) {
   app.on("route", ({ ctx }: { ctx: Ctx }) => route(app, ctx, manifest.name), { signal });
-  guard(app, signal, manifest.name);
 }
 
 export const cms = {
   node: {
-    access: 2,
+    access: 1, // the widget opens any table, see cms.cont.dbtable
     render,
     api,
     settingsSchema,

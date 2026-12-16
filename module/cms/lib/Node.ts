@@ -65,8 +65,8 @@ export class Node {
         this.settings = bildJsonItem(
             this.vs.settings as string | null | undefined,
             async (json: string) => {
-                await this.db.table("page").update(this.id, { settings: json }); // first: a listener may refuse it
                 this.vs = { ...this.vs, settings: json };
+                await this.db.table("page").update(this.id, { settings: json });
             },
         ).proxy;
 

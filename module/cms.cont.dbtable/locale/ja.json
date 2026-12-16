@@ -20,6 +20,5 @@
   "Rows can be copied": "行をコピー可能",
   "Rows can be deleted": "行を削除可能",
   "Rows offered": "提供する行",
-  "Search text to start with": "初期検索テキスト",
-  "Superuser required to change the table, fields and permissions.": "テーブル、フィールド、権限の変更にはスーパーユーザーが必要です。"
+  "Search text to start with": "初期検索テキスト"
 }

@@ -20,6 +20,5 @@
   "Rows can be copied": "행 복사 가능",
   "Rows can be deleted": "행 삭제 가능",
   "Rows offered": "제공할 행",
-  "Search text to start with": "초기 검색어",
-  "Superuser required to change the table, fields and permissions.": "테이블, 필드 및 권한을 변경하려면 슈퍼유저가 필요합니다."
+  "Search text to start with": "초기 검색어"
 }
