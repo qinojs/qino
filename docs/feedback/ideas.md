@@ -13,9 +13,16 @@
 
 ### 294. API-Handler sind untypisiert
 
-`input`/`query` sind als Schema deklariert, `execute` bekommt trotzdem `Params` und destrukturiert meist mit `: any` ([types.ts](../../module/core/lib/api/types.ts#L19), [api.ts](../../module/core/api.ts)). Dazu 59 `any` in `core/lib`, und Modul-Events sind untypisiert ([AppEvents.ts](../../module/core/lib/AppEvents.ts#L69)) — mit der Begründung, JSR verbiete Augmentation; das entfällt mit npm.
+`input`/`query` sind als Schema deklariert, `execute` bekommt trotzdem `Params` und destrukturiert meist mit `: any` ([types.ts](../../module/core/lib/api/types.ts#L19), [api.ts](../../module/core/api.ts)). Dazu ~152 `any` in `core/lib`, 147 Dateien in `qino/module` mit `deno-lint-ignore-file no-explicit-any`, und Modul-Events sind untypisiert ([AppEvents.ts](../../module/core/lib/AppEvents.ts#L75-L76), [DbEvents.ts](../../module/core/lib/db/DbEvents.ts)) — bisher mit der Begründung, JSR verbiete Declaration Merging.
 
-Vorschlag: ein `verb({ input, query, execute })`-Helfer, der die Params aus den Schemas ableitet (`StandardSchema` liefert den Typ schon), und Declaration Merging für Modul-Events.
+Vorschlag: ein `verb({ input, query, execute })`-Helfer, der die Params aus den Schemas ableitet (`StandardSchema` liefert den Typ schon), und Declaration Merging bzw. modul-lokale typisierte Emitter für Modul-Events.
+
+Unschoene Eventnamen (Konvention `bereich:ding-verb`, kebab-case; `-before`/`-after` fuer Zeitpunkte eines Ablaufs, Fakten ohne Suffix):
+- `html-ready` → `html-render-before` ([App.ts](../../module/core/lib/App.ts))
+- `respond` / `response-ready` → `response-before` / `response-send-before`
+- `node:construct` → `node:load` ([Node.ts](../../module/cms/lib/Node.ts))
+- `vers:createSpace` → `vers:space-create` ([Spaces.ts](../../module/cms.versions/lib/Spaces.ts))
+- `currency:rates` → `currency:rates-update` ([rates.ts](../../module/locale.currency/lib/rates.ts))
 
 ### 293. `ctx.logId` als Promise erzwingt Sonderregeln in der Db
 
@@ -27,7 +34,7 @@ Vorschlag: Log-ID in der App vergeben (z.B. eindeutige ID statt Auto-Increment),
 
 Rund 20 Module hängen an `route` und vergleichen `ctx.req.appPath` selbst (z.B. [mcp](../../module/mcp/plugin.ts#L6), [telegram](../../module/messaging.telegram/plugin.ts#L27), [webauthn](../../module/auth.webauthn/plugin.ts#L59)); `api` und `dbFile` sind in [App.ts](../../module/core/lib/App.ts#L173) fest verdrahtet. Kollisionen zwischen Modulen fallen nicht auf, Routen lassen sich nicht auflisten — anders als beim api-Tree.
 
-Vorschlag: deklarierte Routen pro Modul (Export wie `api`), Kollisionsprüfung beim Link wie `checkCollisions`. Jeder Request zahlt heute alle `route`-Listener; eine Map-Lookup wäre auch schneller.
+Vorschlag: deklarierte Routen pro Modul (Export wie `api` oder kleiner Praefix-Dispatcher `app.route(prefix, fn)` als `Map` ueber das erste Pfadsegment), Kollisionsprüfung beim Link wie `checkCollisions`. Jeder Request zahlt heute alle `route`-Listener; ein O(1)-Map-Lookup hält den Hotpath schnell und lässt `"route"` für Catch-alls wie das CMS frei (verwandt mit #7 und #191).
 
 ### 296. Core ist Kernel und Standardbibliothek zugleich
 
@@ -51,7 +58,7 @@ Vorschlag: neutrales Spaltenmodell (`{ name, type, nullable, primary, auto }`) a
 
 Writes akzeptieren einen `Idempotency-Key`-Header; die Antwort wird zum Key gespeichert und bei einem Retry mit demselben Key wiederholt, statt die Aktion erneut auszufuehren. Verhindert Doppel-Bestellungen bei Timeout, Reconnect oder Doppelklick.
 
-Vorschlag: zentral im apt-Layer fuer alle POST/PUT, mit TTL-behafteter Ablage; Module muessen nichts tun.
+Vorschlag: zentral im api-Layer fuer alle POST/PUT, mit TTL-behafteter Ablage; Module muessen nichts tun.
 
 ### 2. Cursor-Pagination als Default-Contract
 
@@ -63,7 +70,7 @@ Vorschlag: eine Paging-Form fuer alle Listen erzwingen, statt pro Modul eigene `
 
 Der Client bestimmt den Umfang: `?fields=id,title` liefert nur diese Felder, `?include=author,files` laedt Verknuepftes mit und spart N+1-Folgerequests. GraphQL-Effekt ohne GraphQL.
 
-Vorschlag: Parsen, Validieren gegen das erlaubte Feld-Set und das Aufloesen der Includes zentral im apt-Layer.
+Vorschlag: Parsen, Validieren gegen das erlaubte Feld-Set und das Aufloesen der Includes zentral im api-Layer.
 
 ### 22. Deklaratives Rate-Limiting direkt am `ApiTree`-`Verb`
 
@@ -145,7 +152,7 @@ Sauberer: `Ctx` = Identitaet, Session, Settings, Sprache, Log; `ctx.req`/`ctx.re
 
 ### 26. Typisierte Settings-Reads
 
-Persistierte Settings kommen als Strings zurueck ([qino/module/core/lib/SettingItem.ts](../../module/core/lib/SettingItem.ts)). Aufrufer pruefen wiederholt `!!await settings.flag` (`"false"` ist truthy, z.B. [fin.subscription/mod.ts](../../fin/fin.subscription/mod.ts#L245-L247)) oder `Number("")` (`0`, z.B. [map.openstreet/plugin.ts](../../module/cms.cont.map.openstreet/plugin.ts#L20-L23)).
+Persistierte Settings kommen als Strings zurueck ([qino/module/core/lib/SettingItem.ts](../../module/core/lib/SettingItem.ts)). Aufrufer pruefen wiederholt `!!await settings.flag` (`"false"` ist truthy, z.B. [fin.subscription/mod.ts](../../fin/fin.subscription/mod.ts#L245-L247)).
 
 Vorschlag: beim Lesen anhand eines vorhandenen `settingsSchema` koerzieren oder kleine typisierte Accessoren (`.bool()`, `.num()`) direkt am Setting-Item anbieten.
 
@@ -153,13 +160,7 @@ Vorschlag: beim Lesen anhand eines vorhandenen `settingsSchema` koerzieren oder 
 
 An mehreren Stellen ([Node.ts](../../module/cms/lib/Node.ts), [shop.ts](../../shop/cms.shop/lib/shop.ts), [iot.virtual/mod.ts](../../iot/iot.virtual/mod.ts), [tesseract.ts](../../module/core/lib/transform/tesseract.ts), [magick.ts](../../module/core/lib/transform/magick.ts)) werden `Map<..., Promise<...>>`-Caches von Hand gebaut — oft ohne Eviction bei Rejection (ein transienter Fehler vergiftet den Cache dauerhaft) oder ohne In-Flight-Deduplikation.
 
-Vorschlag: ein winziger Core-Helfer (z.B. `cachedMap` / `once`) mit automatischem Evict bei Rejection und sauberer `scopeCache`-Anbindung.
-
-### 28. Praefix-Routing statt `async`-`"route"`-Listener auf jedem Request
-
-Viele Module haengen eigene `async`-Listener an `"route"`, `"request-start"` oder `"authenticate"` (z.B. [serviceworker/plugin.ts](../../module/serviceworker/plugin.ts#L21-L24), [oauth_server/plugin.ts](../../module/oauth_server/plugin.ts)). Bei vielen aktiven Modulen zahlt jeder normale Request Dutzende Aufrufe. Verwandt mit #191.
-
-Vorschlag: ein kleiner Praefix-Dispatcher (z.B. `app.route(prefix, fn)` als `Map` ueber das erste Pfadsegment), der den Hotpath in O(1) haelt und `"route"` fuer echte Catch-alls wie das CMS freihaelt.
+Vorschlag: ein winziger Core-Helfer (z.B. `cachedMap` / `once`) mit automatischem Evict bei Rejection und sauberer `scopeCache`-Anbindung (vgl. [issues.md](issues.md) #315, #342).
 
 ## Aus nux, noch nicht bewertet
 
@@ -202,27 +203,11 @@ Huerde: die Row-Schicht kennt `tableRef()` nicht, `DbTable` liest immer die Live
 
 Vorschlag: den Scope aus der Row-Schicht heraushalten und stattdessen daran haengen, *welches* `Db`-Objekt man fragt — ein request-lokaler `Db`-View, dessen `table()` an die Views gebundene Tabellen liefert. Alternativ: Row-Objekte bleiben dem Live-Space vorbehalten, historische Sichten bleiben rohe Rows (was sie heute schon sind). Reihenfolge in jedem Fall: erst Scope klaeren, dann `file` als rowClass. Siehe auch [PLAN-row-layer.md](../plans/row-layer.md).
 
-### 278. Extrahierter Dateitext gehoert nicht in die Zeile `file`
-
-`file.text` haelt den extrahierten Text einer Datei als Suchindex ([qino/module/core/lib/DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L326)). Die Spalte liegt in `file`, also traegt jedes `SELECT f.*` sie mit — die Dateiliste im Backend (`LIMIT 1000`), der Filebrowser (`LIMIT 500`) und die CMS-Dateisuche laden den Volltext jeder Zeile, ohne ihn je zu rendern. Deshalb steht `MAX_TEXT` bei 8'000 Zeichen: ein Deckel, damit die Spalte die Listen nicht erdrueckt, kein Deckel, den die Suche braucht. Ein PDF ist nach ein paar Seiten abgeschnitten.
-
-Die Spalten von Hand auszuschreiben statt `f.*` loest es nicht: `file` hat in migrierten Datenbanken Spalten, die in keiner `dbschema.json` stehen — `hpos`/`vpos` werden per `file.get("hpos")` gelesen ([qino/module/cms.image/imageData.ts](../../module/cms.image/imageData.ts#L8)). Eine handgepflegte Liste laesst sie stillschweigend weg, und der Bildausschnitt springt auf 50/50.
-
-Vorschlag: eigene Tabelle fuer den Text, Fulltext-Index dort, Suche per Join. `file.*` wird wieder leicht, der Deckel kann hoch oder ganz weg, und `file.text` bleibt als ungenutzte Altlast stehen.
-
-Offen ist der Schluessel: `file_id` oder `md5`. Der Text haengt am Blob — gleiche Bytes ergeben denselben Text, und `extractText()` bedient heute schon alle Zeilen mit derselben `md5` ([qino/module/core/lib/DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L345)). Das spricht fuer `md5`. Dagegen spricht, dass nicht alles an einer `file`-Zeile blob-weit gilt: `hpos`/`vpos` sind pro Zeile, dasselbe Bild darf zweimal mit verschiedenem Hotspot liegen. Der Text ist der erste Fall, nicht der zweite — aber entschieden ist es nicht.
-
 ### 18. `UNIQUE(basis, offset)` auf `qg_setting`
 
 `SettingItem.reader()` legt eine fehlende Row beim Lesen an ([qino/module/core/lib/SettingItem.ts](../../module/core/lib/SettingItem.ts#L18)) — das ist gewollt, denn ohne Row wuerde item.js einen frisch autovivifizierten Branch fuer ein Primitive halten und beim naechsten Write pro Kind eine zweite Zeile einfuegen ([qino/module/core/lib/SettingItem.ts](../../module/core/lib/SettingItem.ts#L33)). Ungeschuetzt ist nur die Gleichzeitigkeit: zwei parallele Reads desselben fehlenden Keys fuegen beide ein, und die Duplikate raeumt hinterher ein Health-Check auf ([qino/module/core/healthChecks.ts](../../module/core/healthChecks.ts#L65)).
 
 Vorschlag: die Eindeutigkeit dort erzwingen, wo sie gilt — `UNIQUE(basis, offset)` auf `qg_setting`, Insert als Upsert. Der Health-Check faellt danach weg. Voraussetzung: bestehende Duplikate einmalig bereinigen, und ein dialektneutraler Upsert-Weg im Db-Treiber.
-
-### 29. Bild-Dimensionen beim Upload in `file` speichern
-
-[cms.image/imageData.ts](../../module/cms.image/imageData.ts#L24-L60) liest Bild-Metadaten (inkl. SVG-Groessen) noch pro Render von Disk.
-
-Vorschlag: Breite und Hoehe einmalig beim Upload/Ersetzen in `file` ablegen, damit `<cms-image>` im Request-Pfad komplett I/O-frei rendert und CLS = 0 garantiert.
 
 ### 30. Konvention fuer atomare Claims (`UPDATE`/`DELETE ... WHERE` + `affectedRows`)
 
@@ -260,15 +245,17 @@ Vorschlag: Ohne eigene Seite gilt das Recht der Seite der Detailansicht (hier di
 wo Namen und Passwoerter schon geaendert werden). Dann je ein `backendRowWidget.usr` in user.profile und
 user.image; die Adresse faellt aus der fin.party-Karte weg.
 
-### 280. Fehlerberichte: `unsupported_ua` wird nie gesetzt
+### `cms.layout.standard.2` header on touch / no-hover devices
 
-Die Spalte `unsupported_ua` von `m_error_report` fuellt kein Server-Code (`bot` wird inzwischen ueber `uaInfo()` gesetzt) — der Balken "oldies" im Fehler-Backend ([qino/module/cms.backend.superuser.error_report/plugin.ts](../../module/cms.backend.superuser.error_report/plugin.ts#L162)) zeigt darum immer 0. Vermutlich beim Port aus PHP verloren gegangen.
+[main.css](../../module/cms.layout.standard.2/pub/main.css#L30-L41,L70) zeigt `#head-nav` auf Desktops mit Maus (`width >= 48rem` und `hover: hover`) inline an; unter `(hover: none)` (Touch-Desktops / headless) klappt es hinter den „Menu"-Button. Prüfen, ob ab einer Breite unabhängig von `hover` eine sichtbare Top-Nav gewünscht ist (WP/Astra-Erwartung).
 
-Vorschlag: beim Einfuegen in `addReport()` ([qino/module/error_report/plugin.ts](../../module/error_report/plugin.ts#L136)) "zu alter Browser" gegen die Mindestversionen von browserCheck ableiten — oder die Anzeige streichen.
+### Shop-Produktliste als Bild-Grid (WooCommerce-Vergleich)
+
+`cms.cont.shop.category` ([plugin.ts](../../shop/cms.cont.shop.category/plugin.ts)) und `cms.cont.shop.product` ([plugin.ts](../../shop/cms.cont.shop.product/plugin.ts)) stapeln Produkte mit grossem verlinktem `h2`, Bestelltabelle und Button statt einem Produkt-Bildgrid (gesehen in `projects/wp-compare` `/de/shop`).
 
 ## Zurueckgestellt
 
-Aus ISSUES.md verschoben; die urspruenglichen Issue-Nummern bleiben zur Zuordnung erhalten.
+Aus [issues.md](issues.md) verschoben; die urspruenglichen Issue-Nummern bleiben zur Zuordnung erhalten.
 Bewusst zurueckgestellt, aktuell nicht zur Umsetzung vorgesehen.
 
 | Issue | Prio | Grund |
@@ -283,8 +270,6 @@ Bewusst zurueckgestellt, aktuell nicht zur Umsetzung vorgesehen.
 | 40. Superuser-State-Dump ruft Getter auf und zeigt Secrets leicht mit | 8 | Das Modul wird selten installiert und ist dann nur dem Superuser zugaenglich — wer es sieht, darf den Serverzustand ohnehin inspizieren. Die vorgeschlagene Redaction ist ausserdem nicht ohne dump.js-Aenderung baubar. |
 | 198. Settings-Cache ist prozesslokal | 8 | Wirkt erst bei mehreren Prozessen auf einer Datenbank. Heute laeuft pro Site genau ein Prozess, und im Code schreibt alles ueber `SettingItem`. |
 | 23. UnCDN-Cache hat keine automatische Eviction | 6 | Eviction wurde gebaut und am 2026-09-14 wegen +19 Zeilen / +917 Bytes zurueckgenommen. Wirkt erst, wenn der 50-MB-Deckel voll ist. |
-| 51. `DbTable.ensure()` ist read-then-write und nicht atomar | 4 | Gehoert zum Dialekt-Konzept (Upsert pro Dialekt). Die Aufrufer schreiben auf Tabellen mit PK; ein Race endet in einem Fehler, nicht in Duplikaten. |
-| 228. Spaltenmetadaten sind MySQL-`SHOW FULL COLUMNS`-Form | 4 | Fundament fuer das Dialekt-Konzept, zusammen mit 277 und 51. Einzeln umgebaut kostet es nur. |
 | 11. Locale-Import laeuft bei jedem frischen Modul-Link | 6 | Nur Bootzeit, nicht der Request-Pfad. Zusammen mit 84 anschauen. |
 | 84. Locale-Import bleibt N+1 | 6 | Nur Bootzeit; der Import laeuft bereits in einer Transaktion. Zusammen mit 11 anschauen. |
 | 197. Request-lokaler Zustand haengt stark an `getCtx()` | 6 | Tests setzen den Kontext schon mit `requestStorage.run`. Eine eigene Scope-API waere ein Umbau ohne konkreten Bedarf. |
@@ -293,9 +278,7 @@ Bewusst zurueckgestellt, aktuell nicht zur Umsetzung vorgesehen.
 | 184. Passwort-Policy ist nur Mindestlaenge 8 | 5 | Mindestlaenge 8 entspricht NIST 800-63B. Eine Blocklist waere ein Feature, kein Mangel. |
 | 10. Admin-Plugins sind funktional gut, aber strukturell breit | 8 | Strukturfrage ohne Fehler; lohnt erst, wenn ein Plugin ohnehin umgebaut wird. |
 | 169. `CMS.filter()` mischt zwei Filtersprachen | 7 | API-Stilfrage ohne Laufzeiteffekt; ein klarer Zielentwurf fehlt. |
-| 170. Api-Handler sind uneinheitlich typisiert | 7 | Kein Laufzeiteffekt. Zusammen mit 273. |
-| 273. `any`-Dichte in `cms/api.ts` und pauschale Lint-Ignores | 7 | Kein Laufzeiteffekt. Zusammen mit 170. |
-| 259. Catch-all-Events hebeln die Event-Typisierung aus | 7 | Haengt an der JSR-Grenze (kein Declaration-Merging); eine Loesung ist offen. |
+| 271. Lange Parameterlisten statt Optionen-Objekte | 8 | `Session`-Konstruktor ([SessionManager.ts](../../module/core/lib/SessionManager.ts#L31)); bei Bedarf umstellen. |
 | 131. Draftmode ist geparkt | 5 | Halb fertig: nur die Wahl des Draft-Spaces im Editmode steht, Lese-/Schreib-Routing und der Change-Push fehlen. Erst mit einem konkreten Bedarf fertig bauen. |
 
 ### 131. Draftmode ist geparkt
@@ -310,7 +293,7 @@ Fertig ist nur die Space-Wahl im Editmode (`applyDraftSpace`). Auskommentiert un
 - `node:sql`-Rewrite
 - Change-Push: hing am nicht mehr existierenden `serverInterface::after` ([draftmode.ts](../../module/cms.versions/draftmode.ts#L116)), dadurch wird `cms_vers_changed` nie gesetzt; der Client-Teil ist ebenfalls auskommentiert ([draftmode.mjs](../../module/cms.versions/pub/draftmode.mjs#L97)). Wieder anschliessen an den aktuellen Api-Hook oder neu bauen.
 
-Siehe auch FEATURES-IDEAS 13 (`dbScope` und Row-Schicht).
+Siehe auch #13 (`dbScope` und Row-Schicht).
 
 ### 198. Settings-Cache ist prozesslokal
 
@@ -406,7 +389,7 @@ braeuchte es `'unsafe-hashes'`) und die verbleibenden `onclick=`-Attribute im Ba
 **Zu ueberlegen:** die verbleibenden Stellen aus Issue 271 bei Bedarf auf Optionen-Objekte
 umstellen; vorerst unveraendert lassen.
 
-- [Session-Konstruktor](../../module/core/lib/SessionManager.ts#L29): `new Session(db, id, token, data, isNew)`.
+- [Session-Konstruktor](../../module/core/lib/SessionManager.ts#L31): `new Session(db, id, token, data, isNew)`.
 
 ### 23. UnCDN-Cache hat keine automatische Eviction
 
@@ -437,18 +420,6 @@ Ein In-Memory-Cache fuer den Inhalt wurde dabei verworfen: ein Treffer kostet 64
 Dateizugriff gegen 0.04 µs fuer ein Map-Lookup, aber die Antworten sind `immutable` mit einem
 Jahr max-age — der Browser holt jedes Asset einmal pro Besucher, es gibt keinen heissen Pfad.
 
-### 51. `DbTable.ensure()` ist read-then-write und nicht atomar
-
-`ensure()` macht erst ein `SELECT`, danach `update()` oder `insert()` ([qino/module/core/lib/db/DbTable.ts](../../module/core/lib/db/DbTable.ts#L190)). Unter Parallelitaet koennen zwei Requests denselben fehlenden Datensatz gleichzeitig sehen und beide inserten, sofern kein passender Unique-Index existiert.
-
-Vorschlag: langfristig dialektfaehiges Upsert im Treiber (`ON DUPLICATE`, `ON CONFLICT`, SQLite `ON CONFLICT`) und `ensure()` darauf aufbauen.
-
-### 228. Spaltenmetadaten sind MySQL-`SHOW FULL COLUMNS`-Form
-
-`Db.columns()` definiert Spaltenmetadaten explizit in MySQL-Form ([qino/module/core/lib/db/Db.ts](../../module/core/lib/db/Db.ts#L108)); `DbField` parst `Type`-Strings per Regex und prueft `Null === "YES"`, `Key === "PRI"`, `Extra === "auto_increment"` ([qino/module/core/lib/db/DbField.ts](../../module/core/lib/db/DbField.ts#L20)). SQLite-/Postgres-Treiber muessen MySQL-Ausgabe emulieren.
-
-Vorschlag: neutraler Spalten-Deskriptor (`{type, length, nullable, primary, autoIncrement, default}`), den jeder Treiber liefert. Fundament fuer das Dialekt-Konzept; haengt mit 52/54/106 zusammen.
-
 ### 11. Locale-Import laeuft bei jedem frischen Modul-Link
 
 `#linkOne()` importiert bei jedem frischen Modul-Link die Locale-Dateien; bei einem neuen App-Boot damit erneut. Bereits gelinkte Module werden bei erneutem `init()` inzwischen uebersprungen ([ModuleManager.ts](../../module/core/lib/ModuleManager.ts#L218)). `#loadLocales()` liest JSON und schreibt ohne Inhaltsvergleich ueber `LangManager.import()` in `smalltext` ([ModuleManager.ts](../../module/core/lib/ModuleManager.ts#L378)).
@@ -469,7 +440,7 @@ Vorschlag: explizites `app.runScope(fn)` fuer Request/Cron/Test-Kontexte pruefen
 
 ### 191. Technische Routen laufen noch durch die volle Request-Initialisierung
 
-Statische Dateien koennen frueh bedient werden, aber `dbFile` und `api` laufen nach `initRequest()` durch Client/Session/Auth/Settings/Lang/Log ([qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L153), [qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L165), [qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L170)). `favicon.ico` laeuft seit 2026-08-12 zusaetzlich durch den ganzen Render — bewusst in Kauf genommen, damit der Pfad ueberhaupt von einem Modul bedienbar wird (siehe 243).
+Statische Dateien koennen frueh bedient werden, aber `dbFile` und `api` laufen nach `initRequest()` durch Client/Session/Auth/Settings/Lang/Log ([qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L153), [qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L165), [qino/module/core/lib/App.ts](../../module/core/lib/App.ts#L170)). `favicon.ico` laeuft seit 2026-08-12 zusaetzlich durch den ganzen Render — bewusst in Kauf genommen, damit der Pfad ueberhaupt von einem Modul bedienbar wird.
 
 Vorschlag: fuer wirklich technische Pfade eine leichte Vorroute oder abgestufte Init-Pipeline pruefen.
 
@@ -487,7 +458,7 @@ Vorschlag: eine erweiterbare Passwort-Policy an zentraler Stelle, z.B. Mindestla
 
 ### 10. Admin-Plugins sind funktional gut, aber strukturell breit
 
-Mehrere Backend-Plugins sind inzwischen 10-20KB Einzeldateien, z.B. Request-Log ([qino/module/cms.backend.superuser.requests/plugin.ts](../../module/cms.backend.superuser.requests/plugin.ts)) und Error-Report ([qino/module/cms.backend.superuser.error_report/plugin.ts](../../module/cms.backend.superuser.error_report/plugin.ts#L32)). Sie mischen Action-Handling, Query-Bau, Rendering und kleine View-Helpers.
+Einzelne Backend-Plugins sind inzwischen 20KB-Einzeldateien, z.B. Error-Report ([qino/module/cms.backend.superuser.error_report/plugin.ts](../../module/cms.backend.superuser.error_report/plugin.ts#L32)) (Request-Log wurde bereits aufgeteilt). Sie mischen Action-Handling, Query-Bau, Rendering und kleine View-Helpers.
 
 Vorschlag: ohne Framework und ohne neue Architektur pro grossem Plugin drei lokale Dateien:
 
@@ -499,30 +470,6 @@ Das passt zur vorhandenen Kompaktheit, macht Reviews aber viel leichter.
 
 ### 169. `CMS.filter()` mischt zwei Filtersprachen
 
-`CMS.filter()` akzeptiert sowohl Options-Objekte als auch Tags-Arrays mit eigener Semantik ([qino/module/cms/lib/CMS.ts](../../module/cms/lib/CMS.ts#L92), [qino/module/cms/lib/CMS.ts](../../module/cms/lib/CMS.ts#L127)). Beim Lesen der Aufrufer ist dadurch schwer sichtbar, welche Regeln gerade greifen.
+`CMS.filter()` akzeptiert sowohl Options-Objekte als auch Tags-Arrays mit eigener Semantik ([qino/module/cms/lib/CMS.ts](../../module/cms/lib/CMS.ts#L144)). Beim Lesen der Aufrufer ist dadurch schwer sichtbar, welche Regeln gerade greifen.
 
 Vorschlag: Tags als benannte Presets im Options-Objekt modellieren oder zwei Methoden anbieten.
-
-### 170. Api-Handler sind uneinheitlich typisiert
-
-Viele CMS-Api-Handler nutzen `any`, obwohl direkt daneben Schemas stehen; andere Handler typisieren einzelne Parameter ([qino/module/cms/api.ts](../../module/cms/api.ts#L101)). Das ist kein Laufzeitfehler, aber als API-Kontrakt unscharf.
-
-Vorschlag: kurzfristig einheitlich bleiben, langfristig einen `defineRoute`-/Schema-Typ-Helfer pruefen.
-
-### 273. `any`-Dichte in `cms/api.ts` und pauschale Lint-Ignores
-
-[cms/api.ts](../../module/cms/api.ts#L1) ist ein Ausreisser (47 Zeilen mit `any`, Stand 2026-09-09); 95 TypeScript-Dateien unter `qino/module` tragen ein pauschales `deno-lint-ignore-file no-explicit-any`. Ueberschneidet sich mit Issue 170 (Api-Handler-Typisierung).
-
-### 259. Catch-all-Events hebeln die Event-Typisierung aus
-
-`AppEvents` und `DbEvents` erlauben jeden Namen mit breiten Payloads ([qino/module/core/lib/AppEvents.ts](../../module/core/lib/AppEvents.ts), [qino/module/core/lib/db/DbEvents.ts](../../module/core/lib/db/DbEvents.ts)): deklarierte Events sind typisiert, undeklarierte Namen fallen auf `any` zurueck (`EventsOf` in [Emitter.ts](../../module/core/lib/Emitter.ts)). Damit bleiben Tippfehler und falsche Payloads trotz der sonst typisierten Core-Events gueltig. Der Code dokumentiert als Grund, dass JSR Declaration-Merging aus Modulen nicht erlaubt.
-
-Vorschlag: Core-Events strikt halten und erweiterbare Modulevents ueber einen bewusst untypisierten separaten Kanal oder modul-lokale typisierte Emitter fuehren. Dabei Eventnamen und Payload-Bezeichnungen vereinheitlichen.
-
-Unschoene Eventnamen (Konvention `bereich:ding-verb`, kebab-case; `-before`/`-after` fuer Zeitpunkte eines Ablaufs, Fakten ohne Suffix):
-
-- `html-ready` → `html-render-before`: feuert bevor das Dokument serialisiert wird ([App.ts](../../module/core/lib/App.ts))
-- `respond` / `response-ready` → `response-before` / `response-send-before`: das Paar ist kaum unterscheidbar
-- `node:construct` → `node:load`: PHP-Erbe, gemeint ist "Zeile geladen" ([Node.ts](../../module/cms/lib/Node.ts))
-- `vers:createSpace` → `vers:space-create`: einziges camelCase ([Spaces.ts](../../module/cms.versions/lib/Spaces.ts))
-- `currency:rates` → `currency:rates-update`: sagt nicht, was passiert ist ([rates.ts](../../module/locale.currency/lib/rates.ts))

@@ -47,7 +47,6 @@ Die Befunde G6b–G7h stammen aus einem Gemini-Durchgang (2026-12, zusammengefü
 | M5 | 404-Tracking schreibt ohne Limit | niedrig | anonym |
 | K1 | App-Schlüssel `core._secret` liegt in der DB | mittel | Zugriff auf DB oder Backup |
 | G6b | `wp.redirects`: `is_regex` ohne ReDoS-Schutz | niedrig | Superuser (Regex-Eingabe) |
-| G6c | `wp.import`: SSRF über `fetch(att.url)` statt `safeFetch()` | hoch | wer WXR importieren darf |
 | G6d | `cms.cont.wp.register`: unverifizierte E-Mail direkt in `usr_contact` & case-sensitiver Username-Check | mittel | anonym (Registrierung) |
 | G6e | `wp.backend_ux`: Quick-Jump-Suche zeigt Seiten ohne Rechteprüfung | mittel | jeder `backendUser` |
 | G6f | `cms.backend.system.wp_backup`: `SKIP_TABLES`-Denylist übersieht Geheimnisse anderer Module | hoch | Zugriff auf `wp_backup` |
@@ -137,7 +136,7 @@ Vorschlag: vor jedem Schreiben `node.access() >= 2`, oder die Writes in die `nod
 
 ### A5. Neue Messaging-Empfänger werden ohne frischen Nachweis zum OTP-Faktor
 
-SMS-Nummer ([messaging.sms/plugin.ts](../../module/messaging.sms/plugin.ts#L52)), Telegram-Chat ([messaging.telegram/plugin.ts](../../module/messaging.telegram/plugin.ts#L32)) und Web-Push-Abo ([messaging.webpush/plugin.ts](../../module/messaging.webpush/plugin.ts#L45)) lassen sich mit der Session allein verknüpfen. Mit `auth.otp` ist ein Code an diesen neuen Empfänger danach ein frischer Step-up ([auth.otp/mod.ts](../../module/auth.otp/mod.ts#L11)) — er erlaubt Passwortwechsel oder API-Keys. Eine gestohlene, aber nicht frische Session wird so voll.
+Web-Push-Abo ([messaging.webpush/plugin.ts](../../module/messaging.webpush/plugin.ts#L45-L58)) lässt sich noch mit der Session allein verknüpfen (`messaging.sms` und `messaging.telegram` verlangen inzwischen `requireStepUp: true`). Mit `auth.otp` ist ein Code an diesen neuen Empfänger danach ein frischer Step-up ([auth.otp/mod.ts](../../module/auth.otp/mod.ts#L11)) — er erlaubt Passwortwechsel oder API-Keys. Eine gestohlene, aber nicht frische Session wird so voll.
 
 Vorschlag: neuen Empfänger nur mit frischem Nachweis eines bisherigen Faktors verknüpfen, oder erst dann als Login-Faktor werten.
 
@@ -163,9 +162,9 @@ Vorschlag: Tabellenwahl und SQL-Settings nur für Superuser; alternativ schliess
 
 `requireModuleAdmin` lässt jedes verlinkte Modul zu; sein Kommentar sagt „editorial, not security", und ohne `cms.accessRules` ist alles einfügbar ([api.ts](../../module/cms/api.ts#L22)). Ein Editor kann so `cms.backend.superuser.db.query` unter seine Seite hängen. Die Konsole prüft nur CSRF ([render.ts](../../module/cms.backend.superuser.db.query/render.ts#L40)), was zu „Zugriff = Nutzung" passt, aber den Zugriff hat er sich selbst gegeben. `starter.cms` gibt Editoren Schreibrecht ab Root ([plugin.ts](../../module/starter.cms/plugin.ts#L28)) und enthält `cms.accessRules` nicht; `cms.backend.users` und `cms.backend.superuser.module` sind dort verlinkt.
 
-[FEATURES-IDEAS.md](ideas.md) #17 behandelt den Deny-Default für den Zugriff auf bestehende Panel-Knoten, nicht das Selbst-Anlegen.
+Ebenso fehlt der Deny-Default für den Zugriff auf bestehende mächtige Backend-Panel-Knoten (SQL-Konsole [db.query/render.ts](../../module/cms.backend.superuser.db.query/render.ts#L17), [db.cleanup/nodeApi.ts](../../module/cms.backend.superuser.db.cleanup/nodeApi.ts#L14), State-Dump, Request-Log, FileEditor): frisch installiert hängen sie nur an den Node-Rechten statt an `module.cms_access = 0`.
 
-Vorschlag: Das Gate fürs Anlegen und Zuweisen wird zur Sicherheitsprüfung. Mächtige Module sind dann per Default nicht einfügbar, unabhängig davon, ob `cms.accessRules` läuft. Das Manifest-Feld aus #17 könnte das tragen; neues Vokabular, also vorher entscheiden. Kein Superuser-Check in den Panels selbst.
+Vorschlag: Das Gate fürs Anlegen und Zuweisen wird zur Sicherheitsprüfung, und mächtige Module deklarieren `cms.default_access = 0` im Manifest (wird beim Install in `module.cms_access` vorbelegt — neues Vokabular, also vorher entscheiden). Kein Superuser-Check in den Panels selbst.
 
 ### N3. Schreibrecht führt zu JavaScript im App-Origin
 
@@ -259,7 +258,7 @@ Vorschlag: dieselbe Prüfung, oder die Regel als überflüssig streichen.
 
 *Aus dem Code.*
 
-`shp3` ist gelöscht, das Muster steckt jetzt in `cms.shop`: die Adresse setzt der Besucher (`PUT cart/party`, [api.ts](../../shop/cms.shop/api.ts#L194)), die Bestätigung geht bei jeder Bestellung dorthin ([plugin.ts](../../shop/cms.shop.mail/plugin.ts#L49)), mit von ihm gewählten Adressfeldern im Text (escaped). Die Site verschickt so Mails an fremde Adressen. Dasselbe Muster wie [FEATURES-IDEAS.md](ideas.md) #282.
+`shp3` ist gelöscht, das Muster steckt jetzt in `cms.shop`: die Adresse setzt der Besucher (`PUT cart/party`, [api.ts](../../shop/cms.shop/api.ts#L194)), die Bestätigung geht bei jeder Bestellung dorthin ([plugin.ts](../../shop/cms.shop.mail/plugin.ts#L49)), mit von ihm gewählten Adressfeldern im Text (escaped). Die Site verschickt so Mails an fremde Adressen. Dasselbe Muster wie #282 unten.
 
 Vorschlag: Limit pro Client oder IP über das `suspicious`-Signal; bei Bedarf Spam-Check wie beim Formular.
 
@@ -321,9 +320,6 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 
 ### G6b. `wp.redirects`: `is_regex` ohne ReDoS-Schutz
 - [wp.redirects/plugin.ts](../../wp/wp.redirects/plugin.ts#L23): `is_regex` kompiliert beliebige Regexes (von Superusern angelegt) ohne Laufzeit-/Komplexitätsgrenze gegen katastrophales Backtracking.
-
-### G6c. `wp.import`: SSRF über `fetch(att.url)` statt `safeFetch()`
-- [wp.import/mod.ts](../../wp/wp.import/mod.ts#L162): `importWxr()` lädt bei `downloadMedia: true` beliebige `<wp:attachment_url>` aus importiertem WXR-XML per rohem `fetch()` statt `safeFetch()`, wodurch interne/Loopback-/Metadata-Ziele erreichbar sind.
 
 ### G6d. `cms.cont.wp.register`: Unverifizierte E-Mail direkt in `usr_contact` & case-sensitiver Username-Check
 - [cms.cont.wp.register/plugin.ts](../../wp/cms.cont.wp.register/plugin.ts#L37-L54): Schreibt die ungeprüfte Registrierungs-E-Mail direkt in `usr_contact` (Vertrag in [contacts.ts](../../module/core/lib/contacts.ts#L8): dort stehen nur verifizierte Adressen) und prüft `usr.username` case-sensitiv statt per `LOWER(TRIM(username))` wie in [login.ts](../../module/core/lib/auth/login.ts#L51).
@@ -419,7 +415,7 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 ### G7h. Browser-XSS über unescaped `innerHTML` in Panel-Tree, SQL-Autocomplete & Übersetzungen
 - [cms.frontend/pub/panel/tree.js](../../module/cms.frontend/pub/panel/tree.js#L61), [L158](../../module/cms.frontend/pub/panel/tree.js#L158): `editNode()` schreibt rohes `input.value` in `node.data.title`, und `renderNode()` setzt `${d.title}` unescaped in `a.innerHTML`.
 - [cms.backend.superuser.db.query/pub/main.js](../../module/cms.backend.superuser.db.query/pub/main.js#L64): Setzt DB-Tabellen-/Spaltennamen unescaped in `box.innerHTML`.
-- [cms.frontend/pub/panel/widgets/more.js](../../module/cms.frontend/pub/panel/widgets/more.js#L93-L94) sowie die `list.innerHTML = labels.empty`-Zuweisungen in 9 `my.*`-Modulen ([cms.cont.my.webauthn](../../module/cms.cont.my.webauthn/pub/main.js#L32-L41), `totp`, `api_keys`, `phones`, `oauth`, `emails`, `fin.my.domains`, `fin.my.invoices`, `fin.my.subscriptions`): setzen übersetzte Strings unescaped als HTML ein.
+- [cms.frontend/pub/panel/widgets/more.js](../../module/cms.frontend/pub/panel/widgets/more.js#L97-L98) sowie die `list.innerHTML = labels.empty`-Zuweisungen in 9 `my.*`-Modulen ([cms.cont.my.webauthn](../../module/cms.cont.my.webauthn/pub/main.js#L32-L41), `totp`, `api_keys`, `phones`, `oauth`, `emails`, `fin.my.domains`, `fin.my.invoices`, `fin.my.subscriptions`): setzen übersetzte Strings unescaped als HTML ein.
 
 ---
 
@@ -429,6 +425,7 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 | --- | ---: | ---: | ---: | ---: |
 | 256. Manche Outbound-Aufrufe umgehen `safeFetch` | **** | *** | 12 | +90 |
 | 263. Datei-Transformationen haben keine harten Limits | **** | *** | 12 | +110 |
+| 332. Coupon: Double-Spend + Lost-Update auf `shop_coupon.value` | *** | ** | 12 | +15 |
 | 339. Prototype-Key-Lookups ohne `Object.hasOwn()` in Core, CMS & Modulen | *** | ** | 12 | +25 |
 | 44. App-Pfad-Policy ist zu grob und nur lexikalisch | ***** | **** | 10 | +100 |
 | 264. Multipart-Uploads landen vollständig im Speicher | **** | **** | 8 | +160 |
@@ -439,7 +436,7 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 
 Offen: Aufrufer mit direktem `fetch` — AI, OAuth, Übersetzung und der Domain-Monitor, der Redirects einer eingegebenen Domain ohne `safeFetch` folgt ([check.ts](../../ops/cms.backend.domain_monitor/lib/check.ts#L264); Scan-Fund vom 2026-09-29). Feste Provider-URLs sind weniger kritisch als frei wählbare Ziele.
 
-Vorschlag: Aufrufe mit nicht vertrauenswürdigen Zielen über `safeFetch`; Timeouts, Grössenlimits und erlaubte Ziele pro Dienst. Übersetzung: siehe Issue 70.
+Vorschlag: Aufrufe mit nicht vertrauenswürdigen Zielen über `safeFetch`; Timeouts, Grössenlimits und erlaubte Ziele pro Dienst.
 
 ### 263. Datei-Transformationen haben keine harten Limits
 
@@ -447,42 +444,39 @@ Vorschlag: Aufrufe mit nicht vertrauenswürdigen Zielen über `safeFetch`; Timeo
 
 Schon vorhanden: geteilte laufende Jobs, globale Parallelitätsgrenze ([limit.ts](../../module/core/lib/transform/limit.ts)), Pipeline-Timeout ([FileTransformer.ts](../../module/core/lib/transform/FileTransformer.ts#L181)), `DbFile.url()` auf `TransformOptions` + Grant begrenzt ([DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L214)).
 
-Offen: Obergrenzen, Cache-Quota mit Eviction, Abbruch mit dem Request, kurzes Negativ-Caching bei Fehlern ([FileTransformer.ts](../../module/core/lib/transform/FileTransformer.ts#L118)). Auch `cms.image`: ein fehlgeschlagener Preview-Transform wird verschluckt und bei jedem Render neu gestartet ([imageData.ts](../../module/cms.image/imageData.ts#L57)).
+Offen: Obergrenzen, Cache-Quota mit Eviction, Abbruch mit dem Request, kurzes Negativ-Caching bei Fehlern ([FileTransformer.ts](../../module/core/lib/transform/FileTransformer.ts#L118)).
+
+### 332. Coupon: Double-Spend + Lost-Update auf `shop_coupon.value`
+
+Der Deckel wird beim Berechnen aus `coupon.value` gelesen ([cms.shop.coupon/plugin.ts#L44](../../shop/cms.shop.coupon/plugin.ts#L44)), der Abzug erfolgt erst bei `shop:ordered` als Read-Modify-Write (`Math.max(0, value - spent)`, [L72-L75](../../shop/cms.shop.coupon/plugin.ts#L72-L75)). Zwei parallele `place()` bekommen beide den vollen Rabatt. Vorschlag: atomarer Abzug im `UPDATE` + Deckelprüfung beim Einfügen (vgl. N11).
 
 ### 339. Prototype-Key-Lookups ohne `Object.hasOwn()` in Core, CMS & Modulen
 
-[core/lib/contacts.ts#L45](../../module/core/lib/contacts.ts#L45) (`TYPES[type]`), [uncdn/plugin.ts#L110](../../module/uncdn/plugin.ts#L110) (`MEDIA_TYPES[...]`), [cms.cont.jassen/decks.ts#L76](../../extras/cms.cont.jassen/decks.ts#L76) (`v in DECKS`), [cms.cont.redirect/plugin.ts#L29](../../module/cms.cont.redirect/plugin.ts#L29), [cms.backend.cms.history/plugin.ts#L67](../../module/cms.backend.cms.history/plugin.ts#L67), [fileEditor/view/codemirror.ts#L74-L80](../../module/fileEditor/view/codemirror.ts#L74-L80), [translate.export/plugin.ts#L23-L27](../../module/cms.backend.config.translate.export/plugin.ts#L23-L27), [cms.backend.ai.web/plugin.ts#L129](../../module/cms.backend.ai.web/plugin.ts#L129), [ticket/mod.ts#L20](../../module/ticket/mod.ts#L20), [cms.backend.config.wp_customizer/plugin.ts#L34](../../wp/cms.backend.config.wp_customizer/plugin.ts#L34), [cms.cont.wp.callout/plugin.ts#L21](../../wp/cms.cont.wp.callout/plugin.ts#L21), [cms.cont.wp.share/plugin.ts#L46](../../wp/cms.cont.wp.share/plugin.ts#L46).
+[core/lib/contacts.ts#L45](../../module/core/lib/contacts.ts#L45) (`TYPES[type]`), [core/lib/api/invoke.ts#L21-L22](../../module/core/lib/api/invoke.ts#L21-L22), [uncdn/plugin.ts#L110](../../module/uncdn/plugin.ts#L110) (`MEDIA_TYPES[...]`), [cms.cont.jassen/decks.ts#L76](../../extras/cms.cont.jassen/decks.ts#L76) (`v in DECKS`), [cms.cont.redirect/plugin.ts#L29](../../module/cms.cont.redirect/plugin.ts#L29), [cms.backend.cms.history/plugin.ts#L67](../../module/cms.backend.cms.history/plugin.ts#L67), [fileEditor/view/codemirror.ts#L74-L80](../../module/fileEditor/view/codemirror.ts#L74-L80), [translate.export/plugin.ts#L23-L27](../../module/cms.backend.config.translate.export/plugin.ts#L23-L27), [cms.backend.ai.web/plugin.ts#L129](../../module/cms.backend.ai.web/plugin.ts#L129), [ticket/mod.ts#L20](../../module/ticket/mod.ts#L20), [wp.customizer/plugin.ts#L36](../../wp/wp.customizer/plugin.ts#L36) (`PRESETS[presetKey]`), [cms.backend.config.wp_customizer/plugin.ts#L34](../../wp/cms.backend.config.wp_customizer/plugin.ts#L34), [cms.cont.wp.callout/plugin.ts#L21](../../wp/cms.cont.wp.callout/plugin.ts#L21), [cms.cont.wp.share/plugin.ts#L46](../../wp/cms.cont.wp.share/plugin.ts#L46).
 
 ### 44. App-Pfad-Policy ist zu grob und nur lexikalisch
 
-`assertAllowedPath()` erlaubt App-Root und alle Modulverzeichnisse ([App.ts](../../module/core/lib/App.ts#L215)), und `fileEditor.save` nutzt dieselbe Policy zum Schreiben ([fileEditor/plugin.ts](../../module/fileEditor/plugin.ts#L7)). Lesen, Editieren und Installieren sind damit nicht getrennt.
+`assertAllowedPath()` erlaubt App-Root und alle Modulverzeichnisse ([App.ts](../../module/core/lib/App.ts#L233-L241)), und `fileEditor.save` nutzt dieselbe Policy zum Schreiben ([fileEditor/plugin.ts](../../module/fileEditor/plugin.ts#L7)). Lesen, Editieren und Installieren sind damit nicht getrennt.
 
-Zudem prüfen `assertAllowedPath()` und `pubPath()` nur den Pfadstring, nicht den realen Pfad ([App.ts](../../module/core/lib/App.ts#L215), [Ctx.ts](../../module/core/lib/ctx/Ctx.ts#L109)): Ein Symlink kann nach aussen zeigen. Der Root selbst wird wegen `root + sep` abgelehnt.
+Zudem prüfen `assertAllowedPath()` und `pubPath()` nur den Pfadstring, nicht den realen Pfad ([App.ts](../../module/core/lib/App.ts#L233-L241), [Ctx.ts](../../module/core/lib/ctx/Ctx.ts#L109)): Ein Symlink kann nach aussen zeigen. Der Root selbst wird wegen `root + sep` abgelehnt.
 
 Vorschlag: drei Policies (`assertPublicPath`, `assertEditablePath`, `assertInstallPath`) mit `realPath()`-Roots. Bei neuen Dateien den realen Parent prüfen; ein offenes Handle verkleinert das TOCTOU-Fenster. Roots nach dem Modul-Init einmal berechnen und cachen (früher Issue 165).
 
 ### 264. Multipart-Uploads landen vollständig im Speicher
 
-`ReqBody` begrenzt die Gesamtgrösse, ruft dann aber `formData()` auf — der ganze Body inklusive Dateien liegt im Speicher ([ReqBody.ts](../../module/core/lib/ctx/ReqBody.ts#L50)). Das spätere Spooling kopiert nur das gepufferte `File` auf Disk.
+`ReqBody` begrenzt die Gesamtgrösse, ruft dann aber `formData()` auf — der ganze Body inklusive Dateien liegt im Speicher ([ReqBody.ts](../../module/core/lib/ctx/ReqBody.ts#L73)). Das spätere Spooling kopiert nur das gepufferte `File` auf Disk.
 
 Vorschlag: Streaming-Multipart-Parser, der Dateien direkt in Tempfiles schreibt. Gesamtgrösse, Einzeldatei, Anzahl Dateien/Felder und Zeit getrennt begrenzen; Cleanup wie bisher pro Request.
+
+### Weitere Einzel-Funde (XSS, Sanitizer, Zugriff, OOM)
+
+- **Chunked `res.arrayBuffer()` ohne Streaming-Limit vor Grössenprüfung:** [ai.web/readers/fetch.ts#L28-L31](../../module/ai.web/readers/fetch.ts#L28-L31), [uncdn/plugin.ts#L66-L67](../../module/uncdn/plugin.ts#L66-L67).
+- **Stored XSS:** [cms.cont.wp.reusable/plugin.ts#L46](../../wp/cms.cont.wp.reusable/plugin.ts#L46) (`title` unescaped).
+- **Sanitizer / Style-Injection / Zugriffsprüfungen:** [cms/lib/sanitize.ts#L42](../../module/cms/lib/sanitize.ts#L42) (Protokoll-Regeln überschreiben sich), [cms.cont.image/plugin.ts#L35-L39](../../module/cms.cont.image/plugin.ts#L35-L39) (`cssLen`), [cms.cont.login.password/plugin.ts#L60-L61](../../module/cms.cont.login.password/plugin.ts#L60-L61) / [cms.cont.trash/plugin.ts#L14-L21](../../module/cms.cont.trash/plugin.ts#L14-L21) / [cms.cont.not_found/plugin.ts#L32-L36](../../module/cms.cont.not_found/plugin.ts#L32-L36) (`isReadable`/Denylist), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (Alias-Owner-Wechsel umgeht Abo-Check).
 
 ---
 
 ## Security-Ideen & Härtung
-
-### 17. Deny-Default fuer maechtige Backend-Module
-
-Maechtige Superuser-Backend-Module (State-Dump, Request-Log, FileEditor, SQL-Konsole, DB-Cleanup, ...) sind ueber die Modul-Achse (`cms.accessRules`, `standard = 0` + Gruppen-Overrides) explizit deleg- und sperrbar — aber niemand setzt den Deny-Standard automatisch; frisch installiert haengen sie nur an den Node-Rechten. Konkret heisst das: Lesezugriff auf den SQL-Konsolen-Node genuegt fuer beliebiges SQL ([db.query/render.ts](../../module/cms.backend.superuser.db.query/render.ts#L17)), Lesezugriff auf den Cleanup-Node fuer `drop-table`/`drop-index` ueber `cms.node.api` ([db.cleanup/nodeApi.ts](../../module/cms.backend.superuser.db.cleanup/nodeApi.ts#L14)). Deny sollte fuer diese Module der Default sein.
-
-Loesungsansatz: das Modul deklariert seinen Standard selbst im Manifest, beim Install wird `module.cms_access` damit vorbelegt:
-
-```ts
-export const cms = {
-  default_access: 0,
-  node: { css: ["pub/main.css"], js: ["pub/main.js"], render },
-};
-```
 
 ### 19. `_`-Settings gibt keine API heraus, auch nicht dem Superuser
 
@@ -503,7 +497,7 @@ Ein Key erbt die vollen Rechte seines Besitzers — bei einem Superuser inklusiv
 ### 282. Formular-Kopie an die eingegebene Adresse als Spam-Relay
 
 Mit "Kopie an diese Adresse" (`is-recipient`) schickt die Site den Formularinhalt an die Adresse, die der
-Besucher eintippt ([qino/module/cms.cont.form.fields/plugin.ts](../../module/cms.cont.form.fields/plugin.ts#L92))
+Besucher eintippt ([qino/module/cms.cont.form.fields/plugin.ts](../../module/cms.cont.form.fields/plugin.ts#L87))
 — frei waehlbarer
 Text an eine frei waehlbare Adresse, ueber den eigenen Mailserver. Gewollt, aber ein bekanntes Missbrauchsmuster;
 Spam-Check und Intake-Limits bremsen es nur.

@@ -6,8 +6,8 @@ Remaining server and frontend/browser performance improvements measured against 
 
 1. **Enable bfcache via `Cache-Control: no-cache` on public GETs (`!ctx.user`)**  
    `qino/module/core/lib/App.ts:214` currently sets `no-cache, no-store` on all HTML responses, which disables Chrome bfcache. Switching unauthenticated GET responses to `no-cache` enables `pageshow.persisted === true` (**0 ms** back/forward navigation).
-2. **Do not load `cms/pub/js/cms.js` for anonymous visitors**  
-   `qino/module/cms.layout.standard.2/plugin.ts:32` (and other layouts) unconditionally adds `cms.js`, even though `cms.frontend` already loads it in edit mode. Removing it for anonymous visitors saves **−16 KB, −5 requests, 0 ms JS** (and drops `<script type=importmap>` + `<script id=qino-data>` when no other scripts are present).
+2. **Do not load `cms/pub/js/cms.js` for anonymous visitors (see also #298 below)**  
+   `qino/module/cms.layout.standard.2/plugin.ts:32` (and other layouts) unconditionally adds `cms.js`, even though `cms.frontend` already loads it in edit mode. Removing it for anonymous visitors saves **−16 KB, −5 requests, 0 ms JS** (and drops `<script type=importmap>` + `<script id=qino-data>` when no other scripts are present). For interactive public pages, see #298 (slimming `cms.js` + `modulepreload`).
 3. **Drop `u2/auto.js` in finished layouts**  
    `qino/module/cms.layout.standard.2/plugin.ts:28` — loads `projects.json` (14.1 KB) and attaches a global `MutationObserver`. Removing it saves **−24 KB, −10 requests** (Load `618 ms → 547 ms`).
 4. **Bundle and minify u2 CSS into a single stylesheet**  
@@ -39,12 +39,11 @@ Remaining server and frontend/browser performance improvements measured against 
 | --- | ---: | ---: | ---: | ---: |
 | 298. Browser-Seiten laden mehr JS als sie brauchen | **** | *** | 12 | ±0 |
 | 306. 3 DB-Queries pro anonymem Request nach Session-Ablauf | **** | *** | 12 | +20 |
-| 338. Unbegrenzte `arrayBuffer()`-Puffer & prozessweite `Map`-Caches | *** | ** | 12 | +50 |
+| 338. Prozessweite `Map`-Caches ohne Eviction & unbegrenzter NDJSON-Puffer | *** | ** | 12 | +50 |
 | 317. Ungecachte Disk-I/O & `magick identify` im Request-Pfad | *** | *** | 9 | +40 |
 | 341. Request-Pfad & N+1 in CMS/Core (`Node.html`, `dbfiles`, `dbtable`, `Intl`, DNS) | *** | *** | 9 | +50 |
 | 171. CMS-Baum macht N+1-Queries | **** | **** | 8 | +140 |
 | 351. Produktversand fragt Tarife einzeln pro Warenkorbposition ab | ** | ** | 8 | +10 |
-| 192. Jeder neue Besucher erzeugt eine Client-Zeile | ** | *** | 6 | +60 |
 | 322. N+1-Queries & blockierende Aufrufe in Modulen | *** | **** | 6 | +80 |
 
 ### 298. Browser-Seiten laden mehr JS als sie brauchen
@@ -66,28 +65,29 @@ Ziel: so schnell laden, wie es technisch geht. Leitlinien:
 
 ### 306. 3 DB-Queries pro anonymem Request nach Session-Ablauf
 
-[login.ts#L39-L45](../../module/core/lib/auth/login.ts#L39-L45), [L64-L69](../../module/core/lib/auth/login.ts#L64-L69), [L154-L156](../../module/core/lib/auth/login.ts#L154-L156): Bleibt `client.usr_id` bei `save_login = false` gesetzt, prüft jeder anonyme Folgerequest erneut gegen die DB; Remember-Me greift zudem nicht für passwort-/usernamelose Accounts.
+[login.ts#L39-L45](../../module/core/lib/auth/login.ts#L39-L45), [L64-L69](../../module/core/lib/auth/login.ts#L64-L69): Bleibt `client.usr_id` bei `save_login = false` gesetzt, prüft jeder anonyme Folgerequest erneut gegen die DB.
 
-### 338. Unbegrenzte `arrayBuffer()`-Puffer & prozessweite `Map`-Caches
+### 338. Prozessweite `Map`-Caches ohne Eviction & unbegrenzter NDJSON-Puffer
 
-- Chunked-`res.arrayBuffer()` ohne Streaming-Limit vor Grössenprüfung: [ai.web/readers/fetch.ts#L28-L31](../../module/ai.web/readers/fetch.ts#L28-L31), [uncdn/plugin.ts#L66-L67](../../module/uncdn/plugin.ts#L66-L67).
 - Unbegrenzte `Map`-Caches ohne Eviction: [locale.currency/lib/rates.ts#L72-L86](../../module/locale.currency/lib/rates.ts#L72-L86) (`days`), [cms.cont.map.openstreet/lib/geocode.ts#L35](../../module/cms.cont.map.openstreet/lib/geocode.ts#L35) (`misses`), [cms.templateParser/mod.ts#L11-L23](../../module/cms.templateParser/mod.ts#L11-L23) (Remote-Templates), [cms.image/imageData.ts#L10](../../module/cms.image/imageData.ts#L10) (`read`-Map).
-- [ops/cms.backend.hosting.backup/host/helper.ts#L449-L465](../../ops/cms.backend.hosting.backup/host/helper.ts#L449-L465), [L774](../../ops/cms.backend.hosting.backup/host/helper.ts#L774), [L791](../../ops/cms.backend.hosting.backup/host/helper.ts#L791): unbegrenzter `restic`-NDJSON-Puffer, fehlende Timeouts/Body-Cancels, ungeclearter 30s-Timer.
+- [ops/cms.backend.hosting.backup/host/helper.ts#L632-L648](../../ops/cms.backend.hosting.backup/host/helper.ts#L632-L648): unbegrenzter `restic`-NDJSON-Puffer.
 
 ### 317. Ungecachte Disk-I/O & `magick identify` im Request-Pfad
 
-[cms.image/imageData.ts#L24-L60](../../module/cms.image/imageData.ts#L24-L60) (Disk-I/O & SVG-Parsing pro `<cms-image>`), [FileTransformer.ts#L139-L190](../../module/core/lib/transform/FileTransformer.ts#L139-L190) & [gifGuard.ts#L13](../../module/core/lib/transform/transformers/gifGuard.ts#L13) (tmpDir + `magick identify` auch bei unbearbeiteten `/dbFile/`-Requests).
+- [cms.image/imageData.ts#L101-L123](../../module/cms.image/imageData.ts#L101-L123): `vectorData()` liest und parst SVGs noch bei jedem `<cms-image>`-Render von Disk (Raster-Metadaten sind inzwischen in-memory gecacht); fehlgeschlagene Preview-Transforms ([imageData.ts#L58-L63](../../module/cms.image/imageData.ts#L58-L63)) werden ohne Negativ-Cache bei jedem Render neu gestartet. Lösungsidee: Breite/Höhe einmalig beim Upload/Ersetzen in `file` speichern.
+- [FileTransformer.ts#L139-L190](../../module/core/lib/transform/FileTransformer.ts#L139-L190) & [gifGuard.ts#L13](../../module/core/lib/transform/transformers/gifGuard.ts#L13): tmpDir + `magick identify` auch bei unbearbeiteten `/dbFile/`-Requests.
+- [gallery.photoswipe1/plugin.ts#L31-L47](../../cms-legacy/cms.cont.gallery.photoswipe1/plugin.ts#L31-L47): ImageMagick pro Request.
 
 ### 341. Request-Pfad & N+1 in CMS/Core (`Node.html`, `dbfiles`, `dbtable`, `Intl`, DNS)
 
-- [cms/lib/Node.ts#L180](../../module/cms/lib/Node.ts#L180): `await fs.isFile(mod.data + "pub/main.css")` pro gerendertem Node im Request-Pfad.
+- [cms/lib/Node.ts#L182](../../module/cms/lib/Node.ts#L182): `await fs.isFile(mod.data + "pub/main.css")` pro gerendertem Node im Request-Pfad.
 - [cms.backend.superuser.dbfiles/plugin.ts#L116-L118](../../module/cms.backend.superuser.dbfiles/plugin.ts#L116-L118): N+1 `await f.used()` über 1000 Zeilen trotz bereits berechneter `COUNT(*)`-Subqueries.
-- [cms.cont.dbtable/lib/query.ts#L54-L60](../../module/cms.cont.dbtable/lib/query.ts#L54-L60), [L113](../../module/cms.cont.dbtable/lib/query.ts#L113) (`boolean` auf Postgres → `"text"`, `listTables()` pro Render); [cms.cont.dbrow/plugin.ts#L35-L38](../../module/cms.cont.dbrow/plugin.ts#L35-L38) (doppeltes `Query.of(node)`).
-- [cms.backend.fin/mod.ts#L14](../../fin/cms.backend.fin/mod.ts#L14) & [locale.currency/mod.ts#L26-L39](../../module/locale.currency/mod.ts#L26-L39) (ungecachtes `new Intl.NumberFormat`); [cms.cont.my.clients/plugin.ts#L40-L45](../../module/cms.cont.my.clients/plugin.ts#L40-L45), [L70](../../module/cms.cont.my.clients/plugin.ts#L70) (neuer `Resolver` pro IP & blockierendes Reverse-DNS im HTML-Render).
+- [cms.cont.dbtable/lib/query.ts#L113](../../module/cms.cont.dbtable/lib/query.ts#L113) (`listTables()` pro Render); [cms.cont.dbrow/plugin.ts#L19](../../module/cms.cont.dbrow/plugin.ts#L19), [L35-L38](../../module/cms.cont.dbrow/plugin.ts#L35-L38) (doppeltes `Query.of(node)`).
+- [cms.backend.fin/mod.ts#L14](../../fin/cms.backend.fin/mod.ts#L14), [locale.currency/mod.ts#L26-L39](../../module/locale.currency/mod.ts#L26-L39) & [cms.backend.calendar/pub/dashboard.js#L25-L27](../../module/cms.backend.calendar/pub/dashboard.js#L25-L27) (ungecachtes `new Intl.NumberFormat` / `Intl.DateTimeFormat` in Schleife); [cms.cont.my.clients/plugin.ts#L40-L45](../../module/cms.cont.my.clients/plugin.ts#L40-L45), [L71](../../module/cms.cont.my.clients/plugin.ts#L71) (neuer `Resolver` pro IP & blockierendes Reverse-DNS im HTML-Render).
 
 ### 171. CMS-Baum macht N+1-Queries
 
-Alle Tree-Serialisierer laufen über `treeToJson()`, das Kinder, Titel und Access pro Node einzeln lädt ([api-exports.ts](../../module/cms/api-exports.ts#L26), [Node.ts](../../module/cms/lib/Node.ts#L92)).
+Alle Tree-Serialisierer laufen über `treeToJson()`, das Kinder, Titel und Access pro Node einzeln lädt ([api-exports.ts](../../module/cms/api-exports.ts#L38-L59), [Node.ts](../../module/cms/lib/Node.ts#L108)).
 
 Vorschlag: Teilbäume ebenenweise laden, Titel/Access gebündelt holen oder die Caches vorfüllen.
 
@@ -95,12 +95,12 @@ Vorschlag: Teilbäume ebenenweise laden, Titel/Access gebündelt holen oder die 
 
 [shippingProvider.cost()](../../shop/cms.shop.shipping.product/plugin.ts#L25) wartet pro Position auf eine eigene Tarifabfrage, auch bei wiederholter Produkt-ID. Die relevanten Staffeln gesammelt laden und pro Position die höchste erreichte Mindestmenge wählen. Zwei Positionen desselben Produkts mit verschiedenen Mengen sowie Mengen unter der ersten Staffel testen.
 
-### 192. Jeder neue Besucher erzeugt eine Client-Zeile
-
-Jeder Request ohne `cid` legt sofort eine `client`-Zeile an ([init.ts](../../module/core/lib/ctx/init.ts#L9), [init.ts](../../module/core/lib/ctx/init.ts#L19)). Aufräumen gibt es nur als manuelle Health-Action ([healthChecks.ts](../../module/cms.backend.system/healthChecks.ts#L168)).
-
-Vorschlag: Client lazy anlegen oder automatische Aufbewahrungsfrist für anonyme Clients.
-
 ### 322. N+1-Queries & blockierende Aufrufe in Modulen
 
-[cms.accessRules/plugin.ts#L42-L60](../../module/cms.accessRules/plugin.ts#L42-L60), [DbTextManager.ts#L58-L67](../../module/core/lib/DbTextManager.ts#L58-L67), [cms.shop.mail/plugin.ts#L62-L65](../../shop/cms.shop.mail/plugin.ts#L62-L65) (blockierender SMTP), [cms.shop.minimum/plugin.ts#L22-L28](../../shop/cms.shop.minimum/plugin.ts#L22-L28), [cms.shop.options/plugin.ts#L15-L20](../../shop/cms.shop.options/plugin.ts#L15-L20), [cms.cont.shop.cart/plugin.ts#L30-L31](../../shop/cms.cont.shop.cart/plugin.ts#L30-L31), [cms.cont.dbtable/lib/types.ts#L94-L108](../../module/cms.cont.dbtable/lib/types.ts#L94-L108), sequenzielle `await t` in ~12 `cms.cont.my.*`-Skripten ([cms.cont.my.totp/pub/main.js#L17-L33](../../module/cms.cont.my.totp/pub/main.js#L17-L33)), [cms.cont.login.password/plugin.ts#L40-L41](../../module/cms.cont.login.password/plugin.ts#L40-L41), [serviceworker/plugin.ts#L21-L24](../../module/serviceworker/plugin.ts#L21-L24), [ai.agent/lib/context.ts#L83-L85](../../module/ai.agent/lib/context.ts#L83-L85), [ai.user_memory/plugin.ts#L63-L70](../../module/ai.user_memory/plugin.ts#L63-L70), [translate.export/plugin.ts#L48-L54](../../module/cms.backend.config.translate.export/plugin.ts#L48-L54).
+[cms.accessRules/plugin.ts#L42-L60](../../module/cms.accessRules/plugin.ts#L42-L60), [DbTextManager.ts#L58-L67](../../module/core/lib/DbTextManager.ts#L58-L67), [cms.shop.mail/plugin.ts#L62-L64](../../shop/cms.shop.mail/plugin.ts#L62-L64) (blockierender SMTP), [cms.shop.minimum/plugin.ts#L22-L28](../../shop/cms.shop.minimum/plugin.ts#L22-L28), [cms.shop.options/plugin.ts#L15-L20](../../shop/cms.shop.options/plugin.ts#L15-L20), [cms.cont.shop.cart/plugin.ts#L32-L43](../../shop/cms.cont.shop.cart/plugin.ts#L32-L43), [cms.cont.dbtable/lib/types.ts#L94-L108](../../module/cms.cont.dbtable/lib/types.ts#L94-L108), sequenzielle `await t` in ~12 `cms.cont.my.*`-Skripten ([cms.cont.my.totp/pub/main.js#L17-L33](../../module/cms.cont.my.totp/pub/main.js#L17-L33)), [ai.user_memory/plugin.ts#L63-L70](../../module/ai.user_memory/plugin.ts#L63-L70), [translate.export/plugin.ts#L48-L54](../../module/cms.backend.config.translate.export/plugin.ts#L48-L54), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (N+1 Subscription-Scans bei `sync()`), [ai.embed/mod.ts#L55-L57](../../module/ai.embed/mod.ts#L55-L57) (redundante `candidates()`-Query), [wp.workflow/plugin.ts#L56-L59](../../wp/wp.workflow/plugin.ts#L56-L59) (N+1 auf `?wp_preview=`), [xlsx.ts#L12-L30](../../module/core/lib/sheet/xlsx.ts#L12-L30) (Allokationen), Admin-Perf: [superuser.module/stores.ts#L159](../../module/cms.backend.superuser.module/stores.ts#L159), [superuser.db.score/render.ts#L36-L41](../../module/cms.backend.superuser.db.score/render.ts#L36-L41), [cms.backend.ai/render.ts#L186-L254](../../module/cms.backend.ai/render.ts#L186-L254), [cms.backend.ai/lib/sources.ts#L258-L262](../../module/cms.backend.ai/lib/sources.ts#L258-L262), [ai/lib/batch.ts#L64](../../module/ai/lib/batch.ts#L64).
+
+### 278. Extrahierter Dateitext gehört nicht in die Zeile `file`
+
+`file.text` hält den extrahierten Text einer Datei als Suchindex ([DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L325)). Jedes `SELECT f.*` (Dateiliste `LIMIT 1000`, Filebrowser `LIMIT 500`, CMS-Dateisuche) lädt den Volltext jeder Zeile mit, ohne ihn je zu rendern; deshalb deckelt `MAX_TEXT` bei 8'000 Zeichen.
+
+Vorschlag: eigene Tabelle für den Text (Schlüssel `file_id` oder `md5` noch zu entscheiden), Fulltext-Index dort, Suche per Join. `file.*` wird wieder leicht und `hpos`/`vpos` bleiben unberührt.
