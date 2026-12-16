@@ -118,3 +118,16 @@ test("serveFile: given headers replace the defaults", () => inDir(async (dir) =>
   assertEquals(res.status, 304);
   assertEquals(res.headers.get("content-type"), "text/plain");
 }));
+
+test("serveFile: RAM cache serves repeat reads and invalidates on write or remove", () => inDir(async (dir) => {
+  const path = dir + "/cached.css";
+  await fs.write(path, "body{color:red}");
+  assertEquals(await (await get(path)).text(), "body{color:red}");
+  assertEquals(await (await get(path)).text(), "body{color:red}");
+
+  await fs.write(path, "body{color:blue}");
+  assertEquals(await (await get(path)).text(), "body{color:blue}");
+
+  await fs.remove(path);
+  assertEquals((await get(path)).status, 404);
+}));

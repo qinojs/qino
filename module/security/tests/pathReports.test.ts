@@ -61,5 +61,6 @@ test("security: environment variants and exposed configuration or backup files s
   assertEquals(reports(app).length, paths.length);
   assertEquals(routed, []);
   assertEquals((await get(app, "10.0.0.20", "assets/app.env.js")).status, 200);
-  assertEquals(routed, ["assets/app.env.js"]);
+  assertEquals((await get(app, "10.0.0.20", "de/backend/superuser/server-status")).status, 200);
+  assertEquals(routed, ["assets/app.env.js", "de/backend/superuser/server-status"]);
 }));

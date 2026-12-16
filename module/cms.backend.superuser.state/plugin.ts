@@ -1,6 +1,6 @@
 import { backend } from "@qino/qino/cms.backend";
 import { dump } from "@nuxodin/dump";
-import { $item, html, sys } from "@qino/qino";
+import { $item, html, serveFile, sys } from "@qino/qino";
 
 import type { HtmlString, App, Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -29,6 +29,7 @@ function renderState(node: Node, { ctx }: { ctx: Ctx }) {
   return html`
     ${dumpBox("Server / app", node.app, 2)}
     ${dumpBox("Context", ctx, 2)}
+    ${dumpBox("File cache", serveFile.cache(), 3)}
     ${clientCtxBox("Client / ctx (qino.js)")}`;
 }
 

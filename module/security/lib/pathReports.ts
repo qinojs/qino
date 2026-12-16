@@ -9,9 +9,9 @@ export const suspiciousPaths = (app: App, signal: AbortSignal): void => report(a
   early: true,
   weight: 15,
   reason: "suspicious path",
-  starts: ["_profiler/", "vendor/phpunit/", "wp-admin/install.php", ".env.", ".env-"],
+  starts: ["_profiler/", "vendor/phpunit/", "wp-admin/install.php", ".env.", ".env-", "server-status", "server-info"],
   segments: [".env", ".git", ".svn", ".hg", ".htaccess", ".htpasswd", ".aws", ".ssh", ".ds_store", "config.php", "backup.zip"],
-  contains: ["phpinfo", "php-info", "_environment", "server-status", "server-info", "wp-config", "/.env.", "/.env-"],
+  contains: ["phpinfo", "php-info", "_environment", "wp-config", "/.env.", "/.env-"],
   ends: [".sql", ".bak", ".swp"],
 });
 
