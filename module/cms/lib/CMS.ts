@@ -28,6 +28,7 @@ export class CMS extends Emitter<CmsEvents> {
 
   #nodes = new Map<number, Promise<Node>>();
   #idsByUrl = new Map<string, number>(); // page url → id; hits only (misses are arbitrary urls)
+  #layoutPages = new Map<string, Promise<Node>>();
 
   constructor(app: App) {
     super();
@@ -51,6 +52,7 @@ export class CMS extends Emitter<CmsEvents> {
   }
 
   clearCache(id?: number) {
+    this.#layoutPages.clear();
     id === undefined ? (this.#nodes.clear(), this.#idsByUrl.clear()) : this.#nodes.delete(Number(id));
   }
 
@@ -95,15 +97,18 @@ export class CMS extends Emitter<CmsEvents> {
   }
 
   /** Global page of a layout module (below system/layout), created if missing */
-  async layoutPage(module: string): Promise<Node> {
-    const system = await (await this.node(1)).child("system", { access: 0, visible: false, searchable: false });
-    const layouts = await system.child("layout", { access: 1, visible: false });
-    let page = (await layouts.children({ module })).values().next().value;
-    if (!page) {
-      page = await layouts.createChild({ module, name: module, access: 1 });
-      await page.title(this.app.languages.def, module);
-    }
-    return page;
+  layoutPage(module: string): Promise<Node> {
+    const pages = scopeCache(this.#layoutPages, "cms.layoutPages", () => new Map<string, Promise<Node>>());
+    return pages.getOrInsertComputed(module, () => (async () => {
+      const system = await (await this.node(1)).child("system", { access: 0, visible: false, searchable: false });
+      const layouts = await system.child("layout", { access: 1, visible: false });
+      let page = (await layouts.children({ module })).values().next().value;
+      if (!page) {
+        page = await layouts.createChild({ module, name: module, access: 1 });
+        await page.title(this.app.languages.def, module);
+      }
+      return page;
+    })().catch((e) => { pages.delete(module); throw e; }));
   }
 
   async nodeFromRequest(): Promise<Node> {
