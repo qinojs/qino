@@ -92,6 +92,7 @@ async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown
 
 export const cms = {
   node: {
+    access: 1,
     js: ["pub/main.js"],
     render,
   },

@@ -78,4 +78,4 @@ async function widget(app: App, page: Node): Promise<HtmlString> {
 
 export const backendDashboardWidget = (app: App, page: Node): Promise<HtmlString> => finTexts(app, () => widget(app, page));
 
-export const cms = { node: { render: inFin(render) } };
+export const cms = { node: { access: 1, render: inFin(render) } };

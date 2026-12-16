@@ -114,6 +114,7 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
 
 export const cms = {
   node: {
+    access: 1,
     render,
   },
 };

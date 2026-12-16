@@ -203,6 +203,7 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString | str
 
 export const cms = {
   node: {
+    access: 1,
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,

@@ -14,7 +14,7 @@ export default async function (panel: Node, id: number, picker: () => Promise<{ 
   // whatever module shows it; it moves between categories only from one
   const parent = await event.parent(), movable = parent?.vs.module === "cms.cont.event.category";
   if (access < 2 && !await event.isReadable()) throw new AccessError();
-  const write = await panel.access() >= 2 && access >= 2;
+  const write = access >= 2;
   // its own category among them, also beyond the hundred the picker lists
   const categories = movable ? await picker() : [];
   if (movable && !categories.some((category) => category.node.id === parent.id))

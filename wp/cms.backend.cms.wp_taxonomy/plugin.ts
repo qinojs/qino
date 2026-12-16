@@ -195,4 +195,4 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${Number(total)}</b> ${app.t`terms`}</div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { access: 1, render } };

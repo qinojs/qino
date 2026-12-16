@@ -117,4 +117,4 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
   return { error: "unknown action" };
 }
 
-export const cms = { node: { render, api, settingsSchema, parts: { groups }, js: ["pub/main.js"] } };
+export const cms = { node: { access: 1, render, api, settingsSchema, parts: { groups }, js: ["pub/main.js"] } };

@@ -153,4 +153,4 @@ async function api(node: Node, vars: Record<string, unknown>) {
   return saved;
 }
 
-export const cms = { node: { render, api, js: ["../cms.backend.shop/pub/rows.js", "pub/main.js"] } };
+export const cms = { node: { access: 1, render, api, js: ["../cms.backend.shop/pub/rows.js", "pub/main.js"] } };

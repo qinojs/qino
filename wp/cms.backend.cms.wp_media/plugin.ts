@@ -209,4 +209,4 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${Number(count)}</b> ${app.t`media files`}</div>`;
 }
 
-export const cms = { node: { render, js: ["pub/main.js"] } };
+export const cms = { node: { access: 1, render, js: ["pub/main.js"] } };

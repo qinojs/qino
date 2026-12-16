@@ -94,6 +94,7 @@ async function pageGroupAccess(db: App["db"], page: Node, groups: Record<string,
 
 export const cms = {
   node: {
+    access: 1,
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,

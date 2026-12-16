@@ -22,4 +22,4 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   return html`<div>${html.join(buttons, "\n")}</div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { access: 2, render } };

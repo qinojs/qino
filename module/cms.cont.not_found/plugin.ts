@@ -86,6 +86,7 @@ async function renderEditBox(node: Node, ctx: Ctx) {
 
 export const cms = {
   node: {
+    access: 2,
     render,
   },
 };

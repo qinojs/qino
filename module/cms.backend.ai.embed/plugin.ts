@@ -92,4 +92,4 @@ async function api(node: Node, vars: any) {
   } catch (e) { return { ok: false, message: errMsg(e) }; }
 }
 
-export const cms = { node: { js: ["pub/main.js"], render, api } };
+export const cms = { node: { access: 1, js: ["pub/main.js"], render, api } };

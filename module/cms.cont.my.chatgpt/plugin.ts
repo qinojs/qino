@@ -4,7 +4,7 @@ import { connections, models } from "@qino/qino/ai.chatgpt";
 import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
-export const cms = { node: { render } };
+export const cms = { node: { access: 2, render } };
 
 export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const t = node.app.t;

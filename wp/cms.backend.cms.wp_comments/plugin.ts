@@ -177,4 +177,4 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${Number(pending)}</b> ${app.t`pending`}, <b>${Number(approved)}</b> ${app.t`approved`}</div>`;
 }
 
-export const cms = { node: { render, js: ["pub/main.js"] } };
+export const cms = { node: { access: 1, render, js: ["pub/main.js"] } };

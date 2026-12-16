@@ -141,4 +141,4 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${Number(count)}</b> ${app.t`field groups`}</div>`;
 }
 
-export const cms = { node: { render, js: ["pub/main.mjs"], css: ["pub/main.css"] } };
+export const cms = { node: { access: 1, render, js: ["pub/main.mjs"], css: ["pub/main.css"] } };

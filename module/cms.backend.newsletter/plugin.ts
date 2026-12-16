@@ -37,6 +37,7 @@ ${latestIssues(page, 5)}
 
 export const cms = {
   node: {
+    access: 1,
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,

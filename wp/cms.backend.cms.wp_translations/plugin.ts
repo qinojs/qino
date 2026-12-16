@@ -131,4 +131,4 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${langs.length}</b> ${app.t`languages`} (${langs.join(", ")})</div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { access: 1, render } };

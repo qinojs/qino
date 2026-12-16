@@ -13,6 +13,7 @@ export async function install({ app }: { app: App }): Promise<void> {
 
 export const cms = {
   node: {
+    access: 1,
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,

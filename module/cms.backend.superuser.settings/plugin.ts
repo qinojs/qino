@@ -24,6 +24,7 @@ function render(_node: unknown, { ctx }: { ctx: Ctx }) {
 
 export const cms = {
   node: {
+    access: 1,
     render,
   },
 };

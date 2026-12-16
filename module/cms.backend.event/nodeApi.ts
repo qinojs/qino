@@ -14,7 +14,7 @@ export default async function (node: Node, input: {
   event?: Parameters<typeof edit>[1] & { id: number };
 }) {
   const ctx = getCtx();
-  if (!ctx.userId || !await node.isReadable() || await node.access() < 2) throw new AccessError();
+  if (!ctx.userId || !await node.isReadable()) throw new AccessError();
   // an event, whatever module shows it, or a category to create and move them in
   const target = async (id: number, module?: string) => {
     const item = await node.cms.node(Number(id));
@@ -41,8 +41,7 @@ export default async function (node: Node, input: {
   if (input.create) {
     const title = typeof input.create.title === "string" ? input.create.title.trim() : "";
     if (!title) throw new ApiError(400, "A title is required");
-    const { access } = await node.cms.fire("module:access", { module: EVENT, user: ctx.user ?? undefined, access: ADMIN });
-    if (access < ADMIN) throw new AccessError();
+    if (await node.cms.moduleAccess(EVENT, ctx.user) < ADMIN) throw new AccessError();
     const parent = await target(input.create.parent, CATEGORY);
     // new events start private, owned by their creator
     const child = await node.db.transaction(async () => {

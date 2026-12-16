@@ -216,6 +216,12 @@ test("cms.cont.dbtable: an editor neither inserts a list nor changes what it rea
     const other = await page.createCont({ module: "cms.cont.flexible" });
     await call(editor, "PUT", `${other.id}/settings/table`, { value: "usr" });
     await assertRejects(() => call(editor, "PUT", `${other.id}/module`, { module: "cms.cont.dbtable" }), AccessError);
+    // not even when a site opens the module to editors: what the list reaches stays the superuser's
+    const open = new AbortController();
+    cms(app).on("module:access", (e) => { e.access = 3; }, { signal: open.signal });
+    await assertRejects(() => call(editor, "PUT", `${other.id}/module`, { module: "cms.cont.dbtable" }), AccessError);
+    await call(editor, "POST", `${page.id}/contents`, { module: "cms.cont.dbtable" });
+    open.abort();
 
     // how it shows stays the editor's, and the data too
     await call(editor, "PUT", `${node.id}/settings/limit`, { value: 5 });

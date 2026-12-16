@@ -60,6 +60,7 @@ function list(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown> }) {
 
 export const cms = {
   node: {
+    access: 1,
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,

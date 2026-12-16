@@ -11,4 +11,4 @@ export async function install({ app }: { app: App }): Promise<void> {
   await backend.install(app, name, { en: "Search", de: "Suchen" });
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { access: 1, render } };

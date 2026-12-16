@@ -14,7 +14,7 @@ export async function install({ app }: { app: App }): Promise<void> {
   await backend.install(app, name, { en: "Cleanup", de: "Aufräumen" });
 }
 
-export const cms = { node: { js: ["pub/main.js"], render, api } };
+export const cms = { node: { access: 1, js: ["pub/main.js"], render, api } };
 
 async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
   const result = await nodeApi(node, vars);

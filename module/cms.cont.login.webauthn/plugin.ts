@@ -12,6 +12,7 @@ const settingsSchema = {
 
 export const cms = {
   node: {
+    access: 2,
     js: ["pub/main.js"],
     render,
     settingsSchema,

@@ -50,6 +50,7 @@ const api = (node: Node, vars: Record<string, unknown>) => {
 
 export const cms = {
   node: {
+    access: 2,
     render,
     widget: "pub/widget.js",
     api,

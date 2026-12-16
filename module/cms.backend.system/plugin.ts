@@ -151,6 +151,7 @@ async function healthItem(node: Node, { vars }: { vars: Record<string, unknown> 
 
 export const cms = {
   node: {
+    access: 1,
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,

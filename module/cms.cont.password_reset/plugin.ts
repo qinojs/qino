@@ -58,4 +58,4 @@ async function body(node: Node, ctx: Ctx) {
   </form>`;
 }
 
-export const cms = { node: { js: ["pub/main.js"], render, api } };
+export const cms = { node: { access: 2, js: ["pub/main.js"], render, api } };

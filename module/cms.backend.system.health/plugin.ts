@@ -84,6 +84,7 @@ function render(node: Node) {
 
 export const cms = {
   node: {
+    access: 1,
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,

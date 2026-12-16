@@ -14,4 +14,4 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
   await backend.uninstall(app, name);
 }
 
-export const cms = { node: { render: renderDashboard } };
+export const cms = { node: { access: 1, render: renderDashboard } };

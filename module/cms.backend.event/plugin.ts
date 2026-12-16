@@ -21,4 +21,4 @@ export async function backendEdit(node: Node) {
   if (await get(node)) return node.app.t.in(manifest.name)`Edit event in the backend`;
 }
 
-export const cms = { node: { render, parts: { list }, api, js: ["pub/main.js"], css: ["pub/main.css"] } };
+export const cms = { node: { access: 1, render, parts: { list }, api, js: ["pub/main.js"], css: ["pub/main.css"] } };

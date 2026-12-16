@@ -77,6 +77,7 @@ const list = (node: Node, args: Args) => node.app.t.with("cms.seo", () => listRo
 
 export const cms = {
   node: {
+    access: 1,
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,

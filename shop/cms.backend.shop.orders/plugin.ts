@@ -131,4 +131,4 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
   return { ok: true };
 }
 
-export const cms = { node: { render, api, css: ["pub/main.css"], js: ["pub/main.js"] } };
+export const cms = { node: { access: 1, render, api, css: ["pub/main.css"], js: ["pub/main.js"] } };

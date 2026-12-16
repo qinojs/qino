@@ -62,6 +62,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
 
 export const cms = {
   node: {
+    access: 2,
     render,
     settingsSchema,
     js: ["pub/main.js"],

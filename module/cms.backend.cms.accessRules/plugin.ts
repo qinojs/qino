@@ -87,6 +87,7 @@ async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown
     if (!row) continue;
     total++;
     const std = row.cms_access == null ? "" : String(row.cms_access);
+    const own = String(mod.plugin.cms.node.access ?? ""); // the module's own level, in force without a standard
     const cells = groupRows.map((g) => {
       const raw = String(overrides.get(`${module}:${g.id}`) ?? "");
       // show the effective value — an override above the group's CAP is clamped by it
@@ -97,7 +98,7 @@ async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown
       <td><input type=checkbox data-check>
       <td>${module}
       <td style="text-align:right">${Number(row.used) || ""}
-      <td class=-cell data-kind=standard data-module="${module}" v="${std}">${word[std]}
+      <td class=-cell data-kind=standard data-module="${module}" data-own="${own}" v="${std}">${std === "" && own ? `(${word[own]})` : word[std]}
       ${cells}`);
   }
 
@@ -167,6 +168,7 @@ export function backendDashboardWidget(app: App): Promise<HtmlString> {
 
 export const cms = {
   node: {
+    access: 1,
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,

@@ -56,6 +56,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
 export const cms = {
   node: {
+    access: 2,
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,

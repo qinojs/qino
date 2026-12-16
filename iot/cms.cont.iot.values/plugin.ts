@@ -43,6 +43,7 @@ async function render(node: Node) {
 
 export const cms = {
   node: {
+    access: 2,
     render,
     settingsSchema: {
       properties: {

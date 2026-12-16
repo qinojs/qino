@@ -135,5 +135,5 @@ async function render(node: Node) {
 }
 
 export const cms = {
-  node: { js: ["pub/main.js"], render, api },
+  node: { access: 1, js: ["pub/main.js"], render, api },
 };

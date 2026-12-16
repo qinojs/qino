@@ -3,7 +3,7 @@ import { html } from "@qino/qino";
 import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
-export const cms = { node: { js: ["pub/main.js"], render } };
+export const cms = { node: { access: 2, js: ["pub/main.js"], render } };
 
 /** A user's image: saved as soon as one is chosen. */
 function render(node: Node, { ctx }: { ctx: Ctx }) {

@@ -48,6 +48,7 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
 
 export const cms = {
   node: {
+    access: 2,
     render,
     api,
     js: ["pub/main.js"],

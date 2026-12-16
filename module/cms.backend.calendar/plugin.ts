@@ -72,4 +72,4 @@ async function api(_node: Node, { save, ...period }: Period & { sources?: string
   return entries(ctx, { ...period, sources: selected ?? selection(ctx) });
 }
 
-export const cms = { node: { css: ["pub/main.css"], js: ["pub/main.js"], render, api } };
+export const cms = { node: { access: 1, css: ["pub/main.css"], js: ["pub/main.js"], render, api } };

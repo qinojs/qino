@@ -29,4 +29,4 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 </div>`;
 }
 
-export const cms = { node: { render, js: ["../cms.shop/pub/shop.js", "pub/main.js"], css: ["pub/main.css"], settingsSchema } };
+export const cms = { node: { access: 2, render, js: ["../cms.shop/pub/shop.js", "pub/main.js"], css: ["pub/main.css"], settingsSchema } };

@@ -52,4 +52,4 @@ function detail(node: Node, order: Order, back: string): Promise<HtmlString> {
 </div>`;
 }
 
-export const cms = { node: { render, js: ["../cms.shop/pub/shop.js", "pub/main.js"] } };
+export const cms = { node: { access: 2, render, js: ["../cms.shop/pub/shop.js", "pub/main.js"] } };

@@ -30,4 +30,4 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   </div>`;
 }
 
-export const cms = { node: { render, css: ["pub/main.css"] } };
+export const cms = { node: { access: 2, render, css: ["pub/main.css"] } };

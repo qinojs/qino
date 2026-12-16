@@ -46,6 +46,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
 
 export const cms = {
   node: {
+    access: 2,
     render,
     api,
     settingsSchema,

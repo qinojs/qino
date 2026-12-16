@@ -38,4 +38,4 @@ async function rows(app: App): Promise<Rows> {
   };
 }
 
-export const cms = { node: rowsPage(async (app) => [await rows(app)]) };
+export const cms = { node: { ...rowsPage(async (app) => [await rows(app)]), access: 1 } };

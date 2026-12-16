@@ -20,4 +20,4 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 </form>`;
 }
 
-export const cms = { node: { render, settingsSchema } };
+export const cms = { node: { access: 2, render, settingsSchema } };

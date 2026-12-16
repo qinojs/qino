@@ -27,7 +27,7 @@ test("event management uses CMS categories, checks both permission levels and pa
     const { panel, page, category, hidden } = await requestStorage.run(admin, async () => {
       await install({ app });
       const panel = (await tree(app).nodeByModule("cms.backend.event"))!;
-      await panel.changeUser(editorId, 2);
+      await panel.changeUser(editorId, 1); // reading the panel is using it, the events decide
       await panel.changeUser(readerId, 1);
       const page = await root.createChild({ module: "cms.layout.standard.1", access: 1, online_start: 0, online_end: 0 });
       await page.title("en", "Event venue");

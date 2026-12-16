@@ -156,6 +156,7 @@ const settingsSchema = { properties: {
 
 export const cms = {
   node: {
+    access: 2,
     render,
     parts: { list },
     api,

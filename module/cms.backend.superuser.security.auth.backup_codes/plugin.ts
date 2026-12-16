@@ -10,7 +10,7 @@ import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
 
-export const cms = { node: { render } };
+export const cms = { node: { access: 1, render } };
 
 export async function install({ app }: { app: App }): Promise<void> {
   await backend.takeOver(app, "cms.backend.superuser.auth.backup_codes", name);

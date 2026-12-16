@@ -37,6 +37,7 @@ async function widget(app: App, page: Node): Promise<HtmlString> {
 
 export const cms = {
   node: {
+    access: 1,
     js: ["pub/main.js"],
     render: inFin(render),
     api: inFin(api),

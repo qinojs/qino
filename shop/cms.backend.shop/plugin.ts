@@ -78,7 +78,7 @@ function render(node: Node): Promise<HtmlString> {
 </div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { access: 1, render } };
 /** For the backend dashboard: the figures, and the latest placed orders that are not canceled. */
 async function backendDashboardWidget(app: App, page: Node): Promise<HtmlString> {
   const t = shopT(app);

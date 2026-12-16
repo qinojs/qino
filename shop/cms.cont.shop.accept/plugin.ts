@@ -8,4 +8,4 @@ const render = (node: Node) => html.async`<label>
   ${node.cms.text(node, "agb", { tag: "span", initial: { de: "Ich akzeptiere die AGB", en: "I accept the terms" } })}
 </label>`;
 
-export const cms = { node: { render } };
+export const cms = { node: { access: 2, render } };

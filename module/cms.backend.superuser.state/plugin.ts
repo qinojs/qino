@@ -98,6 +98,7 @@ export function backendDashboardWidget(app: App): Promise<HtmlString> {
 
 export const cms = {
   node: {
+    access: 1,
     js: ["pub/main.js"],
     render,
     parts: {

@@ -114,4 +114,4 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${Number(rules)}</b> ${app.t`rules`}, <b>${Number(errors)}</b> 404s</div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { access: 1, render } };

@@ -60,6 +60,7 @@ async function plot(node: Node, { vars: period = {} }: { vars?: { start?: string
 }
 
 export const cms = { node: {
+  access: 2,
   render: (node: Node) => html.async`<div><div cms-part=plot>${plot(node)}</div></div>`,
   parts: { plot },
   js: ["pub/main.js"],

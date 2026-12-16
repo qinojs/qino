@@ -66,6 +66,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
 export const cms = {
   node: {
+    access: 1,
     js: ["pub/main.js"],
     css: ["pub/main.css"],
     render,

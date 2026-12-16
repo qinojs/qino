@@ -102,4 +102,4 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   </div>`;
 }
 
-export const cms = { node: { render, js: ["pub/main.js"] } };
+export const cms = { node: { access: 1, render, js: ["pub/main.js"] } };

@@ -1,5 +1,5 @@
 import { sql, sqlSearch, unhee } from "@qino/qino";
-import { ADMIN, cms, thumbUrl, WRITE } from "@qino/qino/cms";
+import { cms, thumbUrl, WRITE } from "@qino/qino/cms";
 
 import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -13,7 +13,7 @@ export async function allowed(ctx: Ctx, pid: number): Promise<boolean> {
   if (!ctx.user) return false;
   const cm = cms(ctx.app);
   if (await (await cm.node(pid)).access() < WRITE) return false;
-  return (await cm.fire("module:access", { module: "cms.frontend.search", user: ctx.user, access: ADMIN })).access >= WRITE;
+  return await cm.moduleAccess("cms.frontend.search", ctx.user) >= WRITE;
 }
 
 async function nodeUrl(node: Node, ctx: Ctx) {

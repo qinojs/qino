@@ -48,7 +48,7 @@ export function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${exportable(app).length}</b> ${app.t`tables ready to export`}</div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { access: 1, render } };
 
 export const api = {
   download: {

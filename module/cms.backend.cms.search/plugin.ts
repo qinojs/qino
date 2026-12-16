@@ -64,4 +64,4 @@ async function render(node: Node) {
   </div>`;
 }
 
-export const cms = { node: { render } };
+export const cms = { node: { access: 1, render } };

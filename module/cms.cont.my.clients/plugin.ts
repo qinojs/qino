@@ -5,7 +5,7 @@ import * as u2 from "@qino/qino/u2";
 import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
-export const cms = { node: { js: ["pub/main.js"], render, api } };
+export const cms = { node: { access: 2, js: ["pub/main.js"], render, api } };
 
 /** Sign the user out on another device: sessions, remembered login, link. */
 export async function api(node: Node, vars: Record<string, unknown>): Promise<Record<string, unknown> | null> {

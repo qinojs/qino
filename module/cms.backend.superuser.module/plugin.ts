@@ -22,5 +22,5 @@ function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string
 export { backendDashboardWidget };
 
 export const cms = {
-  node: { css: ["pub/main.css"], js: ["pub/main.js"], render, api },
+  node: { access: 1, css: ["pub/main.css"], js: ["pub/main.js"], render, api },
 };

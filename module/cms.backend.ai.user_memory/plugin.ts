@@ -167,4 +167,4 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
   } catch (e) { return { ok: false, message: errMsg(e) }; }
 }
 
-export const cms = { node: { js: ["pub/main.js"], render, api, parts: { users, list, memories, sessions } } };
+export const cms = { node: { access: 1, js: ["pub/main.js"], render, api, parts: { users, list, memories, sessions } } };

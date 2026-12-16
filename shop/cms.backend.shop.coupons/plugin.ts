@@ -36,4 +36,4 @@ const tables = async (app: App): Promise<Rows[]> => {
   }];
 };
 
-export const cms = { node: rowsPage(tables) };
+export const cms = { node: { ...rowsPage(tables), access: 1 } };

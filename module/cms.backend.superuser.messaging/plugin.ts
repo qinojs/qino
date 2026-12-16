@@ -534,4 +534,4 @@ export async function backendDashboardWidget(app: App, page?: Node): Promise<Htm
   })}</table></div>` : ""}`;
 }
 
-export const cms = { node: { css: ["pub/main.css"], js: ["pub/main.js"], render, parts: { list }, api } };
+export const cms = { node: { access: 1, css: ["pub/main.css"], js: ["pub/main.js"], render, parts: { list }, api } };

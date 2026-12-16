@@ -394,19 +394,17 @@ async function handleRoute(app: App, ctx: Ctx, name: string, id: number) {
   throw new Output("ok");
 }
 
-/** Only a superuser inserts nodes of the module `name` and changes their CONFIG; code without a user may. */
+/** Only a superuser changes the CONFIG of nodes of the module `name`; code without a user may. */
 export function guard(app: App, signal: AbortSignal, name = NAME) {
-  cmsOf(app).on("module:access", (e) => {
-    if (e.module === name && !e.user?.superuser) e.access = Math.min(e.access, 2); // 3 = insertable
-  }, { signal });
   app.db.on("table:update-before", async ({ table, id, data }) => {
-    if (String(table) !== "page" || data?.settings === undefined) return;
+    if (String(table) !== "page" || data?.settings === undefined && data?.module === undefined) return;
     const user = requestStorage.getStore()?.user;
     if (!user || user.superuser) return;
     const pageId = Number(table.entryIdValues(id)?.id);
     const row = await app.db.row`SELECT module, settings FROM page WHERE id = ${pageId}`;
-    if (row?.module !== name) return;
-    const [old, next] = [row.settings, data.settings].map((v) => JSON.parse(String(v || "{}")));
+    if (!row || (data.module ?? row.module) !== name) return;
+    // a node of another module may hold any settings: they count as new when it becomes a list
+    const [old, next] = [row.module === name && row.settings, data.settings ?? row.settings].map((v) => JSON.parse(String(v || "{}")));
     if (CONFIG.every((key) => isDeepStrictEqual(old[key], next[key]))) return;
     cmsOf(app).clearCache(pageId); // its settings hold the refused value
     throw new AccessError("Only a superuser sets up what the list reaches");
@@ -420,6 +418,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
 
 export const cms = {
   node: {
+    access: 2,
     render,
     api,
     settingsSchema,

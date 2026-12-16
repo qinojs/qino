@@ -10,7 +10,7 @@ const settingsSchema = {
   },
 };
 
-export const cms = { node: { js: ["pub/main.js"], render, settingsSchema } };
+export const cms = { node: { access: 2, js: ["pub/main.js"], render, settingsSchema } };
 
 function render(node: Node, { ctx }: { ctx: Ctx }) {
   const t = node.app.t.in("cms.cont.my.phones");

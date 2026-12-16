@@ -20,5 +20,5 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 export { widget as backendDashboardWidget };
 
 export const cms = {
-  node: { render, api, js: ["pub/main.js"], parts: views },
+  node: { access: 1, render, api, js: ["pub/main.js"], parts: views },
 };

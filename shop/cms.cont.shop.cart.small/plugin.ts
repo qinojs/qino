@@ -42,4 +42,4 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   return html.async`<div>${url ? html.async`<a href="${url}"${label}>${body}</a>` : body}</div>`;
 }
 
-export const cms = { node: { render, js: ["../cms.shop/pub/shop.js", "pub/main.js"], settingsSchema } };
+export const cms = { node: { access: 2, render, js: ["../cms.shop/pub/shop.js", "pub/main.js"], settingsSchema } };

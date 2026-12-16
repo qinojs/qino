@@ -96,7 +96,7 @@ export default async function render(node: Node, { ctx, vars = {}, listOnly = fa
       ${rows.length > PER_PAGE ? html.async`<a href="${link({ page: page + 1 })}">${t`Next`}</a>` : ""}
     </nav>`;
   if (listOnly) return list;
-  const targets = await node.access() >= 2 ? categories.filter((item) => item.write && item.node.vs.module === CATEGORY) : [];
+  const targets = categories.filter((item) => item.write && item.node.vs.module === CATEGORY);
   return html.async`<div class="u2-card cms-events" style="flex:0 1 auto">
     <div class=-head>${t`Events`}</div>
     <form data-event-filter method=get action="${self}">${backend.toFields(self)}

@@ -11,7 +11,7 @@ import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
 
-export const cms = { node: { js: ["pub/main.js"], render, api } };
+export const cms = { node: { access: 1, js: ["pub/main.js"], render, api } };
 
 export async function install({ app }: { app: App }): Promise<void> {
   await backend.takeOver(app, "cms.backend.superuser.auth.totp", name);
