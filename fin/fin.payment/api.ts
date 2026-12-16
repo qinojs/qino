@@ -1,40 +1,39 @@
 import { Access, s, sql } from "@qino/qino";
-import { visible, whose, WHOSE } from "@qino/qino/fin";
+import { found, OF_USER } from "@qino/qino/fin";
 
 import { cancel, record, refund, sync } from "./mod.ts";
 
 import type { ApiTree, Ctx, Params, Row } from "@qino/qino";
 
-/** A payment as the api shows it; the provider's own state (`data`) only to a superuser. */
-function shown({ data, ...row }: Row, ctx: Ctx) {
+/** A payment as the api shows it: its JSON read. */
+function shown(row: Row) {
   const json = (value: unknown) => JSON.parse(String(value ?? "null"));
-  return { ...row, payer: json(row.payer), ...ctx.user?.superuser ? { data: json(data) } : {} };
+  return { ...row, payer: json(row.payer), data: json(row.data) };
 }
 
-/** A superuser does anything here; a user reads their own payments. Paying an invoice starts at
- *  the invoice (`fin.invoice/<id>/pay`); what moved only a provider or the bank says. */
+/** Payments are a superuser's. Paying an invoice starts at the invoice (`fin.invoice/<id>/pay`);
+ *  what moved only a provider or the bank says. */
 export const api: ApiTree = {
   payments: {
     get: {
-      description: "Payments, newest first: one's own; a superuser asks for another's or all",
-      access: Access.USER,
+      description: "Payments, newest first",
+      access: Access.SUPERUSER,
       query: s.object({
         status: s.optional(s.string().describe("pending, processing, paid, failed, canceled, expired, refunded")),
         ref: s.optional(s.string().describe("What it is for: fin.invoice:7")),
-        ...WHOSE,
+        ...OF_USER,
         offset: s.optional(s.number()),
       }),
-      execute: async ({ status, ref, usrId, all, offset }: Params, ctx: Ctx) => {
-        const usr = whose(ctx, { usrId, all });
+      execute: async ({ status, ref, usrId, offset }: Params, ctx: Ctx) => {
         const where = [
-          usr === undefined ? null : sql`usr_id = ${usr}`,
+          usrId == null ? null : sql`usr_id = ${Number(usrId)}`,
           status ? sql`status = ${status}` : null,
           ref ? sql`ref = ${ref}` : null,
         ].filter(term => term != null);
         const rows = await ctx.app.db.query`SELECT * FROM payment
           WHERE ${where.length ? sql.join(where, " AND ") : sql`${true}`}
           ORDER BY id DESC LIMIT 100 OFFSET ${Number(offset ?? 0)}`;
-        return rows.map((row) => shown(row, ctx));
+        return rows.map(shown);
       },
     },
     post: {
@@ -62,11 +61,11 @@ export const api: ApiTree = {
     ":payment": {
       paramSchema: s.number().describe("Payment id"),
       resolve: async (id: number, ctx: Ctx) =>
-        visible(ctx, await ctx.app.db.row`SELECT * FROM payment WHERE id = ${id}`, `payment ${id}`),
+        found(await ctx.app.db.row`SELECT * FROM payment WHERE id = ${id}`, `payment ${id}`),
       get: {
         description: "One payment",
-        access: Access.USER,
-        execute: ({ payment }: Params, ctx: Ctx) => shown(payment as Row, ctx),
+        access: Access.SUPERUSER,
+        execute: ({ payment }: Params) => shown(payment as Row),
       },
       sync: { post: action("Ask the provider how it stands, and store what it says", sync) },
       cancel: { post: action("Withdraw it while nobody has started paying", cancel) },

@@ -1,9 +1,11 @@
 import { html } from "@qino/qino";
 
+import api from "./nodeApi.ts";
+
 import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
-export const cms = { node: { js: ["pub/main.js"], render } };
+export const cms = { node: { js: ["pub/main.js"], render, api } };
 
 /** A user's subscriptions: what renews when, and ending one. */
 function render(node: Node, { ctx }: { ctx: Ctx }) {

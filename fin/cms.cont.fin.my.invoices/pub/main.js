@@ -1,13 +1,12 @@
-import { initNode } from "@qino/m/cms/pub/js/cms.js";
+import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 import { api } from "@qino/pub/api.js";
 import { t } from "@qino/pub/t.js";
 import { html } from "@qino/pub/html.js";
 
 import { day, money } from "../../fin/pub/money.js";
 
-const invoices = api["fin.invoice"];
-
 initNode("cont.fin.my.invoices", async (el) => {
+  const node = api.cms.node(Number(cms.el.nid(el)));
   const list = el.querySelector("[data-invoices]");
   const msg = el.querySelector(".-msg");
   const labels = {
@@ -54,7 +53,7 @@ initNode("cont.fin.my.invoices", async (el) => {
 
   const load = async () => {
     try {
-      const rows = await invoices.invoices.get();
+      const rows = await node.api.post({});
       list.innerHTML = rows.length
         ? html`<table class=u2-table>
           <thead><tr>
@@ -76,7 +75,7 @@ initNode("cont.fin.my.invoices", async (el) => {
 
   // on to where it is paid: the provider's page, or the slip (a QR bill)
   const pay = async (id, method) => {
-    const { redirect } = await invoices.invoice(id).pay.post({ method, return: location.href });
+    const { redirect } = await node.api.post({ pay: id, method, back: location.href });
     location.href = redirect;
   };
 
@@ -88,10 +87,10 @@ initNode("cont.fin.my.invoices", async (el) => {
       if (event.target.closest("[data-pdf]")) {
         // a tab opened at the click, or the browser blocks it
         const tab = globalThis.open("about:blank");
-        const { url } = await invoices.invoice(id).pdf.get().catch((e) => (tab?.close(), Promise.reject(e)));
+        const { url } = await node.api.post({ pdf: id }).catch((e) => (tab?.close(), Promise.reject(e)));
         tab.location = url;
       } else if (event.target.closest("[data-pay]")) {
-        const ways = await invoices.invoice(id).methods.get();
+        const ways = await node.api.post({ methods: id });
         if (!ways.length) return show(labels.none);
         if (ways.length === 1) return await pay(id, ways[0].method);
         // several ways: the user chooses

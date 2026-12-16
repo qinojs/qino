@@ -73,6 +73,12 @@ export async function subscriptionsBy(app: App, usrId?: number): Promise<Map<str
   return map;
 }
 
+/** A user's domains, or all, each with the subscriptions it is billed by (`subscriptions`). */
+export async function billed(app: App, usrId?: number) {
+  const [subs, list] = await Promise.all([subscriptionsBy(app, usrId), domains(app, usrId)]);
+  return list.map((d) => ({ ...d, name: String(d.name), alias_of: d.alias_of, subscriptions: subs.get(String(d.name)) ?? [] }));
+}
+
 type Values = { usrId?: number | null; aliasOf?: string | null; registrar?: string | null; host?: string | null };
 
 /** The owner of the nearest domain a new one is a subdomain of, or undefined: shop.example.ch takes example.ch's. */

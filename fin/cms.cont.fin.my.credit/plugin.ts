@@ -1,10 +1,12 @@
 import { html } from "@qino/qino";
 import * as u2 from "@qino/qino/u2";
 
+import api from "./nodeApi.ts";
+
 import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
-export const cms = { node: { js: ["pub/main.js"], render } };
+export const cms = { node: { js: ["pub/main.js"], render, api } };
 
 /** A user's credit: the balance per currency and what moved. */
 function render(node: Node, { ctx }: { ctx: Ctx }) {

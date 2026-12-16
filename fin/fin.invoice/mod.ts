@@ -1,13 +1,13 @@
-import { requestStorage, unixTime } from "@qino/qino";
+import { ConflictError, NotFoundError, requestStorage, unixTime } from "@qino/qino";
 import { addDays, today } from "@qino/qino/fin";
-import { cancel as cancelPayment, create as pay, sample, slip } from "@qino/qino/fin.payment";
+import { cancel as cancelPayment, create as createPayment, methods, sample, slip } from "@qino/qino/fin.payment";
 import { render } from "@qino/qino/pdf";
 
 import { document as htmlOf, inLang, languageOf, mail as mailOf } from "./lib/document.ts";
 import { draw } from "./lib/number.ts";
 import { CATEGORIES, lineOf, totals } from "./lib/totals.ts";
 
-import type { App, DbFile, Row } from "@qino/qino";
+import type { App, Ctx, DbFile, Row } from "@qino/qino";
 import type { Payer } from "@qino/qino/fin.payment";
 import type { Line } from "./lib/totals.ts";
 
@@ -158,7 +158,7 @@ async function ask(app: App, id: number) {
   const method = String(await app.settings["fin.invoice"].method ?? "");
   const amount = invoice ? await owed(app, invoice) : 0;
   if (!method || invoice?.direction !== "out" || amount <= 0) return;
-  await pay(app, {
+  await createPayment(app, {
     method,
     amount,
     currency: String(invoice.currency),
@@ -179,6 +179,47 @@ export async function owed(app: App, invoice: Row): Promise<number> {
     WHERE l.invoice_id = ${invoice.id} AND i.status IN ('open', 'uncollectible')`);
   const own = invoice.status === "paid" ? 0 : Math.max(0, Number(invoice.total) - Number(invoice.paid));
   return own + listed;
+}
+
+/** The ways its user may pay what an issued document of ours asks for (`owed`): `method` and `label`. */
+export async function methodsOf(app: App, invoice: Row): ReturnType<typeof methods> {
+  const amount = invoice.direction === "out" ? await owed(app, invoice) : 0;
+  if (amount <= 0) return [];
+  return methods(app, {
+    amount,
+    currency: String(invoice.currency),
+    usrId: invoice.usr_id == null ? undefined : Number(invoice.usr_id),
+  });
+}
+
+/** Start paying what is open, by one of `methodsOf` or just its provider; `redirect` is where the payer goes on. */
+export async function pay(ctx: Ctx, invoice: Row, { method, back }: { method: string; back?: string }) {
+  const ways = (await methodsOf(ctx.app, invoice)).map((m) => m.method);
+  if (!ways.some((way) => way === method || way.split(".")[0] === method)) throw new ConflictError("not payable that way");
+  // the payer comes back to this site only: the link would otherwise lead anywhere
+  const { url, appUrl } = ctx.req, to = URL.parse(back ?? "/", url.href);
+  return createPayment(ctx.app, {
+    method,
+    amount: await owed(ctx.app, invoice),
+    currency: String(invoice.currency),
+    ref: refOf(Number(invoice.id)),
+    description: String(invoice.number ?? ""),
+    usrId: invoice.usr_id == null ? undefined : Number(invoice.usr_id),
+    payer: payerOf(invoice),
+    return: to?.origin === url.origin ? to.href : url.origin + appUrl,
+  });
+}
+
+/** Where to download it as PDF — the print of an issued one of ours, the original of a received one —,
+ *  signed for the session that asks. */
+export async function pdfUrl(ctx: Ctx, invoice: Row): Promise<{ name: string; url: string }> {
+  if (invoice.status === "draft") throw new ConflictError("a draft has no PDF yet");
+  const file = invoice.file_id
+    ? await ctx.app.dbFiles.file(Number(invoice.file_id))
+    : invoice.direction === "out" ? await print(ctx.app, Number(invoice.id)) : undefined;
+  if (!await file?.exists()) throw new NotFoundError("no file");
+  // signed for the session that asked: the download needs no other right; at the address it asked
+  return { name: file!.name, url: new URL(await file!.url({ grant: "session" }), ctx.req.url.toURL()).href };
 }
 
 /** Throw a draft away; it has no number yet, so nothing is skipped. */

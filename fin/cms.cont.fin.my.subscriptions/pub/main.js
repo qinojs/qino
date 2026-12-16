@@ -1,13 +1,12 @@
-import { initNode } from "@qino/m/cms/pub/js/cms.js";
+import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 import { api } from "@qino/pub/api.js";
 import { t } from "@qino/pub/t.js";
 import { html } from "@qino/pub/html.js";
 
 import { day, money } from "../../fin/pub/money.js";
 
-const subscriptions = api["fin.subscription"];
-
 initNode("cont.fin.my.subscriptions", async (el) => {
+  const node = api.cms.node(Number(cms.el.nid(el)));
   const list = el.querySelector("[data-subscriptions]");
   const msg = el.querySelector(".-msg");
   const labels = {
@@ -27,7 +26,7 @@ initNode("cont.fin.my.subscriptions", async (el) => {
 
   const load = async () => {
     try {
-      const rows = await subscriptions.subscriptions.get();
+      const rows = await node.api.post({});
       list.innerHTML = rows.length
         ? html`<table class=u2-table>
           <thead><tr>
@@ -55,7 +54,7 @@ initNode("cont.fin.my.subscriptions", async (el) => {
     if (!id || !event.target.closest("[data-cancel]") || !confirm(labels.cancelConfirm)) return;
     show();
     try {
-      await subscriptions.subscription(id).cancel.post();
+      await node.api.post({ cancel: id });
       await load();
     } catch (e) { show(e?.message || String(e)); }
   });

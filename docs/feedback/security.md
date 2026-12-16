@@ -30,7 +30,6 @@ Die Einstufung von N1–N3 setzt voraus, dass Schreibrecht gegenüber Superuser 
 | N9 | Web-Push nimmt anonym jeden Endpoint und jeden Kanal an | mittel | anonym |
 | N10 | SMS- und Mail-Verifizierung ist nur pro Adresse begrenzt | mittel | eingeloggte User |
 | N11 | Guthaben lässt sich auf MySQL und Postgres doppelt ausgeben | niedrig | User mit Guthaben, parallele Requests |
-| N12 | Offener Redirect über `return` beim Bezahlen | niedrig | User mit einer Rechnung |
 | N13 | `set_grp` im Benutzer-Panel umgeht `canManageMembers` | niedrig | Zugriff aufs Benutzer-Panel |
 | N14 | Bestellbestätigung geht ungeprüft und unbegrenzt an `bill_email` | niedrig | anonym |
 | N15 | SEO-Cache pro gefälschtem Host | niedrig, solange `core.hosts` leer ist | anonym |
@@ -53,7 +52,6 @@ Die Einstufung von N1–N3 setzt voraus, dass Schreibrecht gegenüber Superuser 
 | G6o | `wp`-Backend-Panels ändern beliebige Zielseiten ohne `target.access()`-Prüfung | hoch | Zugriff auf `wp_posts` / `wp_seo_audit` / `wp_translations` |
 | G6p | `cms.backend.cms.wp_redirects`: `add_rule` validiert URL-Schema von `target` nicht | mittel | Zugriff auf `wp_redirects` |
 | G6q | `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log` | niedrig | anonym |
-| G6s | `fin.invoice`: `internal_note` über Kunden-API (`Access.USER`) offengelegt | mittel | eingeloggte Kunden |
 | G6t | `oauth_server`: Newline-Injection in `validRedirectUri()` umgeht HTTPS-/Loopback-Prüfung | hoch | Client-Registrierung |
 | G6u | `ops/cms.backend.hosting.backup`: INI- & `.env`-Newline-Injection im Root-Backup-Helper | hoch | Admin / Backup-Konfiguration |
 | G6v | `wp.redirects`: Open Redirect durch Capture-Substitution (`$1..$n`) | mittel | anonym (bei passenden Regeln) |
@@ -62,7 +60,6 @@ Die Einstufung von N1–N3 setzt voraus, dass Schreibrecht gegenüber Superuser 
 | G6y | `cms.filebrowser`: `api.search.get` leakt Titel/IDs privater Seiten bei geteilten Dateien | mittel | User mit Dateizugriff |
 | G6z | `cms.cont.search`: Breadcrumb rendert Vorfahren-Seiten ohne `isReadable()`-Prüfung | niedrig | anonym / Leser |
 | G7a | `cms.frontend`: `api.feedback` offen für jeden `Access.USER` ohne Edit-Recht & Rate-Limit | mittel | eingeloggte User |
-| G7b | `fin.invoice`: Entwurfs-Dateien über `dbFile:access-fallback` abrufbar | mittel | betroffener Kunde |
 | G7c | `cms.backend.fin.invoice`: Unescaped `e.message` in un-sandboxed `<iframe srcdoc>` | mittel | Backend-Ansicht |
 | G7d | `cms.backend.superuser.shorturl` & `newsletter`: `<a href>` ohne URL-Schema-Prüfung | mittel | wer URLs anlegt |
 | G7g | `cms.versions`: `publish-node` erlaubt beliebigen Editoren unbegrenzte permanente SQL-Views | mittel | Editor einer einzelnen Seite |
@@ -227,14 +224,6 @@ Vorschlag: Obergrenze pro User und Stunde in `requestCode`, gerechnet aus den of
 
 Vorschlag: bedingtes Insert (`INSERT … SELECT … WHERE SUM + amount >= 0`) oder eine Sperre pro User und Währung.
 
-### N12. Offener Redirect über `return` beim Bezahlen
-
-*Aus dem Code.*
-
-`return` wird ungeprüft gespeichert ([api.ts](../../fin/fin.invoice/api.ts#L182), [mod.ts](../../fin/fin.payment/mod.ts#L114)) und `payment/return/<token>` leitet dorthin weiter ([plugin.ts](../../fin/fin.payment/plugin.ts#L75)). Wer eine Rechnung hat, baut so einen Link auf die Site, der nach aussen führt. `auth.oauth` und `ai.chatgpt` begrenzen ihre Rückkehrziele bereits.
-
-Vorschlag: im API-Verb nur Ziele derselben App zulassen; `create()` bleibt für Module frei. `cms.shop` macht das seit 2026-11-10 schon so ([api.ts](../../shop/cms.shop/api.ts#L67)), offen ist noch `fin.invoice`.
-
 ### N13. `set_grp` im Benutzer-Panel umgeht `canManageMembers`
 
 *Aus dem Code.*
@@ -348,9 +337,6 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 ### G6q. `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log`
 - [wp.consent/plugin.ts](../../wp/wp.consent/plugin.ts#L47-L66): Öffentlicher POST-Endpunkt (`Access.PUBLIC`) ohne Rate-Limit oder Zeilen-Cap; bei aktivem `logConsent` kann jeder anonyme Client die Tabelle mit 2-KB-Zeilen fluten (analog zu M5).
 
-### G6s. `fin.invoice`: `internal_note` wird über die Kunden-API (`Access.USER`) offengelegt
-- [fin.invoice/api.ts](../../fin/fin.invoice/api.ts#L40-L43): `shown()` entfernt nur `data` für Nicht-Superuser, liefert aber alle übrigen Spalten von `invoice` — einschliesslich `internal_note` („ours alone, never printed") — an angemeldete Kunden (`GET /api/fin.invoice/invoices`, `GET /api/fin.invoice/invoice/:id`).
-
 ### G6t. `oauth_server`: Newline-Injection in `validRedirectUri()` umgeht HTTPS-/Loopback-Prüfung
 - [oauth_server/mod.ts](../../module/oauth_server/mod.ts#L173-L180): `URL.parse(uri)` strippt `\r`/`\n`/`\t`, `validRedirectUri()` gibt aber den unveränderten String zurück; da `oauth_client.redirect_uris` mit `"\n"` gejoint und in `authorize()` wieder an `"\n"` gesplittet wird, lassen sich über `\n` beliebige `http:`/`javascript:`-Redirect-URIs registrieren.
 
@@ -374,9 +360,6 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 
 ### G7a. `cms.frontend`: `api.feedback` offen für jeden `Access.USER` ohne Edit-Recht & Rate-Limit
 - [cms.frontend/plugin.ts](../../module/cms.frontend/plugin.ts#L137-L179): Jeder eingeloggte Benutzer kann `cms.feedback.email` auslesen (`GET`) und unbegrenzt E-Mails an diese Adresse auslösen (`POST`).
-
-### G7b. `fin.invoice`: Entwurfs-Dateien über `dbFile:access-fallback` abrufbar
-- [fin.invoice/plugin.ts](../../fin/fin.invoice/plugin.ts#L48): `SELECT 1 FROM invoice WHERE file_id = ${e.file.id} AND usr_id = ${usrId}` filtert `status <> 'draft'` nicht aus (anders als [fin.invoice/api.ts](../../fin/fin.invoice/api.ts#L107)).
 
 ### G7c. `cms.backend.fin.invoice`: Unescaped `e.message` in un-sandboxed `<iframe srcdoc>`
 - [cms.backend.fin.invoice/render.ts](../../fin/cms.backend.fin.invoice/render.ts#L256), [L332](../../fin/cms.backend.fin.invoice/render.ts#L332), [L394](../../fin/cms.backend.fin.invoice/render.ts#L394), [L537](../../fin/cms.backend.fin.invoice/render.ts#L537): `document(app, id).catch((e) => \`<p>${e.message}</p>\`)` schreibt `e.message` ohne `hee()` in `srcdoc`.

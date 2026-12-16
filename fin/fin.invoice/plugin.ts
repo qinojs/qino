@@ -41,11 +41,12 @@ export const settingsSchema = {
 };
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
-  // its PDF is for the user it is addressed to; everyone else needs a signed link
+  // its PDF is for the user it is addressed to, once issued; everyone else needs a signed link
   app.on("dbFile:access-fallback", async (e) => {
     const usrId = getCtx().userId;
     if (!usrId) return;
-    if (await app.db.one`SELECT 1 FROM invoice WHERE file_id = ${e.file.id} AND usr_id = ${usrId}`) e.access = true;
+    if (await app.db.one`SELECT 1 FROM invoice
+      WHERE file_id = ${e.file.id} AND usr_id = ${usrId} AND status <> 'draft'`) e.access = true;
   }, { signal });
   // deno-lint-ignore no-explicit-any -- module events carry their own payloads
   app.on("payment:change", async ({ payment }: any) => {

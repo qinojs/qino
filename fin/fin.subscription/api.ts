@@ -1,5 +1,5 @@
 import { Access, s } from "@qino/qino";
-import { visible, whose, WHOSE } from "@qino/qino/fin";
+import { found, OF_USER } from "@qino/qino/fin";
 
 import { bill, cancel, periods, plan, plans, subscribe, subscriptions, update } from "./mod.ts";
 
@@ -19,15 +19,15 @@ const VALUES = {
   ref: s.optional(s.string()),
 };
 
-/** A user reads their own subscriptions and ends them; anything else is a superuser's. */
+/** Subscriptions are a superuser's here; a user sees and ends their own on a page
+ *  (`cms.cont.fin.my.subscriptions`). */
 export const api: ApiTree = {
   subscriptions: {
     get: {
-      description: "Subscriptions with what applies to them and the next period (`next`): one's own; "
-        + "a superuser asks for another's or all",
-      access: Access.USER,
-      query: s.object(WHOSE),
-      execute: ({ usrId, all }: Params, ctx: Ctx) => subscriptions(ctx.app, whose(ctx, { usrId, all })),
+      description: "Subscriptions with what applies to them and the next period (`next`)",
+      access: Access.SUPERUSER,
+      query: s.object(OF_USER),
+      execute: ({ usrId }: Params, ctx: Ctx) => subscriptions(ctx.app, usrId as number | undefined),
     },
     post: {
       description: "A new subscription: a plan, or what it is and costs; the id comes back",
@@ -43,7 +43,7 @@ export const api: ApiTree = {
   plans: {
     get: {
       description: "The catalog: what is offered, at which price, per which period",
-      access: Access.USER,
+      access: Access.SUPERUSER,
       execute: (_: Params, ctx: Ctx) => plans(ctx.app),
     },
     post: {
@@ -76,12 +76,12 @@ export const api: ApiTree = {
       paramSchema: s.number().describe("Subscription id"),
       resolve: async (id: number, ctx: Ctx) => {
         const row = await ctx.app.db.row`SELECT usr_id FROM subscription WHERE id = ${id}`;
-        const owner = Number(visible(ctx, row, `subscription ${id}`).usr_id);
+        const owner = Number(found(row, `subscription ${id}`).usr_id);
         return (await subscriptions(ctx.app, owner)).find((sub) => Number(sub.id) === id);
       },
       get: {
         description: "One subscription with the periods billed so far",
-        access: Access.USER,
+        access: Access.SUPERUSER,
         execute: async ({ subscription }: Params, ctx: Ctx) => {
           const sub = subscription as Row;
           return { ...sub, periods: await periods(ctx.app, Number(sub.id)) };
@@ -99,7 +99,7 @@ export const api: ApiTree = {
       cancel: {
         post: {
           description: "End it with the period under way: no period begins after it",
-          access: Access.USER,
+          access: Access.SUPERUSER,
           execute: async ({ subscription }: Params, ctx: Ctx) => {
             await cancel(ctx.app, Number((subscription as Row).id));
             return { ok: true };

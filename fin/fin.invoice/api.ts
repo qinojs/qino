@@ -1,10 +1,9 @@
-import { Access, ConflictError, NotFoundError, s, sql } from "@qino/qino";
-import { visible, whose, WHOSE } from "@qino/qino/fin";
-import { create as pay, methods } from "@qino/qino/fin.payment";
+import { Access, s, sql } from "@qino/qino";
+import { found, OF_USER } from "@qino/qino/fin";
 
 import {
-  cancel, CATEGORIES, create, creditNote, finalize, issue, lines, owed, payerOf, print, refOf, remove, revise, setSent,
-  update, writeOff,
+  cancel, CATEGORIES, create, creditNote, finalize, issue, lines, methodsOf, pay, pdfUrl, remove, revise, setSent, update,
+  writeOff,
 } from "./mod.ts";
 
 import type { ApiTree, Ctx, Params, Row } from "@qino/qino";
@@ -36,42 +35,28 @@ const VALUES = {
   lang: s.optional(s.string()),
 };
 
-/** An invoice as the api shows it; what other modules keep with it (`data`) only to a superuser. */
-function shown({ data, ...row }: Row, ctx: Ctx) {
+/** An invoice as the api shows it: its JSON read. */
+function shown(row: Row) {
   const json = (value: unknown) => JSON.parse(String(value ?? "null"));
-  return { ...row, party: json(row.party), ...ctx.user?.superuser ? { data: json(data) } : {} };
+  return { ...row, party: json(row.party), data: json(row.data) };
 }
 
-/** The ways its user may pay what an issued document of ours asks for (`owed`). */
-async function offered(ctx: Ctx, invoice: Row) {
-  const amount = invoice.direction === "out" ? await owed(ctx.app, invoice) : 0;
-  if (amount <= 0) return [];
-  return methods(ctx.app, {
-    amount,
-    currency: String(invoice.currency),
-    usrId: invoice.usr_id == null ? undefined : Number(invoice.usr_id),
-  });
-}
-
-/** A superuser does anything here; a user reads their own issued invoices and pays them. */
+/** Invoices are a superuser's here; a user sees and pays their own on a page (`cms.cont.fin.my.invoices`). */
 export const api: ApiTree = {
   invoices: {
     get: {
-      description: "Invoices, newest first: one's own issued ones; a superuser asks for another's or all, drafts too",
-      access: Access.USER,
+      description: "Invoices, newest first, drafts too",
+      access: Access.SUPERUSER,
       query: s.object({
         status: s.optional(s.string().describe("draft, open, paid, credited, uncollectible, canceled")),
         type: s.optional(s.string().describe("invoice, credit_note, proforma, reminder")),
         direction: s.optional(s.string().describe("out: issued, in: received")),
-        ...WHOSE,
+        ...OF_USER,
         offset: s.optional(s.number()),
       }),
-      execute: async ({ status, type, direction, usrId, all, offset }: Params, ctx: Ctx) => {
-        const usr = whose(ctx, { usrId, all });
+      execute: async ({ status, type, direction, usrId, offset }: Params, ctx: Ctx) => {
         const where = [
-          usr === undefined ? null : sql`usr_id = ${usr}`,
-          // one's own are what was sent: drafts only where a superuser looks after others
-          usr === ctx.userId ? sql`status <> 'draft'` : null,
+          usrId == null ? null : sql`usr_id = ${Number(usrId)}`,
           status ? sql`status = ${status}` : null,
           type ? sql`type = ${type}` : null,
           direction ? sql`direction = ${direction}` : null,
@@ -79,7 +64,7 @@ export const api: ApiTree = {
         const rows = await ctx.app.db.query`SELECT * FROM invoice
           WHERE ${where.length ? sql.join(where, " AND ") : sql`${true}`}
           ORDER BY id DESC LIMIT 100 OFFSET ${Number(offset ?? 0)}`;
-        return rows.map((row) => shown(row, ctx));
+        return rows.map(shown);
       },
     },
     post: {
@@ -101,18 +86,14 @@ export const api: ApiTree = {
   invoice: {
     ":invoice": {
       paramSchema: s.number().describe("Invoice id"),
-      resolve: async (id: number, ctx: Ctx) => {
-        const invoice = await ctx.app.db.row`SELECT * FROM invoice WHERE id = ${id}`;
-        // a draft is not sent yet: only a superuser sees it
-        const draft = invoice?.status === "draft" && !ctx.user?.superuser;
-        return visible(ctx, draft ? undefined : invoice, `invoice ${id}`);
-      },
+      resolve: async (id: number, ctx: Ctx) =>
+        found(await ctx.app.db.row`SELECT * FROM invoice WHERE id = ${id}`, `invoice ${id}`),
       get: {
         description: "One invoice with its lines",
-        access: Access.USER,
+        access: Access.SUPERUSER,
         execute: async ({ invoice }: Params, ctx: Ctx) => {
           const row = invoice as Row;
-          return { ...shown(row, ctx), lines: await lines(ctx.app, Number(row.id)) };
+          return { ...shown(row), lines: await lines(ctx.app, Number(row.id)) };
         },
       },
       patch: {
@@ -136,52 +117,27 @@ export const api: ApiTree = {
         get: {
           description: "Where to download it as PDF — the print of an issued invoice, the original of a received "
           + "one — signed for this session, for some hours",
-          access: Access.USER,
-          execute: async ({ invoice }: Params, ctx: Ctx) => {
-            const row = invoice as Row;
-            const app = ctx.app;
-            if (row.status === "draft") throw new ConflictError("a draft has no PDF yet");
-            const file = row.file_id
-              ? await app.dbFiles.file(Number(row.file_id))
-              : row.direction === "out" ? await print(app, Number(row.id)) : undefined;
-            if (!await file?.exists()) throw new NotFoundError("no file");
-            // signed for the session that asked: the download needs no other right; at the address it asked
-            return { name: file!.name, url: new URL(await file!.url({ grant: "session" }), ctx.req.url.toURL()).href };
-          },
+          access: Access.SUPERUSER,
+          execute: ({ invoice }: Params, ctx: Ctx) => pdfUrl(ctx, invoice as Row),
         },
       },
       methods: {
         get: {
           description: "The ways to pay what is open on it: `method` and `label`",
-          access: Access.USER,
-          execute: ({ invoice }: Params, ctx: Ctx) => offered(ctx, invoice as Row),
+          access: Access.SUPERUSER,
+          execute: ({ invoice }: Params, ctx: Ctx) => methodsOf(ctx.app, invoice as Row),
         },
       },
       pay: {
         post: {
           description: "Start paying what is open, by one of its methods; `redirect` is where the payer goes on",
-          access: Access.USER,
+          access: Access.SUPERUSER,
           input: s.object({
             method: s.string().describe("As `methods` lists it, or just the provider to choose there"),
-            return: s.optional(s.string().describe("Where the payer lands afterwards, paid or not")),
+            return: s.optional(s.string().describe("Where the payer lands afterwards, paid or not: an address of this site")),
           }),
-          execute: async ({ invoice, method, return: back }: Params, ctx: Ctx) => {
-            const row = invoice as Row;
-            const ways = (await offered(ctx, row)).map((m) => m.method);
-            if (!ways.some((way) => way === method || way.split(".")[0] === method)) {
-              throw new ConflictError("not payable that way");
-            }
-            return pay(ctx.app, {
-              method: String(method),
-              amount: await owed(ctx.app, row),
-              currency: String(row.currency),
-              ref: refOf(Number(row.id)),
-              description: String(row.number ?? ""),
-              usrId: row.usr_id == null ? undefined : Number(row.usr_id),
-              payer: payerOf(row),
-              return: String(back ?? "/"),
-            });
-          },
+          execute: ({ invoice, method, return: back }: Params, ctx: Ctx) =>
+            pay(ctx, invoice as Row, { method: String(method), back: back as string | undefined }),
         },
       },
       issue: { post: action("Issue a draft: it draws its number and is owed", issue) },

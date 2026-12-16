@@ -1,7 +1,7 @@
 import { Access, s } from "@qino/qino";
-import { visible, whose, WHOSE } from "@qino/qino/fin";
+import { found, OF_USER } from "@qino/qino/fin";
 
-import { domains, get, KINDS, link, remove, save, subscriptionsBy, unlink } from "./mod.ts";
+import { billed, get, KINDS, link, remove, save, subscriptionsBy, unlink } from "./mod.ts";
 
 import type { ApiTree, Ctx, Params, Row } from "@qino/qino";
 
@@ -12,19 +12,14 @@ const VALUES = {
   host: s.optional(s.string().describe("Where we host it; empty: not hosted by us")),
 };
 
-/** A user reads their own domains; keeping them is a superuser's. */
+/** Domains are a superuser's here; a user sees their own on a page (`cms.cont.fin.my.domains`). */
 export const api: ApiTree = {
   domains: {
     get: {
-      description: "Domains, each with the subscriptions it is billed by (`subscriptions`): one's own; "
-        + "a superuser asks for another's or all",
-      access: Access.USER,
-      query: s.object(WHOSE),
-      execute: async ({ usrId, all }: Params, ctx: Ctx) => {
-        const owner = whose(ctx, { usrId, all });
-        const [subs, list] = await Promise.all([subscriptionsBy(ctx.app, owner), domains(ctx.app, owner)]);
-        return list.map((d) => ({ ...d, subscriptions: subs.get(String(d.name)) ?? [] }));
-      },
+      description: "Domains, each with the subscriptions it is billed by (`subscriptions`)",
+      access: Access.SUPERUSER,
+      query: s.object(OF_USER),
+      execute: ({ usrId }: Params, ctx: Ctx) => billed(ctx.app, usrId as number | undefined),
     },
     post: {
       description: "Add a domain, or change one: owner, alias, registrar, host; its name comes back",
@@ -37,10 +32,10 @@ export const api: ApiTree = {
   domain: {
     ":domain": {
       paramSchema: s.string().describe("The domain: example.ch"),
-      resolve: async (name: string, ctx: Ctx) => visible(ctx, await get(ctx.app, name), `domain ${name}`),
+      resolve: async (name: string, ctx: Ctx) => found(await get(ctx.app, name), `domain ${name}`),
       get: {
         description: "One domain with the subscriptions it is billed by",
-        access: Access.USER,
+        access: Access.SUPERUSER,
         execute: async ({ domain }: Params, ctx: Ctx) => {
           const d = domain as Row;
           return { ...d, subscriptions: (await subscriptionsBy(ctx.app, Number(d.usr_id) || undefined)).get(String(d.name)) ?? [] };

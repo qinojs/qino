@@ -1,7 +1,5 @@
 import { Access, s } from "@qino/qino";
 
-import { whose, WHOSE } from "./mod.ts";
-
 import type { ApiTree, Ctx, Params } from "@qino/qino";
 
 /** The IBAN a user is paid into; the postal address is user.profile's. */
@@ -9,10 +7,10 @@ export const api: ApiTree = {
   iban: {
     get: {
       description: "The IBAN a user is paid into",
-      access: Access.USER,
-      query: s.object({ usrId: WHOSE.usrId }),
+      access: Access.SUPERUSER,
+      query: s.object({ usrId: s.number().describe("The user") }),
       execute: async ({ usrId }: Params, ctx: Ctx) => ({
-        iban: await ctx.app.db.one`SELECT iban FROM usr WHERE id = ${whose(ctx, { usrId })}` ?? null,
+        iban: await ctx.app.db.one`SELECT iban FROM usr WHERE id = ${Number(usrId)}` ?? null,
       }),
     },
     put: {

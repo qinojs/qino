@@ -16,30 +16,31 @@ The base of the `fin.*` modules. It carries
 
 ## API
 
-Each fin module has an `api` (its interfaces, tools for agents), without the CMS: a **superuser**
-does anything, a **signed-in user** reads what is theirs (`usr_id`) — someone else's answers "not
-found". A list shows one's own by default, a superuser's too; another's (`usrId`) or all (`all`)
-only a superuser asks for. Paid is what a provider or the bank says, never the payer. The backend pages are the CMS's:
-whoever reaches them acts there, through `mod.ts`.
+Each fin module has an `api` (its interfaces, tools for agents), without the CMS. For now it is a
+**superuser's** alone: nobody else reads or does anything there, not even with what is theirs. Lists
+show everyone's, `usrId` narrows them to one user. Paid is what a provider or the bank says, never the
+payer. The backend pages are the CMS's: whoever reaches them acts there, through `mod.ts`.
 
-| Module | A user | A superuser, too |
-|---|---|---|
-| `fin` | `iban`: read | anyone's, set it |
-| `fin.invoice` | issued ones: `invoices`, `invoice/:id`, `pdf`, `methods`, `pay` | drafts, `issue`, `cancel` … |
-| `fin.payment` | `payments`, `payment/:id` | record, `sync`, `cancel`, `refund` |
-| `fin.payment.credit` | balance and moves | add, take |
-| `fin.subscription` | `subscriptions`, `subscription/:id`, `cancel`, `plans` | subscribe, change, plans, `bill` |
-| `fin.accounting`, `fin.bank` … | — | entries, `reverse`, `close`, VAT, lines, `assign`, camt |
+| Module | API |
+|---|---|
+| `fin` | `iban` |
+| `fin.invoice` | `invoices`, `invoice/:id`, `pdf`, `methods`, `pay`, `issue`, `cancel` … |
+| `fin.payment` | `payments`, `payment/:id`, record, `sync`, `cancel`, `refund` |
+| `fin.payment.credit` | balance and moves, add, take |
+| `fin.subscription` | `subscriptions`, `subscription/:id`, `cancel`, `plans`, `bill` |
+| `fin.hosting` | `domains`, `domain/:name`, `link`, `unlink` |
+| `fin.accounting`, `fin.bank` … | entries, `reverse`, `close`, VAT, lines, `assign`, camt |
 
-For the pages of a site, the users' side is built from that api: `cms.cont.fin.my.invoices` (each as
-PDF, pay what is open), `.subscriptions` (when they renew, cancel), `.credit`; the address is
+A signed-in user sees what is theirs on the pages of a site, each through its own node
+(`nodeApi.ts`), not through that api: `cms.cont.fin.my.invoices` (each as
+PDF, pay what is open), `.subscriptions` (when they renew, cancel), `.credit`, `.domains`; the address is
 `cms.cont.my.address` of user.profile. Amounts
 and days in the browser come from `pub/money.js`.
 
 ## Decisions that may change
 
-- **Rights: superuser or owner.** Groups per area (read, manage) — a fiduciary who books, an
-  auditor who reads — once someone needs them.
+- **The api is a superuser's.** Groups per area (read, manage) — a fiduciary who books, an auditor
+  who reads — or a user's own, once someone needs them.
 
 - **One address per user.** A billing or delivery address that differs belongs to the invoice or
   order that needs it; a second one on the user only once someone needs it.

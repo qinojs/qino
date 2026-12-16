@@ -1,8 +1,8 @@
-import { AccessError, NotFoundError, s } from "@qino/qino";
+import { NotFoundError, s } from "@qino/qino";
 import { country } from "@qino/qino/locale.country";
 import { currency } from "@qino/qino/locale.currency";
 
-import type { App, Ctx, Row } from "@qino/qino";
+import type { App, Row } from "@qino/qino";
 
 /** Today on the server's calendar, `YYYY-MM-DD`. */
 export const today = (): string => new Date().toLocaleDateString("sv-SE");
@@ -50,27 +50,11 @@ export const partyOf = (usr: Row): { name: string; address: Record<string, strin
   }).filter(([, v]) => v).map(([k, v]) => [k, String(v)])),
 });
 
-/** The query of a list that asks whose rows: see `whose()`. */
-export const WHOSE = {
-  usrId: s.optional(s.number().describe("Another user's (superuser); one's own by default")),
-  all: s.optional(s.boolean().describe("Everyone's (superuser)")),
-};
+/** The query of a list that can be narrowed to one user. */
+export const OF_USER = { usrId: s.optional(s.number().describe("Only this user's")) };
 
-/**
- * Whose rows a list shows: one's own by default — a superuser's too, so "mine" never turns into
- * everyone's by accident. Another user's (`usrId`) or everyone's (`all`: `undefined`) only a
- * superuser asks for.
- */
-export function whose(ctx: Ctx, { usrId, all }: { usrId?: unknown; all?: unknown } = {}): number | undefined {
-  if (!all && (usrId == null || Number(usrId) === ctx.userId)) return ctx.userId;
-  if (!ctx.user?.superuser) throw new AccessError("another's is a superuser's");
-  return all ? undefined : Number(usrId);
-}
-
-/** `row` where the request may see it — a superuser any, a user their own — else not found: as if
- *  there were none, so nobody learns what exists by counting through ids. */
-export function visible(ctx: Ctx, row: Row | undefined, what: string): Row {
-  const own = !!ctx.userId && Number(row?.usr_id) === ctx.userId;
-  if (!row || !own && !ctx.user?.superuser) throw new NotFoundError(`no ${what}`);
+/** `row`, or not found where there is none. */
+export function found(row: Row | undefined, what: string): Row {
+  if (!row) throw new NotFoundError(`no ${what}`);
   return row;
 }

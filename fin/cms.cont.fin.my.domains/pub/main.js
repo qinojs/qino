@@ -1,4 +1,4 @@
-import { initNode } from "@qino/m/cms/pub/js/cms.js";
+import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 import { api } from "@qino/pub/api.js";
 import { t } from "@qino/pub/t.js";
 import { html } from "@qino/pub/html.js";
@@ -20,7 +20,7 @@ initNode("cont.fin.my.domains", async (el) => {
   const every = (s) => `${Number(s.count) > 1 ? `${s.count} ` : ""}${s.unit === "month" ? labels.month : labels.year}`;
   const running = (s) => !s.end_date || String(s.next) < String(s.end_date).slice(0, 10);
   try {
-    const rows = await api["fin.hosting"].domains.get();
+    const rows = await api.cms.node(Number(cms.el.nid(el))).api.post({});
     list.innerHTML = rows.length
       ? html`<table class=u2-table>
         <thead><tr>

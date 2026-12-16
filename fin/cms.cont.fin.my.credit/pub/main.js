@@ -1,11 +1,9 @@
-import { initNode } from "@qino/m/cms/pub/js/cms.js";
+import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 import { api } from "@qino/pub/api.js";
 import { t } from "@qino/pub/t.js";
 import { html } from "@qino/pub/html.js";
 
 import { money } from "../../fin/pub/money.js";
-
-const credit = api["fin.payment.credit"];
 
 initNode("cont.fin.my.credit", async (el) => {
   const box = el.querySelector("[data-credit]");
@@ -16,7 +14,7 @@ initNode("cont.fin.my.credit", async (el) => {
     error: await t`Error loading.`,
   };
   try {
-    const { balances, moves } = await credit.get();
+    const { balances, moves } = await api.cms.node(Number(cms.el.nid(el))).api.post({});
     box.innerHTML = html`<p><strong>${labels.balance}</strong>
       ${balances.length ? balances.map((b) => money(b.amount, b.currency)).join(" · ") : labels.empty}</p>
       ${moves.length ? html`<table class=u2-table>${moves.map((m) => html`<tr>
