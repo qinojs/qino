@@ -10,6 +10,8 @@ import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
 
+type T = ReturnType<App["t"]["in"]>;
+
 export async function install({ app }: { app: App }) {
   await backend.install(app, name, { en: "Modules", de: "Module" });
 }
@@ -27,10 +29,14 @@ const ownAccess = (app: App, module: string): number | undefined => app.modules.
 const isContent = (app: App, module: string) => !!app.modules.get(module)?.plugin.cms?.node;
 const contentModules = (app: App) => app.modules.linked().map((mod) => mod.name).filter((n) => isContent(app, n)).sort();
 
-const word = (list: string[]) => (v: unknown) => v == null ? "–" : list[Number(v)] ?? "?";
-const accessWord = word(["none", "read", "edit", "admin"]);
+/** Names the levels 0-3 in the user's language. */
+const word = async (labels: Promise<string>[]) => {
+  const list = await Promise.all(labels);
+  return (v: unknown) => v == null ? "–" : list[Number(v)] ?? "?";
+};
+const accessWords = (t: T) => word([t`none`, t`read`, t`edit`, t`admin`]);
 // module.cms_access: null = the module's own cms.node.access, 0 = off for everyone, 1-3 = default level (see cms/ACCESS.md)
-const stdWord = word(["deny", "read", "edit", "insertable"]);
+const stdWords = (t: T) => word([t`deny`, t`read`, t`edit`, t`insertable`]);
 
 export const ctxSettingsSchema = {
   properties: { 
@@ -54,12 +60,12 @@ const missingModules = async (app: App) => (await app.db.query`
   GROUP BY p.module`).filter((r) => r.name && !isContent(app, String(r.name)));
 
 async function renderOverview(node: Node, ctx: Ctx) {
-  const app = node.app, t = app.t;
+  const app = node.app, t = app.t.in(name);
   const u = ctx.req.url.toURL();
 
   const [mods, missing] = (await Promise.all([moduleStats(app), missingModules(app)]))
     .map((rows) => new Map(rows.map((r) => [String(r.name), r])));
-  const lMissing = await t`missing`;
+  const [lMissing, stdWord] = await Promise.all([t`missing`, stdWords(t)]);
 
   const selType = ctx.settings[name].filter.type() ?? "";
   const types = new Set<string>();
@@ -168,7 +174,7 @@ async function historyRows(node: Node, ids: number[]) {
 }
 
 async function renderDetail(node: Node, ctx: Ctx, modName: string, message: string) {
-  const app = node.app, t = app.t;
+  const app = node.app, t = app.t.in(name);
   const back = ctx.req.url.toURL();
   back.searchParams.delete("mod");
 
@@ -191,7 +197,7 @@ async function renderDetail(node: Node, ctx: Ctx, modName: string, message: stri
   const usedTotal = rows.length < LIMIT ? rows.length
     : Number(await app.db.one`SELECT COUNT(*) FROM page WHERE module = ${modName}`);
 
-  const [lCont, lPage] = await Promise.all([t`content`, t`page`]); // plain html`` does not await
+  const [lCont, lPage, accessWord, stdWord] = await Promise.all([t`content`, t`page`, accessWords(t), stdWords(t)]); // plain html`` does not await
   const trs = [];
   const visible = [];
   let editable = 0;
