@@ -1,10 +1,6 @@
 [qcms-mod="backend.hosting.backup"] {
   /* the parts only hold their cards: the cards are the flex items */
   & > [cms-part] { display: contents; }
-  & .u2-card {
-    flex: 1 1 28rem;
-    min-width: 0;
-  }
   & .u2-card > .-head, & .-dialog > .-head {
     display: flex;
     flex-wrap: wrap;
