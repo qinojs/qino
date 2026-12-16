@@ -11,10 +11,31 @@
       field-sizing: content;
     }
   }
-  & .-count {
-    color: #999;
+  .-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
   }
-  & .-namespace { width: 3rem; }
+  .-pager {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-grow: 0;
+  }
+  .-pager u2-pagination:not([hidden]) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  th[data-sort] {
+    cursor: pointer;
+    user-select: none;
+  }
+  & .-namespace {
+    width: 3rem;
+    font-size: .8em;
+    white-space: nowrap;
+  }
   & .-original {
     max-width: 10rem;
     display: -webkit-box;

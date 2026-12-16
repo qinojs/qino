@@ -436,6 +436,9 @@
   "All directions": "Alle Richtungen",
   "All groups": "Alle Gruppen",
   "All messages": "Alle Nachrichten",
+  "All namespaces": "Alle Namensräume",
+  "Global": "Global",
+  "Namespace": "Namensraum",
   "All OK": "Alles in Ordnung",
   "All priorities": "Alle Prioritäten",
   "All sources": "Alle Quellen",
@@ -731,5 +734,11 @@
   "Used by this app": "Von dieser App belegt",
   "Disk space": "Speicherplatz",
   "Free disk space": "Freier Speicherplatz",
-  "{0} more": "{0} weitere"
+  "{0} more": "{0} weitere",
+  "Unused texts": "Unbenutzte Texte",
+  "Counting needs the module dev": "Zum Zählen braucht es das Modul dev",
+  "Delete this text and its translations?": "Diesen Text samt Übersetzungen löschen?",
+  "Delete all texts that were not counted and have no translation?": "Alle Texte löschen, die nicht gezählt wurden und keine Übersetzung haben?",
+  "{0} translations added": "{0} Übersetzungen hinzugefügt",
+  "Failed": "Fehlgeschlagen"
 }

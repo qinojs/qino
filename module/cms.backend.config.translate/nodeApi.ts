@@ -2,7 +2,7 @@
 import { getCtx } from "@qino/qino";
 import { service as cmsTextService } from "@qino/qino/cms.text";
 
-import { key, missing, textsOf } from "./plugin.ts";
+import { countMissing, inNs, key, missing, targets, textsOf } from "./plugin.ts";
 
 import type { Node } from "@qino/qino/cms";
 
@@ -27,41 +27,42 @@ export default async function api(node: Node, vars: any): Promise<any> {
     if (text) await db.table("smalltext_lang").insert({ hash, namespace, lang, text });
   });
 
-  // the site's languages a row lacks, machine-translated from its first translation (`needSource`) or the
-  // original; how many were added
-  const translate = async (rows: any[], needSource = false) => {
+  // what `rows` lack, machine-translated from the English; how many were added
+  const translate = async (rows: any[]) => {
     const svc = cmsTextService(ctx), texts = await textsOf(node.app, rows);
     let count = 0;
-    for (const row of rows) {
-      const has = texts.get(key(row)) ?? {};
-      const sourceLang = langs.find((l) => has[l]?.trim());
-      if (needSource && !sourceLang) continue;
-      const source = sourceLang ? has[sourceLang] : row.original;
-      for (const targetLang of langs) {
-        if (has[targetLang]?.trim()) continue;
-        const translated = matchCase(await svc.transl(source, targetLang, sourceLang ?? "en") || "", row.original);
-        if (!translated) continue;
-        await setText(row.hash, row.namespace, targetLang, translated);
-        count++;
+    try {
+      for (const row of rows) {
+        const has = texts.get(key(row)) ?? {};
+        const source = has.en?.trim() ? has.en : row.original;
+        const open = targets(node.app).filter((lang) => !has[lang]?.trim());
+        const added = await Promise.all(open.map((lang) => svc.transl(source, lang, "en")));
+        for (const [i, lang] of open.entries()) {
+          const text = matchCase(added[i] || "", source);
+          if (!text) continue;
+          await setText(row.hash, row.namespace, lang, text);
+          count++;
+        }
       }
-    }
+    } finally { languages.clear(); } // also what was added before a failure
     return count;
   };
 
+  // the bulk actions hold for the namespace filter `vars.ns`
   if ("count_clean" in vars) {
-    await db.exec`UPDATE smalltext SET count = 0`;
+    await db.exec`UPDATE smalltext SET count = 0 WHERE ${inNs(vars.ns)}`;
     return true;
   }
 
   if ("delete_not_used" in vars) {
-    await db.exec`DELETE FROM smalltext WHERE count = 0 AND NOT EXISTS (SELECT 1 FROM smalltext_lang l
+    await db.exec`DELETE FROM smalltext WHERE ${inNs(vars.ns)} AND count = 0 AND NOT EXISTS (SELECT 1 FROM smalltext_lang l
       WHERE l.hash = smalltext.hash AND l.namespace = smalltext.namespace)`;
     languages.clear();
     return true;
   }
 
   if ("toggle_counter" in vars) {
-    node.app.settings.core.smalltext.counter(vars.toggle_counter ? "1" : "");
+    await node.app.settings.core.smalltext.counter(vars.toggle_counter ? "1" : "");
     return true;
   }
 
@@ -70,14 +71,12 @@ export default async function api(node: Node, vars: any): Promise<any> {
     if (!langs.includes(String(lang))) return false;
     await setText(String(hash), String(ns), String(lang), String(value));
     languages.clear();
-    return true;
+    return { missing: await countMissing(node.app, vars.ns) };
   }
 
   if ("translate_untranslated" in vars) {
-    const rows = await db.query`SELECT s.hash, s.namespace, s.original FROM smalltext s WHERE ${missing(langs)} > 0`;
-    const count = await translate(rows);
-    languages.clear();
-    return { translated: count };
+    const rows = await db.query`SELECT s.hash, s.namespace, s.original FROM smalltext s WHERE ${inNs(vars.ns)} AND ${missing(targets(node.app))}`;
+    return { translated: await translate(rows) };
   }
 
   if ("delete_entry" in vars) {
@@ -94,9 +93,7 @@ export default async function api(node: Node, vars: any): Promise<any> {
     const { hash, ns } = vars.translate_entry;
     const row = await db.row`SELECT hash, namespace, original FROM smalltext WHERE hash = ${String(hash)} AND namespace = ${String(ns)}`;
     if (!row) return false;
-    const count = await translate([row], true);
-    languages.clear();
-    return { translated: count };
+    return { translated: await translate([row]) };
   }
 
   return false;
