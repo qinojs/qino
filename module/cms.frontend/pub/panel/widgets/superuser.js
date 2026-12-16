@@ -1,5 +1,5 @@
 /* The files of a node's module (the site's and the module's own), plus its app settings. */
-import '@qino/pub/SettingsEditor.mjs';
+import './sets.js'; // <settings-editor>
 import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '../../js/t.js';

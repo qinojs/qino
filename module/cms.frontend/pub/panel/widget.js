@@ -57,9 +57,15 @@ class Widget extends HTMLElement {
     return run(s);
   }
 
-  /** Content, through the server's html`` builder — interpolated promises are awaited. */
-  html(strings, ...values) {
-    return html.async(strings, ...values).then((h) => { this.innerHTML = h; return this; });
+  /** Content, through the server's html`` builder — interpolated promises are awaited. Parsed for the
+    * registry of the root shown in, panel or page: our own innerHTML would always take the page's. */
+  async html(strings, ...values) {
+    const content = await html.async(strings, ...values);
+    const { customElementRegistry } = this.getRootNode();
+    const box = document.createElement('div', { customElementRegistry });
+    box.innerHTML = content;
+    this.replaceChildren(...box.childNodes);
+    return this;
   }
 
   /** A child widget, without importing the kernel. The caller places it; it is removed with its parent. */
