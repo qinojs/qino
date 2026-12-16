@@ -65,7 +65,7 @@ function etagMatch(header: string, etag: string) {
 
 /* --- RAM cache ----------------------------------------------------------------------------- */
 // Small static files cached in RAM; above MIN_CACHE idle pressure ramps up toward MAX_CACHE.
-const MAX_FILE = 256 * 1024, MIN_CACHE = 2 * 1024 * 1024, MAX_CACHE = 8 * 1024 * 1024, IDLE_MS = 10 * 60_000;
+const MAX_FILE = 256 * 1024, MIN_CACHE = 1 * 1024 * 1024, MAX_CACHE = 8 * 1024 * 1024, IDLE_MS = 10 * 60_000;
 const cache = new Map<string, { bytes: Uint8Array<ArrayBuffer>; mtime: number; at: number }>();
 let cacheBytes = 0;
 

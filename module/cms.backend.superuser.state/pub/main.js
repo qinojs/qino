@@ -23,7 +23,10 @@ initNode("backend.superuser.state", (el) => {
   };
 
   el.querySelector("[data-reload]")?.addEventListener("click", async () => {
+    const selected = el.querySelector("u2-tabs")?.selected ?? 0;
     await cms.reloadPart(Number(cms.el.nid(el)), "state");
+    const tabs = el.querySelector("u2-tabs");
+    if (tabs) tabs.selected = selected;
     fill();
   });
 

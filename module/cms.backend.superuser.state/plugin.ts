@@ -12,55 +12,72 @@ export async function install({ app }: { app: App }): Promise<void> {
 }
 
 function render(node: Node, opts: { ctx: Ctx }) {
-  return html`<div class=u2-flex>
-  <div class=u2-card style="flex:1 1 100%">
-    <div class=-head>State</div>
-    <div class=-body style="flex:1 1 100%; xdisplay:flex; gap:.5rem; align-items:start; flex-wrap:wrap">
-      <button type=button data-reload>neu laden</button>
-    </div>
+  const t = node.app.t;
+  return html.async`<div class=u2-card>
+  <div class="-head u2-flex -Between">
+    <span>${t`State`}</span>
+    <button type=button data-reload><u2-ico icon=refresh>↻</u2-ico> ${t`Reload`}</button>
   </div>
-  <div class=u2-flex cms-part=state>${renderState(node, opts)}</div>
+  <div class=-body cms-part=state>${renderState(node, opts)}</div>
 </div>`;
 }
 
 function renderState(node: Node, { ctx }: { ctx: Ctx }) {
   ctx.res.html.importMap.set(DUMP_JS, DUMP_JS); // ugly
   ctx.res.csp["script-src"][DUMP_JS] = true;
-  const now = performance.now();
-  const files = [...serveFile.cache].map(([path, v]) => ({ path, size: v.bytes.byteLength, ageSec: Math.round((now - v.at) / 1000) }));
-  return html`
-    ${dumpBox("Server / app", node.app, 2)}
-    ${dumpBox("Context", ctx, 2)}
-    ${dumpBox("File cache", { bytes: files.reduce((s, f) => s + f.size, 0), files }, 3)}
-    ${clientCtxBox("Client / ctx (qino.js)")}`;
+  const t = node.app.t;
+  return html.async`<u2-tabs>
+    <h3>Server / app</h3>
+    <div>${dumpValue(node.app, 2)}</div>
+    <h3>Context</h3>
+    <div>${dumpValue(ctx, 2)}</div>
+    <h3>Client / ctx</h3>
+    <div data-client-ctx><em>${t`Loading…`}</em></div>
+    <h3>${t`Static file cache`} (${serveFile.cache.size})</h3>
+    <div>${renderFileCache(node.app)}</div>
+  </u2-tabs>`;
 }
 
-// empty box, filled client-side by pub/main.js with dump(ctx)
-function clientCtxBox(title: string) {
-  return html`<div class=u2-card style="min-width:0; overflow:auto; height:80vh">
-  <div class=-head>${title}</div>
-  <div class=-body data-client-ctx style="overflow:auto; max-height:90vh"><em>lädt…</em></div>
-</div>`;
+function renderFileCache(app: App) {
+  const t = app.t;
+  if (!serveFile.cache.size) return html.async`<em>${t`No cached files yet.`}</em>`;
+  const offset = Date.now() - performance.now();
+  let total = 0;
+  const rows = [...serveFile.cache].map(([path, v]) => {
+    const size = v.bytes.byteLength;
+    total += size;
+    const atMs = Math.round(offset + v.at);
+    const iso = new Date(atMs).toISOString();
+    return html`<tr>
+      <td><small><code>${path}</code></small>
+      <td data-value=${size}><u2-bytes>${size}</u2-bytes>
+      <td data-value=${atMs}><u2-time datetime="${iso}" type=relative>${iso}</u2-time>`;
+  });
+  return html.async`<p><b>${rows.length}</b> ${t`Cached files`} · <b><u2-bytes>${total}</u2-bytes></b></p>
+  <u2-table style="padding:0">
+    <table class="u2-table -Sticky -NoSideGaps">
+      <thead><tr>
+        <th data-sort-handler>${t`Path`}
+        <th data-sort-handler>${t`Size`}
+        <th data-sort-handler>${t`Last used`}
+      <tbody>${html.join(rows)}</tbody>
+    </table>
+  </u2-table>`;
 }
 
-function dumpBox(title: string, value: unknown, depth: number) {
-  let out = "";
+function dumpValue(value: unknown, depth: number) {
   try {
-    out = dump(value, {
+    return html.raw(dump(value, {
       depth,
       inherited: true,
       symbols: true,
       callGetters: true,
       order: false,
       customRender: safeRender,
-    });
+    }));
   } catch (err) {
-    out = String(html`<pre>${err instanceof Error ? err.stack ?? err.message : String(err)}</pre>`);
+    return html`<pre>${err instanceof Error ? err.stack ?? err.message : String(err)}</pre>`;
   }
-  return html`<div class=u2-card style="min-width:0; overflow:auto; height:80vh">
-  <div class=-head>${title}</div>
-  <div class=-body style="overflow:auto; max-height:90vh">${html.raw(out)}</div>
-</div>`;
 }
 
 function safeRender(value: unknown) {
