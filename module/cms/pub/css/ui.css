@@ -15,7 +15,7 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
 
 :root, :host, qino-cms {
   --cms-color: #a06aef;
-  --cms-access-2: #dd8E00; /* inline offline outline on customer pages without u2 */
+  --cms-access-2: #dd8E00; /* edit; u2's orange is too close to its red. Here: also used on customer pages without u2 */
   --cms-background:var(--cms-color) radial-gradient(ellipse farthest-corner at -10% 40% , rgba(255,255,255,.5) 0%, rgba(0,0,0,0) 60%);
 }
 
@@ -23,6 +23,10 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
   --u2-ico-dir:;
   --u2-ico-font: 'Material Icons';
   --color: var(--cms-color);
+  /* access levels: none, read, edit (--cms-access-2, above), admin */
+  --cms-access-0: var(--gray);
+  --cms-access-1: var(--green);
+  --cms-access-3: var(--red);
   color: var(--color-text);
   --rem: 13px; /* our own root unit: rem would follow the customer page's html font-size */
   font-size: var(--rem);
@@ -58,14 +62,14 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
 
   & :is(input, textarea, select):not([type=range]):user-invalid { border-color: var(--red); }
 
-  & .-access-0 { color: var(--gray); }
-  & .-access-1 { color: var(--green); }
-  & .-access-2 { color: var(--orange); }
-  & .-access-3 { color: var(--red); }
+  & .-access-0 { color: var(--cms-access-0); }
+  & .-access-1 { color: var(--cms-access-1); }
+  & .-access-2 { color: var(--cms-access-2); }
+  & .-access-3 { color: var(--cms-access-3); }
 
-  & .-access-1-bg { --color: var(--green); background-color: var(--green); }
-  & .-access-2-bg { --color: var(--orange); background-color: var(--orange); }
-  & .-access-3-bg { --color: var(--red); background-color: var(--red); }
+  & .-access-1-bg { --color: var(--cms-access-1); background-color: var(--cms-access-1); }
+  & .-access-2-bg { --color: var(--cms-access-2); background-color: var(--cms-access-2); }
+  & .-access-3-bg { --color: var(--cms-access-3); background-color: var(--cms-access-3); }
 
   /* tables */
   & .u2-table {
