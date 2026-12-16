@@ -59,7 +59,7 @@ sys.serve({ port: 8080, hostname: "127.0.0.1" }, app.fetch);
 Run `bun server.ts` and open <http://localhost:8080/api/hello>.
 
 - **Node.js 26:** run `npm install qinojs` and use the same file. Start with `node --import qinojs/node server.ts`.
-- **Deno:** run `deno add jsr:@qino/qino@^0.7`, change the import to `@qino/qino` and start with `deno run -A server.ts`.
+- **Deno:** run `deno add jsr:@qino/qino@^0.8`, change the import to `@qino/qino` and start with `deno run -A server.ts`.
 
 Looking for an editable website? Start with the [Qino CMS quick start](https://github.com/qinojs/cms#quick-start).
 

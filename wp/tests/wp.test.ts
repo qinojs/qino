@@ -251,6 +251,14 @@ test("wp.taxonomy & wp.import: WXR import creates pages, terms, and related quer
   });
 });
 
+test("wp.import: gmt dates are read as UTC, pubDate by its own offset", () => {
+  const time = Date.UTC(2026, 0, 15, 10) / 1000;
+  const [dated, published] = parseWxr(`<item><wp:post_date_gmt>2026-01-15 10:00:00</wp:post_date_gmt>
+      <wp:comment><wp:comment_content>Hi</wp:comment_content><wp:comment_date_gmt>2026-01-15 10:00:00</wp:comment_date_gmt></wp:comment></item>
+    <item><pubDate>Thu, 15 Jan 2026 11:00:00 +0100</pubDate></item>`);
+  assertEquals([dated.pubDate, dated.comments[0].created, published.pubDate], [time, time, time]);
+});
+
 test("wp.import: site title, page titles in sections, the WordPress menu and Elementor layouts", async () => {
   await withWpApp(["wp.import"], async (app) => {
     const elementor = JSON.stringify([{ elType: "section", elements: [{ elType: "column", elements: [

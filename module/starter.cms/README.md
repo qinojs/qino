@@ -40,10 +40,10 @@ Open <http://localhost:8080/login> and follow the same first-run steps.
 
 ### On Deno
 
-Create `server.ts` with Qino 0.7.10 or a newer version from [JSR](https://jsr.io/@qino/qino):
+Create `server.ts` with Qino 0.8.0 or a newer version from [JSR](https://jsr.io/@qino/qino):
 
 ```ts
-const qino = "https://jsr.io/@qino/qino/0.7.10/";
+const qino = "https://jsr.io/@qino/qino/0.8.0/";
 
 const { App } = await import(qino + "module/core/mod.ts");
 const app = new App(); // files and the SQLite database next to this file

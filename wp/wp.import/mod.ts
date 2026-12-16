@@ -57,6 +57,9 @@ function tagValue(xml: string, tag: string): string {
   return raw.startsWith("<![CDATA[") ? stripCdata(raw) : unhee(raw);
 }
 
+/** Milliseconds of a WordPress date: the `_gmt` fields are UTC without saying so. */
+const parseTime = (gmt: string, fallback: string) => Date.parse(gmt ? gmt.replace(" ", "T") + "Z" : fallback);
+
 /** Strip Gutenberg block comment delimiters (`<!-- wp:... -->`) while keeping clean HTML. */
 function cleanGutenbergHtml(html: string): string {
   return html.replace(/<!--\s*\/?wp:[\s\S]*?-->/g, "").trim();
@@ -254,7 +257,7 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
       if (cType && cType !== "comment") continue; // skip pingbacks/trackbacks
       const body = tagValue(cb, "wp:comment_content");
       if (!body) continue;
-      const cDate = Date.parse(tagValue(cb, "wp:comment_date_gmt") || tagValue(cb, "wp:comment_date"));
+      const cDate = parseTime(tagValue(cb, "wp:comment_date_gmt"), tagValue(cb, "wp:comment_date"));
       comments.push({
         origId: Number(tagValue(cb, "wp:comment_id")) || 0,
         origParent: Number(tagValue(cb, "wp:comment_parent")) || 0,
@@ -266,8 +269,7 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
       });
     }
 
-    const dateStr = tagValue(block, "wp:post_date_gmt") || tagValue(block, "pubDate");
-    const parsedDate = Date.parse(dateStr);
+    const parsedDate = parseTime(tagValue(block, "wp:post_date_gmt"), tagValue(block, "pubDate"));
     const meta = postMeta(block);
     // a page built with Elementor keeps its layout in postmeta, post_content is only a fallback
     const rawContent = meta._elementor_edit_mode === "builder" && meta._elementor_data
