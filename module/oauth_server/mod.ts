@@ -172,6 +172,7 @@ export async function deleteClient(app: App, id: string): Promise<boolean> {
 /** Loopback may use http; everything else must be https, and no fragment (RFC 8252). */
 function validRedirectUri(raw: unknown) {
   const uri = String(raw ?? "");
+  if (/\s/.test(uri)) return; // URL.parse drops newlines, but they separate the stored uris
   const u = URL.parse(uri);
   if (!u || u.hash) return;
   const loopback = u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]";

@@ -52,7 +52,6 @@ Die Einstufung von N1–N3 setzt voraus, dass Schreibrecht gegenüber Superuser 
 | G6o | `wp`-Backend-Panels ändern beliebige Zielseiten ohne `target.access()`-Prüfung | hoch | Zugriff auf `wp_posts` / `wp_seo_audit` / `wp_translations` |
 | G6p | `cms.backend.cms.wp_redirects`: `add_rule` validiert URL-Schema von `target` nicht | mittel | Zugriff auf `wp_redirects` |
 | G6q | `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log` | niedrig | anonym |
-| G6t | `oauth_server`: Newline-Injection in `validRedirectUri()` umgeht HTTPS-/Loopback-Prüfung | hoch | Client-Registrierung |
 | G6u | `ops/cms.backend.hosting.backup`: INI- & `.env`-Newline-Injection im Root-Backup-Helper | hoch | Admin / Backup-Konfiguration |
 | G6v | `wp.redirects`: Open Redirect durch Capture-Substitution (`$1..$n`) | mittel | anonym (bei passenden Regeln) |
 | G6w | `wp.taxonomy`: Öffentliche Related-API gibt private/Entwurfs-Seiten-IDs preis | mittel | anonym |
@@ -336,9 +335,6 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 
 ### G6q. `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log`
 - [wp.consent/plugin.ts](../../wp/wp.consent/plugin.ts#L47-L66): Öffentlicher POST-Endpunkt (`Access.PUBLIC`) ohne Rate-Limit oder Zeilen-Cap; bei aktivem `logConsent` kann jeder anonyme Client die Tabelle mit 2-KB-Zeilen fluten (analog zu M5).
-
-### G6t. `oauth_server`: Newline-Injection in `validRedirectUri()` umgeht HTTPS-/Loopback-Prüfung
-- [oauth_server/mod.ts](../../module/oauth_server/mod.ts#L173-L180): `URL.parse(uri)` strippt `\r`/`\n`/`\t`, `validRedirectUri()` gibt aber den unveränderten String zurück; da `oauth_client.redirect_uris` mit `"\n"` gejoint und in `authorize()` wieder an `"\n"` gesplittet wird, lassen sich über `\n` beliebige `http:`/`javascript:`-Redirect-URIs registrieren.
 
 ### G6u. `ops/cms.backend.hosting.backup`: INI- & `.env`-Newline-Injection im Root-Backup-Helper
 - [cms.backend.hosting.backup/host/helper.ts](../../ops/cms.backend.hosting.backup/host/helper.ts#L94-L99), [L120-L131](../../ops/cms.backend.hosting.backup/host/helper.ts#L120-L131), [L642-L666](../../ops/cms.backend.hosting.backup/host/helper.ts#L642-L666): `buildRcloneRemote()` interpoliert `host`/`user`/`driveId`/`driveType` ohne `\r`/`\n`-Prüfung in `rclone.conf`, und `formatEnv()` lässt `\n` in `backup.env` zu (obwohl `parseEnv()` an `\n` trennt).

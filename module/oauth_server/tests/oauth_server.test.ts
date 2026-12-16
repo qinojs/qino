@@ -115,6 +115,11 @@ test("oauth_server: dynamic registration accepts https and loopback only", async
   const bad = await run(register, makeCtx(db, { path: "register", json: { redirect_uris: ["http://evil.test/cb"] } }));
   assertEquals(bad.status, 400);
   assertEquals(json(bad).error, "invalid_redirect_uri");
+
+  // the list is stored newline-separated: a newline would smuggle in a second, unchecked uri
+  const smuggled = await run(register, makeCtx(db, { path: "register", json: { redirect_uris: [REDIRECT + "\nhttp://evil.test/cb"] } }));
+  assertEquals(smuggled.status, 400);
+  assertEquals(json(smuggled).error, "invalid_redirect_uri");
 });
 
 test("oauth_server: authorize refuses unknown clients and unregistered redirect_uris", async () => {
