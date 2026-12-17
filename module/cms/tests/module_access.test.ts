@@ -13,7 +13,7 @@ test("every shipped backend module keeps itself from being inserted", async () =
   for (const store of await readdir(root, { withFileTypes: true })) {
     if (!store.isDirectory() || store.name.startsWith(".")) continue;
     for (const name of await readdir(new URL(store.name, root))) {
-      if (!/^cms\.backend(\.|$)/.test(name)) continue;
+      if (!/^cms\.(layout\.)?backend(\.|$)/.test(name)) continue; // the panels, and the page around them
       const { cms } = await import(new URL(`${store.name}/${name}/plugin.ts`, root).href);
       if (!cms?.node) continue;
       count++;

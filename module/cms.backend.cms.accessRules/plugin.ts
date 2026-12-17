@@ -142,8 +142,8 @@ async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown
           <tr class=-cap>
             <td>
             <td><b>CAP</b>
-            <td>–
-            <td>–
+            <td>
+            <td>
             ${capCells}
         <tbody>${trParts}
         <tfoot><tr><td colspan="${4 + groupRows.length}">${t`Total`}: ${total}

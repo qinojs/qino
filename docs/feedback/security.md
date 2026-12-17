@@ -31,6 +31,7 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | N13 | `set_grp` im Benutzer-Panel umgeht `canManageMembers` | niedrig | Zugriff aufs Benutzer-Panel |
 | N14 | Bestellbestätigung geht ungeprüft und unbegrenzt an `bill_email` | niedrig | anonym |
 | N15 | SEO-Cache pro gefälschtem Host | niedrig, solange `core.hosts` leer ist | anonym |
+| N16 | Nachrichten-Protokoll zeigt gültige Links zum Passwort-Zurücksetzen | hoch, wo Nicht-Superuser die Seite sehen | Zugriff auf «Nachrichten» |
 | M1 | KI-, Web- und Browser-API ohne Budget pro User | mittel | eingeloggte User, mit `auto_create` jeder mit einem Google-Konto |
 | M2 | Platzierte IoT- und Registrierungsblöcke lassen sich von Editoren umstellen | hoch, wo platziert | Editoren eines Knotens |
 | M3 | WebAuthn nimmt jede Subdomain von `rpId` als Origin | niedrig | wer eine Subdomain kontrolliert, bei leerem `core.hosts` |
@@ -221,6 +222,10 @@ Vorschlag: Limit pro Client oder IP über das `suspicious`-Signal; bei Bedarf Sp
 `robots.txt` und `sitemap.xml` cachen pro `origin` ohne Eviction ([plugin.ts](../../module/seo/plugin.ts#L36)). Solange `core.hosts` leer ist, wird jeder Host angenommen ([plugin.ts](../../module/core/plugin.ts#L183)); jeder neue baut die ganze Sitemap und bleibt im Speicher.
 
 Vorschlag: Cache unabhängig vom Host halten und die Basis beim Ausliefern einsetzen, oder die Einträge begrenzen.
+
+### N16. Nachrichten-Protokoll zeigt gültige Links zum Passwort-Zurücksetzen
+
+Jeder Versand landet mit vollem Text im Protokoll, auch der Reset-Link ([cms.cont.password_reset/nodeApi.ts](../../module/cms.cont.password_reset/nodeApi.ts#L50), 60 Minuten gültig) und die Codes von `auth.otp` ([mod.ts](../../module/auth.otp/mod.ts#L12)). Wer die Seite `cms.backend.superuser.messaging` sieht, kann für ein fremdes Konto, auch einen Superuser, einen Reset anfordern und den Link dort öffnen. Aus dem Code gelesen, nicht durchgespielt.
 
 ### M1. KI-, Web- und Browser-API ohne Budget pro User
 

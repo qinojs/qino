@@ -148,6 +148,7 @@ async function avatar(ctx: Ctx) {
 
 export const cms = {
   node: {
+    access: 1, // groups use backend pages; changing them is for superusers
     css: ["pub/main.css"],
     render,
   },
