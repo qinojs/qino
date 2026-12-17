@@ -95,6 +95,8 @@ initNode("backend.ai.agents", (el) => {
       await agents.agents.post(values);
       form.closest("dialog")?.close();
       form.reset();
+      for (const b of form.querySelectorAll("[name=tools]")) b.indeterminate = false;
+      preview(form);
       await cms.reloadPart(nid, "agents", vars);
     } catch (err) { await alert(err.message); }
   });
