@@ -31,7 +31,7 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | N13 | `set_grp` im Benutzer-Panel umgeht `canManageMembers` | niedrig | Zugriff aufs Benutzer-Panel |
 | N14 | Bestellbestätigung geht ungeprüft und unbegrenzt an `bill_email` | niedrig | anonym |
 | N15 | SEO-Cache pro gefälschtem Host | niedrig, solange `core.hosts` leer ist | anonym |
-| N16 | Nachrichten-Protokoll zeigt gültige Links zum Passwort-Zurücksetzen | hoch, wo Nicht-Superuser die Seite sehen | Zugriff auf «Nachrichten» |
+| N16 | Nachrichten-Protokoll zeigt gültige Links zum Passwort-Zurücksetzen | niedrig | wem ein Superuser «Nachrichten» freigibt |
 | M1 | KI-, Web- und Browser-API ohne Budget pro User | mittel | eingeloggte User, mit `auto_create` jeder mit einem Google-Konto |
 | M2 | Platzierte IoT- und Registrierungsblöcke lassen sich von Editoren umstellen | hoch, wo platziert | Editoren eines Knotens |
 | M3 | WebAuthn nimmt jede Subdomain von `rpId` als Origin | niedrig | wer eine Subdomain kontrolliert, bei leerem `core.hosts` |
