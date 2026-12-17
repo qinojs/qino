@@ -32,28 +32,6 @@ async function initClient(ctx: Ctx) {
   ctx.clientId = String(await clients.add({ hash: tokenDigest(hash) }));
 }
 
-
-/** Secret keys in body and query. `sig`/`code`/`state` only as whole words (not `design`,
- *  `postcode`). Tested on the raw query first, so most requests never parse the URL. */
-const SECRET = /pw|pass|token|secret|key|auth|\b(sig|code|state)\b/i;
-
-/** Shorten long values (data: URI, base64), so the row doesn't overflow. */
-const clip = (s: string, max: number) => s.length > max ? `${s.slice(0, max)}…(${s.length})` : s;
-
-/** Enough to recognize a value across log lines, not enough to reuse it. */
-const mask = (v: string) => v.length > 16 ? clip(v, 6) : "-----";
-
-export function redactQuery(href: string): string {
-  const q = href.indexOf("?");
-  if (q < 0 || !SECRET.test(href.slice(q))) return href;
-  const url = URL.parse(href);
-  if (!url) return href;
-  for (const [k, v] of [...url.searchParams]) if (SECRET.test(k)) url.searchParams.set(k, mask(v));
-  return url.href;
-}
-
-const EMPTY_URL = md5(""); // most requests have no referer
-
 function initLog(ctx: Ctx) {
 
   const db = ctx.app.db;
@@ -62,8 +40,7 @@ function initLog(ctx: Ctx) {
     time: unixTime(),
     sess_id: ctx.sess.id,
     client_id: ctx.clientId,
-    post: ctx.req.body == null ? ""
-      : clip(JSON.stringify(ctx.req.body, (k, v) => k && SECRET.test(k) ? mask(String(v)) : typeof v === "string" ? clip(v, 1000) : v), 10000),
+    post: redactBody(ctx.req.body, ctx.req.url.pathname),
   };
 
   // id of the row with that value, inserted on first sight. rowBy caches the row, so repeats cost
@@ -99,3 +76,37 @@ function initLog(ctx: Ctx) {
   });
 
 }
+
+// exported for tests
+export function redactBody(body: unknown, path = ""): string {
+  if (body == null) return "";
+  try { path = decodeURIComponent(path); } catch {}
+  const pathSecret = SECRET.test(path);
+  return clip(JSON.stringify(body, function (k, v) {
+    if (!k) return pathSecret && (typeof v !== "object" || Array.isArray(v)) ? mask(v) : v;
+    if (SECRET.test(k) || (k === "value" && (pathSecret || ["name", "field", "key", "set"].some((f) => typeof this[f] === "string" && SECRET.test(this[f]))))) return mask(v);
+    return typeof v === "string" ? clip(v, 1000) : v;
+  }) ?? "", 10000);
+}
+
+// exported for tests
+export function redactQuery(href: string): string {
+  const q = href.indexOf("?");
+  if (q < 0 || !SECRET.test(href.slice(q))) return href;
+  const url = URL.parse(href);
+  if (!url) return href;
+  for (const [k, v] of [...url.searchParams]) if (SECRET.test(k)) url.searchParams.set(k, mask(v));
+  return url.href;
+}
+
+/** Secret keys in body and query. `sig`/`code`/`state` only as whole words (not `design`,
+ *  `postcode`). Tested on the raw query first, so most requests never parse the URL. */
+const SECRET = /pw|pass|token|secret|key|auth|\b(sig|code|state)\b/i;
+
+const EMPTY_URL = md5(""); // most requests have no referer
+
+/** Shorten long values (data: URI, base64), so the row doesn't overflow. */
+const clip = (s: string, max: number) => s.length > max ? `${s.slice(0, max)}…(${s.length})` : s;
+
+/** Enough to recognize a value across log lines, not enough to reuse it. */
+const mask = (v: unknown) => typeof v === "string" && v.length > 16 ? clip(v, 6) : "-----";

@@ -14,7 +14,6 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | S8 | ImageMagick wählt Decoder für Uploads ohne erzwungenes Format | offen | Editoren, indirekt anonym; abhängig von der ImageMagick-Policy |
 | S16 | OAuth-Server: offene Registrierung, volle Rechte und kein erzwungener Frame-Schutz der Consent-Seite | niedrig | registrierter Client + Phishing; Framing bei passender Cookie-Site |
 | S17 | Seitenbaum zeigt jedem User URL, Name und Zeitfenster gesperrter Nodes | niedrig, falls diese Daten vertraulich sein sollen | eingeloggte User |
-| C2 | Generische Schreib-APIs loggen Geheimnisse im Klartext | mittel | Zugriff auf Request-Logs oder deren Backups |
 | A2 | Template-Referenzen `node=<id>` umgehen die Rechte des Zielknotens | mittel | Editoren eines Knotens |
 | A5 | Neue Messaging-Empfänger werden ohne frischen Nachweis zum OTP-Faktor | mittel | wer eine Session hat |
 | A6 | Entzogene Gruppen gelten weiter (gecachte `usr.grps()`) | niedrig | User mit entzogener Gruppe |
@@ -86,20 +85,6 @@ Vorschlag: Frame-Schutz für die Consent-Seite erzwingen. Ob offene Registrierun
 `GET /api/cms/tree` braucht nur `Access.USER` und listet mit `access: 0` alle Nodes ([api-exports.ts](../../module/cms/api-exports.ts#L61)). `nodeToJson()` verbirgt nur den Titel; `url`, `name`, `module` und `onlineStart/End` gehen mit ([api-exports.ts](../../module/cms/api-exports.ts#L11)). Ein normaler User sieht so Struktur und URLs geschützter Bereiche.
 
 Falls diese Metadaten vertraulich sein sollen: für Nodes ohne Zugriff nur `id`, `numChildren` und `myaccess` liefern. Die bisherige Baumansicht zeigt solche Nodes absichtlich an; nur der Titel wird maskiert.
-
-### C2. Generische Schreib-APIs loggen Geheimnisse im Klartext
-
-*CWE-532, statisch sicher.*
-
-`initLog()` maskiert nur anhand des JSON-Schlüssels: `pw` wird erkannt, `value` nicht; der Body landet in `log.post` ([init.ts](../../module/core/lib/ctx/init.ts#L44), [init.ts](../../module/core/lib/ctx/init.ts#L65)). Die Benutzerverwaltung sendet `{ save, name, value }` ([main.js](../../module/cms.backend.users/pub/main.js#L70)) — beim Passwort steht also `name: "pw"`, das Passwort aber in `value`. Gehasht wird erst im Handler ([nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L72)), geloggt schon vorher ([App.ts](../../module/core/lib/App.ts#L159)).
-
-Gleiches gilt für Geheimnisse, die per `PUT /api/core/settings/:path*` als `{ value }` gesetzt werden ([api.ts](../../module/core/api.ts#L117)). Der Log-Viewer zeigt die POST-Daten an ([plugin.ts](../../module/cms.backend.superuser.requests.log/plugin.ts#L149)). Wer Logs oder Backups hat, bekommt so Klartext-Passwörter und Geheimnisse.
-
-Einschränkung: Logs sind nicht öffentlich; normale Requests mit Feld `pw` werden maskiert. Kein Duplikat von Issue 187.
-
-**Vorschlag:** nur freigegebene Felder loggen oder je Route/Schema maskieren; bei generischen Updates `name` bzw. den Settings-Pfad für die Einstufung von `value` berücksichtigen. Bestehende Logs und Backups bereinigen, betroffene Geheimnisse ggf. rotieren.
-
-**Test:** im Benutzereditor ein Testpasswort und per Settings-API ein Testgeheimnis setzen → beides darf in `log.post` nicht auftauchen. Auch fehlgeschlagene Versuche prüfen (geloggt wird vor dem Handler).
 
 ### A2. Template-Referenzen `node=<id>` umgehen die Rechte des Zielknotens
 
