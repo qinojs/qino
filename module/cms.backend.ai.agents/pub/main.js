@@ -93,7 +93,9 @@ initNode("backend.ai.agents", (el) => {
     const values = { system: form.elements.system.value, tools: chosen(form), prefer: weights(form) };
     try {
       await agents.agents.post(values);
-      location.reload();
+      form.closest("dialog")?.close();
+      form.reset();
+      await cms.reloadPart(nid, "agents", vars);
     } catch (err) { await alert(err.message); }
   });
   const query = new URL(location.href).searchParams, agent = query.get("agent"), session = query.get("session");

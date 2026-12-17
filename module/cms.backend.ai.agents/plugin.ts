@@ -28,6 +28,7 @@ function toolTree(tree: ApiTree) {
   const root: Branch = { count: 0, below: new Map() };
   for (const { name } of walk(tree)) {
     let at = root;
+    at.count++;
     for (const part of name.split("_")) {
       at = at.below.getOrInsertComputed(part, () => ({ count: 0, below: new Map() }));
       at.count++;
@@ -40,19 +41,21 @@ function toolTree(tree: ApiTree) {
 const branches = (branch: Branch, chosen: string[], above = ""): HtmlString[] =>
   [...branch.below].sort(([a], [b]) => a.localeCompare(b)).map(([part, sub]) => {
     const name = above + part, value = sub.below.size ? name + "_*" : name;
-    const checked = chosen.some((c) => c === value || c.endsWith("_*") && (name + "_").startsWith(c.slice(0, -1)));
-    return html`<u2-tree${above ? "" : " tristate"}><input type=checkbox slot=icon name=tools value="${value}" ${checked ? "checked" : ""}> ${part}${
+    const checked = chosen.some((c) => c === "*" || c === value || c.endsWith("_*") && (name + "_").startsWith(c.slice(0, -1)));
+    return html`<u2-tree><input type=checkbox slot=icon name=tools value="${value}" ${checked ? "checked" : ""}> ${part}${
       sub.below.size ? html` <small>(${sub.count})</small>` : ""}${branches(sub, chosen, name + "_")}</u2-tree>`;
   });
 
 /** Create or edit an agent; sessions are started in Chat. One a module declares (`name`) its file sets, shown locked. */
 function form(node: Node, agent: { id?: number; name?: string; system?: string; tools?: string[]; prefer?: Record<string, number> } = {}) {
-  const t = node.app.t;
+  const t = node.app.t, tree = toolTree(node.app.apiTree), chosen = agent.tools ?? [];
   return html.async`<form class=u2-stack data-agent="${agent.id}">
     ${agent.name ? html.async`<small>${t`Declared by a module: its file sets role, tools and model choice on every start.`}</small>` : ""}
     <fieldset ${agent.name ? "disabled" : ""} style="display:contents">
     <textarea name=system rows=6 style="width:100%" placeholder="${t`Role`}">${agent.system}</textarea>
-    <fieldset><legend>${t`Tools`}</legend><div style="overflow:auto;max-height:15rem">${branches(toolTree(node.app.apiTree), agent.tools ?? [])}</div></fieldset>
+    <fieldset><legend>${t`Tools`}</legend><div style="overflow:auto;max-height:15rem">
+      <u2-tree tristate aria-expanded=true><input type=checkbox slot=icon name=tools value="*" ${chosen.includes("*") ? "checked" : ""}> ${t`All`} <small>(${tree.count})</small>${branches(tree, chosen)}</u2-tree>
+    </div></fieldset>
     <fieldset><legend>${t`Model choice`}</legend>
       <div class=u2-table><div>${WEIGHTS.map((key) => html`<label>
         <span>${key}</span>
@@ -442,9 +445,15 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   </div>`;
   }
   if (!id) return html.async`<div class=u2-flex>
-    <div class=u2-card><div class=-head>${t`New agent`}</div>${form(node)}</div>
-    <div class=u2-card><div class=-head>${t`Agents`}</div><table class=u2-table cms-part=agents>${agents(node)}</table></div>
+    <div class=u2-card>
+      <div class=-head>${t`Agents`} <button type=button command=show-modal commandfor=new-agent>${t`New agent`}</button></div>
+      <table class=u2-table cms-part=agents>${agents(node)}</table>
+    </div>
     <div class=u2-card><div class=-head>${t`Sessions`}</div><div style="max-height:60vh; overflow:auto; padding:0"><table class=u2-table cms-part=sessions>${sessions(node)}</table></div></div>
+    <dialog id=new-agent class=u2-card closedby=any style="width:min(90vw,40rem)">
+      <div class=-head>${t`New agent`} <button type=button class=u2-unstyle command=close commandfor=new-agent aria-label="${t`Close`}">×</button></div>
+      ${form(node)}
+    </dialog>
   </div>`;
   const vars = { agent: id };
   const row = await node.app.db.row`SELECT id, name, system, tools, prefer FROM ai_agent WHERE id = ${id}`;

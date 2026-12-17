@@ -8,8 +8,8 @@ import type { ApiTree, App, Method, Tool } from "@qino/qino";
 // The tools an agent may use: those of its api paths, and its own. With many, it is given those closest
 // to its role, and finds and calls the others.
 
-/** Does `entry` name the tool: by its name, or `prefix_*` for all below a path (`cms_*`, `cms_node_*`)? */
-const names = (entry: string, name: string) => entry.endsWith("_*") ? name.startsWith(entry.slice(0, -1)) : name === entry;
+/** Does `entry` name the tool: by its name, `prefix_*` for all below a path (`cms_*`, `cms_node_*`), or `*` for all? */
+const names = (entry: string, name: string) => entry === "*" || (entry.endsWith("_*") ? name.startsWith(entry.slice(0, -1)) : name === entry);
 
 /** The api's tools the entries name. */
 export const toolsOf = (app: App, entries: string[]) => toTools(app.apiTree).filter((tool) => entries.some((entry) => names(entry, tool.name)));
@@ -17,7 +17,7 @@ export const toolsOf = (app: App, entries: string[]) => toTools(app.apiTree).fil
 /** Refuses entries that name no tool, as a misspelt one would leave the agent without it. */
 export function checkTools(app: App, entries: string[]): void {
   const tools = toTools(app.apiTree), unknown = entries.filter((entry) => !tools.some((tool) => names(entry, tool.name)));
-  if (unknown.length) throw new ApiError(400, `No such tools: ${unknown.join(", ")} (a tool's name, or prefix_* for all below a path)`);
+  if (unknown.length) throw new ApiError(400, `No such tools: ${unknown.join(", ")} (a tool's name, prefix_* for all below a path, or *)`);
 }
 
 // The tools it is given stay the same while the start does (prompt cache).

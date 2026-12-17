@@ -216,6 +216,8 @@ test("ai.agent: notes said during a turn come with its next step, as one", () =>
 test("ai.agent: the api, for anyone signed in; a session only for its user", () => withApp(async (app) => {
   const agents = () => app.api["ai.agent"].agents, agent = () => app.api["ai.agent"].agent;
   const { id } = await runAs(app, 7, "test", () => agents().post({ system: "lead" })) as { id: number };
+  await runAs(app, 8, "test", () => agent()(id).patch({ tools: ["*"] })); // all tools
+  assert((await new Agent(app, id).allowed()).some((t) => t.name === "toolset_clock_get"));
   await runAs(app, 8, "test", () => agent()(id).patch({ tools: ["toolset_clock_get"] })); // anyone may change it; one tool by its name
   assertEquals(await runAs(app, 7, "test", () => agent()(id).get()), { id, system: "lead", tools: ["toolset_clock_get"], prefer: {} });
   for (const tools of [["toolset"], ["toolset_clock"], ["toolset*"], ["get_toolset_clock"]]) { // what names no tool is refused

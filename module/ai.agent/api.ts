@@ -16,7 +16,7 @@ const prefer = s.optional(s.record(s.number()));
 /** What makes an agent: its role, the tools it may use, prefer. */
 const fields = {
   system: s.optional(s.string()),
-  tools: s.optional(s.array(s.string()).describe("Tool names, or prefix_* for all below a path (cms_*, cms_node_*)")),
+  tools: s.optional(s.array(s.string()).describe("Tool names, prefix_* for all below a path (cms_*, cms_node_*), or * for all")),
   prefer,
 };
 

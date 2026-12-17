@@ -40,11 +40,11 @@ test("cms.backend.ai.agents: agents, their sessions and memories, and a session'
     const as = <T>(fn: () => Promise<T>) => runAs(app, 7, "test", fn).then(String);
 
     const home = await as(() => cms.node.render(node, { ctx: getCtx() }));
-    for (const part of ["New agent", "data-agent=", "name=system", "name=tools", "<fieldset><legend>Tools", "<fieldset><legend>Model choice", "<div class=u2-table>", "data-prefer"]) {
+    for (const part of ["command=show-modal commandfor=new-agent", "<dialog id=new-agent class=u2-card", "New agent", "data-agent=", "name=system", "name=tools", "<fieldset><legend>Tools", "<fieldset><legend>Model choice", "<div class=u2-table>", "data-prefer"]) {
       assertStringIncludes(home, part);
     }
-    // the tools as a tree of their names: a branch for all below it, a leaf for one tool
-    for (const part of ['value="aiDiscover_*"', 'value="aiDiscover_tools_*"', 'value="aiDiscover_tools_get"']) assertStringIncludes(home, part);
+    // the tools as a tree of their names: a root for all, a branch for all below it, a leaf for one tool
+    for (const part of ['<u2-tree tristate aria-expanded=true><input type=checkbox slot=icon name=tools value="*"', 'value="aiDiscover_*"', 'value="aiDiscover_tools_*"', 'value="aiDiscover_tools_get"']) assertStringIncludes(home, part);
 
     await app.db.table("ai_agent").update(agent.id, { name: "some.module/lead" }); // declared by a module
     const list = await as(() => agents(node));
