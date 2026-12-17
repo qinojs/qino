@@ -70,16 +70,20 @@ export const aiCapabilities: Record<string, Capability> = {
     needs,
     via: {
       structured: async ({ content, question, options = { yes: "yes", no: "no" } }: DecideInput, next) => {
+        const names = Object.keys(options);
         const described = Object.entries(options)
           .map(([name, meaning]) => meaning === name ? name : `${name}: ${meaning}`);
-        const ask = `${question ?? "Classify the user's input."} Answer with exactly one of these options:`;
-        const { choice } = await next({
+        const ask = `${question ?? "Classify the user's input."} Give each option's probability (0 to 1, summing to 1):`;
+        const raw = await next({
           messages: prompt(`${ask} ${JSON.stringify(described)}`, content),
-          schema: s.object({ choice: s.string() }),
+          schema: s.object(Object.fromEntries(names.map((n) => [n, s.number()]))),
           temperature: 0,
         });
-        if (!Object.hasOwn(options, choice)) throw new AiError(`Not an option: ${choice}`);
-        return { choice };
+        const vals = names.map((n) => Math.max(0, Number(raw[n]) || 0));
+        const sum = vals.reduce((a, b) => a + b, 0);
+        if (!sum) throw new AiError("Invalid probabilities in the answer");
+        const probabilities = Object.fromEntries(names.map((n, i) => [n, vals[i] / sum]));
+        return { choice: names[vals.indexOf(Math.max(...vals))], probabilities };
       },
     },
   },

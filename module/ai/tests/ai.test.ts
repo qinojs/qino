@@ -124,20 +124,21 @@ test("ai: decide via structured via text", async () => {
   const judge: Adapter = {
     text: (_call, { messages }) => {
       asked = String(messages[1].content); // after the JSON instruction
-      return Promise.resolve({ text: '```json\n{"choice":"no"}\n```', toolCalls: [] });
+      return Promise.resolve({ text: '```json\n{"yes":0.5,"no":1.5}\n```', toolCalls: [] });
     },
   };
   const judging = await app({ m: ["text"] }, { fake: judge });
-  // a provider without probabilities: all on its choice, and as clear as can be
-  const all = { choice: "no", probabilities: { yes: 0, no: 1 }, confidence: 1 };
-  assertEquals(await decide(judging, { content: "x", options: ["yes", "no"] }), all);
-  assertEquals(await decide(judging, { content: "x", question: "Is it done?" }), all); // no options: yes or no
+  const got = await decide(judging, { content: "x", options: ["yes", "no"] });
+  assertEquals(got.choice, "no");
+  assertEquals(got.probabilities, { yes: 0.25, no: 0.75 }); // normalized
+  assertEquals(got.confidence > 0 && got.confidence < 1, true);
+  assertEquals((await decide(judging, { content: "x", question: "Is it done?" })).probabilities, { yes: 0.25, no: 0.75 });
   assertEquals(asked.includes('["yes","no"]'), true);
   await decide(judging, { content: "x", options: { yes: "It is finished", no: "A draft" } }); // with what each means
   assertEquals(asked.includes('["yes: It is finished","no: A draft"]'), true);
-  const liar: Adapter = { text: () => Promise.resolve({ text: '{"choice":"maybe"}', toolCalls: [] }) };
+  const liar: Adapter = { text: () => Promise.resolve({ text: '{"yes":0,"no":0}', toolCalls: [] }) };
   const lying = await app({ m: ["text"] }, { fake: liar });
-  await assertRejects(() => decide(lying, { content: "x", options: ["yes", "no"] }), AiError, "Not an option");
+  await assertRejects(() => decide(lying, { content: "x", options: ["yes", "no"] }), AiError, "Invalid probabilities");
 });
 
 test("ai: nothing configured, or an answer already streamed, is an error", async () => {
@@ -474,7 +475,7 @@ test("ai: translate many texts at once, natively and by prompt", async () => {
 });
 
 test("ai: decide on an image needs a vision model; structured takes a JSON Schema too", async () => {
-  const answer: Adapter = { structured: (call) => Promise.resolve({ choice: call.model === "seeing" ? "invoice" : "?" }) };
+  const answer: Adapter = { structured: (call) => Promise.resolve(call.model === "seeing" ? { invoice: 0.9, letter: 0.1 } : {}) };
   const image = [{ type: "image" as const, url: "data:," }];
   const withVision = await app({ blind: ["structured"], seeing: ["structured", "vision"] }, { fake: answer });
   assertEquals((await decide(withVision, { content: image, options: ["invoice", "letter"] })).choice, "invoice");
