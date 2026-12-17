@@ -257,7 +257,9 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
         const otherKey = inBackend ? "last_frontend_page" : "last_backend_page";
         const url = ctx.req.url;
         settings.cms[lastKey](url.pathname.slice(ctx.req.appUrl.length) + url.search);
-        qino.cms.beUrl = String(settings.cms[otherKey]() ?? "");
+        // never been there: the home page, resp. the backend's start page
+        const start = inBackend ? "" : await cms(app).nodeByPath(["backend"]).then((n) => n && "?cmspid=" + n.id);
+        qino.cms.beUrl = settings.cms[otherKey]() || start;
         html.scripts.add(moduleUrl + name + "/pub/js/init.js");
       }
 

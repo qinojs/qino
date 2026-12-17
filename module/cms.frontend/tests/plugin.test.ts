@@ -87,6 +87,30 @@ test("cms.frontend: exposes stored app path unchanged", async () => {
   assertEquals(jsData.qino?.cms?.beUrl, "////frontend/page");
 });
 
+test("cms.frontend: the switch leads to the start page of a side never visited", async () => {
+  const target = async (module: string, last?: string) => {
+    let listener: (e: Record<string, unknown>) => Promise<void> = null!;
+    const app = { settings: { cms: { frontend: "cms.frontend" } } };
+    fakeCms(app, {
+      on: (_name: string, fn: typeof listener) => listener = fn,
+      nodeByPath: async ([name]: string[]) => name === "backend" ? { id: 5 } : undefined,
+    });
+    init(app as unknown as App, { signal: new AbortController().signal });
+    const jsData: { qino?: { cms?: { beUrl?: string } } } = {};
+    const setting = () => last;
+    await listener({ ctx: {
+      req: { appUrl: "/", moduleUrl: "/m/", url: new URL("https://example.test/page"), query: {} },
+      state: { cms: { mainNode: { id: 1, vs: { module }, access: () => 2 } } },
+      res: { csp: { "img-src": {} }, html: { jsData, scripts: { add: () => {} } } },
+      settings: { cms: { last_backend_page: setting, last_frontend_page: setting } },
+    } });
+    return jsData.qino?.cms?.beUrl;
+  };
+  assertEquals(await target("cms.layout.standard"), "?cmspid=5");
+  assertEquals(await target("cms.layout.standard", "backend/cms"), "backend/cms");
+  assertEquals(await target("cms.layout.backend"), "");
+});
+
 test("cms.frontend: backend pages that edit a node give the panel a link each", async () => {
   const node = { id: 7, access: () => 2 };
   const page = (access: number) => ({ page: async () => ({ access: () => access, url: () => "/de/backend/events?cmspid=9" }) });
