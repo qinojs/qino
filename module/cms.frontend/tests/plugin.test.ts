@@ -6,6 +6,9 @@ import { api, init } from "../plugin.ts";
 
 import type { App, Ctx } from "@qino/qino";
 
+// texts come back untranslated
+const t = { in: () => (s: TemplateStringsArray) => Promise.resolve(s[0]) };
+
 test("cms.frontend: repeated file creation advances the asset revision", async () => {
   const dir = await fs.tempDir() + "/";
   const app = { assetRev: unixTime() + 10 };
@@ -29,6 +32,7 @@ test("cms.frontend: stores request URI without base path", async () => {
   let listener: (e: Record<string, unknown>) => Promise<void> = null!;
   let stored = "";
   const app = {
+    t,
     settings: { cms: { frontend: "cms.frontend" } },
   };
   fakeCms(app, { on: (_name: string, fn: typeof listener) => listener = fn, nodeByPath: () => undefined });
@@ -55,11 +59,13 @@ test("cms.frontend: stores request URI without base path", async () => {
 
   assertEquals(stored, "backend/page?tab=settings");
   assertEquals(jsData.qino?.cms?.beUrl, "frontend/page");
+  assertEquals((jsData.qino?.cms as { beText?: string }).beText, "To the website");
 });
 
 test("cms.frontend: exposes stored app path unchanged", async () => {
   let listener: (e: Record<string, unknown>) => Promise<void> = null!;
   const app = {
+    t,
     settings: { cms: { frontend: "cms.frontend" } },
   };
   fakeCms(app, { on: (_name: string, fn: typeof listener) => listener = fn, nodeByPath: () => undefined });
@@ -90,7 +96,7 @@ test("cms.frontend: exposes stored app path unchanged", async () => {
 test("cms.frontend: the switch leads to the start page of a side never visited", async () => {
   const target = async (module: string, last?: string) => {
     let listener: (e: Record<string, unknown>) => Promise<void> = null!;
-    const app = { settings: { cms: { frontend: "cms.frontend" } } };
+    const app = { t, settings: { cms: { frontend: "cms.frontend" } } };
     fakeCms(app, {
       on: (_name: string, fn: typeof listener) => listener = fn,
       nodeByPath: async ([name]: string[]) => name === "backend" ? { id: 5 } : undefined,

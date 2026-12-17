@@ -260,6 +260,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
         // never been there: the home page, resp. the backend's start page
         const start = inBackend ? "" : await cms(app).nodeByPath(["backend"]).then((n) => n && "?cmspid=" + n.id);
         qino.cms.beUrl = settings.cms[otherKey]() || start;
+        const t = app.t.in("cms");
+        qino.cms.beText = await (inBackend ? t`To the website` : t`To the backend`);
         html.scripts.add(moduleUrl + name + "/pub/js/init.js");
       }
 

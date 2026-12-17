@@ -57,3 +57,17 @@
     }
   }
 }
+
+.qgCMS_be_link {
+  position:fixed;
+  z-index:2147483647;
+  bottom:calc(var(--rem) * .8);
+  left:calc(var(--rem) * .8);
+  padding:0 calc(var(--rem) * .6);
+  border-radius:calc(var(--rem) * .625);
+  background:#fff;
+  color:#222;
+  box-shadow:0 0 calc(var(--rem) * .375) rgba(0,0,0,.5);
+  line-height:1.8;
+  text-decoration:none;
+}

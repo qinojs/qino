@@ -25,6 +25,17 @@ export function editSwitch(cls = '') {
   return dom.el(`<a href="" role=button class="qgCMS_editmode_switch ${on ? '-active' : ''} ${cls}" title="Edit (E)" aria-label="Edit (E)" aria-pressed=${on}><div><i></i></div></a>`);
 }
 
+// the way to the other side: from the website to the backend and back
+const beUrl = globalThis.qino.cms?.beUrl;
+const beHref = beUrl != null && ctx.appUrl + beUrl.replace(/^\/+/, '');
+if (beHref) {
+  const link = dom.el('<a class=qgCMS_be_link></a>');
+  link.href = beHref;
+  link.textContent = globalThis.qino.cms.beText;
+  link.title = link.textContent + ' (B)';
+  root.append(link);
+}
+
 onShortcut(key => {
   switch (key) {
     case 'e':
@@ -34,7 +45,7 @@ onShortcut(key => {
       api.core['ctx-settings']('core', 'dev').put({value: !ctx.dev}).then(() => location.reload());
       break;
     case 'b':
-      if (globalThis.qino.cms?.beUrl != null) location.href = ctx.appUrl + globalThis.qino.cms.beUrl.replace(/^\/+/, '');
+      if (beHref) location.href = beHref;
       break;
   }
 });
