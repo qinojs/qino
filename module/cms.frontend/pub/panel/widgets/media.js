@@ -5,27 +5,35 @@ import { t } from '../../js/t.js';
 import { ctx } from '@qino/pub/qino.js';
 
 export const css = `
-/* fixed: the columns keep their declared width whatever the preview measures */
-.-media .-list { width:100%; table-layout:fixed; }
-.-media td { height:calc(var(--rem) * 3.8); vertical-align:middle; } /* room for the slot line, present or not */
-/* no button around the preview: that breaks dragging the image into a text field */
-.-media .-preview { position:relative; width:calc(var(--rem) * 5.4); cursor:pointer; }
-.-media .-preview > :not(.-hint) { display:block; width:100%; height:calc(var(--rem) * 3.4); object-fit:contain; background:var(--color-area); }
-/* what a click does, over the faded file on hover, always on an empty slot; the pointer passes, so it still drags */
-.-media .-hint { position:absolute; inset:0; display:none; place-content:center; justify-items:center; font-size:.7em; line-height:1.4; pointer-events:none; }
-.-media .-preview:hover > img { opacity:.25; }
-.-media .-preview:is(:hover, .-empty) > .-hint { display:grid; }
-.-media .-link { white-space:nowrap; }
-.-media .-link > a { display:block; overflow:hidden; text-overflow:ellipsis; }
-.-media .-slot { font-size:calc(var(--rem) * .7); color:#999; font-style:italic; }
-.-media .-size { width:calc(var(--rem) * 5); text-align:right; white-space:nowrap; }
-/* u2 sizes icons in rem — use our own size instead. Full selector to beat .-styled's padding. */
-.-media .-list > * > tr > :is(.-handle, .-delete) {
-  width:calc(var(--rem) * 1.7); padding-inline:0; text-align:center; --size:calc(var(--rem) * 1.4); }
-.-media .-handle { cursor:n-resize; }
-.-media .-delete { cursor:pointer; }
-.-media .-tools { display:flex; flex-wrap:wrap; gap:.5em; margin-bottom:.8em; }
-.-media .-foot { text-align:right; }
+.-media {
+  /* fixed: the columns keep their declared width whatever the preview measures */
+  .-list {
+    width:100%; table-layout:fixed;
+    /* u2 sizes icons in rem — use our own size instead. Full selector to beat .-styled's padding. */
+    > * > tr > :is(.-handle, .-delete) {
+      width:calc(var(--rem) * 1.7); padding-inline:0; text-align:center; --size:calc(var(--rem) * 1.4); }
+  }
+  td { height:calc(var(--rem) * 3.8); vertical-align:middle; } /* room for the slot line, present or not */
+  /* no button around the preview: that breaks dragging the image into a text field */
+  .-preview {
+    position:relative; width:calc(var(--rem) * 5.4); padding-inline:0; cursor:pointer;
+    > :not(.-hint) { display:block; width:100%; height:calc(var(--rem) * 3.4); object-fit:contain; background:var(--color-area); }
+    /* what a click does, over the faded file on hover, always on an empty slot; the pointer passes, so it still drags */
+    > .-hint { position:absolute; inset:0; display:none; place-content:center; justify-items:center; font-size:.7em; line-height:1.4; pointer-events:none; }
+    &:hover > img { opacity:.25; }
+    &:is(:hover, .-empty) > .-hint { display:grid; }
+  }
+  .-link {
+    white-space:nowrap;
+    > a { display:block; overflow:hidden; text-overflow:ellipsis; }
+  }
+  .-slot { font-size:calc(var(--rem) * .7); color:#999; font-style:italic; }
+  .-size { width:calc(var(--rem) * 5); text-align:right; white-space:nowrap; }
+  .-handle { cursor:n-resize; }
+  .-delete { cursor:pointer; }
+  .-tools { display:flex; flex-wrap:wrap; gap:.5em; margin-bottom:.8em; }
+  .-foot { text-align:right; }
+}
 `;
 
 const kb = (size) => size ? Math.round(size / 1024) + ' KB' : '';
