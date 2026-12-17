@@ -39,7 +39,7 @@
     transform:translateX(60%);
   }
 
-  &.-dev div { background-color:#ff4444; }
+  :host(.-dev) & div { outline:2px solid #ff4444; outline-offset:calc(var(--rem) * .1); }
 
   @media (max-width:64rem) {
     width:calc(var(--rem) * 2.625);

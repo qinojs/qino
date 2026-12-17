@@ -19,6 +19,12 @@ function toggleEdit() {
   });
 }
 
+/** The switch, for the page and the panel (which can slide away, so both are needed). */
+export function editSwitch(cls = '') {
+  const on = !!globalThis.qino.cms.editmode;
+  return dom.el(`<a href="" role=button class="qgCMS_editmode_switch ${on ? '-active' : ''} ${cls}" title="Edit (E)" aria-label="Edit (E)" aria-pressed=${on}><div><i></i></div></a>`);
+}
+
 onShortcut(key => {
   switch (key) {
     case 'e':
@@ -42,7 +48,9 @@ if (savedScroll) {
 }
 
 if (editable) {
-  const editToggle = dom.el('<a href="" role=button style="position:fixed; z-index:2147483647; cursor:pointer" class="qgCMS_editmode_switch '+(globalThis.qino.cms.editmode?'-active':'')+' '+(ctx.dev?'-dev':'')+'" title="Edit (E)" aria-label="Edit (E)" aria-pressed="'+(globalThis.qino.cms.editmode?'true':'false')+'"><div><i></i></div></a>');
+  root.host.classList.toggle('-dev', !!ctx.dev); // marks every switch, also the panel's
+  const editToggle = editSwitch();
+  editToggle.style.cssText = 'position:fixed; z-index:2147483647; cursor:pointer';
   root.append(editToggle);
   // every switch, also the panel's: the panel is a popover in the top layer and covers this one
   root.addEventListener('click', e => {

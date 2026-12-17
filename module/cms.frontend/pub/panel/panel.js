@@ -4,6 +4,7 @@ import { html } from "@qino/pub/html.js";
 import { t } from "../js/t.js";
 
 import { root } from "../js/root.js";
+import { editSwitch } from "../js/init.js";
 import { widget as mountWidget } from "./widget.js";
 import { onShortcut } from "../js/shortcut.js";
 import "./contentMenu.js";
@@ -33,13 +34,13 @@ const SIDEBAR_WIDGETS = {
 const el = Object.assign(document.createElement("div"), { id: "panel", popover: "manual", className: "qgCMS -open -sidebar-open", role: "region", ariaLabel: "CMS Panel" });
 // the texts are stored after the first visit: awaiting them is a microtask then
 el.innerHTML = await html.async`<div class=-sidebar>
-  <a class="-item qgCMS_editmode_switch -active" href="" role=button title="Edit (E)" aria-label="Edit (E)" aria-pressed=true><div><i></i></div></a>
   ${Object.entries(SIDEBAR_WIDGETS).map(([name, { title, tip }]) => html.async`<div class="-item${name === sidebar.value ? " -open" : ""}" itemid=${name}>
     <div id="panel-content-${name}" class=-content tabindex=-1 widget=${name}${name === sidebar.value ? "" : " inert"}></div>
     <button type=button class="-title u2-unstyle" aria-expanded=${name === sidebar.value ? "true" : "false"} aria-controls="panel-content-${name}"><div class=-text title="${tip}">${title}</div></button>
   </div>`)}
   <div class=-sensor></div>
 </div>`;
+findEl(el, "> .-sidebar").prepend(editSwitch("-item"));
 root.prepend(el);
 // open once styled: the queue adopts in call order, so ui, off and chrome css are in too
 root.host.addStyle("cms.frontend/pub/panel/panel.css").then(() => el.showPopover());
@@ -177,6 +178,8 @@ if (!document.querySelector("[qcms-edit][qcms-drop]")) findEl(el, "> .-sidebar >
 
 for (const switc of root.querySelectorAll(".qgCMS_editmode_switch")) {
   on(switc, "mouseenter touchstart", () => el.classList.add("-open", "-sidebar-open"));
+  // the page's one is for pointers only now: focus reaches the panel's, which slides the panel in
+  if (!el.contains(switc)) Object.assign(switc, { tabIndex: -1, ariaHidden: "true" });
 }
 
 /* widgets */
