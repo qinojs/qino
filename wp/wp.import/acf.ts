@@ -19,7 +19,7 @@ export async function exportAcfWxr(app: App, lang = app.languages.def) {
   const defs = await definitions(app);
   const groups = expand(defs);
   const taxonomies = fieldTaxonomies(groups.flatMap(group => group.fields));
-  const extra = taxonomies.size ? sql`OR t.taxonomy IN (${sql.join([...taxonomies.keys()].map(name => sql`${name}`), ", ")})` : sql``;
+  const extra = taxonomies.size ? sql`OR ${sql.in("t.taxonomy", [...taxonomies.keys()])}` : sql``;
   taxonomies.set("tag", "post_tag");
   for (const def of defs) {
     if (def.key.startsWith("taxonomy_") && def.taxonomy) taxonomies.set(taxonomySlug(String(def.taxonomy)), String(def.taxonomy));
@@ -47,10 +47,7 @@ export async function exportAcfWxr(app: App, lang = app.languages.def) {
       else terms.set(id, `<wp:term>${ref}<wp:term_taxonomy>${cdata(taxonomy)}</wp:term_taxonomy><wp:term_slug>${cdata(slug)}</wp:term_slug><wp:term_name>${name}</wp:term_name></wp:term>`);
       if (row.page_id == null) return false;
       used.add(id);
-      const page = Number(row.page_id);
-      const links = byPage.get(page) ?? [];
-      links.push(`<category domain="${hee(taxonomy)}" nicename="${hee(slug)}">${name}</category>`);
-      byPage.set(page, links);
+      byPage.getOrInsertComputed(Number(row.page_id), () => []).push(`<category domain="${hee(taxonomy)}" nicename="${hee(slug)}">${name}</category>`);
       return false;
     }
     if (row.post_type == null) return true;
@@ -83,7 +80,7 @@ export async function exportAcfWxr(app: App, lang = app.languages.def) {
     const metadata = app.modules.get("wp.media");
     const files = await app.db.query`SELECT f.* ${metadata ? sql`, m.title, m.caption, m.description, m.alt` : sql``}
       FROM file f ${metadata ? sql`LEFT JOIN wp_file_meta m ON m.file_id = f.id` : sql``}
-      WHERE (f.access = ${true} OR f.access IS NULL) AND f.size > 0 AND f.id IN (${sql.join(ids.map(id => sql`${id}`), ", ")})`;
+      WHERE (f.access = ${true} OR f.access IS NULL) AND f.size > 0 AND ${sql.in("f.id", ids)}`;
     // A file can inherit access from a page. Check those files as a guest, even during an admin export.
     const inherited = files.filter(row => row.access == null);
     const readable = new Set<number>();

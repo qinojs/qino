@@ -5,6 +5,7 @@ import {
   FILE_PRESETS,
   gscAccounts,
   gscConnectUrl,
+  hasGoogleOAuth,
   hasOAuthGrant,
   META_PRESETS,
   pageStats,
@@ -125,7 +126,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     const [
       meta, files, svcValues, robots, llms, links, indexnow, titlePrefix, titleSuffix,
       excludeLoggedIn, blockIndexing, structuredData, coreUrl, treeSeo, robotsFull,
-      gscAcc, gscProp, gscDays, gscLastSync, gscLastError, statsMap, oauthAccounts,
+      gscAcc, gscProp, gscDays, gscLastSync, gscLastError, statsMap, oauthAccounts, googleOAuthReady, oauthAdminNode,
     ] = await Promise.all([
       readSeoMap(app, "meta"),
       readSeoMap(app, "files"),
@@ -149,9 +150,12 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
       set.gsc?.lastError,
       pageStats(app).catch(() => new Map()),
       gscAccounts(app, ctx.userId),
+      hasGoogleOAuth(app),
+      node.cms.nodeByModule("cms.backend.superuser.security.auth.oauth"),
     ]);
 
     const oauthReady = hasOAuthGrant(app);
+    const oauthAdminUrl = oauthAdminNode ? await oauthAdminNode.url() : "";
     const gscPropVal = String(gscProp ?? "").trim();
     const gscAccVal = String(gscAcc ?? "").trim();
     const gscDaysVal = Number(gscDays ?? 28) || 28;
@@ -315,7 +319,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
               <label for=seo-robots>robots.txt</label><br>
               <small>${t`Extra rules appended to robots.txt`}</small>
             <td>
-              <textarea id=seo-robots data-scalar=robots rows=4 placeholder="User-agent: GPTBot&#10;Disallow: /">${String(robots ?? "")}</textarea>
+              <textarea id=seo-robots data-scalar=robots rows=4 placeholder="User-agent: GPTBot&#10;Disallow: /">${robots}</textarea>
               <div class=-actions>
                 <button type=button data-append-robots="${aiTrainingRules.join("\n\n")}">${t`Block AI training`}</button>
                 <button type=button data-append-robots="${aiSearchRules.join("\n\n")}">${t`Allow AI search`}</button>
@@ -329,7 +333,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
               <label for=seo-llms>llms.txt</label><br>
               <small>${t`Site summary for AI assistants`}</small>
             <td>
-              <textarea id=seo-llms data-scalar=llms rows=3 placeholder="# Site Name&#10;> Short description">${String(llms ?? "")}</textarea>
+              <textarea id=seo-llms data-scalar=llms rows=3 placeholder="# Site Name&#10;> Short description">${llms}</textarea>
               <div class=-actions>
                 <button type=button data-generate-llms>${t`Generate template from site`}</button>
               </div>
@@ -352,6 +356,8 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
         <div class=-body>
           ${!oauthReady
             ? html.async`<small>${t`Install auth.oauth.grant and configure a Google OAuth provider to sync clicks, impressions and positions into the SEO tree.`}</small>`
+            : !googleOAuthReady
+            ? html.async`<small>${t`Configure a Google OAuth provider ("google") first`} ${oauthAdminUrl ? html.async`(<a href="${oauthAdminUrl}">${t`OAuth settings`}</a>)` : ""}.</small>`
             : html.async`
               ${gscErrVal ? html`<u2-alert open variant=warning>${gscErrVal}</u2-alert>` : ""}
               ${!oauthAccounts.length
@@ -390,7 +396,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
         <div class=-head>${t`Site links`} <small data-status aria-live=polite></small></div>
         <div class=-body>
           <small>${t`One per line as \`rel href\` (e.g. Mastodon \`me https://mastodon.social/@you\`, WebSub \`hub https://…\`).`}</small>
-          <textarea data-scalar=links rows=3 placeholder="me https://mastodon.social/@you&#10;hub https://pubsubhubbub.appspot.com/">${String(links ?? "")}</textarea>
+          <textarea data-scalar=links rows=3 placeholder="me https://mastodon.social/@you&#10;hub https://pubsubhubbub.appspot.com/">${links}</textarea>
         </div>
       </div>
 

@@ -1,4 +1,3 @@
-// deno-lint-ignore-file no-explicit-any
 import { sql, unixTime } from "@qino/qino";
 
 import { next, remaining, valid } from "./repeat.ts";
@@ -55,13 +54,13 @@ export function urgency(task: Task, byId: Map<number, Task> = new Map()): number
  * dates, the end exclusive; `parent_id` those right below that task.
  */
 export const tasks = async (app: App, usrId: number, { done = false, due, parent_id }: { done?: boolean; due?: { start: string; end: string }; parent_id?: number } = {}): Promise<Task[]> =>
-  !usrId ? [] : await app.db.query`WITH RECURSIVE seen(id) AS (SELECT id FROM task WHERE usr_id = ${usrId}
+  !usrId ? [] : app.db.query<Task>`WITH RECURSIVE seen(id) AS (SELECT id FROM task WHERE usr_id = ${usrId}
       UNION SELECT task_id FROM task_access WHERE grp_id IN (${groups(usrId)})
       UNION SELECT task.id FROM task JOIN seen ON task.parent_id = seen.id)
     SELECT * FROM task WHERE id IN (SELECT id FROM seen) AND ${done ? sql`done > 0` : sql`done = 0`}
       ${due ? sql`AND due >= ${due.start} AND due < ${due.end}` : sql``}
       ${parent_id !== undefined ? sql`AND parent_id = ${parent_id}` : sql``}
-    ORDER BY due = '', due, id` as any;
+    ORDER BY due = '', due, id`;
 
 /**
  * A due as stored: a timestamp in a time zone gets its offset, `2026-12-24T09:00[Europe/Zurich]` →
@@ -116,7 +115,7 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
   if (done) {
     const ids = await app.db.col`WITH RECURSIVE sub(id) AS (SELECT id FROM task WHERE parent_id = ${id}
       UNION ALL SELECT task.id FROM task JOIN sub ON task.parent_id = sub.id) SELECT id FROM sub`;
-    if (ids.length) await app.db.query`UPDATE task SET done = ${now} WHERE done = 0 AND ${sql.in("id", ids)}`;
+    if (ids.length) await app.db.exec`UPDATE task SET done = ${now} WHERE done = 0 AND ${sql.in("id", ids)}`;
   }
   return true;
 }
@@ -147,7 +146,7 @@ export async function access(app: App, usrId: number, id: number): Promise<numbe
 /** The groups given access to a task itself, not the inherited ones; undefined if `usrId` may not edit it. */
 export async function grants(app: App, usrId: number, id: number): Promise<Grant[] | undefined> {
   if (!id || await access(app, usrId, id) < EDIT) return;
-  return app.db.query`SELECT grp_id, access FROM task_access WHERE task_id = ${id} ORDER BY grp_id` as any;
+  return app.db.query<Grant>`SELECT grp_id, access FROM task_access WHERE task_id = ${id} ORDER BY grp_id`;
 }
 
 /**

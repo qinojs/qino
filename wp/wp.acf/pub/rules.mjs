@@ -59,7 +59,7 @@ export function expand(groups, key) {
         const children = resolve((f.clone ?? []).flatMap(key => sources.get(key) ?? []), next);
         // Repeated sources share field keys. Keep conditions local to each instance.
         const grouped = f.display === "group" || f.conditional_logic?.length || children.some(child => child.conditional_logic?.length);
-        function prefix(child) {
+        const prefix = child => {
           if (child.type === "clone") return { ...child, sub_fields: child.sub_fields.map(prefix) };
           return {
             ...child,

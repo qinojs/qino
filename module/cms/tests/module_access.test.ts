@@ -45,7 +45,7 @@ async function setup(...modules: string[]) {
 }
 
 test("cms.node.access: a closed module keeps its level and can be copied, only superusers insert it", async () => {
-  const { app, page, editor, su, call, access, close } = await setup();
+  const { page, editor, su, call, access, close } = await setup();
   try {
     const insert = (who: number, module: string) => call(who, "POST", `node/${page.id}/contents`, { module });
     for (const module of ["cms.backend.users", "cms.cont.login"]) {

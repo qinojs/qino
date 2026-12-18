@@ -62,6 +62,9 @@ test("auth.oauth.relay: only forwards to auth.oauth callbacks, not other pages o
   assertEquals((await run(ctxWith({ code: "c", state: state("https://kunde.example.ch/oauth/callback/x/y") }))).status, 400);
   assertEquals((await run(ctxWith({ code: "c", state: state(CALLBACK + "?next=/x") }))).status, 400);
   assertEquals((await run(ctxWith({ code: "c", state: state("https://kunde.example.ch/app/oauth/callback/x") }))).status, 303);
+  assertEquals((await run(ctxWith({ code: "c", state: state("https://kunde.example.ch/oauth/granted/google") }))).status, 303);
+  assertEquals((await run(ctxWith({ code: "c", state: state("https://kunde.example.ch/app/oauth/granted/google") }))).status, 303);
+  assertEquals((await run(ctxWith({ code: "c", state: state("https://kunde.example.ch/oauth/granted/x/y") }))).status, 400);
 });
 
 test("auth.oauth.relay: a state signed with the client secret of one of its providers needs no host entry", async () => {

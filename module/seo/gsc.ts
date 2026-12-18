@@ -31,6 +31,13 @@ export function hasOAuthGrant(app: App): boolean {
   return !!app.modules.linked("auth.oauth.grant");
 }
 
+/** Whether a configured `google` OAuth provider exists in `oauth_provider`. */
+export async function hasGoogleOAuth(app: App): Promise<boolean> {
+  if (!hasOAuthGrant(app)) return false;
+  const row = await app.db.row`SELECT id FROM oauth_provider WHERE name = 'google' AND client_id <> '' LIMIT 1`.catch(() => null);
+  return !!row;
+}
+
 /** OAuth URL to connect a Google account with Search Console read scope. */
 export function gscConnectUrl(ctx: Ctx, returnTo?: string): string {
   return grantUrl(ctx, "google", [GSC_SCOPE], returnTo);

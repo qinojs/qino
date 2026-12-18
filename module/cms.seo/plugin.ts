@@ -55,7 +55,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // Append public CMS pages to /llms.txt when the site opted in and hasn't written a manual "## Pages" section.
   app.on("seo:llms", async ({ ctx, base, lines }) => {
     if (!lines.length || lines.some((l: string) => /^##\s+Pages\b/m.test(l))) return;
-    const lang = ctx.lang || app.languages.all[0] || "en";
+    const lang = ctx.lang || app.languages.def;
     const entries: string[] = [];
     const walk = async (node: Node) => {
       for (const page of (await node.children({ type: "p" })).values()) {

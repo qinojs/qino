@@ -44,7 +44,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
       active = "";
     }
   } catch (error) {
-    notice = html`<u2-alert open variant=error>${String(error)}</u2-alert>`;
+    notice = html`<u2-alert open variant=error>${error}</u2-alert>`;
   }
 
   const rows = await db.query`SELECT id, slug, fields_json, options_json FROM wp_field_group ORDER BY title`;
@@ -66,7 +66,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
       for (const { item } of changes) item.active = enabled;
       notice = await html.async`<u2-alert open variant=success>${t`Changes saved`} (${changes.length})</u2-alert>`;
     } catch (error) {
-      notice = html`<u2-alert open variant=error>${String(error)}</u2-alert>`;
+      notice = html`<u2-alert open variant=error>${error}</u2-alert>`;
     }
   }
   const pages = items.filter(item => item.key.startsWith("ui_options_page_") && item.active !== false);
@@ -103,7 +103,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
         for (const [key, data] of changes) options.get(key)!.data = data;
         notice = await html.async`<u2-alert open variant=success>${t`Changes saved`}</u2-alert>`;
       } catch (error) {
-        notice = html`<u2-alert open variant=error>${String(error)}</u2-alert>`;
+        notice = html`<u2-alert open variant=error>${error}</u2-alert>`;
       }
     }
     const meta: Values = Object.create(null);

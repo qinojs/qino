@@ -267,7 +267,7 @@ class Builder extends HTMLElement {
       event.preventDefault();
       event.returnValue = true;
     };
-    this.cleanup = () => window.removeEventListener("beforeunload", guard);
+    this.cleanup = () => removeEventListener("beforeunload", guard);
     const send = (name, value) => {
       payload.name = name;
       payload.value = value;
@@ -338,7 +338,7 @@ class Builder extends HTMLElement {
       this.replaceChildren(back, title, visual, advanced, el("small", {}, "Key · ", el("code", {}, g.key)));
       original ??= items.some(i => i.key === g.key) ? JSON.stringify(g) : "";
       dirty = () => changed() || JSON.stringify(g) !== original;
-      window.addEventListener("beforeunload", guard);
+      addEventListener("beforeunload", guard);
       const submit = persist => {
         try {
           const data = parseDefinitions(changed() ? raw.value : g);

@@ -33,7 +33,7 @@ export async function relay(ctx: Ctx): Promise<never> {
   const params = new URLSearchParams({ ...ctx.req.query, ...ctx.req.body });
   const [rnd = "", part = "", sig = ""] = (params.get("state") ?? "").split(".");
   const url = part ? target(part) : null;
-  const ok = url?.protocol === "https:" && /\/oauth\/callback\/[^/]+$/.test(url.pathname) && !url.search && !url.hash;
+  const ok = url?.protocol === "https:" && /\/oauth\/(?:callback|granted)\/[^/]+$/.test(url.pathname) && !url.search && !url.hash;
   if (!ok || !(signed(await secrets(ctx.app), `${rnd}.${part}`, sig) ||
     hostAllowed(String(await ctx.app.settings["auth.oauth.relay"].hosts ?? ""), url.hostname))) {
     throw new Output("oauth relay target not allowed", { status: 400 });

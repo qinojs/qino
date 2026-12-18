@@ -73,7 +73,7 @@ export async function saveTerms(ctx: Ctx, pageId: number, updates: { fields: Fie
     await db.exec`DELETE FROM wp_term_node WHERE page_id = ${pageId} AND term_id IN (SELECT id FROM wp_term WHERE taxonomy = ${tax})`;
     if (!ids.size) continue;
     const result = await db.exec`INSERT INTO wp_term_node (page_id, term_id)
-      SELECT ${pageId}, id FROM wp_term WHERE taxonomy = ${tax} AND id IN (${sql.join([...ids].map(id => sql`${id}`), ", ")})`;
+      SELECT ${pageId}, id FROM wp_term WHERE taxonomy = ${tax} AND ${sql.in("id", [...ids])}`;
     if (result.affectedRows !== ids.size) throw new ApiError(422, "Term does not belong to the selected taxonomy");
   }
 }
@@ -96,7 +96,7 @@ export async function saveRelationships(ctx: Ctx, pageId: number, items: Definit
       const after = ids(next[field.name]);
       for (const key of field.bidirectional_target) {
         const targets = changes.get(key) ?? new Map<number, boolean>();
-        for (const id of before) if (!targets.has(id)) targets.set(id, false);
+        for (const id of before) targets.getOrInsert(id, false);
         for (const id of after) targets.set(id, true);
         if (targets.size) changes.set(key, targets);
       }
@@ -112,7 +112,7 @@ export async function saveRelationships(ctx: Ctx, pageId: number, items: Definit
       if (!targets || !field.name || !["relationship", "post_object"].includes(field.type)) continue;
       const rows = await app.db.query`SELECT p.id, v.value FROM page p LEFT JOIN wp_field_value v
         ON v.page_id = p.id AND v.group_slug = ${group.key} AND v.field_key = ${field.name}
-        WHERE p.type = ${"p"} AND p.id IN (${sql.join([...targets.keys()].map(id => sql`${id}`), ", ")})`;
+        WHERE p.type = ${"p"} AND ${sql.in("p.id", [...targets.keys()])}`;
       for (const row of rows) {
         const id = Number(row.id);
         if (await (await cms(app).node(id)).access() < WRITE) continue;

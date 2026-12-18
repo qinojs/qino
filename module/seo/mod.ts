@@ -19,6 +19,7 @@ export {
   gscAccounts,
   gscConnectUrl,
   gscProperties,
+  hasGoogleOAuth,
   hasOAuthGrant,
   normalizeStatsPath,
   pageStats,

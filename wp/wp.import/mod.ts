@@ -134,10 +134,10 @@ export function elementorHtml(json: string): string {
         }
         case "text-editor": if (s.editor) out.push(s.editor); break;
         case "html": if (s.html) out.push(s.html); break;
-        case "image": if (s.image?.url) out.push(`<p><img src="${hee(s.image.url)}" alt="${hee(s.image.alt ?? "")}"></p>`); break;
+        case "image": if (s.image?.url) out.push(`<p><img src="${hee(s.image.url)}" alt="${hee(s.image.alt)}"></p>`); break;
         case "button": if (s.text) out.push(`<p><a class=btn href="${hee(s.link?.url || "#")}">${hee(s.text)}</a></p>`); break;
         case "divider": out.push("<hr>"); break;
-        case "video": if (s.youtube_url || s.vimeo_url) out.push(`<p><a href="${hee(s.youtube_url || s.vimeo_url)}">${hee(s.youtube_url || s.vimeo_url)}</a></p>`); break;
+        case "video": { const url = s.youtube_url || s.vimeo_url; if (url) out.push(`<p><a href="${hee(url)}">${hee(url)}</a></p>`); break; }
       }
       walk(el?.elements);
     }
@@ -316,7 +316,7 @@ export async function importWxr(
   const mapping = Object.entries(userMapping).filter(([id, name]) => /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id)) && name.trim());
   if (mapping.length) {
     const logins = [...new Set(mapping.map(([, name]) => name.trim()))];
-    const rows = await app.db.query`SELECT id, username FROM usr WHERE active = ${true} AND username IN (${sql.join(logins.map(name => sql`${name}`), ", ")})`;
+    const rows = await app.db.query`SELECT id, username FROM usr WHERE active = ${true} AND ${sql.in("username", logins)}`;
     const byName = new Map(rows.map(row => [String(row.username), Number(row.id)]));
     for (const [id, name] of mapping) {
       const target = byName.get(name.trim());

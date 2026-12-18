@@ -3,12 +3,14 @@ import { taxonomySlug } from "./pub/rules.mjs";
 
 import type { FieldDef, Values } from "./mod.ts";
 
+const UTF8 = new TextEncoder(), DECODER = new TextDecoder("utf-8", { fatal: true });
+
 // WordPress serializes array-valued metadata with byte lengths, including nested arrays.
 export function serialize(value: unknown): string {
   if (value == null) return "N;";
   if (typeof value === "boolean") return `b:${Number(value)};`;
   if (typeof value === "number") return `${Number.isInteger(value) ? "i" : "d"}:${value};`;
-  if (typeof value === "string") return `s:${new TextEncoder().encode(value).length}:"${value}";`;
+  if (typeof value === "string") return `s:${UTF8.encode(value).length}:"${value}";`;
   const pairs = Object.entries(value).map(([k, v]) => serialize(Array.isArray(value) ? Number(k) : k) + serialize(v));
   return `a:${pairs.length}:{${pairs.join("")}}`;
 }
@@ -16,8 +18,7 @@ export function serialize(value: unknown): string {
 // Decode data only. PHP objects and references are deliberately unsupported.
 export function unserialize(raw: string): unknown {
   if (!/^a:\d+:{/.test(raw)) return raw;
-  const data = new TextEncoder().encode(raw);
-  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const data = UTF8.encode(raw);
   let pos = 0;
   const invalid = () => new Error("Invalid serialized WordPress metadata");
   function take(token: string) {
@@ -26,7 +27,7 @@ export function unserialize(raw: string): unknown {
   function number(end: string) {
     const stop = data.indexOf(end.charCodeAt(0), pos);
     if (stop <= pos || stop - pos > 32) throw invalid();
-    const value = Number(decoder.decode(data.subarray(pos, stop)));
+    const value = Number(DECODER.decode(data.subarray(pos, stop)));
     if (!Number.isFinite(value)) throw invalid();
     pos = stop + 1;
     return value;
@@ -43,7 +44,7 @@ export function unserialize(raw: string): unknown {
     if (!Number.isSafeInteger(size) || size < 0 || size > data.length) throw invalid();
     if (type === "s") {
       take('"');
-      const text = decoder.decode(data.subarray(pos, pos + size));
+      const text = DECODER.decode(data.subarray(pos, pos + size));
       pos += size;
       take('";');
       return text;
@@ -92,7 +93,7 @@ export function fromMeta(fields: FieldDef[], meta: Values, prefix = "", ids?: { 
     if (raw == null && f.type !== "group") continue;
     let value = typeof raw === "string" && !ids?.block ? unserialize(raw) : raw;
     // Block editor values can be nested by field key. Saved metadata uses flat, numbered names.
-    function children(fields: FieldDef[], nested: unknown, suffix: string) {
+    const children = (fields: FieldDef[], nested: unknown, suffix: string) => {
       if (ids?.block && nested && typeof nested === "object") {
         const data = { ...nested } as Values;
         for (const child of valueFields(fields)) {
