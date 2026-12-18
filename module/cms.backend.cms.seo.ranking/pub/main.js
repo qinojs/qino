@@ -3,7 +3,7 @@ import { t } from "@qino/pub/t.js";
 import { alert } from "@qino/u2/js/dialog/dialog.js";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
-initNode("backend.cms.tree.seo_ranking", (el) => {
+initNode("backend.cms.seo.ranking", (el) => {
   const nid = Number(cms.el.nid(el));
   const node = api.cms.node(nid);
 

@@ -1,4 +1,4 @@
-# cms.backend.cms.tree.seo_ranking
+# cms.backend.cms.seo.ranking
 
 Displays synced search engine ranking data (Google Search Console, Bing Webmaster Tools, and future sources) alongside the CMS page tree under **CMS → Pages → SEO Ranking**:
 - Source switcher (`All` / `Google` / `Bing` / …)

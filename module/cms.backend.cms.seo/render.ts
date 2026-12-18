@@ -128,7 +128,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
       meta, files, svcValues, robots, llms, links, indexnow, titlePrefix, titleSuffix,
       excludeLoggedIn, blockIndexing, structuredData, coreUrl, treeSeo, robotsFull,
       gscAcc, gscProp, gscDays, gscLastSync, gscLastError, statsMap, oauthAccounts, googleOAuthReady, oauthAdminNode,
-      bingKey, bingUrl, bingLastSync, bingLastError, bingStatsMap, auditNode, rankingNode,
+      bingKey, bingUrl, bingLastSync, bingLastError, bingStatsMap, auditNode, rankingNode, insightsNode,
     ] = await Promise.all([
       readSeoMap(app, "meta"),
       readSeoMap(app, "files"),
@@ -160,11 +160,13 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
       set.bing?.lastError,
       pageStats(app, "bing").catch(() => new Map()),
       node.cms.nodeByModule("cms.backend.cms.seo.audit"),
-      node.cms.nodeByModule("cms.backend.cms.tree.seo_ranking"),
+      node.cms.nodeByModule("cms.backend.cms.seo.ranking"),
+      node.cms.nodeByModule("cms.backend.cms.seo.insights"),
     ]);
 
     const auditUrl = auditNode ? await auditNode.url() : "";
     const rankingUrl = rankingNode ? await rankingNode.url() : "";
+    const insightsUrl = insightsNode ? await insightsNode.url() : "";
 
     const bingKeySet = !!String(bingKey ?? "").trim();
     const bingUrlVal = String(bingUrl ?? "").trim();
@@ -318,6 +320,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
             ${treeSeoUrl ? html.async`<a href="${treeSeoUrl}">${t`Page-by-page SEO`}</a>` : ""}
             ${rankingUrl ? html.async`<a href="${rankingUrl}">${t`SEO Ranking`}</a>` : ""}
             ${auditUrl ? html.async`<a href="${auditUrl}">${t`SEO Audit`}</a>` : ""}
+            ${insightsUrl ? html.async`<a href="${insightsUrl}">${t`SEO Insights`}</a>` : ""}
             <a href="https://pagespeed.web.dev/analysis?url=${encodedSiteUrl}" target=_blank rel=noopener>PageSpeed ↗</a>
             <a href="https://search.google.com/test/rich-results?url=${encodedSiteUrl}" target=_blank rel=noopener>Rich Results ↗</a>
           </div>

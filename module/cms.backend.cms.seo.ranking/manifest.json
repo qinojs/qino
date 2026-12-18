@@ -1,8 +1,9 @@
 {
-  "name": "cms.backend.cms.tree.seo_ranking",
+  "name": "cms.backend.cms.seo.ranking",
   "description": "Shows search engine ranking metrics, top queries, trends, devices, countries, sitemaps, backlinks and live URL inspection from Google Search Console, Bing Webmaster and future sources alongside the CMS page tree.",
   "dependencies": [
     "seo",
+    "cms.backend.cms.seo",
     "cms.backend.cms.tree"
   ],
   "files": [

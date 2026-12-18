@@ -8,21 +8,21 @@ import manifest from "../manifest.json" with { type: "json" };
 import { cms } from "../plugin.ts";
 import { renderView } from "../render.ts";
 
-test("cms.backend.cms.tree.seo_ranking: metadata and plugin hooks are wired", () => {
-  assertEquals(manifest.name, "cms.backend.cms.tree.seo_ranking");
+test("cms.backend.cms.seo.ranking: metadata and plugin hooks are wired", () => {
+  assertEquals(manifest.name, "cms.backend.cms.seo.ranking");
   assertEquals(manifest.dependencies, ["seo", "cms.backend.cms.tree"]);
   assertEquals(typeof cms.node.render, "function");
   assertEquals(typeof cms.node.parts.list, "function");
   assertEquals(typeof cms.node.api, "function");
 });
 
-test("cms.backend.cms.tree.seo_ranking: combines Google + Bing and filters by source", async () => {
+test("cms.backend.cms.seo.ranking: combines Google + Bing and filters by source", async () => {
   const dir = await fs.tempDir() + "/";
   const app = new App({ db: "sqlite::memory:", dir, appUrl: "/site/" });
-  app.stores.add(import.meta.resolve("../../store.json")).add("seo").add("cms.backend.cms.tree.seo_ranking");
+  app.stores.add(import.meta.resolve("../../store.json")).add("seo").add("cms.backend.cms.seo.ranking");
   await app.init();
   try {
-    const node = await cmsOf(app).nodeByModule("cms.backend.cms.tree.seo_ranking");
+    const node = await cmsOf(app).nodeByModule("cms.backend.cms.seo.ranking");
     assertEquals(!!node, true);
     let empty = "", allOut = "", googleOut = "", bingOut = "";
     app.on("render", async ({ ctx }) => {

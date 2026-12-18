@@ -11,7 +11,7 @@ import type { Node } from "@qino/qino/cms";
 const { name } = manifest;
 
 export async function install({ app }: { app: App }): Promise<void> {
-  await backend.install(app, name, { en: "SEO Ranking", de: "SEO-Ranking" });
+  await backend.install(app, name, { en: "Ranking", de: "Ranking" });
 }
 
 export async function uninstall({ app }: { app: App }): Promise<void> {

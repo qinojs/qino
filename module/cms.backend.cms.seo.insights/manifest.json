@@ -1,0 +1,18 @@
+{
+  "name": "cms.backend.cms.seo.insights",
+  "description": "First-party SEO insights from Qino's own access logs and error reports: referrers, AI traffic, active backlinks, 404 redirect candidates, crawlers, landing pages and UTM campaigns.",
+  "dependencies": [
+    "seo",
+    "cms.backend.cms.seo"
+  ],
+  "files": [
+    "README.md",
+    "insights.ts",
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/module.svg",
+    "render.ts"
+  ]
+}
