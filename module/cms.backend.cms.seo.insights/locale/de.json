@@ -24,7 +24,7 @@
   "No crawler activity logged in this period.": "Keine Crawler-Aktivität in diesem Zeitraum erfasst.",
   "No external landing page visits logged yet.": "Noch keine externen Einstiegsseiten erfasst.",
   "No external referrers logged in this period.": "Keine externen Referrer in diesem Zeitraum erfasst.",
-  "No relevant 404 errors in the last ${days} days.": "Keine relevanten 404-Fehler in den letzten ${days} Tagen.",
+  "No relevant 404 errors in the last {0} days.": "Keine relevanten 404-Fehler in den letzten {0} Tagen.",
   "Page": "Seite",
   "Page views": "Seitenaufrufe",
   "Path": "Pfad",

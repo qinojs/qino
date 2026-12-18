@@ -243,7 +243,9 @@ export async function runSeoInsights(
     if (prev) { prev.hits += hits; prev.urls += urls; }
     else crawlerMap.set(crawler.name, { name: crawler.name, category: crawler.category, hits, urls });
   }
-  const crawlers = [...crawlerMap.values()].sort((a, b) => b.hits - a.hits).slice(0, 15);
+  const crawlers = [...crawlerMap.values()]
+    .sort((a, b) => (a.name === "Other bots" ? 1 : 0) - (b.name === "Other bots" ? 1 : 0) || b.hits - a.hits)
+    .slice(0, 15);
 
   // Page views + UTM campaigns (human, non-asset, non-backend)
   let pageViews = 0;
@@ -307,8 +309,8 @@ export async function runSeoInsights(
     if (prevHost) { prevHost.visits += visits; prevHost.clients += clients; }
     else refHostMap.set(host, { host, category, visits, clients });
 
-    // Concrete external page backlink (skip bare search engines without meaningful page path)
-    if (category !== "search" && refUrl.pathname && refUrl.pathname !== "/") {
+    // Concrete external page backlink (skip bare search engines and scanner probes)
+    if (category !== "search" && refUrl.pathname && refUrl.pathname !== "/" && !isScannerNoise(refUrl.pathname)) {
       const cleanRef = refUrl.origin + refUrl.pathname;
       const bKey = `${cleanRef}\0${targetPath}`;
       const prevB = backlinkMap.get(bKey);
@@ -353,10 +355,10 @@ export async function runSeoInsights(
         LIMIT 1000
       `,
       app.db.query`
-        SELECT file, source, message, COUNT(*) AS hits, MAX(time) AS last_seen
+        SELECT request, file, source, message, COUNT(*) AS hits, MAX(time) AS last_seen
         FROM m_error_report
-        WHERE source NOT IN ('404', 'csp') AND time >= ${sinceIso}
-        GROUP BY file, source, message
+        WHERE source NOT IN ('404', 'csp', 'suspicious') AND time >= ${sinceIso}
+        GROUP BY request, source, message
         ORDER BY hits DESC
         LIMIT 15
       `,
@@ -425,8 +427,10 @@ export async function runSeoInsights(
     notFound.splice(25);
 
     for (const r of errRows) {
+      const reqUrl = parseUrlSafe(String(r.request ?? "").trim());
+      const path = reqUrl ? normalizePath(reqUrl.pathname) : (String(r.file ?? "").trim() || "/");
       pageErrors.push({
-        path: String(r.file ?? "").trim() || "/",
+        path,
         source: String(r.source ?? ""),
         message: String(r.message ?? "").slice(0, 140),
         hits: Number(r.hits ?? 0),

@@ -1,35 +1,26 @@
 [qcms-mod="backend.cms.seo.insights"] {
-  width: 100%;
-  flex: 1 1 100%;
-  min-width: 0;
+  display: contents;
 }
 
 .CmsSeoInsights {
-  display: grid;
-  gap: 1rem;
-  width: 100%;
-  min-width: 0;
+  display: contents;
 
-  & .-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75rem;
-    padding: .6rem 1rem;
+  & > .u2-card {
+    flex: 0 1 auto;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
   }
 
   & .-switch {
     display: inline-flex;
     gap: .25rem;
-    padding: .2rem;
-    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-    border-radius: .35rem;
+    font-weight: normal;
 
     & a, & strong {
-      padding: .2rem .6rem;
-      border-radius: .25rem;
-      font-size: .85rem;
+      padding: .1rem .45rem;
+      border-radius: .2rem;
+      font-size: .8rem;
       text-decoration: none;
     }
 
@@ -39,17 +30,10 @@
     }
   }
 
-  & .-links {
+  & .-kpis {
     display: flex;
     flex-wrap: wrap;
-    gap: .75rem;
-    font-size: .85rem;
-  }
-
-  & .-kpis {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-    gap: .75rem;
+    gap: 1rem 2rem;
 
     & > div {
       display: grid;
@@ -60,24 +44,6 @@
       font-size: 1.4rem;
       line-height: 1.15;
     }
-  }
-
-  & .-cols {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(36rem, 1fr));
-    gap: 1rem;
-    align-items: start;
-  }
-
-  & .-col {
-    display: grid;
-    gap: 1rem;
-    min-width: 0;
-  }
-
-  & .u2-card {
-    min-width: 0;
-    overflow-x: auto;
   }
 
   & .-num {
@@ -109,7 +75,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: .5rem;
+    gap: 1rem;
   }
 
   & table code, & table a {
