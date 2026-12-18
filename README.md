@@ -4,13 +4,17 @@
   <img src="module/cms.layout.backend/pub/logo.svg" alt="Qino" width="140">
 </p>
 
-**A modular TypeScript framework for Bun, Node.js, and Deno, with declarative HTTP and MCP APIs.**
+**Qino is a TypeScript framework for building web apps that people and AI agents can use together.**
 
-Qino is a modular system for web platforms. Start with a small API, then add login, permissions, messaging, AI, a CMS and operational tools as your application grows.
+Define an action once. Your web interface can call it over HTTP, and an AI agent can call it as a tool through the [Model Context Protocol (MCP)](module/mcp/USAGE.md). Both use the same implementation and permission checks.
 
-It stays close to the platform: TypeScript, ESM and Web-standard HTTP. A Qino application is a plain `(Request) => Response` handler, so it is easy to understand, extend and embed.
+For example, a sales team could use a stock lookup in two ways. A salesperson checks availability in a browser. An agent handling an order checks the same stock before drafting a reply. You can give the agent permission to look up stock while reserving order approval for the sales team.
 
-## A platform foundation, not just a router
+Qino runs on **Bun, Node.js and Deno** and supports **SQLite, MariaDB and PostgreSQL**. A Qino app is a standard HTTP request handler that you can run on its own or embed in another application.
+
+[See how to define an action](#declarative-by-design) · [Connect an AI client to the Qino CMS demo](https://demo.qino.schwups.ch/en/service/edit-with-ai?utm_source=github&utm_medium=framework_readme&utm_campaign=qino_demo_feedback)
+
+## What you can build with Qino
 
 - **Identity and access** — sessions, password and passkey login, WebAuthn step-up, social login via OAuth 2.0 / OpenID Connect, API keys and bearer tokens.
 - **Users, groups, and permissions** — accounts, profiles, memberships and access rules.
@@ -93,15 +97,15 @@ import { Access, App, s } from "qinojs";
 const app = new App();
 
 app.apiTree = {
-  users: {
+  products: {
     ":id": {
       paramSchema: s.number(),
       resolve: (id) => id,
       get: {
-        description: "Get a user",
+        description: "Look up available stock for a public product",
         access: Access.PUBLIC,
         execute: ({ id }) => app.db.row`
-          SELECT * FROM usr WHERE id = ${id}
+          SELECT id, name, available_stock FROM product WHERE id = ${id}
         `,
       },
     },
@@ -109,7 +113,7 @@ app.apiTree = {
 };
 ```
 
-This action is available as `GET /api/users/:id` and, for example, as an MCP tool.
+With the HTTP and MCP modules enabled, the same action is available via `GET /api/products/:id` and as an MCP tool. This example assumes a `product` table with public stock levels. For internal data, restrict access to authorised users.
 
 ## Web-standard HTTP
 
