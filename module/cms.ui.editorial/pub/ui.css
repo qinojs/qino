@@ -281,7 +281,7 @@
     & .-row { border-color: color-mix(in oklab, var(--color-line), transparent 40%); }
     & .-row:hover { background: var(--color-area); }
     @media (prefers-color-scheme: dark) {
-      & :is(.-toggle, .-rem) > a { filter: invert(1); }
+      & :is(.-toggle, .-rem) > :is(a, button) { filter: invert(1); }
     }
   }
 

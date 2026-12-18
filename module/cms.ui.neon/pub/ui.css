@@ -344,7 +344,7 @@
     & > ul { background: transparent; }
     & .-row { border-color: rgb(125 59 209 / .35); }
     & .-row:hover { background: rgb(255 43 214 / .1); }
-    & :is(.-toggle, .-rem) > a { filter: invert(1); }
+    & :is(.-toggle, .-rem) > :is(a, button) { filter: invert(1); }
   }
 
   /* glowing cyan neon-framed instrument cards */
