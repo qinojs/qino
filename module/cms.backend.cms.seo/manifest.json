@@ -1,0 +1,19 @@
+{
+  "name": "cms.backend.cms.seo",
+  "description": "Manages site-wide SEO: verification meta tags and files, robots.txt, llms.txt, IndexNow, links and analytics/tag services.",
+  "dependencies": [
+    "seo",
+    "cms.backend.cms"
+  ],
+  "files": [
+    "README.md",
+    "locale/de.json",
+    "manifest.json",
+    "nodeApi.ts",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg",
+    "render.ts"
+  ]
+}

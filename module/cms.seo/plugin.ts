@@ -1,9 +1,12 @@
 import { cms, cmsCtx, hasOwnUrl } from "@qino/qino/cms";
+import { isValidIndexNowKey, notifyIndexNow } from "@qino/qino/seo";
 
 import { imageUrl, text } from "./mod.ts";
 
 import type { App } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
+
+const INDEXNOW_DEBOUNCE_MS = 5_000;
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // Tags for shared links. The page's own values win, then what a layout or module set, then the defaults.
@@ -47,5 +50,68 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       }
     };
     await walk(await cms(app).node(1));
+  }, { signal });
+
+  // Append public CMS pages to /llms.txt when the site opted in and hasn't written a manual "## Pages" section.
+  app.on("seo:llms", async ({ ctx, base, lines }) => {
+    if (!lines.length || lines.some((l: string) => /^##\s+Pages\b/m.test(l))) return;
+    const lang = ctx.lang || app.languages.all[0] || "en";
+    const entries: string[] = [];
+    const walk = async (node: Node) => {
+      for (const page of (await node.children({ type: "p" })).values()) {
+        if (!await page.isPublic() || !await page.isOnline()) continue;
+        if (page.vs.searchable) {
+          const [title, desc, url] = await Promise.all([
+            text(page, "_title").then((v) => v || page.title(lang)),
+            text(page, "_description"),
+            page.urlSeo(lang),
+          ]);
+          const label = title || url || "/";
+          entries.push(`- [${label}](${base}${url})${desc ? `: ${desc}` : ""}`);
+        }
+        await walk(page);
+      }
+    };
+    await walk(await cms(app).node(1));
+    if (entries.length) lines.push("## Pages\n" + entries.join("\n"));
+  }, { signal });
+
+  // Background IndexNow ping when public, searchable CMS pages change.
+  const pending = new Set<number>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  signal.addEventListener("abort", () => { if (timer) clearTimeout(timer); });
+
+  const flushIndexNow = async () => {
+    timer = undefined;
+    const ids = [...pending];
+    pending.clear();
+    if (!ids.length) return;
+    const [key, blocked, base] = await Promise.all([
+      app.settings.seo.indexnow,
+      app.settings.seo.blockIndexing,
+      app.url().catch(() => ""),
+    ]);
+    if (blocked || !base || !isValidIndexNowKey(String(key ?? "").trim())) return;
+
+    const urls: string[] = [];
+    const langs = app.languages.all;
+    for (const id of ids) {
+      const page = await cms(app).node(id).catch(() => undefined);
+      if (!page || page.vs.type !== "p" || !page.vs.searchable) continue;
+      if (!await page.isPublic() || !await page.isOnline()) continue;
+      for (const lang of langs) urls.push(base + await page.urlSeo(lang));
+    }
+    if (urls.length) await notifyIndexNow(app, urls).catch(() => {});
+  };
+
+  app.db.on("insert-after", ({ table, data }) => {
+    if (table !== "node_changed") return;
+    const pageId = Number(data.page_id);
+    if (!pageId) return;
+    pending.add(pageId);
+    if (!timer) {
+      timer = setTimeout(() => { flushIndexNow().catch(() => {}); }, INDEXNOW_DEBOUNCE_MS);
+      (timer as { unref?: () => void }).unref?.();
+    }
   }, { signal });
 }

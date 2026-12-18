@@ -1,14 +1,18 @@
 {
   "name": "seo",
-  "description": "Serves robots.txt and a sitemap.xml collected from linked modules; adds structured data (JSON-LD).",
+  "description": "Serves robots.txt, sitemap.xml, llms.txt, IndexNow and verification files; adds site-wide meta/link tags, JSON-LD and webmaster/analytics services.",
   "dependencies": [
     "core"
   ],
   "files": [
     "README.md",
+    "dbschema.json",
+    "gsc.ts",
     "manifest.json",
     "mod.ts",
     "plugin.ts",
-    "pub/module.svg"
+    "pub/module.svg",
+    "services.ts",
+    "verify.ts"
   ]
 }

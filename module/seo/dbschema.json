@@ -1,0 +1,36 @@
+{
+  "properties": {
+    "seo_page_stats": {
+      "additionalProperties": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 512,
+            "x-index": "primary"
+          },
+          "clicks": {
+            "type": "integer",
+            "default": 0
+          },
+          "impressions": {
+            "type": "integer",
+            "default": 0
+          },
+          "ctr": {
+            "type": "number",
+            "default": 0
+          },
+          "position": {
+            "type": "number",
+            "default": 0
+          },
+          "updated": {
+            "type": "integer",
+            "default": 0
+          }
+        },
+        "required": ["url", "clicks", "impressions", "ctr", "position", "updated"]
+      }
+    }
+  }
+}

@@ -21,6 +21,7 @@
     "pub/module.svg",
     "pub/undo.svg",
     "pub/vers.mjs",
+    "pub/viewer.mjs",
     "serverInterface.ts"
   ]
 }
