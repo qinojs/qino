@@ -60,8 +60,8 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
       ${t`First-party overview`} (${days} d)
       <span class=-switch role=navigation aria-label="${t`Period`}">
         ${[7, 30, 90].map((d) => d === days
-          ? html.async`<strong class=-active>${d} d</strong>`
-          : html.async`<a href="${daysHref(d)}">${d} d</a>`)}
+          ? html`<strong class=-active>${d} d</strong>`
+          : html`<a href="${daysHref(d)}">${d} d</a>`)}
       </span>
     </div>
     <div class=-body>

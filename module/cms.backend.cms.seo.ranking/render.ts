@@ -41,8 +41,11 @@ export async function listRows(
 ): Promise<HtmlString> {
   const ctx = args.ctx;
   const source = sourceOverride ?? String(args.vars?.source ?? ctx.req.query.source ?? "all");
-  const stats = preloaded ?? await pageStats(node.app, source).catch(() => new Map<string, PageStat>());
-  const baseUrl = String(await node.app.settings.core.url ?? "").trim() || (ctx.req.url.origin + ctx.req.appUrl);
+  const [stats, rawBase] = await Promise.all([
+    preloaded ?? pageStats(node.app, source).catch(() => new Map<string, PageStat>()),
+    node.app.settings.core.url,
+  ]);
+  const baseUrl = String(rawBase ?? "").trim() || (ctx.req.url.origin + ctx.req.appUrl);
 
   return walk(node, args, async ({ page, lead }) => {
     const [title, seoPath] = await Promise.all([pageTitle(page, ctx.lang), page.urlSeo(ctx.lang)]);
@@ -70,8 +73,7 @@ export async function renderView(node: Node, { ctx, vars }: { ctx: Ctx; vars?: R
     node.cms.nodeByModule("cms.backend.cms.seo"),
     node.cms.nodeByModule("cms.backend.cms.seo.audit"),
   ]);
-  const seoUrl = seoNode ? await seoNode.url() : "";
-  const auditUrl = auditNode ? await auditNode.url() : "";
+  const [seoUrl, auditUrl] = await Promise.all([seoNode ? seoNode.url() : "", auditNode ? auditNode.url() : ""]);
 
   if (!sources.length) {
     return html.async`<div class="u2-card CmsRanking">

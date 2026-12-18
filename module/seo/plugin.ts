@@ -1,4 +1,4 @@
-import { $item, Access, ApiError, App, Ctx, hee, Output, s } from "@qino/qino";
+import { $item, Access, ApiError, App, Ctx, errMsg, hee, Output, s } from "@qino/qino";
 
 import { bingInspectUrl, bingSubmitSitemap, syncBingWebmaster } from "./bing.ts";
 import { gscInspectUrl, gscProperties, rankingOpportunities, rankingSummary, syncSearchConsole } from "./gsc.ts";
@@ -15,6 +15,8 @@ import {
 
 import type { ApiTree, EventDecls } from "@qino/qino";
 import type { Jobs } from "@qino/qino/cron";
+
+const as422 = <T>(p: Promise<T>) => p.catch((e) => { throw new ApiError(422, errMsg(e)); });
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
@@ -477,7 +479,7 @@ export const api: ApiTree = {
     get: {
       description: "Live-check robots.txt, sitemap.xml (with URL count), llms.txt, IndexNow and verification files.",
       access: Access.SUPERUSER,
-      execute: async (_input, ctx) => verifyLive(ctx.app, ctx.req.url.origin + ctx.req.appUrl),
+      execute: (_input, ctx) => verifyLive(ctx.app, ctx.req.url.origin + ctx.req.appUrl),
     },
   },
   quickPaste: {
@@ -485,10 +487,7 @@ export const api: ApiTree = {
       description: "Auto-detect and activate any pasted verification tag, file, link or analytics/pixel snippet.",
       access: Access.SUPERUSER,
       input: s.object({ snippet: s.string() }),
-      execute: async ({ snippet }: { snippet: string }, ctx) => {
-        try { return { ok: true, detected: await applyQuickPaste(ctx.app, snippet) }; }
-        catch (e) { throw new ApiError(422, (e as Error).message); }
-      },
+      execute: ({ snippet }: { snippet: string }, ctx) => as422(applyQuickPaste(ctx.app, snippet).then((detected) => ({ ok: true, detected }))),
     },
   },
   setMeta: {
@@ -496,10 +495,7 @@ export const api: ApiTree = {
       description: "Set or remove (empty value) a site-wide verification/ownership <meta> tag.",
       access: Access.SUPERUSER,
       input: s.object({ name: s.string(), value: s.string() }),
-      execute: async ({ name, value }: { name: string; value: string }, ctx) => {
-        try { return { ok: true, ...await saveMeta(ctx.app, name, value) }; }
-        catch (e) { throw new ApiError(422, (e as Error).message); }
-      },
+      execute: ({ name, value }: { name: string; value: string }, ctx) => as422(saveMeta(ctx.app, name, value).then((r) => ({ ok: true, ...r }))),
     },
   },
   setFile: {
@@ -507,10 +503,7 @@ export const api: ApiTree = {
       description: "Set or remove (empty content) a static verification or standard file under the app root.",
       access: Access.SUPERUSER,
       input: s.object({ path: s.string(), content: s.string() }),
-      execute: async ({ path, content }: { path: string; content: string }, ctx) => {
-        try { return { ok: true, ...await saveFile(ctx.app, path, content) }; }
-        catch (e) { throw new ApiError(422, (e as Error).message); }
-      },
+      execute: ({ path, content }: { path: string; content: string }, ctx) => as422(saveFile(ctx.app, path, content).then((r) => ({ ok: true, ...r }))),
     },
   },
   setService: {
@@ -518,10 +511,7 @@ export const api: ApiTree = {
       description: "Set or remove (empty value) a built-in or registered analytics/heatmap/marketing service.",
       access: Access.SUPERUSER,
       input: s.object({ id: s.string(), value: s.string() }),
-      execute: async ({ id, value }: { id: string; value: string }, ctx) => {
-        try { return { ok: true, ...await saveService(ctx.app, id, value) }; }
-        catch (e) { throw new ApiError(422, (e as Error).message); }
-      },
+      execute: ({ id, value }: { id: string; value: string }, ctx) => as422(saveService(ctx.app, id, value).then((r) => ({ ok: true, ...r }))),
     },
   },
   setRobots: {
@@ -578,30 +568,21 @@ export const api: ApiTree = {
     get: {
       description: "List Google Search Console properties available to the connected Google account.",
       access: Access.SUPERUSER,
-      execute: async (_input, ctx) => {
-        try { return await gscProperties(ctx.app, { usrId: ctx.userId }); }
-        catch (e) { throw new ApiError(422, (e as Error).message); }
-      },
+      execute: (_input, ctx) => as422(gscProperties(ctx.app, { usrId: ctx.userId })),
     },
   },
   gscSync: {
     post: {
       description: "Sync page-level clicks, impressions, CTR and average position from Google Search Console.",
       access: Access.SUPERUSER,
-      execute: async (_input, ctx) => {
-        try { return await syncSearchConsole(ctx.app); }
-        catch (e) { throw new ApiError(422, (e as Error).message); }
-      },
+      execute: (_input, ctx) => as422(syncSearchConsole(ctx.app)),
     },
   },
   bingSync: {
     post: {
       description: "Sync page-level stats, queries, sitemaps and backlinks from Bing Webmaster Tools.",
       access: Access.SUPERUSER,
-      execute: async (_input, ctx) => {
-        try { return await syncBingWebmaster(ctx.app); }
-        catch (e) { throw new ApiError(422, (e as Error).message); }
-      },
+      execute: (_input, ctx) => as422(syncBingWebmaster(ctx.app)),
     },
   },
   rankingSummary: {
@@ -618,10 +599,7 @@ export const api: ApiTree = {
     get: {
       description: "List actionable SEO quick wins (traffic drops, low CTR, almost page 1) from synced ranking stats.",
       access: Access.SUPERUSER,
-      execute: async (_input, ctx) => {
-        const src = String(ctx.req.query.source ?? "all");
-        return await rankingOpportunities(ctx.app, src);
-      },
+      execute: (_input, ctx) => rankingOpportunities(ctx.app, String(ctx.req.query.source ?? "all")),
     },
   },
   bingSubmitSitemap: {
@@ -629,14 +607,8 @@ export const api: ApiTree = {
       description: "Submit the site's sitemap URL to Bing Webmaster Tools.",
       access: Access.SUPERUSER,
       input: s.object({ feedUrl: s.optional(s.string()) }),
-      execute: async ({ feedUrl }: { feedUrl?: string }, ctx) => {
-        try {
-          const url = feedUrl?.trim() || `${ctx.req.url.origin}${ctx.req.appUrl}sitemap.xml`;
-          return await bingSubmitSitemap(ctx.app, url);
-        } catch (e) {
-          throw new ApiError(422, (e as Error).message);
-        }
-      },
+      execute: ({ feedUrl }: { feedUrl?: string }, ctx) =>
+        as422(bingSubmitSitemap(ctx.app, feedUrl?.trim() || `${ctx.req.url.origin}${ctx.req.appUrl}sitemap.xml`)),
     },
   },
   inspectUrl: {
@@ -644,13 +616,8 @@ export const api: ApiTree = {
       description: "Live-inspect a URL's indexing status in Google Search Console or Bing Webmaster Tools.",
       access: Access.SUPERUSER,
       input: s.object({ url: s.string(), source: s.optional(s.string()) }),
-      execute: async ({ url, source }: { url: string; source?: string }, ctx) => {
-        try {
-          return source === "bing" ? await bingInspectUrl(ctx.app, url) : await gscInspectUrl(ctx.app, url);
-        } catch (e) {
-          throw new ApiError(422, (e as Error).message);
-        }
-      },
+      execute: ({ url, source }: { url: string; source?: string }, ctx) =>
+        as422(source === "bing" ? bingInspectUrl(ctx.app, url) : gscInspectUrl(ctx.app, url)),
     },
   },
 };

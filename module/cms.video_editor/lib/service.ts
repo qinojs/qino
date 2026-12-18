@@ -53,22 +53,15 @@ export async function setProject(ctx: Ctx, fileId: number, data: { name?: string
 export async function getPageMedia(ctx: Ctx, fileId: number) {
   const page = await writablePage(ctx, fileId);
   if (!page) return [];
-  const items = [];
-  const files = await page.files();
-  for (const file of files.values()) {
+  const jobs = [];
+  for (const file of (await page.files()).values()) {
     const mime = file.mime || "";
     const kind = mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : mime.startsWith("image/") ? "image" : "";
     if (!kind) continue;
-    items.push({
-      fileId: file.id,
-      name: file.name,
-      mime,
-      kind,
-      url: await file.url(),
-      thumb: kind === "audio" ? "" : await thumbUrl(file, { size: "small" }).catch(() => ""),
-    });
+    jobs.push(Promise.all([file.url(), kind === "audio" ? "" : thumbUrl(file, { size: "small" }).catch(() => "")])
+      .then(([url, thumb]) => ({ fileId: file.id, name: file.name, mime, kind, url, thumb })));
   }
-  return items;
+  return Promise.all(jobs);
 }
 
 /** Version history of a video file (for restoring previous exports / projects). */

@@ -1,4 +1,4 @@
-import { html } from "@qino/qino";
+import { errMsg, html } from "@qino/qino";
 import { grantUrl, token } from "@qino/qino/auth.oauth.grant";
 import { instant, instants, occurrences, overlaps } from "@qino/qino/calendar";
 import * as u2 from "@qino/qino/u2";
@@ -87,7 +87,7 @@ export function between(events: Event[], period: Period): Item[] {
       for (const o of occurrences({ ...e, timeZone }, period)) {
         if (!moved.has(`${e.uid}/${epoch(o.recurrenceId, zone)}`)) items.push({ ...e, start: o.start, end: o.end });
       }
-    } catch (err) { console.warn(NAME, e.title, (err as Error).message); } // one odd event spoils not the rest
+    } catch (err) { console.warn(NAME, e.title, errMsg(err)); } // one odd event spoils not the rest
   }
   return items;
 }

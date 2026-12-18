@@ -36,28 +36,26 @@ function parseItems(raw: unknown): MenuItem[] {
 }
 
 async function renderItems(node: Node, items: MenuItem[]): Promise<ReturnType<typeof html>[]> {
-  const out = [];
-  for (const item of items) {
+  return (await Promise.all(items.map(async (item) => {
+    const label = String(item.label ?? "").trim();
+    if (!label) return;
     let href = String(item.href ?? "").trim();
     if (!href && item.pageId) {
       const targetNode = await node.cms.node(Number(item.pageId));
       if (targetNode.exists() && await targetNode.isReadable()) href = await targetNode.url();
     }
-    const label = String(item.label ?? "").trim();
-    if (!label) continue;
     const cls = String(item.className ?? "").replace(/[^a-zA-Z0-9 _-]/g, "").trim();
     const blank = item.target === "_blank";
     const sub = Array.isArray(item.children) && item.children.length
       ? html`<ul>${await renderItems(node, item.children)}</ul>`
       : "";
     const safeHref = /^(https?:\/\/|\/|mailto:|tel:|#)/i.test(href) ? href : "";
-    out.push(html`<li${cls ? html` class="${cls}"` : ""}>${
+    return html`<li${cls ? html` class="${cls}"` : ""}>${
       safeHref
         ? html`<a href="${safeHref}"${blank ? html` target=_blank rel="noopener noreferrer"` : ""}>${label}</a>`
         : html`<span>${label}</span>`
-    }${sub}</li>`);
-  }
-  return out;
+    }${sub}</li>`;
+  }))).filter((x): x is ReturnType<typeof html> => !!x);
 }
 
 function handleMutation(items: MenuItem[], vars: Record<string, unknown>): boolean {

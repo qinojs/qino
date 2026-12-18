@@ -16,8 +16,7 @@ function initialsOf(name: unknown): string {
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const { db } = node.app;
   const t = node.app.t.in("cms.cont.wp.comments");
-  const page = await node.page();
-  const edit = await node.edit();
+  const [page, edit] = await Promise.all([node.page(), node.edit()]);
   let notice = "";
 
   if (vars.wp_comment_post && typeof vars.body === "string" && vars.body.trim()) {

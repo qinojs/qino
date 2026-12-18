@@ -67,13 +67,15 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const filter = String(ctx.req.query.status ?? "all");
-  const rows = filter === "all"
-    ? await db.query`SELECT * FROM wp_comment ORDER BY created DESC, id DESC LIMIT 100`
-    : await db.query`SELECT * FROM wp_comment WHERE status = ${filter} ORDER BY created DESC, id DESC LIMIT 100`;
-
-  const counts = await db.query`SELECT status, COUNT(*) AS n FROM wp_comment GROUP BY status`;
-  const countOf = (st: string) => Number(counts.find((c) => c.status === st)?.n ?? 0);
-  const totalAll = counts.reduce((s, c) => s + Number(c.n), 0);
+  const [rows, counts, url] = await Promise.all([
+    filter === "all"
+      ? db.query`SELECT * FROM wp_comment ORDER BY created DESC, id DESC LIMIT 100`
+      : db.query`SELECT * FROM wp_comment WHERE status = ${filter} ORDER BY created DESC, id DESC LIMIT 100`,
+    db.indexCol<number>`SELECT status, COUNT(*) AS n FROM wp_comment GROUP BY status`,
+    node.page().then((p) => p.url()),
+  ]);
+  const countOf = (st: string) => Number(counts.get(st) ?? 0);
+  const totalAll = [...counts.values()].reduce((s, n) => s + Number(n), 0);
 
   // Resolve real page titles & URLs in parallel instead of showing raw "Page #12"
   const cm = node.cms;
@@ -85,8 +87,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     return [pid, { title: String(titleObj.plain() || p.vs.name || `#${pid}`), url }] as const;
   }));
   const pageInfo = new Map(resolvedPages.filter((x) => x !== null));
-
-  const url = await (await node.page()).url();
   const tabs = ([
     ["all", t`All`, totalAll],
     ["pending", t`Pending`, countOf("pending")],

@@ -59,8 +59,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const app = node.app;
   const t = app.t;
   u2.assets(ctx, ["el/time/time.js", "el/alert/alert.js", "el/alert/alert.css", "class/width/width.css"]);
-  const form = await formOf(node);
-  const edit = await node.edit();
+  const [form, edit] = await Promise.all([formOf(node), node.edit()]);
   if (!form) {
     return edit
       ? html.async`<div><u2-alert open variant=warning>${t`No form found for these entries.`}</u2-alert></div>`
@@ -99,15 +98,11 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
    *
    * The urls are signed permanently, since readers aren't signed in. Only this link reaches the file.
    */
-  const pictures = async (entryId: number, name: string) => {
-    const out = [];
-    for (const file of files.get(`${entryId}:${name}`) ?? []) {
-      if (!file.mime.startsWith("image/")) continue;
+  const pictures = (entryId: number, name: string) =>
+    Promise.all((files.get(`${entryId}:${name}`) ?? []).filter((f) => f.mime.startsWith("image/")).map(async (file) => {
       const src = await (await app.dbFiles.file(file.id)).url({ fmt: "avif", w: 900, max: true, grant: "permanent" });
-      out.push(html`<img src="${src}" alt="${file.name}" loading=lazy>`);
-    }
-    return out;
-  };
+      return html`<img src="${src}" alt="${file.name}" loading=lazy>`;
+    }));
 
   const entry = async (row: { id: number; created: number; released: boolean; data: Record<string, unknown> }) => {
     const lines = [];

@@ -45,8 +45,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
   }
 
-  const map = await db.indexCol<number>`SELECT kind, count FROM wp_reaction WHERE page_id = ${page.id}`;
-  const labels = await Promise.all(KINDS.map((k) => t`${k.label}`));
+  const [map, labels] = await Promise.all([
+    db.indexCol<number>`SELECT kind, count FROM wp_reaction WHERE page_id = ${page.id}`,
+    Promise.all(KINDS.map((k) => t`${k.label}`)),
+  ]);
 
   return html`<form method=post class="wp-reactions u2-width">${node.cms.formFields(node)}
     ${KINDS.map((k, i) => {

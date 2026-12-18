@@ -186,16 +186,18 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString | str
   if (!latest.size) return "";
 
   const items = [...latest.values()].sort((a, b) => b.time - a.time);
-  const trs = [];
-  for (const it of items) {
+  const trs = await Promise.all(items.map(async (it) => {
     const page = await cmsOf(app).node(it.pageId);
-    const title = (await (await page.title()).string()).trim() || "#" + it.pageId;
-    const url = await page.url().catch(() => ""); // no url
-    trs.push(html`<tr>
+    const [rawTitle, url] = await Promise.all([
+      page.title().then((t) => t.string()),
+      page.url().catch(() => ""), // no url
+    ]);
+    const title = String(rawTitle).trim() || "#" + it.pageId;
+    return html`<tr>
       <td>${it.name}
       <td style="white-space:nowrap">${u2.el.time(it.time)}
-      <td><a href="${url}" target=_blank>${title}</a>`);
-  }
+      <td><a href="${url}" target=_blank>${title}</a>`;
+  }));
   return html`<div style="padding:0">
     <table class=u2-table style="vertical-align:top">${trs}</table>
   </div>`;

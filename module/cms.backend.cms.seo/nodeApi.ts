@@ -1,4 +1,4 @@
-import { ApiError, getCtx } from "@qino/qino";
+import { ApiError, errMsg, getCtx } from "@qino/qino";
 import {
   applyQuickPaste,
   BING_KEY_HOST,
@@ -32,6 +32,7 @@ const SCALAR_FIELDS = new Set([
 ]);
 
 const bool = (v: unknown) => v === true || v === 1 || v === "1" || v === "true" || v === "on";
+const as422 = <T>(p: Promise<T>) => p.catch((e) => { throw new ApiError(422, errMsg(e)); });
 
 async function collectSitemapUrls(node: Node, ctx: Ctx): Promise<string[]> {
   const base = ctx.req.url.origin + ctx.req.appUrl;
@@ -112,9 +113,14 @@ export default async function api(node: Node, vars: Record<string, unknown>, ctx
   }
 
   if (vars.generateLlms) {
-    const siteName = String(await app.settings.identity?.name ?? "").trim() || ctx.req.url.host;
-    const siteDesc = String(await app.settings.identity?.description ?? "").trim();
-    const urls = [...new Set(await collectSitemapUrls(node, ctx))].slice(0, 25);
+    const [rawName, rawDesc, rawUrls] = await Promise.all([
+      app.settings.identity?.name,
+      app.settings.identity?.description,
+      collectSitemapUrls(node, ctx),
+    ]);
+    const siteName = String(rawName ?? "").trim() || ctx.req.url.host;
+    const siteDesc = String(rawDesc ?? "").trim();
+    const urls = [...new Set(rawUrls)].slice(0, 25);
     const lines = [`# ${siteName}`];
     if (siteDesc) lines.push("", `> ${siteDesc}`);
     if (urls.length) lines.push("", "## Pages", ...urls.map((u) => `- ${u}`));
@@ -124,8 +130,8 @@ export default async function api(node: Node, vars: Record<string, unknown>, ctx
     return { done: true, llms: content };
   }
 
-  if (vars.pingIndexNow) return await notifyIndexNow(app, await collectSitemapUrls(node, ctx));
-  if (vars.verifyLive) return await verifyLive(app, ctx.req.url.origin + ctx.req.appUrl);
+  if (vars.pingIndexNow) return notifyIndexNow(app, await collectSitemapUrls(node, ctx));
+  if (vars.verifyLive) return verifyLive(app, ctx.req.url.origin + ctx.req.appUrl);
 
   if (vars.gscSave && typeof vars.gscSave === "object") {
     const g = vars.gscSave as { account?: string; property?: string; days?: number };
@@ -145,14 +151,10 @@ export default async function api(node: Node, vars: Record<string, unknown>, ctx
 
   if (vars.gscProperties) {
     const account = typeof vars.gscProperties === "string" && vars.gscProperties ? vars.gscProperties : undefined;
-    try { return { done: true, properties: await gscProperties(app, { usrId: ctx.userId, account }) }; }
-    catch (e) { throw new ApiError(422, (e as Error).message); }
+    return as422(gscProperties(app, { usrId: ctx.userId, account }).then((properties) => ({ done: true, properties })));
   }
 
-  if (vars.gscSync) {
-    try { return await syncSearchConsole(app); }
-    catch (e) { throw new ApiError(422, (e as Error).message); }
-  }
+  if (vars.gscSync) return as422(syncSearchConsole(app));
 
   if (vars.bingSave && typeof vars.bingSave === "object") {
     const b = vars.bingSave as { apiKey?: string; siteUrl?: string };
@@ -164,15 +166,9 @@ export default async function api(node: Node, vars: Record<string, unknown>, ctx
     return { done: true };
   }
 
-  if (vars.bingSync) {
-    try { return await syncBingWebmaster(app); }
-    catch (e) { throw new ApiError(422, (e as Error).message); }
-  }
+  if (vars.bingSync) return as422(syncBingWebmaster(app));
 
-  if (vars.bingSubmitSitemap) {
-    try { return await bingSubmitSitemap(app, ctx.req.url.origin + ctx.req.appUrl + "sitemap.xml"); }
-    catch (e) { throw new ApiError(422, (e as Error).message); }
-  }
+  if (vars.bingSubmitSitemap) return as422(bingSubmitSitemap(app, ctx.req.url.origin + ctx.req.appUrl + "sitemap.xml"));
 
   return false;
 }

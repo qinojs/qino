@@ -109,14 +109,16 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
   const relHeaders = children.map((dbFile) => 
     html`<th style="writing-mode:sideways-lr; width:2rem" title="${dbFile.table.name+"."+dbFile.name}">${dbFile.table.name}`);
 
-  const trs = [];
-  const u = ctx.req.url.toURL();
-  for (const row of rows) {
+  const trs = await Promise.all(rows.map(async (row) => {
     const f = await fm.file(row.id, row);
-    const exists = await f.exists(), used = children.some((_, i) => Number(row[`r${i}`])) || await f.used();
+    const [exists, used] = await Promise.all([
+      f.exists(),
+      children.some((_, i) => Number(row[`r${i}`])) || f.used(),
+    ]);
+    const u = ctx.req.url.toURL();
     u.searchParams.set("id", String(row.id));
     const cells = children.map((_, i) => Number(row[`r${i}`]) ? html`<td title="${row[`r${i}`]}x">◼` : html.raw("<td>◻"));
-    trs.push(html.async`<tr u2-href>
+    return html.async`<tr u2-href>
   <td class=-thumb>${mediaPreview(f, !!exists)}
   <td>${row.id}
   <td><a href="${u.search}">${row.name}${!exists ? html.async` <small style="color:red">${t`missing`}</small>` : ""}</a>
@@ -127,8 +129,8 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
   <td>${used ? "◼" : ""}
   <td>${row.access?"◼":""}
   <td>
-    <button data-delete="${row.id}" class=u2-unstyle u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`);
-  }
+    <button data-delete="${row.id}" class=u2-unstyle u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`;
+  }));
 
   return html.async`
 <thead><tr style="vertical-align:bottom">

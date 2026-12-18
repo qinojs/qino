@@ -49,8 +49,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
     node.cms.nodeByModule("cms.backend.cms.seo"),
   ]);
 
-  const treeSeoUrl = treeSeo ? await treeSeo.url() : "";
-  const seoUrl = seoNode ? await seoNode.url() : "";
+  const [treeSeoUrl, seoUrl] = await Promise.all([treeSeo ? treeSeo.url() : "", seoNode ? seoNode.url() : ""]);
   const tr = (s: string) => t([s] as unknown as TemplateStringsArray);
   const langHref = (l: string) => {
     const u = ctx.req.url.toURL();

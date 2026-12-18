@@ -6,7 +6,7 @@
     display:block;
     width: 100%;
     height: 1.8lh;
-    tr:has(:focus) & {
+    tr:focus-within & {
       min-height: 10rem;
       field-sizing: content;
     }

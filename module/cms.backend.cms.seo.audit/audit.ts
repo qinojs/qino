@@ -76,8 +76,8 @@ export async function runSiteAudit(app: App, base: string, lang: string): Promis
   const titleCounts = new Map<string, number>();
   const descrCounts = new Map<string, number>();
   for (const p of pages) {
-    if (p.title) titleCounts.set(p.title.toLowerCase(), (titleCounts.get(p.title.toLowerCase()) ?? 0) + 1);
-    if (p.descr) descrCounts.set(p.descr.toLowerCase(), (descrCounts.get(p.descr.toLowerCase()) ?? 0) + 1);
+    if (p.title) { const k = p.title.toLowerCase(); titleCounts.set(k, (titleCounts.get(k) ?? 0) + 1); }
+    if (p.descr) { const k = p.descr.toLowerCase(); descrCounts.set(k, (descrCounts.get(k) ?? 0) + 1); }
   }
 
   const pageIssues: PageIssue[] = [];
@@ -107,11 +107,8 @@ export async function runSiteAudit(app: App, base: string, lang: string): Promis
   }
 
   // Sort pages with errors first, then by number of findings
-  pageIssues.sort((a, b) => {
-    const aErr = a.issues.filter((i) => i.severity === "error").length;
-    const bErr = b.issues.filter((i) => i.severity === "error").length;
-    return bErr - aErr || b.issues.length - a.issues.length;
-  });
+  const errCount = (p: PageIssue) => p.issues.filter((i) => i.severity === "error").length;
+  pageIssues.sort((a, b) => errCount(b) - errCount(a) || b.issues.length - a.issues.length);
 
   // Score calculation: start at 100, deduct for failed technical checks & on-page error/warning ratio
   let score = 100;

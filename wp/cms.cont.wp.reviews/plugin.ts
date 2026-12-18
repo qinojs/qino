@@ -7,8 +7,7 @@ import type { Node } from "@qino/qino/cms";
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const { db, t } = node.app;
-  const page = await node.page();
-  const edit = await node.edit();
+  const [page, edit] = await Promise.all([node.page(), node.edit()]);
   let notice = "";
 
   if (vars.wp_review_submit && typeof vars.author_name === "string" && vars.author_name.trim()) {

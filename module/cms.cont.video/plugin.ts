@@ -29,11 +29,13 @@ async function render(node: Node) {
   const attrs = Object.entries(flags).filter(([, on]) => on).map(([k]) => " " + k).join("");
   // without an image of its own, the poster is the video's first frame — if ffmpeg is there to cut it
   const image = first("image/");
-  const poster = image ? await image.url()
-    : await FileTransformer.capabilities.ffmpeg ? await video.url({ fmt: "jpg", frame: 1 }) : "";
+  const [src, poster] = await Promise.all([
+    video.url(),
+    image ? image.url() : FileTransformer.capabilities.ffmpeg.then((ok) => ok ? video.url({ fmt: "jpg", frame: 1 }) : ""),
+  ]);
 
   return html`<div>
-  <video src="${await video.url()}"${html.raw(attrs)} playsinline preload=metadata${poster ? html` poster="${poster}"` : ""}></video>
+  <video src="${src}"${html.raw(attrs)} playsinline preload=metadata${poster ? html` poster="${poster}"` : ""}></video>
 </div>`;
 }
 

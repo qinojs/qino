@@ -30,10 +30,10 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   </div>`);
 }
 
-async function api(node: Node, vars: Record<string, unknown>) {
+function api(node: Node, vars: Record<string, unknown>) {
   const ctx = getCtx();
   const lang = typeof vars.lang === "string" && vars.lang ? vars.lang : ctx.lang;
-  return await runSiteAudit(node.app, ctx.req.url.origin + ctx.req.appUrl, lang);
+  return runSiteAudit(node.app, ctx.req.url.origin + ctx.req.appUrl, lang);
 }
 
 const render = (node: Node, args: { ctx: Ctx }) => node.app.t.with(name, () => renderAudit(node, args));

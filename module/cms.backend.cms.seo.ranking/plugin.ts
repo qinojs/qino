@@ -1,4 +1,4 @@
-import { ApiError } from "@qino/qino";
+import { ApiError, errMsg, isEmptyObject } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import { bingInspectUrl, gscInspectUrl, rankingSources, syncBingWebmaster, syncSearchConsole } from "@qino/qino/seo";
 
@@ -26,16 +26,15 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
     const sources = await rankingSources(app);
     const results: Record<string, unknown> = {};
     const errors: string[] = [];
-    for (const s of sources) {
-      if (target !== "all" && target !== s.id) continue;
+    await Promise.all(sources.filter((s) => target === "all" || target === s.id).map(async (s) => {
       try {
         if (s.id === "google") results.google = await syncSearchConsole(app);
         else if (s.id === "bing") results.bing = await syncBingWebmaster(app);
       } catch (e) {
-        errors.push(`${s.label}: ${(e as Error).message}`);
+        errors.push(`${s.label}: ${errMsg(e)}`);
       }
-    }
-    if (errors.length && !Object.keys(results).length) throw new ApiError(422, errors.join("\n"));
+    }));
+    if (errors.length && isEmptyObject(results)) throw new ApiError(422, errors.join("\n"));
     return { done: true, results, errors };
   }
 
@@ -48,7 +47,7 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
       if (source === "all") {
         try { return await bingInspectUrl(app, vars.inspect); } catch { /* fall through */ }
       }
-      throw new ApiError(422, (e as Error).message);
+      throw new ApiError(422, errMsg(e));
     }
   }
 

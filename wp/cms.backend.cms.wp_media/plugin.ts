@@ -74,16 +74,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const folders = folderRows.map(String);
 
   const resolved = await Promise.all(files.map(async (f) => {
-    const mime = String(f.mime ?? "");
+    const mime = String(f.mime ?? ""), isImage = mime.startsWith("image/");
     const dbFile = await app.dbFiles.file(Number(f.id));
-    const url = await dbFile.url();
-    const isImage = mime.startsWith("image/");
-    const thumb = !isImage
-      ? FILE_SVG
-      : html`<img src="${mime === "image/svg+xml" ? url : await dbFile.url({ w: 320, h: 220, fit: "cover" })}" alt="${f.alt || f.name}" loading=lazy>`;
-    const preview = !isImage
-      ? FILE_SVG
-      : html`<img src="${url}" alt="${f.alt || f.name}">`;
+    const [url, thumbUrl] = await Promise.all([
+      dbFile.url(),
+      isImage && mime !== "image/svg+xml" ? dbFile.url({ w: 320, h: 220, fit: "cover" }) : "",
+    ]);
+    const thumb = isImage ? html`<img src="${thumbUrl || url}" alt="${f.alt || f.name}" loading=lazy>` : FILE_SVG;
+    const preview = isImage ? html`<img src="${url}" alt="${f.alt || f.name}">` : FILE_SVG;
     return { f, url, thumb, preview };
   }));
 

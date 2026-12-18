@@ -27,10 +27,10 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   </div>`);
 }
 
-async function api(node: Node, vars: Record<string, unknown>) {
+function api(node: Node, vars: Record<string, unknown>) {
   const ctx = getCtx();
   const days = Number(vars.days) || 30;
-  return await runSeoInsights(node.app, { days, host: ctx.req.url.hostname, appUrl: ctx.req.appUrl });
+  return runSeoInsights(node.app, { days, host: ctx.req.url.hostname, appUrl: ctx.req.appUrl });
 }
 
 const render = (node: Node, args: { ctx: Ctx }) => node.app.t.with(name, () => renderInsights(node, args));

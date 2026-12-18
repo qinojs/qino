@@ -1,5 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
-import { getCtx, requestStorage, runAs, toTools } from "@qino/qino";
+import { errMsg, getCtx, requestStorage, runAs, toTools } from "@qino/qino";
 import { Sandbox } from "@qino/qino/sandbox";
 
 import { hosts } from "./lib/hosts.ts";
@@ -121,7 +121,7 @@ async function exec(app: App, flow: Flow, event: unknown, context: Context, box:
     }
     return trace;
   } catch (e) {
-    return { ...trace, error: (e as Error).message, end: "error" };
+    return { ...trace, error: errMsg(e), end: "error" };
   } finally {
     box.runs.delete(id);
     if (box.ended && !box.runs.size) box.sandbox.close();

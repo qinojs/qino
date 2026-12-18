@@ -111,20 +111,27 @@ async function feed(node: Node, ctx: Ctx, format: "atom" | "rss") {
   if (!await node.isPublic() || !await node.isOnline() || !await page.isPublic() || !await page.isOnline())
     throw new Output("Not Found", { status: 404 });
 
-  const title = (await page.showTitle()).plain();
-  const site = await origin(node.app, ctx);
-  const canonical = new URL(ctx.req.appUrl + await page.urlSeo(ctx.lang), site).href;
-  const entries = [];
-  for (const post of await posts(node, true, { dated: true })) {
-    const file = await post.node.cms.image(post.node);
-    entries.push({
+  const [title, site, seoPath, list] = await Promise.all([
+    page.showTitle().then((t) => t.plain()),
+    origin(node.app, ctx),
+    page.urlSeo(ctx.lang),
+    posts(node, true, { dated: true }),
+  ]);
+  const canonical = new URL(ctx.req.appUrl + seoPath, site).href;
+  const entries = await Promise.all(list.map(async (post) => {
+    const [file, postSeo, summary] = await Promise.all([
+      post.node.cms.image(post.node),
+      post.node.urlSeo(ctx.lang),
+      text(post.node, "_description"),
+    ]);
+    return {
       image: file && { url: new URL(await file.url(), site).href, type: file.mime, length: Number(file.vs?.size) || 0 },
       title: post.title,
-      url: new URL(ctx.req.appUrl + await post.node.urlSeo(ctx.lang), site).href,
-      summary: await text(post.node, "_description"),
+      url: new URL(ctx.req.appUrl + postSeo, site).href,
+      summary,
       date: new Date(post.created * 1000).toISOString(),
-    });
-  }
+    };
+  }));
   let body: string;
   if (format === "atom") {
     const updated = entries[0]?.date ?? new Date(Number(page.vs.online_start) * 1000 || 0).toISOString();

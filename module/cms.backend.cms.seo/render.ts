@@ -164,9 +164,9 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
       node.cms.nodeByModule("cms.backend.cms.seo.insights"),
     ]);
 
-    const auditUrl = auditNode ? await auditNode.url() : "";
-    const rankingUrl = rankingNode ? await rankingNode.url() : "";
-    const insightsUrl = insightsNode ? await insightsNode.url() : "";
+    const [auditUrl, rankingUrl, insightsUrl, oauthAdminUrl, treeSeoUrl] = await Promise.all(
+      [auditNode, rankingNode, insightsNode, oauthAdminNode, treeSeo].map((n) => n ? n.url() : ""),
+    );
 
     const bingKeySet = !!String(bingKey ?? "").trim();
     const bingUrlVal = String(bingUrl ?? "").trim();
@@ -179,14 +179,12 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
       `${ctx.req.url.origin}${appUrl}`,
     ];
     const oauthReady = hasOAuthGrant(app);
-    const oauthAdminUrl = oauthAdminNode ? await oauthAdminNode.url() : "";
     const gscPropVal = String(gscProp ?? "").trim();
     const gscAccVal = String(gscAcc ?? "").trim();
     const gscDaysVal = Number(gscDays ?? 28) || 28;
     const gscSyncTs = Number(gscLastSync ?? 0);
     const gscErrVal = String(gscLastError ?? "").trim();
 
-    const treeSeoUrl = treeSeo ? await treeSeo.url() : "";
     const siteUrl = String(coreUrl ?? "").trim() || (ctx.req.url.origin + appUrl);
     const encodedSiteUrl = encodeURIComponent(siteUrl);
     const allServices = services(app);

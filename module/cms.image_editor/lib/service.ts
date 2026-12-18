@@ -62,16 +62,15 @@ export async function getHistory(ctx: Ctx, fileId: number): Promise<string> {
         ORDER BY file._vers_log DESC
         LIMIT 40`;
 
-    const trs = [];
-    for (const row of rows) {
+    const trs = (await Promise.all(rows.map(async (row) => {
         const thumb = await versionThumb(app, fileId, row);
-        if (!thumb) continue;
+        if (!thumb) return;
         const log = String(row._vers_log); // restore token = this capture's version log (log-table join is display-only)
         const usr = [row.usr_given_name, row.usr_family_name].filter(Boolean).join(" ");
-        trs.push(html`<tr>
+        return html`<tr>
         <td style="padding:.1875rem .25rem .1875rem 0; width:3.75rem"><img log="${log}" style="display:block; margin:auto; border:1px solid black; cursor:pointer" src="${thumb}">
-        <td style="padding:.1875rem 0 .1875rem 0;">${niceDate(Number(row.log_time))}${usr ? html`<br>${usr}` : ""}`);
-    }
+        <td style="padding:.1875rem 0 .1875rem 0;">${niceDate(Number(row.log_time))}${usr ? html`<br>${usr}` : ""}`;
+    }))).filter(Boolean);
     return html`<table style="width:100%">${trs}</table>`.html; // api endpoint: plain string output
 }
 

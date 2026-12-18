@@ -47,12 +47,15 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
   }
 
-  const origin = (await node.app.url().catch(() => ctx.req.url.origin + "/")).replace(/\/$/, "");
+  const [originRaw, pages] = await Promise.all([
+    node.app.url().catch(() => ctx.req.url.origin + "/"),
+    sitePages(node.app, 500),
+  ]);
+  const origin = originRaw.replace(/\/$/, "");
   const filter = String(ctx.req.query.level ?? "all");
   const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
   const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
   const PER_PAGE = 25;
-  const pages = await sitePages(node.app, 500);
 
   let good = 0, warn = 0, bad = 0, muted = 0;
   const audited = await Promise.all(pages.map(async (p) => {

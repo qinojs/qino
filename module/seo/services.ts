@@ -27,12 +27,8 @@ const DIGITS = /^\d{4,20}$/;
 const DOMAIN = /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 function parseOrigin(raw: string): string | undefined {
-  try {
-    const u = new URL(raw);
-    return u.protocol === "https:" || u.protocol === "http:" ? u.origin : undefined;
-  } catch {
-    return undefined;
-  }
+  const u = URL.parse(raw);
+  return u && (u.protocol === "https:" || u.protocol === "http:") ? u.origin : undefined;
 }
 
 function allow(ctx: Ctx, directive: "script-src" | "connect-src" | "img-src" | "frame-src", ...origins: string[]) {
@@ -438,6 +434,7 @@ const BUILTIN_SERVICES: readonly ServiceDef[] = [
   },
 ];
 
+const BUILTIN_BY_ID = new Map(BUILTIN_SERVICES.map((s) => [s.id, s]));
 const extraServices = new WeakMap<App, Map<string, ServiceDef>>();
 
 /** Registers an additional tracking/webmaster service on an app instance. */
@@ -449,14 +446,14 @@ export function registerService(app: App, def: ServiceDef): void {
 export function services(app: App): ServiceDef[] {
   const custom = extraServices.get(app);
   if (!custom?.size) return [...BUILTIN_SERVICES];
-  const map = new Map<string, ServiceDef>(BUILTIN_SERVICES.map((s) => [s.id, s]));
+  const map = new Map(BUILTIN_BY_ID);
   for (const [id, def] of custom) map.set(id, def);
   return [...map.values()];
 }
 
 /** Lookup a single service definition by id. */
 export function serviceById(app: App, id: string): ServiceDef | undefined {
-  return extraServices.get(app)?.get(id) ?? BUILTIN_SERVICES.find((s) => s.id === id);
+  return extraServices.get(app)?.get(id) ?? BUILTIN_BY_ID.get(id);
 }
 
 /** Extracts a clean config value when a user pastes a full provider <script> snippet. */

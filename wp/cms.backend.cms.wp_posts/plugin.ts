@@ -161,7 +161,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           }
         }
       }
-      for (const tid of await db.col`SELECT term_id FROM wp_term_node WHERE page_id = ${pid}`) await assignTerm(node.app, copy.id, Number(tid));
+      await Promise.all((await db.col`SELECT term_id FROM wp_term_node WHERE page_id = ${pid}`).map((tid) => assignTerm(node.app, copy.id, Number(tid))));
       notice = await t`Duplicated "${origTitle}" as draft #${copy.id}.`;
     }
   }
@@ -192,14 +192,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const PER_PAGE = 25;
 
   const counts = { all: 0, published: 0, draft: 0, pending: 0, sticky: 0 };
+  const candidates = allPages.filter((p) => !p.vs.name || p.vs.searchable);
+  const publics = await Promise.all(candidates.map((p) => p.isPublic()));
   const matched: { p: Node; meta?: Row; sticky: boolean; status: "published" | "draft" | "pending" }[] = [];
-  for (const p of allPages) {
-    // Named non-searchable pages are utility/system pages created by starters (account, search, cart …).
-    if (p.vs.name && !p.vs.searchable) continue;
-    const meta = metas.get(p.id);
-    const isPublic = await p.isPublic();
-    const sticky = !!meta?.sticky;
-    const status = meta?.status === "pending_review" ? "pending" : isPublic ? "published" : "draft";
+  for (let i = 0; i < candidates.length; i++) {
+    const p = candidates[i], meta = metas.get(p.id), sticky = !!meta?.sticky;
+    const status = meta?.status === "pending_review" ? "pending" : publics[i] ? "published" : "draft";
     counts.all++;
     counts[status]++;
     if (sticky) counts.sticky++;
@@ -213,12 +211,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   // Filter by search if present, otherwise paginate directly before resolving titles/URLs.
   let pageSlice = matched;
   if (search) {
-    const kept = [];
-    for (const m of matched) {
-      const title = (await m.p.showTitle()).plain() || String(m.p.vs.name || `#${m.p.id}`);
-      if (title.toLowerCase().includes(search)) kept.push(m);
-    }
-    pageSlice = kept;
+    const titles = await Promise.all(matched.map((m) => m.p.showTitle().then((t) => t.plain() || String(m.p.vs.name || `#${m.p.id}`))));
+    pageSlice = matched.filter((_, i) => titles[i].toLowerCase().includes(search));
   }
   const totalPages = Math.max(1, Math.ceil(pageSlice.length / PER_PAGE));
   const curPage = Math.min(pageNo, totalPages);

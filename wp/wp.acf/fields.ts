@@ -59,13 +59,12 @@ export async function saveTerms(ctx: Ctx, pageId: number, updates: { fields: Fie
       if (!ctx.user?.superuser) throw new ApiError(403, "Assigning taxonomy terms requires administrator access");
       if (!ctx.app.modules.get("wp.taxonomy")) throw new ApiError(422, "Taxonomy module unavailable");
       const tax = taxonomySlug(String(field.taxonomy || "category"));
-      const ids = assignments.get(tax) ?? new Set<number>();
+      const ids = assignments.getOrInsertComputed(tax, () => new Set());
       for (const id of [next[field.name]].flat()) {
         if (id === "" || id == null) continue;
         if (!["number", "string"].includes(typeof id) || !Number.isSafeInteger(Number(id)) || Number(id) < 1) throw new ApiError(422, "Invalid term ID");
         ids.add(Number(id));
       }
-      assignments.set(tax, ids);
     }
   }
   const { db } = ctx.app;

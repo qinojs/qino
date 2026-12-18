@@ -59,11 +59,10 @@ export default async function render(node: Node, { ctx, vars = {}, listOnly = fa
     ${category ? sql`AND p.basis = ${category}` : sql``}
     ) p ORDER BY ${order} LIMIT ${PER_PAGE + 1} OFFSET ${(page - 1) * PER_PAGE}`;
   const rows = await overview(node.db, query, order);
-  const items = [];
-  for (const entry of rows.slice(0, PER_PAGE)) {
+  const items = (await Promise.all(rows.slice(0, PER_PAGE).map(async (entry) => {
     const item = await node.cms.node(Number(entry.row.id), entry.row);
-    if (await visible(item)) items.push({ ...entry, node: item });
-  }
+    return await visible(item) ? { ...entry, node: item } : undefined;
+  }))).filter((x): x is NonNullable<typeof x> => !!x);
   // the picker lists a hundred categories; add what this page shows beyond those, the parents of
   // events shown by other modules (a shop category of courses) too
   const missing = [...new Set([category, ...items.map((item) => Number(item.node.vs.basis))])]

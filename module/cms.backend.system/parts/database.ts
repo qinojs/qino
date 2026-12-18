@@ -43,11 +43,8 @@ async function keyValues(db: Db): Promise<[string, unknown][]> {
   return NAMES.map((n) => [n, BYTES.includes(n) ? html`<u2-bytes>${map.get(n)}</u2-bytes>` : map.get(n)]);
 }
 
-async function pragmas(db: Db, names: string[]) {
-  const rows: [string, unknown][] = [];
-  for (const name of names) rows.push([name, await db.one`PRAGMA ${sql.raw(name)}`]);
-  return rows;
-}
+const pragmas = (db: Db, names: string[]) =>
+  Promise.all(names.map(async (name): Promise<[string, unknown]> => [name, await db.one`PRAGMA ${sql.raw(name)}`]));
 
 export async function dbVariables({ app: { db } }: Node): Promise<HtmlString> {
   if (db.dialect === "postgres") {

@@ -1,4 +1,4 @@
-import { hee } from "@qino/qino";
+import { hee, sys } from "@qino/qino";
 import { cms, cmsCtx, hasOwnUrl } from "@qino/qino/cms";
 import { isValidIndexNowKey, notifyIndexNow } from "@qino/qino/seo";
 
@@ -134,14 +134,14 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (urls.length) await notifyIndexNow(app, urls).catch(() => {});
   };
 
-  app.db.on("insert-after", ({ table, data }) => {
-    if (table !== "node_changed") return;
+  app.db.on("table:insert-after", ({ table, data }) => {
+    if (table.name !== "node_changed") return;
     const pageId = Number(data.page_id);
     if (!pageId) return;
     pending.add(pageId);
     if (!timer) {
       timer = setTimeout(() => { flushIndexNow().catch(() => {}); }, INDEXNOW_DEBOUNCE_MS);
-      (timer as { unref?: () => void }).unref?.();
+      sys.unrefTimer(timer);
     }
   }, { signal });
 }

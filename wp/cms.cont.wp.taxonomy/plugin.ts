@@ -74,12 +74,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   if (mode === "related") {
     const ids = await relatedPageIds(node.app, page.id, limit);
-    const items = [];
-    for (const id of ids) {
+    const items = (await Promise.all(ids.map(async (id) => {
       const p = await node.cms.node(id);
-      if (!p.exists() || !await p.isReadable()) continue;
-      items.push(html`<li><a href="${await p.url()}">${(await p.showTitle()).plain() || `#${p.id}`}</a>`);
-    }
+      if (!p.exists() || !await p.isReadable()) return;
+      const [href, title] = await Promise.all([p.url(), p.showTitle()]);
+      return html`<li><a href="${href}">${title.plain() || `#${p.id}`}</a>`;
+    }))).filter(Boolean);
     return html.async`<section class="wp-taxonomy-related u2-width">
       ${items.length ? html`<ul>${items}</ul>` : edit ? html.async`<p><small>${t`No related pages yet.`}</small></p>` : ""}
     </section>`;

@@ -138,10 +138,7 @@ export function isScannerNoise(path: string): boolean {
   return SCANNER_404.test(path);
 }
 
-function parseUrlSafe(raw: string): URL | undefined {
-  if (!raw) return undefined;
-  try { return new URL(raw); } catch { return undefined; }
-}
+const parseUrlSafe = (raw: string): URL | undefined => raw ? URL.parse(raw) ?? undefined : undefined;
 
 function cleanHost(host: string): string {
   return host.toLowerCase().replace(/^www\./, "");
@@ -318,21 +315,22 @@ export async function runSeoInsights(
       else backlinkMap.set(bKey, { referer: cleanRef, target: targetPath, host, visits });
     }
 
-    const lp = landingMap.get(targetPath) ?? { visits: 0, clients: 0, sources: new Map() };
+    const lp = landingMap.getOrInsertComputed(targetPath, () => ({ visits: 0, clients: 0, sources: new Map() }));
     lp.visits += visits;
     lp.clients += clients;
     lp.sources.set(host, (lp.sources.get(host) ?? 0) + visits);
-    landingMap.set(targetPath, lp);
   }
+
+  const pickTop = (m: Map<string, number>) => {
+    let best = "", bestC = 0;
+    for (const [k, c] of m) if (c > bestC) { best = k; bestC = c; }
+    return best;
+  };
 
   const referrers = [...refHostMap.values()].sort((a, b) => b.visits - a.visits).slice(0, 20);
   const backlinks = [...backlinkMap.values()].sort((a, b) => b.visits - a.visits).slice(0, 15);
   const landingPages: LandingPageStat[] = [...landingMap.entries()]
-    .map(([path, v]) => {
-      let topSource = "", topCount = 0;
-      for (const [s, c] of v.sources) if (c > topCount) { topSource = s; topCount = c; }
-      return { path, visits: v.visits, clients: v.clients, topSource };
-    })
+    .map(([path, v]) => ({ path, visits: v.visits, clients: v.clients, topSource: pickTop(v.sources) }))
     .sort((a, b) => b.visits - a.visits)
     .slice(0, 15);
   const utmCampaigns = [...utmMap.values()].sort((a, b) => b.visits - a.visits).slice(0, 15);
@@ -383,29 +381,19 @@ export async function runSeoInsights(
       const ref = String(r.referer ?? "").trim();
       const lastSeen = String(r.last_seen ?? "");
 
-      const entry = nfMap.get(path) ?? {
+      const entry = nfMap.getOrInsertComputed(path, () => ({
         hits: 0, humanHits: 0, botHits: 0,
         internalRefs: new Map(), externalRefs: new Map(), lastSeen: "",
-      };
+      }));
       entry.hits += hits;
       if (isBot) entry.botHits += hits; else entry.humanHits += hits;
       if (lastSeen > entry.lastSeen) entry.lastSeen = lastSeen;
-      if (ref) {
-        const refUrl = parseUrlSafe(ref);
-        if (refUrl && isOwnHost(refUrl.hostname, ownHost)) {
-          entry.internalRefs.set(ref, (entry.internalRefs.get(ref) ?? 0) + hits);
-        } else if (refUrl) {
-          entry.externalRefs.set(ref, (entry.externalRefs.get(ref) ?? 0) + hits);
-        }
+      const refUrl = ref ? parseUrlSafe(ref) : undefined;
+      if (refUrl) {
+        const bucket = isOwnHost(refUrl.hostname, ownHost) ? entry.internalRefs : entry.externalRefs;
+        bucket.set(ref, (bucket.get(ref) ?? 0) + hits);
       }
-      nfMap.set(path, entry);
     }
-
-    const pickTop = (m: Map<string, number>) => {
-      let best = "", bestC = 0;
-      for (const [k, c] of m) if (c > bestC) { best = k; bestC = c; }
-      return best;
-    };
 
     for (const [path, v] of nfMap) {
       const intRef = pickTop(v.internalRefs);

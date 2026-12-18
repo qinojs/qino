@@ -11,21 +11,22 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (!trashNode) return html`<div>No trash page (system/trash)</div>`;
   const items     = (await trashNode.children({ type: "*", access: 2 })).values();
 
-  const cards = [];
-  for (const page of items) {
-    if (await node.in(page)) continue;
-    const title       = await (await page.title()).string() || "(no title)";
+  const cards = (await Promise.all([...items].map(async (page) => {
+    if (await node.in(page)) return;
     const id          = page.id;
     const deletedTime = Number(page.settings.__deleted.time());
     const deletedBy   = page.settings.__deleted.by();
     const deletedFrom = Number(page.settings.__deleted.from());
-    const fromTitle   = deletedFrom ? await (await (await node.cms.node(deletedFrom)).title()).string() : "";
+    const [title, fromTitle] = await Promise.all([
+      page.title().then((t) => t.string()),
+      deletedFrom ? node.cms.node(deletedFrom).then((n) => n.title()).then((t) => t.string()) : "",
+    ]);
     const timeHtml    = deletedTime ? u2.el.time(deletedTime) : "";
     const module      = page.vs.module;
     const previewUrl  = ctx.req.appUrl + "?cmspid=" + id;
-    cards.push(html`
+    return html`
 <div class="u2-card -item" data-id="${id}" data-url="${previewUrl}">
-  <strong>${title}</strong>
+  <strong>${title || "(no title)"}</strong>
   <div style="padding-block:0">
     <table class="u2-table -NoSideGaps" style="--u2-Gap:.2rem;">
       ${deletedTime ? html`<tr><th>Deleted<td>${timeHtml}` : ""}
@@ -39,8 +40,8 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     <button class=-restore>Restore</button>
     <button class=-remove u2-confirm>Delete permanently</button>
   </div>
-</div>`);
-  }
+</div>`;
+  }))).filter(Boolean);
 
   if (!cards.length) return html.async`<div><p>${app.t`The trash is empty.`}</p></div>`;
 

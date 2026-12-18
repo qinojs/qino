@@ -24,7 +24,7 @@ async function renderTree(node: Node, { ctx }: { ctx: Ctx }) {
     node.app.settings.seo?.titlePrefix,
     node.app.settings.seo?.titleSuffix,
   ]);
-  return html.async`<div class=u2-card data-prefix="${String(prefix ?? "")}" data-suffix="${String(suffix ?? "")}">
+  return html.async`<div class=u2-card data-prefix="${prefix}" data-suffix="${suffix}">
   <div class=-head>${t`SEO`} (${ctx.lang})</div>
   <div>${breadcrumb(node, ctx)}</div>
   <table class="u2-table cmsBeTree">

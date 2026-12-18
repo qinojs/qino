@@ -37,14 +37,17 @@ export async function deliver(app: App, hook: Row, event: string, payload: unkno
       });
       status = res.status;
       if (!res.ok) error = `HTTP ${res.status}`;
+      await res.body?.cancel();
     } catch (e) {
       error = errMsg(e).slice(0, 300);
     }
   }
 
   const now = unixTime();
-  await app.db.exec`UPDATE wp_webhook SET last_status = ${status}, last_error = ${error}, last_at = ${now} WHERE id = ${Number(hook.id)}`.catch(() => {});
-  await app.db.exec`INSERT INTO wp_webhook_log (webhook_id, event, status, error, created) VALUES (${Number(hook.id)}, ${event}, ${status}, ${error}, ${now})`.catch(() => {});
+  await Promise.all([
+    app.db.exec`UPDATE wp_webhook SET last_status = ${status}, last_error = ${error}, last_at = ${now} WHERE id = ${Number(hook.id)}`.catch(() => {}),
+    app.db.exec`INSERT INTO wp_webhook_log (webhook_id, event, status, error, created) VALUES (${Number(hook.id)}, ${event}, ${status}, ${error}, ${now})`.catch(() => {}),
+  ]);
   // Keep delivery log bounded to the latest 500 entries (derived table for MySQL compatibility).
   app.db.exec`DELETE FROM wp_webhook_log WHERE id NOT IN (SELECT id FROM (SELECT id FROM wp_webhook_log ORDER BY id DESC LIMIT 500) x)`.catch(() => {});
   return { status, error };

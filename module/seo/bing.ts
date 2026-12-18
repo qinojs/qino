@@ -1,4 +1,4 @@
-import { unixTime } from "@qino/qino";
+import { errMsg, unixTime } from "@qino/qino";
 
 import type { App } from "@qino/qino";
 import type { GscSummary, QueryStat, UrlInspection } from "./gsc.ts";
@@ -42,15 +42,41 @@ async function bingGet<T>(
   return data.d;
 }
 
+type BingOptions = { apiKey?: string; siteUrl?: string; fetcher?: typeof fetch };
+
+async function bingConfig(app: App, options: BingOptions) {
+  const [rawKey, rawUrl] = await Promise.all([
+    options.apiKey ?? app.settings.core.keys[BING_KEY_HOST],
+    options.siteUrl ?? app.settings.seo.bing?.siteUrl,
+  ]);
+  return { apiKey: String(rawKey ?? "").trim(), siteUrl: String(rawUrl ?? "").trim() };
+}
+
+function aggregateQueries(rows: BingPageRow[], limit: number): QueryStat[] {
+  const map = new Map<string, { clicks: number; impressions: number; posSum: number }>();
+  for (const r of rows) {
+    const q = r.Query?.trim();
+    if (!q) continue;
+    const clicks = Math.round(Number(r.Clicks ?? 0)), impressions = Math.round(Number(r.Impressions ?? 0));
+    const weighted = Number(r.AvgImpressionPosition || r.AvgClickPosition || 0) * (impressions || 1);
+    const prev = map.get(q);
+    if (prev) { prev.clicks += clicks; prev.impressions += impressions; prev.posSum += weighted; }
+    else map.set(q, { clicks, impressions, posSum: weighted });
+  }
+  return [...map.entries()]
+    .map(([q, v]) => ({ q, clicks: v.clicks, impressions: v.impressions, ctr: v.impressions ? v.clicks / v.impressions : 0, position: v.posSum / (v.impressions || 1) }))
+    .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+    .slice(0, limit);
+}
+
 /** Syncs Bing Webmaster page stats, queries, daily traffic, feeds (sitemaps) & backlinks into `seo_page_stats` (source = "bing"). */
 export async function syncBingWebmaster(
   app: App,
-  options: { apiKey?: string; siteUrl?: string; fetcher?: typeof fetch } = {},
+  options: BingOptions = {},
 ): Promise<{ synced: number; siteUrl: string }> {
   const bing = app.settings.seo.bing;
-  const apiKey = (options.apiKey ?? String(await app.settings.core.keys[BING_KEY_HOST] ?? "")).trim();
+  const { apiKey, siteUrl } = await bingConfig(app, options);
   if (!apiKey) throw new Error("Bing Webmaster API key is not configured.");
-  const siteUrl = (options.siteUrl ?? String(await bing?.siteUrl ?? "")).trim();
   if (!siteUrl) throw new Error("Bing Webmaster site URL is not configured.");
 
   const fetcher = options.fetcher ?? fetch;
@@ -75,7 +101,7 @@ export async function syncBingWebmaster(
     feedRows = Array.isArray(f) ? f : [];
     linkCounts = l;
   } catch (e) {
-    await bing?.lastError((e as Error).message);
+    await bing?.lastError(errMsg(e));
     throw e;
   }
 
@@ -106,29 +132,16 @@ export async function syncBingWebmaster(
   const queriesByPage = new Map<string, QueryStat[]>();
   await Promise.all(topUrls.map(async (pageUrl) => {
     const raw = await bingGet<BingPageRow[]>(fetcher, "GetPageQueryStats", apiKey, { siteUrl, page: pageUrl });
-    const rows = Array.isArray(raw) ? raw : [];
-    const agg = new Map<string, { clicks: number; impressions: number; posSum: number }>();
-    for (const r of rows) {
-      const q = r.Query?.trim();
-      if (!q) continue;
-      const c = Math.round(Number(r.Clicks ?? 0)), imp = Math.round(Number(r.Impressions ?? 0));
-      const pos = Number(r.AvgImpressionPosition || r.AvgClickPosition || 0);
-      const prev = agg.get(q);
-      if (prev) { prev.clicks += c; prev.impressions += imp; prev.posSum += pos * (imp || 1); }
-      else agg.set(q, { clicks: c, impressions: imp, posSum: pos * (imp || 1) });
-    }
-    const top = [...agg.entries()]
-      .map(([q, v]) => ({ q, clicks: v.clicks, impressions: v.impressions, ctr: v.impressions ? v.clicks / v.impressions : 0, position: v.posSum / (v.impressions || 1) }))
-      .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
-      .slice(0, 5);
+    const top = aggregateQueries(Array.isArray(raw) ? raw : [], 5);
     if (top.length) queriesByPage.set(pageUrl, top);
   }));
 
+  const statsTable = app.db.table("seo_page_stats");
   await app.db.transaction(async () => {
     await app.db.exec`DELETE FROM seo_page_stats WHERE source = 'bing'`;
     for (const [url, v] of pages) {
       const qList = queriesByPage.get(url);
-      await app.db.table("seo_page_stats").insert({
+      await statsTable.insert({
         source: "bing",
         url,
         clicks: v.clicks,
@@ -142,18 +155,6 @@ export async function syncBingWebmaster(
       });
     }
   });
-
-  // Aggregate global queries
-  const qMap = new Map<string, { clicks: number; impressions: number; posSum: number }>();
-  for (const r of queryRows) {
-    const q = r.Query?.trim();
-    if (!q) continue;
-    const c = Math.round(Number(r.Clicks ?? 0)), imp = Math.round(Number(r.Impressions ?? 0));
-    const pos = Number(r.AvgImpressionPosition || r.AvgClickPosition || 0);
-    const prev = qMap.get(q);
-    if (prev) { prev.clicks += c; prev.impressions += imp; prev.posSum += pos * (imp || 1); }
-    else qMap.set(q, { clicks: c, impressions: imp, posSum: pos * (imp || 1) });
-  }
 
   // Daily series (last 28 points)
   const daily = trafficRows
@@ -175,10 +176,7 @@ export async function syncBingWebmaster(
     days: daily.length || 28,
     updated: now,
     daily,
-    topQueries: [...qMap.entries()]
-      .map(([q, v]) => ({ q, clicks: v.clicks, impressions: v.impressions, ctr: v.impressions ? v.clicks / v.impressions : 0, position: v.posSum / (v.impressions || 1) }))
-      .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
-      .slice(0, 20),
+    topQueries: aggregateQueries(queryRows, 20),
     devices: [],
     countries: [],
     sitemaps: feedRows.map((f) => ({
@@ -199,10 +197,9 @@ export async function syncBingWebmaster(
 export async function bingInspectUrl(
   app: App,
   url: string,
-  options: { apiKey?: string; siteUrl?: string; fetcher?: typeof fetch } = {},
+  options: BingOptions = {},
 ): Promise<UrlInspection> {
-  const apiKey = (options.apiKey ?? String(await app.settings.core.keys[BING_KEY_HOST] ?? "")).trim();
-  const siteUrl = (options.siteUrl ?? String(await app.settings.seo.bing?.siteUrl ?? "")).trim();
+  const { apiKey, siteUrl } = await bingConfig(app, options);
   if (!apiKey || !siteUrl) throw new Error("Bing Webmaster Tools is not configured.");
   const info = await bingGet<{
     HttpStatus?: number;
@@ -227,10 +224,9 @@ export async function bingInspectUrl(
 export async function bingSubmitSitemap(
   app: App,
   feedUrl: string,
-  options: { apiKey?: string; siteUrl?: string; fetcher?: typeof fetch } = {},
+  options: BingOptions = {},
 ): Promise<{ ok: boolean; feedUrl: string }> {
-  const apiKey = (options.apiKey ?? String(await app.settings.core.keys[BING_KEY_HOST] ?? "")).trim();
-  const siteUrl = (options.siteUrl ?? String(await app.settings.seo.bing?.siteUrl ?? "")).trim();
+  const { apiKey, siteUrl } = await bingConfig(app, options);
   if (!apiKey || !siteUrl) throw new Error("Bing Webmaster Tools is not configured.");
   const fetcher = options.fetcher ?? fetch;
   const q = new URLSearchParams({ apikey: apiKey });
