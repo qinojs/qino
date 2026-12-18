@@ -41,7 +41,7 @@ export function parseMeminfo(src?: string): Mem {
 
 /** Read plausible temperatures from Linux hwmon (falling back to thermal_zone). */
 export async function readTemps(hwmonDir = "/sys/class/hwmon", thermalDir = "/sys/class/thermal"): Promise<Temp[]> {
-  const dirs = await readdir(hwmonDir).catch(() => [] as string[]);
+  const dirs = await readdir(hwmonDir).catch(() => []);
   const found: Temp[] = [];
   const acpi: Temp[] = [];
 
@@ -49,7 +49,7 @@ export async function readTemps(hwmonDir = "/sys/class/hwmon", thermalDir = "/sy
     const dir = join(hwmonDir, name);
     const driver = await text(join(dir, "name"));
     if (!driver) continue;
-    const files = await readdir(dir).catch(() => [] as string[]);
+    const files = await readdir(dir).catch(() => []);
     const inputs = files.filter((f) => /^temp\d+_input$/.test(f)).sort();
     if (!inputs.length) continue;
 
@@ -77,7 +77,7 @@ export async function readTemps(hwmonDir = "/sys/class/hwmon", thermalDir = "/sy
   if (found.length) return found;
 
   // Fallback for systems without hwmon entries.
-  const zones = (await readdir(thermalDir).catch(() => [] as string[])).filter((z) => z.startsWith("thermal_zone")).sort();
+  const zones = (await readdir(thermalDir).catch(() => [])).filter((z) => z.startsWith("thermal_zone")).sort();
   for (const z of zones) {
     const raw = Number(await text(join(thermalDir, z, "temp")));
     if (!Number.isFinite(raw) || raw <= 0 || raw > 150_000) continue;

@@ -389,7 +389,7 @@ Vorschlag: Streaming-Multipart-Parser, der Dateien direkt in Tempfiles schreibt.
 ### Weitere Einzel-Funde (Sanitizer, Zugriff, OOM)
 
 - **Chunked `res.arrayBuffer()` ohne Streaming-Limit vor Grössenprüfung:** [ai.web/readers/fetch.ts#L28-L31](../../module/ai.web/readers/fetch.ts#L28-L31), [uncdn/plugin.ts#L66-L67](../../module/uncdn/plugin.ts#L66-L67).
-- **Sanitizer / Style-Injection / Zugriffsprüfungen:** [cms/lib/sanitize.ts#L42](../../module/cms/lib/sanitize.ts#L42) (Protokoll-Regeln überschreiben sich), [cms.cont.image/plugin.ts#L35-L39](../../module/cms.cont.image/plugin.ts#L35-L39) (`cssLen`), [cms.cont.login.password/plugin.ts#L60-L61](../../module/cms.cont.login.password/plugin.ts#L60-L61) / [cms.cont.trash/plugin.ts#L14-L21](../../module/cms.cont.trash/plugin.ts#L14-L21) (`isReadable`/Denylist), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (Alias-Owner-Wechsel umgeht Abo-Check).
+- **Sanitizer / Style-Injection / Zugriffsprüfungen:** [cms/lib/sanitize.ts#L42](../../module/cms/lib/sanitize.ts#L42) (Protokoll-Regeln überschreiben sich), [cms.cont.image/plugin.ts#L35-L39](../../module/cms.cont.image/plugin.ts#L35-L39) (`cssLen`), [cms.cont.login.password/plugin.ts#L60-L61](../../module/cms.cont.login.password/plugin.ts#L60-L61) / [cms.cont.trash/plugin.ts#L14-L21](../../module/cms.cont.trash/plugin.ts#L14-L21) (`isReadable`/Denylist), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (Alias-Owner-Wechsel umgeht Abo-Check), [cms.cont.wp.reviews/plugin.ts#L13-L25](../../wp/cms.cont.wp.reviews/plugin.ts#L13-L25) (anonyme Produkt-Bewertungen ohne Honeypot, Rate-Limit oder `suspicious`-Meldung — unbegrenztes Schreiben in `wp_product_review`, anders als `wp.comments`).
 
 ---
 

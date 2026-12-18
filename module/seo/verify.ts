@@ -139,7 +139,7 @@ export type DetectedSnippet =
 /** Detects a meta tag, link tag, verification file or well-known token from arbitrary pasted text. */
 export function detectVerificationSnippet(raw: string): DetectedSnippet | undefined {
   const trimmed = raw.trim();
-  if (!trimmed) return undefined;
+  if (!trimmed) return;
 
   // <meta name="..." content="..."> or <meta property="..." content="...">
   if (/^<meta\b/i.test(trimmed)) {
@@ -180,6 +180,4 @@ export function detectVerificationSnippet(raw: string): DetectedSnippet | undefi
   if (/^Contact:\s*.+/im.test(trimmed) && /^Expires:\s*.+/im.test(trimmed)) {
     return { kind: "file", path: ".well-known/security.txt", content: trimmed + "\n", label: "security.txt" };
   }
-
-  return undefined;
 }

@@ -467,19 +467,18 @@ export function extractServiceValue(app: App, id: string, raw: string): string {
 /** Detects a known service from a pasted snippet or distinctive ID. */
 export function detectServiceSnippet(app: App, raw: string): DetectedSnippet | undefined {
   const trimmed = raw.trim();
-  if (!trimmed) return undefined;
+  if (!trimmed) return;
   for (const def of services(app)) {
     if (!def.detect?.test(trimmed)) continue;
     const val = (def.extract ? def.extract(trimmed) : trimmed).trim();
     if (val && def.validate(val)) return { kind: "service", id: def.id, value: val, label: def.label };
   }
-  return undefined;
 }
 
 /** Injects all configured, valid services into the HTML response and updates CSP. */
 export function applyServices(ctx: Ctx, values: Record<string, string>): void {
   for (const [id, raw] of Object.entries(values)) {
-    const val = String(raw ?? "").trim();
+    const val = raw.trim();
     if (!val) continue;
     const def = serviceById(ctx.app, id);
     if (!def || !def.validate(val)) continue;

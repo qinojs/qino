@@ -1,13 +1,14 @@
 import { detectServiceSnippet } from "./services.ts";
 import { detectVerificationSnippet, isValidIndexNowKey } from "./verify.ts";
 
-import type { App, Ctx } from "@qino/qino";
+import type { App } from "@qino/qino";
 import type { DetectedSnippet } from "./verify.ts";
 
 export {
   applyQuickPaste,
   buildRobots,
   invalidateCache,
+  jsonLd,
   readSeoMap,
   saveFile,
   saveMeta,
@@ -49,13 +50,6 @@ export {
 /** Detects any supported verification tag, file, link or analytics/pixel service from a pasted snippet. */
 export function detectSnippet(app: App, raw: string): DetectedSnippet | undefined {
   return detectVerificationSnippet(raw) ?? detectServiceSnippet(app, raw);
-}
-
-/** Adds structured data (schema.org JSON-LD) to the document, indented in dev mode; `<` is escaped,
- *  so it can't end the element. */
-export function jsonLd(ctx: Ctx, data: Record<string, unknown>): void {
-  const json = JSON.stringify({ "@context": "https://schema.org", ...data }, null, ctx.dev ? 2 : 0).replace(/</g, "\\u003c");
-  ctx.res.html.head += `<script type=application/ld+json>${json}</script>\n`;
 }
 
 /** Submits changed URLs to IndexNow (Bing, Yandex, Seznam, Naver, Yep). */

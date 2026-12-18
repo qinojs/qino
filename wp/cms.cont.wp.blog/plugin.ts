@@ -39,7 +39,8 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
     db.query`SELECT tn.page_id, t.id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id
       WHERE ${sql.in("tn.page_id", ids)} ORDER BY t.taxonomy, t.sort, t.name`,
   ]);
-  const userRows = await db.query`SELECT id, given_name, family_name, username FROM usr WHERE ${sql.in("id", new Set(metaRows.map((r) => Number(r.author_id))))}`;
+  const authorIds = new Set(metaRows.map((r) => Number(r.author_id)).filter(Boolean));
+  const userRows = authorIds.size ? await db.query`SELECT id, given_name, family_name, username FROM usr WHERE ${sql.in("id", authorIds)}` : [];
 
   const metas = new Map(metaRows.map((r) => [Number(r.page_id), r]));
   const users = new Map(userRows.map((u) => [Number(u.id), publicAuthorName(u)]));
@@ -112,12 +113,8 @@ async function loadBlogParentIds(app: App): Promise<Set<number>> {
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
-  const clearBlogs = (e: { table: { name: string } }) => {
-    if (e.table.name === "page") blogParentsCache.delete(app);
-  };
-  app.db.on("table:insert-after", clearBlogs, { signal });
-  app.db.on("table:update-after", clearBlogs, { signal });
-  app.db.on("table:delete-after", clearBlogs, { signal });
+  for (const ev of ["table:insert-after", "table:update-after", "table:delete-after"] as const)
+    app.db.on(ev, (e) => { if (e.table.name === "page") blogParentsCache.delete(app); }, { signal });
 
   // Emit BlogPosting JSON-LD automatically on child pages of any cms.cont.wp.blog page.
   cmsOf(app).on("page:render-after", async ({ ctx }) => {
@@ -192,8 +189,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const t = node.app.t.in("cms.cont.wp.blog");
-  const page = await node.page();
-  const edit = await node.edit();
+  const [page, edit] = await Promise.all([node.page(), node.edit()]);
 
   // Inline quick-create post for editors.
   if (edit && vars.wp_new_post && typeof vars.title === "string" && vars.title.trim()) {

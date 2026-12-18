@@ -45,9 +45,7 @@ export async function fetchJson(name: string, url: string,
   const headers = new Headers(init.headers);
   headers.set("accept", "application/json");
   if (token) headers.set("authorization", `Bearer ${token}`);
-  let res: Response;
-  try { res = await safeFetch(url, { ...init, headers }, 0); }
-  catch (e) { throw new ProviderError(`${name}: ${errMsg(e)}`); }
+  const res = await safeFetch(url, { ...init, headers }, 0).catch((e) => { throw new ProviderError(`${name}: ${errMsg(e)}`); });
   const data = await res.json().catch(() => ({}));
   if (res.ok) return data;
   const message = `${name}: ${String(error?.(data) ?? `${res.status} ${res.statusText}`)}`;

@@ -29,9 +29,7 @@ function toDatetimeLocal(ts: unknown): string {
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { db } = node.app;
-  const t = node.app.t.in(name);
-  const cm = node.cms;
+  const app = node.app, { db } = app, t = app.t.in(name), cm = node.cms;
   let notice = "";
 
   // Quick Draft / Quick Publish
@@ -46,7 +44,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       online_start: unixTime(),
     });
     await created.title(ctx.lang, vars.title.trim());
-    await upsertMeta(node.app, created.id, { authorId: ctx.user?.id ?? 0, status: "approved", sticky: false });
+    await upsertMeta(app, created.id, { authorId: ctx.user?.id ?? 0, status: "approved", sticky: false });
     const body = String(vars.body ?? "").trim();
     if (body) {
       const flex = await created.cont("main", "cms.cont.flexible");
@@ -55,8 +53,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
     const cat = String(vars.category ?? "").trim();
     if (cat) {
-      const tid = await ensureTerm(node.app, "category", cat);
-      await assignTerm(node.app, created.id, tid);
+      const tid = await ensureTerm(app, "category", cat);
+      await assignTerm(app, created.id, tid);
     }
     notice = publish ? await t`Published #${created.id}.` : await t`Saved draft #${created.id}.`;
   }
@@ -71,16 +69,16 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       if (!target.exists()) continue;
       if (action === "publish") {
         await target.set({ access: 1, searchable: true });
-        await upsertMeta(node.app, pid, { status: "approved" });
+        await upsertMeta(app, pid, { status: "approved" });
       } else if (action === "draft") {
         await target.set({ access: 0, searchable: false });
-        await upsertMeta(node.app, pid, { status: "approved" });
+        await upsertMeta(app, pid, { status: "approved" });
       } else if (action === "pending") {
-        await upsertMeta(node.app, pid, { status: "pending_review" });
+        await upsertMeta(app, pid, { status: "pending_review" });
       } else if (action === "pin") {
-        await upsertMeta(node.app, pid, { sticky: true });
+        await upsertMeta(app, pid, { sticky: true });
       } else if (action === "unpin") {
-        await upsertMeta(node.app, pid, { sticky: false });
+        await upsertMeta(app, pid, { sticky: false });
       }
     }
     if (ids.length) notice = await t`Applied "${action}" to ${ids.length} item(s).`;
@@ -98,7 +96,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         await target.set({ access: st === "published" ? 1 : 0, searchable: st === "published" });
       }
       if (st === "published" || st === "draft" || st === "pending") {
-        await upsertMeta(node.app, pid, {
+        await upsertMeta(app, pid, {
           status: st === "pending" ? "pending_review" : "approved",
           sticky: !!vars.qe_sticky,
           authorId: Number(vars.qe_author ?? 0),
@@ -110,9 +108,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         if (!Number.isNaN(ts)) await target.set("online_start", ts);
       }
       if (vars.qe_remove_password) {
-        await setPagePassword(node.app, pid, "");
+        await setPagePassword(app, pid, "");
       } else if (typeof vars.qe_password === "string" && vars.qe_password.trim()) {
-        await setPagePassword(node.app, pid, vars.qe_password.trim(), String(vars.qe_password_hint ?? "").trim());
+        await setPagePassword(app, pid, vars.qe_password.trim(), String(vars.qe_password_hint ?? "").trim());
       }
       notice = await t`Updated #${pid}.`;
     }
@@ -122,23 +120,23 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const pid = Number(vars.publish_id);
     const target = await cm.node(pid);
     await target.set({ access: 1, searchable: true });
-    await upsertMeta(node.app, pid, { status: "approved" });
+    await upsertMeta(app, pid, { status: "approved" });
     notice = await t`Published page #${pid}.`;
   }
   if (vars.pending_id) {
     const pid = Number(vars.pending_id);
-    await upsertMeta(node.app, pid, { status: "pending_review", authorId: ctx.user?.id ?? 0 });
+    await upsertMeta(app, pid, { status: "pending_review", authorId: ctx.user?.id ?? 0 });
     notice = await t`Marked #${pid} as Pending Review.`;
   }
   if (vars.toggle_sticky) {
     const pid = Number(vars.toggle_sticky);
     const sticky = await db.one`SELECT sticky FROM wp_page_meta WHERE page_id = ${pid}`;
-    await upsertMeta(node.app, pid, { sticky: !sticky, authorId: ctx.user?.id ?? 0 });
+    await upsertMeta(app, pid, { sticky: !sticky, authorId: ctx.user?.id ?? 0 });
   }
   if (vars.preview_id) {
     const pid = Number(vars.preview_id);
     const target = await cm.node(pid);
-    const { token } = await createPreviewToken(node.app, pid, { usrId: ctx.user?.id ?? 0 });
+    const { token } = await createPreviewToken(app, pid, { usrId: ctx.user?.id ?? 0 });
     notice = await t`Preview URL: ${await target.url()}?wp_preview=${token}`;
   }
   if (vars.duplicate_id) {
@@ -149,7 +147,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       const copy = await parent.createChild({ access: 0, visible: false, searchable: false, online_start: unixTime() });
       const origTitle = (await src.showTitle(ctx.lang)).plain() || String(src.vs.name || `#${pid}`);
       await copy.title(ctx.lang, `${origTitle} (Copy)`);
-      await upsertMeta(node.app, copy.id, { authorId: ctx.user?.id ?? 0, status: "approved", sticky: false });
+      await upsertMeta(app, copy.id, { authorId: ctx.user?.id ?? 0, status: "approved", sticky: false });
       const srcMain = await src.cont("main").catch(() => undefined);
       if (srcMain?.exists()) {
         const copyFlex = await copy.cont("main", "cms.cont.flexible");
@@ -161,18 +159,18 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           }
         }
       }
-      await Promise.all((await db.col`SELECT term_id FROM wp_term_node WHERE page_id = ${pid}`).map((tid) => assignTerm(node.app, copy.id, Number(tid))));
+      await Promise.all((await db.col`SELECT term_id FROM wp_term_node WHERE page_id = ${pid}`).map((tid) => assignTerm(app, copy.id, Number(tid))));
       notice = await t`Duplicated "${origTitle}" as draft #${copy.id}.`;
     }
   }
 
   const [metaRows, pwRows, userRows, termRows, allCategories, allPages] = await Promise.all([
     db.query`SELECT * FROM wp_page_meta`,
-    db.query`SELECT page_id, hint FROM wp_page_password`.catch(() => [] as Row[]),
+    db.query`SELECT page_id, hint FROM wp_page_password`.catch(() => []),
     db.query`SELECT id, username FROM usr ORDER BY username`,
     db.query`SELECT tn.page_id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id ORDER BY t.taxonomy, t.name`,
     db.query`SELECT slug, name FROM wp_term WHERE taxonomy = ${"category"} ORDER BY name`,
-    sitePages(node.app, 500),
+    sitePages(app, 500),
   ]);
   const metas = new Map(metaRows.map((r) => [Number(r.page_id), r]));
   const pwHints = new Map(pwRows.map((r) => [Number(r.page_id), String(r.hint ?? "")]));

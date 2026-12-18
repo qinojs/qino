@@ -1,4 +1,4 @@
-import { html } from "@qino/qino";
+import { html, sql } from "@qino/qino";
 import { el } from "@qino/qino/u2";
 
 import { submitComment } from "../wp.comments/mod.ts";
@@ -46,9 +46,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     await db.table("wp_comment").update(approve, { status: "approved" });
   }
 
-  const rows = edit
-    ? await db.query`SELECT * FROM wp_comment WHERE page_id = ${page.id} AND status IN (${"approved"}, ${"pending"}) ORDER BY created ASC, id ASC`
-    : await db.query`SELECT * FROM wp_comment WHERE page_id = ${page.id} AND status = ${"approved"} ORDER BY created ASC, id ASC`;
+  const rows = await db.query`SELECT * FROM wp_comment WHERE page_id = ${page.id}
+    AND ${edit ? sql`status IN (${"approved"}, ${"pending"})` : sql`status = ${"approved"}`} ORDER BY created ASC, id ASC`;
 
   const byId = new Map<number, Row>();
   const byParent = new Map<number, Row[]>();

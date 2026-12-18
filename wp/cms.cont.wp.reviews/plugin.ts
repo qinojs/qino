@@ -1,4 +1,4 @@
-import { html, unixTime } from "@qino/qino";
+import { html, sql, unixTime } from "@qino/qino";
 import { jsonLd } from "@qino/qino/seo";
 import { el } from "@qino/qino/u2";
 
@@ -31,13 +31,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     await db.table("wp_product_review").deleteWhere({ id: Number(vars.delete_review), product_id: page.id });
   }
 
-  const rows = edit
-    ? await db.query`SELECT * FROM wp_product_review WHERE product_id = ${page.id} ORDER BY id DESC`
-    : await db.query`SELECT * FROM wp_product_review WHERE product_id = ${page.id} AND approved = ${true} ORDER BY id DESC`;
+  const rows = await db.query`SELECT * FROM wp_product_review WHERE product_id = ${page.id} ${edit ? sql`` : sql`AND approved = ${true}`} ORDER BY id DESC`;
 
   const approved = rows.filter((r) => r.approved);
-  const avgNum = approved.length ? approved.reduce((s, r) => s + Number(r.rating), 0) / approved.length : 0;
-  const avg = approved.length ? avgNum.toFixed(1) : "—";
+  const avg = approved.length ? (approved.reduce((s, r) => s + Number(r.rating), 0) / approved.length).toFixed(1) : "—";
 
   if (approved.length) {
     const title = (await page.showTitle()).plain() || page.vs.name || "Product";

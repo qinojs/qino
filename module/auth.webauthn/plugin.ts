@@ -183,25 +183,20 @@ export const api: ApiTree = {
 
           const rpId = await getRpId(ctx.app);
           const expectedOrigin = await expectedOrigins(ctx, rpId);
-          let verification: Awaited<ReturnType<typeof verifyRegistrationResponse>>;
-          try {
-            verification = await verifyRegistrationResponse({
-              response: {
-                id: credentialId, rawId: credentialId,
-                response: { clientDataJSON, attestationObject },
-                type: "public-key",
-                clientExtensionResults: {},
-              },
-              expectedChallenge: stored.challenge,
-              expectedOrigin,
-              expectedRPID: rpId,
-              requireUserVerification: true,
-            });
-          } catch {
-            return { ok: false, error: "verification_failed" };
-          }
+          const verification = await verifyRegistrationResponse({
+            response: {
+              id: credentialId, rawId: credentialId,
+              response: { clientDataJSON, attestationObject },
+              type: "public-key",
+              clientExtensionResults: {},
+            },
+            expectedChallenge: stored.challenge,
+            expectedOrigin,
+            expectedRPID: rpId,
+            requireUserVerification: true,
+          }).catch(() => undefined);
 
-          if (!verification.verified || !verification.registrationInfo) {
+          if (!verification?.verified || !verification.registrationInfo) {
             return { ok: false, error: "verification_failed" };
           }
 

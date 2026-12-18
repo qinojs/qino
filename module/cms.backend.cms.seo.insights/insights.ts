@@ -125,12 +125,11 @@ export function classifyReferrer(host: string): ReferrerCategory {
 
 /** Identifies known search/AI/SEO crawlers or generic bots from a User-Agent string. */
 export function classifyCrawler(ua: string): { name: string; category: BotCategory } | undefined {
-  if (!ua) return undefined;
+  if (!ua) return;
   for (const b of KNOWN_BOTS) {
     if (b.pattern.test(ua)) return { name: b.name, category: b.category };
   }
   if (uaInfo(ua).bot) return { name: "Other bots", category: "bot" };
-  return undefined;
 }
 
 /** Whether a 404 pathname looks like automated vulnerability scanner noise. */

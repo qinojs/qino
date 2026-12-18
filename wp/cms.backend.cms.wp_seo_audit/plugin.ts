@@ -27,7 +27,7 @@ function scorePage(title: string, desc: string, hasImage: boolean, searchable: b
   if (!searchable) issues.push("noindex");
 
   const level = !searchable ? "muted" : issues.length === 0 ? "good" : issues.length === 1 ? "warn" : "bad";
-  return { level, issues };
+  return { level, issues } as const;
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
@@ -57,7 +57,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
   const PER_PAGE = 25;
 
-  let good = 0, warn = 0, bad = 0, muted = 0;
+  const counts = { good: 0, warn: 0, bad: 0, muted: 0 };
   const audited = await Promise.all(pages.map(async (p) => {
     const [customTitle, pageTitleObj, desc, img, seoUrl] = await Promise.all([
       seoText(p, "_title"),
@@ -75,10 +75,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const matched = [];
   for (const item of audited) {
-    if (item.level === "good") good++;
-    else if (item.level === "warn") warn++;
-    else if (item.level === "bad") bad++;
-    else muted++;
+    counts[item.level]++;
 
     if (filter === "issues" && item.level !== "warn" && item.level !== "bad") continue;
     if (filter === "good" && item.level !== "good") continue;
@@ -143,10 +140,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const url = await (await node.page()).url();
   const link = (level: string, p?: number) => backend.toUrl(url, { level, ...search && { q: search }, ...p && { p } });
   const tabs = ([
-    ["all", "All", good + warn + bad + muted],
-    ["issues", "Needs Work", warn + bad],
-    ["good", "Good", good],
-    ["muted", "noindex", muted],
+    ["all", "All", counts.good + counts.warn + counts.bad + counts.muted],
+    ["issues", "Needs Work", counts.warn + counts.bad],
+    ["good", "Good", counts.good],
+    ["muted", "noindex", counts.muted],
   ] as const).map(([key, label, n]) =>
     html`<a href="${link(key)}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
   );
@@ -154,9 +151,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   return html.async`<div class=u2-card>
     <div class=-head>${t`SEO Audit & Google SERP Preview`}
       <span style="margin-inline-start:1rem;font-weight:400;font-size:.85em">
-        <span class=u2-badge style="--color:var(--green)"></span> ${good} &nbsp;
-        <span class=u2-badge style="--color:var(--orange)"></span> ${warn} &nbsp;
-        <span class=u2-badge style="--color:var(--red)"></span> ${bad}
+        <span class=u2-badge style="--color:var(--green)"></span> ${counts.good} &nbsp;
+        <span class=u2-badge style="--color:var(--orange)"></span> ${counts.warn} &nbsp;
+        <span class=u2-badge style="--color:var(--red)"></span> ${counts.bad}
       </span>
     </div>
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}

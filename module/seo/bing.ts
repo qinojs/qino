@@ -33,7 +33,7 @@ async function bingGet<T>(
   const q = new URLSearchParams({ apikey: apiKey, ...params });
   const res = await fetcher(`${BING_API}/${method}?${q}`);
   if (!res.ok) {
-    if (!required) return undefined;
+    if (!required) return;
     const data = await res.json().catch(() => null) as { Message?: string } | null;
     const detail = data?.Message?.trim();
     throw new Error(detail ? `Bing Webmaster API error (HTTP ${res.status}): ${detail}` : `Bing Webmaster API error (HTTP ${res.status}).`);
@@ -81,29 +81,15 @@ export async function syncBingWebmaster(
 
   const fetcher = options.fetcher ?? fetch;
   type BingLinkCounts = { Count?: number }[] | { Links?: { Count?: number }[]; TotalPages?: number };
-  let pageRows: BingPageRow[];
-  let queryRows: BingPageRow[];
-  let trafficRows: BingPageRow[];
-  let feedRows: { Url?: string; LastCrawled?: string; UrlCount?: number; Status?: string }[];
-  let linkCounts: BingLinkCounts | undefined;
-
-  try {
-    const [p, q, t, f, l] = await Promise.all([
-      bingGet<BingPageRow[]>(fetcher, "GetPageStats", apiKey, { siteUrl }, true),
-      bingGet<BingPageRow[]>(fetcher, "GetQueryStats", apiKey, { siteUrl }),
-      bingGet<BingPageRow[]>(fetcher, "GetRankAndTrafficStats", apiKey, { siteUrl }),
-      bingGet<{ Url?: string; LastCrawled?: string; UrlCount?: number; Status?: string }[]>(fetcher, "GetFeeds", apiKey, { siteUrl }),
-      bingGet<BingLinkCounts>(fetcher, "GetLinkCounts", apiKey, { siteUrl }),
-    ]);
-    pageRows = Array.isArray(p) ? p : [];
-    queryRows = Array.isArray(q) ? q : [];
-    trafficRows = Array.isArray(t) ? t : [];
-    feedRows = Array.isArray(f) ? f : [];
-    linkCounts = l;
-  } catch (e) {
-    await bing?.lastError(errMsg(e));
-    throw e;
-  }
+  const [p, q, t, f, linkCounts] = await Promise.all([
+    bingGet<BingPageRow[]>(fetcher, "GetPageStats", apiKey, { siteUrl }, true),
+    bingGet<BingPageRow[]>(fetcher, "GetQueryStats", apiKey, { siteUrl }),
+    bingGet<BingPageRow[]>(fetcher, "GetRankAndTrafficStats", apiKey, { siteUrl }),
+    bingGet<{ Url?: string; LastCrawled?: string; UrlCount?: number; Status?: string }[]>(fetcher, "GetFeeds", apiKey, { siteUrl }),
+    bingGet<BingLinkCounts>(fetcher, "GetLinkCounts", apiKey, { siteUrl }),
+  ]).catch(async (e) => { await bing?.lastError(errMsg(e)); throw e; });
+  const arr = <T>(v: T[] | undefined) => Array.isArray(v) ? v : [];
+  const pageRows = arr(p), queryRows = arr(q), trafficRows = arr(t), feedRows = arr(f);
 
   const now = unixTime();
 

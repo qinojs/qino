@@ -17,12 +17,8 @@ function getProtectedPageIds(app: App): Promise<Set<number>> {
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
-  const clearProtected = (e: { table: { name: string } }) => {
-    if (e.table.name === "wp_page_password") protectedPagesCache.delete(app);
-  };
-  app.db.on("table:insert-after", clearProtected, { signal });
-  app.db.on("table:update-after", clearProtected, { signal });
-  app.db.on("table:delete-after", clearProtected, { signal });
+  for (const ev of ["table:insert-after", "table:update-after", "table:delete-after"] as const)
+    app.db.on(ev, (e) => { if (e.table.name === "wp_page_password") protectedPagesCache.delete(app); }, { signal });
 
   app.on("route", async ({ ctx }) => {
     const path = ctx.req.appPath;

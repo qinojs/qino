@@ -28,7 +28,7 @@ export type AuditReport = {
 export async function runSiteAudit(app: App, base: string, lang: string): Promise<AuditReport> {
   const [live, opportunities, titlePrefix, titleSuffix, structuredData, identityName] = await Promise.all([
     verifyLive(app, base),
-    rankingOpportunities(app).catch(() => [] as RankingOpportunity[]),
+    rankingOpportunities(app).catch(() => []),
     app.settings.seo.titlePrefix,
     app.settings.seo.titleSuffix,
     app.settings.seo.structuredData,

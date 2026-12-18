@@ -142,6 +142,13 @@ Object.assign(App.events, {
   },
 } satisfies EventDecls);
 
+/** Adds structured data (schema.org JSON-LD) to the document, indented in dev mode; `<` is escaped,
+ *  so it can't end the element. */
+export function jsonLd(ctx: Ctx, data: Record<string, unknown>): void {
+  const json = JSON.stringify({ "@context": "https://schema.org", ...data }, null, ctx.dev ? 2 : 0).replace(/</g, "\\u003c");
+  ctx.res.html.head += `<script type=application/ld+json>${json}</script>\n`;
+}
+
 /** Clears the cached robots.txt, sitemap.xml and llms.txt responses for this app. */
 export function invalidateCache(app: App): void {
   caches.delete(app);
@@ -318,7 +325,7 @@ async function sitemap(ctx: Ctx, base: string) {
 /** Builds WebSite + Organization JSON-LD graph from `identity` settings and `rel=me` links. */
 async function buildSiteJsonLd(ctx: Ctx, links: { rel: string; href: string }[]): Promise<Record<string, unknown> | undefined> {
   const id = ctx.app.settings.identity;
-  if (!id) return undefined;
+  if (!id) return;
   const [name, alternateName, description, url, orgName, legalName, email, telephone] = await Promise.all([
     id.name,
     id.alternateName,
@@ -330,7 +337,7 @@ async function buildSiteJsonLd(ctx: Ctx, links: { rel: string; href: string }[])
     id.contact?.telephone,
   ]);
   const siteName = String(name ?? "").trim();
-  if (!siteName) return undefined;
+  if (!siteName) return;
   const rawUrl = String(url ?? "").trim();
   const siteUrl = rawUrl ? (rawUrl.endsWith("/") ? rawUrl : rawUrl + "/") : (ctx.req.url.origin + ctx.req.appUrl);
   const sameAs = links.filter((l) => l.rel === "me" && /^https?:\/\//i.test(l.href)).map((l) => l.href);
@@ -384,10 +391,7 @@ async function applyHtml(ctx: Ctx) {
   const isHome = ctx.req.appPath === "" || ctx.req.appPath === ctx.lang || ctx.req.appPath === `${ctx.lang}/`;
   if (structuredData !== false && isHome) {
     const graph = await buildSiteJsonLd(ctx, parsedLinks);
-    if (graph) {
-      const json = JSON.stringify({ "@context": "https://schema.org", ...graph }, null, ctx.dev ? 2 : 0).replace(/</g, "\\u003c");
-      html.head += `<script type=application/ld+json>${json}</script>\n`;
-    }
+    if (graph) jsonLd(ctx, graph);
   }
 
   if (excludeLoggedIn !== false && ctx.userId) return;

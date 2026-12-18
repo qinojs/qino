@@ -82,10 +82,11 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ]);
     const thumb = isImage ? html`<img src="${thumbUrl || url}" alt="${f.alt || f.name}" loading=lazy>` : FILE_SVG;
     const preview = isImage ? html`<img src="${url}" alt="${f.alt || f.name}">` : FILE_SVG;
-    return { f, url, thumb, preview };
+    const kb = Math.max(1, Math.round(Number(f.size || 0) / 1024));
+    return { f, url, thumb, preview, kb };
   }));
 
-  const dialogs = resolved.map(({ f, url, preview }) => {
+  const dialogs = resolved.map(({ f, url, preview, kb }) => {
     const dlgId = `wp-media-${f.id}`;
     return html.async`<dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(36rem, 92vw)">
       <header>
@@ -95,7 +96,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <div>
         <div class=wp-media-preview>${preview}</div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.85rem;font-size:.85rem">
-          <small>${f.mime || "file"} · ${Math.max(1, Math.round(Number(f.size || 0) / 1024))} KB · Used ${f.uses}×</small>
+          <small>${f.mime || "file"} · ${kb} KB · Used ${f.uses}×</small>
           <span style="display:flex;gap:.6rem">
             ${copyBtn(url)}
             <a href="${url}" target=_blank>Open ↗</a>
@@ -122,11 +123,11 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const content = !resolved.length
     ? html.async`<p><small>${t`No media files found. Upload a file or adjust filters.`}</small></p>`
     : view === "grid"
-    ? html`<div class=u2-grid>${resolved.map(({ f, url, thumb }) => html`<div class=wp-media-tile>
+    ? html`<div class=u2-grid>${resolved.map(({ f, url, thumb, kb }) => html`<div class=wp-media-tile>
         <div class=-thumb>${thumb}</div>
         <div class=-meta>
           <div class=-name title="${f.name}">${f.name || `#${f.id}`}</div>
-          <small>${f.mime || "file"} · ${Math.max(1, Math.round(Number(f.size || 0) / 1024))} KB · ${f.uses}×</small>
+          <small>${f.mime || "file"} · ${kb} KB · ${f.uses}×</small>
           <div class=wp-row-actions>
             <button type=button class=u2-unstyle command=show-modal commandfor="wp-media-${f.id}">Details</button>
             ${copyBtn(url)}
@@ -136,9 +137,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </div>`)}</div>`
     : html`<table class=u2-table>
         <thead><tr><th>Preview<th>File<th>Folder<th>Alt text<th></tr></thead>
-        <tbody>${resolved.map(({ f, url, thumb }) => html`<tr>
+        <tbody>${resolved.map(({ f, url, thumb, kb }) => html`<tr>
           <td style="width:4.5rem">${thumb}
-          <td><b>${f.name || `#${f.id}`}</b><br><small>${f.mime} · ${Math.max(1, Math.round(Number(f.size || 0) / 1024))} KB · ${f.uses}×</small>
+          <td><b>${f.name || `#${f.id}`}</b><br><small>${f.mime} · ${kb} KB · ${f.uses}×</small>
           <td>${f.folder ? html`<small class=u2-badge style="--color:var(--gray)">${f.folder}</small>` : "—"}
           <td><small>${f.alt || "—"}</small>
           <td style="white-space:nowrap">

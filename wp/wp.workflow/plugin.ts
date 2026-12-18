@@ -35,12 +35,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   }, { signal });
 
   // Keep pending-review page ID cache fresh whenever wp_page_meta changes.
-  const clearPending = (e: { table: { name: string } }) => {
-    if (e.table.name === "wp_page_meta") pendingPagesCache.delete(app);
-  };
-  app.db.on("table:insert-after", clearPending, { signal });
-  app.db.on("table:update-after", clearPending, { signal });
-  app.db.on("table:delete-after", clearPending, { signal });
+  for (const ev of ["table:insert-after", "table:update-after", "table:delete-after"] as const)
+    app.db.on(ev, (e) => { if (e.table.name === "wp_page_meta") pendingPagesCache.delete(app); }, { signal });
 
   // Grant read access via valid ?wp_preview=<token> and enforce optional author ownership.
   cms(app).on("node:access", async (e) => {

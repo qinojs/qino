@@ -21,8 +21,7 @@ const compiledRulesCache = new WeakMap<App, Promise<{ id: number; re: RegExp; ta
 function compileRule(pattern: string, isRegex: boolean): RegExp | undefined {
   try {
     if (isRegex) return new RegExp(pattern);
-    const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "(.*)");
-    return new RegExp(`^${escaped}$`);
+    return new RegExp(`^${pattern.split("*").map(RegExp.escape).join("(.*)")}$`);
   } catch {
     return;
   }
@@ -71,12 +70,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   }, { signal });
 
   // Invalidate compiled redirect rule cache whenever wp_redirect_rule changes.
-  const clearRuleCache = (e: { table: { name: string } }) => {
-    if (e.table.name === "wp_redirect_rule") compiledRulesCache.delete(app);
-  };
-  app.db.on("table:insert-after", clearRuleCache, { signal });
-  app.db.on("table:update-after", clearRuleCache, { signal });
-  app.db.on("table:delete-after", clearRuleCache, { signal });
+  for (const ev of ["table:insert-after", "table:update-after", "table:delete-after"] as const)
+    app.db.on(ev, (e) => { if (e.table.name === "wp_redirect_rule") compiledRulesCache.delete(app); }, { signal });
 
   // 2. Regex / Wildcard / 410 redirect rules evaluated on route (cached per App).
   app.on("route", async ({ ctx }) => {

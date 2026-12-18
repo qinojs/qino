@@ -48,9 +48,7 @@ export const get = (app: App, name: string): Promise<Row | undefined> =>
 
 /** A user's domains, or all; each alias right after the domain it is an alias of, before its subdomains. */
 export async function domains(app: App, usrId?: number): Promise<Row[]> {
-  const rows = usrId == null
-    ? await app.db.query`SELECT * FROM fin_hosting_domain`
-    : await app.db.query`SELECT * FROM fin_hosting_domain WHERE usr_id = ${usrId}`;
+  const rows = await app.db.query`SELECT * FROM fin_hosting_domain ${usrId == null ? sql`` : sql`WHERE usr_id = ${usrId}`}`;
   // by domain (an alias by its own), the domain first, then its aliases
   const order = (d: Row) => [key(String(d.alias_of ?? d.name)), d.alias_of ? 1 : 0, key(String(d.name))] as const;
   const cmp = (x: string | number, y: string | number) => x < y ? -1 : x > y ? 1 : 0;

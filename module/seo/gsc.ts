@@ -1,4 +1,4 @@
-import { errMsg, unixTime } from "@qino/qino";
+import { errMsg, sql, unixTime } from "@qino/qino";
 
 import type { App, Ctx } from "@qino/qino";
 
@@ -89,9 +89,9 @@ export async function gscAccounts(app: App, usrId: number) {
 }
 
 async function gscBearer(app: App, usrId?: number, account?: string): Promise<string | undefined> {
-  if (!hasOAuthGrant(app)) return undefined;
+  if (!hasOAuthGrant(app)) return;
   const uid = usrId ?? Number(await app.settings.seo.gsc?.usrId ?? 0);
-  if (!uid) return undefined;
+  if (!uid) return;
   const acc = account ?? (String(await app.settings.seo.gsc?.account ?? "").trim() || undefined);
   const { token } = await oauthGrant();
   return token(app, uid, "google", [GSC_SCOPE], acc);
@@ -180,28 +180,15 @@ export async function syncSearchConsole(
   const curRange = { startDate: isoDateDaysAgo(days + 2), endDate: isoDateDaysAgo(2) };
   const prevRange = { startDate: isoDateDaysAgo(days * 2 + 2), endDate: isoDateDaysAgo(days + 3) };
 
-  let curPages: GscRow[];
-  let prevPages: GscRow[];
-  let pageQueries: GscRow[];
-  let dailyRows: GscRow[];
-  let deviceRows: GscRow[];
-  let countryRows: GscRow[];
-  let sitemaps: GscSummary["sitemaps"];
-
-  try {
-    [curPages, prevPages, pageQueries, dailyRows, deviceRows, countryRows, sitemaps] = await Promise.all([
-      queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["page"], rowLimit: 5000 }, true),
-      queryGsc(fetcher, bearer, property, { ...prevRange, dimensions: ["page"], rowLimit: 5000 }),
-      queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["page", "query"], rowLimit: 5000 }),
-      queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["date"], rowLimit: 400 }),
-      queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["device"], rowLimit: 10 }),
-      queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["country"], rowLimit: 10 }),
-      fetchSitemaps(fetcher, bearer, property),
-    ]);
-  } catch (e) {
-    await gsc?.lastError(errMsg(e));
-    throw e;
-  }
+  const [curPages, prevPages, pageQueries, dailyRows, deviceRows, countryRows, sitemaps] = await Promise.all([
+    queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["page"], rowLimit: 5000 }, true),
+    queryGsc(fetcher, bearer, property, { ...prevRange, dimensions: ["page"], rowLimit: 5000 }),
+    queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["page", "query"], rowLimit: 5000 }),
+    queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["date"], rowLimit: 400 }),
+    queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["device"], rowLimit: 10 }),
+    queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["country"], rowLimit: 10 }),
+    fetchSitemaps(fetcher, bearer, property),
+  ]).catch(async (e) => { await gsc?.lastError(errMsg(e)); throw e; });
 
   const now = unixTime();
 
@@ -393,9 +380,8 @@ function mergeQueries(a: QueryStat[], b: QueryStat[], limit = 5): QueryStat[] {
 
 /** Reads synced page stats keyed by normalized pathname. Pass `source` (`"google"`, `"bing"`, …) or omit for all combined. */
 export async function pageStats(app: App, source?: string): Promise<Map<string, PageStat>> {
-  const rows = source && source !== "all"
-    ? await app.db.query`SELECT url, clicks, impressions, prev_clicks, prev_impressions, ctr, position, queries, updated FROM seo_page_stats WHERE source = ${source}`
-    : await app.db.query`SELECT url, clicks, impressions, prev_clicks, prev_impressions, ctr, position, queries, updated FROM seo_page_stats`;
+  const where = source && source !== "all" ? sql`WHERE source = ${source}` : sql``;
+  const rows = await app.db.query`SELECT url, clicks, impressions, prev_clicks, prev_impressions, ctr, position, queries, updated FROM seo_page_stats ${where}`;
   const map = new Map<string, PageStat>();
   for (const r of rows) {
     const path = normalizeStatsPath(String(r.url ?? ""));
@@ -445,8 +431,8 @@ export async function rankingSources(app: App): Promise<{ id: string; label: str
 
 function parseSummary(raw: unknown): GscSummary | undefined {
   const str = String(raw ?? "").trim();
-  if (!str) return undefined;
-  try { return JSON.parse(str) as GscSummary; } catch { return undefined; }
+  if (!str) return;
+  try { return JSON.parse(str) as GscSummary; } catch { return; }
 }
 
 /** Reads a single source's summary (`"google"` or `"bing"`) or aggregates all available sources (`"all"` / omitted). */
@@ -459,7 +445,7 @@ export async function rankingSummary(app: App, source?: string): Promise<GscSumm
     app.settings.seo.bing?.summary,
   ]);
   const list = [parseSummary(gRaw), parseSummary(bRaw)].filter((x): x is GscSummary => !!x);
-  if (!list.length) return undefined;
+  if (!list.length) return;
   if (list.length === 1) return list[0];
 
   let clicks = 0, impressions = 0, prevClicks = 0, prevImpressions = 0, posSum = 0, updated = 0, backlinks = 0;

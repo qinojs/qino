@@ -23,10 +23,8 @@ async function panelIds(app: App): Promise<Map<string, number>> {
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
-  const clearPanels = (e: { table: { name: string } }) => { if (e.table.name === "page") panelCache.delete(app); };
-  app.db.on("table:insert-after", clearPanels, { signal });
-  app.db.on("table:update-after", clearPanels, { signal });
-  app.db.on("table:delete-after", clearPanels, { signal });
+  for (const ev of ["table:insert-after", "table:update-after", "table:delete-after"] as const)
+    app.db.on(ev, (e) => { if (e.table.name === "page") panelCache.delete(app); }, { signal });
   app.on("html-ready", async ({ ctx }) => {
     const c = cmsCtx(ctx);
     if (!ctx.user || !c.mainNode?.exists() || c.mainNode.vs.module === "cms.layout.backend") return;
