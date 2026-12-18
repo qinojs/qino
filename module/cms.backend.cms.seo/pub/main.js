@@ -208,18 +208,53 @@ initNode("backend.cms.seo", (el) => {
       const form = btn.closest("form");
       const account = form?.elements.account?.value || true;
       const res = await run(btn, { gscProperties: account });
+      const props = res?.properties ?? [];
       const list = form?.querySelector("#gsc-properties");
-      if (res?.properties && list) {
-        list.replaceChildren(...res.properties.map((p) => {
+      const picker = form?.querySelector("[data-gsc-picker]");
+      if (list) {
+        list.replaceChildren(...props.map((p) => {
           const opt = document.createElement("option");
           opt.value = p.siteUrl;
           opt.label = p.permissionLevel;
           return opt;
         }));
-        if (res.properties.length === 1 && !form.elements.property.value) {
-          form.elements.property.value = res.properties[0].siteUrl;
+      }
+      if (form && props.length) {
+        // Auto-select matching property for current host if the field is empty
+        const host = location.hostname.replace(/^www\./, "");
+        const match = props.find((p) => p.siteUrl === `sc-domain:${host}` || p.siteUrl.includes(`://${location.hostname}/`) || p.siteUrl.includes(`://${host}/`));
+        if (!form.elements.property.value && (match || props.length === 1)) {
+          form.elements.property.value = (match ?? props[0]).siteUrl;
+          const sync = form.querySelector("[data-gsc-sync]");
+          if (sync) sync.disabled = false;
         }
-        form.elements.property.focus();
+        // Show a visible select so users immediately see all loaded properties
+        if (picker) {
+          const sel = document.createElement("select");
+          sel.style.marginTop = ".4rem";
+          sel.style.width = "100%";
+          const head = document.createElement("option");
+          head.value = "";
+          head.textContent = `${props.length} properties loaded — choose…`;
+          sel.append(head);
+          for (const p of props) {
+            const opt = document.createElement("option");
+            opt.value = p.siteUrl;
+            opt.textContent = `${p.siteUrl} (${p.permissionLevel})`;
+            if (p.siteUrl === form.elements.property.value) opt.selected = true;
+            sel.append(opt);
+          }
+          sel.addEventListener("change", () => {
+            if (!sel.value) return;
+            form.elements.property.value = sel.value;
+            const sync = form.querySelector("[data-gsc-sync]");
+            if (sync) sync.disabled = false;
+          });
+          picker.replaceChildren(sel);
+          picker.hidden = false;
+        }
+      } else if (form) {
+        await alert("No Search Console properties found in this Google account.");
       }
       return;
     }

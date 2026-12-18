@@ -353,43 +353,56 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
 
       <div class=u2-card>
         <div class=-head>Google Search Console (OAuth) <small data-status aria-live=polite></small></div>
-        <div class=-body>
-          ${!oauthReady
-            ? html.async`<small>${t`Install auth.oauth.grant and configure a Google OAuth provider to sync clicks, impressions and positions into the SEO tree.`}</small>`
-            : !googleOAuthReady
-            ? html.async`<small>${t`Configure a Google OAuth provider ("google") first`} ${oauthAdminUrl ? html.async`(<a href="${oauthAdminUrl}">${t`OAuth settings`}</a>)` : ""}.</small>`
-            : html.async`
+        ${!oauthReady
+          ? html.async`<div class=-body><small>${t`Install auth.oauth.grant and configure a Google OAuth provider to sync clicks, impressions and positions into the SEO tree.`}</small></div>`
+          : !googleOAuthReady
+          ? html.async`<div class=-body><small>${t`Configure a Google OAuth provider ("google") first`} ${oauthAdminUrl ? html.async`(<a href="${oauthAdminUrl}">${t`OAuth settings`}</a>)` : ""}.</small></div>`
+          : !oauthAccounts.length
+          ? html.async`<div class=-body>
               ${gscErrVal ? html`<u2-alert open variant=warning>${gscErrVal}</u2-alert>` : ""}
-              ${!oauthAccounts.length
-                ? html.async`<div class=-stack>
-                    <small>${t`Connect your Google account once to pull clicks, impressions, CTR and average position daily into Page-by-page SEO.`}</small>
-                    <div><a class=u2-btn href="${gscConnectUrl(ctx)}">${t`Connect Google Search Console`}</a></div>
-                  </div>`
-                : html.async`<form data-gsc-form class=-stack>
+              <div class=-stack>
+                <small>${t`Connect your Google account once to pull clicks, impressions, CTR and average position daily into Page-by-page SEO.`}</small>
+                <div><a class=u2-btn href="${gscConnectUrl(ctx)}">${t`Connect Google Search Console`}</a></div>
+              </div>
+            </div>`
+          : html.async`<form data-gsc-form>
+              ${gscErrVal ? html`<div class=-body><u2-alert open variant=warning>${gscErrVal}</u2-alert></div>` : ""}
+              <table class=u2-table>
+                <tr>
+                  <th><label for=seo-gsc-account title="${t`Google account used to read Search Console data`}">${t`Google account`}</label>
+                  <td>
                     <div class=-row>
-                      <select name=account aria-label="${t`Google account`}">
+                      <select id=seo-gsc-account name=account title="${t`Google account used to read Search Console data`}">
                         ${oauthAccounts.map((a) => html`<option value="${a.account}" ${a.account === gscAccVal ? "selected" : ""}>${a.label}`)}
                       </select>
-                      <button type=button data-gsc-load>${t`Load properties`}</button>
-                      <a href="${gscConnectUrl(ctx)}"><small>${t`Reconnect`}</small></a>
+                      <a href="${gscConnectUrl(ctx)}" title="${t`Sign in again or add another Google account`}"><small>${t`Reconnect`}</small></a>
                     </div>
+                <tr>
+                  <th><label for=seo-gsc-property title="${t`Website property in Google Search Console (e.g. sc-domain:example.com or https://example.com/)`}">${t`Search Console property`}</label>
+                  <td>
                     <div class=-row>
-                      <input name=property list=gsc-properties value="${gscPropVal}" placeholder="sc-domain:example.com">
+                      <input id=seo-gsc-property name=property list=gsc-properties value="${gscPropVal}" placeholder="sc-domain:example.com" title="${t`Website property in Google Search Console (e.g. sc-domain:example.com or https://example.com/)`}">
                       <datalist id=gsc-properties></datalist>
-                      <select name=days aria-label="${t`Period`}">
-                        ${[7, 28, 90].map((d) => html`<option value="${d}" ${d === gscDaysVal ? "selected" : ""}>${d} d`)}
-                      </select>
+                      <button type=button data-gsc-load title="${t`Fetch available websites from your Google Search Console account`}">${t`Load properties`}</button>
                     </div>
-                    <div class=-actions>
-                      <button>${t`Save`}</button>
-                      <button type=button data-gsc-sync ${gscPropVal ? "" : "disabled"}>${t`Sync now`}</button>
-                    </div>
-                    <small>
-                      ${gscSyncTs ? html.async`${t`Last sync`}: ${new Date(gscSyncTs * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC · ${statsMap.size} ${t`pages`}` : t`Not synced yet.`}
-                    </small>
-                  </form>`}
-            `}
-        </div>
+                    <div data-gsc-picker hidden></div>
+                <tr>
+                  <th><label for=seo-gsc-days title="${t`How many past days of clicks, impressions and positions to sync`}">${t`Period`}</label>
+                  <td>
+                    <select id=seo-gsc-days name=days title="${t`How many past days of clicks, impressions and positions to sync`}">
+                      ${[7, 28, 90].map((d) => html.async`<option value="${d}" ${d === gscDaysVal ? "selected" : ""}>${t`Last ${d} days`}`)}
+                    </select>
+              </table>
+              <div class=-body>
+                <div class=-actions>
+                  <button title="${t`Save selected account, property and period`}">${t`Save`}</button>
+                  <button type=button data-gsc-sync ${gscPropVal ? "" : "disabled"} title="${t`Fetch clicks, impressions and average position now (also runs daily via cron)`}">${t`Sync now`}</button>
+                </div>
+                <small class=-preview>
+                  ${gscSyncTs ? html.async`${t`Last sync`}: ${new Date(gscSyncTs * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC · ${statsMap.size} ${t`pages`}` : t`Not synced yet.`}
+                </small>
+              </div>
+            </form>`}
       </div>
 
       <div class=u2-card>
