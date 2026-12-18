@@ -13,15 +13,9 @@ const settingsSchema = {
 /** Targets that follow the tree instead of naming a node; stored as the text value. */
 const relatives: Record<string, (page: Node) => Promise<Node | undefined>> = {
   "__parent__": (page) => page.parent(),
-  "__first-child__": async (page) => (await readablePages(page))[0],
-  "__last-child__": async (page) => (await readablePages(page)).at(-1),
+  "__first-child__": async (page) => (await page.children("readable")).values().next().value,
+  "__last-child__": async (page) => [...(await page.children("readable")).values()].at(-1),
 };
-
-async function readablePages(page: Node) {
-  const pages = [];
-  for (const child of (await page.children({ type: "p" })).values()) if (await child.isReadable()) pages.push(child);
-  return pages;
-}
 
 /** Stored value → target. `node` stays empty for external URLs. */
 async function resolve(cont: Node, value: string, ctx: Ctx): Promise<{ url?: string; node?: Node }> {

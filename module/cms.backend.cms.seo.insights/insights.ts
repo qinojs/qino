@@ -137,7 +137,7 @@ export function isScannerNoise(path: string): boolean {
   return SCANNER_404.test(path);
 }
 
-const parseUrlSafe = (raw: string): URL | undefined => raw ? URL.parse(raw) ?? undefined : undefined;
+const parseUrlSafe = (raw: string): URL | undefined => URL.parse(raw) ?? undefined;
 
 function cleanHost(host: string): string {
   return host.toLowerCase().replace(/^www\./, "");
@@ -376,7 +376,7 @@ export async function runSeoInsights(
       }
       if (IGNORE_PATH.test(rel)) continue;
       notFoundHits += hits;
-      const isBot = !!Number(r.bot ?? 0);
+      const isBot = !!Number(r.bot);
       const ref = String(r.referer ?? "").trim();
       const lastSeen = String(r.last_seen ?? "");
 
@@ -387,7 +387,7 @@ export async function runSeoInsights(
       entry.hits += hits;
       if (isBot) entry.botHits += hits; else entry.humanHits += hits;
       if (lastSeen > entry.lastSeen) entry.lastSeen = lastSeen;
-      const refUrl = ref ? parseUrlSafe(ref) : undefined;
+      const refUrl = parseUrlSafe(ref);
       if (refUrl) {
         const bucket = isOwnHost(refUrl.hostname, ownHost) ? entry.internalRefs : entry.externalRefs;
         bucket.set(ref, (bucket.get(ref) ?? 0) + hits);

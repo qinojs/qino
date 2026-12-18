@@ -25,7 +25,9 @@ function contNode(value: string, opt: { edit?: boolean; permanent?: boolean; par
     text: (_name: string, _lang: string, v: string) => { saved.push(v); },
     page: () => ({
       parent: () => opt.parent,
-      children: () => new Map((opt.children ?? []).map((c) => [c.id, c])),
+      children: (filter?: string) => new Map((opt.children ?? [])
+        .filter((c) => filter !== "readable" || c.isReadable())
+        .map((c) => [c.id, c])),
     }),
     cms: {
       formFields: () => "[fields]",
@@ -96,6 +98,13 @@ test("cms.cont.redirect: __last-child__ takes the last readable page", async () 
   const children = [page(11, "/a"), page(12, "/b"), { ...page(13, "/hidden"), isReadable: () => false }];
   await run(contNode("__last-child__", { children }), ctx);
   assertEquals(ctx.res.headers.get("Location"), "/b");
+});
+
+test("cms.cont.redirect: __first-child__ takes the first readable page", async () => {
+  const ctx = await testContext();
+  const children = [{ ...page(11, "/hidden"), isReadable: () => false }, page(12, "/a"), page(13, "/b")];
+  await run(contNode("__first-child__", { children }), ctx);
+  assertEquals(ctx.res.headers.get("Location"), "/a");
 });
 
 test("cms.cont.redirect: edit mode shows the target instead of redirecting", async () => {

@@ -380,7 +380,6 @@ function mergeQueries(a: QueryStat[], b: QueryStat[], limit = 5): QueryStat[] {
 }
 
 /** Reads synced page stats keyed by normalized pathname. Pass `source` (`"google"`, `"bing"`, …) or omit for all combined. */
-/** Reads synced page stats keyed by normalized pathname. Pass `source` (`"google"`, `"bing"`, …) or omit for all combined. */
 export async function pageStats(app: App, source?: string): Promise<Map<string, PageStat>> {
   const where = source && source !== "all" ? sql`WHERE source = ${source}` : sql``;
   const rows = await app.db.query`SELECT url, clicks, impressions, prev_clicks, prev_impressions, ctr, position, queries, updated FROM seo_page_stats ${where}`;

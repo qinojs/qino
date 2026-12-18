@@ -65,12 +65,12 @@ export function list(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown
       ? await t`inherited`
       : (ts === 0 ? await t`always` : u2.el.time(ts));
 
-    const badge = notInheritBadge(numNotInherit, access, "&quot;online until&quot;");
+    const badge = notInheritBadge(numNotInherit, access, '"online until"');
 
     if (access <= 2) return html`<span style="color:var(--green)${dim(access)}">${date}</span>${badge}`;
 
     const now = unixTime();
-    const endTs = Number(onlineEnd ?? 0);
+    const endTs = ts ?? 0;
     const MAX_SEC = 60 * 60 * 24 * 7;
     const diff = Math.min(Math.max(endTs - now, 0), MAX_SEC);
     const color = onlineEnd ? `color-mix(in oklab, var(--green) ${Math.round(100 * diff / MAX_SEC)}%, var(--red))` : "var(--green)"; // red as the end nears
@@ -100,5 +100,5 @@ const dim = (access: number) => access <= 2 ? "; opacity:.6" : "";
 /** Warning badge counting contents that override an inherited value. */
 function notInheritBadge(num: number, access: number, what: string) {
   if (!num || access <= 2) return "";
-  return html` <span class=u2-badge title="Contents where ${html.raw(what)} is not inherited!" style="--color:var(--orange)">${num}</span>`;
+  return html` <span class=u2-badge title="Contents where ${what} is not inherited!" style="--color:var(--orange)">${num}</span>`;
 }
