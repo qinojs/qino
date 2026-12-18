@@ -5,15 +5,50 @@ import type { App, Ctx } from "@qino/qino";
 
 export const GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
 const GSC_API = "https://www.googleapis.com/webmasters/v3";
+const INSPECT_API = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
+
+export type QueryStat = { q: string; clicks: number; impressions: number; ctr: number; position: number };
 
 export type PageStat = {
   url: string;
   clicks: number;
   impressions: number;
+  prevClicks: number;
+  prevImpressions: number;
   ctr: number;
   position: number;
+  queries: QueryStat[];
   updated: number;
 };
+
+export type GscSummary = {
+  clicks: number;
+  impressions: number;
+  prevClicks: number;
+  prevImpressions: number;
+  ctr: number;
+  position: number;
+  days: number;
+  updated: number;
+  daily: { date: string; clicks: number; impressions: number }[];
+  topQueries: QueryStat[];
+  devices: { device: string; clicks: number; impressions: number }[];
+  countries: { country: string; clicks: number; impressions: number }[];
+  sitemaps: { path: string; lastDownloaded: string; warnings: number; errors: number; submitted: number }[];
+};
+
+export type UrlInspection = {
+  url: string;
+  verdict: string;
+  coverageState: string;
+  lastCrawlTime: string;
+  googleCanonical: string;
+  userCanonical: string;
+  crawledAs: string;
+  indexingState: string;
+};
+
+type GscRow = { keys?: string[]; clicks?: number; impressions?: number; ctr?: number; position?: number };
 
 /** Normalizes a full URL or relative path to a comparable pathname (leading slash, no trailing slash except "/"). */
 export function normalizeStatsPath(raw: string): string {
@@ -58,6 +93,12 @@ async function gscBearer(app: App, usrId?: number, account?: string): Promise<st
   return token(app, uid, "google", [GSC_SCOPE], acc);
 }
 
+async function apiError(res: Response, fallback: string): Promise<Error> {
+  const data = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+  const detail = data?.error?.message?.trim();
+  return new Error(detail ? `${fallback} (HTTP ${res.status}): ${detail}` : `${fallback} (HTTP ${res.status}).`);
+}
+
 /** Lists Search Console properties accessible to the connected Google account. */
 export async function gscProperties(
   app: App,
@@ -67,17 +108,54 @@ export async function gscProperties(
   if (!bearer) throw new Error("Google Search Console is not connected.");
   const fetcher = options.fetcher ?? fetch;
   const res = await fetcher(`${GSC_API}/sites`, { headers: { authorization: `Bearer ${bearer}` } });
-  if (!res.ok) throw new Error(`Google Search Console API error (HTTP ${res.status}).`);
+  if (!res.ok) throw await apiError(res, "Google Search Console API error");
   const data = await res.json() as { siteEntry?: { siteUrl: string; permissionLevel: string }[] };
   return (data.siteEntry ?? []).sort((a, b) => a.siteUrl.localeCompare(b.siteUrl));
 }
 
 function isoDateDaysAgo(days: number): string {
-  const d = new Date(Date.now() - days * 86_400_000);
-  return d.toISOString().slice(0, 10);
+  return new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** Syncs page-level Search Console metrics (clicks, impressions, CTR, position) into `seo_page_stats`. */
+async function queryGsc(
+  fetcher: typeof fetch,
+  bearer: string,
+  property: string,
+  body: Record<string, unknown>,
+  required = false,
+): Promise<GscRow[]> {
+  const endpoint = `${GSC_API}/sites/${encodeURIComponent(property)}/searchAnalytics/query`;
+  const res = await fetcher(endpoint, {
+    method: "POST",
+    headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    if (required) throw await apiError(res, "Google Search Console sync failed");
+    return [];
+  }
+  const data = await res.json().catch(() => ({})) as { rows?: GscRow[] };
+  return data.rows ?? [];
+}
+
+async function fetchSitemaps(fetcher: typeof fetch, bearer: string, property: string) {
+  const res = await fetcher(`${GSC_API}/sites/${encodeURIComponent(property)}/sitemaps`, {
+    headers: { authorization: `Bearer ${bearer}` },
+  }).catch(() => null);
+  if (!res?.ok) return [];
+  const data = await res.json().catch(() => ({})) as {
+    sitemap?: { path?: string; lastDownloaded?: string; warnings?: string; errors?: string; contents?: { submitted?: string }[] }[];
+  };
+  return (data.sitemap ?? []).map((s) => ({
+    path: String(s.path ?? ""),
+    lastDownloaded: String(s.lastDownloaded ?? ""),
+    warnings: Number(s.warnings ?? 0),
+    errors: Number(s.errors ?? 0),
+    submitted: (s.contents ?? []).reduce((acc, c) => acc + Number(c.submitted ?? 0), 0),
+  }));
+}
+
+/** Syncs page metrics, previous-period trends, top queries per page, daily series, devices, countries & sitemaps. */
 export async function syncSearchConsole(
   app: App,
   options: { bearer?: string; property?: string; days?: number; fetcher?: typeof fetch } = {},
@@ -94,88 +172,233 @@ export async function syncSearchConsole(
 
   const days = Math.max(1, Math.min(365, Number(options.days ?? await gsc?.days ?? 28) || 28));
   const fetcher = options.fetcher ?? fetch;
-  const endpoint = `${GSC_API}/sites/${encodeURIComponent(property)}/searchAnalytics/query`;
-  const res = await fetcher(endpoint, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${bearer}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      startDate: isoDateDaysAgo(days + 2), // Search Console data lags ~2 days
-      endDate: isoDateDaysAgo(2),
-      dimensions: ["page"],
-      rowLimit: 5000,
-    }),
-  });
+  // Search Console data lags ~2 days
+  const curRange = { startDate: isoDateDaysAgo(days + 2), endDate: isoDateDaysAgo(2) };
+  const prevRange = { startDate: isoDateDaysAgo(days * 2 + 2), endDate: isoDateDaysAgo(days + 3) };
 
-  if (!res.ok) {
-    const msg = `Google Search Console sync failed (HTTP ${res.status}).`;
-    await gsc?.lastError(msg);
-    throw new Error(msg);
+  let curPages: GscRow[];
+  let prevPages: GscRow[];
+  let pageQueries: GscRow[];
+  let dailyRows: GscRow[];
+  let deviceRows: GscRow[];
+  let countryRows: GscRow[];
+  let sitemaps: GscSummary["sitemaps"];
+
+  try {
+    [curPages, prevPages, pageQueries, dailyRows, deviceRows, countryRows, sitemaps] = await Promise.all([
+      queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["page"], rowLimit: 5000 }, true),
+      queryGsc(fetcher, bearer, property, { ...prevRange, dimensions: ["page"], rowLimit: 5000 }),
+      queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["page", "query"], rowLimit: 5000 }),
+      queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["date"], rowLimit: 400 }),
+      queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["device"], rowLimit: 10 }),
+      queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["country"], rowLimit: 10 }),
+      fetchSitemaps(fetcher, bearer, property),
+    ]);
+  } catch (e) {
+    await gsc?.lastError((e as Error).message);
+    throw e;
   }
 
-  const data = await res.json() as {
-    rows?: { keys?: string[]; clicks?: number; impressions?: number; ctr?: number; position?: number }[];
-  };
-  const rows = data.rows ?? [];
   const now = unixTime();
-  // Deduplicate by truncated PK (512 chars) so duplicate or long URLs cannot abort the sync.
-  const dedup = new Map<string, { clicks: number; impressions: number; positionSum: number }>();
-  for (const r of rows) {
+
+  // Map previous period by truncated URL
+  const prevMap = new Map<string, { clicks: number; impressions: number }>();
+  let totalPrevClicks = 0, totalPrevImpressions = 0;
+  for (const r of prevPages) {
+    const url = r.keys?.[0]?.trim().slice(0, 512);
+    if (!url) continue;
+    const c = Math.round(Number(r.clicks ?? 0)), imp = Math.round(Number(r.impressions ?? 0));
+    totalPrevClicks += c;
+    totalPrevImpressions += imp;
+    const prev = prevMap.get(url);
+    if (prev) { prev.clicks += c; prev.impressions += imp; }
+    else prevMap.set(url, { clicks: c, impressions: imp });
+  }
+
+  // Group top queries per page AND globally
+  const queriesByPage = new Map<string, QueryStat[]>();
+  const globalQueries = new Map<string, { clicks: number; impressions: number; posSum: number }>();
+  for (const r of pageQueries) {
+    const url = r.keys?.[0]?.trim().slice(0, 512);
+    const q = r.keys?.[1]?.trim();
+    if (!url || !q) continue;
+    const clicks = Math.round(Number(r.clicks ?? 0));
+    const impressions = Math.round(Number(r.impressions ?? 0));
+    const position = Number(r.position ?? 0);
+    const ctr = Number(r.ctr ?? 0);
+
+    const list = queriesByPage.get(url) ?? [];
+    if (list.length < 15) list.push({ q, clicks, impressions, ctr, position });
+    queriesByPage.set(url, list);
+
+    const g = globalQueries.get(q);
+    if (g) { g.clicks += clicks; g.impressions += impressions; g.posSum += position * (impressions || 1); }
+    else globalQueries.set(q, { clicks, impressions, posSum: position * (impressions || 1) });
+  }
+
+  // Deduplicate current page rows by truncated PK (512 chars)
+  const dedup = new Map<string, { clicks: number; impressions: number; posSum: number }>();
+  let totalClicks = 0, totalImpressions = 0, totalPosSum = 0;
+  for (const r of curPages) {
     const url = r.keys?.[0]?.trim().slice(0, 512);
     if (!url) continue;
     const clicks = Math.round(Number(r.clicks ?? 0));
     const impressions = Math.round(Number(r.impressions ?? 0));
     const pos = Number(r.position ?? 0);
+    totalClicks += clicks;
+    totalImpressions += impressions;
+    totalPosSum += pos * (impressions || 1);
     const prev = dedup.get(url);
-    if (prev) {
-      prev.clicks += clicks;
-      prev.impressions += impressions;
-      prev.positionSum += pos * (impressions || 1);
-    } else {
-      dedup.set(url, { clicks, impressions, positionSum: pos * (impressions || 1) });
-    }
+    if (prev) { prev.clicks += clicks; prev.impressions += impressions; prev.posSum += pos * (impressions || 1); }
+    else dedup.set(url, { clicks, impressions, posSum: pos * (impressions || 1) });
   }
 
   await app.db.exec`DELETE FROM seo_page_stats`;
   for (const [url, v] of dedup) {
+    const prev = prevMap.get(url);
+    const topPageQueries = (queriesByPage.get(url) ?? [])
+      .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+      .slice(0, 5);
     await app.db.table("seo_page_stats").insert({
       url,
       clicks: v.clicks,
       impressions: v.impressions,
+      prev_clicks: prev?.clicks ?? 0,
+      prev_impressions: prev?.impressions ?? 0,
       ctr: v.impressions ? v.clicks / v.impressions : 0,
-      position: v.positionSum / (v.impressions || 1),
+      position: v.posSum / (v.impressions || 1),
+      queries: topPageQueries.length ? JSON.stringify(topPageQueries) : "",
       updated: now,
     });
   }
 
-  await Promise.all([gsc?.lastSync(now), gsc?.lastError("")]);
+  const summary: GscSummary = {
+    clicks: totalClicks,
+    impressions: totalImpressions,
+    prevClicks: totalPrevClicks,
+    prevImpressions: totalPrevImpressions,
+    ctr: totalImpressions ? totalClicks / totalImpressions : 0,
+    position: totalImpressions ? totalPosSum / totalImpressions : 0,
+    days,
+    updated: now,
+    daily: dailyRows
+      .map((r) => ({ date: String(r.keys?.[0] ?? ""), clicks: Math.round(Number(r.clicks ?? 0)), impressions: Math.round(Number(r.impressions ?? 0)) }))
+      .filter((d) => d.date)
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    topQueries: [...globalQueries.entries()]
+      .map(([q, v]) => ({ q, clicks: v.clicks, impressions: v.impressions, ctr: v.impressions ? v.clicks / v.impressions : 0, position: v.posSum / (v.impressions || 1) }))
+      .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+      .slice(0, 20),
+    devices: deviceRows.map((r) => ({
+      device: String(r.keys?.[0] ?? ""),
+      clicks: Math.round(Number(r.clicks ?? 0)),
+      impressions: Math.round(Number(r.impressions ?? 0)),
+    })),
+    countries: countryRows.map((r) => ({
+      country: String(r.keys?.[0] ?? "").toUpperCase(),
+      clicks: Math.round(Number(r.clicks ?? 0)),
+      impressions: Math.round(Number(r.impressions ?? 0)),
+    })),
+    sitemaps,
+  };
+
+  await Promise.all([
+    gsc?.lastSync(now),
+    gsc?.lastError(""),
+    gsc?.summary(JSON.stringify(summary)),
+  ]);
   return { synced: dedup.size, property, days };
+}
+
+/** Reads the cached site-wide Search Console summary (trends, top queries, devices, countries, sitemaps). */
+export async function gscSummary(app: App): Promise<GscSummary | undefined> {
+  const raw = String(await app.settings.seo.gsc?.summary ?? "").trim();
+  if (!raw) return undefined;
+  try { return JSON.parse(raw) as GscSummary; } catch { return undefined; }
+}
+
+/** Live-inspects a single URL's Google indexing status via the URL Inspection API. */
+export async function gscInspectUrl(
+  app: App,
+  inspectionUrl: string,
+  options: { bearer?: string; property?: string; fetcher?: typeof fetch } = {},
+): Promise<UrlInspection> {
+  const property = (options.property ?? String(await app.settings.seo.gsc?.property ?? "")).trim();
+  if (!property) throw new Error("No Search Console property selected.");
+  const bearer = options.bearer ?? await gscBearer(app);
+  if (!bearer) throw new Error("Google Search Console is not connected.");
+  const fetcher = options.fetcher ?? fetch;
+
+  const res = await fetcher(INSPECT_API, {
+    method: "POST",
+    headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
+    body: JSON.stringify({ inspectionUrl, siteUrl: property }),
+  });
+  if (!res.ok) throw await apiError(res, "Google URL Inspection failed");
+
+  const data = await res.json() as {
+    inspectionResult?: {
+      indexStatusResult?: {
+        verdict?: string;
+        coverageState?: string;
+        lastCrawlTime?: string;
+        googleCanonical?: string;
+        userCanonical?: string;
+        crawledAs?: string;
+        indexingState?: string;
+      };
+    };
+  };
+  const r = data.inspectionResult?.indexStatusResult ?? {};
+  return {
+    url: inspectionUrl,
+    verdict: String(r.verdict ?? "UNKNOWN"),
+    coverageState: String(r.coverageState ?? ""),
+    lastCrawlTime: String(r.lastCrawlTime ?? ""),
+    googleCanonical: String(r.googleCanonical ?? ""),
+    userCanonical: String(r.userCanonical ?? ""),
+    crawledAs: String(r.crawledAs ?? ""),
+    indexingState: String(r.indexingState ?? ""),
+  };
+}
+
+function parseQueries(raw: unknown): QueryStat[] {
+  const str = String(raw ?? "").trim();
+  if (!str) return [];
+  try { return JSON.parse(str) as QueryStat[]; } catch { return []; }
 }
 
 /** Reads all synced Search Console page stats keyed by normalized pathname (aggregates duplicates like http/https). */
 export async function pageStats(app: App): Promise<Map<string, PageStat>> {
-  const rows = await app.db.query`SELECT url, clicks, impressions, ctr, position, updated FROM seo_page_stats`;
+  const rows = await app.db.query`SELECT url, clicks, impressions, prev_clicks, prev_impressions, ctr, position, queries, updated FROM seo_page_stats`;
   const map = new Map<string, PageStat>();
   for (const r of rows) {
     const path = normalizeStatsPath(String(r.url ?? ""));
     const clicks = Number(r.clicks ?? 0);
     const impressions = Number(r.impressions ?? 0);
+    const prevClicks = Number(r.prev_clicks ?? 0);
+    const prevImpressions = Number(r.prev_impressions ?? 0);
     const position = Number(r.position ?? 0);
     const updated = Number(r.updated ?? 0);
+    const queries = parseQueries(r.queries);
     const prev = map.get(path);
     if (!prev) {
-      map.set(path, { url: String(r.url), clicks, impressions, ctr: Number(r.ctr ?? 0), position, updated });
+      map.set(path, { url: String(r.url), clicks, impressions, prevClicks, prevImpressions, ctr: Number(r.ctr ?? 0), position, queries, updated });
     } else {
       const totalImp = prev.impressions + impressions;
       const totalClicks = prev.clicks + clicks;
+      const mergedQueries = [...prev.queries, ...queries]
+        .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+        .slice(0, 5);
       map.set(path, {
         url: prev.url,
         clicks: totalClicks,
         impressions: totalImp,
+        prevClicks: prev.prevClicks + prevClicks,
+        prevImpressions: prev.prevImpressions + prevImpressions,
         ctr: totalImp ? totalClicks / totalImp : 0,
         position: totalImp ? (prev.position * prev.impressions + position * impressions) / totalImp : prev.position,
+        queries: mergedQueries,
         updated: Math.max(prev.updated, updated),
       });
     }

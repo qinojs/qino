@@ -18,14 +18,16 @@ export {
   GSC_SCOPE,
   gscAccounts,
   gscConnectUrl,
+  gscInspectUrl,
   gscProperties,
+  gscSummary,
   hasGoogleOAuth,
   hasOAuthGrant,
   normalizeStatsPath,
   pageStats,
   syncSearchConsole,
 } from "./gsc.ts";
-export type { PageStat } from "./gsc.ts";
+export type { GscSummary, PageStat, QueryStat, UrlInspection } from "./gsc.ts";
 export { detectServiceSnippet, extractServiceValue, registerService, serviceById, services } from "./services.ts";
 export type { ServiceDef } from "./services.ts";
 export {

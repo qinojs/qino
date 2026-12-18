@@ -97,6 +97,7 @@ export const settingsSchema = {
         days: { type: "integer", default: 28, description: "Number of days to sync." },
         lastSync: { type: "integer", description: "Unix timestamp of last successful sync." },
         lastError: { type: "string", description: "Last sync error message, if any." },
+        summary: { type: "string", description: "Cached JSON summary (trends, top queries, devices, countries, sitemaps)." },
       },
     },
   },

@@ -6,7 +6,9 @@ import {
   detectSnippet,
   extractMetaContent,
   extractServiceValue,
+  gscInspectUrl,
   gscProperties,
+  gscSummary,
   invalidateCache,
   normalizeFilePath,
   normalizeStatsPath,
@@ -347,13 +349,42 @@ test("seo syncs Google Search Console properties and aggregates page stats", asy
       bearer: "fake-token",
       property: "sc-domain:qino.test",
       days: 28,
-      fetcher: (async () => new Response(JSON.stringify({
-        rows: [
-          { keys: ["https://qino.test/site/about/"], clicks: 12, impressions: 200, ctr: 0.06, position: 4.5 },
-          { keys: ["http://qino.test/site/about"], clicks: 8, impressions: 100, ctr: 0.08, position: 7.5 },
-          { keys: ["https://qino.test/site/"], clicks: 50, impressions: 500, ctr: 0.1, position: 2.0 },
-        ],
-      }))) as typeof fetch,
+      fetcher: (async (url: string | URL | Request, init?: RequestInit) => {
+        const u = String(url);
+        if (u.endsWith("/sitemaps")) {
+          return new Response(JSON.stringify({
+            sitemap: [{ path: "https://qino.test/site/sitemap.xml", lastDownloaded: "2026-12-17T00:00:00Z", warnings: "0", errors: "0", contents: [{ submitted: "12" }] }],
+          }));
+        }
+        const body = JSON.parse(String(init?.body ?? "{}")) as { dimensions?: string[]; startDate?: string };
+        const dims = (body.dimensions ?? []).join(",");
+        if (dims === "page") {
+          return new Response(JSON.stringify({
+            rows: [
+              { keys: ["https://qino.test/site/about/"], clicks: 12, impressions: 200, ctr: 0.06, position: 4.5 },
+              { keys: ["http://qino.test/site/about"], clicks: 8, impressions: 100, ctr: 0.08, position: 7.5 },
+              { keys: ["https://qino.test/site/"], clicks: 50, impressions: 500, ctr: 0.1, position: 2.0 },
+            ],
+          }));
+        }
+        if (dims === "page,query") {
+          return new Response(JSON.stringify({
+            rows: [
+              { keys: ["https://qino.test/site/about/", "qino cms"], clicks: 10, impressions: 120, ctr: 0.08, position: 3.2 },
+            ],
+          }));
+        }
+        if (dims === "date") {
+          return new Response(JSON.stringify({ rows: [{ keys: ["2026-12-15"], clicks: 30, impressions: 400 }, { keys: ["2026-12-16"], clicks: 40, impressions: 400 }] }));
+        }
+        if (dims === "device") {
+          return new Response(JSON.stringify({ rows: [{ keys: ["DESKTOP"], clicks: 45, impressions: 500 }, { keys: ["MOBILE"], clicks: 25, impressions: 300 }] }));
+        }
+        if (dims === "country") {
+          return new Response(JSON.stringify({ rows: [{ keys: ["che"], clicks: 60, impressions: 700 }] }));
+        }
+        return new Response(JSON.stringify({ rows: [] }));
+      }) as typeof fetch,
     });
     assertEquals(synced, { synced: 3, property: "sc-domain:qino.test", days: 28 });
 
@@ -362,8 +393,26 @@ test("seo syncs Google Search Console properties and aggregates page stats", asy
     const about = stats.get("/site/about")!;
     assertEquals(about.clicks, 20);
     assertEquals(about.impressions, 300);
+    assertEquals(about.queries[0]?.q, "qino cms");
     assertEquals(Number(about.position.toFixed(1)), 5.5);
     assertEquals(stats.get("/site")?.clicks, 50);
+
+    const summary = await gscSummary(app);
+    assertEquals(summary?.clicks, 70);
+    assertEquals(summary?.topQueries[0]?.q, "qino cms");
+    assertEquals(summary?.devices.length, 2);
+    assertEquals(summary?.countries[0]?.country, "CHE");
+    assertEquals(summary?.sitemaps[0]?.submitted, 12);
+
+    const inspected = await gscInspectUrl(app, "https://qino.test/site/", {
+      bearer: "fake-token",
+      property: "sc-domain:qino.test",
+      fetcher: (async () => new Response(JSON.stringify({
+        inspectionResult: { indexStatusResult: { verdict: "PASS", coverageState: "Submitted and indexed", googleCanonical: "https://qino.test/site/" } },
+      }))) as typeof fetch,
+    });
+    assertEquals(inspected.verdict, "PASS");
+    assertEquals(inspected.coverageState, "Submitted and indexed");
   } finally {
     await close();
   }

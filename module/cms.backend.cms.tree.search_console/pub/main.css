@@ -1,0 +1,84 @@
+.CmsGsc {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+}
+
+.CmsGsc > .-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.CmsGsc .-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: .8rem;
+}
+
+.CmsGsc .-kpis strong {
+  display: block;
+  font-size: 1.4rem;
+}
+
+.CmsGsc .-spark {
+  display: block;
+  width: 100%;
+  height: 2.8rem;
+  margin: .8rem 0;
+  opacity: .75;
+}
+
+.CmsGsc .-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+}
+
+.CmsGsc .-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.CmsGsc .-up {
+  opacity: .85;
+}
+
+.CmsGsc .-down {
+  opacity: .65;
+}
+
+.CmsGsc .-queries,
+.CmsGsc .-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+
+.CmsGsc .-q {
+  padding: .1rem .45rem;
+  border: 1px solid currentColor;
+  border-radius: .8rem;
+  font-size: .82em;
+  opacity: .85;
+}
+
+.CmsGsc .-group + .-group {
+  margin-top: .8rem;
+}
+
+.CmsGsc .-group > small {
+  display: block;
+  margin-bottom: .3rem;
+  opacity: .75;
+}
+
+.CmsGsc .-sm {
+  display: flex;
+  flex-direction: column;
+  margin-top: .3rem;
+}

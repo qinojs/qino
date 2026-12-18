@@ -16,6 +16,14 @@
             "type": "integer",
             "default": 0
           },
+          "prev_clicks": {
+            "type": "integer",
+            "default": 0
+          },
+          "prev_impressions": {
+            "type": "integer",
+            "default": 0
+          },
           "ctr": {
             "type": "number",
             "default": 0
@@ -23,6 +31,10 @@
           "position": {
             "type": "number",
             "default": 0
+          },
+          "queries": {
+            "type": "string",
+            "maxLength": 65535
           },
           "updated": {
             "type": "integer",

@@ -48,6 +48,7 @@
     "cms.backend.cms.seo": {},
     "cms.backend.cms.tree": {},
     "cms.backend.cms.tree.access": {},
+    "cms.backend.cms.tree.search_console": {},
     "cms.backend.cms.tree.seo": {},
     "cms.backend.cms.tree.urls": {},
     "cms.backend.config": {},
