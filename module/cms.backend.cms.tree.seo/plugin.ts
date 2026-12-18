@@ -18,9 +18,13 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
   await backend.uninstall(app, name);
 }
 
-function renderTree(node: Node, { ctx }: { ctx: Ctx }) {
+async function renderTree(node: Node, { ctx }: { ctx: Ctx }) {
   const { t } = node.app;
-  return html.async`<div class=u2-card>
+  const [prefix, suffix] = await Promise.all([
+    node.app.settings.seo?.titlePrefix,
+    node.app.settings.seo?.titleSuffix,
+  ]);
+  return html.async`<div class=u2-card data-prefix="${String(prefix ?? "")}" data-suffix="${String(suffix ?? "")}">
   <div class=-head>${t`SEO`} (${ctx.lang})</div>
   <div>${breadcrumb(node, ctx)}</div>
   <table class="u2-table cmsBeTree">
@@ -48,7 +52,7 @@ function listRows(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown> }
   const t = node.app.t, ctx = args.ctx;
   // pages only, and only those the user may read
   return walk(node, args, async ({ page, access, lead }) => {
-    const [title, file, rawTitle, descr, shareTitle, shareDescr, files] = await Promise.all([
+    const [title, file, rawTitle, descr, shareTitle, shareDescr, files, seoPath] = await Promise.all([
       pageTitle(page, ctx.lang),
       page.cms.image(page, { use: "share" }),
       text(page, "_title"),
@@ -56,10 +60,11 @@ function listRows(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown> }
       text(page, "_share_title"),
       text(page, "_share_description"),
       access >= 2 ? page.files() : undefined,
+      access >= 2 ? page.urlSeo(ctx.lang) : "",
     ]);
     // editable rows open the edit dialog on click
     const edit = access >= 2
-      ? html` data-pid="${page.id}" data-lang="${ctx.lang}" data-title="${title}"${files?.has("share") ? " data-share" : ""}` : "";
+      ? html` data-pid="${page.id}" data-lang="${ctx.lang}" data-title="${title}" data-url="${ctx.req.url.origin}${ctx.req.appUrl}${seoPath}"${files?.has("share") ? " data-share" : ""}` : "";
     return html.async`<tr${edit}>
   ${lead(html.async`<a href="${page.url()}">${title}</a>${page.vs.searchable ? "" : html.async`
       <small>(${t`not searchable`})</small>`}`)}

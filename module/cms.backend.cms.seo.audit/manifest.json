@@ -1,0 +1,19 @@
+{
+  "name": "cms.backend.cms.seo.audit",
+  "description": "Audits site-wide technical SEO, on-page titles/descriptions/share images (including duplicates) and ranking quick wins.",
+  "dependencies": [
+    "seo",
+    "cms.seo",
+    "cms.backend.cms.seo"
+  ],
+  "files": [
+    "README.md",
+    "audit.ts",
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/module.svg",
+    "render.ts"
+  ]
+}

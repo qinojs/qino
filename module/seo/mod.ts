@@ -15,6 +15,13 @@ export {
   verifyLive,
 } from "./plugin.ts";
 export {
+  BING_KEY_HOST,
+  bingInspectUrl,
+  bingSubmitSitemap,
+  parseBingDate,
+  syncBingWebmaster,
+} from "./bing.ts";
+export {
   GSC_SCOPE,
   gscAccounts,
   gscConnectUrl,
@@ -25,9 +32,12 @@ export {
   hasOAuthGrant,
   normalizeStatsPath,
   pageStats,
+  rankingOpportunities,
+  rankingSources,
+  rankingSummary,
   syncSearchConsole,
 } from "./gsc.ts";
-export type { GscSummary, PageStat, QueryStat, UrlInspection } from "./gsc.ts";
+export type { GscSummary, PageStat, QueryStat, RankingOpportunity, UrlInspection } from "./gsc.ts";
 export { detectServiceSnippet, extractServiceValue, registerService, serviceById, services } from "./services.ts";
 export type { ServiceDef } from "./services.ts";
 export {

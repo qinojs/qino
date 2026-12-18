@@ -3,6 +3,12 @@
     "seo_page_stats": {
       "additionalProperties": {
         "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 32,
+            "x-index": "primary",
+            "default": "google"
+          },
           "url": {
             "type": "string",
             "maxLength": 512,
@@ -41,7 +47,7 @@
             "default": 0
           }
         },
-        "required": ["url", "clicks", "impressions", "ctr", "position", "updated"]
+        "required": ["source", "url", "clicks", "impressions", "ctr", "position", "updated"]
       }
     }
   }

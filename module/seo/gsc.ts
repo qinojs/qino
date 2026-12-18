@@ -35,6 +35,7 @@ export type GscSummary = {
   devices: { device: string; clicks: number; impressions: number }[];
   countries: { country: string; clicks: number; impressions: number }[];
   sitemaps: { path: string; lastDownloaded: string; warnings: number; errors: number; submitted: number }[];
+  backlinks?: number;
 };
 
 export type UrlInspection = {
@@ -253,24 +254,27 @@ export async function syncSearchConsole(
     else dedup.set(url, { clicks, impressions, posSum: pos * (impressions || 1) });
   }
 
-  await app.db.exec`DELETE FROM seo_page_stats`;
-  for (const [url, v] of dedup) {
-    const prev = prevMap.get(url);
-    const topPageQueries = (queriesByPage.get(url) ?? [])
-      .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
-      .slice(0, 5);
-    await app.db.table("seo_page_stats").insert({
-      url,
-      clicks: v.clicks,
-      impressions: v.impressions,
-      prev_clicks: prev?.clicks ?? 0,
-      prev_impressions: prev?.impressions ?? 0,
-      ctr: v.impressions ? v.clicks / v.impressions : 0,
-      position: v.posSum / (v.impressions || 1),
-      queries: topPageQueries.length ? JSON.stringify(topPageQueries) : "",
-      updated: now,
-    });
-  }
+  await app.db.transaction(async () => {
+    await app.db.exec`DELETE FROM seo_page_stats WHERE source = 'google'`;
+    for (const [url, v] of dedup) {
+      const prev = prevMap.get(url);
+      const topPageQueries = (queriesByPage.get(url) ?? [])
+        .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+        .slice(0, 5);
+      await app.db.table("seo_page_stats").insert({
+        source: "google",
+        url,
+        clicks: v.clicks,
+        impressions: v.impressions,
+        prev_clicks: prev?.clicks ?? 0,
+        prev_impressions: prev?.impressions ?? 0,
+        ctr: v.impressions ? v.clicks / v.impressions : 0,
+        position: v.posSum / (v.impressions || 1),
+        queries: topPageQueries.length ? JSON.stringify(topPageQueries) : "",
+        updated: now,
+      });
+    }
+  });
 
   const summary: GscSummary = {
     clicks: totalClicks,
@@ -368,9 +372,29 @@ function parseQueries(raw: unknown): QueryStat[] {
   try { return JSON.parse(str) as QueryStat[]; } catch { return []; }
 }
 
-/** Reads all synced Search Console page stats keyed by normalized pathname (aggregates duplicates like http/https). */
-export async function pageStats(app: App): Promise<Map<string, PageStat>> {
-  const rows = await app.db.query`SELECT url, clicks, impressions, prev_clicks, prev_impressions, ctr, position, queries, updated FROM seo_page_stats`;
+function mergeQueries(a: QueryStat[], b: QueryStat[], limit = 5): QueryStat[] {
+  const map = new Map<string, { clicks: number; impressions: number; posSum: number }>();
+  for (const item of [...a, ...b]) {
+    const prev = map.get(item.q);
+    if (prev) {
+      prev.clicks += item.clicks;
+      prev.impressions += item.impressions;
+      prev.posSum += item.position * (item.impressions || 1);
+    } else {
+      map.set(item.q, { clicks: item.clicks, impressions: item.impressions, posSum: item.position * (item.impressions || 1) });
+    }
+  }
+  return [...map.entries()]
+    .map(([q, v]) => ({ q, clicks: v.clicks, impressions: v.impressions, ctr: v.impressions ? v.clicks / v.impressions : 0, position: v.posSum / (v.impressions || 1) }))
+    .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+    .slice(0, limit);
+}
+
+/** Reads synced page stats keyed by normalized pathname. Pass `source` (`"google"`, `"bing"`, …) or omit for all combined. */
+export async function pageStats(app: App, source?: string): Promise<Map<string, PageStat>> {
+  const rows = source && source !== "all"
+    ? await app.db.query`SELECT url, clicks, impressions, prev_clicks, prev_impressions, ctr, position, queries, updated FROM seo_page_stats WHERE source = ${source}`
+    : await app.db.query`SELECT url, clicks, impressions, prev_clicks, prev_impressions, ctr, position, queries, updated FROM seo_page_stats`;
   const map = new Map<string, PageStat>();
   for (const r of rows) {
     const path = normalizeStatsPath(String(r.url ?? ""));
@@ -387,9 +411,6 @@ export async function pageStats(app: App): Promise<Map<string, PageStat>> {
     } else {
       const totalImp = prev.impressions + impressions;
       const totalClicks = prev.clicks + clicks;
-      const mergedQueries = [...prev.queries, ...queries]
-        .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
-        .slice(0, 5);
       map.set(path, {
         url: prev.url,
         clicks: totalClicks,
@@ -398,10 +419,126 @@ export async function pageStats(app: App): Promise<Map<string, PageStat>> {
         prevImpressions: prev.prevImpressions + prevImpressions,
         ctr: totalImp ? totalClicks / totalImp : 0,
         position: totalImp ? (prev.position * prev.impressions + position * impressions) / totalImp : prev.position,
-        queries: mergedQueries,
+        queries: mergeQueries(prev.queries, queries, 5),
         updated: Math.max(prev.updated, updated),
       });
     }
   }
   return map;
+}
+
+/** Lists configured/synced ranking sources (e.g. `["google", "bing"]`). */
+export async function rankingSources(app: App): Promise<{ id: string; label: string; property: string; synced: boolean }[]> {
+  const [gProp, gSum, bUrl, bSum] = await Promise.all([
+    app.settings.seo.gsc?.property,
+    app.settings.seo.gsc?.summary,
+    app.settings.seo.bing?.siteUrl,
+    app.settings.seo.bing?.summary,
+  ]);
+  const out: { id: string; label: string; property: string; synced: boolean }[] = [];
+  if (String(gProp ?? "").trim()) out.push({ id: "google", label: "Google", property: String(gProp).trim(), synced: !!String(gSum ?? "").trim() });
+  if (String(bUrl ?? "").trim()) out.push({ id: "bing", label: "Bing", property: String(bUrl).trim(), synced: !!String(bSum ?? "").trim() });
+  return out;
+}
+
+function parseSummary(raw: unknown): GscSummary | undefined {
+  const str = String(raw ?? "").trim();
+  if (!str) return undefined;
+  try { return JSON.parse(str) as GscSummary; } catch { return undefined; }
+}
+
+/** Reads a single source's summary (`"google"` or `"bing"`) or aggregates all available sources (`"all"` / omitted). */
+export async function rankingSummary(app: App, source?: string): Promise<GscSummary | undefined> {
+  if (source === "google") return parseSummary(await app.settings.seo.gsc?.summary);
+  if (source === "bing") return parseSummary(await app.settings.seo.bing?.summary);
+
+  const [gRaw, bRaw] = await Promise.all([
+    app.settings.seo.gsc?.summary,
+    app.settings.seo.bing?.summary,
+  ]);
+  const list = [parseSummary(gRaw), parseSummary(bRaw)].filter((x): x is GscSummary => !!x);
+  if (!list.length) return undefined;
+  if (list.length === 1) return list[0];
+
+  let clicks = 0, impressions = 0, prevClicks = 0, prevImpressions = 0, posSum = 0, updated = 0, backlinks = 0;
+  let topQueries: QueryStat[] = [];
+  const dailyMap = new Map<string, { clicks: number; impressions: number }>();
+  const devMap = new Map<string, { clicks: number; impressions: number }>();
+  const ctryMap = new Map<string, { clicks: number; impressions: number }>();
+  const sitemaps: GscSummary["sitemaps"] = [];
+
+  for (const s of list) {
+    clicks += s.clicks;
+    impressions += s.impressions;
+    prevClicks += s.prevClicks;
+    prevImpressions += s.prevImpressions;
+    posSum += s.position * (s.impressions || 1);
+    updated = Math.max(updated, s.updated);
+    backlinks += s.backlinks ?? 0;
+    topQueries = mergeQueries(topQueries, s.topQueries, 20);
+    for (const d of s.daily) {
+      const p = dailyMap.get(d.date);
+      if (p) { p.clicks += d.clicks; p.impressions += d.impressions; }
+      else dailyMap.set(d.date, { clicks: d.clicks, impressions: d.impressions });
+    }
+    for (const d of s.devices) {
+      const p = devMap.get(d.device);
+      if (p) { p.clicks += d.clicks; p.impressions += d.impressions; }
+      else devMap.set(d.device, { clicks: d.clicks, impressions: d.impressions });
+    }
+    for (const c of s.countries) {
+      const p = ctryMap.get(c.country);
+      if (p) { p.clicks += c.clicks; p.impressions += c.impressions; }
+      else ctryMap.set(c.country, { clicks: c.clicks, impressions: c.impressions });
+    }
+    sitemaps.push(...s.sitemaps);
+  }
+
+  return {
+    clicks,
+    impressions,
+    prevClicks,
+    prevImpressions,
+    ctr: impressions ? clicks / impressions : 0,
+    position: impressions ? posSum / impressions : 0,
+    days: list[0].days,
+    updated,
+    daily: [...dailyMap.entries()].map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)),
+    topQueries,
+    devices: [...devMap.entries()].map(([device, v]) => ({ device, ...v })),
+    countries: [...ctryMap.entries()].map(([country, v]) => ({ country, ...v })).sort((a, b) => b.clicks - a.clicks).slice(0, 10),
+    sitemaps,
+    ...(backlinks ? { backlinks } : {}),
+  };
+}
+
+export type RankingOpportunity = {
+  kind: "almost_page_1" | "low_ctr" | "traffic_drop";
+  url: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+  prevClicks: number;
+  topQuery?: string;
+};
+
+/** Derives actionable SEO quick wins from synced ranking stats without external API calls. */
+export async function rankingOpportunities(app: App, source?: string): Promise<RankingOpportunity[]> {
+  const stats = await pageStats(app, source);
+  const out: RankingOpportunity[] = [];
+  for (const stat of stats.values()) {
+    const topQuery = stat.queries[0]?.q;
+    if (stat.prevClicks >= 10 && stat.clicks < stat.prevClicks * 0.7) {
+      out.push({ kind: "traffic_drop", url: stat.url, clicks: stat.clicks, impressions: stat.impressions, ctr: stat.ctr, position: stat.position, prevClicks: stat.prevClicks, topQuery });
+    }
+    if (stat.impressions >= 50 && stat.ctr < 0.02) {
+      out.push({ kind: "low_ctr", url: stat.url, clicks: stat.clicks, impressions: stat.impressions, ctr: stat.ctr, position: stat.position, prevClicks: stat.prevClicks, topQuery });
+    }
+    if (stat.impressions >= 20 && stat.position >= 4 && stat.position <= 15) {
+      out.push({ kind: "almost_page_1", url: stat.url, clicks: stat.clicks, impressions: stat.impressions, ctr: stat.ctr, position: stat.position, prevClicks: stat.prevClicks, topQuery });
+    }
+  }
+  const rank = { traffic_drop: 0, low_ctr: 1, almost_page_1: 2 };
+  return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.impressions - a.impressions).slice(0, 30);
 }

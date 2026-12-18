@@ -1,6 +1,8 @@
-import { getCtx } from "@qino/qino";
+import { ApiError, getCtx } from "@qino/qino";
 import {
   applyQuickPaste,
+  BING_KEY_HOST,
+  bingSubmitSitemap,
   gscProperties,
   invalidateCache,
   isValidIndexNowKey,
@@ -9,6 +11,7 @@ import {
   saveFile,
   saveMeta,
   saveService,
+  syncBingWebmaster,
   syncSearchConsole,
   verifyLive,
 } from "@qino/qino/seo";
@@ -142,10 +145,34 @@ export default async function api(node: Node, vars: Record<string, unknown>, ctx
 
   if (vars.gscProperties) {
     const account = typeof vars.gscProperties === "string" && vars.gscProperties ? vars.gscProperties : undefined;
-    return { done: true, properties: await gscProperties(app, { usrId: ctx.userId, account }) };
+    try { return { done: true, properties: await gscProperties(app, { usrId: ctx.userId, account }) }; }
+    catch (e) { throw new ApiError(422, (e as Error).message); }
   }
 
-  if (vars.gscSync) return await syncSearchConsole(app);
+  if (vars.gscSync) {
+    try { return await syncSearchConsole(app); }
+    catch (e) { throw new ApiError(422, (e as Error).message); }
+  }
+
+  if (vars.bingSave && typeof vars.bingSave === "object") {
+    const b = vars.bingSave as { apiKey?: string; siteUrl?: string };
+    if (b.apiKey !== undefined) {
+      const k = String(b.apiKey).trim();
+      if (k) await app.settings.core.keys[BING_KEY_HOST](k);
+    }
+    if (b.siteUrl !== undefined) await set.bing.siteUrl(String(b.siteUrl).trim());
+    return { done: true };
+  }
+
+  if (vars.bingSync) {
+    try { return await syncBingWebmaster(app); }
+    catch (e) { throw new ApiError(422, (e as Error).message); }
+  }
+
+  if (vars.bingSubmitSitemap) {
+    try { return await bingSubmitSitemap(app, ctx.req.url.origin + ctx.req.appUrl + "sitemap.xml"); }
+    catch (e) { throw new ApiError(422, (e as Error).message); }
+  }
 
   return false;
 }

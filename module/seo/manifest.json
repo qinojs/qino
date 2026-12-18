@@ -6,6 +6,7 @@
   ],
   "files": [
     "README.md",
+    "bing.ts",
     "dbschema.json",
     "gsc.ts",
     "manifest.json",

@@ -25,7 +25,10 @@ initNode("backend.cms.tree.seo", (el) => {
     }
     const row = e.target.closest("tr[data-pid]");
     if (!row || e.target.closest("a, button")) return;
-    const { pid, lang, title } = row.dataset;
+    const { pid, lang, title, url = "" } = row.dataset;
+    const card = el.querySelector(".u2-card");
+    const prefix = card?.dataset.prefix ?? "";
+    const suffix = card?.dataset.suffix ?? "";
     const ref = api.cms.node(pid);
     const texts = await ref.texts.get({ values: true, lang, names: NAMES.join(",") }); // creates missing ones
     const value = (name) => unhee(texts[name]?.value);
@@ -34,7 +37,7 @@ initNode("backend.cms.tree.seo", (el) => {
     const { form, alert } = await import("@qino/u2/js/dialog/dialog.js");
     const removeLabel = "share" in row.dataset ? await t`Delete image` : "";
     const data = await form({
-      body: "<b></b><u2-fields></u2-fields>",
+      body: "<b></b><div class=cmsSeoSerp><div class=-url></div><div class=-title></div><div class=-desc></div><small class=-counts></small></div><u2-fields></u2-fields>",
       init(dialog) {
         dialog.style.width = "40rem";
         dialog.querySelector("b").textContent = title;
@@ -44,6 +47,24 @@ initNode("backend.cms.tree.seo", (el) => {
           { name, value: value(name), placeholder: placeholders[i], rows: 3 }));
         field("input", labels[4], { type: "file", name: "image", accept: "image/*" });
         if (removeLabel) field("input", removeLabel, { type: "checkbox", name: "remove" });
+
+        const serpUrl = dialog.querySelector(".cmsSeoSerp .-url");
+        const serpTitle = dialog.querySelector(".cmsSeoSerp .-title");
+        const serpDesc = dialog.querySelector(".cmsSeoSerp .-desc");
+        const serpCounts = dialog.querySelector(".cmsSeoSerp .-counts");
+        const titleIn = dialog.querySelector("[name=_title]");
+        const descIn = dialog.querySelector("[name=_description]");
+        const updateSerp = () => {
+          const fullTitle = `${prefix}${titleIn.value.trim() || title}${suffix}`;
+          const desc = descIn.value.trim();
+          serpUrl.textContent = url || location.origin;
+          serpTitle.textContent = fullTitle;
+          serpDesc.textContent = desc || "—";
+          serpCounts.textContent = `${labels[0]}: ${fullTitle.length}/60 · ${labels[1]}: ${desc.length}/160`;
+        };
+        updateSerp();
+        titleIn.addEventListener("input", updateSerp);
+        descIn.addEventListener("input", updateSerp);
       },
     });
     if (!data) return;

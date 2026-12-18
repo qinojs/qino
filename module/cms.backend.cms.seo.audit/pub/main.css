@@ -1,0 +1,56 @@
+.CmsSeoAudit {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  max-width: 82rem;
+}
+
+.CmsSeoAudit > .-top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.CmsSeoAudit .-score {
+  display: flex;
+  align-items: baseline;
+  gap: .8rem;
+}
+
+.CmsSeoAudit .-score strong {
+  font-size: 2rem;
+}
+
+.CmsSeoAudit .-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: .5rem;
+}
+
+.CmsSeoAudit .-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.CmsSeoAudit .-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+
+.CmsSeoAudit .-tag {
+  padding: .1rem .5rem;
+  border: 1px solid currentColor;
+  border-radius: .8rem;
+  font-size: .82em;
+  opacity: .85;
+  white-space: nowrap;
+}
+
+.CmsSeoAudit .-tag.-error {
+  font-weight: 600;
+  opacity: 1;
+}

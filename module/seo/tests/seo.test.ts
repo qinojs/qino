@@ -3,6 +3,7 @@ import { App, fs, login } from "@qino/qino";
 import { assertEquals, assertRejects, assertStringIncludes, assertThrows } from "@qino/qino/tests";
 
 import {
+  bingSubmitSitemap,
   detectSnippet,
   extractMetaContent,
   extractServiceValue,
@@ -14,6 +15,7 @@ import {
   normalizeStatsPath,
   notifyIndexNow,
   pageStats,
+  rankingOpportunities,
   registerService,
   syncSearchConsole,
   verifyLive,
@@ -49,7 +51,7 @@ test("seo serves robots.txt and a cached sitemap from seo:sitemap entries", asyn
     assertEquals(res.headers.get("cache-control"), "public, max-age=3600");
     const xml = await res.text();
     const extra = `<lastmod>2024-09-17T08:00:00.000Z</lastmod><image:image><image:loc>https://qino.test/site/main.png</image:loc></image:image>`
-      + `<xhtml:link rel="alternate" hreflang="en" href="${en}"/><xhtml:link rel="alternate" hreflang="de" href="${de}"/>`;
+      + `<xhtml:link rel="alternate" hreflang="en" href="${en}"/><xhtml:link rel="alternate" hreflang="de" href="${de}"/><xhtml:link rel="alternate" hreflang="x-default" href="${en}"/>`;
     assertEquals(xml.split("\n").slice(2, -2), [
       `<url><loc>https://qino.test/site/a&amp;b</loc></url>`,
       `<url><loc>${en}</loc>${extra}</url>`,
@@ -413,6 +415,16 @@ test("seo syncs Google Search Console properties and aggregates page stats", asy
     });
     assertEquals(inspected.verdict, "PASS");
     assertEquals(inspected.coverageState, "Submitted and indexed");
+
+    const opps = await rankingOpportunities(app);
+    assertEquals(opps.some((o) => o.kind === "almost_page_1" && o.url.includes("/about")), true);
+
+    const submitted = await bingSubmitSitemap(app, "https://qino.test/site/sitemap.xml", {
+      apiKey: "bing-k",
+      siteUrl: "https://qino.test/",
+      fetcher: (async () => new Response(JSON.stringify({ d: null }))) as typeof fetch,
+    });
+    assertEquals(submitted, { ok: true, feedUrl: "https://qino.test/site/sitemap.xml" });
   } finally {
     await close();
   }

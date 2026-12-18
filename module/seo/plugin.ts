@@ -1,6 +1,7 @@
 import { $item, Access, ApiError, App, Ctx, hee, Output, s } from "@qino/qino";
 
-import { gscProperties, syncSearchConsole } from "./gsc.ts";
+import { bingInspectUrl, bingSubmitSitemap, syncBingWebmaster } from "./bing.ts";
+import { gscInspectUrl, gscProperties, rankingOpportunities, rankingSummary, syncSearchConsole } from "./gsc.ts";
 import { applyServices, detectServiceSnippet, extractServiceValue, serviceById } from "./services.ts";
 import {
   detectVerificationSnippet,
@@ -23,8 +24,12 @@ export const cron = {
     at: { hour: 4 },
     jitter: 2 * 60 * 60,
     run: async (app: App) => {
-      if (!String(await app.settings.seo.gsc?.property ?? "").trim()) return;
-      await syncSearchConsole(app).catch(() => {});
+      if (String(await app.settings.seo.gsc?.property ?? "").trim()) {
+        await syncSearchConsole(app).catch(() => {});
+      }
+      if (String(await app.settings.seo.bing?.siteUrl ?? "").trim()) {
+        await syncBingWebmaster(app).catch(() => {});
+      }
     },
   },
 } satisfies Jobs;
@@ -98,6 +103,15 @@ export const settingsSchema = {
         lastSync: { type: "integer", description: "Unix timestamp of last successful sync." },
         lastError: { type: "string", description: "Last sync error message, if any." },
         summary: { type: "string", description: "Cached JSON summary (trends, top queries, devices, countries, sitemaps)." },
+      },
+    },
+    bing: {
+      description: "Bing Webmaster Tools API sync settings (API key stored in core.keys['ssl.bing.com']).",
+      properties: {
+        siteUrl: { type: "string", description: "Site URL registered in Bing Webmaster Tools (e.g. https://example.com/)." },
+        lastSync: { type: "integer", description: "Unix timestamp of last successful sync." },
+        lastError: { type: "string", description: "Last sync error message, if any." },
+        summary: { type: "string", description: "Cached JSON summary from Bing Webmaster Tools." },
       },
     },
   },
@@ -290,8 +304,9 @@ async function sitemap(ctx: Ctx, base: string) {
   for (const entry of urls) {
     const { url, lastmod, image } = typeof entry === "string" ? { url: entry } : entry;
     const langs = typeof url === "string" ? [] : Object.entries(url);
-    const links = langs.length < 2 ? "" : langs.map(([lang, href]) => `<xhtml:link rel="alternate" hreflang="${hee(lang)}" href="${hee(href)}"/>`).join("");
-    const extra = (lastmod ? `<lastmod>${new Date(lastmod * 1000).toISOString()}</lastmod>` : "")
+    const links = langs.length < 2 ? "" : langs.map(([lang, href]) => `<xhtml:link rel="alternate" hreflang="${hee(lang)}" href="${hee(href)}"/>`).join("")
+      + `<xhtml:link rel="alternate" hreflang="x-default" href="${hee(langs[0][1])}"/>`;
+    const extra = (lastmod && Number.isFinite(lastmod) && lastmod > 0 ? `<lastmod>${new Date(lastmod * 1000).toISOString()}</lastmod>` : "")
       + (image ? `<image:image><image:loc>${hee(image)}</image:loc></image:image>` : "") + links;
     for (const loc of typeof url === "string" ? [url] : Object.values(url)) items += `<url><loc>${hee(loc)}</loc>${extra}</url>\n`;
   }
@@ -314,7 +329,8 @@ async function buildSiteJsonLd(ctx: Ctx, links: { rel: string; href: string }[])
   ]);
   const siteName = String(name ?? "").trim();
   if (!siteName) return undefined;
-  const siteUrl = String(url ?? "").trim() || (ctx.req.url.origin + ctx.req.appUrl);
+  const rawUrl = String(url ?? "").trim();
+  const siteUrl = rawUrl ? (rawUrl.endsWith("/") ? rawUrl : rawUrl + "/") : (ctx.req.url.origin + ctx.req.appUrl);
   const sameAs = links.filter((l) => l.rel === "me" && /^https?:\/\//i.test(l.href)).map((l) => l.href);
 
   const website: Record<string, unknown> = { "@type": "WebSite", "@id": `${siteUrl}#website`, name: siteName, url: siteUrl };
@@ -339,13 +355,12 @@ async function buildSiteJsonLd(ctx: Ctx, links: { rel: string; href: string }[])
 /** Applies site-wide title affixes, verification meta/link tags, structured data and configured services. */
 async function applyHtml(ctx: Ctx) {
   const set = ctx.app.settings.seo;
-  const [meta, linksRaw, titlePrefix, titleSuffix, excludeLoggedIn, serviceValues, structuredData] = await Promise.all([
+  const [meta, linksRaw, titlePrefix, titleSuffix, excludeLoggedIn, structuredData] = await Promise.all([
     readSeoMap(ctx.app, "meta"),
     set.links,
     set.titlePrefix,
     set.titleSuffix,
     set.excludeLoggedIn,
-    readSeoMap(ctx.app, "services"),
     set.structuredData,
   ]);
 
@@ -364,7 +379,8 @@ async function applyHtml(ctx: Ctx) {
 
   if (ctx.res.status >= 400) return;
 
-  if (structuredData !== false && ctx.req.appPath === "") {
+  const isHome = ctx.req.appPath === "" || ctx.req.appPath === ctx.lang || ctx.req.appPath === `${ctx.lang}/`;
+  if (structuredData !== false && isHome) {
     const graph = await buildSiteJsonLd(ctx, parsedLinks);
     if (graph) {
       const json = JSON.stringify({ "@context": "https://schema.org", ...graph }, null, ctx.dev ? 2 : 0).replace(/</g, "\\u003c");
@@ -373,7 +389,7 @@ async function applyHtml(ctx: Ctx) {
   }
 
   if (excludeLoggedIn !== false && ctx.userId) return;
-  applyServices(ctx, serviceValues);
+  applyServices(ctx, await readSeoMap(ctx.app, "services"));
 }
 
 /** Live-checks all served SEO endpoints (robots.txt, sitemap.xml, llms.txt, IndexNow, static files). */
@@ -407,10 +423,13 @@ export async function verifyLive(app: App, base: string) {
     return { path: p, status: r.status, ok: r.ok };
   }));
 
+  const robotsBlocked = /User-agent:\s*\*\s*\n(?:[^\n]*\n)*?Disallow:\s*\/\s*(?:\n|$)/i.test(robotsRes.text);
+
   return {
     base,
     coreUrl: String(coreUrl ?? "").trim(),
     blockIndexing: !!blockIndexing,
+    robotsBlocked,
     robots: { ok: robotsRes.ok, status: robotsRes.status },
     sitemap: { ok: sitemapRes.ok, status: sitemapRes.status, urls: sitemapUrls },
     llms: { ok: llmsRes.ok, status: llmsRes.status },
@@ -572,6 +591,65 @@ export const api: ApiTree = {
       execute: async (_input, ctx) => {
         try { return await syncSearchConsole(ctx.app); }
         catch (e) { throw new ApiError(422, (e as Error).message); }
+      },
+    },
+  },
+  bingSync: {
+    post: {
+      description: "Sync page-level stats, queries, sitemaps and backlinks from Bing Webmaster Tools.",
+      access: Access.SUPERUSER,
+      execute: async (_input, ctx) => {
+        try { return await syncBingWebmaster(ctx.app); }
+        catch (e) { throw new ApiError(422, (e as Error).message); }
+      },
+    },
+  },
+  rankingSummary: {
+    get: {
+      description: "Read aggregated ranking summary across Google and/or Bing (optional source: all|google|bing).",
+      access: Access.SUPERUSER,
+      execute: async (_input, ctx) => {
+        const src = String(ctx.req.query.source ?? "all");
+        return await rankingSummary(ctx.app, src) ?? null;
+      },
+    },
+  },
+  opportunities: {
+    get: {
+      description: "List actionable SEO quick wins (traffic drops, low CTR, almost page 1) from synced ranking stats.",
+      access: Access.SUPERUSER,
+      execute: async (_input, ctx) => {
+        const src = String(ctx.req.query.source ?? "all");
+        return await rankingOpportunities(ctx.app, src);
+      },
+    },
+  },
+  bingSubmitSitemap: {
+    post: {
+      description: "Submit the site's sitemap URL to Bing Webmaster Tools.",
+      access: Access.SUPERUSER,
+      input: s.object({ feedUrl: s.optional(s.string()) }),
+      execute: async ({ feedUrl }: { feedUrl?: string }, ctx) => {
+        try {
+          const url = feedUrl?.trim() || `${ctx.req.url.origin}${ctx.req.appUrl}sitemap.xml`;
+          return await bingSubmitSitemap(ctx.app, url);
+        } catch (e) {
+          throw new ApiError(422, (e as Error).message);
+        }
+      },
+    },
+  },
+  inspectUrl: {
+    post: {
+      description: "Live-inspect a URL's indexing status in Google Search Console or Bing Webmaster Tools.",
+      access: Access.SUPERUSER,
+      input: s.object({ url: s.string(), source: s.optional(s.string()) }),
+      execute: async ({ url, source }: { url: string; source?: string }, ctx) => {
+        try {
+          return source === "bing" ? await bingInspectUrl(ctx.app, url) : await gscInspectUrl(ctx.app, url);
+        } catch (e) {
+          throw new ApiError(422, (e as Error).message);
+        }
       },
     },
   },

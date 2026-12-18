@@ -40,6 +40,26 @@ test("cms.seo sets the tags for shared links from the page's values", async () =
     assertStringIncludes(await get(), `/dbFile/${logo.id}/`);
     assertStringIncludes(await get(), "/w-1200/h-630/max/fmt-png/logo.svg");
     assertStringIncludes(shared, '<meta name="twitter:card" content="summary_large_image">');
+
+    // canonical link is always emitted for public pages
+    assertStringIncludes(plain, `<link rel=canonical href="${url}">`);
+
+    // multi-language emits hreflang alternates + x-default
+    app.languages.setLangs(["en", "de"]);
+    await page.title("de", "Über uns");
+    const multi = await get();
+    const deUrl = "https://qino.test/" + await page.urlSeo("de");
+    assertStringIncludes(multi, `<link rel=alternate hreflang="en" href="${url}">`);
+    assertStringIncludes(multi, `<link rel=alternate hreflang="de" href="${deUrl}">`);
+    assertStringIncludes(multi, `<link rel=alternate hreflang=x-default href="${url}">`);
+
+    // non-searchable page is marked noindex and has no canonical/hreflang tags
+    const hidden = await (await cms(app).node(1)).createChild({ access: 1, searchable: false });
+    await hidden.title("en", "Hidden page");
+    const hiddenHtml = await (await app.fetch(new Request("https://qino.test/" + await hidden.urlSeo("en")))).text();
+    assertStringIncludes(hiddenHtml, '<meta name="robots" content="noindex');
+    assert(!hiddenHtml.includes("rel=canonical"));
+    assert(!hiddenHtml.includes("<link rel=alternate hreflang="));
   } finally {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await app.db.close();

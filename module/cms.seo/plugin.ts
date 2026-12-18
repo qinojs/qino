@@ -1,3 +1,4 @@
+import { hee } from "@qino/qino";
 import { cms, cmsCtx, hasOwnUrl } from "@qino/qino/cms";
 import { isValidIndexNowKey, notifyIndexNow } from "@qino/qino/seo";
 
@@ -9,16 +10,45 @@ import type { Node } from "@qino/qino/cms";
 const INDEXNOW_DEBOUNCE_MS = 5_000;
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
-  // Tags for shared links. The page's own values win, then what a layout or module set, then the defaults.
+  // Tags for shared links, canonical URL, hreflang alternates and noindex on non-searchable pages.
   cms(app).on("page:render-after", async ({ ctx }) => {
     const html = ctx.res.html, meta = html.meta, c = cmsCtx(ctx);
     const page = await c.mainNode.page();
-    const [file, title, desc] = await Promise.all([page.cms.image(page, { use: "share" }), text(page, "_share_title"), text(page, "_share_description")]);
+    const [file, title, desc, isPublic, isOnline, ownUrl] = await Promise.all([
+      page.cms.image(page, { use: "share" }),
+      text(page, "_share_title"),
+      text(page, "_share_description"),
+      page.isPublic(),
+      page.isOnline(),
+      hasOwnUrl(c.mainNode),
+    ]);
     meta["og:title"] = title || meta["og:title"] || html.title;
     meta["og:description"] = desc || meta["og:description"] || meta.description;
     // the size the platforms show (1.91:1)
     if (file) meta["og:image"] = ctx.req.url.origin + await imageUrl(file, 1200, 630);
     meta["twitter:card"] = meta["og:image"] ? "summary_large_image" : "summary";
+    if (!page.vs.searchable && !meta.robots) meta.robots = "noindex, follow";
+
+    if (isPublic && isOnline && page.vs.searchable) {
+      const target = ownUrl ? c.mainNode : page;
+      const base = ctx.req.url.origin + ctx.req.appUrl;
+      const hasCanonical = Object.values(html.link).some((l) => l.rel === "canonical");
+      const langs = app.languages.all;
+      if (langs.length > 1) {
+        const urls = await Promise.all(langs.map(async (lang) => [lang, base + await target.urlSeo(lang)] as const));
+        if (!hasCanonical) {
+          const current = urls.find(([lang]) => lang === ctx.lang)?.[1] ?? urls[0][1];
+          html.link[current] ??= { rel: "canonical" };
+        }
+        for (const [lang, href] of urls) {
+          html.head += `<link rel=alternate hreflang="${hee(lang)}" href="${hee(href)}">\n`;
+        }
+        html.head += `<link rel=alternate hreflang=x-default href="${hee(urls[0][1])}">\n`;
+      } else if (!hasCanonical) {
+        html.link[base + await target.urlSeo(ctx.lang)] ??= { rel: "canonical" };
+      }
+    }
+
     if (c.editmode && !ctx.req.query.cms_noFrontend)
       html.scripts.add(ctx.req.moduleUrl + "cms.seo/pub/init.mjs");
   }, { signal });

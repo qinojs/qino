@@ -1,6 +1,6 @@
 import { html } from "@qino/qino";
 import { breadcrumb, pageTitle, walk } from "@qino/qino/cms.backend.cms.tree";
-import { gscSummary, normalizeStatsPath, pageStats } from "@qino/qino/seo";
+import { normalizeStatsPath, pageStats, rankingSources, rankingSummary } from "@qino/qino/seo";
 
 import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -27,13 +27,21 @@ function sparkline(daily: GscSummary["daily"]): HtmlString {
   </svg>`;
 }
 
+function pickSource(raw: unknown, sources: { id: string }[]): string {
+  const s = String(raw ?? "").trim();
+  if (s && sources.some((src) => src.id === s)) return s;
+  return sources.length === 1 ? sources[0].id : "all";
+}
+
 export async function listRows(
   node: Node,
   args: { ctx: Ctx; vars?: Record<string, unknown> },
   preloaded?: Map<string, PageStat>,
+  sourceOverride?: string,
 ): Promise<HtmlString> {
   const ctx = args.ctx;
-  const stats = preloaded ?? await pageStats(node.app).catch(() => new Map<string, PageStat>());
+  const source = sourceOverride ?? String(args.vars?.source ?? ctx.req.query.source ?? "all");
+  const stats = preloaded ?? await pageStats(node.app, source).catch(() => new Map<string, PageStat>());
   const baseUrl = String(await node.app.settings.core.url ?? "").trim() || (ctx.req.url.origin + ctx.req.appUrl);
 
   return walk(node, args, async ({ page, lead }) => {
@@ -49,39 +57,56 @@ export async function listRows(
   <td class=-queries>${stat?.queries.length
     ? stat.queries.map((q) => html`<span class=-q title="${q.clicks} clicks · ${q.impressions} impr. · pos. ${q.position.toFixed(1)}">${q.q}</span>`)
     : "—"}
-  <td class=-num><button type=button class=u2-unstyle data-inspect="${fullUrl}" title="${fullUrl}">🔍</button>`;
+  <td class=-num><button type=button class=u2-unstyle data-inspect="${fullUrl}" data-source="${source}" title="${fullUrl}" aria-label="${node.app.t`Inspect URL`}">🔍</button>`;
   }, { type: "p", readable: true });
 }
 
-export async function renderView(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
+export async function renderView(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string, unknown> }): Promise<HtmlString> {
   const app = node.app;
   const t = app.t;
 
-  const [stats, summary, prop, seoNode] = await Promise.all([
-    pageStats(app).catch(() => new Map<string, PageStat>()),
-    gscSummary(app),
-    app.settings.seo.gsc?.property,
+  const [sources, seoNode, auditNode] = await Promise.all([
+    rankingSources(app),
     node.cms.nodeByModule("cms.backend.cms.seo"),
+    node.cms.nodeByModule("cms.backend.cms.seo.audit"),
   ]);
-
-  const property = String(prop ?? "").trim();
   const seoUrl = seoNode ? await seoNode.url() : "";
+  const auditUrl = auditNode ? await auditNode.url() : "";
 
-  if (!property) {
-    return html.async`<div class="u2-card CmsGsc">
-      <div class=-head>Google Search Console</div>
+  if (!sources.length) {
+    return html.async`<div class="u2-card CmsRanking">
+      <div class=-head>${t`SEO Ranking`}</div>
       <div class=-body>
-        <p>${t`Google Search Console is not connected yet.`}</p>
+        <p>${t`No search engine connected yet (Google Search Console or Bing Webmaster Tools).`}</p>
         ${seoUrl ? html.async`<p><a class=u2-btn href="${seoUrl}">${t`Open SEO settings`}</a></p>` : ""}
       </div>
     </div>`;
   }
 
-  return html.async`<div class=CmsGsc>
+  const activeSource = pickSource(vars?.source ?? ctx.req.query.source, sources);
+  const [stats, summary] = await Promise.all([
+    pageStats(app, activeSource).catch(() => new Map<string, PageStat>()),
+    rankingSummary(app, activeSource),
+  ]);
+
+  const activeLabel = activeSource === "all"
+    ? sources.map((s) => s.label).join(" + ")
+    : (sources.find((s) => s.id === activeSource)?.label ?? activeSource);
+
+  const switcher = sources.length > 1
+    ? html.async`<div class=-switch role=tablist aria-label="${t`Source`}">
+        <button type=button data-switch-source=all class="${activeSource === "all" ? "-active" : ""}">${t`All`}</button>
+        ${sources.map((s) => html`<button type=button data-switch-source="${s.id}" class="${activeSource === s.id ? "-active" : ""}">${s.label}</button>`)}
+      </div>`
+    : "";
+
+  return html.async`<div class=CmsRanking data-active-source="${activeSource}">
+  ${switcher}
+
   ${summary ? html.async`<div class=-summary>
 
     <div class=u2-card>
-      <div class=-head>${t`Overview`} (${summary.days} d) <small data-status aria-live=polite></small></div>
+      <div class=-head>${t`Overview`} · ${activeLabel} (${summary.days} d) <small data-status aria-live=polite></small></div>
       <div class=-body>
         <div class=-kpis>
           <div><small>${t`Clicks`}</small><strong>${summary.clicks}${delta(summary.clicks, summary.prevClicks)}</strong></div>
@@ -91,8 +116,8 @@ export async function renderView(node: Node, { ctx }: { ctx: Ctx }): Promise<Htm
         </div>
         ${sparkline(summary.daily)}
         <div class=-meta>
-          <small><code>${property}</code> · ${new Date(summary.updated * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC</small>
-          <button type=button data-sync>${t`Sync now`}</button>
+          <small>${new Date(summary.updated * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC${summary.backlinks ? html.async` · ${summary.backlinks} ${t`backlinks`}` : ""}</small>
+          <button type=button data-sync="${activeSource}">${t`Sync now`}</button>
         </div>
       </div>
     </div>
@@ -104,12 +129,14 @@ export async function renderView(node: Node, { ctx }: { ctx: Ctx }): Promise<Htm
           <th>${t`Query`}
           <th class=-num>${t`Clicks`}
           <th class=-num>${t`Impr.`}
+          <th class=-num>CTR
           <th class=-num>${t`Pos.`}
         <tbody>
           ${summary.topQueries.slice(0, 10).map((q) => html`<tr>
             <td>${q.q}
             <td class=-num>${q.clicks}
             <td class=-num>${q.impressions}
+            <td class=-num>${(q.ctr * 100).toFixed(1)}%
             <td class=-num>${q.position.toFixed(1)}`)}
       </table>` : html.async`<div class=-body><small>${t`No query data yet.`}</small></div>`}
     </div>
@@ -126,25 +153,34 @@ export async function renderView(node: Node, { ctx }: { ctx: Ctx }): Promise<Htm
           <div class=-chips>${summary.countries.slice(0, 8).map((c) => html`<span class=-q>${c.country}: ${c.clicks}</span>`)}</div>
         </div>` : ""}
         ${summary.sitemaps.length ? html.async`<div class=-group>
-          <small>${t`Sitemaps in Google`}</small>
+          <small>${t`Sitemaps`}</small>
           ${summary.sitemaps.map((s) => html`<div class=-sm>
             <code>${s.path}</code>
             <small>${s.submitted} URLs · ${s.errors} err / ${s.warnings} warn${s.lastDownloaded ? ` · ${s.lastDownloaded.slice(0, 10)}` : ""}</small>
           </div>`)}
         </div>` : ""}
+        ${!summary.devices.length && !summary.countries.length && !summary.sitemaps.length
+          ? html.async`<small>${t`No extra breakdown available for this source.`}</small>` : ""}
       </div>
     </div>
 
   </div>` : html.async`<div class=u2-card>
-    <div class=-head>Google Search Console <small data-status aria-live=polite></small></div>
+    <div class=-head>${t`SEO Ranking`} · ${activeLabel} <small data-status aria-live=polite></small></div>
     <div class=-body>
-      <p>${t`Connected to`} <code>${property}</code> — ${t`not synced yet.`}</p>
-      <button type=button data-sync>${t`Sync now`}</button>
+      <p>${t`Connected, but not synced yet.`}</p>
+      <button type=button data-sync="${activeSource}">${t`Sync now`}</button>
     </div>
   </div>`}
 
   <div class=u2-card>
-    <div class=-head>${t`Pages`} (${ctx.lang})</div>
+    <div class=-head>
+      ${t`Pages`} (${ctx.lang})
+      <small>
+        ${seoUrl ? html.async`<a href="${seoUrl}">${t`SEO settings`}</a>` : ""}
+        ${seoUrl && auditUrl ? " · " : ""}
+        ${auditUrl ? html.async`<a href="${auditUrl}">${t`SEO Audit`}</a>` : ""}
+      </small>
+    </div>
     <div>${breadcrumb(node, ctx)}</div>
     <table class="u2-table cmsBeTree">
       <thead><tr>
@@ -156,7 +192,7 @@ export async function renderView(node: Node, { ctx }: { ctx: Ctx }): Promise<Htm
         <th class=-num>${t`Avg. pos.`}
         <th>${t`Top search queries`}
         <th class=-num>${t`Index`}
-      <tbody cms-part=list>${listRows(node, { ctx }, stats)}
+      <tbody cms-part=list>${listRows(node, { ctx, vars }, stats, activeSource)}
     </table>
   </div>
 </div>`;

@@ -6,3 +6,16 @@
     transform-origin: right top; transition: transform .1s; }
   & img:hover { position: relative; z-index: 1; transform: scale(4); }
 }
+
+.cmsSeoSerp {
+  margin: .6rem 0 .9rem;
+  padding: .7rem .85rem;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: .35rem;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  font-size: .88rem;
+  & .-url { font-size: .78rem; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .-title { font-size: 1.05rem; font-weight: 600; color: #1a0dab; margin: .15rem 0; }
+  & .-desc { opacity: .85; line-height: 1.35; }
+  & .-counts { display: block; margin-top: .4rem; opacity: .65; }
+}

@@ -189,6 +189,21 @@ initNode("backend.cms.seo", (el) => {
       }
       return;
     }
+    if (form.matches("[data-bing-form]")) {
+      event.preventDefault();
+      const apiKey = form.elements.apiKey.value.trim();
+      const siteUrl = form.elements.siteUrl.value.trim();
+      if (await run(form, { bingSave: { ...(apiKey && { apiKey }), siteUrl } })) {
+        if (apiKey) {
+          form.dataset.hasKey = "1";
+          form.elements.apiKey.value = "";
+          form.elements.apiKey.placeholder = await t`Saved (enter new key to replace)`;
+        }
+        const ready = !!siteUrl && form.dataset.hasKey === "1";
+        for (const b of form.querySelectorAll("[data-bing-sync], [data-bing-sitemap]")) b.disabled = !ready;
+      }
+      return;
+    }
     if (form.matches("[data-add-file]")) {
       event.preventDefault();
       const path = form.elements.path.value.trim();
@@ -273,6 +288,27 @@ initNode("backend.cms.seo", (el) => {
       return;
     }
 
+    if (btn.hasAttribute("data-bing-sync")) {
+      const form = btn.closest("form");
+      const apiKey = form?.elements.apiKey?.value.trim();
+      const siteUrl = form?.elements.siteUrl?.value.trim();
+      if (siteUrl || apiKey) {
+        await run(btn, { bingSave: { ...(apiKey && { apiKey }), ...(siteUrl && { siteUrl }) } });
+      }
+      const res = await run(btn, { bingSync: true });
+      if (res) {
+        await alert(`Bing Webmaster: ${res.synced} pages synced.`);
+        await cms.reloadNode(nid);
+      }
+      return;
+    }
+
+    if (btn.hasAttribute("data-bing-sitemap")) {
+      const res = await run(btn, { bingSubmitSitemap: true });
+      if (res?.ok) await alert(`Bing Webmaster: Sitemap submitted (${res.feedUrl}).`);
+      return;
+    }
+
     if (btn.hasAttribute("data-verify-live")) {
       const res = await run(btn, { verifyLive: true });
       if (res) {
@@ -283,6 +319,7 @@ initNode("backend.cms.seo", (el) => {
           ...(res.indexnow ? [`IndexNow (${res.indexnow.key}.txt): ${res.indexnow.ok ? "✓" : "✕"}`] : []),
           ...res.files.map((f) => `${f.path}: ${f.ok ? "✓" : "✕"} (HTTP ${f.status})`),
           ...(res.blockIndexing ? ["⚠ Staging mode: indexing is blocked"] : []),
+          ...(!res.blockIndexing && res.robotsBlocked ? ["⚠ robots.txt currently blocks all crawlers (Disallow: /)"] : []),
           ...(!res.coreUrl ? ["ℹ core.url is not set yet"] : []),
         ];
         await alert(lines.join("\n"));

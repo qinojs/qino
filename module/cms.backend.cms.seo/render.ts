@@ -1,6 +1,7 @@
 import { html } from "@qino/qino";
 import {
   AI_CRAWLERS,
+  BING_KEY_HOST,
   buildRobots,
   FILE_PRESETS,
   gscAccounts,
@@ -127,6 +128,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
       meta, files, svcValues, robots, llms, links, indexnow, titlePrefix, titleSuffix,
       excludeLoggedIn, blockIndexing, structuredData, coreUrl, treeSeo, robotsFull,
       gscAcc, gscProp, gscDays, gscLastSync, gscLastError, statsMap, oauthAccounts, googleOAuthReady, oauthAdminNode,
+      bingKey, bingUrl, bingLastSync, bingLastError, bingStatsMap, auditNode, rankingNode,
     ] = await Promise.all([
       readSeoMap(app, "meta"),
       readSeoMap(app, "files"),
@@ -148,11 +150,26 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
       set.gsc?.days,
       set.gsc?.lastSync,
       set.gsc?.lastError,
-      pageStats(app).catch(() => new Map()),
+      pageStats(app, "google").catch(() => new Map()),
       gscAccounts(app, ctx.userId),
       hasGoogleOAuth(app),
       node.cms.nodeByModule("cms.backend.superuser.security.auth.oauth"),
+      app.settings.core.keys[BING_KEY_HOST],
+      set.bing?.siteUrl,
+      set.bing?.lastSync,
+      set.bing?.lastError,
+      pageStats(app, "bing").catch(() => new Map()),
+      node.cms.nodeByModule("cms.backend.cms.seo.audit"),
+      node.cms.nodeByModule("cms.backend.cms.tree.seo_ranking"),
     ]);
+
+    const auditUrl = auditNode ? await auditNode.url() : "";
+    const rankingUrl = rankingNode ? await rankingNode.url() : "";
+
+    const bingKeySet = !!String(bingKey ?? "").trim();
+    const bingUrlVal = String(bingUrl ?? "").trim();
+    const bingSyncTs = Number(bingLastSync ?? 0);
+    const bingErrVal = String(bingLastError ?? "").trim();
 
     const gscHost = ctx.req.url.hostname.replace(/^www\./, "");
     const gscSuggestions = [
@@ -186,6 +203,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     if (indexnowVal) badges.push("IndexNow");
     if (llmsVal) badges.push("llms.txt");
     if (gscPropVal) badges.push("Search Console Sync");
+    if (bingKeySet && bingUrlVal) badges.push("Bing Webmaster Sync");
 
     const robotsWarning = blocksAllCrawlers(robotsFull);
     const extraMetaPresets = META_PRESETS.filter((p) => !PINNED_META.has(p.key));
@@ -298,6 +316,8 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
             <button type=button class=u2-unstyle data-copy-url="${appUrl}sitemap.xml">${t`Copy sitemap URL`}</button>
             ${llmsVal ? html`<a href="${appUrl}llms.txt" target=_blank>llms.txt</a>` : ""}
             ${treeSeoUrl ? html.async`<a href="${treeSeoUrl}">${t`Page-by-page SEO`}</a>` : ""}
+            ${rankingUrl ? html.async`<a href="${rankingUrl}">${t`SEO Ranking`}</a>` : ""}
+            ${auditUrl ? html.async`<a href="${auditUrl}">${t`SEO Audit`}</a>` : ""}
             <a href="https://pagespeed.web.dev/analysis?url=${encodedSiteUrl}" target=_blank rel=noopener>PageSpeed ↗</a>
             <a href="https://search.google.com/test/rich-results?url=${encodedSiteUrl}" target=_blank rel=noopener>Rich Results ↗</a>
           </div>
@@ -410,6 +430,36 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
                 </small>
               </div>
             </form>`}
+      </div>
+
+      <div class=u2-card>
+        <div class=-head>Bing Webmaster Tools (API) <small data-status aria-live=polite></small></div>
+        <form data-bing-form data-has-key="${bingKeySet ? "1" : ""}" autocomplete=off>
+          ${bingErrVal ? html`<div class=-body><u2-alert open variant=warning>${bingErrVal}</u2-alert></div>` : ""}
+          <table class=u2-table>
+            <tr>
+              <th>
+                <label for=seo-bing-key title="${t`API key from Bing Webmaster Tools (Settings → API Access)`}">${t`API key`}</label>
+                <a class=-ext href="https://www.bing.com/webmasters/home" target=_blank rel=noopener title="https://www.bing.com/webmasters/home">↗</a>
+              <td>
+                <input id=seo-bing-key name=apiKey type=password autocomplete=new-password spellcheck=false placeholder="${bingKeySet ? t`Saved (enter new key to replace)` : t`Paste Bing Webmaster API key`}" title="${t`API key from Bing Webmaster Tools (Settings → API Access)`}">
+            <tr>
+              <th><label for=seo-bing-url title="${t`Site URL as registered in Bing Webmaster Tools (e.g. https://example.com/)`}">${t`Site URL`}</label>
+              <td>
+                <input id=seo-bing-url name=siteUrl list=bing-sites value="${bingUrlVal}" placeholder="${ctx.req.url.origin}${appUrl}" title="${t`Site URL as registered in Bing Webmaster Tools (e.g. https://example.com/)`}">
+                <datalist id=bing-sites><option value="${ctx.req.url.origin}${appUrl}"></datalist>
+          </table>
+          <div class=-body>
+            <div class=-actions>
+              <button title="${t`Save Bing API key and site URL`}">${t`Save`}</button>
+              <button type=button data-bing-sync ${bingKeySet && bingUrlVal ? "" : "disabled"} title="${t`Fetch clicks, impressions, queries and backlinks from Bing now (also runs daily via cron)`}">${t`Sync now`}</button>
+              <button type=button data-bing-sitemap ${bingKeySet && bingUrlVal ? "" : "disabled"} title="${t`Submit sitemap.xml to Bing Webmaster Tools`}">${t`Submit sitemap`}</button>
+            </div>
+            <small class=-preview>
+              ${bingSyncTs ? html.async`${t`Last sync`}: ${new Date(bingSyncTs * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC · ${bingStatsMap.size} ${t`pages`}` : t`Not synced yet.`}
+            </small>
+          </div>
+        </form>
       </div>
 
       <div class=u2-card>
