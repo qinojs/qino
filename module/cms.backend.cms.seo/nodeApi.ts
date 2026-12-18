@@ -1,3 +1,4 @@
+import { getCtx } from "@qino/qino";
 import {
   applyQuickPaste,
   gscProperties,
@@ -41,7 +42,8 @@ async function collectSitemapUrls(node: Node, ctx: Ctx): Promise<string[]> {
   return list;
 }
 
-export default async function api(node: Node, vars: Record<string, unknown>, ctx: Ctx): Promise<unknown> {
+export default async function api(node: Node, vars: Record<string, unknown>, ctxArg?: Ctx): Promise<unknown> {
+  const ctx = ctxArg ?? getCtx();
   const app = node.app;
   const set = app.settings.seo;
 
