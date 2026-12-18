@@ -21,6 +21,7 @@ const ready = Promise.all([
 
 export async function cmsTreeInit(json) {
   const treeEl = root.getElementById("tree");
+  const lazy = new WeakSet();
   let activeNode = null;
 
   // Hidden root: shared selection scope and holder of all (delegated) listeners. Re-init replaces
@@ -42,7 +43,7 @@ export async function cmsTreeInit(json) {
       for (const c of n.children) el.append(makeNode(c));
       el.setAttribute("aria-expanded", "true");
     } else if (n.numChildren) {
-      el.setAttribute("aria-live", "off"); // lazy marker -> keeps the arrow
+      lazy.add(el); // a page can be moved into this branch before its first load
       el.setAttribute("aria-expanded", "false");
     }
     return el;
@@ -120,12 +121,15 @@ export async function cmsTreeInit(json) {
     e.preventDefault();
   });
 
-  // Lazy load (u2 provides e.load only on aria-live nodes).
+  // Lazy load: a drop into an unloaded branch means it already has a child.
   rootNode.addEventListener("u2-tree-expand", (e) => {
-    e.load?.((n) =>
-      api.cms.node(n.dataset.id).tree.get({ level: 1, filter: showContents() ? "*" : "p" })
-        // reuse a node already moved in (e.g. dropped during the load): no duplicate, server order
-        .then((children) => { for (const c of children) n.append(cms.Tree.getNodeById(c.id) ?? makeNode(c)); }));
+    const load = e.load ?? (lazy.has(e.target) ? e.reload : null);
+    load?.(async (n) => {
+      const children = await api.cms.node(n.dataset.id).tree.get({ level: 1, filter: showContents() ? "*" : "p" });
+      // reuse a node already moved in (e.g. dropped during the load): no duplicate, server order
+      for (const c of children) n.append(cms.Tree.getNodeById(c.id) ?? makeNode(c));
+      lazy.delete(n);
+    });
   });
 
   rootNode.addEventListener("u2-tree-dragover", (e) => { // allow, otherwise preventDefault (access rules)
@@ -170,7 +174,7 @@ export async function cmsTreeInit(json) {
   function reloadChildren(node, cb) {
     if (!node.dataset.id) return goTo(activeNode?.dataset.id ?? (cms.cont.active || nodeId)).then(() => cb?.());
     for (const c of node.querySelectorAll(":scope > u2-tree")) c.remove();
-    node.setAttribute("aria-live", "off");
+    lazy.add(node);
     node.removeAttribute("aria-busy");
     node.setAttribute("aria-expanded", "false");
     node.toggleExpand(true);
