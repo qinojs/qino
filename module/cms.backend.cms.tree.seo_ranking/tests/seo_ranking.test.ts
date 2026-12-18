@@ -66,7 +66,7 @@ test("cms.backend.cms.tree.seo_ranking: combines Google + Bing and filters by so
         if (u.includes("GetPageQueryStats")) return new Response(JSON.stringify({ d: [{ Query: "bing keyword", Clicks: 6, Impressions: 60, AvgImpressionPosition: 4.0 }] }));
         if (u.includes("GetRankAndTrafficStats")) return new Response(JSON.stringify({ d: [{ Date: "/Date(1797292800000)/", Clicks: 10, Impressions: 100 }] }));
         if (u.includes("GetFeeds")) return new Response(JSON.stringify({ d: [{ Url: "https://qino.test/site/sitemap.xml", UrlCount: 15, Status: "Success" }] }));
-        if (u.includes("GetLinkCounts")) return new Response(JSON.stringify({ d: [{ Count: 18 }] }));
+        if (u.includes("GetLinkCounts")) return new Response(JSON.stringify({ d: { Links: [{ Count: 18 }], TotalPages: 1 } }));
         return new Response(JSON.stringify({ d: [] }));
       }) as typeof fetch,
     });

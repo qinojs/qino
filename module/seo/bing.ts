@@ -54,11 +54,12 @@ export async function syncBingWebmaster(
   if (!siteUrl) throw new Error("Bing Webmaster site URL is not configured.");
 
   const fetcher = options.fetcher ?? fetch;
+  type BingLinkCounts = { Count?: number }[] | { Links?: { Count?: number }[]; TotalPages?: number };
   let pageRows: BingPageRow[];
   let queryRows: BingPageRow[];
   let trafficRows: BingPageRow[];
   let feedRows: { Url?: string; LastCrawled?: string; UrlCount?: number; Status?: string }[];
-  let linkCounts: { Count?: number }[] | undefined;
+  let linkCounts: BingLinkCounts | undefined;
 
   try {
     const [p, q, t, f, l] = await Promise.all([
@@ -66,12 +67,12 @@ export async function syncBingWebmaster(
       bingGet<BingPageRow[]>(fetcher, "GetQueryStats", apiKey, { siteUrl }),
       bingGet<BingPageRow[]>(fetcher, "GetRankAndTrafficStats", apiKey, { siteUrl }),
       bingGet<{ Url?: string; LastCrawled?: string; UrlCount?: number; Status?: string }[]>(fetcher, "GetFeeds", apiKey, { siteUrl }),
-      bingGet<{ Count?: number }[]>(fetcher, "GetLinkCounts", apiKey, { siteUrl }),
+      bingGet<BingLinkCounts>(fetcher, "GetLinkCounts", apiKey, { siteUrl }),
     ]);
-    pageRows = p ?? [];
-    queryRows = q ?? [];
-    trafficRows = t ?? [];
-    feedRows = f ?? [];
+    pageRows = Array.isArray(p) ? p : [];
+    queryRows = Array.isArray(q) ? q : [];
+    trafficRows = Array.isArray(t) ? t : [];
+    feedRows = Array.isArray(f) ? f : [];
     linkCounts = l;
   } catch (e) {
     await bing?.lastError((e as Error).message);
@@ -104,7 +105,8 @@ export async function syncBingWebmaster(
     .map(([u]) => u);
   const queriesByPage = new Map<string, QueryStat[]>();
   await Promise.all(topUrls.map(async (pageUrl) => {
-    const rows = await bingGet<BingPageRow[]>(fetcher, "GetPageQueryStats", apiKey, { siteUrl, page: pageUrl }) ?? [];
+    const raw = await bingGet<BingPageRow[]>(fetcher, "GetPageQueryStats", apiKey, { siteUrl, page: pageUrl });
+    const rows = Array.isArray(raw) ? raw : [];
     const agg = new Map<string, { clicks: number; impressions: number; posSum: number }>();
     for (const r of rows) {
       const q = r.Query?.trim();
@@ -160,7 +162,8 @@ export async function syncBingWebmaster(
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-28);
 
-  const backlinks = (linkCounts ?? []).reduce((sum, r) => sum + Number(r.Count ?? 0), 0);
+  const linkList = Array.isArray(linkCounts) ? linkCounts : Array.isArray(linkCounts?.Links) ? linkCounts.Links : [];
+  const backlinks = linkList.reduce((sum, r) => sum + Number(r.Count ?? 0), 0);
 
   const summary: GscSummary = {
     clicks: totalClicks,
