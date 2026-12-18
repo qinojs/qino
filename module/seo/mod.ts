@@ -18,11 +18,9 @@ export {
   BING_KEY_HOST,
   bingInspectUrl,
   bingSubmitSitemap,
-  parseBingDate,
   syncBingWebmaster,
 } from "./bing.ts";
 export {
-  GSC_SCOPE,
   gscAccounts,
   gscConnectUrl,
   gscInspectUrl,
@@ -37,22 +35,16 @@ export {
   rankingSummary,
   syncSearchConsole,
 } from "./gsc.ts";
-export type { GscSummary, PageStat, QueryStat, RankingOpportunity, UrlInspection } from "./gsc.ts";
-export { detectServiceSnippet, extractServiceValue, registerService, serviceById, services } from "./services.ts";
-export type { ServiceDef } from "./services.ts";
+export type { GscSummary, PageStat, RankingOpportunity } from "./gsc.ts";
+export { extractServiceValue, registerService, services } from "./services.ts";
 export {
   AI_CRAWLERS,
-  detectVerificationSnippet,
   extractMetaContent,
   FILE_PRESETS,
-  fileContentType,
   isValidIndexNowKey,
-  isValidMetaName,
   META_PRESETS,
   normalizeFilePath,
-  parseLinks,
 } from "./verify.ts";
-export type { DetectedSnippet } from "./verify.ts";
 
 /** Detects any supported verification tag, file, link or analytics/pixel service from a pasted snippet. */
 export function detectSnippet(app: App, raw: string): DetectedSnippet | undefined {

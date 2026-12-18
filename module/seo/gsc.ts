@@ -1,7 +1,8 @@
 import { unixTime } from "@qino/qino";
-import { grants, grantUrl, token } from "@qino/qino/auth.oauth.grant";
 
 import type { App, Ctx } from "@qino/qino";
+
+const oauthGrant = () => import("@qino/qino/auth.oauth.grant");
 
 export const GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
 const GSC_API = "https://www.googleapis.com/webmasters/v3";
@@ -75,13 +76,15 @@ export async function hasGoogleOAuth(app: App): Promise<boolean> {
 }
 
 /** OAuth URL to connect a Google account with Search Console read scope. */
-export function gscConnectUrl(ctx: Ctx, returnTo?: string): string {
+export async function gscConnectUrl(ctx: Ctx, returnTo?: string): Promise<string> {
+  const { grantUrl } = await oauthGrant();
   return grantUrl(ctx, "google", [GSC_SCOPE], returnTo);
 }
 
 /** Lists Google accounts that the given user already granted Search Console access to. */
 export async function gscAccounts(app: App, usrId: number) {
   if (!hasOAuthGrant(app) || !usrId) return [];
+  const { grants } = await oauthGrant();
   const list = await grants(app, usrId);
   return list.filter((g) => g.provider === "google" && g.scopes.split(/[\s,]+/).includes(GSC_SCOPE));
 }
@@ -91,6 +94,7 @@ async function gscBearer(app: App, usrId?: number, account?: string): Promise<st
   const uid = usrId ?? Number(await app.settings.seo.gsc?.usrId ?? 0);
   if (!uid) return undefined;
   const acc = account ?? (String(await app.settings.seo.gsc?.account ?? "").trim() || undefined);
+  const { token } = await oauthGrant();
   return token(app, uid, "google", [GSC_SCOPE], acc);
 }
 

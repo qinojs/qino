@@ -52,6 +52,11 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
   const treeSeoUrl = treeSeo ? await treeSeo.url() : "";
   const seoUrl = seoNode ? await seoNode.url() : "";
   const tr = (s: string) => t([s] as unknown as TemplateStringsArray);
+  const langHref = (l: string) => {
+    const u = ctx.req.url.toURL();
+    u.searchParams.set("lang", l);
+    return u.search;
+  };
 
   return html.async`<div class=CmsSeoAudit>
   <div class=-top>
@@ -108,7 +113,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
   <div class=u2-card>
     <div class=-head>
       ${t`On-page checks`} (${auditLang})
-      ${langs.length > 1 ? html`<small>${langs.map((l) => l === auditLang ? html` <strong>${l}</strong>` : html` <a href="?lang=${l}">${l}</a>`)}</small>` : ""}
+      ${langs.length > 1 ? html`<small>${langs.map((l) => l === auditLang ? html` <strong>${l}</strong>` : html` <a href="${langHref(l)}">${l}</a>`)}</small>` : ""}
     </div>
     ${report.pageIssues.length ? html.async`<table class=u2-table>
       <thead><tr>

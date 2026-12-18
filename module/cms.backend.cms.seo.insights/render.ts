@@ -47,6 +47,11 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
 
   const tr = (s: string) => t([s] as unknown as TemplateStringsArray);
   const k = report.kpis;
+  const daysHref = (d: number) => {
+    const u = ctx.req.url.toURL();
+    u.searchParams.set("days", String(d));
+    return u.search;
+  };
 
   return html.async`<div class=CmsSeoInsights>
 
@@ -56,7 +61,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
       <span class=-switch role=navigation aria-label="${t`Period`}">
         ${[7, 30, 90].map((d) => d === days
           ? html.async`<strong class=-active>${d} d</strong>`
-          : html.async`<a href="?days=${d}">${d} d</a>`)}
+          : html.async`<a href="${daysHref(d)}">${d} d</a>`)}
       </span>
     </div>
     <div class=-body>
