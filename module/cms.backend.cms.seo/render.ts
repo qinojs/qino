@@ -154,6 +154,11 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
       node.cms.nodeByModule("cms.backend.superuser.security.auth.oauth"),
     ]);
 
+    const gscHost = ctx.req.url.hostname.replace(/^www\./, "");
+    const gscSuggestions = [
+      `sc-domain:${gscHost}`,
+      `${ctx.req.url.origin}${appUrl}`,
+    ];
     const oauthReady = hasOAuthGrant(app);
     const oauthAdminUrl = oauthAdminNode ? await oauthAdminNode.url() : "";
     const gscPropVal = String(gscProp ?? "").trim();
@@ -381,8 +386,10 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
                   <th><label for=seo-gsc-property title="${t`Website property in Google Search Console (e.g. sc-domain:example.com or https://example.com/)`}">${t`Search Console property`}</label>
                   <td>
                     <div class=-row>
-                      <input id=seo-gsc-property name=property list=gsc-properties value="${gscPropVal}" placeholder="sc-domain:example.com" title="${t`Website property in Google Search Console (e.g. sc-domain:example.com or https://example.com/)`}">
-                      <datalist id=gsc-properties></datalist>
+                      <input id=seo-gsc-property name=property list=gsc-properties value="${gscPropVal}" placeholder="sc-domain:${gscHost}" title="${t`Website property in Google Search Console (e.g. sc-domain:example.com or https://example.com/)`}">
+                      <datalist id=gsc-properties>
+                        ${gscSuggestions.map((s) => html`<option value="${s}">`)}
+                      </datalist>
                       <button type=button data-gsc-load title="${t`Fetch available websites from your Google Search Console account`}">${t`Load properties`}</button>
                     </div>
                     <div data-gsc-picker hidden></div>

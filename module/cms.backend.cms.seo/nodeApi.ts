@@ -129,7 +129,13 @@ export default async function api(node: Node, vars: Record<string, unknown>, ctx
     const gsc = set.gsc;
     if (ctx.userId) await gsc.usrId(ctx.userId);
     if (g.account !== undefined) await gsc.account(String(g.account).trim());
-    if (g.property !== undefined) await gsc.property(String(g.property).trim());
+    if (g.property !== undefined) {
+      let prop = String(g.property).trim();
+      if (prop && !prop.startsWith("sc-domain:") && !/^https?:\/\//i.test(prop)) {
+        prop = `sc-domain:${prop.replace(/^www\./i, "").replace(/\/.*$/, "")}`;
+      }
+      await gsc.property(prop);
+    }
     if (g.days !== undefined) await gsc.days(Math.max(1, Math.min(365, Number(g.days) || 28)));
     return { done: true };
   }
