@@ -116,11 +116,11 @@ export class Db extends Emitter<DbEvents> {
   get insertSyncsAutoIncrement(): boolean { return this.#driver.insertSyncsAutoIncrement; }
   get tables(): Record<string, DbTable> { return this.#tables; }
 
-  async #run<T>(p: Promise<T>, sql: string): Promise<T> {
-    try { //console.log(sql);
+  async #run<T>(p: Promise<T>, text: string): Promise<T> {
+    try { //console.log(text);
       return await p;
     } catch (e) {
-      console.error("db: " + (e instanceof Error ? e.message : e) + "\n" + sql.replace(/\s+/g, " "), e);
+      console.error("db: " + (e instanceof Error ? e.message : e) + "\n" + text.replace(/\s+/g, " "), e);
       throw e;
     }
   }

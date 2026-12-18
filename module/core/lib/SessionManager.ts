@@ -134,7 +134,7 @@ export class SessionManager {
 
   async #create(token = uid()) {
     const time = unixTime();
-    const id = await this.#db.table('sess').insert({ token: tokenDigest(token), time, access: time, data: EMPTY_SESSION });
+    const id = await this.#db.table("sess").insert({ token: tokenDigest(token), time, access: time, data: EMPTY_SESSION });
     if (!id) throw new Error("Could not create session");
     const sess = new Session(this.#db, id, token, EMPTY_SESSION, true);
     sess.access = time;

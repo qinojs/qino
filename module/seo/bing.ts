@@ -101,13 +101,13 @@ export async function syncBingWebmaster(
     if (!url) continue;
     const clicks = Math.round(Number(r.Clicks ?? 0));
     const impressions = Math.round(Number(r.Impressions ?? 0));
-    const pos = Number(r.AvgImpressionPosition || r.AvgClickPosition || 0);
+    const weighted = Number(r.AvgImpressionPosition || r.AvgClickPosition || 0) * (impressions || 1);
     totalClicks += clicks;
     totalImpressions += impressions;
-    totalPosSum += pos * (impressions || 1);
+    totalPosSum += weighted;
     const prev = pages.get(url);
-    if (prev) { prev.clicks += clicks; prev.impressions += impressions; prev.posSum += pos * (impressions || 1); }
-    else pages.set(url, { clicks, impressions, posSum: pos * (impressions || 1) });
+    if (prev) { prev.clicks += clicks; prev.impressions += impressions; prev.posSum += weighted; }
+    else pages.set(url, { clicks, impressions, posSum: weighted });
   }
 
   // Optional per-page top queries for top 15 pages (keeps API calls fast & bounded)

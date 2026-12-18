@@ -304,9 +304,16 @@ export async function syncSearchConsole(
   return { synced: dedup.size, property, days };
 }
 
+/** Parses a cached JSON setting; returns `undefined` when empty or invalid. */
+function parseJson<T>(raw: unknown): T | undefined {
+  const str = String(raw ?? "").trim();
+  if (!str) return;
+  try { return JSON.parse(str) as T; } catch { return; }
+}
+
 /** Reads the cached site-wide Search Console summary (trends, top queries, devices, countries, sitemaps). */
 export async function gscSummary(app: App): Promise<GscSummary | undefined> {
-  return parseSummary(await app.settings.seo.gsc?.summary);
+  return parseJson<GscSummary>(await app.settings.seo.gsc?.summary);
 }
 
 /** Live-inspects a single URL's Google indexing status via the URL Inspection API. */
@@ -354,12 +361,6 @@ export async function gscInspectUrl(
   };
 }
 
-function parseQueries(raw: unknown): QueryStat[] {
-  const str = String(raw ?? "").trim();
-  if (!str) return [];
-  try { return JSON.parse(str) as QueryStat[]; } catch { return []; }
-}
-
 function mergeQueries(a: QueryStat[], b: QueryStat[], limit = 5): QueryStat[] {
   const map = new Map<string, { clicks: number; impressions: number; posSum: number }>();
   for (const item of [...a, ...b]) {
@@ -379,6 +380,7 @@ function mergeQueries(a: QueryStat[], b: QueryStat[], limit = 5): QueryStat[] {
 }
 
 /** Reads synced page stats keyed by normalized pathname. Pass `source` (`"google"`, `"bing"`, …) or omit for all combined. */
+/** Reads synced page stats keyed by normalized pathname. Pass `source` (`"google"`, `"bing"`, …) or omit for all combined. */
 export async function pageStats(app: App, source?: string): Promise<Map<string, PageStat>> {
   const where = source && source !== "all" ? sql`WHERE source = ${source}` : sql``;
   const rows = await app.db.query`SELECT url, clicks, impressions, prev_clicks, prev_impressions, ctr, position, queries, updated FROM seo_page_stats ${where}`;
@@ -391,7 +393,7 @@ export async function pageStats(app: App, source?: string): Promise<Map<string, 
     const prevImpressions = Number(r.prev_impressions ?? 0);
     const position = Number(r.position ?? 0);
     const updated = Number(r.updated ?? 0);
-    const queries = parseQueries(r.queries);
+    const queries = parseJson<QueryStat[]>(r.queries) ?? [];
     const prev = map.get(path);
     if (!prev) {
       map.set(path, { url: String(r.url), clicks, impressions, prevClicks, prevImpressions, ctr: Number(r.ctr ?? 0), position, queries, updated });
@@ -429,22 +431,16 @@ export async function rankingSources(app: App): Promise<{ id: string; label: str
   return out;
 }
 
-function parseSummary(raw: unknown): GscSummary | undefined {
-  const str = String(raw ?? "").trim();
-  if (!str) return;
-  try { return JSON.parse(str) as GscSummary; } catch { return; }
-}
-
 /** Reads a single source's summary (`"google"` or `"bing"`) or aggregates all available sources (`"all"` / omitted). */
 export async function rankingSummary(app: App, source?: string): Promise<GscSummary | undefined> {
-  if (source === "google") return parseSummary(await app.settings.seo.gsc?.summary);
-  if (source === "bing") return parseSummary(await app.settings.seo.bing?.summary);
+  if (source === "google") return parseJson<GscSummary>(await app.settings.seo.gsc?.summary);
+  if (source === "bing") return parseJson<GscSummary>(await app.settings.seo.bing?.summary);
 
   const [gRaw, bRaw] = await Promise.all([
     app.settings.seo.gsc?.summary,
     app.settings.seo.bing?.summary,
   ]);
-  const list = [parseSummary(gRaw), parseSummary(bRaw)].filter((x): x is GscSummary => !!x);
+  const list = [parseJson<GscSummary>(gRaw), parseJson<GscSummary>(bRaw)].filter((x): x is GscSummary => !!x);
   if (!list.length) return;
   if (list.length === 1) return list[0];
 

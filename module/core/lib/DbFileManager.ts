@@ -286,7 +286,7 @@ export class DbFile extends File {
     if (!this.path) return { path: this.path, mime: this.mime };
     const dbMime = this.mime;
     const result = await this.#manager.app.fileTransformer.transform(this.path, parseTransformOptions(param), dbMime, accept);
-    return { path: result.path, mime: result.mime || dbMime, key: result.key, transformed: result.transformed, error: result.error };
+    return { ...result, mime: result.mime || dbMime };
   }
 
   /** Fill the searchable `text` column: text files as is, others via the `fmt=md` pipeline
