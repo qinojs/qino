@@ -10,7 +10,7 @@ import { renderView } from "../render.ts";
 
 test("cms.backend.cms.seo.ranking: metadata and plugin hooks are wired", () => {
   assertEquals(manifest.name, "cms.backend.cms.seo.ranking");
-  assertEquals(manifest.dependencies, ["seo", "cms.backend.cms.tree"]);
+  assertEquals(manifest.dependencies, ["seo", "cms.backend.cms.seo", "cms.backend.cms.tree"]);
   assertEquals(typeof cms.node.render, "function");
   assertEquals(typeof cms.node.parts.list, "function");
   assertEquals(typeof cms.node.api, "function");
