@@ -31,7 +31,7 @@ function renderSize({ options: o }: TransformContext, ratio: number): [number, n
 }
 
 /**
- * Decode phase: renders an SVG when a raster format is requested explicitly. With only `w`/`h`
+ * Decode phase: renders an SVG when a raster format is requested explicitly, or for OCR. With only `w`/`h`
  * the SVG stays (it scales by itself). ImageMagick's own SVG renderer is not used: without librsvg
  * it drops gradients and colors.
  */
@@ -41,7 +41,7 @@ export const svgDecode: TransformerDef = {
   props: ['w', 'h', 'max', 'fmt'],
   handles: async (ctx) =>
     ctx.mime === 'image/svg+xml' &&
-    RASTER.includes(String(ctx.options.fmt)) &&
+    (RASTER.includes(String(ctx.options.fmt)) || (ctx.options.fmt === 'md' && !!await ctx.transformer.ocrEngine(ctx))) &&
     (await rsvg.available() || await inkscape.available()),
   transform: async (ctx) => {
     const [w, h] = renderSize(ctx, await ratio(ctx.currentPath).catch(() => 1));
