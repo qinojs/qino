@@ -33,6 +33,16 @@ owner needs other modules or a superuser belongs in a process of its own ([pack]
 set per site. `mail` sends the mails of all sites; without it they send none. `texts` are what a visitor sees
 when there is no site to answer.
 
+## A new site
+
+Installing the modules takes a second or two, so `serve` keeps one site ready (`prepare`); a new owner gets it at
+once, and the next one is built in the background. What sites load from a CDN is fetched once for all, into
+`.uncdn/`.
+
+The owner starts without a password. `enter` gives an address that signs them in, once and within ten
+minutes, and leads to the first steps, where they can choose one. Without a password, and without mail to reset it, the
+way back in closes with the session; `enter` opens it again.
+
 ## What an owner may do
 
 The owner is in the group `admin`: all pages, users and the backend, except the branches *Superuser* and
@@ -62,4 +72,5 @@ Caddy gets a certificate with the first visit (`tls { on_demand }`) and asks the
 }
 ```
 
-Let's Encrypt gives about 50 new certificates a week per registered domain; beyond that use a wildcard certificate.
+That takes a few seconds, and Let's Encrypt gives about 50 new certificates a week per registered domain. A
+wildcard certificate has neither drawback, but needs a DNS challenge.

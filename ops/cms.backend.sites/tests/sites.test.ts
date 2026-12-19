@@ -18,7 +18,7 @@ let socket: Awaited<ReturnType<Pool["listen"]>>, node: Node;
 
 before(async () => {
   socket = await pool.listen(root + "/pool.sock");
-  for (const name of ["one", "two"]) await pool.create({ name, title: "<b>One", email: `${name}@example.com`, pw: "hash", lang: "en" });
+  for (const name of ["one", "two"]) await pool.create({ name, title: "<b>One", email: `${name}@example.com`, lang: "en" });
   app.stores.add(import.meta.resolve("../../../module/store.json")).add("starter.cms");
   app.stores.add(import.meta.resolve("../../store.json")).add("cms.backend.sites");
   await app.init();

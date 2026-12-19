@@ -1,4 +1,5 @@
 import { errMsg, html } from "@qino/qino";
+import { cms } from "@qino/qino/cms";
 import { ask } from "@qino/qino/sites";
 import * as u2 from "@qino/qino/u2";
 
@@ -9,6 +10,7 @@ import type { Node } from "@qino/qino/cms";
 import type { Site } from "@qino/qino/sites";
 
 const { name: NAME } = manifest;
+const SIGNUP = "cms.cont.sites.signup";
 
 export function render(node: Node): Promise<HtmlString> {
   const t = node.app.t.in(NAME);
@@ -17,8 +19,22 @@ export function render(node: Node): Promise<HtmlString> {
     <div class=u2-card>
       <div class=-head><span>${t`Sign-up`}</span></div>
       <settings-editor source="/api/core/settings/cms.cont.sites.signup"></settings-editor>
+      ${invitations(node.app)}
     </div>
   </div>`;
+}
+
+/** A link per code, ready to be sent: it opens the form with the code filled in. */
+async function invitations(app: App) {
+  const t = app.t.in(NAME), page = await (await cms(app).nodeByModule(SIGNUP))?.page();
+  const codes = String(await app.settings[SIGNUP]?.invites ?? "").split(/[\s,]+/).filter(Boolean);
+  if (!page || !codes.length) return "";
+  const base = new URL(await page.urlSeo(app.languages.def) || `?cmspid=${page.id}`, await app.url());
+  return html.async`<div><strong>${t`Invitation links`}</strong>${codes.map((code) => {
+    const url = new URL(base);
+    url.searchParams.set("invite", code);
+    return html`<br><a href="${url.href}">${url.href}</a>`;
+  })}</div>`;
 }
 
 export function list({ app }: Node): Promise<HtmlString> {

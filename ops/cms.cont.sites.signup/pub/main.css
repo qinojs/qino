@@ -7,3 +7,6 @@
 [qcms-mod="cont.sites.signup"] .-address > input {
   flex: 1 1 8rem;
 }
+[qcms-mod="cont.sites.signup"] .-wrong:not(:empty) {
+  flex-basis: 100%;
+}

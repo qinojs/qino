@@ -1,17 +1,23 @@
 import { rm } from "node:fs/promises";
-import { addContact } from "@qino/qino";
+import { addContact, hee, login, Redirect } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
+import { link, section, text } from "@qino/qino/starter.cms";
 
-import type { App } from "@qino/qino";
+import type { App, Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 /** Branches of the backend that concern the server, not the site. */
 const OPERATOR = ["cms.backend.superuser", "cms.backend.system"];
 /** First steps of starter.cms that need a superuser or are done already. */
 const DONE = ["todo-account", "todo-mail", "todo-languages"];
+const PASSWORD = "cms.cont.my.password";
+/** Modules a site needs beside its starter. */
+export const PARTS = [PASSWORD];
 
-/** Hands a fresh site to its owner: editor of everything, superuser of nothing. `pw` is a hash. */
-export async function settle(app: App, owner: { title: string; email: string; pw: string; lang: string }): Promise<void> {
+type Owner = { title: string; email: string; lang: string };
+
+/** Hands a fresh site to its owner: editor of everything, superuser of nothing, without a password yet. */
+export async function settle(app: App, owner: Owner): Promise<void> {
   await app.db.transaction(() => build(app, owner));
   const starter = app.modules.get("starter.cms");
   if (starter) await rm(starter.data + "superuser.txt", { force: true });
@@ -24,7 +30,16 @@ export function keepOut(app: App): void {
   });
 }
 
-async function build(app: App, { title, email, pw, lang }: { title: string; email: string; pw: string; lang: string }) {
+/** Signs the owner in and leads to the first steps; with no `email` (a used link) to the login. */
+export async function enter(ctx: Ctx, email: string): Promise<never> {
+  const { app } = ctx;
+  const id = email && await app.db.one`SELECT id FROM usr WHERE username = ${email}`;
+  const known = !!id && await login(ctx, Number(id), "sites");
+  const page = await cms(app).nodeByName(known ? "first-steps" : "login");
+  throw new Redirect(await page?.url() ?? ctx.req.appUrl);
+}
+
+async function build(app: App, { title, email, lang }: Owner) {
   const { db, settings } = app;
   if (await db.one`SELECT id FROM usr WHERE username = ${email}`) return; // ended between commit and note
   // nobody knows the password of the starter's superuser, and nobody shall sign in with it
@@ -32,7 +47,7 @@ async function build(app: App, { title, email, pw, lang }: { title: string; emai
 
   const admin = Number(await db.one`SELECT id FROM grp WHERE name = 'admin'`);
   if (!admin) throw new Error("The starter made no group admin: it has to build on starter.cms");
-  const id = Number(await db.table("usr").insert({ username: email, pw, active: true, superuser: false }));
+  const id = Number(await db.table("usr").insert({ username: email, pw: "", active: true, superuser: false }));
   await db.table("usr_grp").insert({ usr_id: id, grp_id: admin });
   await addContact(db, id, "email", email);
 
@@ -46,6 +61,7 @@ async function build(app: App, { title, email, pw, lang }: { title: string; emai
   for (const name of DONE) {
     for (const node of (await cms(app).nodesByName(name)).values()) await (await node.parent())?.removeChild(node);
   }
+  await askPassword(app, email);
 }
 
 /** Backend pages inherit no access, so each is granted. Reading is enough: who sees one may use it. */
@@ -59,4 +75,21 @@ async function backendFor(app: App, group: number) {
   };
   const backend = await pageOf("cms.backend");
   if (backend) await grant(backend);
+}
+
+/** First of the first steps: without a password the way back in is closed once the session ends. */
+async function askPassword(app: App, email: string) {
+  const cm = cms(app), page = await cm.nodeByName("first-steps"), signIn = await cm.nodeByName("login");
+  if (!page || !signIn) return;
+  const form = await section(page, "cms.cont.flexible");
+  await form.settings.__inited(true);
+  await text(await form.createCont({ module: "cms.cont.text" }), "main", {
+    en: `<h2>Choose a password</h2>\n<p>You are signed in until you close the browser. With a password you get back in, under ${link(signIn, "Login")} with ${hee(email)}.</p>`,
+    de: `<h2>Passwort wählen</h2>\n<p>Sie sind angemeldet, bis Sie den Browser schliessen. Mit einem Passwort kommen Sie wieder hinein, unter ${link(signIn, "Anmelden")} mit ${hee(email)}.</p>`,
+    fr: `<h2>Choisir un mot de passe</h2>\n<p>Vous êtes connecté jusqu'à la fermeture du navigateur. Avec un mot de passe, vous pourrez revenir, sous ${link(signIn, "Connexion")} avec ${hee(email)}.</p>`,
+    it: `<h2>Scegliere una password</h2>\n<p>Siete connessi finché non chiudete il browser. Con una password potrete rientrare, sotto ${link(signIn, "Accesso")} con ${hee(email)}.</p>`,
+  });
+  await form.createCont({ module: PASSWORD });
+  const block = (await form.parent())!, main = (await block.parent())!;
+  await main.insertBefore(block, (await main.conts())[1]); // below the greeting
 }

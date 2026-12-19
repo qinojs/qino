@@ -1,10 +1,10 @@
 import { spawn } from "node:child_process";
-import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import process from "node:process";
-import { App, Db, sql, sys } from "@qino/qino";
+import { App, Db, randB64, sql, sys } from "@qino/qino";
 
 import { dropCache, limitFiles, MB, Usage } from "./limits.ts";
-import { keepOut, settle } from "./owner.ts";
+import { enter, keepOut, PARTS, settle } from "./owner.ts";
 import { listen } from "./socket.ts";
 
 import type { Server } from "node:net";
@@ -37,16 +37,17 @@ const DEFAULTS = {
   },
 };
 
-/** Kept as site.json; `mb` and `mails` only where they differ from the pool's. `pw` is the hash for the
- *  owner's account, until the first start made it. */
-type Info = { title: string; email: string; lang: string; created: number; pw?: string; locked?: boolean; mb?: number; mails?: number };
+/** Kept as site.json; `mb` and `mails` only where they differ from the pool's. `fresh` until the first
+ *  start made the owner's account. */
+type Info = { title: string; email: string; lang: string; created: number; fresh?: boolean; locked?: boolean; mb?: number; mails?: number };
 type Awake = { app: Promise<App>; busy: number; used: number; failed?: boolean };
 type Args = Record<string, unknown>;
 
 const DB = "site.sqlite", INFO = "site.json";
-const DELETED = ".deleted/", DRAFT = ".new-";
+const DELETED = ".deleted/", DRAFT = ".new-", SHARED = ".uncdn/";
 const RETRY = 30_000; // a site that failed to start is left alone this long
 const TICK = 30_000;
+const ENTER = "sites_enter", ENTER_TTL = 10 * 60_000;
 
 const ROOT = new URL("../../", import.meta.resolve("@qino/qino")).href;
 /** Stands for `ROOT` in a packed site. */
@@ -72,6 +73,8 @@ export class Pool {
   #stopping = new Map<string, Promise<void>>();
   #held = new Set<string>(); // being locked or removed
   #usage = new Map<string, Usage>();
+  #spare?: Promise<string | undefined>; // the folder of a site built ahead, without an owner
+  #keys = new Map<string, { name: string; expires: number }>(); // of `enter`
 
   constructor(config: Partial<typeof DEFAULTS> & { dir: string; url: string }) {
     const slash = (s: string) => s.replace(/\/?$/, "/");
@@ -159,26 +162,47 @@ export class Pool {
 
   async #start(name: string, info: Info) {
     await this.#stopping.get(name); // never two apps on one database
-    const { stores, starter, trustedProxyHops, uploadMb, texts } = this.#cfg;
+    const { uploadMb, texts } = this.#cfg;
     const dir = `${this.#cfg.dir}${name}/`, usage = this.#used(name);
-    const app = new App({ dir, db: `sqlite:${dir}${DB}`, trustedProxyHops });
+    const app = await this.#app(dir);
     try {
-      for (const store of [ROOT + "module/store.json", ...stores]) app.stores.add(store);
-      const store = (await app.stores.offers()).get(starter);
-      if (!store) throw new Error(`No store offers "${starter}"`);
-      store.add(starter);
-      await app.init();
       keepOut(app);
       await app.settings.core.url(this.url(name));
       await app.settings.core.uploadMaxFileSize(uploadMb * MB);
-      if (info.pw) {
-        await settle(app, { ...info, pw: info.pw });
-        delete info.pw;
+      if (info.fresh) {
+        await settle(app, info);
+        delete info.fresh;
         await this.#save(dir, info);
       }
       await usage.measure(dir);
       limitFiles(app, usage, () => info.mb ?? this.#cfg.mb, texts.full);
       await this.#mail(app, name, info);
+      app.on("route", ({ ctx }) => {
+        const key = ctx.req.query[ENTER];
+        if (key) return enter(ctx, this.#opens(key, name) ? info.email : "");
+      });
+      return app;
+    } catch (e) {
+      await this.#stop(app);
+      throw e;
+    }
+  }
+
+  async #app(dir: string) {
+    const { stores, starter, trustedProxyHops } = this.#cfg;
+    const app = new App({ dir, db: `sqlite:${dir}${DB}`, trustedProxyHops });
+    try {
+      // the same public files for all: fetched once, not by each new site while its owner waits
+      await Promise.all([mkdir(dir + "cache", { recursive: true, mode: 0o700 }), mkdir(this.#cfg.dir + SHARED, { recursive: true, mode: 0o700 })]);
+      await symlink("../../" + SHARED, dir + "cache/uncdn").catch(() => {}); // is there
+      for (const store of [ROOT + "module/store.json", ...stores]) app.stores.add(store);
+      const offers = await app.stores.offers();
+      for (const module of [starter, ...PARTS]) {
+        const store = offers.get(module);
+        if (!store) throw new Error(`No store offers "${module}"`);
+        store.add(module);
+      }
+      await app.init();
       return app;
     } catch (e) {
       await this.#stop(app);
@@ -239,7 +263,7 @@ export class Pool {
   /** Stops every site. */
   async close(): Promise<void> {
     for (const [name, site] of this.#awake) this.#sleep(name, site);
-    await Promise.all(this.#stopping.values());
+    await Promise.all([this.#spare, ...this.#stopping.values()]);
   }
 
   // ─── Management ─────────────────────────────────────────────────────────────
@@ -248,14 +272,14 @@ export class Pool {
     const { dir, mb, mails } = this.#cfg;
     return Promise.all([...await this.#sites].sort(([a], [b]) => a < b ? -1 : 1).map(async ([name, info]) => {
       const site = this.#awake.get(name), usage = this.#used(name);
-      const { title, email, created, pw } = info;
+      const { title, email, created, fresh } = info;
       return {
         name, title, email, created,
         url: this.url(name),
         locked: !!info.locked,
         mb: info.mb ?? mb,
         mails: info.mails ?? mails,
-        started: !pw, // false: nobody has opened it yet
+        started: !fresh, // false: nobody has opened it yet
         bytes: usage.bytes ?? await usage.measure(dir + name),
         used: site?.used ?? (await stat(`${dir}${name}/${DB}`).catch(() => undefined))?.mtimeMs,
         state: !site ? "asleep" : site.failed ? "failed" : "awake",
@@ -272,13 +296,36 @@ export class Pool {
     if (sites.size >= this.#cfg.max) return "full";
   }
 
+  /** Builds the next site ahead: installing takes seconds, handing over a ready one does not. */
+  async prepare(): Promise<void> {
+    await this.#sites; // clears old drafts away
+    await (this.#spare ??= this.#build());
+  }
+
+  async #build() {
+    const draft = await mkdtemp(this.#cfg.dir + DRAFT);
+    try {
+      await this.#stop(await this.#app(draft + "/"));
+      return draft;
+    } catch (e) {
+      console.error("no site ahead:", e);
+      await rm(draft, { recursive: true, force: true });
+    }
+  }
+
+  #take() {
+    const spare = this.#spare;
+    this.#spare = undefined;
+    return spare;
+  }
+
   /** The folder appears complete or not at all. */
   async #add(name: string, info: Info, fill?: (draft: string) => Promise<void>) {
     const { dir } = this.#cfg, sites = await this.#sites;
     const no = this.#no(sites, name); // nothing awaited until the name is taken: two may ask at once
     if (no) throw new Error({ invalid: `"${name}" is no valid name`, taken: `"${name}" is taken`, full: "There is no room for another site" }[no]);
     sites.set(name, { ...info, locked: true });
-    const draft = await mkdtemp(dir + DRAFT);
+    const draft = (!fill && await this.#take()) || await mkdtemp(dir + DRAFT);
     try {
       await fill?.(draft + "/");
       await this.#save(draft, info);
@@ -292,11 +339,27 @@ export class Pool {
     return { name, url: this.url(name) };
   }
 
-  /** A new site; it is built with its first visit. `pw` is a hash (pwHash). */
-  async create({ name, title, email, pw, lang }: Args): Promise<{ name: string; url: string }> {
-    if (!title || !email || !pw) throw new Error("A site needs title, email and pw");
-    const info = { title: String(title), email: String(email), lang: String(lang || "en"), created: Date.now(), pw: String(pw) };
-    return this.#add(String(name), info);
+  /** A new site. Its owner has no password yet: `enter` lets them in. */
+  async create({ name, title, email, lang }: Args): Promise<{ name: string; url: string }> {
+    if (!title || !email) throw new Error("A site needs title and email");
+    return this.#add(String(name), { title: String(title), email: String(email), lang: String(lang || "en"), created: Date.now(), fresh: true });
+  }
+
+  /** An address that signs the owner in, once and within ten minutes. The site starts already. */
+  async enter({ name }: Args): Promise<string> {
+    const site = await this.#get(name), now = Date.now();
+    for (const [key, { expires }] of this.#keys) if (expires < now) this.#keys.delete(key);
+    const key = randB64(32);
+    this.#keys.set(key, { name: site.name, expires: now + ENTER_TTL });
+    if (!site.info.locked && !this.#held.has(site.name)) this.#open(site.name, site.info);
+    return `${this.url(site.name)}?${ENTER}=${key}`;
+  }
+
+  #opens(key: string, name: string) {
+    const known = this.#keys.get(key);
+    if (known?.name !== name) return false;
+    this.#keys.delete(key);
+    return known.expires > Date.now();
   }
 
   /** A second site with the content and users of `name`. It sends no mails until it may (`set`): it
@@ -383,6 +446,7 @@ export class Pool {
       list: () => this.list(),
       check: (args) => this.check(args),
       create: (args) => this.create(args),
+      enter: (args) => this.enter(args),
       copy: (args) => this.copy(args),
       set: (args) => this.set(args),
       remove: (args) => this.remove(args),
@@ -398,9 +462,13 @@ export class Pool {
   async serve({ port, hostname, socket }: { port: number; hostname?: string; socket: string }): Promise<void> {
     await this.#sites;
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => this.close().finally(() => process.exit()));
-    setInterval(() => this.tidy(), TICK);
     await this.listen(socket);
     sys.serve({ port, hostname }, this.fetch);
+    this.prepare();
+    setInterval(() => {
+      this.tidy();
+      this.prepare();
+    }, TICK);
     // One site's stray error must not end the others; what fails above should.
     process.on("unhandledRejection", (e) => console.error("unhandled rejection:", e));
     process.on("uncaughtException", (e) => console.error("uncaught exception:", e));

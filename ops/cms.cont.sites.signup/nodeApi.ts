@@ -1,6 +1,6 @@
-import { contactKey, errMsg, getCtx, pwHash, safeEqual } from "@qino/qino";
+import { contactKey, errMsg, getCtx, safeEqual, urlize } from "@qino/qino";
 import { send } from "@qino/qino/messaging.email";
-import { ask } from "@qino/qino/sites";
+import { ask, isName } from "@qino/qino/sites";
 import { check, issue, redeem } from "@qino/qino/ticket";
 
 import type { App } from "@qino/qino";
@@ -9,7 +9,6 @@ import type { Node } from "@qino/qino/cms";
 export const NAME = "cms.cont.sites.signup";
 export const PURPOSE = "sites.signup";
 export const TICKET_PARAM = "sitesSignup_t";
-export const MIN_PW = 10;
 
 type Wish = { title: string; name: string; email: string; lang: string };
 
@@ -23,10 +22,12 @@ export async function terms(app: App) {
   return { confirm, invited, invites, closed: invited && !invites.length };
 }
 
-/** Public. `request` sends the link or, without mail, makes the site; `create` is the link's form. */
+/** Public. `name` looks for an address; `request` sends the link or, without mail, makes the site;
+ *  `create` is the link's form. */
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
   const t = node.app.t.in(NAME);
   try {
+    if (vars.name) return await address(node, vars.name as Record<string, unknown>);
     if (vars.request) return await request(node, vars.request as Record<string, unknown>);
     if (vars.create) return await create(node, vars.create as Record<string, unknown>);
   } catch (e) {
@@ -37,6 +38,13 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
 }
 
 const no = (message: string) => ({ ok: false, message });
+
+/** An address made of the title, or what is wrong with a chosen one. */
+async function address({ app }: Node, { title, chosen }: Record<string, unknown>) {
+  if ((await terms(app)).closed) return null;
+  const name = chosen == null ? await nameFor(app, String(title ?? "").slice(0, 80)) : String(chosen).trim().toLowerCase();
+  return { name, message: await nameError(app, name) ?? "" };
+}
 
 async function request(node: Node, vars: Record<string, unknown>) {
   const app = node.app, ctx = getCtx();
@@ -51,13 +59,13 @@ async function request(node: Node, vars: Record<string, unknown>) {
     app.fire("suspicious", { ctx, weight: 1, reason: "wrong invitation code" }).catch(() => {});
     return no(await t`This invitation code is not valid.`);
   }
-  const wish: Wish = { title: str("title"), name: str("name").toLowerCase(), email: contactKey("email", str("email")), lang: ctx.lang };
+  const title = str("title"), name = str("name").toLowerCase() || await nameFor(app, title.slice(0, 80));
+  const wish: Wish = { title, name, email: contactKey("email", str("email")), lang: ctx.lang };
   if (!wish.title || wish.title.length > 80) return no(await t`Please enter a title of at most 80 characters.`);
   if (wish.email.length > 191 || !/^[^\s@<>,;:"]+@[^\s@<>,;:"]+\.[^\s@<>,;:"]+$/.test(wish.email)) return no(await t`Please enter a valid email address.`);
-  if (!vars.rules) return no(await t`Please accept the rules.`);
   const wrong = await nameError(app, wish.name);
   if (wrong) return no(wrong);
-  if (!confirm) return make(app, wish, vars.pw);
+  if (!confirm) return make(app, wish);
 
   if (!await allowed(app, `to ${wish.email}`)) return no(await t`Too many attempts. Please try again in an hour.`);
   const url = new URL(await node.url(), await app.url());
@@ -84,17 +92,24 @@ async function create(node: Node, vars: Record<string, unknown>) {
   // before the ticket is used up
   const wrong = await nameError(app, wish.name);
   if (wrong) return no(wrong);
-  if (shortPw(vars.pw)) return no(await t`The password needs at least ${MIN_PW} characters.`);
   await redeem(app, String(vars.handle), PURPOSE);
-  return make(app, wish, vars.pw);
+  return make(app, wish);
 }
 
-const shortPw = (pw: unknown) => String(pw ?? "").length < MIN_PW || String(pw).length > 200;
+async function make(app: App, wish: Wish) {
+  await ask(app, "create", wish);
+  return { ok: true, url: await ask(app, "enter", { name: wish.name }) };
+}
 
-async function make(app: App, wish: Wish, pw: unknown) {
-  if (shortPw(pw)) return no(await app.t.in(NAME)`The password needs at least ${MIN_PW} characters.`);
-  const { url } = await ask(app, "create", { ...wish, pw: await pwHash(String(pw)) }) as { url: string };
-  return { ok: true, url: url + "login" };
+/** A free name that resembles the title. */
+async function nameFor(app: App, title: string) {
+  const base = urlize(title).slice(0, 34).replace(/-$/, "");
+  const first = isName(base) ? base : ["website", base].filter(Boolean).join("-");
+  for (let i = 1; i < 10; i++) {
+    const name = i > 1 ? `${first}-${i}` : first;
+    if (!await nameError(app, name)) return name;
+  }
+  return `${first}-${crypto.getRandomValues(new Uint16Array(1))[0]}`;
 }
 
 /** Why the name can't be had, if so. */

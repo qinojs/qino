@@ -12,7 +12,6 @@ import { NAME } from "../nodeApi.ts";
 
 const root = mkdtempSync(tmpdir() + "/signup-");
 const ORIGIN = "http://sites.localhost";
-const PW = "a good password";
 const pool = new Pool({ dir: root + "/sites", url: "http://*.sites.localhost", max: 4 });
 const app = new App({ dir: root + "/app", db: `sqlite:${root}/app/app.sqlite`, trustedProxyHops: 1 });
 const outbox: { to: string; text: string }[] = [];
@@ -58,15 +57,15 @@ async function visitor(ip: string) {
   };
   return { page, open, post };
 }
-const wish = (name: string) => ({ title: `Site ${name}`, name, email: `${name}@example.com`, rules: "1" });
+const wish = (name: string) => ({ title: `Site ${name}`, name, email: `${name}@example.com` });
 const set = app.settings[NAME];
 
 test("signup: closed by default", async () => {
   const { page, post } = await visitor("1.1.1.1");
   assertStringIncludes(page, "Sign-up is closed");
-  assertEquals((await post({ request: { ...wish("early"), pw: PW } })).ok, false);
+  assertEquals((await post({ request: { ...wish("early") } })).ok, false);
   await set.open(true); // still: nothing would confirm the address
-  assertEquals((await post({ request: { ...wish("early"), pw: PW } })).ok, false);
+  assertEquals((await post({ request: { ...wish("early") } })).ok, false);
   await set.open(false);
   assertEquals(await pool.list(), []);
 });
@@ -75,20 +74,22 @@ test("signup: without mail an invitation makes the site at once", async () => {
   await set.invites("abc, def");
   const { page, post } = await visitor("1.1.1.2");
   assertStringIncludes(page, "name=invite");
-  assertStringIncludes(page, "name=pw");
+  assertEquals(page.includes("type=password"), false);
   assertStringIncludes(page, ".sites.localhost");
-  assertEquals((await post({ request: { ...wish("guest"), pw: PW, invite: "wrong" } })).message, "This invitation code is not valid.");
-  assertEquals((await post({ request: { ...wish("guest"), pw: "short", invite: "def" } })).ok, false);
-  assertEquals(await post({ request: { ...wish("guest"), pw: PW, invite: "def" } }), { ok: true, url: "http://guest.sites.localhost/login" });
+  assertEquals((await post({ request: { ...wish("guest"), invite: "wrong" } })).message, "This invitation code is not valid.");
+  const { url } = await post({ request: { ...wish("guest"), invite: "def" } });
+  assertEquals(url?.split("=")[0], "http://guest.sites.localhost/?sites_enter");
+  const inside = await pool.fetch(new Request(url!));
+  assertStringIncludes(inside.headers.get("location")!, "first-steps");
   assertEquals((await pool.list()).map((s) => [s.name, s.email, s.title]), [["guest", "guest@example.com", "Site guest"]]);
 });
 
-test("signup: with mail the link makes the site, once, and asks for the password only then", async () => {
+test("signup: with mail the link makes the site, once, and only when asked to", async () => {
   await app.settings["messaging.email"].address("sites@example.com");
   await set.invites("");
   await set.open(true);
   const me = await visitor("1.1.1.3");
-  assertEquals([me.page.includes("name=invite"), me.page.includes("name=pw")], [false, false]);
+  assertEquals(me.page.includes("name=invite"), false);
   assertEquals((await me.post({ request: wish("mine") })).ok, true);
   assertEquals(await pool.check({ name: "mine" }), undefined); // nothing yet
   const { to, text } = outbox.pop()!;
@@ -99,14 +100,30 @@ test("signup: with mail the link makes the site, once, and asks for the password
   assertStringIncludes(page, "data-create");
   assertStringIncludes(page, "mine.sites.localhost");
   assertEquals(await pool.check({ name: "mine" }), undefined);
-  assertEquals((await me.post({ create: { handle, pw: "short" } })).ok, false);
-  assertEquals((await me.post({ create: { handle, pw: PW } })).url, "http://mine.sites.localhost/login");
-  assertStringIncludes((await me.post({ create: { handle, pw: PW } })).message!, "no longer valid");
-  assertEquals(JSON.stringify(await app.db.query`SELECT * FROM ticket`).includes(PW), false);
+  assertEquals((await me.post({ create: { handle } })).url?.split("=")[0], "http://mine.sites.localhost/?sites_enter");
+  assertStringIncludes((await me.post({ create: { handle } })).message!, "no longer valid");
+});
+
+test("signup: the address comes from the title", async () => {
+  const { post, open } = await visitor("1.1.1.4");
+  const look = async (title: string) => (await post({ name: { title } }) as unknown as { name: string }).name;
+  assertEquals(await look("Bäckerei Müller & Söhne"), "baeckerei-mueller-soehne");
+  assertEquals([await look("Mine"), await look("Admin"), await look("AB"), await look("日本")], ["mine-2", "admin-2", "website-ab", "website"]);
+  assertEquals((await look("x".repeat(300))).length <= 40, true);
+  assertEquals(await post({ name: { chosen: "mine" } }), { name: "mine", message: "This address is already taken." } as unknown);
+  assertEquals((await post({ request: { title: "Ohne Adresse", email: "ohne@example.com" } })).ok, true);
+  assertStringIncludes(outbox.pop()!.text, "website ohne-adresse.sites.localhost:");
+
+  // the link brings the code, and says nothing about whether it is right
+  await app.settings[NAME].open(false);
+  await app.settings[NAME].invites("secret");
+  const at = `/?cmspid=${(await (await cms(app).node(nid)).page()).id}&invite=`;
+  for (const code of ["secret", "guess"]) assertStringIncludes(await open(at + code), `<input type=hidden name=invite value="${code}">`);
+  await app.settings[NAME].open(true);
 });
 
 test("signup: bad input, reserved and taken names", async () => {
-  for (const [i, change] of [{ name: "a" }, { name: "a.b" }, { name: "admin" }, { name: "mine" }, { title: "" }, { email: "x" }, { rules: "" }].entries()) {
+  for (const [i, change] of [{ name: "a" }, { name: "a.b" }, { name: "admin" }, { name: "mine" }, { title: "" }, { email: "x" }].entries()) {
     const { post } = await visitor("2.1.1." + i);
     assertEquals([change, (await post({ request: { ...wish("fine"), ...change } })).ok], [change, false]);
   }

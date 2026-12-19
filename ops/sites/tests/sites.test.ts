@@ -2,7 +2,7 @@ import { after, before, test } from "node:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { App, Db, pwHash, runAs, sys } from "@qino/qino";
+import { App, Db, runAs, sys } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import { assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
@@ -56,11 +56,25 @@ async function read<T>(file: string, fn: (db: Db) => Promise<T>) {
   await using db = new Db(`sqlite:${file}`);
   return await fn(db);
 }
-const create = async (name: string) => ask(manager, "create", { name, title: `Site ${name}`, email: `${name}@example.com`, pw: await pwHash(PW), lang: "de" });
+/** The owner, let in by the pool; `call` is the CMS API. */
+async function owner(name: string) {
+  const go = browser(), at = pool.url(name);
+  const page = await go(await ask(manager, "enter", { name }) as string);
+  const token = page.text.match(/"csrfToken":\s*"([^"]+)"/)![1];
+  await new Promise((done) => setTimeout(done, 50)); // the session is saved in the background
+  const call = (path: string, method: string, body: unknown) => go(`${at}api/${path}`, {
+    method, body: JSON.stringify(body), headers: { "content-type": "application/json", "x-csrf-token": token },
+  });
+  return { go, at, page, call };
+}
+const create = (name: string) => ask(manager, "create", { name, title: `Site ${name}`, email: `${name}@example.com`, lang: "de" });
 
 before(async () => {
   socket = await pool.listen(root + "/pool.sock");
-  await Promise.all(["one", "two"].map(create));
+  await Promise.all(["one", "two"].map(async (name) => {
+    await create(name);
+    assertEquals((await (await owner(name)).call("core/password", "PUT", { pw: PW })).status, 200);
+  }));
 });
 after(async () => {
   socket.close();
@@ -79,6 +93,28 @@ test("sites: names are DNS labels, and taken once", async () => {
   await assertRejects(() => ask(manager, "close"), Error, "unknown verb");
 });
 
+test("sites: a new owner is let in once, without a password, and is offered one", async () => {
+  await pool.prepare();
+  const spare = readdirSync(dir).filter((e) => e.startsWith(".new-"));
+  assertEquals(spare.length, 1);
+  await Promise.all(["new-one", "new-two"].map(create)); // the second finds nothing ready
+  assertEquals(existsSync(dir + spare[0]), false);
+  const link = await ask(manager, "enter", { name: "new-one" }) as string;
+  const { page } = await owner("new-one");
+  assertEquals([page.status, new URL(page.url).search, page.text.includes('qcms-mod="cont.my.password"')], [200, "", true]);
+  assertStringIncludes(page.text, "new-one@example.com");
+
+  const elsewhere = link.replace("new-one", "new-two");
+  for (const [url, inside] of [[elsewhere, false], [link, true], [link, false], [pool.url("new-one") + "?sites_enter=x", false]] as const)
+    assertEquals([url, (await browser()(url)).text.includes("name=core_login")], [url, !inside]);
+  const known = async (name: string) => read(`${dir}${name}/site.sqlite`, (db) => db.one`SELECT pw FROM usr WHERE username = ${name + "@example.com"}`);
+  assertEquals([await known("new-one"), await known("new-two")], ["", ""]);
+  // files of the CDN are there for all, and outlive a site
+  writeFileSync(dir + "new-one/cache/uncdn/shared.css", "x");
+  for (const name of ["new-one", "new-two"]) await ask(manager, "remove", { name });
+  assertEquals(readFileSync(dir + "one/cache/uncdn/shared.css", "utf8"), "x");
+});
+
 test("sites: a new one has its addresses from the first request on", async () => {
   await create("fresh");
   const { status, url } = await browser()(pool.url("fresh"));
@@ -91,7 +127,7 @@ test("sites: the owner signs in as editor, not as superuser, and only on the own
   assertEquals(me.page.status, 200);
   assertEquals(me.page.text.includes("name=core_login"), false);
   assertEquals(existsSync(dir + "one/data/starter.cms/superuser.txt"), false);
-  assertEquals(readFileSync(dir + "one/site.json", "utf8").includes('"pw"'), false);
+  assertEquals(readFileSync(dir + "one/site.json", "utf8").includes("fresh"), false);
 
   const file = dir + "one/site.sqlite";
   assertEquals(await read(file, (db) => db.one`SELECT COUNT(*) FROM usr WHERE superuser = ${true} AND active = ${true}`), 0);
@@ -128,13 +164,10 @@ test("sites: the owner may write pages, but no server code, template or script",
 });
 
 test("sites: an operator's module stays shut, even when the owner gets one into a page", async () => {
-  const me = await login("two", "two@example.com"), file = dir + "two/site.sqlite";
+  const me = await owner("two"), file = dir + "two/site.sqlite";
   const home = await read(file, (db) => db.one`SELECT id FROM page WHERE name = 'home'`);
   const modules = ["cms.backend.superuser.module", "cms.backend.system.health", "cms.backend.users"]; // the last one is the owner's
-  const csrf = (await me.go(me.at)).text.match(/"csrfToken":\s*"([^"]+)"/)![1];
-  const call = (path: string, method: string, body: unknown) => me.go(`${me.at}api/cms/node/${path}`, {
-    method, body: JSON.stringify(body), headers: { "content-type": "application/json", "x-csrf-token": csrf },
-  });
+  const call = (path: string, method: string, body: unknown) => me.call("cms/node/" + path, method, body);
   const xml = `<page>${modules.map((module) => `<cont module="${module}"/>`).join("")}</page>`;
   assertEquals((await call(`${home}/settings/childXML`, "PUT", { value: xml })).status, 200);
   assertEquals((await call(`${home}/children`, "POST", { title: "trick" })).status, 200);

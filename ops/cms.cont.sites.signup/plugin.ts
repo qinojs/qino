@@ -3,7 +3,7 @@ import { ask } from "@qino/qino/sites";
 import { check } from "@qino/qino/ticket";
 import * as u2 from "@qino/qino/u2";
 
-import api, { MIN_PW, NAME, PURPOSE, terms, TICKET_PARAM } from "./nodeApi.ts";
+import api, { NAME, PURPOSE, terms, TICKET_PARAM } from "./nodeApi.ts";
 
 import type { App, Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -42,38 +42,37 @@ async function body(node: Node, ctx: Ctx) {
   const app = node.app;
   const t = app.t.in(NAME);
   const id = `sitesSignup${node.id}`;
-  const password = () => html.async`<tr>
-        <th><label for=${id}pw>${t`Password`}</label>
-        <td><input id=${id}pw type=password name=pw autocomplete=new-password minlength=${MIN_PW} maxlength=200 required>`;
 
   const handle = ctx.req.query[TICKET_PARAM];
   if (handle) {
     // opening the link only looks: mail scanners do that too
     const ticket = await check(app, handle, PURPOSE);
     if (!ticket) return html.async`<p>${t`This link is no longer valid. Please start again.`}</p>`;
-    const { name, email } = ticket.data as { name: string; email: string };
-    return html.async`<form data-create>
+    const { name } = ticket.data as { name: string };
+    return html.async`<form method=post data-create>
       <input type=hidden name=handle value="${handle}">
-      <input type=hidden autocomplete=username value="${email}">
       <p><strong>${name}${suffix(app)}</strong></p>
-      <table class="u2-table -Flex -NoSideGaps">
-        ${password()}
-        <tr><th><td><button>${t`Create website`}</button>
-      </table>
+      <button>${t`Create website`}</button>
       <output class=-msg></output>
     </form>`;
   }
 
-  const { confirm, invited, closed } = await terms(app);
+  const { invited, closed } = await terms(app);
   const rest = closed ? "" : await suffix(app).catch((e) => (console.error("[sites.signup]", e), ""));
   if (!rest) return html.async`<p>${t`Sign-up is closed at the moment.`}</p>`;
   const rules = await node.cms.text(node, "rules", {
     tag: "span",
-    initial: { en: "I follow the rules.", de: "Ich halte mich an die Regeln.", fr: "Je respecte les règles.", it: "Rispetto le regole." },
+    initial: {
+      en: "By creating a website you accept the rules.", de: "Mit dem Erstellen akzeptieren Sie die Regeln.",
+      fr: "En créant un site, vous acceptez les règles.", it: "Creando un sito accettate le regole.",
+    },
   });
-  return html.async`<form data-request>
+  // a code in the link is not judged here: this would tell right from wrong without counting
+  const invite = ctx.req.query.invite;
+  return html.async`<form method=post data-request>
+    ${invited && invite ? html`<input type=hidden name=invite value="${invite}">` : ""}
     <table class="u2-table -Flex -NoSideGaps">
-      ${invited ? html.async`<tr>
+      ${invited && !invite ? html.async`<tr>
         <th><label for=${id}invite>${t`Invitation code`}</label>
         <td><input id=${id}invite name=invite autocomplete=off required>` : ""}
       <tr>
@@ -81,15 +80,17 @@ async function body(node: Node, ctx: Ctx) {
         <td><input id=${id}title name=title maxlength=80 autocomplete=organization required>
       <tr>
         <th><label for=${id}name>${t`Address`}</label>
-        <td class=-address><input id=${id}name name=name minlength=3 maxlength=40 autocapitalize=none spellcheck=false required><span>${rest}</span>
+        <td class=-address>
+          <output for=${id}title class=-name>…</output>
+          <input id=${id}name name=name maxlength=40 autocapitalize=none spellcheck=false hidden>
+          <span>${rest}</span>
+          <button type=button data-choose>${t`Change`}</button>
+          <output class=-wrong></output>
       <tr>
         <th><label for=${id}email>${t`E-Mail`}</label>
         <td><input id=${id}email type=email name=email maxlength=191 autocomplete=email required>
-      ${confirm ? "" : password()}
-      <tr>
-        <th>
-        <td><label><input type=checkbox name=rules value=1 required> ${rules}</label>
       <tr><th><td><button>${t`Create website`}</button>
+      <tr><th><td>${rules}
     </table>
     <output class=-msg></output>
   </form>`;
