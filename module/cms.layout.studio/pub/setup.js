@@ -1,0 +1,381 @@
+// The setup bar: choices beside the real page, which shows each one at once. Nothing is stored before "Apply".
+import { api } from "@qino/pub/api.js";
+import { html } from "@qino/pub/html.js";
+import { t as T } from "@qino/pub/t.js";
+import { alert } from "@qino/u2/js/dialog/dialog.js";
+
+import { alike, dominant, isDark, palettes, toOklch } from "./colors.js";
+import { CHOICES, COLORS, family, fontVars, PAIRS, samples } from "./design.js";
+
+const t = T.in("cms.layout.studio");
+
+const TITLES = {
+  nav: t`Position`, scheme: t`Light or dark`, width: t`Content width`, head: t`Header`, foot: t`Footer`, brand: t`Logo and name`,
+  pair: t`Pairs`, size: t`Size of headings`, weight: t`Weight of headings`, shape: t`Corners`, space: t`Spacing`,
+};
+const LABELS = {
+  nav: { top: t`Top`, center: t`Centered`, side: t`Side`, float: t`Floating`, menu: t`Menu button` },
+  scheme: { light: t`Light`, dark: t`Dark`, auto: t`By device` },
+  width: { narrow: t`Narrow`, normal: t`Medium`, wide: t`Wide`, full: t`Full` },
+  head: { plain: t`Plain`, line: t`Line`, fill: t`Color` },
+  foot: { plain: t`Plain`, fill: t`Color` },
+  brand: { both: t`Both`, logo: t`Only logo` },
+  pair: { brand: t`Standard`, clear: t`Clear`, soft: t`Soft`, elegant: t`Elegant`, classic: t`Classic`, technical: t`Technical` },
+  size: { quiet: t`Small`, normal: t`Medium`, loud: t`Large` },
+  weight: { light: t`Light weight`, normal: t`Medium`, bold: t`Bold` },
+  shape: { square: t`Square`, soft: t`Soft`, round: t`Round` },
+  space: { compact: t`Compact`, normal: t`Medium`, airy: t`Airy` },
+};
+const PALETTES = { clear: t`Clear`, tinted: t`Tinted`, warm: t`Warm`, strong: t`Strong`, swapped: t`Swapped` };
+const COLOR_NAMES = { primaryColor: t`Main color`, accentColor: t`Accent`, backgroundColor: t`Background` };
+const KINDS = { "*": t`Recommended`, "": t`All`, s: t`Sans serif`, r: t`Serif`, d: t`Display`, h: t`Handwriting`, m: t`Monospace` };
+/** To start from without a logo. */
+const SEEDS = ["#2f5d50", "#1f5fd1", "#b8432f", "#6b3fa0", "#c98a1b", "#1d1f24"];
+
+let bar; // one at a time
+
+export async function open(id) {
+  if (bar) return;
+  const page = document.querySelector("#container.studio"), root = document.documentElement;
+  if (!page) return alert(await t`Open a page that uses this layout first.`);
+  bar = document.createElement("div");
+  try {
+    const node = api.cms.node(id);
+    const stored = await node.api.post({ do: "get" });
+    if (!stored) return bar = undefined;
+    await show(node, stored, page, root);
+  } catch (e) {
+    bar = undefined;
+    throw e;
+  }
+}
+
+async function show(node, stored, page, root) {
+  const shadow = bar.attachShadow({ mode: "open" }); // the design changed here must not reach the bar itself
+  const sheet = new CSSStyleSheet();
+  const file = (name) => fetch(new URL(name, import.meta.url));
+  const [css, fonts] = await Promise.all([file("setup.css").then((r) => r.text()), file("fonts.json").then((r) => r.json())]);
+  sheet.replaceSync(css);
+  shadow.adoptedStyleSheets = [sheet];
+
+  const radios = (key, draw) => html.async`<fieldset class="-choice -${key}"><legend>${TITLES[key]}</legend><div>${
+    Object.keys(LABELS[key]).map((value) => html.async`<label><input type=radio name="${key}" value="${value}">${draw?.(value) ?? ""}<span>${LABELS[key][value]}</span></label>`)
+  }</div></fieldset>`;
+  const box = document.createElement("form");
+  box.innerHTML = await html.async`
+    <header><h2>${t`Set up website`}</h2></header>
+    <div class=-scroll>
+      <section>
+        <h3>${t`Logo`}</h3>
+        <label class=-drop><input type=file name=logo accept="image/*"><img alt="" hidden><span>${t`Choose or drop a picture`}</span></label>
+        <button type=button class=-remove hidden>${t`Remove logo`}</button>
+      </section>
+      <section>
+        <h3>${t`Colors`}</h3>
+        <div class=-seeds></div>
+        <fieldset class=-palettes><legend>${t`Suggestions`}</legend><div></div></fieldset>
+        <p class=-hint role=status></p>
+        ${radios("scheme")}
+      </section>
+      <section>
+        <h3>${t`Navigation`}</h3>
+        ${radios("nav", (value) => html`<i class="-mini -${value}" aria-hidden=true><b></b><em></em></i>`)}
+        <label class=-check><input type=checkbox name=stick><span>${t`Stays visible when scrolling`}</span></label>
+      </section>
+      <section>
+        <h3>${t`Font`}</h3>
+        ${radios("pair", (value) => html`<i class=-sample data-pair="${value}" aria-hidden=true>Aa</i>`)}
+        <div class=-own>
+          <button type=button popovertarget=fonts data-for=heading><span>${t`Headings`}</span><b></b></button>
+          <button type=button popovertarget=fonts data-for=text><span>${t`Text`}</span><b></b></button>
+        </div>
+      </section>
+      <details>
+        <summary>${t`More settings`}</summary>
+        <div class=-colors>${Object.keys(COLORS).map((key) => html.async`<label><input type=color name="${key}"><span>${COLOR_NAMES[key]}</span></label>`)}</div>
+        ${["width", "brand", "head", "foot", "size", "weight", "shape", "space"].map((key) => radios(key))}
+      </details>
+      ${stored.files.length ? html.async`<details><summary>${t`For developers`}</summary>${stored.files.map((f) => html`<a target=_blank rel=noopener data-key="${f.key}" href="${f.url}">${f.key}</a>`)}</details>` : ""}
+    </div>
+    <footer><button type=submit>${t`Apply`}</button><button type=button class=-cancel>${t`Cancel`}</button></footer>
+    <div popover id=fonts>
+      <header><h2></h2><button type=button popovertarget=fonts popovertargetaction=hide>${t`Done`}</button></header>
+      <div class=-find>
+        <input type=search name=find aria-label="${t`Search`}" placeholder="${t`Search`}">
+        <select name=kind aria-label="${t`Kind`}">${Object.keys(KINDS).map((kind) => html.async`<option value="${kind}">${KINDS[kind]}`)}</select>
+      </div>
+      <div class=-list></div>
+    </div>`;
+  shadow.append(box);
+  const $ = (sel) => box.querySelector(sel);
+
+  // ── What is chosen, and what the page looked like before
+  const inForce = (name) => { // a color as it was chosen, as #rrggbb: <html> has it, <body> its day or night side
+    const probe = Object.assign(document.createElement("i"), { hidden: true });
+    root.append(probe);
+    probe.style.color = `var(${name})`;
+    const c = canvas(1, 1);
+    c.fillStyle = getComputedStyle(probe).color;
+    c.fillRect(0, 0, 1, 1);
+    probe.remove();
+    return "#" + [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join("");
+  };
+  const now = {
+    design: { ...stored.design },
+    brand: Object.fromEntries(Object.entries(COLORS).map(([key, name]) => [key, inForce(name)])),
+    logo: undefined, // untouched; else a data url, or null for none
+  };
+  const touched = new Set(); // a color nobody chose stays the layout's
+  const untouched = () => !touched.size && !Object.values(stored.brand).some(Boolean);
+  const before = { design: { ...stored.design }, images: [...page.querySelectorAll(".-brand")].map((el) => el.querySelector("img")?.cloneNode()) };
+
+  /** A soft passage from one look to the next, where the browser has it and motion is welcome. */
+  const change = (fn) => {
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return fn();
+    document.startViewTransition(fn).ready.catch(() => {}); // skipped by the next one
+  };
+  const paint = () => {
+    for (const key of Object.keys(CHOICES)) page.dataset[key] = now.design[key];
+    for (const key of touched) root.style.setProperty(COLORS[key], now.brand[key]);
+    for (const [name, value] of fontVars(now.design, fonts)) root.style.setProperty(name, value);
+  };
+  const pair = () => Object.keys(PAIRS).find((key) => PAIRS[key][0] === now.design.heading && PAIRS[key][1] === now.design.text);
+  const sync = () => {
+    for (const key of Object.keys(LABELS)) for (const input of box.querySelectorAll(`[name="${key}"]`))
+      input.checked = input.value === (key === "pair" ? pair() : now.design[key]);
+    for (const [key, value] of Object.entries(now.brand)) $(`[name="${key}"]`).value = value;
+    $("[name=stick]").checked = now.design.stick === "yes";
+    $(".-check").hidden = ["side", "float"].includes(now.design.nav); // they always stay
+    for (const button of box.querySelectorAll("[data-for]")) {
+      const font = now.design[button.dataset.for], name = button.querySelector("b");
+      name.style.fontFamily = font && `"${family(font, fonts[font])}"`;
+      if (font) name.textContent = font;
+      else LABELS.pair.brand.then((text) => { name.textContent = text; });
+    }
+    for (const button of box.querySelectorAll("[data-palette]")) button.ariaPressed = button.dataset.palette === taken();
+  };
+  const logo = (src) => {
+    for (const brand of page.querySelectorAll(".-brand")) {
+      brand.querySelector("img")?.remove();
+      if (src) brand.prepend(Object.assign(new Image(), { src, alt: "" }));
+    }
+    const img = $(".-drop img");
+    img.hidden = !src;
+    $(".-remove").hidden = !src;
+    $(".-brand").hidden = !src;
+    if (src) img.src = src;
+  };
+
+  // ── Colors
+  // Colors taken from the suggestions follow a new logo, colors set by hand stay. What they are shows by itself:
+  // they still are one of the suggestions.
+  let offered = {};
+  const taken = () => Object.keys(offered).find((key) => Object.keys(COLORS).every((color) => alike(offered[key][color], now.brand[color])));
+  const offer = (main, second) => {
+    offered = palettes(main, second);
+    const into = $(".-palettes div");
+    into.replaceChildren(...Object.entries(offered).map(([key, p]) => {
+      const button = Object.assign(document.createElement("button"), { type: "button", title: PALETTES[key] });
+      button.dataset.palette = key;
+      button.style.background = p.backgroundColor;
+      for (const color of [p.primaryColor, p.accentColor]) {
+        const dot = document.createElement("i");
+        dot.style.background = color;
+        button.append(dot);
+      }
+      const label = document.createElement("span");
+      PALETTES[key].then((text) => { label.textContent = text; button.title = text; });
+      button.append(label);
+      return button;
+    }));
+  };
+  const hint = async (text) => { $(".-hint").textContent = await text ?? ""; };
+  const take = (colors) => {
+    Object.assign(now.brand, colors);
+    hint();
+    for (const key of Object.keys(colors)) touched.add(key);
+    change(paint);
+    sync();
+  };
+  const choose = async (file) => {
+    if (!file?.type.startsWith("image/")) return;
+    const src = await dataUrl(file), rgba = await pixels(src), colors = dominant(rgba), kind = untouched() ? "clear" : taken();
+    now.logo = src;
+    now.design.ink = isDark(rgba) ? "dark" : "any";
+    change(() => { logo(src); paint(); });
+    if (!colors.length) return;
+    offer(...colors);
+    if (kind) return take(offered[kind]);
+    sync();
+    await hint(t`Your own colors stay. One click on a suggestion takes those of the new logo.`);
+  };
+
+  // ── Fonts: the chosen ones and whatever of the list comes into view
+  let role = "heading"; // whose font the list chooses
+  const list = $(".-list"), popover = $("#fonts");
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) if (isIntersecting) {
+      seen.unobserve(target);
+      const font = target.querySelector("input").value;
+      if (font) load(font, fonts[font]).then(() => { target.style.fontFamily = `"${family(font, fonts[font])}"`; });
+    }
+  }, { root: list });
+  const find = () => {
+    const words = $("[name=find]").value.trim().toLowerCase(), kind = $("[name=kind]").value;
+    for (const label of list.children) {
+      const font = label.firstChild.value;
+      label.hidden = font ? (words ? !font.toLowerCase().includes(words) : !fonts[font].includes(kind)) : !!words;
+    }
+  };
+  popover.addEventListener("beforetoggle", async (e) => {
+    if (e.newState !== "open") return;
+    if (!list.children.length) for (const font of ["", ...Object.keys(fonts)]) {
+      const label = document.createElement("label"), name = document.createElement("span");
+      label.append(Object.assign(document.createElement("input"), { type: "radio", name: "font", value: font }), name);
+      if (font) name.textContent = font;
+      else LABELS.pair.brand.then((text) => { name.textContent = text; });
+      list.append(label);
+      seen.observe(label);
+    }
+    $("[name=find]").value = "";
+    $("[name=kind]").value = "*";
+    for (const input of list.querySelectorAll("input")) input.checked = input.value === now.design[role];
+    if (now.design[role] && !fonts[now.design[role]].includes("*")) $("[name=kind]").value = "";
+    find();
+    $("#fonts h2").textContent = await (role === "heading" ? t`Headings` : t`Text`);
+    requestAnimationFrame(() => list.querySelector(":checked")?.parentNode.scrollIntoView({ block: "center" }));
+  });
+
+  const { signal, abort } = (() => { const c = new AbortController(); return { signal: c.signal, abort: () => c.abort() }; })();
+  const on = (type, fn) => box.addEventListener(type, (e) => Promise.resolve(fn(e)).catch((err) => alert(err.message)), { signal });
+  on("input", ({ target }) => {
+    if (target.name === "find") return find();
+    if (target.name in COLORS) {
+      now.brand[target.name] = target.value;
+      touched.add(target.name);
+      if (target.name === "backgroundColor") {
+        if (isNight(target.value)) now.design.scheme = "dark";
+        else if (now.design.scheme === "dark") now.design.scheme = "light";
+      }
+      paint(); // dragging in the picker: no transition
+    }
+  });
+  on("change", async ({ target }) => {
+    const { name, value } = target;
+    if (name === "logo") return choose(target.files[0]);
+    if (name === "kind") { $("[name=find]").value = ""; return find(); }
+    if (name in COLORS) {
+      if (name === "primaryColor" && $(".-drop img").hidden) offer(value); // with a logo, its suggestions stay
+      return sync();
+    }
+    if (name === "font") now.design[role] = value;
+    else if (name === "pair") [now.design.heading, now.design.text] = PAIRS[value];
+    else if (name === "stick") now.design.stick = target.checked ? "yes" : "no";
+    else if (name in CHOICES) now.design[name] = value;
+    else return;
+    if (name === "scheme" && value !== "dark" && isNight(now.brand.backgroundColor)) { // a light page needs light paper
+      now.brand.backgroundColor = "#ffffff";
+      touched.add("backgroundColor");
+    }
+    sync();
+    if (name === "font" || name === "pair") await ready();
+    change(paint);
+  });
+  const ready = () => Promise.all([now.design.heading, now.design.text].filter(Boolean).map((font) => load(font, fonts[font])));
+  on("click", (e) => {
+    role = e.target.closest("[data-for]")?.dataset.for ?? role; // before the list opens
+    const palette = e.target.closest("[data-palette]"), seed = e.target.closest("[data-seed]"), file = e.target.closest("[data-key]");
+    if (palette) return take(offered[palette.dataset.palette]);
+    if (seed) { offer(seed.dataset.seed); return take(offered.clear); }
+    if (file) return node.api.post({ do: "open", key: file.dataset.key }); // there before the editor asks for it
+    if (e.target.closest(".-remove")) { now.logo = null; now.design.ink = "any"; $("[name=logo]").value = ""; return change(() => logo("")); }
+    if (e.target.closest(".-cancel")) {
+      for (const key of touched) root.style.removeProperty(COLORS[key]);
+      now.design = before.design;
+      change(() => {
+        touched.clear();
+        paint();
+        for (const [name] of fontVars(now.design, fonts)) root.style.removeProperty(name); // the page's own are back
+        if (now.logo !== undefined) [...page.querySelectorAll(".-brand")].forEach((el, i) => {
+          el.querySelector("img")?.remove();
+          if (before.images[i]) el.prepend(before.images[i]);
+        });
+      });
+      close();
+    }
+  });
+  on("dragover", (e) => e.preventDefault());
+  on("drop", (e) => { e.preventDefault(); return choose(e.dataTransfer.files[0]); });
+  on("submit", async (e) => {
+    e.preventDefault();
+    const button = $("[type=submit]");
+    button.disabled = true;
+    try {
+      await node.api.post({
+        do: "save", design: now.design, brand: Object.fromEntries([...touched].map((key) => [key, now.brand[key]])),
+        ...(now.logo !== undefined && { logo: now.logo }),
+      });
+      close(); // the page is already what was stored
+    } finally { button.disabled = false; }
+  });
+
+  // ── Beside the page, not over it; the CMS's own tools wait
+  const panel = globalThis.cms?.panelRoot?.host;
+  const close = () => {
+    abort();
+    seen.disconnect();
+    bar.remove();
+    bar = undefined;
+    root.style.removeProperty("margin");
+    if (panel) panel.style.display = "";
+  };
+  for (const seed of SEEDS) {
+    const button = Object.assign(document.createElement("button"), { type: "button", ariaLabel: seed });
+    button.dataset.seed = seed;
+    button.style.background = seed;
+    $(".-seeds").append(button);
+  }
+  if (panel) panel.style.display = "none";
+  document.body.append(bar);
+  root.style.margin = innerWidth > 800 ? `0 0 0 ${box.offsetWidth}px` : `0 0 ${box.offsetHeight}px`; // beside the page, on a phone below it
+  logo(stored.logo);
+  const colors = stored.logo ? await pixels(stored.logo).then(dominant).catch(() => []) : [];
+  offer(...colors.length ? colors : [now.brand.primaryColor, stored.brand.accentColor ? now.brand.accentColor : undefined]);
+  sync();
+  ready();
+  for (const el of box.querySelectorAll("[data-pair]")) {
+    const [font] = PAIRS[el.dataset.pair];
+    if (font) load(font, fonts[font]).then(() => { el.style.fontFamily = `"${family(font, fonts[font])}"`; });
+  }
+  $("[name=logo]").focus({ preventScroll: true });
+}
+
+const isNight = (color) => toOklch(color)[0] < .5;
+
+/** A font for this visit; after saving, the page links its stylesheets itself. */
+const load = async (font, info) => {
+  const name = family(font, info);
+  if ([...document.fonts].some((face) => face.family.replace(/"/g, "") === name)) return;
+  await Promise.all(samples(font, info).map(([url, weight]) => {
+    const face = new FontFace(name, `url(${url})`, { weight });
+    document.fonts.add(face);
+    return face.load().catch(() => {});
+  }));
+};
+
+const canvas = (width, height) => Object.assign(document.createElement("canvas"), { width, height }).getContext("2d", { willReadFrequently: true });
+
+async function pixels(src) {
+  const img = Object.assign(new Image(), { src }), size = 96;
+  await img.decode();
+  const c = canvas(size, size);
+  c.drawImage(img, 0, 0, size, size); // squeezed: only the amounts count
+  return c.getImageData(0, 0, size, size).data;
+}
+
+const dataUrl = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(file);
+});

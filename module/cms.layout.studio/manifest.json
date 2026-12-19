@@ -1,0 +1,13 @@
+{
+  "name": "cms.layout.studio",
+  "description": "A layout set up by clicking, live on the page: logo, colors read from it, navigation, fonts and shapes.",
+  "dependencies": [
+    "cms", "cms.templateParser", "identity", "u2", "uncdn", "fileEditor",
+    "cms.cont.nav", "cms.cont.lang.choose", "cms.cont.flexible", "cms.cont.section", "cms.cont.text"
+  ],
+  "files": [
+    "README.md", "locale/de.json", "locale/fr.json", "locale/it.json", "manifest.json", "plugin.ts",
+    "pub/colors.js", "pub/design.js", "pub/fonts.json", "pub/main.css", "pub/main.js", "pub/module.svg", "pub/setup.css", "pub/setup.js",
+    "pub/widget.js", "template.html"
+  ]
+}

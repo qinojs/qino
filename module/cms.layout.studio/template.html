@@ -1,0 +1,26 @@
+<div id=container class=studio
+  data-nav="{{cms.layout.studio.nav}}" data-stick="{{cms.layout.studio.stick}}" data-scheme="{{cms.layout.studio.scheme}}"
+  data-width="{{cms.layout.studio.width}}" data-brand="{{cms.layout.studio.brand}}" data-ink="{{cms.layout.studio.ink}}"
+  data-head="{{cms.layout.studio.head}}" data-foot="{{cms.layout.studio.foot}}" data-size="{{cms.layout.studio.size}}"
+  data-weight="{{cms.layout.studio.weight}}" data-shape="{{cms.layout.studio.shape}}" data-space="{{cms.layout.studio.space}}">
+  <a class=-skip href=#content>{{cms.layout.studio.skip}}</a>
+  <header id=head>
+    <u2-responsive class="u2-width -bar" strategies=menu mutation>
+      <a href="/" class=-brand>{{identity.brand.logo}}<span>{{identity.name|Home}}</span></a>
+      <button type=button class=-open popovertarget=head-nav>
+        <svg viewBox="0 0 24 24" width=20 height=20 aria-hidden=true><path d="M3 8h18M3 16h18" /></svg>
+        <span>{{cms.layout.studio.menu}}</span>
+      </button>
+      <div id=head-nav popover>
+        <button type=button class=-close popovertarget=head-nav popovertargetaction=hide>{{cms.layout.studio.close}}</button>
+        <cms-cont name=nav module=cms.cont.nav node=layout />
+      </div>
+      <cms-cont name=lang module=cms.cont.lang.choose node=layout />
+      <div class=-action><div cms-text=action node=layout if></div></div>
+    </u2-responsive>
+  </header>
+  <main id=content tabindex=-1><cms-cont name=main /></main>
+  <footer id=foot>
+    <div class=u2-width><cms-cont name=foot node=layout /></div>
+  </footer>
+</div>

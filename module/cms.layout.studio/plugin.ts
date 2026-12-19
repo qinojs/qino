@@ -1,0 +1,119 @@
+import { fileURLToPath } from "node:url";
+import { fs, hee } from "@qino/qino";
+import { ADMIN, WRITE } from "@qino/qino/cms";
+import { moduleTemplate } from "@qino/qino/cms.templateParser";
+import { editorUrl } from "@qino/qino/fileEditor";
+import { file as identityFile } from "@qino/qino/identity";
+import * as u2 from "@qino/qino/u2";
+
+import manifest from "./manifest.json" with { type: "json" };
+import { CHOICES, COLORS, design, FONT_CDN, fontVars, sheets } from "./pub/design.js";
+import FONTS from "./pub/fonts.json" with { type: "json" };
+
+import type { App, Ctx, TemplatePlaceholder } from "@qino/qino";
+import type { Node } from "@qino/qino/cms";
+
+const { name } = manifest;
+const U2_VERSION = "2.0.0-beta.31"; // pinned: the css is written against it
+const U2_ASSETS = [
+  "css/norm/norm.css", "css/base/base.css",
+  "css/classless/variables.css", "css/classless/classless.css", "css/classless/more.css",
+  "class/width/width.css", "class/grid/grid.css", "class/flex/flex.css",
+  "el/responsive/responsive.css", "el/responsive/responsive.js", "u2/auto.js",
+];
+const SITE_CSS = "/* Styles of this site: they come last and win. */\n";
+
+/** The choices sit on the layout page: one design for every page that uses the layout. */
+const chosen = async (node: Node) => design((await node.cms.layoutPage(name)).settings.design(), FONTS);
+
+export const templatePlaceholders: Record<string, TemplatePlaceholder<Node>> = {
+  ...Object.fromEntries(Object.keys(CHOICES).map((key) => [key, async (_app: App, node: Node) => ({ text: (await chosen(node))[key] })])),
+  skip: async (app) => ({ text: await app.t.in(name)`Skip to content` }),
+  menu: async (app) => ({ text: await app.t.in(name)`Menu` }),
+  close: async (app) => ({ text: await app.t.in(name)`Close` }),
+};
+
+async function render(node: Node, { ctx }: { ctx: Ctx }) {
+  const { styles, inlineStyles, scripts, link } = ctx.res.html;
+  scripts.add(ctx.req.moduleUrl + "cms/pub/js/cms.js");
+  u2.pin(ctx, U2_VERSION);
+  u2.assets(ctx, U2_ASSETS);
+  // their media keeps them from blocking the first paint; norm and base are layered, so order is no matter
+  link["@u2/css/base/print.css"] = { rel: "stylesheet", media: "print" };
+  link["@u2/css/base/nomotion.css"] = { rel: "stylesheet", media: "(prefers-reduced-motion)" };
+  await u2.identity(ctx);
+  const look = await chosen(node), fonts = new Set([look.text, look.heading].filter(Boolean));
+  if (fonts.size) {
+    for (const source of FONT_CDN) ctx.res.csp["style-src"][source] = true; // uncdn serves from this site what is listed here
+    for (const font of fonts) for (const url of sheets(font, FONTS[font as keyof typeof FONTS])) styles.add(url);
+    inlineStyles.add(`html{${fontVars(look, FONTS).map(([key, value]) => `${key}:${value}`).join(";")}}`);
+  }
+
+  const template = moduleTemplate(node.module!);
+  const fresh = !(await node.conts()).some((c) => c.vs.name === "main");
+  const out = await template.render(node);
+  return fresh && await starter(node) ? template.render(node) : out;
+}
+
+/** A new main starts with a section whose text holds an editable h1; an emptied main stays empty. */
+async function starter(page: Node) {
+  const main = (await page.conts()).find((c) => c.vs.name === "main");
+  if (main?.vs.module !== "cms.cont.flexible" || (await main.conts()).length) return false;
+  await page.app.db.transaction(async () => {
+    await main.settings.__inited(true);
+    const section = await main.createCont({ module: "cms.cont.section" });
+    const text = await section.cont("main", "cms.cont.text");
+    for (const lang of page.app.languages.all)
+      await text.text("main", lang, `<h1>${hee((await page.showTitle(lang)).plain())}</h1>`);
+  });
+  return true;
+}
+
+/** For the setup bar. Who may write the layout page designs the site; its files are only for ADMIN. */
+async function api(node: Node, vars: Record<string, unknown>) {
+  if (!["get", "save", "open"].includes(String(vars.do))) return;
+  const { app } = node, layout = await node.cms.layoutPage(name), access = await layout.access();
+  if (access < WRITE) return;
+  const { file, css, shipped } = moduleTemplate(node.module!);
+  const files = { "template.html": file, "main.css": css };
+
+  if (vars.do === "open") { // code runs in the app's origin
+    const key = vars.key as keyof typeof files;
+    if (access < ADMIN || !Object.hasOwn(files, key) || await fs.isFile(files[key], { ttl: 0 })) return;
+    await fs.mkdir(files[key].replace(/[^/]+$/, ""));
+    await fs.write(files[key], key === "main.css" ? SITE_CSS : await fs.text(fileURLToPath(shipped)), { createNew: true });
+    return;
+  }
+  if (vars.do === "save") {
+    const { logo } = vars, brand = Object(vars.brand), colors = app.settings.identity.brand;
+    for (const key of Object.keys(COLORS)) if (/^#[\da-f]{6}$/i.test(brand[key])) await colors[key](brand[key]);
+    if (logo !== undefined) await setLogo(app, logo);
+    await layout.settings.design(design(Object(vars.design), FONTS));
+    return { done: true };
+  }
+  const { primaryColor, accentColor, backgroundColor } = app.settings.identity.brand;
+  const [primary, accent, background, logo] = await Promise.all([primaryColor, accentColor, backgroundColor, identityFile(app, "logo")]);
+  return {
+    design: design(layout.settings.design(), FONTS),
+    brand: { primaryColor: primary, accentColor: accent, backgroundColor: background },
+    logo: logo ? await logo.url() : "",
+    files: access >= ADMIN ? Object.entries(files).map(([key, path]) => ({ key, url: editorUrl(path) })).filter((f) => f.url) : [],
+  };
+}
+
+/** The identity's logo: a data url, or null for none. */
+async function setLogo(app: App, source: unknown) {
+  const old = await identityFile(app, "logo"), table = app.db.table("identity_file");
+  if (source === null) await table.delete("logo");
+  else {
+    if (!String(source).startsWith("data:image/")) throw new Error("Choose an image");
+    const fresh = await app.dbFiles.add(String(source));
+    if (!fresh.mime.startsWith("image/")) { await fresh.remove(); throw new Error("Choose an image"); }
+    await fresh.access(true);
+    await table.ensure({ name: "logo", file_id: fresh.id });
+    if (old?.id === fresh.id) return;
+  }
+  if (old && !await old.used()) await old.remove();
+}
+
+export const cms = { node: { css: ["pub/main.css"], js: ["pub/main.js"], render, widget: "pub/widget.js", api } };

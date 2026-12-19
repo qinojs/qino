@@ -1,0 +1,28 @@
+# cms.layout.studio
+
+A frontend layout that is set up by clicking. *Settings → Design → Set up website* opens a bar beside the page, and the
+page shows every choice at once. Nothing is stored before *Apply*.
+
+- **Logo:** uploaded or dropped. Its colors are read in the browser ([pub/colors.js](pub/colors.js)) and become
+  suggestions. A dark logo gets a white plate on dark pages.
+- **Colors:** a suggestion, or main color, accent and background one by one. They are the brand of `identity`, so mails
+  and other modules have them too. Colors taken from a suggestion follow a new logo; colors set by hand stay, and the new
+  logo's are one click away. Nothing stores which it is: the colors still equal a suggestion, or they do not.
+- **Light, dark or by device:** the chosen colors are the day side, the night side is derived from them. Text, links and
+  buttons are derived too, so that they stay readable.
+- **Navigation:** at the top, centered, at the side, floating or behind a menu button, and it may stay in view. Where the
+  list does not fit, `u2-responsive` turns it into the menu button. An optional button beside it is a text on the page.
+- **Font:** pairs that go together, or any Google font for headings and for text ([pub/fonts.json](pub/fonts.json), as
+  packaged by Fontsource). Visitors get them from this site, through `uncdn`; only the open setup bar asks the CDN.
+  *Standard* is the identity's font, else the device's.
+- **More settings:** content width (u2's `--width`), logo and name, header, footer, headings, corners, spacing.
+
+## How it works
+
+One [template](template.html) for every look. Each choice is a data attribute on `#container`, the rest is
+[CSS](pub/main.css), which is why a click needs no request. [pub/design.js](pub/design.js) lists the choices for server
+and browser; a new one needs an entry there, its labels in [pub/setup.js](pub/setup.js) and its CSS.
+
+The choices are the setting `design` of the global layout page: one design for all pages with this layout. Who may
+write that page may design. `template.html` and `main.css` can be replaced by the site's own copies (*For developers* in
+the bar, ADMIN only); without them the site follows the module.
