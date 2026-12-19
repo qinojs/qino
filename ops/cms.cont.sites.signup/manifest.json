@@ -1,0 +1,23 @@
+{
+  "name": "cms.cont.sites.signup",
+  "description": "Form with which visitors create a website of their own, after confirming their address or with an invitation code.",
+  "dependencies": [
+    "cms",
+    "messaging.email",
+    "sites",
+    "ticket",
+    "u2"
+  ],
+  "files": [
+    "README.md",
+    "locale/de.json",
+    "locale/fr.json",
+    "locale/it.json",
+    "manifest.json",
+    "nodeApi.ts",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg"
+  ]
+}

@@ -5,6 +5,9 @@
     "cms.backend.hosting": {},
     "cms.backend.hosting.backup": {},
     "cms.backend.reporting_server": {},
-    "reporting": {}
+    "cms.backend.sites": {},
+    "cms.cont.sites.signup": {},
+    "reporting": {},
+    "sites": {}
   }
 }

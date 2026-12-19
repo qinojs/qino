@@ -1,0 +1,18 @@
+{
+  "name": "sites",
+  "description": "Runs many small Qino sites in one process, created, copied and packed over a local socket: the base of a website builder.",
+  "dependencies": [
+    "core"
+  ],
+  "files": [
+    "README.md",
+    "lib/Pool.ts",
+    "lib/limits.ts",
+    "lib/owner.ts",
+    "lib/socket.ts",
+    "manifest.json",
+    "mod.ts",
+    "plugin.ts",
+    "pub/module.svg"
+  ]
+}

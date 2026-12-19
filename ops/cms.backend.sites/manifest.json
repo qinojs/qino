@@ -1,0 +1,20 @@
+{
+  "name": "cms.backend.sites",
+  "description": "Lists the sites of a website builder; locks, limits, copies, packs and deletes them, and sets who may sign up.",
+  "dependencies": [
+    "cms.backend",
+    "cms.cont.sites.signup",
+    "sites"
+  ],
+  "files": [
+    "README.md",
+    "locale/de.json",
+    "manifest.json",
+    "nodeApi.ts",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg",
+    "render.ts"
+  ]
+}

@@ -1,0 +1,65 @@
+# sites
+
+Runs many small Qino sites in one process: the base of a website builder. A site is a folder with its own
+SQLite database and files. It starts with its first request and sleeps when nobody visits it, so memory
+follows the visited sites, not the existing ones.
+
+| Module | |
+| --- | --- |
+| `sites` | the pool, and the client for it |
+| [cms.cont.sites.signup](../cms.cont.sites.signup/) | form with which visitors create a site |
+| [cms.backend.sites](../cms.backend.sites/) | list, lock, limit, copy, pack and delete |
+
+## Two processes
+
+Strangers write the content of the sites, so they run apart from the app that manages them, best as a user
+of their own:
+
+```ts
+// pool.ts
+import { Pool } from "@qino/qino/sites";
+
+const pool = new Pool({ dir: "/var/lib/sites", url: "https://*.sites.example.com", trustedProxyHops: 1 });
+await pool.serve({ port: 8099, hostname: "127.0.0.1", socket: "/run/qino-sites/pool.sock" });
+```
+
+The managing app is any Qino app with `cms.backend.sites` from this store. It never opens a site's folder: it
+asks the pool on its unix socket (setting `sites.socket`). Whoever may open the socket may do everything, so it
+is open to the pool's user and group only. All sites share the pool's code and process; a site whose
+owner needs other modules or a superuser belongs in a process of its own ([pack](#copy-and-pack)).
+
+`Pool` takes `starter` (default `starter.cms`; another one has to build on it), `stores`, `idle` seconds, how many may be
+`awake`, how many may exist (`max`), and per site `mb`, `uploadMb` and `mails` a day. `mb` and `mails` can be
+set per site. `mail` sends the mails of all sites; without it they send none. `texts` are what a visitor sees
+when there is no site to answer.
+
+## What an owner may do
+
+The owner is in the group `admin`: all pages, users and the backend, except the branches *Superuser* and
+*System*. The site has no usable superuser, so no server code, templates, raw HTML or module installation.
+
+## Copy and pack
+
+A copy is made while the site runs. It has the same content and users, but no sessions, its own secret,
+and sends no mails until it is allowed some.
+
+A pack is a `tar.gz` with a `server.ts` that runs the site on its own: unpack it next to a `qino` checkout, with the
+`package.json` of the [hosting template](../cms.backend.hosting/host/templates/qino-bun/). Modules of other
+stores than qino's have to be at the same path there. Give it a superuser if you need one:
+`UPDATE usr SET superuser = 1 WHERE username = '…'`. A pack holds password hashes and secrets.
+
+Deleted sites are kept in `.deleted/` until someone empties it. Sleeping sites run no cron jobs.
+
+## Certificates
+
+Caddy gets a certificate with the first visit (`tls { on_demand }`) and asks the pool whether the site exists:
+
+```
+{
+	on_demand_tls {
+		ask http://127.0.0.1:8099/tls
+	}
+}
+```
+
+Let's Encrypt gives about 50 new certificates a week per registered domain; beyond that use a wildcard certificate.

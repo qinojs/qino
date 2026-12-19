@@ -1,0 +1,225 @@
+import { after, before, test } from "node:test";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { App, Db, pwHash, runAs, sys } from "@qino/qino";
+import { cms } from "@qino/qino/cms";
+import { assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
+
+import { ask, pack, Pool } from "../mod.ts";
+import { limitFiles, Usage } from "../lib/limits.ts";
+
+const root = mkdtempSync(tmpdir() + "/sites-");
+const dir = root + "/sites/";
+const PW = "a good password";
+const sent: string[] = [];
+const pool = new Pool({
+  dir, url: "http://*.sites.localhost:8098", max: 5, mails: 3,
+  mail: { address: "sites@example.com", send: (_message, site) => (sent.push(site), Promise.resolve({ successful: true })) },
+});
+/** The managing app, as far as `ask` needs it. */
+const manager = { settings: { sites: { socket: Promise.resolve(root + "/pool.sock") } } } as unknown as App;
+let socket: Awaited<ReturnType<Pool["listen"]>>;
+
+/** A browser: keeps cookies per host and follows redirects. */
+function browser() {
+  const jar = new Map<string, Map<string, string>>();
+  return async (url: string, init: RequestInit = {}): Promise<{ status: number; text: string; url: string }> => {
+    for (let hops = 0; hops < 6; hops++) {
+      const { host, origin } = new URL(url);
+      const cookies = jar.getOrInsertComputed(host, () => new Map());
+      const headers = new Headers(init.headers);
+      headers.set("cookie", [...cookies].map((c) => c.join("=")).join("; "));
+      if (init.method) headers.set("origin", origin);
+      const res = await pool.fetch(new Request(url, { ...init, headers }));
+      for (const line of res.headers.getSetCookie()) {
+        const [, key, value] = line.match(/^([^=]+)=([^;]*)/)!;
+        cookies.set(key, value);
+      }
+      const to = res.headers.get("location");
+      if (!to) return { status: res.status, text: await res.text(), url };
+      url = new URL(to, url).href;
+      init = {};
+    }
+    throw new Error("too many redirects");
+  };
+}
+async function login(name: string, email: string) {
+  const go = browser(), at = pool.url(name);
+  const page = await go(at + "login");
+  const csrfToken = page.text.match(/name=csrfToken value="([^"]+)"/)![1];
+  return { go, at, page: await go(page.url, { method: "POST", body: new URLSearchParams({ csrfToken, email, pw: PW, core_login: "" }) }) };
+}
+const status = async (name: string) => (await browser()(pool.url(name))).status;
+const site = async (name: string) => (await pool.list()).find((s) => s.name === name);
+async function read<T>(file: string, fn: (db: Db) => Promise<T>) {
+  await using db = new Db(`sqlite:${file}`);
+  return await fn(db);
+}
+const create = async (name: string) => ask(manager, "create", { name, title: `Site ${name}`, email: `${name}@example.com`, pw: await pwHash(PW), lang: "de" });
+
+before(async () => {
+  socket = await pool.listen(root + "/pool.sock");
+  await Promise.all(["one", "two"].map(create));
+});
+after(async () => {
+  socket.close();
+  await pool.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("sites: names are DNS labels, and taken once", async () => {
+  for (const name of ["ab", "-abc", "abc-", "a--b", "xn--abc", "../one", "a.b", "a/b", ".new-x", "ABC", "a".repeat(41), ""])
+    assertEquals([name, await pool.check({ name })], [name, "invalid"]);
+  assertEquals(await ask(manager, "check", { name: "one" }), "taken");
+  await assertRejects(() => create("one"), Error, "taken");
+  const both = await Promise.allSettled([create("race"), create("race")]);
+  assertEquals(both.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
+  await ask(manager, "remove", { name: "race" });
+  await assertRejects(() => ask(manager, "close"), Error, "unknown verb");
+});
+
+test("sites: the owner signs in as editor, not as superuser, and only on the own site", async () => {
+  const me = await login("one", "one@example.com");
+  assertEquals(me.page.status, 200);
+  assertEquals(me.page.text.includes("name=core_login"), false);
+  assertEquals(existsSync(dir + "one/data/starter.cms/superuser.txt"), false);
+  assertEquals(readFileSync(dir + "one/site.json", "utf8").includes('"pw"'), false);
+
+  const file = dir + "one/site.sqlite";
+  assertEquals(await read(file, (db) => db.one`SELECT COUNT(*) FROM usr WHERE superuser = ${true} AND active = ${true}`), 0);
+  const shows = async (module: string) => {
+    const id = await read(file, (db) => db.one`SELECT basis FROM page WHERE module = ${module}`);
+    return (await me.go(`${me.at}?cmspid=${id}`)).text.includes(`qcms-mod="${module.replace(/^cms\./, "")}"`);
+  };
+  for (const module of ["cms.backend.cms.tree", "cms.backend.users", "cms.backend.config.identity"]) assertEquals([module, await shows(module)], [module, true]);
+  for (const module of ["cms.backend.superuser.settings", "cms.backend.superuser.module", "cms.backend.superuser.db.query", "cms.backend.system.health"])
+    assertEquals([module, await shows(module)], [module, false]);
+
+  assertStringIncludes((await login("two", "one@example.com")).page.text, "name=core_login");
+});
+
+test("sites: the owner may write pages, but no server code, template or script", async () => {
+  await status("two");
+  pool.tidy(Date.now() + 3600_000);
+  await pool.close();
+  await using app = new App({ dir: dir + "two", db: `sqlite:${dir}two/site.sqlite` });
+  app.stores.add(import.meta.resolve("../../../module/store.json")).add("starter.cms");
+  await app.init();
+  const owner = Number(await app.db.one`SELECT id FROM usr WHERE username = ${"two@example.com"}`);
+  await runAs(app, owner, "test", async () => {
+    const cm = cms(app), home = (await cm.nodesByName("home")).values().next().value!;
+    assertEquals(await home.access() >= 2, true);
+    assertEquals(await (await cm.layoutPage("cms.layout.standard.2")).access() < 3, true); // 3 may replace the template
+    for (const name of ["cms.cont.html", "cms.cont.ts", "cms.cont.dbtable", "cms.backend.superuser.db.query"])
+      assertEquals([name, !!app.modules.get(name)], [name, false]);
+    await home.text("main", "de", `<p onclick="x()">hallo</p><script>evil()</script><img src=x onerror=evil()>`);
+    const out = String(await home.showText("main", "de"));
+    assertStringIncludes(out, "hallo");
+    assertEquals(/evil|onclick/.test(out), false);
+  });
+});
+
+test("sites: one sleeps, and wakes with its content", async () => {
+  await status("one");
+  assertEquals((await site("one"))?.state, "awake");
+  pool.tidy(Date.now() + 3600_000);
+  assertEquals((await site("one"))?.state, "asleep");
+  const page = await browser()(pool.url("one")); // at once, while it still closes
+  assertEquals(page.status, 200);
+  assertStringIncludes(page.text, "Site one");
+});
+
+test("sites: unknown hosts get nothing, and certificates are only for existing sites", async () => {
+  for (const host of ["nothing.sites.localhost", "sites.localhost", "example.com", "a.one.sites.localhost"])
+    assertEquals((await pool.fetch(new Request(`http://${host}/`))).status, 404);
+  const tls = async (domain: string) => (await pool.fetch(new Request("http://127.0.0.1:8098/tls?domain=" + domain))).status;
+  assertEquals(await tls("one.sites.localhost"), 200);
+  for (const domain of ["", "nothing.sites.localhost", "example.com", "sites.localhost"]) assertEquals(await tls(domain), 404);
+});
+
+test("sites: a copy has the content, but neither sessions nor mails, and goes its own way", async () => {
+  const me = await login("one", "one@example.com"); // while it runs
+  mkdirSync(dir + "one/data/x", { recursive: true });
+  writeFileSync(dir + "one/data/x/file", "content");
+  assertEquals(await ask(manager, "copy", { name: "one", to: "one-copy" }), { name: "one-copy", url: pool.url("one-copy") });
+  assertEquals(readFileSync(dir + "one-copy/data/x/file", "utf8"), "content");
+  assertEquals(await read(dir + "one-copy/site.sqlite", (db) => db.one`SELECT COUNT(*) FROM sess`), 0);
+
+  assertStringIncludes((await browser()(pool.url("one-copy"))).text, "Site one");
+  assertEquals((await site("one-copy"))?.mails, 0);
+  assertEquals((await me.go(me.at)).text.includes("name=core_login"), false); // the first one's session goes on
+  assertEquals((await login("one-copy", "one@example.com")).page.text.includes("name=core_login"), false);
+  const secrets = await Promise.all(["one", "one-copy"].map((name) => read(`${dir}${name}/site.sqlite`, async (db) =>
+    (await db.query`SELECT * FROM qg_setting`).find((row) => row.offset === "_secret")?.value)));
+  assertEquals(secrets.every(Boolean) && secrets[0] !== secrets[1], true);
+  await ask(manager, "remove", { name: "one-copy" });
+});
+
+test("sites: a packed site runs on its own", async () => {
+  await status("one");
+  const target = root + "/packed/", tgz = root + "/one.tgz";
+  mkdirSync(target + "node_modules/@qino", { recursive: true });
+  symlinkSync(fileURLToPath(new URL("../../../", import.meta.url)), target + "node_modules/@qino/qino");
+  const chunks = [];
+  for await (const chunk of await pack(manager, "one")) chunks.push(chunk);
+  writeFileSync(tgz, Buffer.concat(chunks));
+  assertEquals((await sys.command("tar", { args: ["-xzf", tgz, "-C", target] })).code, 0);
+  assertEquals(readdirSync(dir).filter((e) => e.startsWith(".new-")), []);
+  const urls = () => read(target + "one/site.sqlite", (db) => db.query`SELECT url FROM module WHERE url IS NOT NULL`);
+  assertEquals((await urls()).every(({ url }) => String(url).startsWith("file:///qino/")), true);
+
+  const { app } = await import(pathToFileURL(target + "one/server.ts").href) as { app: App };
+  try {
+    assertEquals([...app.modules.failures()], []);
+    await app.settings.core.url("http://one.example/");
+    let res = await app.fetch(new Request("http://one.example/"));
+    while (res.headers.has("location")) res = await app.fetch(new Request(new URL(res.headers.get("location")!, "http://one.example/")));
+    assertEquals(res.status, 200);
+    assertStringIncludes(await res.text(), "Site one");
+  } finally { await app.db.close(); }
+  await assertRejects(() => pack(manager, "nothing"), Error, "no site");
+});
+
+test("sites: locked, limited, removed", async () => {
+  await status("two");
+  await ask(manager, "set", { name: "two", locked: true, mb: 5 });
+  assertEquals([(await site("two"))?.state, (await site("two"))?.mb, await status("two")], ["asleep", 5, 403]);
+  await ask(manager, "set", { name: "two", locked: false, mb: null });
+  assertEquals([(await site("two"))?.mb, await status("two")], [250, 200]);
+  await assertRejects(() => ask(manager, "set", { name: "two", mails: "many" }), Error, "no number");
+
+  await ask(manager, "remove", { name: "two" });
+  assertEquals([await status("two"), existsSync(dir + "two")], [404, false]);
+  assertEquals(readdirSync(dir + ".deleted").some((e) => e.startsWith("two-")), true);
+  const again = new Pool({ dir, url: "http://*.sites.localhost" });
+  assertEquals((await again.list()).map((s) => s.name), ["one"]); // what the disk says
+});
+
+test("sites: one that can't start leaves the others alone", async () => {
+  await create("broken");
+  writeFileSync(dir + "broken/site.sqlite", "not a database, but long enough to look like one".repeat(20));
+  assertEquals([await status("broken"), await status("one")], [503, 200]);
+  assertEquals((await site("broken"))?.state, "failed");
+});
+
+test("sites: storage is limited, and a refused file leaves nothing behind", async () => {
+  const at = root + "/storage/", usage = new Usage();
+  await using app = new App({ dir: at, db: `sqlite:${at}site.sqlite` });
+  await app.init();
+  limitFiles(app, usage, () => 1, "full");
+  const data = (n: number, fill: string) => "data:text/plain;base64," + Buffer.alloc(n, fill).toString("base64");
+  const file = async () => app.dbFiles.file(Number(await app.db.table("file").insert({})));
+  usage.bytes = 1000;
+  await (await file()).replaceBy(data(1000, "a"));
+  usage.bytes = 1024 * 1024;
+  const refused = await (await file()).replaceBy(data(1000, "b")).then(() => undefined, (e) => e);
+  assertEquals(refused?.status, 507);
+  assertEquals(readdirSync(at + "data/core/file").length, 1);
+});
+
+test("sites: only so many mails a day", () => {
+  const usage = new Usage();
+  assertEquals([1, 2, 3, 4].map(() => usage.mail(3)), [true, true, true, false]);
+  assertEquals(usage.mail(0), false);
+});

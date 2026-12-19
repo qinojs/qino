@@ -1,0 +1,23 @@
+{
+  "Address": "Adresse",
+  "All places are taken at the moment.": "Im Moment sind alle Plätze vergeben.",
+  "Confirm your website": "Bestätigen Sie Ihre Website",
+  "Create website": "Website erstellen",
+  "E-Mail": "E-Mail",
+  "Invitation code": "Einladungscode",
+  "Open this link to create the website {0}:\n\n{1}\n\nIt is valid for 24 hours. If you did not ask for it, ignore this mail.": "Mit diesem Link erstellen Sie die Website {0}:\n\n{1}\n\nEr gilt 24 Stunden. Wenn Sie ihn nicht angefordert haben, ignorieren Sie diese Mail.",
+  "Password": "Passwort",
+  "Please accept the rules.": "Bitte stimmen Sie den Regeln zu.",
+  "Please enter a title of at most 80 characters.": "Bitte geben Sie einen Titel mit höchstens 80 Zeichen ein.",
+  "Please enter a valid email address.": "Bitte geben Sie eine gültige E-Mail-Adresse ein.",
+  "Sign-up is closed at the moment.": "Die Anmeldung ist im Moment geschlossen.",
+  "The address needs 3 to 40 characters: lower-case letters, digits and single hyphens.": "Die Adresse braucht 3 bis 40 Zeichen: Kleinbuchstaben, Ziffern und einzelne Bindestriche.",
+  "The password needs at least {0} characters.": "Das Passwort braucht mindestens {0} Zeichen.",
+  "This address is already taken.": "Diese Adresse ist schon vergeben.",
+  "This invitation code is not valid.": "Dieser Einladungscode ist nicht gültig.",
+  "This is not possible at the moment. Please try again later.": "Das ist im Moment nicht möglich. Bitte versuchen Sie es später nochmals.",
+  "This link is no longer valid. Please start again.": "Dieser Link gilt nicht mehr. Bitte beginnen Sie nochmals.",
+  "Title of the website": "Titel der Website",
+  "Too many attempts. Please try again in an hour.": "Zu viele Versuche. Bitte versuchen Sie es in einer Stunde nochmals.",
+  "We have sent you a link. Please also check your spam folder.": "Wir haben Ihnen einen Link geschickt. Schauen Sie bitte auch im Spam-Ordner nach."
+}
