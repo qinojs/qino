@@ -127,6 +127,24 @@ test("sites: the owner may write pages, but no server code, template or script",
   });
 });
 
+test("sites: an operator's module stays shut, even when the owner gets one into a page", async () => {
+  const me = await login("two", "two@example.com"), file = dir + "two/site.sqlite";
+  const home = await read(file, (db) => db.one`SELECT id FROM page WHERE name = 'home'`);
+  const modules = ["cms.backend.superuser.module", "cms.backend.system.health", "cms.backend.users"]; // the last one is the owner's
+  const csrf = (await me.go(me.at)).text.match(/"csrfToken":\s*"([^"]+)"/)![1];
+  const call = (path: string, method: string, body: unknown) => me.go(`${me.at}api/cms/node/${path}`, {
+    method, body: JSON.stringify(body), headers: { "content-type": "application/json", "x-csrf-token": csrf },
+  });
+  const xml = `<page>${modules.map((module) => `<cont module="${module}"/>`).join("")}</page>`;
+  assertEquals((await call(`${home}/settings/childXML`, "PUT", { value: xml })).status, 200);
+  assertEquals((await call(`${home}/children`, "POST", { title: "trick" })).status, 200);
+  const status = await Promise.all(modules.map(async (module) => {
+    const id = await read(file, (db) => db.one`SELECT max(id) FROM page WHERE module = ${module}`);
+    return (await call(`${id}/api`, "POST", { act: "installPlan" })).status;
+  }));
+  assertEquals(status.map((s) => s === 200), [false, false, true]);
+});
+
 test("sites: one sleeps, and wakes with its content", async () => {
   await status("one");
   assertEquals((await site("one"))?.state, "awake");

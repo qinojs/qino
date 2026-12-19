@@ -11,7 +11,6 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | # | Befund | Schwere | Wer kann es |
 | --- | --- | --- | --- |
 | S3 | Passwort-Reset beendet API-Keys und OAuth-Tokens nicht, Passwort-Änderung gar nichts | mittel | wer einmal Zugang hatte |
-| S8 | ImageMagick wählt Decoder für Uploads ohne erzwungenes Format | offen | Editoren, indirekt anonym; abhängig von der ImageMagick-Policy |
 | S16 | OAuth-Server: offene Registrierung, volle Rechte und kein erzwungener Frame-Schutz der Consent-Seite | niedrig | registrierter Client + Phishing; Framing bei passender Cookie-Site |
 | S17 | Seitenbaum zeigt jedem User URL, Name und Zeitfenster gesperrter Nodes | niedrig, falls diese Daten vertraulich sein sollen | eingeloggte User |
 | A2 | Template-Referenzen `node=<id>` umgehen die Rechte des Zielknotens | mittel | Editoren eines Knotens |
@@ -68,12 +67,6 @@ Der Reset meldet Sessions und Remember-me-Geräte ab ([cms.cont.password_reset/p
 
 Vorschlag: `logoutEverywhere(app, usrId, { keep?: Ctx, credentials?: boolean })` in [login.ts](../../module/core/lib/auth/login.ts) neben `logout()`. Beendet Sessions und Remember-me (ausser `keep`) und feuert `auth:logout` `{ usrId, credentials }`; bei `credentials` löschen `auth.api_keys` und `oauth_server` ihre Keys/Tokens. Das Passwort setzt weiterhin der Aufrufer (der Rehash beim Login darf nicht abmelden). Reset und Admin rufen mit `credentials: true`, die Konto-Änderung mit `keep: ctx`.
 
-### S8. ImageMagick wählt Decoder für Uploads ohne erzwungenes Format
-
-`magick.run()`/`identify()` bekommen den gespeicherten Dateipfad ohne Format-Präfix ([magick.ts](../../module/core/lib/transform/magick.ts#L57), [magick.ts](../../module/core/lib/transform/magick.ts#L72)). Der MIME-Typ des Uploads wird vom Client übernommen ([DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L284)) und entscheidet, ob etwa die Bildtransformation läuft ([imageResize.ts](../../module/core/lib/transform/transformers/imageResize.ts#L15)). ImageMagick bestimmt das Eingabeformat dann selbst. Ob sich damit ein gefährlicher Decoder erreichen lässt, hängt von der installierten ImageMagick-Version und ihrer Policy ab; ein konkreter Angriff ist nicht nachgewiesen.
-
-Prüfen: eine Datei mit abweichendem deklariertem MIME-Typ über einen echten Upload transformieren und die aktiven ImageMagick-Coder und die Policy prüfen. Falls unerwünschte Coder erreichbar sind, Eingabeformate begrenzen und eine passende Policy erzwingen.
-
 ### S16. OAuth-Server: offene Registrierung, volle Rechte und kein erzwungener Frame-Schutz der Consent-Seite
 
 `dynamicRegistration` ist per Default an ([oauth_server/plugin.ts](../../module/oauth_server/plugin.ts#L13)); jeder kann einen Client mit beliebigem Namen und zulässiger Redirect-URL registrieren ([mod.ts](../../module/oauth_server/mod.ts#L134)). Ein bewilligtes Token hat alle Rechte des Users, was die Consent-Seite ausdrücklich sagt ([mod.ts](../../module/oauth_server/mod.ts#L120), [view.ts](../../module/oauth_server/lib/view.ts#L39)). Das ermöglicht Phishing für Superuser-Tokens mit 30 Tagen Refresh, falls ein Superuser zustimmt. `frame-ancestors 'self'` ist inzwischen im Core vorgesehen ([ResCsp.ts](../../module/core/lib/ctx/ResCsp.ts#L25)), wird standardmäßig aber nur als Report-Only-CSP gesendet ([plugin.ts](../../module/core/plugin.ts#L82), [plugin.ts](../../module/core/plugin.ts#L265)); die OAuth-Seite setzt kein `X-Frame-Options`. Bei fremden Sites begrenzt `SameSite=Lax` das Clickjacking, bei einer angreiferkontrollierten Subdomain derselben Site nicht zwingend.
@@ -106,7 +99,7 @@ Vorschlag: Cache bei `usr_grp`-Änderungen verwerfen oder pro Request laden.
 
 ### N2. Unterseitendefinition und Vorgabe-Modul der Liste umgehen `cms.node.access`
 
-*Im Code gelesen, nicht getestet.*
+*`childXML` getestet 2026-12-19: ein Editor bekommt die Modulverwaltung und kann Module aus vorhandenen Stores installieren. [sites](../../ops/sites/lib/owner.ts) sperrt die Superuser-Module selbst, sonst ist es offen.*
 
 Ein Editor kann in `childXML` ([Node.ts](../../module/cms/lib/Node.ts#L581)) oder als „default module“ von [cms.cont.items](../../module/cms.cont.items/plugin.ts#L34) ein Backend-Panel eintragen. Der Knoten entsteht mit der nächsten Unterseite bzw. beim Anzeigen der leeren Liste, und Stufe 1 genügt zum Benutzen. Eine Prüfung beim Anlegen genügt nicht: Legt ein Superuser die Unterseite an, entsteht das Modul trotzdem.
 

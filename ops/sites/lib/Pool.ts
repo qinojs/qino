@@ -4,7 +4,7 @@ import process from "node:process";
 import { App, Db, sql, sys } from "@qino/qino";
 
 import { dropCache, limitFiles, MB, Usage } from "./limits.ts";
-import { settle } from "./owner.ts";
+import { keepOut, settle } from "./owner.ts";
 import { listen } from "./socket.ts";
 
 import type { Server } from "node:net";
@@ -168,6 +168,7 @@ export class Pool {
       if (!store) throw new Error(`No store offers "${starter}"`);
       store.add(starter);
       await app.init();
+      keepOut(app);
       await app.settings.core.url(this.url(name));
       await app.settings.core.uploadMaxFileSize(uploadMb * MB);
       if (info.pw) {

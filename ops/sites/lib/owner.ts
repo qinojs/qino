@@ -17,6 +17,13 @@ export async function settle(app: App, owner: { title: string; email: string; pw
   if (starter) await rm(starter.data + "superuser.txt", { force: true });
 }
 
+/** Whatever way a page comes to hold an operator's module: without a superuser it stays shut. */
+export function keepOut(app: App): void {
+  cms(app).on("module:access", (e) => {
+    if (!e.user?.superuser && OPERATOR.some((name) => `${e.module}.`.startsWith(name + "."))) e.access = 0;
+  });
+}
+
 async function build(app: App, { title, email, pw, lang }: { title: string; email: string; pw: string; lang: string }) {
   const { db, settings } = app;
   if (await db.one`SELECT id FROM usr WHERE username = ${email}`) return; // ended between commit and note
