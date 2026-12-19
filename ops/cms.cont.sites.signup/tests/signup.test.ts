@@ -12,7 +12,7 @@ import { NAME } from "../nodeApi.ts";
 
 const root = mkdtempSync(tmpdir() + "/signup-");
 const ORIGIN = "http://sites.localhost";
-const pool = new Pool({ dir: root + "/sites", url: "http://*.sites.localhost", max: 4 });
+const pool = new Pool({ dir: root + "/sites", url: "http://*.sites.localhost", max: 6 });
 const app = new App({ dir: root + "/app", db: `sqlite:${root}/app/app.sqlite`, trustedProxyHops: 1 });
 const outbox: { to: string; text: string }[] = [];
 let socket: Awaited<ReturnType<Pool["listen"]>>, nid: number;
@@ -59,6 +59,11 @@ async function visitor(ip: string) {
 }
 const wish = (name: string) => ({ title: `Site ${name}`, name, email: `${name}@example.com` });
 const set = app.settings[NAME];
+/** Some mails go out after the answer. */
+async function mailed(n: number) {
+  for (let i = 0; i < 200 && outbox.length < n; i++) await new Promise((done) => setTimeout(done, 10));
+  assertEquals(outbox.length, n);
+}
 
 test("signup: closed by default", async () => {
   const { page, post } = await visitor("1.1.1.1");
@@ -97,11 +102,52 @@ test("signup: with mail the link makes the site, once, and only when asked to", 
   assertStringIncludes(text, "website mine.sites.localhost:");
   const page = await me.open(text.match(/http:\S+/)![0]); // a mail scanner does this too
   const handle = page.match(/name=handle value="([^"]+)"/)![1];
-  assertStringIncludes(page, "data-create");
+  assertStringIncludes(page, "data-send=create");
   assertStringIncludes(page, "mine.sites.localhost");
   assertEquals(await pool.check({ name: "mine" }), undefined);
   assertEquals((await me.post({ create: { handle } })).url?.split("=")[0], "http://mine.sites.localhost/?sites_enter");
   assertStringIncludes((await me.post({ create: { handle } })).message!, "no longer valid");
+  await mailed(1);
+  assertStringIncludes(outbox.pop()!.text, "website mine.sites.localhost is ready");
+});
+
+test("signup: with mail an invitation still makes the site at once, and the mail follows", async () => {
+  await set.invites("abc");
+  for (const open of [true, false]) {
+    await set.open(open);
+    const { post } = await visitor("1.1.1.5"), name = `quick-${open}`;
+    assertEquals((await post({ request: { ...wish(name), email: "quick@example.com", invite: "abc" } })).url?.split("?")[0], `http://${name}.sites.localhost/`);
+    await mailed(1);
+    const { to, text } = outbox.pop()!;
+    assertEquals(to, "quick@example.com");
+    assertStringIncludes(text, `website ${name}.sites.localhost is ready`);
+    assertEquals(text.includes("Site quick"), false); // a stranger may have typed it
+  }
+  await set.invites("");
+  await set.open(true);
+});
+
+test("signup: an owner gets a login link, for the own sites only", async () => {
+  const me = await visitor("1.1.1.6");
+  assertStringIncludes(me.page, "data-send=login");
+  const known = await me.post({ login: { email: " Quick@example.com" } });
+  await mailed(1);
+  assertEquals(await me.post({ login: { email: "nobody@example.com" } }), known); // does not tell
+  assertEquals((await me.post({ login: { email: "x" } })).message, "Please enter a valid email address.");
+  await new Promise((done) => setTimeout(done, 100));
+  assertEquals(outbox.length, 1);
+
+  const { to, text } = outbox.pop()!;
+  assertEquals(to, "quick@example.com");
+  const page = await me.open(text.match(/http:\S+/)![0]); // only looks
+  const handle = page.match(/name=handle value="([^"]+)"/)![1];
+  assertEquals([...page.matchAll(/name=name value="([^"]+)"/g)].map((m) => m[1]), ["quick-false", "quick-true"]);
+  await pool.set({ name: "quick-true", locked: true });
+  for (const name of ["mine", "quick-true"]) assertEquals((await me.post({ enter: { handle, name } })).ok, false);
+  const { url } = await me.post({ enter: { handle, name: "quick-false" } });
+  const inside = await pool.fetch(new Request(url!));
+  assertStringIncludes(inside.headers.get("location")!, "first-steps");
+  assertEquals((await me.post({ enter: { handle, name: "quick-false" } })).ok, false); // once
 });
 
 test("signup: the address comes from the title", async () => {
@@ -136,6 +182,7 @@ test("signup: a visitor and an address get a few tries an hour", async () => {
   for (let i = 0; i < 7; i++) tries.push((await post({ request: wish("many" + i) })).ok);
   assertEquals(tries.filter(Boolean).length, 5);
   outbox.length = 0;
+  await set.perDay(5);
   for (let i = 0; i < 7; i++) await (await visitor("4.1.1." + i)).post({ request: { ...wish("victim" + i), email: "victim@example.com" } });
   assertEquals(outbox.length, 5);
 });

@@ -7,7 +7,7 @@ import { Pool } from "@qino/qino/sites";
 import { assertEquals, assertRejects, assertStringIncludes, testContext } from "@qino/qino/tests";
 
 import api from "../nodeApi.ts";
-import { list } from "../render.ts";
+import { list, render } from "../render.ts";
 
 import type { Node } from "@qino/qino/cms";
 
@@ -73,6 +73,13 @@ test("cms.backend.sites: only who may use the page gets a pack", async () => {
   const res = await get(cookie);
   assertEquals([res.status, res.headers.get("content-type")], [200, "application/gzip"]);
   assertEquals([...new Uint8Array(await res.arrayBuffer()).subarray(0, 2)], [0x1f, 0x8b]);
+});
+
+test("cms.backend.sites: says when no mail account is set up", async () => {
+  const ctx = await testContext({ app }), page = () => requestStorage.run(ctx, async () => String(await render(node)));
+  assertStringIncludes(await page(), "No mail account");
+  await app.settings["messaging.email"].address("sites@example.com");
+  assertEquals((await page()).includes("No mail account"), false);
 });
 
 test("cms.backend.sites: a missing pool is a message, not an error", async () => {

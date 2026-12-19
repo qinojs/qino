@@ -8,11 +8,11 @@ initNode("cont.sites.signup", (el) => {
     event.preventDefault();
     const form = event.target;
     const msg = form.querySelector(".-msg");
-    const button = form.querySelector("button:not([type=button])");
+    const button = event.submitter ?? form.querySelector("button:not([type=button])");
+    const data = Object.fromEntries(new FormData(form, button));
     button.disabled = true;
-    const data = Object.fromEntries(new FormData(form));
     try {
-      const response = await node.api.post("create" in form.dataset ? { create: data } : { request: data });
+      const response = await node.api.post({ [form.dataset.send]: data });
       if (response?.url) return location.href = response.url;
       msg.value = response?.message || "";
       button.disabled = !!response?.ok;
@@ -22,7 +22,7 @@ initNode("cont.sites.signup", (el) => {
     }
   });
 
-  const form = el.querySelector("form[data-request]");
+  const form = el.querySelector("form[data-send=request]");
   if (form) addressField(form, node);
 });
 

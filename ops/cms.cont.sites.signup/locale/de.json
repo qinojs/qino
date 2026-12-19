@@ -5,10 +5,15 @@
   "Confirm your website": "Bestätigen Sie Ihre Website",
   "Create website": "Website erstellen",
   "E-Mail": "E-Mail",
+  "If a website belongs to this address, we have sent you a link. Please also check your spam folder.": "Wenn zu dieser Adresse eine Website gehört, haben wir Ihnen einen Link geschickt. Schauen Sie bitte auch im Spam-Ordner nach.",
   "Invitation code": "Einladungscode",
   "Open this link to create the website {0}:\n\n{1}\n\nIt is valid for 24 hours. If you did not ask for it, ignore this mail.": "Mit diesem Link erstellen Sie die Website {0}:\n\n{1}\n\nEr gilt 24 Stunden. Wenn Sie ihn nicht angefordert haben, ignorieren Sie diese Mail.",
+  "Open this link to sign in to your website:\n\n{0}\n\nIt is valid for 10 minutes. If you did not ask for it, ignore this mail.": "Mit diesem Link melden Sie sich bei Ihrer Website an:\n\n{0}\n\nEr gilt 10 Minuten. Wenn Sie ihn nicht angefordert haben, ignorieren Sie diese Mail.",
   "Please enter a title of at most 80 characters.": "Bitte geben Sie einen Titel mit höchstens 80 Zeichen ein.",
   "Please enter a valid email address.": "Bitte geben Sie eine gültige E-Mail-Adresse ein.",
+  "Send link": "Link senden",
+  "Sign in": "Anmelden",
+  "Sign in to your website": "Bei Ihrer Website anmelden",
   "Sign-up is closed at the moment.": "Die Anmeldung ist im Moment geschlossen.",
   "The address needs 3 to 40 characters: lower-case letters, digits and single hyphens.": "Die Adresse braucht 3 bis 40 Zeichen: Kleinbuchstaben, Ziffern und einzelne Bindestriche.",
   "This address is already taken.": "Diese Adresse ist schon vergeben.",
@@ -17,5 +22,9 @@
   "This link is no longer valid. Please start again.": "Dieser Link gilt nicht mehr. Bitte beginnen Sie nochmals.",
   "Title of the website": "Titel der Website",
   "Too many attempts. Please try again in an hour.": "Zu viele Versuche. Bitte versuchen Sie es in einer Stunde nochmals.",
-  "We have sent you a link. Please also check your spam folder.": "Wir haben Ihnen einen Link geschickt. Schauen Sie bitte auch im Spam-Ordner nach."
+  "Too many mails to this address. Please try again tomorrow.": "Zu viele Mails an diese Adresse. Bitte versuchen Sie es morgen nochmals.",
+  "We have sent you a link. Please also check your spam folder.": "Wir haben Ihnen einen Link geschickt. Schauen Sie bitte auch im Spam-Ordner nach.",
+  "You have a website already? Ask for a login link": "Schon eine Website? Login-Link anfordern",
+  "Your website is ready": "Ihre Website ist bereit",
+  "Your website {0} is ready:\n\n{1}\n\nTo sign in without a password, ask for a link here:\n\n{2}\n\nIf you did not create it, ignore this mail.": "Ihre Website {0} ist bereit:\n\n{1}\n\nOhne Passwort melden Sie sich mit einem Link an, den Sie hier anfordern:\n\n{2}\n\nWenn Sie sie nicht erstellt haben, ignorieren Sie diese Mail."
 }

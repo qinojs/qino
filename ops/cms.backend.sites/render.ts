@@ -18,10 +18,21 @@ export function render(node: Node): Promise<HtmlString> {
     <div class=u2-card cms-part=list>${list(node)}</div>
     <div class=u2-card>
       <div class=-head><span>${t`Sign-up`}</span></div>
+      ${mailMissing(node.app)}
       <settings-editor source="/api/core/settings/cms.cont.sites.signup"></settings-editor>
       ${invitations(node.app)}
     </div>
   </div>`;
+}
+
+/** Without mail the form still works by invitation, but some of it is missing, and nobody would see why. */
+async function mailMissing(app: App) {
+  if (await app.settings["messaging.email"].address) return "";
+  const t = app.t.in(NAME), page = await (await cms(app).nodeByModule("cms.backend.superuser.messaging.email"))?.page();
+  return html.async`<u2-alert open variant=warning>
+    ${t`No mail account is set up: signing up takes an invitation, and owners can't ask for a login link. Who sets no password gets locked out.`}
+    ${page && await page.isReadable() ? html.async`<a href="${page.url()}">${t`Set up mail`}</a>` : ""}
+  </u2-alert>`;
 }
 
 /** A link per code, ready to be sent: it opens the form with the code filled in. */

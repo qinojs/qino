@@ -5,10 +5,15 @@
   "Confirm your website": "Confermate il vostro sito",
   "Create website": "Crea il sito",
   "E-Mail": "E-mail",
+  "If a website belongs to this address, we have sent you a link. Please also check your spam folder.": "Se a questo indirizzo appartiene un sito, vi abbiamo inviato un link. Controllate anche la cartella spam.",
   "Invitation code": "Codice d'invito",
   "Open this link to create the website {0}:\n\n{1}\n\nIt is valid for 24 hours. If you did not ask for it, ignore this mail.": "Aprite questo link per creare il sito {0}:\n\n{1}\n\nÈ valido 24 ore. Se non l'avete richiesto, ignorate questa e-mail.",
+  "Open this link to sign in to your website:\n\n{0}\n\nIt is valid for 10 minutes. If you did not ask for it, ignore this mail.": "Aprite questo link per accedere al vostro sito:\n\n{0}\n\nÈ valido 10 minuti. Se non l'avete richiesto, ignorate questa e-mail.",
   "Please enter a title of at most 80 characters.": "Inserite un titolo di al massimo 80 caratteri.",
   "Please enter a valid email address.": "Inserite un indirizzo e-mail valido.",
+  "Send link": "Invia il link",
+  "Sign in": "Accedi",
+  "Sign in to your website": "Accesso al vostro sito",
   "Sign-up is closed at the moment.": "Le iscrizioni sono chiuse al momento.",
   "The address needs 3 to 40 characters: lower-case letters, digits and single hyphens.": "L'indirizzo deve avere da 3 a 40 caratteri: lettere minuscole, cifre e trattini singoli.",
   "This address is already taken.": "Questo indirizzo è già occupato.",
@@ -17,5 +22,9 @@
   "This link is no longer valid. Please start again.": "Questo link non è più valido. Ricominciate.",
   "Title of the website": "Titolo del sito",
   "Too many attempts. Please try again in an hour.": "Troppi tentativi. Riprovate tra un'ora.",
-  "We have sent you a link. Please also check your spam folder.": "Vi abbiamo inviato un link. Controllate anche la cartella spam."
+  "Too many mails to this address. Please try again tomorrow.": "Troppe e-mail a questo indirizzo. Riprovate domani.",
+  "We have sent you a link. Please also check your spam folder.": "Vi abbiamo inviato un link. Controllate anche la cartella spam.",
+  "You have a website already? Ask for a login link": "Avete già un sito? Richiedete un link di accesso",
+  "Your website is ready": "Il vostro sito è pronto",
+  "Your website {0} is ready:\n\n{1}\n\nTo sign in without a password, ask for a link here:\n\n{2}\n\nIf you did not create it, ignore this mail.": "Il vostro sito {0} è pronto:\n\n{1}\n\nPer accedere senza password, richiedete un link qui:\n\n{2}\n\nSe non l'avete creato voi, ignorate questa e-mail."
 }

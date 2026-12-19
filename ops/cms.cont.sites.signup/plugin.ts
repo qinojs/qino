@@ -3,7 +3,7 @@ import { ask } from "@qino/qino/sites";
 import { check } from "@qino/qino/ticket";
 import * as u2 from "@qino/qino/u2";
 
-import api, { NAME, PURPOSE, terms, TICKET_PARAM } from "./nodeApi.ts";
+import api, { LOGIN, LOGIN_PARAM, NAME, PURPOSE, sitesOf, terms, TICKET_PARAM } from "./nodeApi.ts";
 
 import type { App, Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -13,7 +13,8 @@ export const settingsSchema = {
   properties: {
     invites: { type: "string", description: "Invitation codes, separated by commas. Each works for any number of sites." },
     open: { type: "boolean", description: "Anyone may sign up, without a code. Needs messaging.email: the address gets confirmed." },
-    perHour: { type: "integer", minimum: 1, default: 5, description: "Forms per visitor, and mails per address, in an hour." },
+    perHour: { type: "integer", minimum: 1, default: 5, description: "Forms per visitor in an hour." },
+    perDay: { type: "integer", minimum: 1, default: 10, description: "Mails per address in a day." },
     reserved: {
       type: "string",
       default: "www mail smtp imap pop ftp ns1 ns2 dns api app admin administrator root login auth account support help info " +
@@ -24,7 +25,7 @@ export const settingsSchema = {
   },
 };
 
-export const tickets: Record<string, TicketKind> = { [PURPOSE]: {} };
+export const tickets: Record<string, TicketKind> = { [PURPOSE]: {}, [LOGIN]: { ttl: 600 } };
 
 const addresses = new WeakMap<App, Promise<string>>();
 /** What follows the name in a site's address; asked once. */
@@ -43,13 +44,15 @@ async function body(node: Node, ctx: Ctx) {
   const t = app.t.in(NAME);
   const id = `sitesSignup${node.id}`;
 
+  const login = ctx.req.query[LOGIN_PARAM];
+  if (login) return chooseSite(app, login);
   const handle = ctx.req.query[TICKET_PARAM];
   if (handle) {
     // opening the link only looks: mail scanners do that too
     const ticket = await check(app, handle, PURPOSE);
     if (!ticket) return html.async`<p>${t`This link is no longer valid. Please start again.`}</p>`;
     const { name } = ticket.data as { name: string };
-    return html.async`<form method=post data-create>
+    return html.async`<form method=post data-send=create>
       <input type=hidden name=handle value="${handle}">
       <p><strong>${name}${suffix(app)}</strong></p>
       <button>${t`Create website`}</button>
@@ -57,6 +60,36 @@ async function body(node: Node, ctx: Ctx) {
     </form>`;
   }
 
+  const { confirm } = await terms(app);
+  return html.async`${signupForm(node, ctx)}${confirm ? html.async`<details>
+    <summary>${t`You have a website already? Ask for a login link`}</summary>
+    <form method=post data-send=login>
+      <table class="u2-table -Flex -NoSideGaps">
+        <tr>
+          <th><label for=${id}login>${t`E-Mail`}</label>
+          <td><input id=${id}login type=email name=email maxlength=191 autocomplete=email required>
+        <tr><th><td><button>${t`Send link`}</button>
+      </table>
+      <output class=-msg></output>
+    </form>
+  </details>` : ""}`;
+}
+
+/** Behind the login link. Opening it only looks, too. */
+async function chooseSite(app: App, handle: string) {
+  const t = app.t.in(NAME), ticket = await check(app, handle, LOGIN);
+  const sites = ticket ? await sitesOf(app, (ticket.data as { email: string }).email) : [];
+  if (!sites.length) return html.async`<p>${t`This link is no longer valid. Please start again.`}</p>`;
+  return html.async`<form method=post data-send=enter>
+    <input type=hidden name=handle value="${handle}">
+    ${sites.map(({ name, title }) => html.async`<p><strong>${title}</strong> <button name=name value="${name}">${t`Sign in`}</button></p>`)}
+    <output class=-msg></output>
+  </form>`;
+}
+
+async function signupForm(node: Node, ctx: Ctx) {
+  const app = node.app, t = app.t.in(NAME);
+  const id = `sitesSignup${node.id}`;
   const { invited, closed } = await terms(app);
   const rest = closed ? "" : await suffix(app).catch((e) => (console.error("[sites.signup]", e), ""));
   if (!rest) return html.async`<p>${t`Sign-up is closed at the moment.`}</p>`;
@@ -69,8 +102,8 @@ async function body(node: Node, ctx: Ctx) {
   });
   // a code in the link is not judged here: this would tell right from wrong without counting
   const invite = ctx.req.query.invite;
-  return html.async`<form method=post data-request>
-    ${invited && invite ? html`<input type=hidden name=invite value="${invite}">` : ""}
+  return html.async`<form method=post data-send=request>
+    ${invite ? html`<input type=hidden name=invite value="${invite}">` : ""}
     <table class="u2-table -Flex -NoSideGaps">
       ${invited && !invite ? html.async`<tr>
         <th><label for=${id}invite>${t`Invitation code`}</label>

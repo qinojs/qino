@@ -5,10 +5,13 @@ import { check, issue, redeem } from "@qino/qino/ticket";
 
 import type { App } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
+import type { Site } from "@qino/qino/sites";
 
 export const NAME = "cms.cont.sites.signup";
 export const PURPOSE = "sites.signup";
 export const TICKET_PARAM = "sitesSignup_t";
+export const LOGIN = "sites.login";
+export const LOGIN_PARAM = "sitesLogin_t";
 
 type Wish = { title: string; name: string; email: string; lang: string };
 
@@ -22,14 +25,16 @@ export async function terms(app: App) {
   return { confirm, invited, invites, closed: invited && !invites.length };
 }
 
-/** Public. `name` looks for an address; `request` sends the link or, without mail, makes the site;
- *  `create` is the link's form. */
+/** Public. `name` looks for an address; `request` makes the site or, without an invitation, sends a link;
+ *  `create` is that link's form. `login` sends an owner a link, `enter` is its form. */
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
   const t = node.app.t.in(NAME);
   try {
     if (vars.name) return await address(node, vars.name as Record<string, unknown>);
     if (vars.request) return await request(node, vars.request as Record<string, unknown>);
     if (vars.create) return await create(node, vars.create as Record<string, unknown>);
+    if (vars.login) return await login(node, vars.login as Record<string, unknown>);
+    if (vars.enter) return await enter(node, vars.enter as Record<string, unknown>);
   } catch (e) {
     console.error("[sites.signup]", errMsg(e));
     return no(await t`This is not possible at the moment. Please try again later.`);
@@ -38,6 +43,23 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
 }
 
 const no = (message: string) => ({ ok: false, message });
+/** The address as it is compared, "" if it is none. */
+const emailKey = (s: string) =>
+  s.length <= 191 && /^[^\s@<>,;:"]+@[^\s@<>,;:"]+\.[^\s@<>,;:"]+$/.test(s.trim()) ? contactKey("email", s.trim()) : "";
+
+/** This form's page, with a ticket for it. */
+async function pageUrl(node: Node, param?: string, handle?: string) {
+  const url = new URL(await node.url(), await node.app.url());
+  if (param && handle) url.searchParams.set(param, handle);
+  return url.href;
+}
+
+/** Nothing the sender typed but the name: the mail may reach a stranger. */
+async function mail(app: App, email: string, title: string, text: string) {
+  let error = "";
+  const sent = await send(app, { email }, { title, text }, { onError: (e) => error = e });
+  if (!sent) throw new Error(error || "mail not sent");
+}
 
 /** An address made of the title, or what is wrong with a chosen one. */
 async function address({ app }: Node, { title, chosen }: Record<string, unknown>) {
@@ -49,37 +71,33 @@ async function address({ app }: Node, { title, chosen }: Record<string, unknown>
 async function request(node: Node, vars: Record<string, unknown>) {
   const app = node.app, ctx = getCtx();
   const t = app.t.in(NAME);
-  const { confirm, invited, invites, closed } = await terms(app);
+  const { invited, invites, closed } = await terms(app);
   if (closed) return no(await t`Sign-up is closed at the moment.`);
   // every form counts, so this also slows down who guesses codes
   if (!await allowed(app, `ip ${ctx.req.clientIp}`)) return no(await t`Too many attempts. Please try again in an hour.`);
 
   const str = (key: string) => String(vars[key] ?? "").replace(/\s+/g, " ").trim();
-  if (invited && !invites.some((code) => safeEqual(code, str("invite")))) {
+  const guest = invites.some((code) => safeEqual(code, str("invite")));
+  if (invited && !guest) {
     app.fire("suspicious", { ctx, weight: 1, reason: "wrong invitation code" }).catch(() => {});
     return no(await t`This invitation code is not valid.`);
   }
   const title = str("title"), name = str("name").toLowerCase() || await nameFor(app, title.slice(0, 80));
-  const wish: Wish = { title, name, email: contactKey("email", str("email")), lang: ctx.lang };
+  const wish: Wish = { title, name, email: emailKey(str("email")), lang: ctx.lang };
   if (!wish.title || wish.title.length > 80) return no(await t`Please enter a title of at most 80 characters.`);
-  if (wish.email.length > 191 || !/^[^\s@<>,;:"]+@[^\s@<>,;:"]+\.[^\s@<>,;:"]+$/.test(wish.email)) return no(await t`Please enter a valid email address.`);
+  if (!wish.email) return no(await t`Please enter a valid email address.`);
   const wrong = await nameError(app, wish.name);
   if (wrong) return no(wrong);
-  if (!confirm) return make(app, wish);
+  if (guest) return make(node, wish);
 
-  if (!await allowed(app, `to ${wish.email}`)) return no(await t`Too many attempts. Please try again in an hour.`);
-  const url = new URL(await node.url(), await app.url());
-  url.searchParams.set(TICKET_PARAM, await issue(app, PURPOSE, wish));
-  // nothing the sender typed but the name: the mail may reach a stranger
+  if (!await allowed(app, `to ${wish.email}`, "perDay")) return no(await t`Too many mails to this address. Please try again tomorrow.`);
+  const url = await pageUrl(node, TICKET_PARAM, await issue(app, PURPOSE, wish));
   const site = new URL(String(await ask(app, "url", { name: wish.name }))).host; // no link: that is the other one
-  const text = await t`Open this link to create the website ${site}:
+  await mail(app, wish.email, await t`Confirm your website`, await t`Open this link to create the website ${site}:
 
-${url.href}
+${url}
 
-It is valid for 24 hours. If you did not ask for it, ignore this mail.`;
-  let error = "";
-  const sent = await send(app, { email: wish.email }, { title: await t`Confirm your website`, text }, { onError: (e) => error = e });
-  if (!sent) throw new Error(error || "mail not sent");
+It is valid for 24 hours. If you did not ask for it, ignore this mail.`);
   return { ok: true, message: await t`We have sent you a link. Please also check your spam folder.` };
 }
 
@@ -93,12 +111,64 @@ async function create(node: Node, vars: Record<string, unknown>) {
   const wrong = await nameError(app, wish.name);
   if (wrong) return no(wrong);
   await redeem(app, String(vars.handle), PURPOSE);
-  return make(app, wish);
+  return make(node, wish);
 }
 
-async function make(app: App, wish: Wish) {
-  await ask(app, "create", wish);
+async function make(node: Node, wish: Wish) {
+  const { app } = node;
+  const { url } = await ask(app, "create", wish) as { url: string };
+  welcome(node, wish.email, url).catch((e) => console.error("[sites.signup]", errMsg(e))); // the visitor need not wait for it
   return { ok: true, url: await ask(app, "enter", { name: wish.name }) };
+}
+
+async function welcome(node: Node, email: string, url: string) {
+  const { app } = node, t = app.t.in(NAME);
+  if (!(await terms(app)).confirm || !await allowed(app, `to ${email}`, "perDay")) return;
+  await mail(app, email, await t`Your website is ready`, await t`Your website ${new URL(url).host} is ready:
+
+${url}
+
+To sign in without a password, ask for a link here:
+
+${await pageUrl(node)}
+
+If you did not create it, ignore this mail.`);
+}
+
+/** The sites somebody may enter: an address can own several. */
+export async function sitesOf(app: App, email: string): Promise<Site[]> {
+  return (await ask(app, "list") as Site[]).filter((site) => site.email === email && !site.locked);
+}
+
+async function login(node: Node, vars: Record<string, unknown>) {
+  const app = node.app, t = app.t.in(NAME);
+  const email = emailKey(String(vars.email ?? ""));
+  if (!(await terms(app)).confirm) return null;
+  if (!await allowed(app, `ip ${getCtx().req.clientIp}`)) return no(await t`Too many attempts. Please try again in an hour.`);
+  if (!email) return no(await t`Please enter a valid email address.`);
+  if (!await allowed(app, `to ${email}`, "perDay")) return no(await t`Too many mails to this address. Please try again tomorrow.`);
+  // in the background: neither the answer nor its time tells whether the address owns a site
+  sendLogin(node, email).catch((e) => console.error("[sites.signup]", errMsg(e)));
+  return { ok: true, message: await t`If a website belongs to this address, we have sent you a link. Please also check your spam folder.` };
+}
+
+async function sendLogin(node: Node, email: string) {
+  const { app } = node, t = app.t.in(NAME);
+  if (!(await sitesOf(app, email)).length) return;
+  await mail(app, email, await t`Sign in to your website`, await t`Open this link to sign in to your website:
+
+${await pageUrl(node, LOGIN_PARAM, await issue(app, LOGIN, { email }))}
+
+It is valid for 10 minutes. If you did not ask for it, ignore this mail.`);
+}
+
+async function enter({ app }: Node, vars: Record<string, unknown>) {
+  const t = app.t.in(NAME), handle = String(vars.handle);
+  const ticket = await check(app, handle, LOGIN);
+  const site = ticket && (await sitesOf(app, (ticket.data as { email: string }).email)).find(({ name }) => name === vars.name);
+  if (!site) return no(await t`This link is no longer valid. Please start again.`);
+  await redeem(app, handle, LOGIN);
+  return { ok: true, url: await ask(app, "enter", { name: site.name }) };
 }
 
 /** A free name that resembles the title. */
@@ -123,15 +193,16 @@ async function nameError(app: App, name: string) {
   }
 }
 
-const recent = new WeakMap<App, Map<string, number[]>>();
-/** Counts one more for the key, unless the hour is used up. */
-async function allowed(app: App, key: string) {
-  const max = Number(await app.settings[NAME].perHour);
-  const now = Date.now(), since = now - 3600_000;
+const HOUR = 3600_000, SPAN = { perHour: HOUR, perDay: 24 * HOUR };
+const recent = new WeakMap<App, Map<string, number[]>>(); // when each count ends
+/** Counts one more for the key, unless the hour or day is used up. */
+async function allowed(app: App, key: string, per: keyof typeof SPAN = "perHour") {
+  const max = Number(await app.settings[NAME][per]);
+  const now = Date.now();
   const times = recent.getOrInsertComputed(app, () => new Map());
-  for (const [k, list] of times) if (list.at(-1)! < since) times.delete(k);
-  const list = (times.get(key) ?? []).filter((time) => time > since);
+  for (const [k, list] of times) if (list.at(-1)! < now) times.delete(k);
+  const list = (times.get(key) ?? []).filter((end) => end > now);
   if (list.length >= max) return false;
-  times.set(key, [...list, now]);
+  times.set(key, [...list, now + SPAN[per]]);
   return true;
 }
