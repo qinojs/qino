@@ -11,7 +11,7 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
   const t = node.app.t.in("cms.cont.my.password");
   if (!ctx.user) return html.async`<p>${t`Please sign in.`}</p>`;
   u2.assets(ctx, ["class/stack/stack.css"]);
-  return html.async`<form class=u2-stack>
+  return html.async`<form method=post class=u2-stack>
   <input type=text name=username autocomplete=username value="${ctx.user.username}" hidden>
   <u2-fields>
     ${t`New password`} <input type=password name=pw autocomplete=new-password minlength=8 required>

@@ -6,7 +6,7 @@ import { initNode } from "@qino/m/cms/pub/js/cms.js";
 
 // core asks for a fresh proof (step-up) itself before it takes the new password
 initNode("cont.my.password", async (el) => {
-  const form = el.querySelector("form");
+  const form = el.matches("form") ? el : el.querySelector("form");
   if (!form) return;
   const msg = form.querySelector(".-msg");
   const done = await t`Password changed.`;
