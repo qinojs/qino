@@ -9,6 +9,7 @@ import * as u2 from "@qino/qino/u2";
 import manifest from "./manifest.json" with { type: "json" };
 import { CHOICES, COLORS, design, FONT_CDN, fontVars, sheets } from "./pub/design.js";
 import FONTS from "./pub/fonts.json" with { type: "json" };
+import { ask, suggest } from "./pub/wish.js";
 
 import type { App, Ctx, TemplatePlaceholder } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -21,6 +22,7 @@ const U2_ASSETS = [
   "class/width/width.css", "class/grid/grid.css", "class/flex/flex.css",
   "el/responsive/responsive.css", "el/responsive/responsive.js", "u2/auto.js",
 ];
+const WISH = 1000; // characters of a wish
 const SITE_CSS = "/* Styles of this site: they come last and win. */\n";
 
 /** The choices sit on the layout page: one design for every page that uses the layout. */
@@ -71,7 +73,7 @@ async function starter(page: Node) {
 
 /** For the setup bar. Who may write the layout page designs the site; its files are only for ADMIN. */
 async function api(node: Node, vars: Record<string, unknown>) {
-  if (!["get", "save", "open"].includes(String(vars.do))) return;
+  if (!["get", "save", "open", "suggest"].includes(String(vars.do))) return;
   const { app } = node, layout = await node.cms.layoutPage(name), access = await layout.access();
   if (access < WRITE) return;
   const { file, css, shipped } = moduleTemplate(node.module!);
@@ -83,6 +85,13 @@ async function api(node: Node, vars: Record<string, unknown>) {
     await fs.mkdir(files[key].replace(/[^/]+$/, ""));
     await fs.write(files[key], key === "main.css" ? SITE_CSS : await fs.text(fileURLToPath(shipped)), { createNew: true });
     return;
+  }
+  if (vars.do === "suggest") {
+    const wish = String(vars.wish ?? "").trim().slice(0, WISH), current = design(Object(vars.design), FONTS);
+    if (!wish) return;
+    const { content, questions } = ask(wish, current);
+    try { return { suggestions: suggest(await (await import("@qino/qino/ai")).decide(app, { content, questions }), current, !!vars.logo) }; }
+    catch (e) { console.error(`[${name}]`, e); return { suggestions: [] }; }
   }
   if (vars.do === "save") {
     const { logo } = vars, brand = Object(vars.brand), colors = app.settings.identity.brand;
@@ -97,8 +106,16 @@ async function api(node: Node, vars: Record<string, unknown>) {
     design: design(layout.settings.design(), FONTS),
     brand: { primaryColor: primary, accentColor: accent, backgroundColor: background },
     logo: logo ? await logo.url() : "",
+    ai: await hasAi(app),
     files: access >= ADMIN ? Object.entries(files).map(([key, path]) => ({ key, url: editorUrl(path) })).filter((f) => f.url) : [],
   };
+}
+
+/** Whether a model is there to ask: ai is optional, and without it the bar has no field for wishes. */
+async function hasAi(app: App) {
+  if (!app.modules.linked("ai")) return false;
+  const { candidates } = await import("@qino/qino/ai");
+  return (await Promise.all(["decide", "structured", "text"].map((way) => candidates(app, way, "")))).some((found) => found.length);
 }
 
 /** The identity's logo: a data url, or null for none. */

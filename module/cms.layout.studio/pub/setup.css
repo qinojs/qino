@@ -27,6 +27,24 @@ button, input { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible, label:has(:focus-visible) { outline: 3px solid #2767e6; outline-offset: 2px; }
 input:focus-visible { outline: 0; }
 
+.-ai {
+  textarea { display: block; inline-size: 100%; padding: 9px 12px; border: 1px solid #c2c8ce; border-radius: 10px; font: inherit; color: inherit; resize: vertical; }
+  .-suggest { inline-size: 100%; margin-block-start: 8px; padding: 9px; border: 0; border-radius: 99px; background: #2767e6; color: #fff; font-weight: 600; &:disabled { opacity: .5; } }
+}
+.-said { margin: 10px 0 0; color: #5d646b; font-size: 13px; &:empty { display: none; } }
+.-looks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-block-start: 12px;
+  &:empty { display: none; }
+  button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; padding: 8px; border: 0; border-radius: 10px; background: var(--paper); box-shadow: inset 0 0 0 1px rgb(20 24 28 / .14); }
+  [data-scheme=dark] { background: color-mix(in oklab, var(--paper) 12%, #101214); color: #fff; }
+  [aria-pressed=true] { box-shadow: inset 0 0 0 2px #2767e6; }
+  b { inline-size: 100%; font-size: 24px; line-height: 1.3; }
+  i { inline-size: 16px; block-size: 16px; border-radius: 50%; }
+}
+
 .-drop {
   position: relative;
   display: grid;
@@ -42,7 +60,7 @@ input:focus-visible { outline: 0; }
   input { position: absolute; inset: 0; opacity: 0; }
   img { max-block-size: 64px; max-inline-size: 100%; }
 }
-.-remove { margin-block-start: 8px; padding: 4px 0; border: 0; background: none; color: #5d646b; text-decoration: underline; }
+.-quiet { margin-block-start: 8px; padding: 4px 0; border: 0; background: none; color: #5d646b; text-decoration: underline; }
 
 fieldset { margin: 14px 0 0; border: 0; padding: 0; min-inline-size: 0; }
 legend { padding: 0; margin-block-end: 6px; color: #5d646b; font-size: 13px; }

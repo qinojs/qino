@@ -8,6 +8,6 @@
   "files": [
     "README.md", "locale/de.json", "locale/fr.json", "locale/it.json", "manifest.json", "plugin.ts",
     "pub/colors.js", "pub/design.js", "pub/fonts.json", "pub/main.css", "pub/main.js", "pub/module.svg", "pub/setup.css", "pub/setup.js",
-    "pub/widget.js", "template.html"
+    "pub/widget.js", "pub/wish.js", "template.html"
   ]
 }

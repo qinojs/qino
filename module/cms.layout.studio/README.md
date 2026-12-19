@@ -3,6 +3,9 @@
 A frontend layout that is set up by clicking. *Settings → Design → Set up website* opens a bar beside the page, and the
 page shows every choice at once. Nothing is stored before *Apply*.
 
+- **In words:** where the app has a model ([ai](../ai/), optional), the owner describes the website or asks for a change.
+  In one call the model weighs the choices that are here, one question per aspect ([pub/wish.js](pub/wish.js)); its
+  likeliest answers become up to three suggestions. It invents nothing, and a logo's colors stay unless others are asked for.
 - **Logo:** uploaded or dropped. Its colors are read in the browser ([pub/colors.js](pub/colors.js)) and become
   suggestions. A dark logo gets a white plate on dark pages.
 - **Colors:** a suggestion, or main color, accent and background one by one. They are the brand of `identity`, so mails

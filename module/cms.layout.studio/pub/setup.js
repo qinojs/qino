@@ -65,10 +65,18 @@ async function show(node, stored, page, root) {
   box.innerHTML = await html.async`
     <header><h2>${t`Set up website`}</h2></header>
     <div class=-scroll>
+      ${stored.ai ? html.async`<section class=-ai>
+        <h3><label for=wish>${t`Describe your website`}</label></h3>
+        <textarea id=wish name=wish rows=3 maxlength=1000 placeholder="${t`A small farm, calm and natural. Or a change: darker, menu on the left.`}"></textarea>
+        <button type=button class=-suggest>${t`Suggest a design`}</button>
+        <p class=-said role=status></p>
+        <div class=-looks></div>
+        <button type=button class="-undo -quiet" hidden>${t`Undo`}</button>
+      </section>` : ""}
       <section>
         <h3>${t`Logo`}</h3>
         <label class=-drop><input type=file name=logo accept="image/*"><img alt="" hidden><span>${t`Choose or drop a picture`}</span></label>
-        <button type=button class=-remove hidden>${t`Remove logo`}</button>
+        <button type=button class="-remove -quiet" hidden>${t`Remove logo`}</button>
       </section>
       <section>
         <h3>${t`Colors`}</h3>
@@ -210,6 +218,62 @@ async function show(node, stored, page, root) {
     await hint(t`Your own colors stay. One click on a suggestion takes those of the new logo.`);
   };
 
+  // ── Wishes: a model weighs the choices, the likeliest look is on the page at once, the others are one click away
+  let looks = [], base; // base: the look the suggestions start from, also what undo brings back
+  const state = () => ({ design: { ...now.design }, brand: { ...now.brand }, touched: [...touched] });
+  const look = ({ design, color, palette }) => {
+    const next = { design: { ...base.design, ...design }, brand: base.brand, touched: base.touched };
+    if (!color && !palette) return next;
+    const { primaryColor, accentColor } = base.brand;
+    const all = color ? palettes(color) : palettes(primaryColor, accentColor);
+    return { ...next, from: color ? [color] : [primaryColor, accentColor], brand: all[palette ?? base.palette ?? "clear"], touched: Object.keys(COLORS) };
+  };
+  const wear = async ({ design, brand, touched: own, from }) => {
+    now.design = { ...design, ink: now.design.ink }; // the logo's, which may have changed since
+    now.brand = { ...brand };
+    if (from) offer(...from);
+    hint();
+    await ready();
+    change(() => {
+      for (const key of touched) if (!own.includes(key)) { touched.delete(key); root.style.removeProperty(COLORS[key]); }
+      for (const key of own) touched.add(key);
+      paint();
+    });
+    sync();
+  };
+  const press = (button) => { for (const b of box.querySelectorAll("[data-look]")) b.ariaPressed = b === button; };
+  const wish = async () => {
+    const button = $(".-suggest"), said = $(".-said"), text = $("[name=wish]").value.trim();
+    if (!text || button.disabled) return;
+    button.disabled = true;
+    said.textContent = await t`One moment …`;
+    try {
+      const { suggestions } = await node.api.post({ do: "suggest", wish: text, design: now.design, logo: !$(".-drop img").hidden });
+      said.textContent = suggestions.length ? "" : await t`The AI can't answer right now. Please try again later.`;
+      if (!suggestions.length) return;
+      base = { ...state(), palette: taken() };
+      looks = suggestions.map(look);
+      const title = await t`Suggestion`;
+      $(".-looks").replaceChildren(...looks.length > 1 ? looks.map(({ design, brand }, i) => {
+        const tile = Object.assign(document.createElement("button"), { type: "button", ariaLabel: `${title} ${i + 1}` });
+        const sample = Object.assign(document.createElement("b"), { textContent: "Aa" }), font = design.heading;
+        tile.dataset.look = i;
+        tile.dataset.scheme = design.scheme;
+        tile.style.setProperty("--paper", brand.backgroundColor);
+        if (font) load(font, fonts[font]).then(() => { sample.style.fontFamily = `"${family(font, fonts[font])}"`; });
+        tile.append(sample, ...[brand.primaryColor, brand.accentColor].map((color) => {
+          const dot = document.createElement("i");
+          dot.style.background = color;
+          return dot;
+        }));
+        return tile;
+      }) : []);
+      $(".-undo").hidden = false;
+      press($("[data-look]"));
+      await wear(looks[0]);
+    } finally { button.disabled = false; }
+  };
+
   // ── Fonts: the chosen ones and whatever of the list comes into view
   let role = "heading"; // whose font the list chooses
   const list = $(".-list"), popover = $("#fonts");
@@ -285,6 +349,10 @@ async function show(node, stored, page, root) {
   on("click", (e) => {
     role = e.target.closest("[data-for]")?.dataset.for ?? role; // before the list opens
     const palette = e.target.closest("[data-palette]"), seed = e.target.closest("[data-seed]"), file = e.target.closest("[data-key]");
+    const tile = e.target.closest("[data-look]");
+    if (tile) { press(tile); return wear(looks[tile.dataset.look]); }
+    if (e.target.closest(".-suggest")) return wish();
+    if (e.target.closest(".-undo")) { $(".-undo").hidden = true; $(".-looks").replaceChildren(); return wear(base); }
     if (palette) return take(offered[palette.dataset.palette]);
     if (seed) { offer(seed.dataset.seed); return take(offered.clear); }
     if (file) return node.api.post({ do: "open", key: file.dataset.key }); // there before the editor asks for it
@@ -303,6 +371,11 @@ async function show(node, stored, page, root) {
       });
       close();
     }
+  });
+  on("keydown", (e) => {
+    if (e.target.name !== "wish" || e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    return wish();
   });
   on("dragover", (e) => e.preventDefault());
   on("drop", (e) => { e.preventDefault(); return choose(e.dataTransfer.files[0]); });
@@ -347,7 +420,7 @@ async function show(node, stored, page, root) {
     const [font] = PAIRS[el.dataset.pair];
     if (font) load(font, fonts[font]).then(() => { el.style.fontFamily = `"${family(font, fonts[font])}"`; });
   }
-  $("[name=logo]").focus({ preventScroll: true });
+  ($("[name=wish]") ?? $("[name=logo]")).focus({ preventScroll: true });
 }
 
 const isNight = (color) => toOklch(color)[0] < .5;

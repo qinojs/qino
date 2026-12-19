@@ -7,6 +7,7 @@ import { assertEquals, assertRejects, assertStringIncludes, testContext } from "
 import { cms as layout } from "../plugin.ts";
 import { alike, dominant, isDark, palettes, toHex, toOklch } from "../pub/colors.js";
 import { CHOICES, design, fontVars, PAIRS, sheets } from "../pub/design.js";
+import { ask, ASPECTS, suggest } from "../pub/wish.js";
 import fonts from "../pub/fonts.json" with { type: "json" };
 
 const NAME = "cms.layout.studio";
@@ -57,10 +58,50 @@ test("studio: fonts become variables and stylesheets", () => {
   assertEquals(sheets("Open Sans", "sb").map((url) => url.split("/").pop()), ["400.css", "700.css"]);
 });
 
-async function fixture() {
+/** A model's answers: the first option of each aspect unless told otherwise, and nothing asked for. */
+function weighed(given: Record<string, Record<string, number>>, asked: string[] = [], whole = 0) {
+  const yes = (p: number) => ({ probabilities: { yes: p, no: 1 - p } });
+  return {
+    whole: yes(whole),
+    ...Object.fromEntries(Object.entries(ASPECTS).flatMap(([key, [, , options]]) => [
+      [key, { probabilities: given[key] ?? { [Object.keys(options)[0]]: 1 } }], [key + "_asked", yes(asked.includes(key) ? .9 : .1)],
+    ])),
+  };
+}
+
+test("studio: a wish only offers what can be chosen", () => {
+  const { content, questions } = ask("Ein Bauernhof", design({ nav: "side" }, fonts));
+  assertStringIncludes(content, "Ein Bauernhof");
+  assertStringIncludes(content, "left side");
+  for (const [key, list] of Object.entries(CHOICES)) if (key in ASPECTS) assertEquals([key, Object.keys((questions[key] as { options: object }).options).sort()], [key, [...list].sort()]);
+  for (const key of Object.keys(ASPECTS.palette[2])) assertEquals([key, key in palettes("#123456")], [key, true]);
+  const now = design(null, fonts), every = Object.keys(ASPECTS.fonts[2]);
+  for (const font of every) for (const part of [suggest(weighed({ fonts: { [font]: 1 } }, ["fonts"]), now, false)[0].design]) // all are in the list
+    for (const name of Object.values(part)) assertEquals([name, !name || Object.hasOwn(fonts, name)], [name, true]);
+});
+
+test("studio: a description gives three looks, a change only what was asked for", () => {
+  const now = design({ width: "wide" }, fonts);
+  const look = { color: { olive: .4, leaf: .3, brown: .3 }, fonts: { rustic: .5, soft: .3, clear: .2 }, palette: { warm: .6, clear: .4 }, nav: { side: .4, top: .35, center: .25 }, size: { loud: .9, normal: .1 } };
+  const all = suggest(weighed(look, [], .9), now, false);
+  assertEquals(all.map((s) => [s.color, s.palette, s.design.heading, s.design.size]),
+    [["#76753a", "warm", "Fraunces", "loud"], ["#4c8a3f", "warm", "Nunito", "loud"], ["#6f4e37", "clear", "Hanken Grotesk", "loud"]]);
+  assertEquals(all[0].design.nav, undefined); // too unsure to move the menu
+  assertEquals(suggest(weighed(look, [], .9), now, true).some((s) => s.color), false); // the logo's stay
+  assertEquals(suggest(weighed(look, ["color"], .9), now, true)[0].color, "#76753a");
+
+  assertEquals(suggest(weighed({ ...look, scheme: { dark: .9, light: .1 } }, ["scheme"]), now, false), [{ design: { scheme: "dark" } }]);
+  assertEquals(suggest(weighed(look, ["nav", "size"]), now, false), [{ design: { nav: "side", size: "loud" } }]);
+  assertEquals(suggest(weighed({ shape: { soft: .8, round: .2 } }, ["shape"]), now, false), [{ design: { shape: "round" } }]); // asked, so not what it is already
+  const faint = { ...weighed({ scheme: { dark: 1 } }, ["scheme"]), palette_asked: { probabilities: { yes: .6 } } };
+  assertEquals(suggest(faint, now, false), [{ design: { scheme: "dark" } }]); // what is asked for less clearly is not meant
+});
+
+async function fixture(...modules: string[]) {
   const dir = await fs.tempDir() + "/";
   const app = new App({ db: "sqlite::memory:", dir });
   app.stores.add(import.meta.resolve("../../store.json")).add(NAME);
+  for (const module of modules) app.stores.add(import.meta.resolve("../../store.json")).add(module);
   await app.init();
   const cm = cms(app), ctx = await testContext({ app });
   const root = await cm.node(1);
@@ -90,6 +131,24 @@ test("studio: every choice is an attribute, the labels are translated, a new pag
     assertEquals([...f.ctx.res.html.styles].filter((s) => s.includes("fontsource")).length, 2);
     assertEquals([...f.ctx.res.html.inlineStyles].some((s) => s.includes(`--font-heading:"Playfair Display Variable", serif`)), true);
   } finally { await f.close(); }
+});
+
+test("studio: the bar takes wishes only where a model is, and one that fails is no error", async () => {
+  const f = await fixture("ai"), { app, page } = f;
+  const api = (vars: Record<string, unknown>) => f.run(() => layout.node.api(page, vars));
+  const page5 = await f.cm.layoutPage(NAME), access = page5.access, log = console.error;
+  try {
+    page5.access = () => Promise.resolve(2);
+    const ai = async () => (await api({ do: "get" }) as { ai: boolean }).ai;
+    assertEquals(await ai(), false); // the module alone is no model
+    const model_id = await app.db.table("ai_model").insert({ name: "m" }), provider_id = await app.db.table("ai_provider").insert({ name: "p", endpoint: "http://127.0.0.1:1" });
+    await app.db.table("ai_model_provider").insert({ model_id, provider_id });
+    await app.db.table("ai_model_capability").insert({ model_id, capability: "text" });
+    assertEquals(await ai(), true);
+    console.error = () => {};
+    assertEquals(await api({ do: "suggest", wish: "dark" }), { suggestions: [] });
+    assertEquals(await api({ do: "suggest", wish: " " }), undefined);
+  } finally { console.error = log; page5.access = access; await f.close(); }
 });
 
 test("studio: saving needs write access to the layout page, and takes only choices, colors and pictures", async () => {
