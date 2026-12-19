@@ -96,9 +96,11 @@ export class Pool {
     await mkdir(dir, { recursive: true, mode: 0o700 });
     const entries = await readdir(dir);
     await Promise.all(entries.filter((e) => e.startsWith(DRAFT)).map((e) => rm(dir + e, { recursive: true, force: true })));
-    const infos = await Promise.all(entries.filter(isName).map(async (name) =>
-      [name, JSON.parse(await readFile(`${dir}${name}/${INFO}`, "utf8"))] as [string, Info]));
-    return new Map(infos);
+    const infos = await Promise.all(entries.filter(isName).map(async (name) => {
+      try { return [[name, JSON.parse(await readFile(`${dir}${name}/${INFO}`, "utf8"))] as [string, Info]]; }
+      catch (e) { console.error(`[${name}] left out:`, e); return []; } // one damaged site must not take all down
+    }));
+    return new Map(infos.flat());
   }
 
   async #save(at: string, info: Info) {

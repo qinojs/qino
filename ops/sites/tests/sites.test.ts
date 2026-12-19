@@ -259,6 +259,8 @@ test("sites: one that can't start leaves the others alone", async () => {
   writeFileSync(dir + "broken/site.sqlite", "not a database, but long enough to look like one".repeat(20));
   assertEquals([await status("broken"), await status("one")], [503, 200]);
   assertEquals((await site("broken"))?.state, "failed");
+  rmSync(dir + "broken/site.json");
+  assertEquals((await new Pool({ dir, url: "http://*.sites.localhost" }).list()).map((s) => s.name), ["one"]);
 });
 
 test("sites: storage is limited, and a refused file leaves nothing behind", async () => {
