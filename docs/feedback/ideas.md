@@ -9,7 +9,7 @@
 | 295. Modul-Routen sind Pfadvergleiche ohne Router | ** | *** | 6 | +60 |
 | 296. Core ist Kernel und Standardbibliothek zugleich | ** | **** | 4 | ±0 |
 | 297. Db-Metadaten sprechen MySQL | ** | **** | 4 | +80 |
-| 324. Duplikation `cms.layout.houdini` vs. `cms.layout.standard.2` | * | *** | 3 | −80 |
+| 324. Duplikate in den CMS-Layouts | * | *** | 3 | −80 |
 
 ### 294. API-Handler sind untypisiert
 
@@ -48,9 +48,19 @@ Vorschlag: Transform, Sheets und Kontakte als eigene Module bzw. Unterpfade (`qi
 
 Vorschlag: neutrales Spaltenmodell (`{ name, type, nullable, primary, auto }`) aus dem Treiber, Typen und Beziehungen aus dem Schema; native Werte binden.
 
-### 324. Duplikation `cms.layout.houdini` vs. `cms.layout.standard.2`
+### 324. Duplikate in den CMS-Layouts
 
 [cms.layout.houdini/api.ts#L1-L57](../../module/cms.layout.houdini/api.ts#L1-L57): `api.ts`, `codeFiles.ts` und `starter()` sind fast 1:1 zwischen `cms.layout.houdini` und `cms.layout.standard.2` dupliziert.
+
+Auch [Deck](../../module/cms.layout.deck.1/plugin.ts#L38) und [Standard 1](../../module/cms.layout.standard.1/plugin.ts#L41) unterscheiden sich in `plugin.ts` nur beim Start-CSS und den Kommentaren. Selbst die Prüfung der Adminrechte für Editorlinks ist kopiert. Die Widgets sind [hier](../../module/cms.layout.deck.1/pub/widget.js#L1) und [hier](../../module/cms.layout.standard.1/pub/widget.js#L1) bytegleich. Zuerst die gemeinsame Zugriffsprüfung beim vorhandenen [moduleTemplate](../../module/cms.templateParser/moduleTemplate.ts#L14) bündeln. Das Start-CSS gehört weiterhin ins jeweilige Layout.
+
+### Weitere Aufräumstellen
+
+- **SEO** · [Bing](../../module/seo/bing.ts#L66) und Google für [Gesamtdaten](../../module/seo/gsc.ts#L282) und [Einzeldaten](../../module/seo/gsc.ts#L376) berechnen Klickrate und Position, sortieren und kürzen die Liste an allen drei Stellen identisch. Nur diesen letzten Schritt zusammenführen. Die Anbieter liefern unterschiedliche Rohdaten.
+- **Rechnungen** · Bei fehlender Gegenpartei übernimmt der [Entwurf](../../fin/fin.invoice/mod.ts#L399) aus SQL-NULL ein leeres Objekt, aus JSON-`null` dagegen `undefined`. Die Anzeige liest das JSON erneut und bevorzugt [legalName](../../fin/cms.backend.fin.invoice/render.ts#L26), während die [Bankzuordnung](../../fin/cms.backend.fin.bank/render.ts#L174) nur `name` nutzt. Fehlende Daten beim Einlesen einheitlich behandeln. Vor einer Änderung der Anzeige klären, wo der Firmenname Vorrang hat.
+- **Jassen** · In [hub.ts](../../extras/cms.cont.jassen/hub.ts#L370) wird derselbe Ausschluss mit 403 an 13 Stellen über [Sitz](../../extras/cms.cont.jassen/hub.ts#L912), [Mitgliedschaft](../../extras/cms.cont.jassen/hub.ts#L378) oder [Index](../../extras/cms.cont.jassen/hub.ts#L633) geprüft. Die Sitzsuche mit Fehlerfall lokal bündeln. Spielregeln und Reihenfolge der Prüfungen je Aktion beibehalten.
+- **Automatisches Speichern** · [Identity](../../module/cms.backend.config.identity/pub/main.js#L11) und [Webapp](../../module/cms.backend.config.webapp/pub/main.js#L41) verwalten je Feld denselben Timer, speichern bei `change` sofort und pflegen dieselbe Statusanzeige. Die gemeinsame Speicherlogik zusammenführen, Dateiupload, Checkbox-Werte und Vorschau getrennt lassen.
+- **WordPress** · [Beiträge](../../wp/cms.backend.cms.wp_posts/pub/main.js#L2) und [Kommentare](../../wp/cms.backend.cms.wp_comments/pub/main.js#L2) registrieren denselben dokumentweiten Listener für „Alle auswählen“. Bei gemeinsamer Einbindung reagieren beide Listener auf jede der beiden Tabellen. Den Listener einmal laden oder auf die jeweilige Tabelle begrenzen.
 
 ## API
 
