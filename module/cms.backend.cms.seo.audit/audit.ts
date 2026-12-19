@@ -37,14 +37,14 @@ export async function runSiteAudit(app: App, base: string, lang: string): Promis
 
   const affixLen = String(titlePrefix ?? "").length + String(titleSuffix ?? "").length;
   const blocked = live.blockIndexing || live.robotsBlocked;
-  const idOk = structuredData === false || !!String(identityName ?? "").trim();
+  const identity = structuredData === false ? "Disabled" : String(identityName ?? "").trim();
   const checks: Check[] = [
     { id: "blockIndexing", ok: !blocked, severity: "error", detail: live.blockIndexing ? "Staging mode blocks search engines" : live.robotsBlocked ? "robots.txt blocks all crawlers" : "Indexing allowed" },
     { id: "robots", ok: live.robots.ok, severity: "error", detail: `HTTP ${live.robots.status}` },
     { id: "sitemap", ok: live.sitemap.ok && live.sitemap.urls > 0, severity: "error", detail: `${live.sitemap.urls} URLs` },
     { id: "coreUrl", ok: !!live.coreUrl, severity: "warn", detail: live.coreUrl || "Not set" },
     { id: "verification", ok: live.metaCount > 0 || live.files.length > 0, severity: "warn", detail: `${live.metaCount} meta, ${live.files.length} files` },
-    { id: "identity", ok: idOk, severity: "warn", detail: structuredData === false ? "Disabled" : String(identityName ?? "").trim() || "Not set" },
+    { id: "identity", ok: !!identity, severity: "warn", detail: identity || "Not set" },
     { id: "indexnow", ok: !!live.indexnow?.ok, severity: "info", detail: live.indexnow ? "Active" : "Not configured" },
     { id: "llms", ok: live.llms.ok, severity: "info", detail: live.llms.ok ? "Active" : "Not configured" },
   ];

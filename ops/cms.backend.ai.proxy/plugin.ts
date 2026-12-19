@@ -32,7 +32,7 @@ function render(node: Node): Promise<HtmlString> {
   </div>`;
 }
 
-const usd = (value: number) => value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const usd = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format;
 
 async function list({ app }: Node): Promise<HtmlString> {
   const t = app.t.in(NAME);

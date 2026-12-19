@@ -153,8 +153,7 @@ function normalizePath(pathname: string): string {
   return clean.length > 1 ? clean.replace(/\/+$/, "") : "/";
 }
 
-function stripAppUrl(pathname: string, appUrl: string): string {
-  const norm = normalizePath(pathname);
+function stripAppUrl(norm: string, appUrl: string): string {
   if (!appUrl || appUrl === "/") return norm;
   const prefix = appUrl.replace(/\/+$/, "");
   if (norm === prefix) return "/";
@@ -168,7 +167,7 @@ export async function runSeoInsights(
 ): Promise<SeoInsightsReport> {
   const days = Math.max(1, Math.min(365, Number(options.days) || 30));
   const appUrl = options.appUrl ?? "/";
-  const isIgnored = (pathname: string) => IGNORE_PATH.test(stripAppUrl(pathname, appUrl));
+  const isIgnored = (path: string) => IGNORE_PATH.test(stripAppUrl(path, appUrl));
   const now = unixTime();
   const since = now - days * 86_400;
   const prevSince = since - days * 86_400;
@@ -252,7 +251,7 @@ export async function runSeoInsights(
     const parsed = parseUrlSafe(String(row.target ?? ""));
     if (!parsed) continue;
     if (!ownHost) ownHost = parsed.hostname;
-    if (isIgnored(parsed.pathname)) continue;
+    if (isIgnored(normalizePath(parsed.pathname))) continue;
     const visits = Number(row.visits ?? 0);
     const clients = Number(row.clients ?? 0);
     pageViews += visits;
@@ -273,7 +272,7 @@ export async function runSeoInsights(
   for (const row of prevRows) {
     if (classifyCrawler(String(row.ua ?? ""))) continue;
     const parsed = parseUrlSafe(String(row.target ?? ""));
-    if (!parsed || isIgnored(parsed.pathname)) continue;
+    if (!parsed || isIgnored(normalizePath(parsed.pathname))) continue;
     prevPageViews += Number(row.visits ?? 0);
   }
 
@@ -289,14 +288,14 @@ export async function runSeoInsights(
     const refUrl = parseUrlSafe(String(row.referer ?? ""));
     const targetUrl = parseUrlSafe(String(row.target ?? ""));
     if (!refUrl || !targetUrl) continue;
-    if (isIgnored(targetUrl.pathname)) continue;
+    const targetPath = normalizePath(targetUrl.pathname);
+    if (isIgnored(targetPath)) continue;
     if (isOwnHost(refUrl.hostname, ownHost || targetUrl.hostname)) continue;
 
     const host = cleanHost(refUrl.hostname);
     const category = classifyReferrer(host);
     const visits = Number(row.visits ?? 0);
     const clients = Number(row.clients ?? 0);
-    const targetPath = normalizePath(targetUrl.pathname);
 
     externalVisits += visits;
     if (category === "ai") aiVisits += visits;
@@ -396,15 +395,15 @@ export async function runSeoInsights(
 
     for (const [path, v] of nfMap) {
       const intRef = pickTop(v.internalRefs);
-      const extRef = pickTop(v.externalRefs);
-      const kind = intRef ? "internal" : extRef ? "external" : "direct";
+      const topReferer = intRef || pickTop(v.externalRefs);
+      const kind = intRef ? "internal" : topReferer ? "external" : "direct";
       notFound.push({
         path,
         hits: v.hits,
         humanHits: v.humanHits,
         botHits: v.botHits,
         kind,
-        topReferer: intRef || extRef,
+        topReferer,
         lastSeen: v.lastSeen,
       });
     }

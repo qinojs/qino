@@ -57,7 +57,7 @@ export function list({ app }: Node): Promise<HtmlString> {
 }
 
 const bytes = (n: number) => html`<u2-bytes>${n}</u2-bytes>`;
-const usd = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usd = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format;
 const time = (ms?: number) => ms ? u2.el.time(Math.round(ms / 1000)) : "–";
 
 export function renderList(app: App, sites: Site[]): Promise<HtmlString> {

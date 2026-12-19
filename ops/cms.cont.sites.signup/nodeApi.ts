@@ -201,7 +201,7 @@ async function allowed(app: App, key: string, per: keyof typeof SPAN = "perHour"
   const now = Date.now();
   const times = recent.getOrInsertComputed(app, () => new Map());
   for (const [k, list] of times) if (list.at(-1)! < now) times.delete(k);
-  const list = (times.get(key) ?? []).filter((end) => end > now);
+  const list = times.get(key)?.filter((end) => end > now) ?? [];
   if (list.length >= max) return false;
   times.set(key, [...list, now + SPAN[per]]);
   return true;

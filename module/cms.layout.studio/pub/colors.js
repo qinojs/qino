@@ -43,7 +43,7 @@ export function dominant(rgba) {
   const add = (to, weight, r, g, b) => { to.weight += weight; to.r += r * weight; to.g += g * weight; to.b += b * weight; };
   for (let i = 0; i < rgba.length; i += 4) {
     if (rgba[i + 3] < 128) continue;
-    const [r, g, b] = [rgba[i], rgba[i + 1], rgba[i + 2]];
+    const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
     const [l, c, h] = toOklch(hex(r, g, b));
     if (c > .05) add(hues[Math.floor(h / 15) % 24], c, r, g, b);
     else if (l < .6) add(ink, 1, r, g, b);

@@ -5,6 +5,7 @@
     "core"
   ],
   "files": [
+    "QUIRKS.md",
     "README.md",
     "lib/Pool.ts",
     "lib/limits.ts",

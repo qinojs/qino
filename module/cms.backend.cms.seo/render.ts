@@ -173,10 +173,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     const bingErrVal = String(bingLastError ?? "").trim();
 
     const gscHost = ctx.req.url.hostname.replace(/^www\./, "");
-    const gscSuggestions = [
-      `sc-domain:${gscHost}`,
-      `${ctx.req.url.origin}${appUrl}`,
-    ];
+    const siteUrl = ctx.req.url.origin + appUrl;
     const oauthReady = hasOAuthGrant(app);
     const gscPropVal = String(gscProp ?? "").trim();
     const gscAccVal = String(gscAcc ?? "").trim();
@@ -404,7 +401,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
                     <div class=-row>
                       <input id=seo-gsc-property name=property list=gsc-properties value="${gscPropVal}" placeholder="sc-domain:${gscHost}" title="${t`Website property in Google Search Console (e.g. sc-domain:example.com or https://example.com/)`}">
                       <datalist id=gsc-properties>
-                        ${gscSuggestions.map((s) => html`<option value="${s}">`)}
+                        <option value="sc-domain:${gscHost}"><option value="${siteUrl}">
                       </datalist>
                       <button type=button data-gsc-load title="${t`Fetch available websites from your Google Search Console account`}">${t`Load properties`}</button>
                     </div>
@@ -442,8 +439,8 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
             <tr>
               <th><label for=seo-bing-url title="${t`Site URL as registered in Bing Webmaster Tools (e.g. https://example.com/)`}">${t`Site URL`}</label>
               <td>
-                <input id=seo-bing-url name=siteUrl list=bing-sites value="${bingUrlVal}" placeholder="${ctx.req.url.origin}${appUrl}" title="${t`Site URL as registered in Bing Webmaster Tools (e.g. https://example.com/)`}">
-                <datalist id=bing-sites><option value="${ctx.req.url.origin}${appUrl}"></datalist>
+                <input id=seo-bing-url name=siteUrl list=bing-sites value="${bingUrlVal}" placeholder="${siteUrl}" title="${t`Site URL as registered in Bing Webmaster Tools (e.g. https://example.com/)`}">
+                <datalist id=bing-sites><option value="${siteUrl}"></datalist>
           </table>
           <div class=-body>
             <div class=-actions>

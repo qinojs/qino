@@ -45,12 +45,12 @@ export async function listRows(
     preloaded ?? pageStats(node.app, source).catch(() => new Map<string, PageStat>()),
     node.app.settings.core.url,
   ]);
-  const baseUrl = String(rawBase ?? "").trim() || (ctx.req.url.origin + ctx.req.appUrl);
+  const baseUrl = (String(rawBase ?? "").trim() || ctx.req.url.origin + ctx.req.appUrl).replace(/\/$/, "") + "/";
 
   return walk(node, args, async ({ page, lead }) => {
     const [title, seoPath] = await Promise.all([pageTitle(page, ctx.lang), page.urlSeo(ctx.lang)]);
     const stat = stats.get(normalizeStatsPath(ctx.req.appUrl + seoPath));
-    const fullUrl = baseUrl.replace(/\/$/, "") + "/" + seoPath.replace(/^\//, "");
+    const fullUrl = baseUrl + seoPath.replace(/^\//, "");
     return html.async`<tr>
   ${lead(html.async`<a href="${page.url()}">${title}</a>`)}
   <td class=-num>${stat ? html`${stat.clicks}${delta(stat.clicks, stat.prevClicks)}` : "—"}

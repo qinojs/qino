@@ -310,11 +310,11 @@ export class Pool {
   }
 
   /** Why there can be no new site of that name, if so. */
-  async check({ name }: Args): Promise<"invalid" | "taken" | "full" | undefined> { return this.#no(await this.#sites, name); }
+  async check({ name }: Args): Promise<"invalid" | "taken" | "full" | undefined> { return this.#no(await this.#sites, String(name)); }
 
-  #no(sites: Map<string, Info>, name: unknown) {
-    if (!isName(String(name))) return "invalid";
-    if (sites.has(String(name))) return "taken";
+  #no(sites: Map<string, Info>, name: string) {
+    if (!isName(name)) return "invalid";
+    if (sites.has(name)) return "taken";
     if (sites.size >= this.#cfg.max) return "full";
   }
 
