@@ -114,7 +114,7 @@ test("cms.backend.cms.seo: nodeApi validates and persists settings, meta, files 
     const llmsGen = await api(node, { generateLlms: true }, ctx) as { done: boolean; llms: string };
     assertEquals(llmsGen.done, true);
     assertStringIncludes(llmsGen.llms, "# qino.test");
-    assertStringIncludes(llmsGen.llms, "- https://qino.test/site/docs");
+    assertEquals(llmsGen.llms.includes("## Pages"), false); // would suppress the page list of cms.seo
 
     // Staging toggle & live verify
     await api(node, { save: { blockIndexing: true, structuredData: false } }, ctx);

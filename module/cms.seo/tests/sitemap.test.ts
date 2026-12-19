@@ -3,7 +3,7 @@ import { App, fs } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
 
-test("cms.seo adds public, searchable pages to the sitemap", async () => {
+test("cms.seo adds public, searchable pages to the sitemap and llms.txt", async () => {
   const dir = await fs.tempDir() + "/";
   const app = new App({ db: "sqlite::memory:", dir, appUrl: "/site/" });
   app.stores.add(import.meta.resolve("../../store.json")).add("cms.seo");
@@ -28,6 +28,11 @@ test("cms.seo adds public, searchable pages to the sitemap", async () => {
     assertEquals(locs, [en, de]);
     assertStringIncludes(xml, `<xhtml:link rel="alternate" hreflang="de" href="${de}"/>`);
     assertStringIncludes(xml, `<loc>${en}</loc><lastmod>2024-09-17T08:00:00.000Z</lastmod><image:image><image:loc>https://qino.test/site/dbFile/${file.id}/`);
+
+    // llms.txt lists the same pages as Markdown links
+    await app.settings.seo.llms("# Site");
+    const llms = await (await app.fetch(new Request("https://qino.test/site/llms.txt"))).text();
+    assertStringIncludes(llms, `## Pages\n- [About](${en})`);
   } finally {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await app.db.close();

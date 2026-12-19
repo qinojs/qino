@@ -113,17 +113,15 @@ export default async function api(node: Node, vars: Record<string, unknown>, ctx
   }
 
   if (vars.generateLlms) {
-    const [rawName, rawDesc, rawUrls] = await Promise.all([
+    const [rawName, rawDesc] = await Promise.all([
       app.settings.identity?.name,
       app.settings.identity?.description,
-      collectSitemapUrls(node, ctx),
     ]);
     const siteName = String(rawName ?? "").trim() || ctx.req.url.host;
     const siteDesc = String(rawDesc ?? "").trim();
-    const urls = [...new Set(rawUrls)].slice(0, 25);
     const lines = [`# ${siteName}`];
     if (siteDesc) lines.push("", `> ${siteDesc}`);
-    if (urls.length) lines.push("", "## Pages", ...urls.map((u) => `- ${u}`));
+    // No "## Pages" here: cms.seo appends the linked, always current page list when serving /llms.txt.
     const content = lines.join("\n");
     await set.llms(content);
     invalidateCache(app);
