@@ -11,8 +11,8 @@ const OPERATOR = ["cms.backend.superuser", "cms.backend.system"];
 /** First steps of starter.cms that need a superuser or are done already. */
 const DONE = ["todo-account", "todo-mail", "todo-languages"];
 const PASSWORD = "cms.cont.my.password";
-/** Modules a site needs beside its starter. */
-export const PARTS = [PASSWORD];
+/** Modules a site has beside its starter. Strangers write the content: nothing here takes HTML, CSS or code. */
+export const PARTS = [PASSWORD, "cms.cont.slideshow", "cms.cont.map.openstreet", "cms.cont.blog", "cms.cont.blog.post"];
 
 type Owner = { title: string; email: string; lang: string };
 

@@ -48,6 +48,10 @@ way back in closes with the session; `enter` opens it again.
 The owner is in the group `admin`: all pages, users and the backend, except the branches *Superuser* and
 *System*. The site has no usable superuser, so no server code, templates, raw HTML or module installation.
 
+Beside the blocks of the starter every site has slideshow, map and blog (`PARTS` in [lib/owner.ts](lib/owner.ts)), also
+one that exists already: modules are linked at each start. The map looks up an address at
+nominatim.openstreetmap.org; where the service may not reach it, the owner has to give latitude and longitude.
+
 ## Copy and pack
 
 A copy is made while the site runs. It has the same content and users, but no sessions, its own secret,

@@ -163,6 +163,18 @@ test("sites: the owner may write pages, but no server code, template or script",
   });
 });
 
+test("sites: the owner may insert slideshow, map and blog beside the starter's blocks", async () => {
+  const me = await owner("two"), file = dir + "two/site.sqlite";
+  const home = await read(file, (db) => db.one`SELECT id FROM page WHERE name = 'home'`);
+  const modules = ["cms.cont.slideshow", "cms.cont.map.openstreet", "cms.cont.blog"];
+  const xml = `<page><cont name="main" module="cms.cont.flexible">${modules.map((module) => `<cont module="${module}"/>`).join("")}</cont></page>`;
+  assertEquals((await me.call(`cms/node/${home}/settings/childXML`, "PUT", { value: xml })).status, 200);
+  assertEquals((await me.call(`cms/node/${home}/children`, "POST", { title: "blocks" })).status, 200);
+  const id = await read(file, (db) => db.one`SELECT max(basis) FROM page WHERE module = ${modules[2]}`);
+  const { text } = await me.go(`${me.at}?cmspid=${id}`);
+  for (const module of modules) assertEquals([module, text.includes(`qcms-mod="${module.replace(/^cms\./, "")}"`)], [module, true]);
+});
+
 test("sites: an operator's module stays shut, even when the owner gets one into a page", async () => {
   const me = await owner("two"), file = dir + "two/site.sqlite";
   const home = await read(file, (db) => db.one`SELECT id FROM page WHERE name = 'home'`);

@@ -66,7 +66,7 @@ async function body(node: Node, ctx: Ctx) {
     <form method=post data-send=login>
       <table class="u2-table -Flex -NoSideGaps">
         <tr>
-          <th><label for=${id}login>${t`E-Mail`}</label>
+          <th><label for=${id}login>${t`Email`}</label>
           <td><input id=${id}login type=email name=email maxlength=191 autocomplete=email required>
         <tr><th><td><button>${t`Send link`}</button>
       </table>
@@ -120,7 +120,7 @@ async function signupForm(node: Node, ctx: Ctx) {
           <button type=button data-choose>${t`Change`}</button>
           <output class=-wrong></output>
       <tr>
-        <th><label for=${id}email>${t`E-Mail`}</label>
+        <th><label for=${id}email>${t`Email`}</label>
         <td><input id=${id}email type=email name=email maxlength=191 autocomplete=email required>
       <tr><th><td><button>${t`Create website`}</button>
       <tr><th><td>${rules}
