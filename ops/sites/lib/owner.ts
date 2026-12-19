@@ -30,6 +30,7 @@ async function build(app: App, { title, email, pw, lang }: { title: string; emai
   await addContact(db, id, "email", email);
 
   await settings.core.langs(lang === "en" ? lang : `${lang},en`);
+  await (await cms(app).node(1)).urlsGen(lang); // the CMS itself does it at the next start only
   await settings.identity.name(title);
   await settings.identity.contact.email(email);
   await settings["messaging.email"].name(title);

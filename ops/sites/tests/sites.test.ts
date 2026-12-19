@@ -79,6 +79,13 @@ test("sites: names are DNS labels, and taken once", async () => {
   await assertRejects(() => ask(manager, "close"), Error, "unknown verb");
 });
 
+test("sites: a new one has its addresses from the first request on", async () => {
+  await create("fresh");
+  const { status, url } = await browser()(pool.url("fresh"));
+  assertEquals([status, new URL(url).search], [200, ""]);
+  await ask(manager, "remove", { name: "fresh" });
+});
+
 test("sites: the owner signs in as editor, not as superuser, and only on the own site", async () => {
   const me = await login("one", "one@example.com");
   assertEquals(me.page.status, 200);
