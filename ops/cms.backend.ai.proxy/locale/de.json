@@ -1,0 +1,22 @@
+{
+  "Budget": "Budget",
+  "Budget per user": "Budget pro Benutzer",
+  "Calls": "Aufrufe",
+  "Client": "Client",
+  "Create key": "Schlüssel erstellen",
+  "Created": "Erstellt",
+  "Delete": "Löschen",
+  "Delete this client with its users and what they used? Its keys stop working at once.": "Diesen Client samt Benutzern und Verbrauch löschen? Seine Schlüssel gelten sofort nicht mehr.",
+  "Keep this key now: it is not shown again.": "Diesen Schlüssel jetzt aufbewahren: Er wird nicht mehr angezeigt.",
+  "Name": "Name",
+  "New client": "Neuer Client",
+  "New key": "Neuer Schlüssel",
+  "New key for this client? The old one and those of its users stop working at once.": "Neuer Schlüssel für diesen Client? Der alte und die seiner Benutzer gelten sofort nicht mehr.",
+  "No clients yet": "Noch keine Clients",
+  "One per server or program. Its users get their own keys from it, each with a budget.": "Einer pro Server oder Programm. Seine Benutzer bekommen daraus eigene Schlüssel, jeder mit einem Budget.",
+  "Refresh": "Aktualisieren",
+  "This month, in USD": "Dieser Monat, in USD",
+  "Used": "Verbraucht",
+  "Used is what the models cost by their prices, not an invoice. Calls of models without a price are not in it.": "Verbraucht ist, was die Modelle nach ihren Preisen kosten, keine Rechnung. Aufrufe von Modellen ohne Preis sind nicht enthalten.",
+  "without price": "ohne Preis"
+}

@@ -51,11 +51,12 @@ export const api: ApiTree = {
   }),
   decide: post(
     "Pick one of the options (classify, route, judge); without options a yes/no question. content: a string or " +
-      "parts with images. Returns { choice, probabilities, confidence }",
+      "parts with images. Returns { choice, probabilities, confidence }; several questions at once: that by name",
     {
       content: s.any(),
       question: s.optional(s.string()),
       options: s.optional(s.any()).describe("Names, or { name: what it means }; none: yes/no"),
+      questions: s.optional(s.record(s.object({ question: s.optional(s.string()), options: s.optional(s.any()) }))).describe("Several at once, by name"),
       opts,
     },
     ({ opts, ...input }, ctx) => ai.decide(ctx.app, input as any, opts as any),

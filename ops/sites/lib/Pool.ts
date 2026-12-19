@@ -9,6 +9,7 @@ import { listen } from "./socket.ts";
 
 import type { Server } from "node:net";
 import type { Readable } from "node:stream";
+import type { Proxy } from "@qino/qino/ai.proxy";
 
 /** Sends the mails of all sites; `send` gets a message as @upyo/core builds it. */
 type Mail = {
@@ -29,6 +30,7 @@ const DEFAULTS = {
   uploadMb: 20,
   mails: 30, // a day and site
   mail: undefined as Mail | undefined, // none: the sites send no mail
+  ai: undefined as Proxy | undefined, // where the sites get their AI, each on a budget kept there; none: no AI
   texts: {
     none: "There is no such website.",
     locked: "This website is locked.",
@@ -179,6 +181,7 @@ export class Pool {
       await usage.measure(dir);
       limitFiles(app, usage, () => info.mb ?? this.#cfg.mb, texts.full);
       await this.#mail(app, name, info);
+      await this.#ai(app, name);
       app.on("route", ({ ctx }) => {
         const key = ctx.req.query[ENTER];
         if (key) return enter(ctx, this.#opens(key, name) ? info.email : "");
@@ -191,7 +194,7 @@ export class Pool {
   }
 
   async #app(dir: string) {
-    const { stores, starter, trustedProxyHops } = this.#cfg;
+    const { stores, starter, trustedProxyHops, ai } = this.#cfg;
     const app = new App({ dir, db: `sqlite:${dir}${DB}`, trustedProxyHops });
     try {
       // the same public files for all: fetched once, not by each new site while its owner waits
@@ -199,7 +202,7 @@ export class Pool {
       await symlink("../../" + SHARED, dir + "cache/uncdn").catch(() => {}); // is there
       for (const store of [ROOT + "module/store.json", ...stores]) app.stores.add(store);
       const offers = await app.stores.offers();
-      for (const module of [starter, ...PARTS]) {
+      for (const module of [starter, ...PARTS, ...ai ? ["ai"] : []]) {
         const store = offers.get(module);
         if (!store) throw new Error(`No store offers "${module}"`);
         store.add(module);
@@ -224,6 +227,15 @@ export class Pool {
         return Promise.resolve({ successful: false, errorMessages: [mail ? `Only ${max} mails a day` : "This server sends no mail"] });
       },
     });
+  }
+
+  async #ai(app: App, name: string) {
+    const { ai } = this.#cfg;
+    if (ai) await (await import("@qino/qino/ai.proxy")).connect(app, ai, name);
+  }
+
+  async #withoutAi(db: Db) {
+    if (this.#cfg.ai) await (await import("@qino/qino/ai.proxy")).disconnect(db);
   }
 
   // ─── Sleep ──────────────────────────────────────────────────────────────────
@@ -272,6 +284,7 @@ export class Pool {
 
   async list() {
     const { dir, mb, mails } = this.#cfg;
+    const ai = this.#budgets().catch((e) => (console.error("AI proxy:", e), undefined)); // the list is there without it
     return Promise.all([...await this.#sites].sort(([a], [b]) => a < b ? -1 : 1).map(async ([name, info]) => {
       const site = this.#awake.get(name), usage = this.#used(name);
       const { title, email, created, fresh } = info;
@@ -281,12 +294,19 @@ export class Pool {
         locked: !!info.locked,
         mb: info.mb ?? mb,
         mails: info.mails ?? mails,
+        ai: await ai.then((all) => all && (all.users[name] ?? { budget: all.userBudget, calls: 0, unpriced: 0, cost: 0 })), // this month, in USD
         started: !fresh, // false: nobody has opened it yet
         bytes: usage.bytes ?? await usage.measure(dir + name),
         used: site?.used ?? (await stat(`${dir}${name}/${DB}`).catch(() => undefined))?.mtimeMs,
         state: !site ? "asleep" : site.failed ? "failed" : "awake",
       };
     }));
+  }
+
+  async #budgets(change?: { name: string; budget: number | null }) {
+    const { ai } = this.#cfg;
+    if (ai) return (await import("@qino/qino/ai.proxy")).users(ai, change);
+    if (change) throw new Error("The sites have no AI");
   }
 
   /** Why there can be no new site of that name, if so. */
@@ -371,6 +391,7 @@ export class Pool {
     return this.#add(String(to), { ...site.info, created: Date.now(), mails: 0 }, async (draft) => {
       await this.#clone(site.dir, draft, async (db) => {
         // links, sessions and remembered devices of the one must not open the other
+        await this.#withoutAi(db);
         const tables = await db.listTables();
         for (const table of ["sess", "client_usr", "client", "ticket"]) if (tables.includes(table)) await db.exec`DELETE FROM ${sql.id(table)}`;
         await db.exec`DELETE FROM qg_setting WHERE ${sql.id("offset")} = '_secret'
@@ -391,7 +412,7 @@ export class Pool {
     for (const entry of await readdir(from)) if (!skip.has(entry)) await cp(from + entry, to + entry, { recursive: true });
   }
 
-  /** `locked`, and the limits `mb` and `mails`; null is the pool's. */
+  /** `locked`, and the limits `mb`, `mails` and `ai` (USD a month, kept by the proxy); null is the default. */
   async set({ name, ...change }: Args): Promise<void> {
     const site = await this.#get(name);
     const next: Info = { ...site.info };
@@ -402,6 +423,7 @@ export class Pool {
       if (value !== undefined && !(value >= 0)) throw new Error(`${key} is no number`);
       next[key] = value;
     }
+    if ("ai" in change) await this.#budgets({ name: site.name, budget: change.ai as number | null });
     await this.#save(site.dir, next);
     Object.assign(site.info, next); // a running site reads its limits here
     if (next.locked) await this.#rested(site.name, async () => {});
@@ -415,6 +437,8 @@ export class Pool {
       await rename(site.dir, `${bin}${site.name}-${Date.now()}`);
       (await this.#sites).delete(site.name);
       this.#usage.delete(site.name);
+      // a later site of that name starts with the default
+      if (this.#cfg.ai) this.#budgets({ name: site.name, budget: null }).catch((e) => console.error("AI proxy:", e));
     });
   }
 
@@ -425,8 +449,10 @@ export class Pool {
     try {
       const to = `${draft}/${site.name}/`;
       await mkdir(to);
-      await this.#clone(site.dir, to, (db) =>
-        db.exec`UPDATE module SET url = ${PACKED} || substr(url, ${ROOT.length + 1}) WHERE url LIKE ${ROOT + "%"}`);
+      await this.#clone(site.dir, to, async (db) => {
+        await this.#withoutAi(db); // it would go on at the pool's expense
+        await db.exec`UPDATE module SET url = ${PACKED} || substr(url, ${ROOT.length + 1}) WHERE url LIKE ${ROOT + "%"}`;
+      });
       await writeFile(to + "server.ts", SERVER);
       const tar = spawn("tar", ["-cz", "-C", draft, site.name], { stdio: ["ignore", "pipe", "inherit"] });
       tar.on("error", (e) => tar.stdout.destroy(e));

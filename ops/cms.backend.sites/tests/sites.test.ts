@@ -7,7 +7,7 @@ import { Pool } from "@qino/qino/sites";
 import { assertEquals, assertRejects, assertStringIncludes, testContext } from "@qino/qino/tests";
 
 import api from "../nodeApi.ts";
-import { list, render } from "../render.ts";
+import { list, render, renderList } from "../render.ts";
 
 import type { Node } from "@qino/qino/cms";
 
@@ -80,6 +80,14 @@ test("cms.backend.sites: says when no mail account is set up", async () => {
   assertStringIncludes(await page(), "No mail account");
   await app.settings["messaging.email"].address("sites@example.com");
   assertEquals((await page()).includes("No mail account"), false);
+});
+
+test("cms.backend.sites: shows and sets what the sites may spend on AI, where there is a proxy", async () => {
+  assertEquals(String(await list(node)).includes("AI used"), false);
+  const [site] = await pool.list();
+  const out = String(await renderList(app, [{ ...site, ai: { budget: 1.5, calls: 12, unpriced: 0, cost: .254 } }]));
+  for (const part of ["AI used", `title="12 `, "0.25", "name=ai min=0 step=any value=1.5"]) assertStringIncludes(out, part);
+  await assertRejects(() => api(node, { verb: "set", name: site.name, ai: 2 }), Error, "no AI");
 });
 
 test("cms.backend.sites: a missing pool is a message, not an error", async () => {

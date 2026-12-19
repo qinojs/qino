@@ -57,10 +57,12 @@ export function list({ app }: Node): Promise<HtmlString> {
 }
 
 const bytes = (n: number) => html`<u2-bytes>${n}</u2-bytes>`;
+const usd = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const time = (ms?: number) => ms ? u2.el.time(Math.round(ms / 1000)) : "–";
 
 export function renderList(app: App, sites: Site[]): Promise<HtmlString> {
   const t = app.t.in(NAME);
+  const ai = sites.some((s) => s.ai); // the pool has an AI proxy, and it answers
   return html.async`<div class=-head>
       <span>${t`Sites`}</span>
       <button type=button data-refresh>${t`Refresh`}</button>
@@ -75,19 +77,23 @@ export function renderList(app: App, sites: Site[]): Promise<HtmlString> {
         <th class=-num>${t`Storage`}
         <th class=-num>${t`Limit (MB)`}
         <th class=-num>${t`Mails a day`}
+        ${ai ? html.async`<th class=-num title="${t`This month, by the prices of the models`}">${t`AI used ($)`}
+        <th class=-num>${t`AI a month ($)`}` : ""}
         <th>
-      <tbody>${sites.map((site) => renderRow(app, site))}
+      <tbody>${sites.map((site) => renderRow(app, site, ai))}
       <tfoot><tr>
         <th colspan=5>${sites.length} ${t`sites`}
         <td class=-num>${bytes(sites.reduce((sum, s) => sum + s.bytes, 0))}
-        <td colspan=3>
+        <td colspan=2>
+        ${ai ? html`<td class=-num>${usd(sites.reduce((sum, s) => sum + (s.ai?.cost ?? 0), 0))}<td>` : ""}
+        <td>
     </table></u2-table>`;
 }
 
-function renderRow(app: App, site: Site) {
+function renderRow(app: App, site: Site, ai: boolean) {
   const t = app.t.in(NAME);
-  const limit = (key: "mb" | "mails", label: Promise<string>) =>
-    html.async`<input type=number name=${key} min=0 value=${site[key]} required aria-label="${label}">`;
+  const limit = (key: "mb" | "mails" | "ai", label: Promise<string>, value: unknown = site[key]) =>
+    html.async`<input type=number name=${key} min=0 ${key === "ai" ? "step=any" : ""} value=${value} required aria-label="${label}">`;
   const badge = (color: string, text: Promise<string>) => html.async`<small class=u2-badge style="background:${color}">${text}</small>`;
   const state = site.locked ? badge("var(--orange)", t`locked`)
     : site.state === "failed" ? badge("var(--red)", t`failed`)
@@ -103,6 +109,8 @@ function renderRow(app: App, site: Site) {
     <td class=-num>${bytes(site.bytes)}
     <td class=-num>${limit("mb", t`Limit (MB)`)}
     <td class=-num>${limit("mails", t`Mails a day`)}
+    ${ai && site.ai ? html.async`<td class=-num title="${site.ai.calls} ${t`calls`}">${usd(site.ai.cost)}
+    <td class=-num>${limit("ai", t`AI a month ($)`, site.ai.budget)}` : ""}
     <td class=-actions>
       ${site.locked
         ? html.async`<button type=button data-verb=set data-locked=false>${t`Unlock`}</button>`

@@ -33,6 +33,10 @@ owner needs other modules or a superuser belongs in a process of its own ([pack]
 set per site. `mail` sends the mails of all sites; without it they send none. `texts` are what a visitor sees
 when there is no site to answer.
 
+`ai: { url, key }` gives every site AI through an [ai.proxy](../ai.proxy/), where the models and the provider keys
+are. Each site gets a key of its own at its start, so there is nothing to set up, and a monthly budget that the proxy
+keeps; `set` changes it. A copy has its own budget, a pack leaves without a key.
+
 ## A new site
 
 Installing the modules takes a second or two, so `serve` keeps one site ready (`prepare`); a new owner gets it at

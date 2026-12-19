@@ -1,4 +1,6 @@
 {
+  "AI a month ($)": "KI pro Monat ($)",
+  "AI used ($)": "KI verbraucht ($)",
   "Copy": "Kopieren",
   "Created": "Erstellt",
   "Delete": "Löschen",
@@ -22,9 +24,11 @@
   "State": "Zustand",
   "Storage": "Speicher",
   "The process that runs the sites does not answer": "Der Prozess mit den Websites antwortet nicht",
+  "This month, by the prices of the models": "Dieser Monat, nach den Preisen der Modelle",
   "Unlock": "Entsperren",
   "asleep": "schläft",
   "awake": "wach",
+  "calls": "Aufrufe",
   "failed": "fehlerhaft",
   "locked": "gesperrt",
   "new": "neu",

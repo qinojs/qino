@@ -62,8 +62,12 @@ export type LiveInput = {
 };
 /** `close()` hangs up; `done` resolves once it ended, from either side. */
 export type LiveOutput = { sdp: string; close: () => Promise<void>; done: Promise<void> };
-/** As adapters get it: `options` by name with what each means; none is a yes/no question. */
-export type DecideInput = { content: string | Part[]; question?: string; options?: Record<string, string> };
+/** `options` by name with what each means; none is a yes/no question. */
+export type Question = { question?: string; options?: Record<string, string> };
+/** As adapters get it: one question, answered as it is, or several, answered by their names. */
+export type DecideInput = { content: string | Part[]; questions?: Record<string, Question> } & Question;
+/** How likely each option is, the likeliest one, and how clear that is (1 all on one, 0 even). */
+export type Decision = { choice: string; probabilities: Record<string, number>; confidence: number };
 
 /** A plain string is short for one user message. */
 export const text = (app: App, input: string | TextInput, opts?: Opts): Promise<TextOutput> =>
@@ -85,20 +89,31 @@ export const live = (app: App, input: LiveInput, opts?: Opts): Promise<LiveOutpu
 export const ocr = (app: App, input: OcrInput, opts?: Opts): Promise<string> => request(app, "ocr", input, opts);
 /** One text or many at once; the answer has the same shape. */
 export const translate = <T extends string | string[]>(app: App, input: TranslateInput & { text: T }, opts?: Opts): Promise<T> => request(app, "translate", input, opts);
-/** Pick one of `options` (classify, route, judge), for text or images; `options` as names, or names
- *  with what each means. Without, a yes/no question: does it hold? Answers every option's probability,
- *  the likeliest one, and how clear that is (1 all on one, 0 even). */
-export async function decide(
-  app: App,
-  { options, ...input }: Omit<DecideInput, "options"> & { options?: string[] | Record<string, string> },
-  opts?: Opts,
-): Promise<{ choice: string; probabilities: Record<string, number>; confidence: number }> {
-  const named = Array.isArray(options) ? Object.fromEntries(options.map((o) => [o, o])) : options;
-  const names = Object.keys(named ?? { yes: "", no: "" });
-  // a provider without probabilities: all on its choice
-  type Answer = { choice: string; probabilities?: Record<string, number> };
-  const answer: Answer = await request(app, "decide", { ...input, options: named }, opts);
-  const { choice, probabilities = Object.fromEntries(names.map((n) => [n, n === choice ? 1 : 0])) } = answer;
+type Ask = { question?: string; options?: string[] | Record<string, string> };
+
+const named = ({ question, options }: Ask): Question =>
+  ({ question, options: Array.isArray(options) ? Object.fromEntries(options.map((o) => [o, o])) : options });
+
+// a provider without probabilities: all on its choice
+function decision({ choice, probabilities }: { choice: string; probabilities?: Record<string, number> }, { options }: Question): Decision {
+  const names = Object.keys(options ?? { yes: "", no: "" });
+  probabilities ??= Object.fromEntries(names.map((n) => [n, n === choice ? 1 : 0]));
   const entropy = -Object.values(probabilities).reduce((sum, p) => sum + (p > 0 ? p * Math.log(p) : 0), 0);
   return { choice, probabilities, confidence: names.length > 1 ? 1 - entropy / Math.log(names.length) : 1 };
+}
+
+/** Pick one of `options` (classify, route, judge), for text or images; `options` as names, or names
+ *  with what each means. Without, a yes/no question: does it hold? Several `questions` about the same
+ *  content go in one call, answered by their names. */
+export function decide<K extends string>(app: App, input: { content: string | Part[]; questions: Record<K, Ask> }, opts?: Opts): Promise<Record<K, Decision>>;
+export function decide(app: App, input: { content: string | Part[] } & Ask, opts?: Opts): Promise<Decision>;
+export async function decide(app: App, { content, questions, ...single }: { content: string | Part[]; questions?: Record<string, Ask> } & Ask, opts?: Opts) {
+  if (!questions) {
+    const question = named(single);
+    return decision(await request(app, "decide", { content, ...question }, opts), question);
+  }
+  const all = Object.entries(questions).map(([name, ask]) => [name, named(ask)] as const);
+  if (!all.length) return {};
+  const answers = await request(app, "decide", { content, questions: Object.fromEntries(all) }, opts);
+  return Object.fromEntries(all.map(([name, question]) => [name, decision(answers[name], question)]));
 }

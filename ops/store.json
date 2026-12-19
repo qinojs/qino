@@ -1,6 +1,8 @@
 {
   "modules": {
+    "ai.proxy": {},
     "auth.oauth.relay": {},
+    "cms.backend.ai.proxy": {},
     "cms.backend.domain_monitor": {},
     "cms.backend.hosting": {},
     "cms.backend.hosting.backup": {},

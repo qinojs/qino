@@ -1,0 +1,17 @@
+{
+  "name": "cms.backend.ai.proxy",
+  "description": "Manages who may use the AI of this app through ai.proxy: keys, monthly budgets and what was used.",
+  "dependencies": [
+    "ai.proxy",
+    "cms.backend.ai"
+  ],
+  "files": [
+    "README.md",
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg"
+  ]
+}

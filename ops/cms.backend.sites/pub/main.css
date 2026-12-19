@@ -16,6 +16,6 @@
     text-align: right;
     white-space: nowrap;
   }
-  & .-num > input { width: 6rem; }
+  & .-num > input { width: 5rem; }
   & .-actions { white-space: nowrap; }
 }

@@ -353,6 +353,34 @@ test("ai: openrouter decides with Jev (System One)", async () => {
   });
 });
 
+test("ai: several questions are decided in one call, natively and by prompt", async () => {
+  const questions = { nav: { question: "Where?", options: ["top", "side"] }, warm: { question: "Warm?" } };
+  let body: any, sent = 0;
+  await withFetch((_url, init) => {
+    sent++;
+    body = JSON.parse(String(init?.body));
+    return Response.json({ answers: { nav: { choice: "side", probabilities: { top: .2, side: .8 } }, warm: { noul: .9 } } });
+  }, async () => {
+    const testApp = await app({ jev: ["decide"] });
+    await testApp.db.exec`UPDATE ai_provider SET type = 'openrouter', endpoint = 'https://or.test/v1'`;
+    const got = await decide(testApp, { content: "a quiet farm", questions });
+    assertEquals([got.nav.choice, got.nav.probabilities.side, got.warm.choice, got.warm.probabilities.yes], ["side", .8, "yes", .9]);
+    assertEquals([sent, Object.keys(body.questions), body.questions.warm.type], [1, ["nav", "warm"], "noul"]);
+    assertEquals(await decide(testApp, { content: "x", questions: {} }), {});
+    assertEquals(sent, 1);
+  });
+  let asked = "";
+  const judge: Adapter = { structured: (_call, { messages }) => {
+    asked = messages[0].content;
+    return Promise.resolve({ nav: { top: 3, side: 1 }, warm: { yes: 0, no: 1 } });
+  } };
+  const got = await decide(await app({ m: ["structured"] }, { fake: judge }), { content: "x", questions });
+  assertEquals([got.nav.probabilities, got.warm.choice], [{ top: .75, side: .25 }, "no"]);
+  assertEquals(asked.includes('nav: Where?') && asked.includes('["top","side"]'), true);
+  const forgetful: Adapter = { structured: () => Promise.resolve({ nav: { top: 1, side: 0 } }) };
+  await assertRejects(async () => decide(await app({ m: ["structured"] }, { fake: forgetful }), { content: "x", questions }), AiError, "Invalid probabilities");
+});
+
 test("ai: without options Jev answers a noul: the probability that it holds", async () => {
   let body: any;
   await withFetch((_url, init) => {

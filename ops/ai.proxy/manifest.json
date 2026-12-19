@@ -1,0 +1,19 @@
+{
+  "name": "ai.proxy",
+  "description": "Offers the AI of this app to other apps in the OpenAI format: one place for keys and models, with budgets per client and user.",
+  "dependencies": [
+    "ai"
+  ],
+  "files": [
+    "README.md",
+    "dbschema.json",
+    "lib/answers.ts",
+    "lib/clients.ts",
+    "lib/keys.ts",
+    "lib/meter.ts",
+    "manifest.json",
+    "mod.ts",
+    "plugin.ts",
+    "pub/module.svg"
+  ]
+}

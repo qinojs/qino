@@ -35,6 +35,15 @@ question (does it hold?). It answers `{ choice, probabilities, confidence }`: ev
 the likeliest one, and how clear that is (1 − entropy / log n: 1 all on one, 0 even). Jev decides natively
 (a noul without options); a provider without probabilities puts all on its choice.
 
+Several questions about the same content go in one call, answered by their names:
+
+```ts
+const { nav, warm } = await decide(app, { content: "a quiet farm", questions: {
+  nav: { question: "Where does the menu fit best?", options: ["top", "side"] },
+  warm: { question: "Should the colours be warm?" },
+} });
+```
+
 Native decisions use the same `state`, `questions`, `answers` protocol across compatible services.
 The `systemone` adapter appends `/systemone` to `ai_provider.endpoint`; `decisions` appends
 `/decisions`. Both serve `decide` on text and preserve the returned probabilities. Invalid or

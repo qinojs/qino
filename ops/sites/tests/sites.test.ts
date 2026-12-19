@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { App, Db, runAs, sys } from "@qino/qino";
+import { create as createClient } from "@qino/qino/ai.proxy";
 import { cms } from "@qino/qino/cms";
 import { assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
@@ -294,4 +295,40 @@ test("sites: only so many mails a day", () => {
   const usage = new Usage();
   assertEquals([1, 2, 3, 4].map(() => usage.mail(3)), [true, true, true, false]);
   assertEquals(usage.mail(0), false);
+});
+
+test("sites: each gets its AI from the proxy, on a budget kept there; a pack leaves without", async () => {
+  const at = root + "/ai/", sitesDir = at + "sites/";
+  await using hub = new App({ dir: at + "hub", db: `sqlite:${at}hub/hub.sqlite` });
+  hub.stores.add(import.meta.resolve("../../../module/store.json")).add("ai");
+  hub.stores.add(import.meta.resolve("../../store.json")).add("ai.proxy");
+  await hub.init();
+  const url = "http://hub.test/", org = globalThis.fetch;
+  globalThis.fetch = (to, init) => String(to).startsWith(url) ? hub.handle(new Request(to as string, init)) : org(to, init);
+  const key = await createClient(hub, "sites", { userBudget: .5 });
+  const pool = new Pool({ dir: sitesDir, url: "http://*.ai.localhost", ai: { url, key } });
+  try {
+    await pool.create({ name: "farm", title: "Farm", email: "farm@example.com", lang: "en" });
+    assertEquals((await pool.fetch(new Request(pool.url("farm")))).status < 400, true);
+    const keyOf = (file: string) => read(file, async (db) => (await db.query`SELECT * FROM qg_setting`).find((row) => String(row.value).includes("sites.farm."))?.value);
+    assertEquals(!!await keyOf(sitesDir + "farm/site.sqlite"), true);
+    const ai = async () => (await pool.list())[0].ai;
+    assertEquals(await ai(), { budget: .5, calls: 0, unpriced: 0, cost: 0 });
+    await pool.set({ name: "farm", ai: 3 });
+    assertEquals((await ai())?.budget, 3);
+    await assertRejects(() => pool.set({ name: "farm", ai: -1, mb: 1 }), Error, "budget");
+    assertEquals((await pool.list())[0].mb, 250); // nothing half done
+
+    for await (const _ of await pool.pack({ name: "farm" })) { /* drained */ }
+    await pool.copy({ name: "farm", to: "farm-2" });
+    assertEquals(await keyOf(sitesDir + "farm-2/site.sqlite"), undefined);
+    globalThis.fetch = org;
+    const logged = console.error;
+    console.error = () => {};
+    assertEquals((await pool.list()).map((s) => [s.name, s.ai]), [["farm", undefined], ["farm-2", undefined]]); // without the proxy
+    console.error = logged;
+  } finally {
+    globalThis.fetch = org;
+    await pool.close();
+  }
 });

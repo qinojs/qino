@@ -1,0 +1,41 @@
+{
+  "properties": {
+    "ai_proxy_client": {
+      "additionalProperties": {
+        "properties": {
+          "id": { "type": "integer", "x-index": "primary", "x-autoincrement": true },
+          "name": { "type": "string", "maxLength": 64, "x-index": "unique" },
+          "key_hash": { "type": "string", "maxLength": 64, "description": "SHA-256 of its secret; the keys of its users are signed with it." },
+          "budget": { "type": "number", "default": 20, "description": "USD a month, all its users together." },
+          "user_budget": { "type": "number", "default": 1, "description": "USD a month for each user without a budget of its own." },
+          "created": { "type": "integer" }
+        },
+        "required": ["id", "name", "key_hash"]
+      }
+    },
+    "ai_proxy_user": {
+      "description": "Users of a client with a budget of their own.",
+      "additionalProperties": {
+        "properties": {
+          "client_id": { "type": "integer", "x-index": "primary", "x-qg-parent": "ai_proxy_client", "x-qg-on-parent-delete": "cascade" },
+          "name": { "type": "string", "maxLength": 64, "x-index": "primary" },
+          "budget": { "type": "number" }
+        },
+        "required": ["client_id", "name", "budget"]
+      }
+    },
+    "ai_proxy_usage": {
+      "additionalProperties": {
+        "properties": {
+          "client_id": { "type": "integer", "x-index": "primary", "x-qg-parent": "ai_proxy_client", "x-qg-on-parent-delete": "cascade" },
+          "name": { "type": "string", "maxLength": 64, "x-index": "primary", "description": "The user; empty: the client itself." },
+          "month": { "type": "string", "maxLength": 7, "x-index": "primary", "description": "YYYY-MM, UTC" },
+          "calls": { "type": "integer", "default": 0 },
+          "unpriced": { "type": "integer", "default": 0, "description": "Calls of models without a price: not in cost." },
+          "cost": { "type": "number", "default": 0, "description": "USD" }
+        },
+        "required": ["client_id", "name", "month"]
+      }
+    }
+  }
+}

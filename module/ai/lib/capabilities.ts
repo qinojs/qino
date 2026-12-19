@@ -1,5 +1,6 @@
 import { s, toJsonSchema } from "@qino/qino";
 
+import { asked } from "./decide.ts";
 import { AiError } from "./request.ts";
 
 import type { StandardSchema } from "@qino/qino";
@@ -69,22 +70,28 @@ export const aiCapabilities: Record<string, Capability> = {
   decide: {
     needs,
     via: {
-      structured: async ({ content, question, options = { yes: "yes", no: "no" } }: DecideInput, next) => {
-        const names = Object.keys(options);
-        const described = Object.entries(options)
-          .map(([name, meaning]) => meaning === name ? name : `${name}: ${meaning}`);
-        const ask = `${question ?? "Classify the user's input."} Give each option's probability (0 to 1, summing to 1):`;
+      structured: (input: DecideInput, next) => asked(input, async (questions) => {
+        const all = Object.entries(questions).map(([name, { question, options = { yes: "yes", no: "no" } }]) => ({
+          name, names: Object.keys(options),
+          ask: `${question ?? "Classify the user's input."} Give each option's probability (0 to 1, summing to 1): ` +
+            JSON.stringify(Object.entries(options).map(([option, meaning]) => meaning === option ? option : `${option}: ${meaning}`)),
+        }));
+        const shape = (names: string[]) => s.object(Object.fromEntries(names.map((n) => [n, s.number()])));
+        const one = !input.questions; // a single question's answer is flat
         const raw = await next({
-          messages: prompt(`${ask} ${JSON.stringify(described)}`, content),
-          schema: s.object(Object.fromEntries(names.map((n) => [n, s.number()]))),
+          messages: prompt(one ? all[0].ask : `Answer each question about the user's input, by its name:\n${all.map((q) => `${q.name}: ${q.ask}`).join("\n")}`, input.content),
+          schema: one ? shape(all[0].names) : s.object(Object.fromEntries(all.map((q) => [q.name, shape(q.names)]))),
           temperature: 0,
         });
-        const vals = names.map((n) => Math.max(0, Number(raw[n]) || 0));
-        const sum = vals.reduce((a, b) => a + b, 0);
-        if (!sum) throw new AiError("Invalid probabilities in the answer");
-        const probabilities = Object.fromEntries(names.map((n, i) => [n, vals[i] / sum]));
-        return { choice: names[vals.indexOf(Math.max(...vals))], probabilities };
-      },
+        return Object.fromEntries(all.map(({ name, names }) => {
+          const answer = one ? raw : raw?.[name];
+          const vals = names.map((n) => Math.max(0, Number(answer?.[n]) || 0));
+          const sum = vals.reduce((a, b) => a + b, 0);
+          if (!sum) throw new AiError("Invalid probabilities in the answer");
+          const probabilities = Object.fromEntries(names.map((n, i) => [n, vals[i] / sum]));
+          return [name, { choice: names[vals.indexOf(Math.max(...vals))], probabilities }];
+        }));
+      }),
     },
   },
 };
