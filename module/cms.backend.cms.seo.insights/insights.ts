@@ -250,7 +250,7 @@ export async function runSeoInsights(
     if (classifyCrawler(String(row.ua ?? ""))) continue;
     const parsed = parseUrlSafe(String(row.target ?? ""));
     if (!parsed) continue;
-    if (!ownHost) ownHost = parsed.hostname;
+    ownHost ||= parsed.hostname;
     if (isIgnored(normalizePath(parsed.pathname))) continue;
     const visits = Number(row.visits ?? 0);
     const clients = Number(row.clients ?? 0);

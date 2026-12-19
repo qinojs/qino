@@ -617,7 +617,7 @@ export async function importWxr(
         commentCount++;
       }
       const flex = await page.cont("main", "cms.cont.flexible");
-      if (app.modules.get("cms.cont.wp.comments") && ![...(await flex.conts()).values()].some((c) => c.vs.module === "cms.cont.wp.comments")) {
+      if (app.modules.get("cms.cont.wp.comments") && !(await flex.conts()).values().some((c) => c.vs.module === "cms.cont.wp.comments")) {
         await flex.createCont({ module: "cms.cont.wp.comments" });
       }
     }

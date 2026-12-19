@@ -99,7 +99,7 @@ export async function migrateL1(app: App): Promise<void> {
     };
     // the key comes first, whether the query names it or not: PHP's query always had it
     const def = json(old.query) ?? {};
-    const key = [...(await columnsOf(table)).values()].find((c) => c.Key === "PRI");
+    const key = (await columnsOf(table)).values().find((c) => c.Key === "PRI");
     if (key) {
       const { [key.Field]: k, ...rest } = def.sub ?? {};
       def.sub = { [key.Field]: { ...k, use: true }, ...rest };

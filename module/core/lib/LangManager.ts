@@ -84,7 +84,7 @@ export class LangManager {
           currentQ = langQuality;
           break;
         }
-        code = code.substring(0, code.lastIndexOf("-"));
+        code = code.slice(0, code.lastIndexOf("-"));
       }
     }
     return currentLang;
@@ -148,7 +148,7 @@ export class LangManager {
     let text = index.get(original);
     if (text === undefined) this.#record(index, ns, original);
     this.onUse?.(ns, original);
-    if (!text) text = ctx?.dev && lang !== "en" ? `*${original}*` : original;
+    text ||= ctx?.dev && lang !== "en" ? `*${original}*` : original;
     if (!values.length) return text;
     // most values are plain: awaiting them all would cost a promise per call
     return fill(text, values.some((v) => typeof (v as PromiseLike<unknown>)?.then === "function") ? await Promise.all(values) : values);

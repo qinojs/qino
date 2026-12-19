@@ -80,7 +80,7 @@ const BUILTIN_SERVICES: readonly ServiceDef[] = [
     extract: (v) => v.match(/\b(GTM-[A-Z0-9]{4,16})\b/i)?.[1]?.toUpperCase() ?? v,
     validate: (v) => /^GTM-[A-Z0-9]{4,16}$/i.test(v),
     apply: (ctx, id) => {
-      inlineJs(ctx, `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({"gtm.start":new Date().getTime(),event:"gtm.js"});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!="dataLayer"?"&l="+l:"";j.async=true;j.src="https://www.googletagmanager.com/gtm.js?id="+i+dl;f.parentNode.insertBefore(j,f);})(window,document,"script","dataLayer",${JSON.stringify(id)});`);
+      inlineJs(ctx, `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({"gtm.start":Date.now(),event:"gtm.js"});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!="dataLayer"?"&l="+l:"";j.async=true;j.src="https://www.googletagmanager.com/gtm.js?id="+i+dl;f.parentNode.insertBefore(j,f);})(window,document,"script","dataLayer",${JSON.stringify(id)});`);
       allow(ctx, "script-src", "https://www.googletagmanager.com");
       allow(ctx, "connect-src", "https://www.googletagmanager.com", "https://www.google-analytics.com");
       allow(ctx, "img-src", "https://www.googletagmanager.com");

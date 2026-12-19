@@ -28,7 +28,7 @@ const fail = (status: number, message: string) => Response.json({ error: { messa
 async function handle(app: App, request: Request, path: string): Promise<Response> {
   const caller = await identify(app, request.headers.get("authorization") ?? "");
   if (!caller) return fail(401, "Invalid key");
-  if (path === "users") return await users(app, caller, request);
+  if (path === "users") return users(app, caller, request);
   if (!Object.hasOwn(answers, path)) return fail(404, `There is no "${path}" here`);
   if (request.method !== "POST") return fail(405, "POST only");
   const over = await exhausted(app, caller);

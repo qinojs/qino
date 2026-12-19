@@ -1,4 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
+import { unixTime } from "@qino/qino";
 import * as ai from "@qino/qino/ai";
 
 import type { App } from "@qino/qino";
@@ -90,8 +91,8 @@ const tokens = async (meter: Meter) => {
 };
 
 async function chat(job: Job): Promise<Response> {
-  const base = { id: id("chatcmpl"), created: Math.floor(Date.now() / 1000) };
-  if (job.body.stream) return await stream(job, base);
+  const base = { id: id("chatcmpl"), created: unixTime() };
+  if (job.body.stream) return stream(job, base);
   const { message, finish, model } = await complete(job);
   return answer({ ...base, object: "chat.completion", model, choices: [{ index: 0, message, finish_reason: finish }], usage: await tokens(job.meter) });
 }
@@ -138,7 +139,7 @@ async function embeddings(job: Job) {
 async function images(job: Job) {
   const { prompt, size, n } = job.body;
   const urls = await ai.image(job.app, { prompt: string(prompt, "prompt"), size, n }, opts(job));
-  return answer({ created: Math.floor(Date.now() / 1000), data: urls.map((url) => {
+  return answer({ created: unixTime(), data: urls.map((url) => {
     const [, media_type, b64_json] = url.match(DATA_URL) ?? [];
     return b64_json ? { b64_json, media_type } : { url };
   }) });

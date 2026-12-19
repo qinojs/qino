@@ -18,7 +18,7 @@ async function pickAudioCodec(mb, format, supported, bitrate) {
       codec = await probe();
     } catch { /* fall back below */ }
   }
-  if (!codec) codec = await mb.getFirstEncodableAudioCodec(supported, { numberOfChannels: 2, sampleRate: 48000, bitrate });
+  codec ||= await mb.getFirstEncodableAudioCodec(supported, { numberOfChannels: 2, sampleRate: 48000, bitrate });
   return codec;
 }
 

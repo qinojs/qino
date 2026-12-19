@@ -584,7 +584,7 @@ async function write(app: App, id: number, values: Partial<Values>, invoice?: Ro
   const stored = values.lines ?? (values.taxIncluded == null ? undefined : (await lines(app, id)).map(lineOf));
   // a line without a rate takes the default one (fin.invoice.taxRate); without a category it is
   // taxed normally (S), or not subject to tax (O) where it has no rate
-  const rate = Number(await app.settings["fin.invoice"].taxRate ?? 0) || 0;
+  const rate = Number(await app.settings["fin.invoice"].taxRate) || 0;
   const given = stored?.map((line) => {
     const taxRate = line.taxRate ?? rate;
     return { ...line, taxRate, taxCategory: line.taxCategory ?? (taxRate ? "S" : "O") };

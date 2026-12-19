@@ -10,6 +10,7 @@
 | 296. Core ist Kernel und Standardbibliothek zugleich | ** | **** | 4 | ±0 |
 | 297. Db-Metadaten sprechen MySQL | ** | **** | 4 | +80 |
 | 324. Duplikate in den CMS-Layouts | * | *** | 3 | −80 |
+| — Kleine doppelte Einzeiler-Helfer bündeln (`time`, `short`, `bytes`, `selected`, `as422`, `str`) | * | * | 5 | −15 |
 
 ### 294. API-Handler sind untypisiert
 

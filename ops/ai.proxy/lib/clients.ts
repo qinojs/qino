@@ -1,4 +1,4 @@
-import { randB64, safeEqual, sha256hex } from "@qino/qino";
+import { randB64, safeEqual, sha256hex, unixTime } from "@qino/qino";
 
 import { isName, sign } from "./keys.ts";
 
@@ -29,7 +29,7 @@ export async function create(app: App, name: string, budgets: Budgets = {}): Pro
   if (!isName(name)) throw new Error("A name has letters, digits, - and _ only");
   if (await app.db.one`SELECT id FROM ai_proxy_client WHERE name = ${name}`) throw new Error(`There is a client "${name}" already`);
   const { key, key_hash } = await secret(name);
-  await app.db.table("ai_proxy_client").insert({ name, key_hash, created: Math.floor(Date.now() / 1000), ...columns(budgets) });
+  await app.db.table("ai_proxy_client").insert({ name, key_hash, created: unixTime(), ...columns(budgets) });
   return key;
 }
 
