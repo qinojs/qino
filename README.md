@@ -12,7 +12,7 @@ For example, a sales team could use a stock lookup in two ways. A salesperson ch
 
 Qino runs on **Bun, Node.js and Deno** and supports **SQLite, MariaDB and PostgreSQL**. A Qino app is a standard HTTP request handler that you can run on its own or embed in another application.
 
-[See how to define an action](#declarative-by-design) · [Connect an AI client to the Qino CMS demo](https://demo.qino.schwups.ch/en/service/edit-with-ai?utm_source=github&utm_medium=framework_readme&utm_campaign=qino_demo_feedback)
+[Documentation](https://docs.qino.schwups.ch/en/docs/) · [See how to define an action](#declarative-by-design) · [Connect an AI client to the Qino CMS demo](https://demo.qino.schwups.ch/en/service/edit-with-ai?utm_source=github&utm_medium=framework_readme&utm_campaign=qino_demo_feedback)
 
 ## What you can build with Qino
 
@@ -152,6 +152,8 @@ Try the CMS with the [English walkthrough](https://demo.qino.schwups.ch/en/servi
 [Share what happened in the Qino CMS feedback thread](https://github.com/qinojs/cms/issues/1).
 
 ## Documentation
+
+[Build your first app](https://docs.qino.schwups.ch/en/docs/getting-started/), [define an API action](https://docs.qino.schwups.ch/en/docs/api-actions/) and [expose actions to an MCP client](https://docs.qino.schwups.ch/en/docs/mcp/).
 
 The [core documentation](module/core/docs/) covers [modules](module/core/docs/module.md), [database access](module/core/docs/db.md) and [file transforms](module/core/docs/transform.md).
 
