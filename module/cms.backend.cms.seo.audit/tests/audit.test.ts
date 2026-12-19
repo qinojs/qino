@@ -27,6 +27,7 @@ test("cms.backend.cms.seo.audit: detects duplicate titles, missing descriptions 
     const p2 = await root.createChild({ access: 1, searchable: true });
     await p2.title("en", "Same Title Here");
 
+    await app.settings.core.url("https://www.example.com/");
     let reportHtml = "";
     app.on("render", async ({ ctx }) => {
       if (ctx.req.appPath !== "run-audit") return;
@@ -42,6 +43,8 @@ test("cms.backend.cms.seo.audit: detects duplicate titles, missing descriptions 
     assertStringIncludes(reportHtml, "class=CmsSeoAudit");
     assertStringIncludes(reportHtml, "Duplicate title");
     assertStringIncludes(reportHtml, "Missing description");
+    assertStringIncludes(reportHtml, "https://pagespeed.web.dev/analysis?url=https%3A%2F%2Fwww.example.com%2F");
+    assertStringIncludes(reportHtml, "https://app.sistrix.com/en/visibility-index/example.com");
   } finally {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await app.db.close();

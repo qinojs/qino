@@ -126,7 +126,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
 
     const [
       meta, files, svcValues, robots, llms, links, indexnow, titlePrefix, titleSuffix,
-      excludeLoggedIn, blockIndexing, structuredData, coreUrl, treeSeo, robotsFull,
+      excludeLoggedIn, blockIndexing, structuredData, treeSeo, robotsFull,
       gscAcc, gscProp, gscDays, gscLastSync, gscLastError, statsMap, oauthAccounts, googleOAuthReady, oauthAdminNode,
       bingKey, bingUrl, bingLastSync, bingLastError, bingStatsMap, auditNode, rankingNode, insightsNode,
     ] = await Promise.all([
@@ -142,7 +142,6 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
       set.excludeLoggedIn,
       set.blockIndexing,
       set.structuredData,
-      app.settings.core.url,
       node.cms.nodeByModule("cms.backend.cms.tree.seo"),
       buildRobots(ctx),
       set.gsc?.account,
@@ -185,8 +184,6 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     const gscSyncTs = Number(gscLastSync ?? 0);
     const gscErrVal = String(gscLastError ?? "").trim();
 
-    const siteUrl = String(coreUrl ?? "").trim() || (ctx.req.url.origin + appUrl);
-    const encodedSiteUrl = encodeURIComponent(siteUrl);
     const allServices = services(app);
     const aiTrainingRules = AI_CRAWLERS.filter((c) => c.kind === "training").map((c) => `User-agent: ${c.agent}\nDisallow: /`);
     const aiSearchRules = AI_CRAWLERS.filter((c) => c.kind === "search").map((c) => `User-agent: ${c.agent}\nAllow: /`);
@@ -319,8 +316,6 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
             ${rankingUrl ? html.async`<a href="${rankingUrl}">${t`SEO Ranking`}</a>` : ""}
             ${auditUrl ? html.async`<a href="${auditUrl}">${t`SEO Audit`}</a>` : ""}
             ${insightsUrl ? html.async`<a href="${insightsUrl}">${t`SEO Insights`}</a>` : ""}
-            <a href="https://pagespeed.web.dev/analysis?url=${encodedSiteUrl}" target=_blank rel=noopener>PageSpeed ↗</a>
-            <a href="https://search.google.com/test/rich-results?url=${encodedSiteUrl}" target=_blank rel=noopener>Rich Results ↗</a>
           </div>
           <label class=-check>
             <input type=checkbox data-scalar=blockIndexing ${blockIndexing ? "checked" : ""}>

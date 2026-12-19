@@ -34,6 +34,19 @@ const OPP_LABELS: Record<string, string> = {
   traffic_drop: "Traffic drop",
 };
 
+/** Third-party checks that accept the site in their URL. */
+const EXTERNAL_TOOLS: { label: string; topic: string; href: (url: string, host: string, lang: string) => string }[] = [
+  { label: "PageSpeed Insights", topic: "Loading speed", href: (url) => `https://pagespeed.web.dev/analysis?url=${url}` },
+  { label: "CrUX Vis", topic: "Core Web Vitals history", href: (url) => `https://cruxvis.withgoogle.com/#/?view=cwvsummary&url=${url}&identifier=origin` },
+  { label: "Google Rich Results", topic: "Structured data", href: (url) => `https://search.google.com/test/rich-results?url=${url}` },
+  { label: "SEORCH", topic: "On-page check", href: (url) => `https://seorch.de/?version=qd&url1=${url}` },
+  { label: "Seobility", topic: "On-page check", href: (url, _host, lang) => `https://www.seobility.net/${lang}/seocheck/check?url=${url}` },
+  { label: "SISTRIX", topic: "Visibility index", href: (_url, host, lang) => `https://app.sistrix.com/${lang}/visibility-index/${host}` },
+  { label: "Ahrefs Backlink Checker", topic: "Backlinks", href: (_url, host) => `https://ahrefs.com/backlink-checker/?input=${host}&mode=subdomains` },
+  { label: "Ahrefs Authority Checker", topic: "Domain authority", href: (_url, host) => `https://ahrefs.com/website-authority-checker/?input=${host}` },
+  { label: "Semrush", topic: "Keywords & competitors (free account)", href: (_url, host) => `https://www.semrush.com/analytics/overview/?q=${host}&searchType=domain` },
+];
+
 export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const app = node.app;
   const t = app.t;
@@ -43,11 +56,16 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
   const reqLang = String(ctx.req.query.lang ?? "").trim();
   const auditLang = langs.includes(reqLang) ? reqLang : ctx.lang;
 
-  const [report, treeSeo, seoNode] = await Promise.all([
+  const [report, treeSeo, seoNode, coreUrl] = await Promise.all([
     runSiteAudit(app, base, auditLang),
     node.cms.nodeByModule("cms.backend.cms.tree.seo"),
     node.cms.nodeByModule("cms.backend.cms.seo"),
+    app.settings.core.url,
   ]);
+  const site = URL.parse(String(coreUrl ?? "").trim()) ?? new URL(base);
+  const siteUrl = encodeURIComponent(site.href);
+  const siteHost = encodeURIComponent(site.hostname.replace(/^www\./, ""));
+  const toolLang = ctx.lang === "de" ? "de" : "en"; // offered by every tool with localized URLs
 
   const [treeSeoUrl, seoUrl] = await Promise.all([treeSeo ? treeSeo.url() : "", seoNode ? seoNode.url() : ""]);
   const tr = (s: string) => t([s] as unknown as TemplateStringsArray);
@@ -123,6 +141,16 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
           <td><a href="${p.url}" target=_blank>${p.title}</a>
           <td class=-tags>${p.issues.map((i) => html.async`<span class="-tag -${i.severity}">${tr(ISSUE_LABELS[i.code] ?? i.code)}</span>`)}`)}
     </table>` : html.async`<div class=-body><p>✓ ${t`All public pages look great — no on-page SEO issues found.`}</p></div>`}
+  </div>
+
+  <div class=u2-card>
+    <div class=-head>${t`External checks`} <small>${site.hostname}</small></div>
+    <table class=u2-table>
+      <tbody>
+        ${EXTERNAL_TOOLS.map((tool) => html.async`<tr>
+          <th><a href="${tool.href(siteUrl, siteHost, toolLang)}" target=_blank rel=noopener>${tool.label} ↗</a>
+          <td>${tr(tool.topic)}`)}
+    </table>
   </div>
 </div>`;
 }
