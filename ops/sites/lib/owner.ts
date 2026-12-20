@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import { addContact, hee, login, Redirect } from "@qino/qino";
-import { cms } from "@qino/qino/cms";
+import { cms, WRITE } from "@qino/qino/cms";
 import { link, section, text } from "@qino/qino/starter.cms";
 
 import type { App, Ctx } from "@qino/qino";
@@ -11,8 +11,11 @@ const OPERATOR = ["cms.backend.superuser", "cms.backend.system"];
 /** First steps of starter.cms that need a superuser or are done already. */
 const DONE = ["todo-account", "todo-mail", "todo-languages"];
 const PASSWORD = "cms.cont.my.password";
+/** The one layout of the sites, instead of the starter's. */
+export const LAYOUT = "cms.layout.studio.1";
+const STARTERS = "cms.layout.standard.2";
 /** Modules a site has beside its starter. Strangers write the content: nothing here takes HTML, CSS or code. */
-export const PARTS = [PASSWORD, "cms.layout.studio", "cms.cont.slideshow", "cms.cont.map.openstreet", "cms.cont.blog", "cms.cont.blog.post"];
+export const PARTS = [PASSWORD, LAYOUT, "cms.cont.slideshow", "cms.cont.map.openstreet", "cms.cont.blog", "cms.cont.blog.post"];
 /** And where there is AI: translation needs no more than `ai`, the text editor its assistant. */
 export const AI_PARTS = ["ai", "cms.frontend.ai"];
 /** Looks of the CMS itself: the owner has the choice of all that the stores offer. */
@@ -27,10 +30,12 @@ export async function settle(app: App, owner: Owner): Promise<void> {
   if (starter) await rm(starter.data + "superuser.txt", { force: true });
 }
 
-/** Whatever way a page comes to hold an operator's module: without a superuser it stays shut. */
+/** Whatever way a page comes to hold an operator's module: without a superuser it stays shut. Other
+ *  layouts work where they are, but none can be chosen. */
 export function keepOut(app: App): void {
   cms(app).on("module:access", (e) => {
     if (!e.user?.superuser && OPERATOR.some((name) => `${e.module}.`.startsWith(name + "."))) e.access = 0;
+    else if (!e.user?.superuser && e.module.startsWith("cms.layout.") && e.module !== LAYOUT) e.access = Math.min(e.access, WRITE);
   });
 }
 
@@ -61,11 +66,20 @@ async function build(app: App, { title, email, lang }: Owner) {
   await settings.identity.contact.email(email);
   await settings["messaging.email"].name(title);
 
+  await relayout(app);
   await backendFor(app, admin);
   for (const name of DONE) {
     for (const node of (await cms(app).nodesByName(name)).values()) await (await node.parent())?.removeChild(node);
   }
   await askPassword(app, email);
+}
+
+/** Every page of the starter's layout gets `LAYOUT`. So does the page that keeps the layout's own content: the footer stays. */
+async function relayout(app: App): Promise<void> {
+  const cm = cms(app), root = await cm.node(1), own = await cm.layoutPage(STARTERS);
+  for (const page of [root, ...(await root.bough({ type: "p" })).values()]) if (page.vs.module === STARTERS) await page.set("module", LAYOUT);
+  await own.set("name", LAYOUT);
+  for (const lang of app.languages.all) await own.title(lang, LAYOUT);
 }
 
 /** Backend pages inherit no access, so each is granted. Reading is enough: who sees one may use it. */

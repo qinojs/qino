@@ -10,7 +10,7 @@ import { CHOICES, design, fontVars, PAIRS, sheets } from "../pub/design.js";
 import { ask, ASPECTS, suggest } from "../pub/wish.js";
 import fonts from "../pub/fonts.json" with { type: "json" };
 
-const NAME = "cms.layout.studio";
+const NAME = "cms.layout.studio.1";
 const SVG = "data:image/svg+xml;base64," + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect width="9" height="9" fill="red"/></svg>`);
 
 /** A picture of so many pixels per color. */

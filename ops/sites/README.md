@@ -52,7 +52,8 @@ way back in closes with the session; `enter` opens it again.
 The owner is in the group `admin`: all pages, users and the backend, except the branches *Superuser* and
 *System*. The site has no usable superuser, so no server code, templates, raw HTML or module installation.
 
-Beside the starter every site has the layout [cms.layout.studio](../../module/cms.layout.studio/), slideshow, map and blog
+The pages have the layout [cms.layout.studio.1](../../module/cms.layout.studio.1/), which the owner sets up by clicking; no other can be
+chosen. Beside the starter every site has slideshow, map and blog
 (`PARTS` in [lib/owner.ts](lib/owner.ts)), all themes of the CMS (`cms.ui.*`) that qino's store and `stores` offer, and with
 `ai` the assistant in the text editor and translation. So has one that exists already: modules are linked at each start. The map looks up an address at
 nominatim.openstreetmap.org; where the service may not reach it, the owner has to give latitude and longitude.

@@ -1,4 +1,4 @@
-# cms.layout.studio
+# cms.layout.studio.1
 
 A frontend layout that is set up by clicking. *Settings → Design → Set up website* opens a bar beside the page, and the
 page shows every choice at once. Nothing is stored before *Apply*.
@@ -23,7 +23,9 @@ page shows every choice at once. Nothing is stored before *Apply*.
 ## How it works
 
 One [template](template.html) for every look. Each choice is a data attribute on `#container`, the rest is
-[CSS](pub/main.css), which is why a click needs no request. [pub/design.js](pub/design.js) lists the choices for server
+[CSS](pub/main.css), which is why a click needs no request. The bar is part of the CMS's own
+interface (`cms.panelRoot`), so it looks like the chosen CMS theme and the design it changes does not reach it.
+[pub/design.js](pub/design.js) lists the choices for server
 and browser; a new one needs an entry there, its labels in [pub/setup.js](pub/setup.js) and its CSS.
 
 The choices are the setting `design` of the global layout page: one design for all pages with this layout. Who may

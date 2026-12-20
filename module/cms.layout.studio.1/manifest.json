@@ -1,5 +1,5 @@
 {
-  "name": "cms.layout.studio",
+  "name": "cms.layout.studio.1",
   "description": "A layout set up by clicking, live on the page: logo, colors read from it, navigation, fonts and shapes.",
   "dependencies": [
     "cms", "cms.templateParser", "identity", "u2", "uncdn", "fileEditor",

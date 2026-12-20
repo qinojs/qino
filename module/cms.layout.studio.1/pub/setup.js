@@ -2,12 +2,11 @@
 import { api } from "@qino/pub/api.js";
 import { html } from "@qino/pub/html.js";
 import { t as T } from "@qino/pub/t.js";
-import { alert } from "@qino/u2/js/dialog/dialog.js";
 
 import { alike, dominant, isDark, palettes, toOklch } from "./colors.js";
 import { CHOICES, COLORS, family, fontVars, PAIRS, samples } from "./design.js";
 
-const t = T.in("cms.layout.studio");
+const t = T.in("cms.layout.studio.1");
 
 const TITLES = {
   nav: t`Position`, scheme: t`Light or dark`, width: t`Content width`, head: t`Header`, foot: t`Footer`, brand: t`Logo and name`,
@@ -36,47 +35,47 @@ let bar; // one at a time
 
 export async function open(id) {
   if (bar) return;
-  const page = document.querySelector("#container.studio"), root = document.documentElement;
-  if (!page) return alert(await t`Open a page that uses this layout first.`);
-  bar = document.createElement("div");
+  const page = document.querySelector("#container.studio"), ui = cms.panelRoot;
+  if (!page) return ui.alert(t`Open a page that uses this layout first.`);
+  bar = Object.assign(document.createElement("form"), { id: "studio-setup", className: "u2-card", popover: "manual" });
   try {
     const node = api.cms.node(id);
     const stored = await node.api.post({ do: "get" });
     if (!stored) return bar = undefined;
-    await show(node, stored, page, root);
+    await show(node, stored, page, ui);
   } catch (e) {
+    bar.remove();
     bar = undefined;
     throw e;
   }
 }
 
-async function show(node, stored, page, root) {
-  const shadow = bar.attachShadow({ mode: "open" }); // the design changed here must not reach the bar itself
-  const sheet = new CSSStyleSheet();
-  const file = (name) => fetch(new URL(name, import.meta.url));
-  const [css, fonts] = await Promise.all([file("setup.css").then((r) => r.text()), file("fonts.json").then((r) => r.json())]);
-  sheet.replaceSync(css);
-  shadow.adoptedStyleSheets = [sheet];
+let styled; // once: the root keeps the sheet
+
+/** In the CMS's shadow root: it has the look of the CMS, and the design changed here does not reach it. */
+async function show(node, stored, page, ui) {
+  const root = document.documentElement, box = bar;
+  styled ??= ui.host.addStyle("cms.layout.studio.1/pub/setup.css");
+  const fonts = await fetch(new URL("fonts.json", import.meta.url)).then((r) => r.json());
 
   const radios = (key, draw) => html.async`<fieldset class="-choice -${key}"><legend>${TITLES[key]}</legend><div>${
     Object.keys(LABELS[key]).map((value) => html.async`<label><input type=radio name="${key}" value="${value}">${draw?.(value) ?? ""}<span>${LABELS[key][value]}</span></label>`)
   }</div></fieldset>`;
-  const box = document.createElement("form");
   box.innerHTML = await html.async`
-    <header><h2>${t`Set up website`}</h2></header>
-    <div class=-scroll>
+    <header class=-head><h2>${t`Set up website`}</h2></header>
+    <div class=-body>
       ${stored.ai ? html.async`<section class=-ai>
         <h3><label for=wish>${t`Describe your website`}</label></h3>
         <textarea id=wish name=wish rows=3 maxlength=1000 placeholder="${t`A small farm, calm and natural. Or a change: darker, menu on the left.`}"></textarea>
         <button type=button class=-suggest>${t`Suggest a design`}</button>
         <p class=-said role=status></p>
         <div class=-looks></div>
-        <button type=button class="-undo -quiet" hidden>${t`Undo`}</button>
+        <button type=button class="-undo -quiet u2-unstyle" hidden>${t`Undo`}</button>
       </section>` : ""}
       <section>
         <h3>${t`Logo`}</h3>
         <label class=-drop><input type=file name=logo accept="image/*"><img alt="" hidden><span>${t`Choose or drop a picture`}</span></label>
-        <button type=button class="-remove -quiet" hidden>${t`Remove logo`}</button>
+        <button type=button class="-remove -quiet u2-unstyle" hidden>${t`Remove logo`}</button>
       </section>
       <section>
         <h3>${t`Colors`}</h3>
@@ -94,8 +93,8 @@ async function show(node, stored, page, root) {
         <h3>${t`Font`}</h3>
         ${radios("pair", (value) => html`<i class=-sample data-pair="${value}" aria-hidden=true>Aa</i>`)}
         <div class=-own>
-          <button type=button popovertarget=fonts data-for=heading><span>${t`Headings`}</span><b></b></button>
-          <button type=button popovertarget=fonts data-for=text><span>${t`Text`}</span><b></b></button>
+          <button type=button class="-tile u2-unstyle" popovertarget=studio-fonts data-for=heading><span>${t`Headings`}</span><b></b></button>
+          <button type=button class="-tile u2-unstyle" popovertarget=studio-fonts data-for=text><span>${t`Text`}</span><b></b></button>
         </div>
       </section>
       <details>
@@ -105,16 +104,15 @@ async function show(node, stored, page, root) {
       </details>
       ${stored.files.length ? html.async`<details><summary>${t`For developers`}</summary>${stored.files.map((f) => html`<a target=_blank rel=noopener data-key="${f.key}" href="${f.url}">${f.key}</a>`)}</details>` : ""}
     </div>
-    <footer><button type=submit>${t`Apply`}</button><button type=button class=-cancel>${t`Cancel`}</button></footer>
-    <div popover id=fonts>
-      <header><h2></h2><button type=button popovertarget=fonts popovertargetaction=hide>${t`Done`}</button></header>
+    <footer class=-foot><button type=submit>${t`Apply`}</button><button type=button class="-cancel -tile u2-unstyle">${t`Cancel`}</button></footer>
+    <div popover id=studio-fonts class=u2-card>
+      <header class=-head><h2></h2><button type=button popovertarget=studio-fonts popovertargetaction=hide>${t`Done`}</button></header>
       <div class=-find>
         <input type=search name=find aria-label="${t`Search`}" placeholder="${t`Search`}">
         <select name=kind aria-label="${t`Kind`}">${Object.keys(KINDS).map((kind) => html.async`<option value="${kind}">${KINDS[kind]}`)}</select>
       </div>
-      <div class=-list></div>
+      <div class="-list -body"></div>
     </div>`;
-  shadow.append(box);
   const $ = (sel) => box.querySelector(sel);
 
   // ── What is chosen, and what the page looked like before
@@ -183,11 +181,11 @@ async function show(node, stored, page, root) {
     offered = palettes(main, second);
     const into = $(".-palettes div");
     into.replaceChildren(...Object.entries(offered).map(([key, p]) => {
-      const button = Object.assign(document.createElement("button"), { type: "button", title: PALETTES[key] });
+      const button = Object.assign(document.createElement("button"), { type: "button", className: "-tile u2-unstyle" });
       button.dataset.palette = key;
       button.style.background = p.backgroundColor;
       for (const color of [p.primaryColor, p.accentColor]) {
-        const dot = document.createElement("i");
+        const dot = Object.assign(document.createElement("i"), { className: "-dot" });
         dot.style.background = color;
         button.append(dot);
       }
@@ -255,14 +253,14 @@ async function show(node, stored, page, root) {
       looks = suggestions.map(look);
       const title = await t`Suggestion`;
       $(".-looks").replaceChildren(...looks.length > 1 ? looks.map(({ design, brand }, i) => {
-        const tile = Object.assign(document.createElement("button"), { type: "button", ariaLabel: `${title} ${i + 1}` });
+        const tile = Object.assign(document.createElement("button"), { type: "button", className: "-tile u2-unstyle", ariaLabel: `${title} ${i + 1}` });
         const sample = Object.assign(document.createElement("b"), { textContent: "Aa" }), font = design.heading;
         tile.dataset.look = i;
         tile.dataset.scheme = design.scheme;
         tile.style.setProperty("--paper", brand.backgroundColor);
         if (font) load(font, fonts[font]).then(() => { sample.style.fontFamily = `"${family(font, fonts[font])}"`; });
         tile.append(sample, ...[brand.primaryColor, brand.accentColor].map((color) => {
-          const dot = document.createElement("i");
+          const dot = Object.assign(document.createElement("i"), { className: "-dot" });
           dot.style.background = color;
           return dot;
         }));
@@ -276,7 +274,7 @@ async function show(node, stored, page, root) {
 
   // ── Fonts: the chosen ones and whatever of the list comes into view
   let role = "heading"; // whose font the list chooses
-  const list = $(".-list"), popover = $("#fonts");
+  const list = $(".-list"), popover = $("#studio-fonts");
   const seen = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) if (isIntersecting) {
       seen.unobserve(target);
@@ -306,12 +304,12 @@ async function show(node, stored, page, root) {
     for (const input of list.querySelectorAll("input")) input.checked = input.value === now.design[role];
     if (now.design[role] && !fonts[now.design[role]].includes("*")) $("[name=kind]").value = "";
     find();
-    $("#fonts h2").textContent = await (role === "heading" ? t`Headings` : t`Text`);
+    $("#studio-fonts h2").textContent = await (role === "heading" ? t`Headings` : t`Text`);
     requestAnimationFrame(() => list.querySelector(":checked")?.parentNode.scrollIntoView({ block: "center" }));
   });
 
   const { signal, abort } = (() => { const c = new AbortController(); return { signal: c.signal, abort: () => c.abort() }; })();
-  const on = (type, fn) => box.addEventListener(type, (e) => Promise.resolve(fn(e)).catch((err) => alert(err.message)), { signal });
+  const on = (type, fn) => box.addEventListener(type, (e) => Promise.resolve(fn(e)).catch((err) => ui.alert(err.message)), { signal });
   on("input", ({ target }) => {
     if (target.name === "find") return find();
     if (target.name in COLORS) {
@@ -392,24 +390,23 @@ async function show(node, stored, page, root) {
     } finally { button.disabled = false; }
   });
 
-  // ── Beside the page, not over it; the CMS's own tools wait
-  const panel = globalThis.cms?.panelRoot?.host;
+  // ── Beside the page, not over it
   const close = () => {
     abort();
     seen.disconnect();
     bar.remove();
     bar = undefined;
     root.style.removeProperty("margin");
-    if (panel) panel.style.display = "";
   };
   for (const seed of SEEDS) {
-    const button = Object.assign(document.createElement("button"), { type: "button", ariaLabel: seed });
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "-dot u2-unstyle", ariaLabel: seed });
     button.dataset.seed = seed;
     button.style.background = seed;
     $(".-seeds").append(button);
   }
-  if (panel) panel.style.display = "none";
-  document.body.append(bar);
+  await styled;
+  ui.append(bar);
+  bar.showPopover();
   root.style.margin = innerWidth > 800 ? `0 0 0 ${box.offsetWidth}px` : `0 0 ${box.offsetHeight}px`; // beside the page, on a phone below it
   logo(stored.logo);
   const colors = stored.logo ? await pixels(stored.logo).then(dominant).catch(() => []) : [];

@@ -1,18 +1,18 @@
 <div id=container class=studio
-  data-nav="{{cms.layout.studio.nav}}" data-stick="{{cms.layout.studio.stick}}" data-scheme="{{cms.layout.studio.scheme}}"
-  data-width="{{cms.layout.studio.width}}" data-brand="{{cms.layout.studio.brand}}" data-ink="{{cms.layout.studio.ink}}"
-  data-head="{{cms.layout.studio.head}}" data-foot="{{cms.layout.studio.foot}}" data-size="{{cms.layout.studio.size}}"
-  data-weight="{{cms.layout.studio.weight}}" data-shape="{{cms.layout.studio.shape}}" data-space="{{cms.layout.studio.space}}">
-  <a class=-skip href=#content>{{cms.layout.studio.skip}}</a>
+  data-nav="{{cms.layout.studio.1.nav}}" data-stick="{{cms.layout.studio.1.stick}}" data-scheme="{{cms.layout.studio.1.scheme}}"
+  data-width="{{cms.layout.studio.1.width}}" data-brand="{{cms.layout.studio.1.brand}}" data-ink="{{cms.layout.studio.1.ink}}"
+  data-head="{{cms.layout.studio.1.head}}" data-foot="{{cms.layout.studio.1.foot}}" data-size="{{cms.layout.studio.1.size}}"
+  data-weight="{{cms.layout.studio.1.weight}}" data-shape="{{cms.layout.studio.1.shape}}" data-space="{{cms.layout.studio.1.space}}">
+  <a class=-skip href=#content>{{cms.layout.studio.1.skip}}</a>
   <header id=head>
     <u2-responsive class="u2-width -bar" strategies=menu mutation>
       <a href="/" class=-brand>{{identity.brand.logo}}<span>{{identity.name|Home}}</span></a>
       <button type=button class=-open popovertarget=head-nav>
         <svg viewBox="0 0 24 24" width=20 height=20 aria-hidden=true><path d="M3 8h18M3 16h18" /></svg>
-        <span>{{cms.layout.studio.menu}}</span>
+        <span>{{cms.layout.studio.1.menu}}</span>
       </button>
       <div id=head-nav popover>
-        <button type=button class=-close popovertarget=head-nav popovertargetaction=hide>{{cms.layout.studio.close}}</button>
+        <button type=button class=-close popovertarget=head-nav popovertargetaction=hide>{{cms.layout.studio.1.close}}</button>
         <cms-cont name=nav module=cms.cont.nav node=layout />
       </div>
       <cms-cont name=lang module=cms.cont.lang.choose node=layout />

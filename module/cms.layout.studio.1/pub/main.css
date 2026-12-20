@@ -1,4 +1,4 @@
-/* cms.layout.studio: one markup, many looks. Every choice is a data attribute on #container (design.js).
+/* cms.layout.studio.1: one markup, many looks. Every choice is a data attribute on #container (design.js).
    u2 makes the palette from three colors; what has to be readable is derived from them here. */
 @layer normalize, studio;
 @layer studio {

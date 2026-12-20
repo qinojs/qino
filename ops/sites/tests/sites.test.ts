@@ -9,6 +9,7 @@ import { assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/te
 
 import { ask, pack, Pool } from "../mod.ts";
 import { limitFiles, Usage } from "../lib/limits.ts";
+import { PARTS } from "../lib/owner.ts";
 
 const root = mkdtempSync(tmpdir() + "/sites-");
 const dir = root + "/sites/";
@@ -154,7 +155,7 @@ test("sites: the owner may write pages, but no server code, template or script",
   await runAs(app, owner, "test", async () => {
     const cm = cms(app), home = (await cm.nodesByName("home")).values().next().value!;
     assertEquals(await home.access() >= 2, true);
-    assertEquals(await (await cm.layoutPage("cms.layout.standard.2")).access() < 3, true); // 3 may replace the template
+    assertEquals(await (await cm.layoutPage("cms.layout.studio.1")).access() < 3, true); // 3 may replace the template
     for (const name of ["cms.cont.html", "cms.cont.ts", "cms.cont.dbtable", "cms.backend.superuser.db.query"])
       assertEquals([name, !!app.modules.get(name)], [name, false]);
     await home.text("main", "de", `<p onclick="x()">hallo</p><script>evil()</script><img src=x onerror=evil()>`);
@@ -176,14 +177,17 @@ test("sites: the owner may insert slideshow, map and blog beside the starter's b
   for (const module of modules) assertEquals([module, text.includes(`qcms-mod="${module.replace(/^cms\./, "")}"`)], [module, true]);
 });
 
-test("sites: the owner may take the studio layout and design it, and any theme of the CMS", async () => {
+test("sites: every page has the studio layout, which the owner may design; any theme of the CMS, but no other layout", async () => {
   const me = await owner("two"), file = dir + "two/site.sqlite";
   const home = await read(file, (db) => db.one`SELECT id FROM page WHERE name = 'home'`);
-  assertEquals((await me.call(`cms/node/${home}/module`, "PUT", { module: "cms.layout.studio" })).status, 200);
-  assertStringIncludes((await me.go(`${me.at}?cmspid=${home}`)).text, "cms.layout.studio/pub/main.css");
+  const layouts = await read(file, (db) => db.query`SELECT DISTINCT module FROM page WHERE type = 'p' ORDER BY module`);
+  assertEquals(layouts.map((row) => row.module), ["cms.layout.backend", "cms.layout.studio.1", "cms.layout.system"]);
+  const { text: shown } = await me.go(`${me.at}?cmspid=${home}`);
+  for (const part of ["cms.layout.studio.1/pub/main.css", 'data-nav="top"', 'qcms-name="foot"><nav']) assertStringIncludes(shown.replace(/(qcms-name="foot">)\s*(?:<[^n][^>]*>\s*)*/, "$1"), part);
   const bar = JSON.parse((await me.call(`cms/node/${home}/api`, "POST", { do: "get" })).text);
   assertEquals([!!bar.design, bar.ai, bar.files], [true, false, []]); // its template stays the operator's
-  assertEquals((await me.call(`cms/node/${home}/module`, "PUT", { module: "cms.layout.standard.2" })).status, 200);
+  for (const module of ["cms.layout.standard.2", "cms.layout.system"])
+    assertEquals([module, (await me.call(`cms/node/${home}/module`, "PUT", { module })).status], [module, 403]);
 
   const { id, basis } = (await read(file, (db) => db.row`SELECT id, basis FROM page WHERE module = 'cms.backend.cms'`))!;
   const { text } = await me.go(`${me.at}?cmspid=${basis}`);
@@ -260,6 +264,7 @@ test("sites: a packed site runs on its own", async () => {
   const { app } = await import(pathToFileURL(target + "one/server.ts").href) as { app: App };
   try {
     assertEquals([...app.modules.failures()], []);
+    assertEquals([...PARTS, "cms.ui.clean"].filter((name) => !app.modules.linked(name)), []);
     await app.settings.core.url("http://one.example/");
     let res = await app.fetch(new Request("http://one.example/"));
     while (res.headers.has("location")) res = await app.fetch(new Request(new URL(res.headers.get("location")!, "http://one.example/")));

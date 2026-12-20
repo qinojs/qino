@@ -208,6 +208,11 @@ export class Pool {
         store.add(module);
       }
       await app.init();
+      // what is added here would be missing where nobody adds it: in a pack
+      for (const { name } of await app.db.query<{ name: string }>`SELECT name FROM module WHERE url IS NULL`) {
+        const url = app.modules.get(name)?.source;
+        if (url) await app.db.table("module").ensure({ name, url });
+      }
       return app;
     } catch (e) {
       await this.#stop(app);
