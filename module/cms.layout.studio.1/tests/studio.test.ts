@@ -4,6 +4,7 @@ import { cms, cmsCtx } from "@qino/qino/cms";
 import { file } from "@qino/qino/identity";
 import { assertEquals, assertRejects, assertStringIncludes, testContext } from "@qino/qino/tests";
 
+import { designFor } from "../mod.ts";
 import { cms as layout } from "../plugin.ts";
 import { alike, dominant, isDark, palettes, toHex, toOklch } from "../pub/colors.js";
 import { CHOICES, design, fontVars, PAIRS, sheets } from "../pub/design.js";
@@ -172,4 +173,28 @@ test("studio: saving needs write access to the layout page, and takes only choic
     await api({ do: "save", logo: null });
     assertEquals(await file(app, "logo"), undefined);
   } finally { page5.access = access; await f.close(); }
+});
+
+test("studio: a site's title gives it a design, and without a model it stays as it is", async () => {
+  const f = await fixture("ai"), { app } = f, org = globalThis.fetch;
+  try {
+    assertEquals(await designFor(app, "Forest Bakery"), false); // no model
+    const model_id = await app.db.table("ai_model").insert({ name: "m" });
+    const provider_id = await app.db.table("ai_provider").insert({ name: "p", type: "openrouter", endpoint: "http://model.test" });
+    await app.db.table("ai_model_provider").insert({ model_id, provider_id });
+    await app.db.table("ai_model_capability").insert({ model_id, capability: "structured" });
+    // a model that sees a whole description, wants dark forest green, warm paper, rustic fonts, and else is unsure
+    const sure: Record<string, string> = { whole: "yes", color: "forest", palette: "warm", fonts: "rustic" };
+    globalThis.fetch = async (_url, init) => {
+      const { properties } = JSON.parse(String(init!.body)).response_format.json_schema.schema;
+      const answer = Object.fromEntries(Object.entries<{ properties: object }>(properties).map(([name, { properties: options }]) => {
+        const names = Object.keys(options), best = sure[name] ?? (names.includes("no") ? "no" : names[0]);
+        return [name, Object.fromEntries(names.map((n) => [n, n === best ? (sure[name] ? .9 : .4) : (sure[name] ? .1 / (names.length - 1) : .6 / (names.length - 1))]))];
+      }));
+      return Response.json({ choices: [{ message: { content: JSON.stringify(answer) }, finish_reason: "stop" }] });
+    };
+    assertEquals(await designFor(app, "Forest Bakery"), true);
+    const brand = app.settings.identity.brand, look = design((await f.cm.layoutPage(NAME)).settings.design(), fonts);
+    assertEquals([await brand.primaryColor, await brand.backgroundColor, look.heading, look.nav], ["#2f5d50", "#faf6f0", "Fraunces", "top"]);
+  } finally { globalThis.fetch = org; await f.close(); }
 });

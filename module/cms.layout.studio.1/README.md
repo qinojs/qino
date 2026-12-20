@@ -20,6 +20,9 @@ page shows every choice at once. Nothing is stored before *Apply*.
   *Standard* is the identity's font, else the device's.
 - **More settings:** content width (u2's `--width`), logo and name, header, footer, headings, corners, spacing.
 
+- **From a text:** `designFor(app, text)` ([mod.ts](mod.ts)) gives the site the likeliest design for a description, such as
+  its title, without the bar. The same questions as for a wish; what the model is not sure of stays.
+
 ## How it works
 
 One [template](template.html) for every look. Each choice is a data attribute on `#container`, the rest is

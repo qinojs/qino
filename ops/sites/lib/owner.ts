@@ -21,11 +21,16 @@ export const AI_PARTS = ["ai", "cms.frontend.ai"];
 /** Looks of the CMS itself: the owner has the choice of all that the stores offer. */
 export const isTheme = (module: string): boolean => module.startsWith("cms.ui.");
 
+const DESIGN_WAIT = 15_000;
+
 type Owner = { title: string; email: string; lang: string };
 
 /** Hands a fresh site to its owner: editor of everything, superuser of nothing, without a password yet. */
 export async function settle(app: App, owner: Owner): Promise<void> {
   await app.db.transaction(() => build(app, owner));
+  // the title is all we know: a design that suits it, as a surprise; the owner opens the site soon, so not for long
+  const { designFor } = await import("@qino/qino/cms.layout.studio.1");
+  await designFor(app, owner.title, { signal: AbortSignal.timeout(DESIGN_WAIT) });
   const starter = app.modules.get("starter.cms");
   if (starter) await rm(starter.data + "superuser.txt", { force: true });
 }

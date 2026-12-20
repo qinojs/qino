@@ -51,6 +51,7 @@
     "./cms.cont.section3": "./cms-legacy/cms.cont.section3/mod.ts",
     "./cms.cont.ts": "./module/cms.cont.ts/mod.ts",
     "./cms.image": "./module/cms.image/mod.ts",
+    "./cms.layout.studio.1": "./module/cms.layout.studio.1/mod.ts",
     "./cms.legacy": "./cms-legacy/mod.ts",
     "./cms.seo": "./module/cms.seo/mod.ts",
     "./cms.templateParser": "./module/cms.templateParser/mod.ts",
