@@ -16,8 +16,6 @@ const number = (value: unknown) => Number(value ?? 0).toLocaleString("en-US");
 const cost = (value: unknown) => value == null ? "–" : Number(value).toLocaleString("en-US", { maximumSignificantDigits: 4 });
 /** A model or provider in its own color, the same everywhere, to find it again at a glance. */
 const colored = (value: unknown) => html`<span style="color:${uniqueColor(value)}">${value}</span>`;
-/** Skipped for now after overload or an empty account; ai tries it again when the time is up. */
-const rests = (until: number | undefined, t: Node["app"]["t"]) => until ? html.async` <mark title="${t`Skipped until`} ${new Date(until).toLocaleTimeString("en-GB")}">${t`resting`}</mark>` : "";
 const success = (row: Record<string, unknown>) => {
   const calls = Number(row.calls), done = calls - Number(row.errors);
   return html`<progress value="${done}" max="${Math.max(1, calls)}"></progress> ${number(done)} / ${number(calls)}`;
@@ -29,6 +27,12 @@ export async function install({ app }: { app: App }): Promise<void> {
 
 async function render(node: Node) {
   const { db, t } = node.app, rest = resting(node.app);
+  // skipped for now after overload or an empty account; ai tries it again when the time is up
+  const [label, skipped] = await Promise.all([t`resting`, t`Skipped until`]);
+  const rests = (key: number | string) => {
+    const until = rest.get(key);
+    return until ? html` <mark title="${skipped} ${new Date(until).toLocaleTimeString("en-GB")}">${label}</mark>` : "";
+  };
   const [usage, providers, errors] = await Promise.all([
     db.query`
     SELECT mp.id, m.name AS model, p.name AS provider, s.calls, s.errors, s.used_input, s.used_output,
@@ -65,7 +69,7 @@ async function render(node: Node) {
           <th>${t`Output`}
           <th>${t`Est. cost`}
         <tbody>${providers.length ? providers.map((row) => html`<tr>
-          <th>${colored(row.provider)}${rests(rest.get(String(row.provider)), t)}
+          <th>${colored(row.provider)}${rests(String(row.provider))}
           <td>${success(row)}
           <td>${number(row.errors)}
           <td>${number(row.used_input)}
@@ -85,8 +89,8 @@ async function render(node: Node) {
           <th>${t`Output`}
           <th>${t`Est. cost`}
         <tbody>${usage.length ? usage.map((row) => html`<tr>
-          <th>${colored(row.model)}${rests(rest.get(Number(row.id)), t)}
-          <td>${colored(row.provider)}${rests(rest.get(String(row.provider)), t)}
+          <th>${colored(row.model)}${rests(Number(row.id))}
+          <td>${colored(row.provider)}${rests(String(row.provider))}
           <td>${success(row)}
           <td>${number(row.errors)}
           <td>${number(row.used_input)}
