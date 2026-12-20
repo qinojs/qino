@@ -53,7 +53,7 @@ export async function setUserBudget(app: App, client: number, name: string, budg
 }
 
 export async function identify(app: App, authorization: string): Promise<Caller | undefined> {
-  const [name, a, b] = authorization.replace(/^Bearer\s+/i, "").split(".");
+  const [name, a, b] = authorization.replace(/^(Bearer|DeepL-Auth-Key)\s+/i, "").split(".");
   if (!name || !a) return;
   const row = await app.db.row`SELECT id, key_hash FROM ai_proxy_client WHERE name = ${name}`;
   if (!row) return;

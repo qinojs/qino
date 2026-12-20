@@ -10,7 +10,7 @@ the others have one key, and a budget.
 
 It speaks the format of OpenAI and OpenRouter below `<app>/ai.proxy/`, so it works with anything that takes such an
 endpoint: `chat/completions` (tools, images, JSON Schema, streaming), `embeddings`, `images`, `audio/speech`,
-`audio/transcriptions`, and `systemone` for decisions. Behind it is [ai](../../module/ai/): every provider type and
+`audio/transcriptions`, `systemone` for decisions, and DeepL's `translate` (form or JSON, `DeepL-Auth-Key` or `Bearer`). Behind it is [ai](../../module/ai/): every provider type and
 its fallback from model to model work for the clients too. `model` goes first if it is one of ai's; any other name,
 such as `qino`, leaves the choice to ai. Embeddings need a model by its name, since vectors of different models don't
 mix. Live talks, music and batches are not offered.
@@ -19,10 +19,12 @@ mix. Live talks, music and batches are not offered.
 
 ```ts
 import { connect } from "@qino/qino/ai.proxy";
-await connect(app, { url: "https://ops.example.com/", key }); // provider, key and one model for everything
+await connect(app, { url: "https://ops.example.com/", key }); // providers, key and a model for everything
 ```
 
-After that `text(app, …)`, `decide(app, …)` and whatever builds on them work there as with any provider.
+After that `text(app, …)`, `decide(app, …)` and whatever builds on them work there as with any provider. Translations
+go through a second provider of type `deepl` (`qino.translate`), so the proxy translates with what it has for that, a
+translation service where there is one, not by prompt to a chat model.
 
 ## Clients and users
 

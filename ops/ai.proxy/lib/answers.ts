@@ -178,7 +178,17 @@ async function decisions(job: Job) {
   });
 }
 
-/** What can be called, by path: OpenAI's, OpenRouter's `images` and the decision protocol's two names. */
+/** DeepL's format, so its clients translate here, ai's own adapter among them. */
+async function translate(job: Job) {
+  const { text, target_lang, source_lang, tag_handling } = job.body;
+  const texts = [text ?? []].flat().map((t) => string(t, "text"));
+  if (!texts.length) throw new BadRequest("text: at least one is needed");
+  const to = string(target_lang, "target_lang").toLowerCase(), from = source_lang ? String(source_lang).toLowerCase() : undefined;
+  const out = await ai.translate(job.app, { text: texts, to, from, format: tag_handling === "html" ? "html" : undefined }, opts(job));
+  return answer({ translations: out.map((text) => ({ text })) });
+}
+
+/** What can be called, by path: OpenAI's, OpenRouter's `images`, the decision protocol's two names and DeepL's `translate`. */
 export const answers: Record<string, (job: Job) => Promise<Response>> = {
   "chat/completions": chat,
   embeddings,
@@ -188,4 +198,5 @@ export const answers: Record<string, (job: Job) => Promise<Response>> = {
   "audio/transcriptions": transcriptions,
   systemone: decisions,
   decisions,
+  translate,
 };

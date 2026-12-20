@@ -25,6 +25,12 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 
 const fail = (status: number, message: string) => Response.json({ error: { message, code: status } }, { status });
 
+/** A form's fields; one that repeats (DeepL's `text`) as a list. */
+const fields = (form: FormData | URLSearchParams) => Object.fromEntries([...new Set(form.keys())].map((name) => {
+  const all = form.getAll(name);
+  return [name, all.length > 1 ? all : all[0]];
+}));
+
 async function handle(app: App, request: Request, path: string): Promise<Response> {
   const caller = await identify(app, request.headers.get("authorization") ?? "");
   if (!caller) return fail(401, "Invalid key");
@@ -34,8 +40,10 @@ async function handle(app: App, request: Request, path: string): Promise<Respons
   const over = await exhausted(app, caller);
   if (over) return fail(402, over);
 
-  const form = request.headers.get("content-type")?.startsWith("multipart/form-data");
-  const body = await (form ? request.formData().then(Object.fromEntries) : request.json()).catch(() => undefined);
+  const type = request.headers.get("content-type") ?? "";
+  const body = await (type.startsWith("multipart/form-data") ? request.formData().then(fields)
+    : type.startsWith("application/x-www-form-urlencoded") ? request.text().then((t) => fields(new URLSearchParams(t)))
+    : request.json()).catch(() => undefined);
   if (!body || typeof body !== "object") return fail(400, "The body is no JSON or form");
   const meter = new Meter(caller);
   try { return await meter.run(() => answers[path]({ app, body, meter, signal: request.signal })); }

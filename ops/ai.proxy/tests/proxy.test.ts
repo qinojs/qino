@@ -32,6 +32,7 @@ const model: Adapter = {
       ? { choice: "side", probabilities: { top: .2, side: .8 } } : { choice: "yes", probabilities: { yes: .9, no: .1 } }])));
   },
   embed: (_call, { texts }) => Promise.resolve(texts.map((t: string) => [t.length])),
+  translate: (call, { text, to, format }) => (call.usage(10), Promise.resolve([text].flat().map((t: string) => `${to}:${format ?? ""}:${t}`))),
   image: () => Promise.resolve(["data:image/png;base64,AAAA", "https://x.test/a.png"]),
   speak: () => Promise.resolve("data:audio/wav;base64,AAAA"),
   transcribe: (call, { file }) => (call.usage(7), Promise.resolve({ kind: "qino.transcript", version: 1, text: file.name, segments: [{ text: file.name }] })),
@@ -66,7 +67,7 @@ before(async () => {
   proxy = await fakeApp([{ aiAdapters: { fake: model }, aiCapabilities }], [aiDbSchema, schema]);
   site = await fakeApp([{ aiAdapters, aiCapabilities }], [aiDbSchema]);
   await proxy.db.table("ai_provider").insert({ name: "fake", type: "fake", endpoint: "" });
-  for (const [name, capabilities] of Object.entries({ chat: ["text", "tools", "structured", "vision", "image", "speak", "transcribe"], jev: ["decide"], vec: ["embed"] })) {
+  for (const [name, capabilities] of Object.entries({ chat: ["text", "tools", "structured", "vision", "image", "speak", "transcribe"], jev: ["decide"], vec: ["embed"], dl: ["translate"] })) {
     const model_id = await proxy.db.table("ai_model").insert({ name });
     await proxy.db.table("ai_model_provider").insert({ model_id, provider_id: 1, ...name !== "vec" && { cost_input: 1, cost_output: 2 } });
     for (const capability of capabilities) await proxy.db.table("ai_model_capability").insert({ model_id, capability });
@@ -157,6 +158,12 @@ test("ai.proxy: a budget stops the user, the client's stops all", async () => {
   for (const bad of [-1, "x", "", Infinity]) await assertRejects(() => setUserBudget(proxy, id, "farm", bad));
 });
 
+test("ai.proxy: translations go to what the proxy translates with, in DeepL's format", async () => {
+  assertEquals(await ai.translate(site, { text: "Hallo", to: "en" }), "en::Hallo");
+  assertEquals(await ai.translate(site, { text: ["a", "<b>b</b>"], to: "FR", format: "html" }), ["fr:html:a", "fr:html:<b>b</b>"]);
+  assertEquals((await post("translate", { target_lang: "de" })).status, 400);
+});
+
 test("ai.proxy: only valid keys, and a user's key is no client's", async () => {
   const user = await userKey(key, "farm"), hi = { messages: [{ role: "user", content: "hi" }] };
   assertEquals((await post("users", { name: "farm", budget: 99 }, user)).status, 403);
@@ -168,7 +175,7 @@ test("ai.proxy: only valid keys, and a user's key is no client's", async () => {
   const fresh = await renew(proxy, id);
   assertEquals([(await post("chat/completions", hi, user)).status, (await post("chat/completions", hi, fresh)).status], [401, 200]);
   await connect(site, { url: URL_, key: fresh }, "farm"); // again: takes over the new key, adds nothing
-  assertEquals(await site.db.one`SELECT COUNT(*) FROM ai_provider`, 1);
+  assertEquals(await site.db.one`SELECT COUNT(*) FROM ai_provider`, 2);
   assertEquals((await post("chat/completions", hi, String(await site.settings.core.keys.qino))).status, 200);
   await proxy.db.table("ai_proxy_client").delete(id);
   assertEquals((await overview(proxy, id)).users, {}); // what its users used went with it
