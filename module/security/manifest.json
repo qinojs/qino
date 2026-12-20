@@ -7,6 +7,7 @@
   ],
   "files": [
     "README.md",
+    "lib/betaHoneypots.ts",
     "lib/guard.ts",
     "lib/ipKey.ts",
     "lib/pathReports.ts",

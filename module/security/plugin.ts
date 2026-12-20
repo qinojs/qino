@@ -1,3 +1,4 @@
+import { betaHoneypots } from "./lib/betaHoneypots.ts";
 import { gate, load, reportCtx } from "./lib/guard.ts";
 import { robotsHoneypot } from "./lib/robotsHoneypot.ts";
 import { foreignPaths, suspiciousPaths } from "./lib/pathReports.ts";
@@ -16,6 +17,7 @@ export const dbSchema = {
 export const settingsSchema = {
   properties: {
     foreignPaths: { type: "boolean", default: true, description: "Count 404s on paths of other systems (*.php, wp-admin, js/). Turn off for a while after replacing an old site." },
+    betaHoneypots: { type: "boolean", default: false, description: "Enable experimental honeypots (trap decoy links, HTML comment & hidden link, URL exploit patterns)." },
   },
 };
 
@@ -24,7 +26,8 @@ export async function init(app: App, { signal }: { signal: AbortSignal }): Promi
   app.on("suspicious", ({ ctx, weight = 1, reason = "" }) => reportCtx(ctx, weight, reason), { signal });
   app.on("request-start", ({ request, peerAddr }) => gate(app, request, peerAddr), { signal });
 
-  robotsHoneypot(app, signal);
+  const trap = robotsHoneypot(app, signal);
+  betaHoneypots(app, signal, trap);
   suspiciousPaths(app, signal);
   foreignPaths(app, signal);
 }
