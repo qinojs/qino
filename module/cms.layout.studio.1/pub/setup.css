@@ -22,6 +22,8 @@
   summary { cursor: pointer; font-size: 1.15em; font-weight: 600; }
   details a { display: block; padding-block: .4em; }
   label:has(:focus-visible) { outline: 2px solid var(--color); outline-offset: 2px; }
+  /* an input laid over its whole tile is the hit area already: u2's larger one would reach the neighbours */
+  :is(.-choice, .-drop, .-list) input::after { display: none; }
   & > footer {
     display: flex;
     gap: .7em;

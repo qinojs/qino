@@ -3,7 +3,7 @@
 @layer normalize, studio;
 @layer studio {
   html {
-    --color: #2f5d50;
+    --color: #1d1f24; /* graphite: neutral until a logo or the title gives the site its own */
     --color-bg: #fff;
     --width: 68rem;
     --control-padding-x: 1.2em;
