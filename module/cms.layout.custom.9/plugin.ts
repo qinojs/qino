@@ -42,6 +42,7 @@ async function render(node: Node, data: { ctx: Ctx }): Promise<string | HtmlStri
 
 export const cms = {
   node: {
+    access: 2, // runs the site's own server code, and is an empty shell without it: only superusers choose it
     render,
   },
 };

@@ -32,6 +32,7 @@ export default async function (widget, { node, dialogs, signal }) {
   const parent = vs.basis ? await api.cms.node(vs.basis).get({}, { signal }).catch(() => null) : null;
   const isPage = vs.type === 'p';
   const editmode = globalThis.qino?.cms?.editmode;
+  const choices = modules.filter((m) => m.kind === (isPage ? 'layout' : 'cont') || m.name === vs.module); // a single one is no choice
   const icon = modules.find((m) => m.name === vs.module)?.icon;
 
   widget.head = t`Settings`;
@@ -48,12 +49,11 @@ export default async function (widget, { node, dialogs, signal }) {
         </svg>
       </div>
 
-      <span title="${vs.module}">${isPage ? 'Layout' : t`Module`}:</span>
+      ${choices.some((m) => m.name !== vs.module) ? html.async`<span title="${vs.module}">${isPage ? 'Layout' : t`Module`}:</span>
       <select class="-changemodule u2-unstyle" aria-label="${isPage ? 'Layout' : t`Module`}" style="font-size:inherit;font-weight:bold;">
         ${!vs.module || modules.some((m) => m.name === vs.module) ? '' : html`<option value="${vs.module}" selected>${shortName(vs.module)}`}
-        ${modules.filter((m) => m.kind === (isPage ? 'layout' : 'cont') || m.name === vs.module)
-          .map((m) => html`<option value="${m.name}" ${m.name === vs.module ? 'selected' : ''}>${shortName(m.name)}`)}
-      </select>
+        ${choices.map((m) => html`<option value="${m.name}" ${m.name === vs.module ? 'selected' : ''}>${shortName(m.name)}`)}
+      </select>` : ''}
 
       ${parent
         ? html.async`<span>${t`Parent:`}</span>
