@@ -31,7 +31,7 @@ async function render(node: Node) {
   const [label, skipped] = await Promise.all([t`resting`, t`Skipped until`]);
   const rests = (key: number | string) => {
     const until = rest.get(key);
-    return until ? html` <mark title="${skipped} ${new Date(until).toLocaleTimeString("en-GB")}">${label}</mark>` : "";
+    return until ? html` <span class=u2-badge title="${skipped} ${new Date(until).toLocaleTimeString("en-GB")}">${label}</span>` : "";
   };
   const [usage, providers, errors] = await Promise.all([
     db.query`
