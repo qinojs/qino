@@ -4,7 +4,7 @@ import { Db } from "@qino/qino";
 import { assertEquals, assertRejects } from "@qino/qino/tests";
 
 import dbSchema from "../dbschema.json" with { type: "json" };
-import { AiError, candidates, decide, embed, image, live, music, ocr, speak, structured, text, transcribe, translate } from "../mod.ts";
+import { AiError, candidates, decide, resting, embed, image, live, music, ocr, speak, structured, text, transcribe, translate } from "../mod.ts";
 import { chatBody } from "../lib/openai.ts";
 import { aiAdapters, aiCapabilities } from "../plugin.ts";
 
@@ -68,6 +68,7 @@ test("ai: out of credit rests the whole provider", async () => {
   const testApp = await app({ a: ["text"], b: ["text"] }, { fake: broke });
   await assertRejects(() => text(testApp, "hi"), AiError);
   assertEquals(tried, ["a"]); // b is at the same account
+  assertEquals([...resting(testApp).keys()].map((key) => typeof key), ["string"]); // the provider, by its name, not an offer
 });
 
 test("ai: weights choose among models; candidates show the order", async () => {

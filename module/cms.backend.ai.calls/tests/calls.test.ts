@@ -32,6 +32,7 @@ test("cms.backend.ai.calls: records failures and shows usage without rendering p
     assertStringIncludes(output, "2");
     assertStringIncludes(output, '<progress value="2" max="4"></progress> 2 / 4');
     assertStringIncludes(output, "<td>0.00008");
+    assertEquals(output.includes("<mark"), false); // nothing rests
     await db.table("ai_model_provider").update(id, { cost_output: null });
     assertStringIncludes(String(await cms.node.render({ app } as Node)), "<td>–");
   } finally {

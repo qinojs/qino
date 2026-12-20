@@ -3,7 +3,7 @@ import { request } from "./lib/request.ts";
 import type { App, StandardSchema, Tool, Transcript } from "@qino/qino";
 import type { Opts } from "./lib/request.ts";
 
-export { AiError, candidates, request } from "./lib/request.ts";
+export { AiError, candidates, request, resting } from "./lib/request.ts";
 export { batch } from "./lib/batch.ts";
 export { readSse } from "./lib/openai.ts";
 export type { Adapter, Opts } from "./lib/request.ts";

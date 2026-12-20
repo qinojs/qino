@@ -65,6 +65,12 @@ const COOLDOWN = 60_000;
 // resting until: an offer by its id, a whole provider by its name
 const cooldowns = new WeakMap<object, Map<number | string, number>>();
 
+/** What rests now and until when (ms): an offer by its id, a whole provider by its name. */
+export function resting(app: App): Map<number | string, number> {
+  const now = Date.now();
+  return new Map([...cooldowns.get(app) ?? []].filter(([, until]) => until > now));
+}
+
 /**
  * Serve `capability`: the candidates (see `candidates`) one after the other, a provider whose adapter
  * lacks the capability through the capability's `via`; then the `via` capabilities themselves. Every
