@@ -14,6 +14,7 @@ import './dropPaste.js';
 import('./rte.js');
 
 const nodeId = globalThis.qino?.cms?.nodeId;
+const LEAVE_DELAY = 150; // ms a block stays marked after the pointer leaves it: time to reach its menu
 
 root.host.addStyle('cms.frontend/pub/inline/chrome.css');
 cms.dialogs = root;
@@ -47,7 +48,7 @@ cms.contPos.prototype = {
     // into the parent: the menu sits there, above the block — reaching it in time keeps the block
     if (e?.type === 'mouseover' && open && this.el.contains(_.active?.el)) {
       clearTimeout(_.outTimer);
-      _.outTimer = setTimeout(() => this.mark(), 300);
+      _.outTimer = setTimeout(() => this.mark(), LEAVE_DELAY);
       return;
     }
     _.active?.unmark();
@@ -67,7 +68,7 @@ cms.contPos.prototype = {
   },
   unmarkDelay() {
     clearTimeout(cms.contPos.outTimer);
-    cms.contPos.outTimer = setTimeout(this.unmark.bind(this),100);
+    cms.contPos.outTimer = setTimeout(this.unmark.bind(this), LEAVE_DELAY);
   },
 };
 cms.contPos.moving = null;
