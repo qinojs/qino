@@ -23,7 +23,7 @@ const manager = { settings: { sites: { socket: Promise.resolve(root + "/pool.soc
 let socket: Awaited<ReturnType<Pool["listen"]>>;
 
 /** A browser: keeps cookies per host and follows redirects. */
-function browser() {
+function browser(of = pool) {
   const jar = new Map<string, Map<string, string>>();
   return async (url: string, init: RequestInit = {}): Promise<{ status: number; text: string; url: string }> => {
     for (let hops = 0; hops < 6; hops++) {
@@ -32,7 +32,7 @@ function browser() {
       const headers = new Headers(init.headers);
       headers.set("cookie", [...cookies].map((c) => c.join("=")).join("; "));
       if (init.method) headers.set("origin", origin);
-      const res = await pool.fetch(new Request(url, { ...init, headers }));
+      const res = await of.fetch(new Request(url, { ...init, headers }));
       for (const line of res.headers.getSetCookie()) {
         const [, key, value] = line.match(/^([^=]+)=([^;]*)/)!;
         cookies.set(key, value);
@@ -58,9 +58,9 @@ async function read<T>(file: string, fn: (db: Db) => Promise<T>) {
   return await fn(db);
 }
 /** The owner, let in by the pool; `call` is the CMS API. */
-async function owner(name: string) {
-  const go = browser(), at = pool.url(name);
-  const page = await go(await ask(manager, "enter", { name }) as string);
+async function owner(name: string, of = pool) {
+  const go = browser(of), at = of.url(name);
+  const page = await go(of === pool ? await ask(manager, "enter", { name }) as string : await of.enter({ name }));
   const token = page.text.match(/"csrfToken":\s*"([^"]+)"/)![1];
   await new Promise((done) => setTimeout(done, 50)); // the session is saved in the background
   const call = (path: string, method: string, body: unknown) => go(`${at}api/${path}`, {
@@ -174,6 +174,23 @@ test("sites: the owner may insert slideshow, map and blog beside the starter's b
   const id = await read(file, (db) => db.one`SELECT max(basis) FROM page WHERE module = ${modules[2]}`);
   const { text } = await me.go(`${me.at}?cmspid=${id}`);
   for (const module of modules) assertEquals([module, text.includes(`qcms-mod="${module.replace(/^cms\./, "")}"`)], [module, true]);
+});
+
+test("sites: the owner may take the studio layout and design it, and any theme of the CMS", async () => {
+  const me = await owner("two"), file = dir + "two/site.sqlite";
+  const home = await read(file, (db) => db.one`SELECT id FROM page WHERE name = 'home'`);
+  assertEquals((await me.call(`cms/node/${home}/module`, "PUT", { module: "cms.layout.studio" })).status, 200);
+  assertStringIncludes((await me.go(`${me.at}?cmspid=${home}`)).text, "cms.layout.studio/pub/main.css");
+  const bar = JSON.parse((await me.call(`cms/node/${home}/api`, "POST", { do: "get" })).text);
+  assertEquals([!!bar.design, bar.ai, bar.files], [true, false, []]); // its template stays the operator's
+  assertEquals((await me.call(`cms/node/${home}/module`, "PUT", { module: "cms.layout.standard.2" })).status, 200);
+
+  const { id, basis } = (await read(file, (db) => db.row`SELECT id, basis FROM page WHERE module = 'cms.backend.cms'`))!;
+  const { text } = await me.go(`${me.at}?cmspid=${basis}`);
+  const themes = readdirSync(new URL("../../../module/", import.meta.url)).filter((name) => name.startsWith("cms.ui."));
+  assertEquals([themes.length > 3, themes.filter((name) => !text.includes(`value="${name}"`))], [true, []]);
+  assertEquals((await me.call(`cms/node/${id}/api`, "POST", { ui: "cms.ui.clean" })).status, 200);
+  assertStringIncludes((await me.go(`${me.at}?cmspid=${basis}`)).text, "cms.ui.clean/pub/ui.css");
 });
 
 test("sites: an operator's module stays shut, even when the owner gets one into a page", async () => {
@@ -304,11 +321,21 @@ test("sites: each gets its AI from the proxy, on a budget kept there; a pack lea
   hub.stores.add(import.meta.resolve("../../store.json")).add("ai.proxy");
   await hub.init();
   const url = "http://hub.test/", org = globalThis.fetch;
-  globalThis.fetch = (to, init) => String(to).startsWith(url) ? hub.handle(new Request(to as string, init)) : org(to, init);
+  const provider_id = await hub.db.table("ai_provider").insert({ name: "models", type: "openrouter", endpoint: "http://models.test" });
+  const model_id = await hub.db.table("ai_model").insert({ name: "writer" });
+  await hub.db.table("ai_model_provider").insert({ model_id, provider_id, cost_input: 1, cost_output: 1 });
+  await hub.db.table("ai_model_capability").insert({ model_id, capability: "text" });
+  const said: string[] = [];
+  globalThis.fetch = (to, init) => {
+    if (String(to).startsWith(url)) return hub.handle(new Request(to as string, init));
+    if (!String(to).startsWith("http://models.test")) return org(to, init);
+    said.push(String(init!.body));
+    return Promise.resolve(Response.json({ choices: [{ message: { content: "<p>Hello</p>" }, finish_reason: "stop" }], usage: { prompt_tokens: 1000, completion_tokens: 1000 } }));
+  };
   const key = await createClient(hub, "sites", { userBudget: .5 });
   const pool = new Pool({ dir: sitesDir, url: "http://*.ai.localhost", ai: { url, key } });
   try {
-    await pool.create({ name: "farm", title: "Farm", email: "farm@example.com", lang: "en" });
+    await pool.create({ name: "farm", title: "Farm", email: "farm@example.com", lang: "de" });
     assertEquals((await pool.fetch(new Request(pool.url("farm")))).status < 400, true);
     const keyOf = (file: string) => read(file, async (db) => (await db.query`SELECT * FROM qg_setting`).find((row) => String(row.value).includes("sites.farm."))?.value);
     assertEquals(!!await keyOf(sitesDir + "farm/site.sqlite"), true);
@@ -318,6 +345,15 @@ test("sites: each gets its AI from the proxy, on a budget kept there; a pack lea
     assertEquals((await ai())?.budget, 3);
     await assertRejects(() => pool.set({ name: "farm", ai: -1, mb: 1 }), Error, "budget");
     assertEquals((await pool.list())[0].mb, 250); // nothing half done
+
+    // what the owner has of it: the assistant in the text editor, and translation
+    const me = await owner("farm", pool), file = sitesDir + "farm/site.sqlite";
+    const home = await read(file, (db) => db.one`SELECT id FROM page WHERE name = 'home'`);
+    assertStringIncludes((await me.go(`${me.at}?cmspid=${home}&cms_editmode=1`)).text, "cms.frontend.ai/pub/rte.js");
+    assertEquals(JSON.parse((await me.call("ai.api/text", "POST", { messages: [{ role: "user", content: "Correct" }] })).text).text, "<p>Hello</p>");
+    const { count } = JSON.parse((await me.call(`cms.text/page/${home}/translate`, "POST", { targetLang: "en", sourceLang: "de", ifNeeded: false })).text);
+    assertEquals([count > 0, said.length, (await ai())?.calls], [true, 1 + count, 1 + count]);
+    assertStringIncludes(said.at(-1)!, 'to \\"en\\"');
 
     for await (const _ of await pool.pack({ name: "farm" })) { /* drained */ }
     await pool.copy({ name: "farm", to: "farm-2" });

@@ -12,7 +12,11 @@ const OPERATOR = ["cms.backend.superuser", "cms.backend.system"];
 const DONE = ["todo-account", "todo-mail", "todo-languages"];
 const PASSWORD = "cms.cont.my.password";
 /** Modules a site has beside its starter. Strangers write the content: nothing here takes HTML, CSS or code. */
-export const PARTS = [PASSWORD, "cms.cont.slideshow", "cms.cont.map.openstreet", "cms.cont.blog", "cms.cont.blog.post"];
+export const PARTS = [PASSWORD, "cms.layout.studio", "cms.cont.slideshow", "cms.cont.map.openstreet", "cms.cont.blog", "cms.cont.blog.post"];
+/** And where there is AI: translation needs no more than `ai`, the text editor its assistant. */
+export const AI_PARTS = ["ai", "cms.frontend.ai"];
+/** Looks of the CMS itself: the owner has the choice of all that the stores offer. */
+export const isTheme = (module: string): boolean => module.startsWith("cms.ui.");
 
 type Owner = { title: string; email: string; lang: string };
 

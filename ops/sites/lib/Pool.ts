@@ -4,7 +4,7 @@ import process from "node:process";
 import { App, Db, randB64, sql, sys } from "@qino/qino";
 
 import { dropCache, limitFiles, MB, Usage } from "./limits.ts";
-import { enter, keepOut, PARTS, settle } from "./owner.ts";
+import { AI_PARTS, enter, isTheme, keepOut, PARTS, settle } from "./owner.ts";
 import { listen } from "./socket.ts";
 
 import type { Server } from "node:net";
@@ -202,7 +202,7 @@ export class Pool {
       await symlink("../../" + SHARED, dir + "cache/uncdn").catch(() => {}); // is there
       for (const store of [ROOT + "module/store.json", ...stores]) app.stores.add(store);
       const offers = await app.stores.offers();
-      for (const module of [starter, ...PARTS, ...ai ? ["ai"] : []]) {
+      for (const module of [starter, ...PARTS, ...ai ? AI_PARTS : [], ...[...offers.keys()].filter(isTheme)]) {
         const store = offers.get(module);
         if (!store) throw new Error(`No store offers "${module}"`);
         store.add(module);
