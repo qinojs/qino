@@ -7,7 +7,7 @@ import type { App } from "@qino/qino";
 export function robotsHoneypot(app: App, signal: AbortSignal): void {
   const trap = uid(8) + "/";
   app.on("route", ({ ctx }) => {
-    if (ctx.req.appPath.startsWith(trap)) app.fire("suspicious", { ctx, weight: 10, reason: "robots.txt honeypot" }).catch(() => {});
+    if (ctx.req.appPath.startsWith(trap)) app.fire("suspicious", { ctx, weight: 30, reason: "robots.txt honeypot" }).catch(() => {});
   }, { signal });
   app.on("seo:robots", ({ ctx, lines }) => { lines.push(`Disallow: ${ctx.req.appUrl}${trap}`); }, { signal });
 }
