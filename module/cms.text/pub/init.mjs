@@ -107,7 +107,7 @@ setTimeout(() => {
   document.head.append(dom.el(
     '<style>'+
     '  @keyframes qgCMS-text-untranslated { 0% { background-color: rgba(255,240,0,.4) } 50% {  } 100% {  } }'+
-    '  .qgCMS-text-untranslated { animation:qgCMS-text-untranslated .8s infinite alternate; }'+
+    '  :hover:where([qcms-mod]) .qgCMS-text-untranslated { animation:qgCMS-text-untranslated .8s infinite alternate; }'+
     '</style>'
   ));
   const pendingByLang = {};
@@ -123,7 +123,7 @@ setTimeout(() => {
         const ids = entries.map(e => Number(e.id));
         const result = await api['cms.text'].text['are-translated'].get({ ids: ids.join('_'), lang });
         for (const { id, el } of entries) {
-          if (!result[id]) el.classList.add('qgCMS-text-untranslated');
+          if (result[id] === false) el.classList.add('qgCMS-text-untranslated'); // text in other languages only
         }
       }
     }, 50);

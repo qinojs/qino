@@ -156,14 +156,14 @@ class CmsTextService {
     return rows;
   }
 
-  async isTranslated(textIds: number | number[], lang = this.ctx.lang) {
-    const ids = [textIds].flat().map(Number).filter(Number.isFinite);
-    if (!ids.length) return Array.isArray(textIds) ? {} : false;
-    const rows = await this.#app.db.query<{ text_id: number; text: string | null }>`SELECT text_id, text FROM text_lang WHERE ${sql.in("text_id", ids)} AND lang = ${lang}`;
-    const map: Record<number, boolean> = {};
-    for (const row of rows) map[row.text_id] = !!row.text;
-    if (!Array.isArray(textIds)) return map[ids[0]] ?? false;
-    return Object.fromEntries(ids.map(id => [id, map[id] ?? false]));
+  /** Per id that has text in some language: whether it has text in `lang` too. Ids with text nowhere are left out. */
+  async isTranslated(textIds: number[], lang = this.ctx.lang) {
+    const ids = textIds.map(Number).filter(Number.isFinite);
+    if (!ids.length) return {};
+    const rows = await this.#app.db.query<{ text_id: number; here: number }>`
+      SELECT text_id, MAX(CASE WHEN lang = ${lang} THEN 1 ELSE 0 END) AS here FROM text_lang
+      WHERE ${sql.in("text_id", ids)} AND text <> '' GROUP BY text_id`;
+    return Object.fromEntries(rows.map(row => [row.text_id, !!Number(row.here)]));
   }
 }
 
@@ -173,7 +173,7 @@ export const api: ApiTree = {
   text: {
     "are-translated": {
       get: {
-        description: "Batch-check if multiple texts are translated in a language",
+        description: "Batch-check if texts are translated in a language: false where only other languages have text; ids with text nowhere are left out",
         // No per-id access check: signed-in users can see whether foreign text ids exist/are translated
         // (no content). Accepted; rate-limit later if needed.
         access: Access.USER,

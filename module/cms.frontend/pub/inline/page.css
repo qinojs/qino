@@ -3,13 +3,13 @@ These style the page itself, so they must stay a document-level stylesheet. */
 
 /* text-fields */
 a[cmstxt][contenteditable]:empty, span[cmstxt][contenteditable]:empty { display:inline-block; } /* new, 8.8.18, ok? */
-[qcms-mod]:hover [cmstxt][contenteditable] { min-height:.8em; min-width:1em; }
-[qcms-mod]:hover :not([qcms-id])[cmstxt][contenteditable]      { outline:1px solid rgba(255,50,0,.3); }
-[qcms-mod]:hover :not([qcms-id])[cmstxt][contenteditable]:hover { outline:1px solid rgba(255,50,0,.5); }
-[qcms-mod]:hover :not([qcms-id])[cmstxt][contenteditable]:focus { outline:.125rem solid rgba(255,50,0,.8); }
-[qcms-mod]:hover [qcms-id][cmstxt][contenteditable]       { box-shadow:0 0 0 1px rgba(255,50,0,.3); }
-[qcms-mod]:hover [qcms-id][cmstxt][contenteditable]:hover { box-shadow:0 0 0 1px rgba(255,50,0,.5); }
-[qcms-mod]:hover [qcms-id][cmstxt][contenteditable]:focus { box-shadow:0 0 0 .125rem rgba(255,50,0,.8); }
+:hover:where([qcms-mod]) [cmstxt][contenteditable] { min-height:.8em; min-width:1em; }
+:hover:where([qcms-mod]) :not([qcms-id])[cmstxt][contenteditable]      { outline:1px solid rgba(255,50,0,.3); }
+:hover:where([qcms-mod]) :not([qcms-id])[cmstxt][contenteditable]:hover { outline:1px solid rgba(255,50,0,.5); }
+:hover:where([qcms-mod]) :not([qcms-id])[cmstxt][contenteditable]:focus { outline:.125rem solid rgba(255,50,0,.8); }
+:hover:where([qcms-mod]) [qcms-id][cmstxt][contenteditable]       { box-shadow:0 0 0 1px rgba(255,50,0,.3); }
+:hover:where([qcms-mod]) [qcms-id][cmstxt][contenteditable]:hover { box-shadow:0 0 0 1px rgba(255,50,0,.5); }
+:hover:where([qcms-mod]) [qcms-id][cmstxt][contenteditable]:focus { box-shadow:0 0 0 .125rem rgba(255,50,0,.8); }
 
 
 /* text-fields placeholder */
@@ -32,8 +32,8 @@ a[cmstxt][contenteditable]:empty, span[cmstxt][contenteditable]:empty { display:
 
 a.cmsOffline { text-decoration: line-through !important; }
 
-[qcms-mod]:hover [qcms-edit]:not([qcms-mod^="layout."]) { outline: 1px solid var(--cms-color); }
-[qcms-mod]:hover [qcms-drop] { outline:none; }
+:hover:where([qcms-mod]) [qcms-edit]:not([qcms-mod^="layout."]) { outline: 1px solid var(--cms-color); }
+:hover:where([qcms-mod]) [qcms-drop] { outline:none; }
 
 
 [qcms-id].qgCmsMarked.qgCmsMarked { outline:.1875rem solid var(--cms-color); }
