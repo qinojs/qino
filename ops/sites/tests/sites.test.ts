@@ -144,6 +144,15 @@ test("sites: the owner signs in as editor, not as superuser, and only on the own
   assertStringIncludes((await login("two", "one@example.com")).page.text, "name=core_login");
 });
 
+test("sites: the operator signs in as the site's superuser, once, and nobody with a password", async () => {
+  const go = browser(), link = await ask(manager, "enter", { name: "one", superuser: true }) as string;
+  assertEquals((await go(link)).text.includes("name=core_login"), false);
+  const id = await read(dir + "one/site.sqlite", (db) => db.one`SELECT basis FROM page WHERE module = ${"cms.backend.superuser.module"}`);
+  assertStringIncludes((await go(`${pool.url("one")}?cmspid=${id}`)).text, 'qcms-mod="backend.superuser.module"');
+  assertEquals(await read(dir + "one/site.sqlite", (db) => db.row`SELECT active, pw FROM usr WHERE superuser = ${true} ORDER BY id LIMIT 1`), { active: 1, pw: "" });
+  assertEquals((await browser()(link)).text.includes("name=core_login"), true);
+});
+
 test("sites: the owner may write pages, but no server code, template or script", async () => {
   await status("two");
   pool.tidy(Date.now() + 3600_000);
@@ -185,7 +194,7 @@ test("sites: every page has the studio layout, which the owner may design; any t
   const { text: shown } = await me.go(`${me.at}?cmspid=${home}`);
   for (const part of ["cms.layout.studio.1/pub/main.css", 'data-nav="top"', 'qcms-name="foot"><nav']) assertStringIncludes(shown.replace(/(qcms-name="foot">)\s*(?:<[^n][^>]*>\s*)*/, "$1"), part);
   const bar = JSON.parse((await me.call(`cms/node/${home}/api`, "POST", { do: "get" })).text);
-  assertEquals([!!bar.design, bar.ai, bar.files], [true, false, []]); // its template stays the operator's
+  assertEquals([!!bar.design, bar.ai, bar.files.map((f: { key: string }) => f.key)], [true, false, ["main.css"]]); // its template stays the operator's
   for (const module of ["cms.layout.standard.2", "cms.layout.system"])
     assertEquals([module, (await me.call(`cms/node/${home}/module`, "PUT", { module })).status], [module, 403]);
 

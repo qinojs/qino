@@ -8,8 +8,8 @@ initNode("backend.sites", (el) => {
   const run = async (control, data, done) => {
     control.disabled = true;
     try {
-      await node.api.post(data);
-      await (done ?? refresh)();
+      const res = await node.api.post(data);
+      await (done ?? refresh)(res);
     } catch (e) {
       await show(e?.message || String(e));
       if (!done) await refresh().catch(() => {}); // a refused limit shows the real one again
@@ -27,6 +27,7 @@ initNode("backend.sites", (el) => {
     const { name } = button.closest("tr").dataset;
     if (verb === "set") return run(button, { verb, name, locked: locked === "true" });
     if (verb === "remove") return run(button, { verb, name });
+    if (verb === "enter") return run(button, { verb, name }, ({ url }) => { location.href = url; });
     if (verb === "pack") return run(button, { verb, name }, () => {
       const url = new URL(location.href);
       url.searchParams.set("sites_pack", name);

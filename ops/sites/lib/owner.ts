@@ -15,7 +15,7 @@ const PASSWORD = "cms.cont.my.password";
 export const LAYOUT = "cms.layout.studio.1";
 const STARTERS = "cms.layout.standard.2";
 /** Modules a site has beside its starter. Strangers write the content: nothing here takes HTML, CSS or code. */
-export const PARTS = [PASSWORD, LAYOUT, "cms.cont.slideshow", "cms.cont.map.openstreet", "cms.cont.blog", "cms.cont.blog.post"];
+export const PARTS = [PASSWORD, LAYOUT, "fileEditor", "cms.cont.slideshow", "cms.cont.map.openstreet", "cms.cont.blog", "cms.cont.blog.post"];
 /** And where there is AI: translation needs no more than `ai`, the text editor its assistant. */
 export const AI_PARTS = ["ai", "cms.frontend.ai"];
 /** Looks of the CMS itself: the owner has the choice of all that the stores offer. */
@@ -44,13 +44,22 @@ export function keepOut(app: App): void {
   });
 }
 
-/** Signs the owner in and leads to the first steps; with no `email` (a used link) to the login. */
-export async function enter(ctx: Ctx, email: string): Promise<never> {
+/** Signs the owner in and leads to the first steps, or with `superuser` the site's superuser to the start; with no
+ *  `email` (a used link) to the login. */
+export async function enter(ctx: Ctx, email: string, superuser = false): Promise<never> {
   const { app } = ctx;
-  const id = email && await app.db.one`SELECT id FROM usr WHERE username = ${email}`;
+  const id = email && (superuser ? await operator(app) : await app.db.one`SELECT id FROM usr WHERE username = ${email}`);
   const known = !!id && await login(ctx, Number(id), "sites");
+  if (known && superuser) throw new Redirect(ctx.req.appUrl);
   const page = await cms(app).nodeByName(known ? "first-steps" : "login");
   throw new Redirect(await page?.url() ?? ctx.req.appUrl);
+}
+
+/** The starter's superuser, active but without a password: only `enter` leads in, and only a superuser may change it. */
+async function operator({ db }: App) {
+  const id = await db.one`SELECT id FROM usr WHERE superuser = ${true} ORDER BY id LIMIT 1`;
+  if (id) await db.exec`UPDATE usr SET active = ${true}, pw = '' WHERE id = ${id}`;
+  return id;
 }
 
 async function build(app: App, { title, email, lang }: Owner) {

@@ -50,7 +50,10 @@ way back in closes with the session; `enter` opens it again.
 ## What an owner may do
 
 The owner is in the group `admin`: all pages, users and the backend, except the branches *Superuser* and
-*System*. The site has no usable superuser, so no server code, templates, raw HTML or module installation.
+*System*. The site has no usable superuser, so no server code, templates, raw HTML or module installation; the CSS
+of the layout they may write themselves.
+Only the operator signs in as one: `enter` with `superuser: true` (the button *Superuser* in
+[cms.backend.sites](../cms.backend.sites/)) gives such an address; the superuser has no password.
 
 The pages have the layout [cms.layout.studio.1](../../module/cms.layout.studio.1/), which the owner sets up by clicking; no other can be
 chosen. With AI the site starts with a design that suits its title. Beside the starter every site has slideshow, map and blog

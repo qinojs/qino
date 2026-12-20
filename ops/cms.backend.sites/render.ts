@@ -116,6 +116,7 @@ function renderRow(app: App, site: Site, ai: boolean) {
         ? html.async`<button type=button data-verb=set data-locked=false>${t`Unlock`}</button>`
         : html.async`<button type=button data-verb=set data-locked=true u2-confirm="${t`Lock this site? Nobody can open it, its owner neither.`}">${t`Lock`}</button>`}
       <button type=button data-verb=copy data-ask="${t`Name of the copy? It has the same content and users, and sends no mails until you allow some.`}">${t`Copy`}</button>
+      <button type=button data-verb=enter title="${t`Sign in as the site's superuser`}">${t`Superuser`}</button>
       <button type=button data-verb=pack title="${t`Everything the site needs to run on its own`}">${t`Pack`}</button>
       <button type=button data-verb=remove u2-confirm="${t`Delete this site? It goes offline; its folder is kept on the server.`}">${t`Delete`}</button>`;
 }

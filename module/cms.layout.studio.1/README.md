@@ -33,4 +33,5 @@ and browser; a new one needs an entry there, its labels in [pub/setup.js](pub/se
 
 The choices are the setting `design` of the global layout page: one design for all pages with this layout. Who may
 write that page may design. `template.html` and `main.css` can be replaced by the site's own copies (*For developers* in
-the bar, ADMIN only); without them the site follows the module.
+the bar, with [fileEditor](../fileEditor/): the CSS for who may design, the template, which may hold scripts, for ADMIN
+only); without them the site follows the module.

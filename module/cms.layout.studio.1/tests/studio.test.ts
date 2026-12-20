@@ -1,6 +1,7 @@
 import { test } from "node:test";
-import { App, fs, requestStorage } from "@qino/qino";
+import { App, fs, getCtx, requestStorage } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
+import { moduleTemplate } from "@qino/qino/cms.templateParser";
 import { file } from "@qino/qino/identity";
 import { assertEquals, assertRejects, assertStringIncludes, testContext } from "@qino/qino/tests";
 
@@ -152,6 +153,27 @@ test("studio: the bar takes wishes only where a model is, and one that fails is 
   } finally { console.error = log; page5.access = access; await f.close(); }
 });
 
+test("studio: who designs the site edits its CSS, only ADMIN the template, which may hold scripts", async () => {
+  const f = await fixture("fileEditor");
+  const page5 = await f.cm.layoutPage(NAME), access = page5.access;
+  const keys = async (level: number) => {
+    page5.access = () => Promise.resolve(level);
+    const state = await f.run(() => {
+      const ctx = getCtx() as unknown as { app: Record<string, unknown>; sess: unknown };
+      ctx.app.assertAllowedPath = () => {}; // testContext copies the app's fields, not its methods
+      ctx.sess = { data: { core: { grantKey: () => "test-key" } } }; // the links are signed for the session
+      return layout.node.api(f.page, { do: "get" });
+    }) as { files: { key: string }[] };
+    return state.files.map((file) => file.key);
+  };
+  try {
+    assertEquals([await keys(2), await keys(3)], [["main.css"], ["template.html", "main.css"]]);
+    page5.access = () => Promise.resolve(2);
+    await f.run(() => layout.node.api(f.page, { do: "open", key: "template.html" }));
+    assertEquals(await fs.isFile(moduleTemplate(f.app.modules.get(NAME)!).file, { ttl: 0 }), false);
+  } finally { page5.access = access; await f.close(); }
+});
+
 test("studio: saving needs write access to the layout page, and takes only choices, colors and pictures", async () => {
   const f = await fixture();
   const { app, cm, page } = f, page5 = await cm.layoutPage(NAME);
@@ -168,7 +190,7 @@ test("studio: saving needs write access to the layout page, and takes only choic
     assertEquals([await color(), await app.settings.identity.brand.accentColor || ""], ["#123456", ""]);
     assertEquals((await file(app, "logo"))?.mime, "image/svg+xml");
     const state = await api({ do: "get" }) as { design: Record<string, string>; logo: string; files: unknown[] };
-    assertEquals([state.design.nav, state.design.shape, !!state.logo, state.files], ["float", "soft", true, []]); // files are for ADMIN
+    assertEquals([state.design.nav, state.design.shape, !!state.logo, state.files], ["float", "soft", true, []]); // no fileEditor, no files
     await assertRejects(() => api({ do: "save", logo: "data:text/html;base64,PGI+" }));
     await api({ do: "save", logo: null });
     assertEquals(await file(app, "logo"), undefined);

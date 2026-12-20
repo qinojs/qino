@@ -71,17 +71,18 @@ async function starter(page: Node) {
   return true;
 }
 
-/** For the setup bar. Who may write the layout page designs the site; its files are only for ADMIN. */
+/** For the setup bar. Who may write the layout page designs the site and its CSS; the template, which may hold
+ *  scripts, is only for ADMIN. */
 async function api(node: Node, vars: Record<string, unknown>) {
   if (!["get", "save", "open", "suggest"].includes(String(vars.do))) return;
   const { app } = node, layout = await node.cms.layoutPage(name), access = await layout.access();
   if (access < WRITE) return;
   const { file, css, shipped } = moduleTemplate(node.module!);
-  const files = { "template.html": file, "main.css": css };
+  const files: Record<string, string> = access >= ADMIN ? { "template.html": file, "main.css": css } : { "main.css": css };
 
   if (vars.do === "open") { // code runs in the app's origin
-    const key = vars.key as keyof typeof files;
-    if (access < ADMIN || !Object.hasOwn(files, key) || await fs.isFile(files[key], { ttl: 0 })) return;
+    const key = String(vars.key);
+    if (!Object.hasOwn(files, key) || await fs.isFile(files[key], { ttl: 0 })) return;
     await fs.mkdir(files[key].replace(/[^/]+$/, ""));
     await fs.write(files[key], key === "main.css" ? SITE_CSS : await fs.text(fileURLToPath(shipped)), { createNew: true });
     return;
@@ -107,7 +108,7 @@ async function api(node: Node, vars: Record<string, unknown>) {
     brand: { primaryColor: primary, accentColor: accent, backgroundColor: background },
     logo: logo ? await logo.url() : "",
     ai: await hasAi(app),
-    files: access >= ADMIN ? Object.entries(files).map(([key, path]) => ({ key, url: editorUrl(path) })).filter((f) => f.url) : [],
+    files: Object.entries(files).map(([key, path]) => ({ key, url: editorUrl(path) })).filter((f) => f.url),
   };
 }
 

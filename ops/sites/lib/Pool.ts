@@ -76,7 +76,7 @@ export class Pool {
   #held = new Set<string>(); // being locked or removed
   #usage = new Map<string, Usage>();
   #spare?: Promise<string | undefined>; // the folder of a site built ahead, without an owner
-  #keys = new Map<string, { name: string; expires: number }>(); // of `enter`
+  #keys = new Map<string, { name: string; expires: number; superuser: boolean }>(); // of `enter`
 
   constructor(config: Partial<typeof DEFAULTS> & { dir: string; url: string }) {
     const slash = (s: string) => s.replace(/\/?$/, "/");
@@ -184,7 +184,9 @@ export class Pool {
       await this.#ai(app, name);
       app.on("route", ({ ctx }) => {
         const key = ctx.req.query[ENTER];
-        if (key) return enter(ctx, this.#opens(key, name) ? info.email : "");
+        if (!key) return;
+        const known = this.#opens(key, name);
+        return enter(ctx, known ? info.email : "", known?.superuser);
       });
       return app;
     } catch (e) {
@@ -372,21 +374,22 @@ export class Pool {
     return this.#add(String(name), { title: String(title), email: String(email), lang: String(lang || "en"), created: Date.now(), fresh: true });
   }
 
-  /** An address that signs the owner in, once and within ten minutes. The site starts already. */
-  async enter({ name }: Args): Promise<string> {
+  /** An address that signs the owner in, once and within ten minutes; with `superuser` the site's superuser, for
+   *  the operator. The site starts already. */
+  async enter({ name, superuser }: Args): Promise<string> {
     const site = await this.#get(name), now = Date.now();
     for (const [key, { expires }] of this.#keys) if (expires < now) this.#keys.delete(key);
     const key = randB64(32);
-    this.#keys.set(key, { name: site.name, expires: now + ENTER_TTL });
+    this.#keys.set(key, { name: site.name, expires: now + ENTER_TTL, superuser: superuser === true });
     if (!site.info.locked && !this.#held.has(site.name)) this.#open(site.name, site.info);
     return `${this.url(site.name)}?${ENTER}=${key}`;
   }
 
   #opens(key: string, name: string) {
     const known = this.#keys.get(key);
-    if (known?.name !== name) return false;
+    if (known?.name !== name) return;
     this.#keys.delete(key);
-    return known.expires > Date.now();
+    return known.expires > Date.now() ? known : undefined;
   }
 
   /** A second site with the content and users of `name`. It sends no mails until it may (`set`): it
