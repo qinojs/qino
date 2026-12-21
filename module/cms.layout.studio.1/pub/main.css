@@ -333,4 +333,140 @@ body:has(> #container.studio) {
   a:hover { color: inherit; text-decoration: underline; }
 }
 
-@media print { #container.studio { display: block !important; #head :is(#head-nav, .-open, [qcms-name=lang], .-action) { display: none; } } }
+/* ── What makes a page its own ────────────────────────────────────────────── */
+#container.studio {
+  --air-y: calc(clamp(2.5rem, 6vw, 5rem) * var(--air, 1));
+
+  /* Behind the page: one color, and a mask that lets some of it through */
+  &:not([data-back=none]) {
+    position: relative;
+    isolation: isolate;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: var(--color);
+      opacity: .16;
+      pointer-events: none;
+    }
+  }
+  &[data-back=glow]::before {
+    opacity: .3;
+    background:
+      radial-gradient(45rem 32rem at 88% 4rem, var(--color), transparent 70%),
+      radial-gradient(40rem 30rem at 0% 34rem, var(--accent), transparent 70%),
+      radial-gradient(50rem 36rem at 100% 100%, var(--accent), transparent 70%);
+  }
+  &[data-back=dots]::before { mask: radial-gradient(circle, #000 1.5px, transparent 2px) 0 0 / 22px 22px; opacity: .3; }
+  &[data-back=grid]::before { mask: linear-gradient(#000 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, #000 1px, transparent 1px) 0 0 / 40px 40px; }
+  &[data-back=rings]::before { mask: repeating-radial-gradient(circle at 92% 8rem, transparent 0 46px, #000 47px 48px); opacity: .22; }
+  &[data-back=waves]::before { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='28'%3E%3Cpath d='M0 14q30-22 60 0t60 0' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E"); }
+
+  /* The first section, where it has the title of the page */
+  #content > * > [qcms-mod="cont.section"]:first-child:has(h1) {
+    [data-hero=fade] & { background: linear-gradient(color-mix(in oklch, var(--color) 22%, transparent), transparent); }
+    [data-hero=tint] & { background: var(--color-area); }
+    [data-hero=fill] & {
+      background: var(--color);
+      color: var(--on-color);
+      :where(a:not(.btn)) { color: inherit; }
+      .btn.btn { background: var(--on-color); color: var(--color); box-shadow: none; }
+      .btn.btn:is(:hover, :focus-visible) { background: color-mix(in oklch, var(--on-color) 88%, var(--color)); }
+    }
+  }
+  &:not([data-hero=plain]) #content > * > [qcms-mod="cont.section"]:first-child:has(h1) { margin-block-start: 0; padding-block: var(--air-y); }
+  /* only where the first page of the menu is open: elsewhere the content has to come soon */
+  &[data-tall=yes]:has(#head-nav nav > ul > li:first-child.cmsActive) #content > * > [qcms-mod="cont.section"]:first-child:has(h1) {
+    display: grid;
+    align-items: center;
+    min-block-size: 82dvh;
+    margin-block-start: 0;
+    > .u2-width { inline-size: 100%; }
+  }
+
+  /* Headings */
+  &[data-accent=color] #content :is(h1, h2, h3) { color: var(--link); }
+  &[data-accent=fade] #content :is(h1, h2) {
+    inline-size: fit-content;
+    background: linear-gradient(100deg, var(--link), var(--accent)) text;
+    color: transparent;
+    caret-color: var(--color-text);
+  }
+  &[data-accent=marker] #content :is(h1, h2) {
+    text-decoration: underline .32em color-mix(in oklch, var(--accent) 45%, transparent);
+    text-underline-offset: -.12em;
+    text-decoration-skip-ink: none;
+  }
+  &[data-accent=line] #content :is(h1, h2)::after {
+    content: "";
+    display: block;
+    inline-size: 1.6em;
+    block-size: max(4px, .09em);
+    margin-block-start: .35em;
+    border-radius: 9px;
+    background: var(--accent);
+  }
+  &[data-accent=line][data-align=center] #content [qcms-mod="cont.text"] :is(h1, h2)::after { margin-inline: auto; }
+  &[data-accent][data-align=center] #content [qcms-mod="cont.text"] :is(h1, h2) { margin-inline: auto; }
+  &[data-hero=fill]:not([data-accent=marker], [data-accent=line]) #content [qcms-mod="cont.section"]:first-child h1 { background: none; color: inherit; }
+
+  /* Sections */
+  &:not([data-band=plain]) #content > * > [qcms-mod="cont.section"] { margin-block: 0; padding-block: var(--air-y); }
+  &[data-band=line] #content > * > [qcms-mod="cont.section"] + [qcms-mod="cont.section"] { border-block-start: 1px solid var(--color-line); }
+  &:is([data-band=tint], [data-band=slant]) #content > * > [qcms-mod="cont.section"]:nth-child(even) { background: var(--color-area); }
+  &[data-band=slant] #content > * > [qcms-mod="cont.section"]:nth-child(even) {
+    --slant: clamp(1rem, 4vw, 3.5rem);
+    padding-block: calc(var(--air-y) + var(--slant));
+    clip-path: polygon(0 var(--slant), 100% 0, 100% calc(100% - var(--slant)), 0 100%);
+  }
+
+  /* Two entries, one of them a picture: side by side in full width */
+  #content [qcms-mod="cont.items"]:has(> [qcms-mod="cont.image"]:nth-last-child(-n + 2)):not(:has(> :nth-child(3))) { --u2-Items-width: 22rem; align-items: center; }
+
+  /* Entries of a list; a picture alone is one already */
+  &:not([data-card=plain]) #content [qcms-mod="cont.items"] {
+    --u2-Gap: 1.5rem;
+    > :not([qcms-mod="cont.image"]) { padding: 1.5rem 1.75rem; border-radius: min(var(--radius), 1.25rem); }
+  }
+  &[data-card=line] #content [qcms-mod="cont.items"] > :not([qcms-mod="cont.image"]) { box-shadow: inset 0 0 0 1px var(--color-line); }
+  &[data-card=tint] #content [qcms-mod="cont.items"] > :not([qcms-mod="cont.image"]) { background: color-mix(in oklch, var(--color) 9%, var(--color-bg)); }
+  &[data-card=lift] #content [qcms-mod="cont.items"] > :not([qcms-mod="cont.image"]) {
+    background: color-mix(in oklch, var(--color-bg), #fff light-dark(60%, 6%));
+    box-shadow: 0 0 0 1px rgb(0 0 0 / .05), 0 .8rem 2rem -.6rem rgb(0 0 0 / .22);
+  }
+
+  /* Pictures in the text, not those behind a section */
+  [qcms-mod="cont.image"] cms-image { border-radius: min(var(--radius), 1.25rem); }
+  &[data-picture=shadow] [qcms-mod="cont.image"] cms-image { box-shadow: 0 1.2rem 2.6rem -.8rem rgb(0 0 0 / .45); }
+  &[data-picture=frame] [qcms-mod="cont.image"] cms-image { box-shadow: .9rem .9rem 0 var(--accent); }
+  &[data-picture=tilt] [qcms-mod="cont.image"] cms-image { border: .7rem solid #fff; border-block-end-width: 2.2rem; border-radius: .15rem; box-shadow: 0 .6rem 1.8rem -.4rem rgb(0 0 0 / .4); rotate: -2deg; }
+  &[data-picture=mono] [qcms-mod="cont.image"] cms-image { filter: grayscale(1); transition: filter .4s; &:hover { filter: none; } }
+
+  .-up {
+    display: none;
+    position: fixed;
+    inset: auto 1.25rem 1.25rem auto;
+    z-index: 3;
+    place-items: center;
+    inline-size: 3rem;
+    block-size: 3rem;
+    border-radius: max(var(--control-radius), .3rem);
+    background: var(--color);
+    color: var(--on-color);
+    box-shadow: 0 .4rem 1.2rem -.2rem rgb(0 0 0 / .35);
+    svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  }
+  &[data-up=yes] .-up { display: grid; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(> body > #container.studio[data-up=yes]) { scroll-behavior: smooth; }
+  @supports (animation-timeline: view()) {
+    #container.studio[data-motion=yes] #content > * > [qcms-mod="cont.section"]:not(:first-child) > .u2-width { animation: studio-appear linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+    #container.studio[data-up=yes] .-up { animation: studio-up linear both; animation-timeline: scroll(root); animation-range: 0 30rem; }
+  }
+}
+@keyframes studio-appear { from { opacity: 0; translate: 0 2.5rem; } }
+@keyframes studio-up { from, 70% { opacity: 0; visibility: hidden; } }
+
+@media print { #container.studio { display: block !important; .-up { display: none; } #head :is(#head-nav, .-open, [qcms-name=lang], .-action) { display: none; } } }

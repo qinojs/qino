@@ -18,6 +18,31 @@ export const CHOICES = {
   button: ["fill", "line"],
   shape: ["soft", "square", "round"],
   space: ["normal", "compact", "airy"],
+  card: ["plain", "line", "tint", "lift"], // entries of a list
+  back: ["none", "glow", "dots", "grid", "rings", "waves"], // behind the page
+  hero: ["plain", "fade", "tint", "fill"], // the first section, where it has the title of the page
+  tall: ["no", "yes"], // it fills the screen, on the home page
+  accent: ["none", "color", "fade", "marker", "line"], // of the headings
+  band: ["plain", "line", "tint", "slant"], // how sections are told apart
+  picture: ["plain", "shadow", "frame", "tilt", "mono"],
+  motion: ["no", "yes"], // sections appear softly
+  up: ["no", "yes"], // a button to the top
+};
+
+/** What goes together, for a design by chance: one of each. */
+const CHANCE = {
+  nav: ["top", "top", "center", "float", "side"], head: ["plain", "plain", "line", "tint"], foot: ["plain", "tint", "fill"], mark: ["line", "fill", "plain"],
+  size: ["normal", "loud", "loud"], shape: ["square", "soft", "round"], button: ["fill", "fill", "line"], align: ["start", "start", "center"],
+  card: ["line", "tint", "lift"], back: ["none", "none", "glow", "dots", "grid", "rings", "waves"], hero: ["plain", "fade", "tint", "fill"], tall: ["no", "yes"],
+  accent: ["none", "color", "fade", "marker", "line"], band: ["plain", "plain", "tint", "slant"], picture: ["plain", "shadow", "frame", "tilt"], scheme: ["light", "light", "light", "dark"],
+};
+const any = (list) => list[Math.floor(Math.random() * list.length)];
+
+/** @returns {{ design: Record<string, string>, color: string, palette: string }} */
+export const chance = () => {
+  const [heading, text] = any(Object.values(PAIRS).slice(1)), design = Object.fromEntries(Object.entries(CHANCE).map(([key, list]) => [key, any(list)]));
+  if (design.back !== "none") design.band = "plain"; // one or the other, both are too much
+  return { design: { ...design, heading, text }, color: any(Object.values(HUES)), palette: any(["clear", "tinted", "warm", "strong"]) };
 };
 
 /** The fonts: keys of fonts.json; empty is the identity's font, else the device's. */

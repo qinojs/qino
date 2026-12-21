@@ -32,6 +32,7 @@ export const templatePlaceholders: Record<string, TemplatePlaceholder<Node>> = {
   ...Object.fromEntries(Object.keys(CHOICES).map((key) => [key, async (_app: App, node: Node) => ({ text: (await chosen(node))[key] })])),
   skip: async (app) => ({ text: await app.t.in(name)`Skip to content` }),
   menu: async (app) => ({ text: await app.t.in(name)`Menu` }),
+  totop: async (app) => ({ text: await app.t.in(name)`To the top` }),
   close: async (app) => ({ text: await app.t.in(name)`Close` }),
 };
 

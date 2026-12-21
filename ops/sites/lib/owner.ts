@@ -3,6 +3,8 @@ import { addContact, getCtx, hee, login, Redirect } from "@qino/qino";
 import { cms, cmsCtx, WRITE } from "@qino/qino/cms";
 import { link, section, text } from "@qino/qino/starter.cms";
 
+import { fillHome } from "./home.ts";
+
 import type { App, Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
@@ -96,7 +98,7 @@ async function build(app: App, { title, email, lang }: Owner) {
     for (const node of (await cms(app).nodesByName(name)).values()) await (await node.parent())?.removeChild(node);
   }
   await askPassword(app, email);
-  await greet(app, title);
+  await fillHome(app, title);
 }
 
 /** Every page of the starter's layout gets `LAYOUT`. So does the page that keeps the layout's own content: the footer stays. */
@@ -135,18 +137,4 @@ async function askPassword(app: App, email: string) {
   await form.createCont({ module: PASSWORD });
   const block = (await form.parent())!, main = (await block.parent())!;
   await main.insertBefore(block, (await main.conts())[1]); // below the greeting
-}
-
-/** The starter's welcome explains how to sign in and start editing. The owner is past that. */
-async function greet(app: App, title: string) {
-  const cm = cms(app), home = await cm.nodeByName("home"), steps = await cm.nodeByName("first-steps");
-  const node = (await home?.bough({ type: "c" }))?.values().find((c) => c.vs.module === "cms.cont.text");
-  if (!node || !steps) return;
-  const h1 = `<h1>${hee(title)}</h1>\n`;
-  await text(node, "main", {
-    en: `${h1}<p>Click this text and write your own.</p>\n<p>${link(steps, "First steps")} shows what is left to do, such as choosing a password.</p>`,
-    de: `${h1}<p>Klicken Sie in diesen Text und schreiben Sie Ihren eigenen.</p>\n<p>Unter ${link(steps, "Erste Schritte")} steht, was noch zu tun ist, zum Beispiel ein Passwort wählen.</p>`,
-    fr: `${h1}<p>Cliquez dans ce texte et écrivez le vôtre.</p>\n<p>${link(steps, "Premiers pas")} indique ce qu'il reste à faire, par exemple choisir un mot de passe.</p>`,
-    it: `${h1}<p>Cliccate su questo testo e scrivete il vostro.</p>\n<p>${link(steps, "Primi passi")} mostra cosa resta da fare, per esempio scegliere una password.</p>`,
-  });
 }

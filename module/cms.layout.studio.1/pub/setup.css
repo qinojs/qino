@@ -20,6 +20,7 @@
   section, details { margin: 0; padding-block: calc(var(--rem) * 1.15); border: 0; border-block-start: 1px solid var(--color-area); }
   section:first-child { border: 0; }
   summary { cursor: pointer; color: var(--gray); }
+  .-all details { margin-block-start: 1.2em; padding-block-end: 0; }
   details a { display: block; padding-block: .4em; }
   label:has(:focus-visible) { outline: 2px solid var(--color); outline-offset: 2px; }
   /* an input laid over its whole tile is the hit area already: u2's larger one would reach the neighbours */
@@ -167,7 +168,7 @@
     label:has(:checked) { background: var(--color-bg); box-shadow: 0 1px 3px rgb(0 0 0 / .25); font-weight: 600; }
     input { position: absolute; inset: 0; inline-size: auto; block-size: auto; margin: 0; opacity: 0; cursor: pointer; }
   }
-  :is(.-nav, .-pair, .-shape) {
+  :is(.-nav, .-pair, .-shape, .-back) {
     & > div { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); gap: .6em; padding: 0; background: none; }
     label { padding: .6em .4em .4em; box-shadow: inset 0 0 0 1px var(--gray-light); }
     label:has(:checked) { box-shadow: inset 0 0 0 2px var(--color); }
@@ -186,6 +187,35 @@
     &.-square { border-radius: 0; }
     &.-round { border-radius: 99px; }
   }
+
+  .-accent, .-picture { label { font-size: .9em; padding-inline: 0; } }
+
+  /* on the dark head */
+  & > .-head {
+    display: flex;
+    align-items: center;
+    gap: .5em;
+    h2 { flex: 1; }
+    button { display: flex; align-items: center; padding: .25em .8em; border-radius: 9em; box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 40%, transparent); font-size: .93em; cursor: pointer; }
+    button:hover { background: color-mix(in oklab, currentColor 18%, transparent); }
+    .-undo { padding-inline: .5em; }
+    .-undo[hidden] { display: none; }
+    svg { inline-size: 1.4em; block-size: 1.4em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  }
+
+  /* The patterns, as in main.css */
+  .-ground {
+    display: block;
+    block-size: 36px;
+    border-radius: var(--radius);
+    background: var(--color-area);
+    &.-glow { background: radial-gradient(circle at 80% 10%, var(--color), transparent 60%), radial-gradient(circle at 5% 100%, var(--color-light), transparent 60%), var(--color-area); }
+    &.-dots { background: radial-gradient(circle, var(--color) 1.3px, transparent 1.8px) 0 0 / 9px 9px var(--color-area); }
+    &.-grid { background: linear-gradient(var(--color) 1px, transparent 1px) 0 0 / 11px 11px, linear-gradient(90deg, var(--color) 1px, transparent 1px) 0 0 / 11px 11px, var(--color-area); }
+    &.-rings { background: repeating-radial-gradient(circle at 90% 10%, transparent 0 7px, var(--color) 8px 9px), var(--color-area); }
+    &.-waves::before { content: ""; display: block; block-size: 100%; background: var(--color); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='9'%3E%3Cpath d='M0 4.5q7.500-7 15 0t15 0' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E"); }
+  }
+  .-back .-ground { margin-block-end: 5px; }
 
   /* A page in small: the bar is the navigation */
   .-mini {

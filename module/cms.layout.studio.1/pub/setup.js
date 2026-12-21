@@ -4,14 +4,15 @@ import { html } from "@qino/pub/html.js";
 import { t as T } from "@qino/pub/t.js";
 
 import { alike, dominant, isDark, palettes, toOklch } from "./colors.js";
-import { CHOICES, COLORS, family, fontVars, HUES, PAIRS, samples } from "./design.js";
+import { chance, CHOICES, COLORS, family, fontVars, HUES, PAIRS, samples } from "./design.js";
 
 const t = T.in("cms.layout.studio.1");
 
 const TITLES = {
   nav: t`Position`, scheme: t`Light or dark`, width: t`Content width`, head: t`Header`, foot: t`Footer`, brand: t`Logo and name`,
-  mark: t`Current page`, caps: t`Capitals`, read: t`Size of text`, align: t`Alignment`, button: t`Buttons`,
+  mark: t`Current page`, read: t`Size of text`, align: t`Alignment`, button: t`Buttons`,
   pair: t`Pairs`, size: t`Size of headings`, weight: t`Weight of headings`, shape: t`Corners`, space: t`Spacing`,
+  card: t`Cards`, back: t`Pattern`, hero: t`Opening`, accent: t`Accent of headings`, band: t`Sections`, picture: t`Pictures`,
 };
 const LABELS = {
   nav: { top: t`Top`, center: t`Centered`, side: t`Side`, float: t`Floating`, menu: t`Menu button` },
@@ -25,13 +26,20 @@ const LABELS = {
     playful: t`Playful`, handmade: t`Handmade`, graceful: t`Graceful`, rustic: t`Rustic`, poster: t`Poster` },
   size: { quiet: t`Small`, normal: t`Medium`, loud: t`Large` },
   weight: { light: t`Light weight`, normal: t`Medium`, bold: t`Bold` },
-  caps: { no: t`No`, yes: t`Yes` },
   read: { small: t`Small`, normal: t`Medium`, large: t`Large` },
   align: { start: t`Left`, center: t`Centered` },
   button: { fill: t`Filled`, line: t`Outlined` },
   shape: { square: t`Square`, soft: t`Soft`, round: t`Round` },
   space: { compact: t`Compact`, normal: t`Medium`, airy: t`Airy` },
+  card: { plain: t`Plain`, line: t`Line`, tint: t`Tinted`, lift: t`Raised` },
+  back: { none: t`None`, glow: t`Glow`, dots: t`Dots`, grid: t`Grid`, rings: t`Rings`, waves: t`Waves` },
+  hero: { plain: t`Plain`, fade: t`Gradient`, tint: t`Tinted`, fill: t`Color` },
+  accent: { none: t`None`, color: t`Color`, fade: t`Gradient`, marker: t`Marker`, line: t`Line` },
+  band: { plain: t`Plain`, line: t`Line`, tint: t`Tinted`, slant: t`Slanted` },
+  picture: { plain: t`Plain`, shadow: t`Shadow`, frame: t`Offset`, tilt: t`Photo`, mono: t`Grey` },
 };
+/** Yes or no. */
+const CHECKS = { stick: t`Stays visible when scrolling`, caps: t`Headings in capitals`, tall: t`Opening fills the screen`, motion: t`Sections appear softly`, up: t`Button to the top` };
 const PALETTES = { clear: t`Clear`, tinted: t`Tinted`, warm: t`Warm`, strong: t`Strong`, swapped: t`Swapped` };
 const COLOR_NAMES = { primaryColor: t`Main color`, accentColor: t`Accent`, backgroundColor: t`Background` };
 const KINDS = { "*": t`Recommended`, "": t`All`, s: t`Sans serif`, r: t`Serif`, d: t`Display`, h: t`Handwriting`, m: t`Monospace` };
@@ -39,6 +47,7 @@ const KINDS = { "*": t`Recommended`, "": t`All`, s: t`Sans serif`, r: t`Serif`, 
 const FIRST = {
   color: ["forest", "blue", "violet", "terracotta", "honey", "black"], nav: ["top", "center", "side"],
   pair: ["clear", "soft", "elegant", "classic"], shape: ["square", "soft", "round"],
+  back: ["none", "glow", "dots", "waves"],
 };
 
 let bar; // one at a time
@@ -72,10 +81,12 @@ async function show(node, stored, page, ui) {
   const radios = (key, draw) => html.async`<fieldset class="-choice -${key}"><legend>${TITLES[key]}</legend><div>${
     Object.keys(LABELS[key]).map((value) => html.async`<label><input type=radio name="${key}" value="${value}">${draw?.(value) ?? ""}<span>${LABELS[key][value]}</span></label>`)
   }</div></fieldset>`;
+  const check = (key) => html.async`<label class="-check -${key}"><input type=checkbox name="${key}"><span>${CHECKS[key]}</span></label>`;
   const drawn = {
     nav: (value) => html`<i class="-mini -${value}" aria-hidden=true><b></b><em></em></i>`,
     pair: (value) => html`<i class=-sample data-pair="${value}" aria-hidden=true>Aa</i>`,
     shape: (value) => html`<i class="-corner -${value}" aria-hidden=true></i>`,
+    back: (value) => html`<i class="-ground -${value}" aria-hidden=true></i>`,
   };
   const dots = (hues) => html`<div class=-seeds>${hues.map((hue) => html`<button type=button class="-dot u2-unstyle" data-seed="${HUES[hue]}" style="background:${HUES[hue]}" aria-label="${HUES[hue]}"></button>`)}</div>`;
   const first = (key) => html.async`<div class=-first>${FIRST[key].map((value) =>
@@ -90,7 +101,9 @@ async function show(node, stored, page, ui) {
     </div>
   </section>`;
   box.innerHTML = await html.async`
-    <header class=-head><h2>${t`Set up website`}</h2></header>
+    <header class=-head><h2>${t`Set up website`}</h2>
+      <button type=button class="-undo u2-unstyle" title="${t`Undo`}" aria-label="${t`Undo`}" hidden><svg viewBox="0 0 24 24" aria-hidden=true><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" /></svg></button>
+      <button type=button class="-chance u2-unstyle">${t`Surprise me`}</button></header>
     <div class=-body>
       ${stored.ai ? html.async`<section class=-ai>
         <h3><label for=wish>${t`Describe your website`}</label></h3>
@@ -100,7 +113,6 @@ async function show(node, stored, page, ui) {
         </div>
         <p class=-said role=status></p>
         <div class=-looks></div>
-        <button type=button class="-undo -quiet u2-unstyle" hidden>${t`Undo`}</button>
       </section>` : ""}
       ${row("logo", t`Logo`,
         html.async`<label class=-drop><input type=file name=logo accept="image/*"><img alt="" hidden><span>${t`Choose or drop a picture`}</span></label>`,
@@ -113,7 +125,7 @@ async function show(node, stored, page, ui) {
       <p class=-hint role=status></p>
       ${row("nav", t`Navigation`, first("nav"), html.async`
         ${radios("nav", drawn.nav)}
-        <label class=-check><input type=checkbox name=stick><span>${t`Stays visible when scrolling`}</span></label>
+        ${check("stick")}
         ${radios("mark")}${radios("head")}${radios("foot")}`)}
       ${row("font", t`Font`, first("pair"), html.async`
         ${radios("pair", drawn.pair)}
@@ -121,10 +133,13 @@ async function show(node, stored, page, ui) {
           <button type=button class="-tile u2-unstyle" popovertarget=studio-fonts data-for=heading><span>${t`Headings`}</span><b></b></button>
           <button type=button class="-tile u2-unstyle" popovertarget=studio-fonts data-for=text><span>${t`Text`}</span><b></b></button>
         </div>
-        ${radios("size")}${radios("weight")}${radios("caps")}${radios("read")}`)}
+        ${radios("size")}${radios("weight")}${check("caps")}${radios("read")}`)}
       ${row("shape", t`Shapes`, first("shape"), html.async`
-        ${radios("shape", drawn.shape)}${["button", "align", "width", "space"].map((key) => radios(key))}`)}
-      ${stored.files.length ? html.async`<details><summary>${t`For developers`}</summary>${stored.files.map((f) => html`<a target=_blank rel=noopener data-key="${f.key}" href="${f.url}">${f.key}</a>`)}</details>` : ""}
+        ${radios("shape", drawn.shape)}${["button", "card", "align", "width", "space"].map((key) => radios(key))}`)}
+      ${row("extra", t`Special`, first("back"), html.async`
+        ${radios("back", drawn.back)}${radios("hero")}${check("tall")}
+        ${["accent", "band", "picture"].map((key) => radios(key))}${check("motion")}${check("up")}
+        ${stored.files.length ? html.async`<details><summary>${t`For developers`}</summary>${stored.files.map((f) => html`<a target=_blank rel=noopener data-key="${f.key}" href="${f.url}">${f.key}</a>`)}</details>` : ""}`)}
     </div>
     <footer class=-foot><button type=submit>${t`Apply`}</button><button type=button class="-cancel -tile u2-unstyle">${t`Cancel`}</button></footer>
     <div popover id=studio-fonts class=u2-card>
@@ -172,8 +187,8 @@ async function show(node, stored, page, ui) {
     for (const key of Object.keys(LABELS)) for (const input of box.querySelectorAll(`[name="${key}"]`))
       input.checked = input.value === (key === "pair" ? pair() : now.design[key]);
     for (const [key, value] of Object.entries(now.brand)) $(`[name="${key}"]`).value = value;
-    $("[name=stick]").checked = now.design.stick === "yes";
-    $(".-check").hidden = ["side", "float"].includes(now.design.nav); // they always stay
+    for (const key of Object.keys(CHECKS)) $(`[name=${key}]`).checked = now.design[key] === "yes";
+    $(".-check.-stick").hidden = ["side", "float"].includes(now.design.nav); // they always stay
     for (const button of box.querySelectorAll("[data-for]")) {
       const font = now.design[button.dataset.for], name = button.querySelector("b");
       name.style.fontFamily = font && `"${family(font, fonts[font])}"`;
@@ -188,6 +203,7 @@ async function show(node, stored, page, ui) {
     says("nav", LABELS.nav[now.design.nav]);
     says("font", now.design.heading || LABELS.pair.brand);
     says("shape", LABELS.shape[now.design.shape]);
+    says("extra", LABELS.back[now.design.back]);
     says("colors", PALETTES[taken()] ?? "");
   };
   const logo = (src) => {
@@ -301,6 +317,18 @@ async function show(node, stored, page, ui) {
     } finally { button.disabled = false; }
   };
 
+  /** A design by chance; a logo keeps its colors. */
+  const surprise = async () => {
+    const { design, color, palette } = chance();
+    base = { ...state(), palette: taken() };
+    looks = [];
+    $(".-looks")?.replaceChildren();
+    $(".-undo").hidden = false;
+    const next = look({ design, palette, ...$(".-drop img").hidden && { color } });
+    if (toOklch(next.brand.backgroundColor)[0] < .5) next.design.scheme = "dark"; // as when it is chosen by hand
+    await wear(next);
+  };
+
   // ── Fonts: the chosen ones and whatever of the list comes into view
   let role = "heading"; // whose font the list chooses
   const list = $(".-list"), popover = $("#studio-fonts");
@@ -361,7 +389,7 @@ async function show(node, stored, page, ui) {
     }
     if (name === "font") now.design[role] = value;
     else if (name === "pair") [now.design.heading, now.design.text] = PAIRS[value];
-    else if (name === "stick") now.design.stick = target.checked ? "yes" : "no";
+    else if (name in CHECKS) now.design[name] = target.checked ? "yes" : "no";
     else if (name in CHOICES) now.design[name] = value;
     else return;
     if (name === "scheme" && value !== "dark" && isNight(now.brand.backgroundColor)) { // a light page needs light paper
@@ -383,7 +411,8 @@ async function show(node, stored, page, ui) {
     if (e.target.closest(".-done")) return shut(true);
     if (pick) return box.querySelector(`input[name="${pick.dataset.pick}"][value="${pick.value}"]`).click();
     if (e.target.closest(".-suggest")) return wish();
-    if (e.target.closest(".-undo")) { $(".-undo").hidden = true; $(".-looks").replaceChildren(); return wear(base); }
+    if (e.target.closest(".-chance")) return surprise();
+    if (e.target.closest(".-undo")) { $(".-undo").hidden = true; $(".-looks")?.replaceChildren(); return wear(base); }
     if (palette) return take(offered[palette.dataset.palette]);
     if (seed) { offer(seed.dataset.seed); return take(offered.clear); }
     if (file) return node.api.post({ do: "open", key: file.dataset.key }); // there before the editor asks for it
