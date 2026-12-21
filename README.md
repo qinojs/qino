@@ -162,3 +162,7 @@ Module guides: [authentication](module/auth/README.md) — [passkeys](module/aut
 ## License
 
 [MIT](LICENSE)
+
+## Browse the source
+
+[Qino source — read every line of Qino with comments, reading tours and Markdown](https://source.qino.schwups.ch/)
