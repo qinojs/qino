@@ -1,4 +1,4 @@
-// What can be chosen, shared by server and browser; the first of each is the default. Each choice is a data
+// What can be chosen, shared by server and browser: one of each, the first is the default. Each choice is a data
 // attribute on #container and everything else is CSS (main.css): that is why a click shows at once.
 export const CHOICES = {
   nav: ["top", "center", "side", "float", "menu"],
@@ -7,8 +7,6 @@ export const CHOICES = {
   width: ["normal", "narrow", "wide", "full"],
   brand: ["both", "logo"],
   ink: ["any", "dark"], // what the logo is drawn in, read from it: a dark one gets a plate on dark pages
-  mark: ["line", "fill", "plain"], // the page one is on, in the navigation
-  head: ["plain", "line", "tint", "fill"],
   foot: ["plain", "tint", "fill"],
   size: ["normal", "quiet", "loud"],
   weight: ["normal", "light", "bold"],
@@ -18,30 +16,39 @@ export const CHOICES = {
   button: ["fill", "line"],
   shape: ["soft", "square", "round"],
   space: ["normal", "compact", "airy"],
-  card: ["plain", "line", "tint", "lift"], // entries of a list
-  back: ["none", "glow", "dots", "grid", "rings", "waves"], // behind the page
-  hero: ["plain", "fade", "tint", "fill"], // the first section, where it has the title of the page
   tall: ["no", "yes"], // it fills the screen, on the home page
-  accent: ["none", "color", "fade", "marker", "line"], // of the headings
-  band: ["plain", "line", "tint", "slant"], // how sections are told apart
-  picture: ["plain", "shadow", "frame", "tilt", "mono"],
   motion: ["no", "yes"], // sections appear softly
   up: ["no", "yes"], // a button to the top
 };
 
+/** Of these any number, stored as words in one attribute; none is plain. */
+export const MANY = {
+  mark: ["line", "fill", "bold"], // the page one is on, in the navigation
+  head: ["line", "tint", "fill"],
+  card: ["line", "tint", "lift"], // entries of a list
+  back: ["glow", "dots", "grid", "rings", "waves"], // behind the page
+  hero: ["fade", "tint", "fill"], // the first section, where it has the title of the page
+  accent: ["color", "fade", "marker", "line"], // of the headings
+  band: ["line", "tint", "slant"], // how sections are told apart
+  picture: ["shadow", "frame", "tilt", "mono"],
+};
+const START = { mark: "line" };
+/** The few that can't be together: both color the same thing. */
+export const EITHER = { head: ["tint", "fill"], hero: ["tint", "fill"], accent: ["color", "fade"] };
+
 /** What goes together, for a design by chance: one of each. */
 const CHANCE = {
-  nav: ["top", "top", "center", "float", "side"], head: ["plain", "plain", "line", "tint"], foot: ["plain", "tint", "fill"], mark: ["line", "fill", "plain"],
+  nav: ["top", "top", "center", "float", "side"], head: ["", "", "line", "tint", "line tint"], foot: ["plain", "tint", "fill"], mark: ["line", "fill", "bold", "line bold"],
   size: ["normal", "loud", "loud"], shape: ["square", "soft", "round"], button: ["fill", "fill", "line"], align: ["start", "start", "center"],
-  card: ["line", "tint", "lift"], back: ["none", "none", "glow", "dots", "grid", "rings", "waves"], hero: ["plain", "fade", "tint", "fill"], tall: ["no", "yes"],
-  accent: ["none", "color", "fade", "marker", "line"], band: ["plain", "plain", "tint", "slant"], picture: ["plain", "shadow", "frame", "tilt"], scheme: ["light", "light", "light", "dark"],
+  card: ["line", "tint", "lift", "tint lift", "line tint"], back: ["", "", "glow", "dots", "glow dots", "grid", "glow grid", "rings", "waves"], hero: ["", "fade", "tint", "fill", "fade fill"], tall: ["no", "yes"],
+  accent: ["", "color", "fade", "marker", "line", "color line"], band: ["", "", "tint", "tint slant"], picture: ["", "shadow", "frame", "tilt", "shadow frame"], scheme: ["light", "light", "light", "dark"],
 };
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 
 /** @returns {{ design: Record<string, string>, color: string, palette: string }} */
 export const chance = () => {
   const [heading, text] = any(Object.values(PAIRS).slice(1)), design = Object.fromEntries(Object.entries(CHANCE).map(([key, list]) => [key, any(list)]));
-  if (design.back !== "none") design.band = "plain"; // one or the other, both are too much
+  if (design.back) design.band = ""; // one or the other, both are too much
   return { design: { ...design, heading, text }, color: any(Object.values(HUES)), palette: any(["clear", "tinted", "warm", "strong"]) };
 };
 
@@ -71,11 +78,15 @@ export const HUES = {
 
 export const COLORS = { primaryColor: "--color", accentColor: "--accent", backgroundColor: "--color-bg" };
 
+/** @param {unknown} value */
+export const words = (value) => String(value ?? "").split(" ").filter(Boolean);
+
 /** Only known choices, the rest as default.
  * @param {Record<string, unknown> | null} values @param {Record<string, string>} fonts fonts.json
  * @returns {Record<string, string>} */
 export const design = (values, fonts) => Object.fromEntries([
   ...Object.entries(CHOICES).map(([key, list]) => [key, list.includes(String(values?.[key])) ? String(values?.[key]) : list[0]]),
+  ...Object.entries(MANY).map(([key, list]) => [key, values?.[key] == null ? START[key] ?? "" : list.filter((word) => words(values[key]).includes(word)).join(" ")]),
   ...Object.keys(FONTS).map((key) => [key, Object.hasOwn(fonts, String(values?.[key])) ? String(values?.[key]) : ""]),
 ]);
 

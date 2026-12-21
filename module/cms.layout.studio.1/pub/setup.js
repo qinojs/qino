@@ -4,7 +4,7 @@ import { html } from "@qino/pub/html.js";
 import { t as T } from "@qino/pub/t.js";
 
 import { alike, dominant, isDark, palettes, toOklch } from "./colors.js";
-import { chance, CHOICES, COLORS, family, fontVars, HUES, PAIRS, samples } from "./design.js";
+import { chance, CHOICES, COLORS, EITHER, family, fontVars, HUES, MANY, PAIRS, samples, words } from "./design.js";
 
 const t = T.in("cms.layout.studio.1");
 
@@ -18,8 +18,8 @@ const LABELS = {
   nav: { top: t`Top`, center: t`Centered`, side: t`Side`, float: t`Floating`, menu: t`Menu button` },
   scheme: { light: t`Light`, dark: t`Dark`, auto: t`By device` },
   width: { narrow: t`Narrow`, normal: t`Medium`, wide: t`Wide`, full: t`Full` },
-  mark: { line: t`Line`, fill: t`Filled`, plain: t`Bold` },
-  head: { plain: t`Plain`, line: t`Line`, tint: t`Tinted`, fill: t`Color` },
+  mark: { line: t`Line`, fill: t`Filled`, bold: t`Bold` },
+  head: { line: t`Line`, tint: t`Tinted`, fill: t`Color` },
   foot: { plain: t`Plain`, tint: t`Tinted`, fill: t`Color` },
   brand: { both: t`Both`, logo: t`Only logo` },
   pair: { brand: t`Standard`, clear: t`Clear`, soft: t`Soft`, elegant: t`Elegant`, classic: t`Classic`, technical: t`Technical`,
@@ -31,12 +31,12 @@ const LABELS = {
   button: { fill: t`Filled`, line: t`Outlined` },
   shape: { square: t`Square`, soft: t`Soft`, round: t`Round` },
   space: { compact: t`Compact`, normal: t`Medium`, airy: t`Airy` },
-  card: { plain: t`Plain`, line: t`Line`, tint: t`Tinted`, lift: t`Raised` },
-  back: { none: t`None`, glow: t`Glow`, dots: t`Dots`, grid: t`Grid`, rings: t`Rings`, waves: t`Waves` },
-  hero: { plain: t`Plain`, fade: t`Gradient`, tint: t`Tinted`, fill: t`Color` },
-  accent: { none: t`None`, color: t`Color`, fade: t`Gradient`, marker: t`Marker`, line: t`Line` },
-  band: { plain: t`Plain`, line: t`Line`, tint: t`Tinted`, slant: t`Slanted` },
-  picture: { plain: t`Plain`, shadow: t`Shadow`, frame: t`Offset`, tilt: t`Photo`, mono: t`Grey` },
+  card: { line: t`Line`, tint: t`Tinted`, lift: t`Raised` },
+  back: { glow: t`Glow`, dots: t`Dots`, grid: t`Grid`, rings: t`Rings`, waves: t`Waves` },
+  hero: { fade: t`Gradient`, tint: t`Tinted`, fill: t`Color` },
+  accent: { color: t`Color`, fade: t`Gradient`, marker: t`Marker`, line: t`Line` },
+  band: { line: t`Line`, tint: t`Tinted`, slant: t`Slanted` },
+  picture: { shadow: t`Shadow`, frame: t`Offset`, tilt: t`Photo`, mono: t`Grey` },
 };
 /** Yes or no. */
 const CHECKS = { stick: t`Stays visible when scrolling`, caps: t`Headings in capitals`, tall: t`Opening fills the screen`, motion: t`Sections appear softly`, up: t`Button to the top` };
@@ -47,7 +47,7 @@ const KINDS = { "*": t`Recommended`, "": t`All`, s: t`Sans serif`, r: t`Serif`, 
 const FIRST = {
   color: ["forest", "blue", "violet", "terracotta", "honey", "black"], nav: ["top", "center", "side"],
   pair: ["clear", "soft", "elegant", "classic"], shape: ["square", "soft", "round"],
-  back: ["none", "glow", "dots", "waves"],
+  back: ["glow", "dots", "grid", "waves"],
 };
 
 let bar; // one at a time
@@ -78,8 +78,9 @@ async function show(node, stored, page, ui) {
   styled ??= ui.host.addStyle("cms.layout.studio.1/pub/setup.css");
   const fonts = await fetch(new URL("fonts.json", import.meta.url)).then((r) => r.json());
 
-  const radios = (key, draw) => html.async`<fieldset class="-choice -${key}"><legend>${TITLES[key]}</legend><div>${
-    Object.keys(LABELS[key]).map((value) => html.async`<label><input type=radio name="${key}" value="${value}">${draw?.(value) ?? ""}<span>${LABELS[key][value]}</span></label>`)
+  /** The choices of an aspect: one, or any number where they go together. */
+  const radios = (key, draw) => html.async`<fieldset class="-choice -${key}${key in MANY ? " -many" : ""}"><legend>${TITLES[key]}</legend><div>${
+    Object.keys(LABELS[key]).map((value) => html.async`<label><input type=${key in MANY ? "checkbox" : "radio"} name="${key}" value="${value}">${draw?.(value) ?? ""}<span>${LABELS[key][value]}</span></label>`)
   }</div></fieldset>`;
   const check = (key) => html.async`<label class="-check -${key}"><input type=checkbox name="${key}"><span>${CHECKS[key]}</span></label>`;
   const drawn = {
@@ -178,14 +179,16 @@ async function show(node, stored, page, ui) {
     document.startViewTransition(fn).ready.catch(() => {}); // skipped by the next one
   };
   const paint = () => {
-    for (const key of Object.keys(CHOICES)) page.dataset[key] = now.design[key];
+    for (const key of Object.keys({ ...CHOICES, ...MANY })) page.dataset[key] = now.design[key];
     for (const key of touched) root.style.setProperty(COLORS[key], now.brand[key]);
     for (const [name, value] of fontVars(now.design, fonts)) root.style.setProperty(name, value);
   };
   const pair = () => Object.keys(PAIRS).find((key) => PAIRS[key][0] === now.design.heading && PAIRS[key][1] === now.design.text);
+  const has = (key, value) => key in MANY ? words(now.design[key]).includes(value) : value === (key === "pair" ? pair() : now.design[key]);
+  let turn = 0;
   const sync = () => {
     for (const key of Object.keys(LABELS)) for (const input of box.querySelectorAll(`[name="${key}"]`))
-      input.checked = input.value === (key === "pair" ? pair() : now.design[key]);
+      input.checked = has(key, input.value);
     for (const [key, value] of Object.entries(now.brand)) $(`[name="${key}"]`).value = value;
     for (const key of Object.keys(CHECKS)) $(`[name=${key}]`).checked = now.design[key] === "yes";
     $(".-check.-stick").hidden = ["side", "float"].includes(now.design.nav); // they always stay
@@ -196,14 +199,15 @@ async function show(node, stored, page, ui) {
       else LABELS.pair.brand.then((text) => { name.textContent = text; });
     }
     for (const button of box.querySelectorAll("[data-palette]")) button.ariaPressed = button.dataset.palette === taken();
-    for (const button of box.querySelectorAll("[data-pick]")) button.ariaPressed = button.value === (button.dataset.pick === "pair" ? pair() : now.design[button.dataset.pick]);
+    for (const button of box.querySelectorAll("[data-pick]")) button.ariaPressed = has(button.dataset.pick, button.value);
     for (const button of box.querySelectorAll("[data-seed]")) button.ariaPressed = alike(button.dataset.seed, now.brand.primaryColor);
     // what is in force, beside the title of its row
-    const says = (row, text) => Promise.resolve(text).then((text) => { $(`[data-row=${row}] .-now`).textContent = text; });
+    const run = ++turn; // names come async: only the latest count
+    const says = (row, text) => Promise.resolve(text).then((text) => { if (run === turn) $(`[data-row=${row}] .-now`).textContent = text; });
     says("nav", LABELS.nav[now.design.nav]);
     says("font", now.design.heading || LABELS.pair.brand);
     says("shape", LABELS.shape[now.design.shape]);
-    says("extra", LABELS.back[now.design.back]);
+    says("extra", Promise.all(words(now.design.back).map((word) => LABELS.back[word])).then((names) => names.join(", ")));
     says("colors", PALETTES[taken()] ?? "");
   };
   const logo = (src) => {
@@ -389,6 +393,10 @@ async function show(node, stored, page, ui) {
     }
     if (name === "font") now.design[role] = value;
     else if (name === "pair") [now.design.heading, now.design.text] = PAIRS[value];
+    else if (name in MANY) {
+      const others = target.checked && EITHER[name]?.includes(value) ? EITHER[name].filter((word) => word !== value) : [];
+      now.design[name] = MANY[name].filter((word) => word === value ? target.checked : has(name, word) && !others.includes(word)).join(" ");
+    }
     else if (name in CHECKS) now.design[name] = target.checked ? "yes" : "no";
     else if (name in CHOICES) now.design[name] = value;
     else return;

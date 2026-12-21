@@ -178,23 +178,24 @@ body:has(> #container.studio) {
     nav .cmsActive > a { text-decoration: underline; text-underline-offset: .45em; text-decoration-thickness: 2px; text-decoration-color: var(--accent); }
   }
 }
-#container.studio[data-mark=plain] #head #head-nav nav .cmsActive > a { text-decoration: none; font-weight: 700; }
-#container.studio[data-mark=fill] #head #head-nav {
+#container.studio:not([data-mark~=line]) #head #head-nav nav .cmsActive > a { text-decoration: none; }
+#container.studio[data-mark~=bold] #head #head-nav nav .cmsActive > a { font-weight: 700; }
+#container.studio[data-mark~=fill] #head #head-nav {
   nav > ul > li > a { padding-inline: .8em; margin-inline: -.4em; border-radius: var(--control-radius); }
-  nav > ul > li.cmsActive > a { background: color-mix(in oklch, currentColor 12%, transparent); text-decoration: none; }
+  nav > ul > li.cmsActive > a { background: color-mix(in oklch, currentColor 12%, transparent); }
 }
-#container.studio[data-head=tint] #head { background: var(--color-area); }
+#container.studio[data-head~=tint] #head { background: var(--color-area); }
 
 #container.studio[data-brand=logo] .-brand:has(img) span { position: absolute; clip-path: inset(50%); } /* still read aloud */
-#container.studio[data-head=line]:not([data-nav=float]) #head { border-block-end: 1px solid var(--color-line); }
-#container.studio[data-head=fill] #head { background: var(--color); color: var(--on-color); --color-bg: var(--color); --accent: currentColor; --button: var(--on-color); --on-button: var(--color); }
-#container.studio[data-head=fill] .-brand img { /* a logo in the same color would vanish */
+#container.studio[data-head~=line]:not([data-nav=float]) #head { border-block-end: 1px solid var(--color-line); }
+#container.studio[data-head~=fill] #head { background: var(--color); color: var(--on-color); --color-bg: var(--color); --accent: currentColor; --button: var(--on-color); --on-button: var(--color); }
+#container.studio[data-head~=fill] .-brand img { /* a logo in the same color would vanish */
   padding: .4rem;
   border-radius: min(var(--radius), .75rem);
   background: #fff;
 }
 /* a dark logo at night; no padding, so nothing moves between day and night */
-#container.studio[data-ink=dark]:not([data-head=fill]) .-brand img {
+#container.studio[data-ink=dark]:not([data-head~=fill]) .-brand img {
   border-radius: .1rem;
   background: light-dark(transparent, #fff);
   box-shadow: 0 0 0 .4rem light-dark(transparent, #fff);
@@ -202,7 +203,7 @@ body:has(> #container.studio) {
 #container.studio[data-stick=yes]:is([data-nav=top], [data-nav=center], [data-nav=menu]) #head {
   position: sticky;
   inset-block-start: 0;
-  &:not([data-head=fill] *, [data-head=tint] *) { background: var(--color-bg); }
+  &:not([data-head~=fill] *, [data-head~=tint] *) { background: var(--color-bg); }
 }
 
 /* ── Where the navigation is ──────────────────────────────────────────────── */
@@ -275,7 +276,7 @@ body:has(> #container.studio) {
       #head-nav nav li:not(.cmsInside, .cmsActive) > ul { display: none; }
       [qcms-name=lang] { margin-block-start: auto; }
     }
-    &[data-head=line] #head { border-block-end: 0; border-inline-end: 1px solid var(--color-line); }
+    &[data-head~=line] #head { border-block-end: 0; border-inline-end: 1px solid var(--color-line); }
   }
 }
 
@@ -337,45 +338,47 @@ body:has(> #container.studio) {
 #container.studio {
   --air-y: calc(clamp(2.5rem, 6vw, 5rem) * var(--air, 1));
 
-  /* Behind the page: one color, and a mask that lets some of it through */
-  &:not([data-back=none]) {
+  /* Behind the page: a glow, and a color that shows through a mask of all patterns */
+  &:not([data-back=""]) {
     position: relative;
     isolation: isolate;
-    &::before {
+    &::before, &::after { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+    &:is([data-back~=dots], [data-back~=grid], [data-back~=rings], [data-back~=waves])::after {
       content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
       background: var(--color);
-      opacity: .16;
-      pointer-events: none;
+      opacity: .22;
+      --none: linear-gradient(#0000, #0000);
+      mask: var(--dots, var(--none)), var(--grid, var(--none)), var(--rings, var(--none)), var(--waves, var(--none));
     }
   }
-  &[data-back=glow]::before {
+  &[data-back~=glow]::before {
+    content: "";
     opacity: .3;
     background:
       radial-gradient(45rem 32rem at 88% 4rem, var(--color), transparent 70%),
       radial-gradient(40rem 30rem at 0% 34rem, var(--accent), transparent 70%),
       radial-gradient(50rem 36rem at 100% 100%, var(--accent), transparent 70%);
   }
-  &[data-back=dots]::before { mask: radial-gradient(circle, #000 1.5px, transparent 2px) 0 0 / 22px 22px; opacity: .3; }
-  &[data-back=grid]::before { mask: linear-gradient(#000 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, #000 1px, transparent 1px) 0 0 / 40px 40px; }
-  &[data-back=rings]::before { mask: repeating-radial-gradient(circle at 92% 8rem, transparent 0 46px, #000 47px 48px); opacity: .22; }
-  &[data-back=waves]::before { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='28'%3E%3Cpath d='M0 14q30-22 60 0t60 0' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E"); }
+  &[data-back~=dots]::after { --dots: radial-gradient(circle, #000 1.5px, transparent 2px) 0 0 / 22px 22px; }
+  &[data-back~=grid]::after { --grid: linear-gradient(#000 1px, transparent 1px) 0 0 / 44px 44px, linear-gradient(90deg, #000 1px, transparent 1px) 0 0 / 44px 44px; }
+  &[data-back~=rings]::after { --rings: repeating-radial-gradient(circle at 92% 8rem, transparent 0 46px, #000 47px 48px); }
+  &[data-back~=waves]::after { --waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='28'%3E%3Cpath d='M0 14q30-22 60 0t60 0' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E"); }
 
   /* The first section, where it has the title of the page */
   #content > * > [qcms-mod="cont.section"]:first-child:has(h1) {
-    [data-hero=fade] & { background: linear-gradient(color-mix(in oklch, var(--color) 22%, transparent), transparent); }
-    [data-hero=tint] & { background: var(--color-area); }
-    [data-hero=fill] & {
+    [data-hero~=fade] & { background: linear-gradient(color-mix(in oklch, var(--color) 22%, transparent), transparent); }
+    [data-hero~=tint] & { background: var(--color-area); }
+    [data-hero~=fade][data-hero~=tint] & { background: linear-gradient(115deg, color-mix(in oklch, var(--color) 24%, var(--color-bg)), color-mix(in oklch, var(--accent) 24%, var(--color-bg))); }
+    [data-hero~=fill] & {
       background: var(--color);
       color: var(--on-color);
       :where(a:not(.btn)) { color: inherit; }
       .btn.btn { background: var(--on-color); color: var(--color); box-shadow: none; }
       .btn.btn:is(:hover, :focus-visible) { background: color-mix(in oklch, var(--on-color) 88%, var(--color)); }
     }
+    [data-hero~=fade][data-hero~=fill] & { background: linear-gradient(115deg, var(--color) 35%, color-mix(in oklab, var(--color), var(--accent) 45%)); }
   }
-  &:not([data-hero=plain]) #content > * > [qcms-mod="cont.section"]:first-child:has(h1) { margin-block-start: 0; padding-block: var(--air-y); }
+  &:not([data-hero=""]) #content > * > [qcms-mod="cont.section"]:first-child:has(h1) { margin-block-start: 0; padding-block: var(--air-y); }
   /* only where the first page of the menu is open: elsewhere the content has to come soon */
   &[data-tall=yes]:has(#head-nav nav > ul > li:first-child.cmsActive) #content > * > [qcms-mod="cont.section"]:first-child:has(h1) {
     align-content: center;
@@ -384,19 +387,26 @@ body:has(> #container.studio) {
   }
 
   /* Headings */
-  &[data-accent=color] #content :is(h1, h2, h3) { color: var(--link); }
-  &[data-accent=fade] #content :is(h1, h2) {
+  &[data-accent~=color] #content :is(h1, h2, h3) { color: var(--link); }
+  &[data-accent~=fade] #content :is(h1, h2) {
     inline-size: fit-content;
     background: linear-gradient(100deg, var(--link), var(--accent)) text;
     color: transparent;
     caret-color: var(--color-text);
   }
-  &[data-accent=marker] #content :is(h1, h2):not(:empty) {
+  &[data-accent~=marker] #content :is(h1, h2):not(:empty) {
     text-decoration: underline .32em color-mix(in oklch, var(--accent) 45%, transparent);
     text-underline-offset: -.12em;
     text-decoration-skip-ink: none;
   }
-  &[data-accent=line] #content :is(h1, h2):not(:empty)::after {
+  &[data-accent~=fade][data-accent~=marker] { /* the clip to the text would take in an underline: a band per line instead */
+    --marker: linear-gradient(transparent 66%, color-mix(in oklch, var(--accent) 45%, transparent) 66% 90%, transparent 90%) 0 0 / 100% 1lh;
+    & #content :is(h1, h2):not(:empty) {
+      background: linear-gradient(100deg, var(--link), var(--accent)) text, var(--marker);
+      text-decoration: none;
+    }
+  }
+  &[data-accent~=line] #content :is(h1, h2):not(:empty)::after {
     content: "";
     display: block;
     inline-size: 1.6em;
@@ -405,15 +415,15 @@ body:has(> #container.studio) {
     border-radius: 9px;
     background: var(--accent);
   }
-  &[data-accent=line][data-align=center] #content :is(h1, h2)::after { margin-inline: auto; }
+  &[data-accent~=line][data-align=center] #content :is(h1, h2)::after { margin-inline: auto; }
   &[data-align=center] #content :is(h1, h2) { margin-inline: auto; text-align: center; }
-  &[data-hero=fill]:not([data-accent=marker], [data-accent=line]) #content [qcms-mod="cont.section"]:first-child h1 { background: none; color: inherit; }
+  &[data-hero~=fill][data-accent] #content [qcms-mod="cont.section"]:first-child h1 { background: var(--marker, none); color: inherit; }
 
   /* Sections */
-  &:not([data-band=plain]) #content > * > [qcms-mod="cont.section"] { margin-block: 0; padding-block: var(--air-y); }
-  &[data-band=line] #content > * > [qcms-mod="cont.section"] + [qcms-mod="cont.section"] { border-block-start: 1px solid var(--color-line); }
-  &:is([data-band=tint], [data-band=slant]) #content > * > [qcms-mod="cont.section"]:nth-child(even) { background: var(--color-area); }
-  &[data-band=slant] #content > * > [qcms-mod="cont.section"]:nth-child(even) {
+  &:not([data-band=""]) #content > * > [qcms-mod="cont.section"] { margin-block: 0; padding-block: var(--air-y); }
+  &[data-band~=line] #content > * > [qcms-mod="cont.section"] + [qcms-mod="cont.section"] { border-block-start: 1px solid var(--color-line); }
+  &:is([data-band~=tint], [data-band~=slant]) #content > * > [qcms-mod="cont.section"]:nth-child(even) { background: var(--color-area); }
+  &[data-band~=slant] #content > * > [qcms-mod="cont.section"]:nth-child(even) {
     --slant: clamp(1rem, 4vw, 3.5rem);
     padding-block: calc(var(--air-y) + var(--slant));
     clip-path: polygon(0 var(--slant), 100% 0, 100% calc(100% - var(--slant)), 0 100%);
@@ -423,24 +433,33 @@ body:has(> #container.studio) {
   #content [qcms-mod="cont.items"]:has(> [qcms-mod="cont.image"]:nth-last-child(-n + 2)):not(:has(> :nth-child(3))) { --u2-Items-width: 22rem; align-items: center; }
 
   /* Entries of a list; a picture alone is one already */
-  &:not([data-card=plain]) #content [qcms-mod="cont.items"] {
+  &:not([data-card=""]) #content [qcms-mod="cont.items"] {
     --u2-Gap: 1.5rem;
     > :not([qcms-mod="cont.image"]) { padding: 1.5rem 1.75rem; border-radius: min(var(--radius), 1.25rem); }
   }
-  &[data-card=line] #content [qcms-mod="cont.items"] > :not([qcms-mod="cont.image"]) { background: var(--color-bg); box-shadow: inset 0 0 0 1px var(--color-line); }
-  &[data-card=tint] #content [qcms-mod="cont.items"] > :not([qcms-mod="cont.image"]) { background: color-mix(in oklch, var(--color) 9%, var(--color-bg)); }
-  &[data-card=tint]:is([data-band=tint], [data-band=slant]) #content > * > [qcms-mod="cont.section"]:nth-child(even) [qcms-mod="cont.items"] > :not([qcms-mod="cont.image"]) { background: var(--color-bg); } /* on tinted ground */
-  &[data-card=lift] #content [qcms-mod="cont.items"] > :not([qcms-mod="cont.image"]) {
-    background: light-dark(color-mix(in oklch, var(--color-bg), #fff 60%), color-mix(in oklch, var(--color-bg), #fff 6%));
-    box-shadow: 0 0 0 1px rgb(0 0 0 / .05), 0 .8rem 2rem -.6rem rgb(0 0 0 / .22);
+  &[data-card~=line] { --card-line: inset 0 0 0 1px var(--color-line); }
+  &[data-card~=lift] {
+    --card-lift: 0 .8rem 2rem -.6rem rgb(0 0 0 / .28), 0 0 0 1px rgb(0 0 0 / .04);
+    --card: light-dark(color-mix(in oklch, var(--color-bg), #fff 60%), color-mix(in oklch, var(--color-bg), #fff 6%));
   }
+  &[data-card~=tint] { --card: color-mix(in oklch, var(--color) 9%, var(--color-bg)); }
+  &:not([data-card=""]) #content [qcms-mod="cont.items"] > :not([qcms-mod="cont.image"]) {
+    background: var(--card, var(--color-bg));
+    box-shadow: var(--card-line, 0 0 #0000), var(--card-lift, 0 0 #0000);
+  }
+  &[data-card~=tint]:is([data-band~=tint], [data-band~=slant]) #content > * > [qcms-mod="cont.section"]:nth-child(even) { --card: var(--color-bg); } /* on tinted ground */
 
   /* Pictures in the text, not those behind a section */
   [qcms-mod="cont.image"] cms-image { border-radius: min(var(--radius), 1.25rem); }
-  &[data-picture=shadow] [qcms-mod="cont.image"] cms-image { box-shadow: 0 1.2rem 2.6rem -.8rem rgb(0 0 0 / .45); }
-  &[data-picture=frame] [qcms-mod="cont.image"] cms-image { box-shadow: .9rem .9rem 0 var(--accent); }
-  &[data-picture=tilt] [qcms-mod="cont.image"] cms-image { border: .7rem solid #fff; border-block-end-width: 2.2rem; border-radius: .15rem; box-shadow: 0 .6rem 1.8rem -.4rem rgb(0 0 0 / .4); rotate: -2deg; }
-  &[data-picture=mono] [qcms-mod="cont.image"] cms-image { filter: grayscale(1); transition: filter .4s; &:hover { filter: none; } }
+  &:is([data-picture~=shadow], [data-picture~=frame], [data-picture~=tilt]) [qcms-mod="cont.image"] cms-image { box-shadow: var(--frame, 0 0 #0000), var(--shadow, 0 0 #0000); }
+  &[data-picture~=tilt] { --shadow: 0 .6rem 1.8rem -.4rem rgb(0 0 0 / .4); }
+  &[data-picture~=shadow] { --shadow: 0 1.6rem 2.8rem -.6rem rgb(0 0 0 / .5); }
+  &[data-picture~=frame] { --frame: .9rem .9rem 0 var(--accent); }
+  &[data-picture~=tilt] [qcms-mod="cont.image"] cms-image { border: .7rem solid #fff; border-block-end-width: 2.2rem; border-radius: .15rem; rotate: -2deg; }
+  &[data-picture~=mono] [qcms-mod="cont.image"] cms-image {
+    & > * { filter: grayscale(1); transition: filter .4s; } /* not its frame */
+    &:hover > * { filter: none; }
+  }
 
   .-up {
     display: none;

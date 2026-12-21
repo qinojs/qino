@@ -37,7 +37,7 @@ title, which keeps them open. On a phone they cover the bar.
 One [template](template.html) for every look. Each choice is a data attribute on `#container`, the rest is
 [CSS](pub/main.css), which is why a click needs no request. The bar is part of the CMS's own
 interface (`cms.panelRoot`), so it looks like the chosen CMS theme and the design it changes does not reach it.
-[pub/design.js](pub/design.js) lists the choices for server
+[pub/design.js](pub/design.js) lists the choices (one of each in `CHOICES`, any number together in `MANY`) for server
 and browser; a new one needs an entry there, its labels in [pub/setup.js](pub/setup.js) and its CSS.
 
 The choices are the setting `design` of the global layout page: one design for all pages with this layout. Who may

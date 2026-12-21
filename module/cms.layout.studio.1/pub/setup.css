@@ -177,6 +177,13 @@
   .-sample { display: block; font-style: normal; font-size: 2em; font-weight: 600; line-height: 1.3; }
 
   .-pair > div { grid-template-columns: repeat(4, minmax(0, 1fr)); label { padding-inline: 0; } span { font-size: .88em; } }
+  /* any number of them: each stands alone */
+  .-many:not(.-back) {
+    & > div { grid-auto-columns: auto; justify-content: start; gap: .5em; padding: 0; background: none; }
+    label { padding: .4em .95em; border-radius: 9em; box-shadow: inset 0 0 0 1px var(--gray-light); }
+    label:hover { box-shadow: inset 0 0 0 1px var(--color); }
+    label:has(:checked) { background: var(--color); box-shadow: none; color: #fff; font-weight: 600; }
+  }
   .-corner {
     display: block;
     block-size: 22px;
@@ -188,7 +195,6 @@
     &.-round { border-radius: 99px; }
   }
 
-  .-accent, .-picture { label { font-size: .9em; padding-inline: 0; } }
 
   /* on the dark head */
   & > .-head {

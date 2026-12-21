@@ -7,7 +7,7 @@ import { file as identityFile } from "@qino/qino/identity";
 import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
-import { CHOICES, COLORS, design, FONT_CDN, fontVars, sheets } from "./pub/design.js";
+import { CHOICES, COLORS, design, FONT_CDN, fontVars, MANY, sheets } from "./pub/design.js";
 import FONTS from "./pub/fonts.json" with { type: "json" };
 import { ask, suggest } from "./pub/wish.js";
 
@@ -29,7 +29,7 @@ const SITE_CSS = "/* Styles of this site: they come last and win. */\n";
 const chosen = async (node: Node) => design((await node.cms.layoutPage(name)).settings.design(), FONTS);
 
 export const templatePlaceholders: Record<string, TemplatePlaceholder<Node>> = {
-  ...Object.fromEntries(Object.keys(CHOICES).map((key) => [key, async (_app: App, node: Node) => ({ text: (await chosen(node))[key] })])),
+  ...Object.fromEntries(Object.keys({ ...CHOICES, ...MANY }).map((key) => [key, async (_app: App, node: Node) => ({ text: (await chosen(node))[key] })])),
   skip: async (app) => ({ text: await app.t.in(name)`Skip to content` }),
   menu: async (app) => ({ text: await app.t.in(name)`Menu` }),
   totop: async (app) => ({ text: await app.t.in(name)`To the top` }),

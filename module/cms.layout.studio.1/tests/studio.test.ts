@@ -8,7 +8,7 @@ import { assertEquals, assertRejects, assertStringIncludes, testContext } from "
 import { designFor } from "../mod.ts";
 import { cms as layout } from "../plugin.ts";
 import { alike, dominant, isDark, palettes, toHex, toOklch } from "../pub/colors.js";
-import { CHOICES, design, fontVars, PAIRS, sheets } from "../pub/design.js";
+import { chance, CHOICES, design, fontVars, MANY, PAIRS, sheets } from "../pub/design.js";
 import { ask, ASPECTS, suggest } from "../pub/wish.js";
 import fonts from "../pub/fonts.json" with { type: "json" };
 
@@ -49,6 +49,9 @@ test("studio: a dark logo is told from a light one, and a color read twice is th
 test("studio: only known choices and fonts count", () => {
   assertEquals(design({ nav: "side", text: "x\";}", heading: "toString", extra: 1 }, fonts), { ...design(null, fonts), nav: "side" });
   assertEquals(design(null, fonts).nav, CHOICES.nav[0]);
+  const { card, back, mark, hero } = design({ card: "lift x tint", back: "none", hero: "" }, fonts);
+  assertEquals([card, back, mark, hero], ["tint lift", "", "line", ""]); // any number, in their order
+  for (let i = 0; i < 50; i++) { const { design: some } = chance(); assertEquals(design(some, fonts), { ...design(null, fonts), ...some }); }
   for (const font of Object.values(PAIRS).flat()) assertEquals([font, !font || Object.hasOwn(fonts, font)], [font, true]);
 });
 
@@ -75,7 +78,7 @@ test("studio: a wish only offers what can be chosen", () => {
   const { content, questions } = ask("Ein Bauernhof", design({ nav: "side" }, fonts));
   assertStringIncludes(content, "Ein Bauernhof");
   assertStringIncludes(content, "left side");
-  for (const [key, list] of Object.entries(CHOICES)) if (key in ASPECTS) assertEquals([key, Object.keys((questions[key] as { options: object }).options).sort()], [key, [...list].sort()]);
+  for (const [key, list] of [...Object.entries(CHOICES), ["head", ["plain", ...MANY.head]] as const]) if (key in ASPECTS) assertEquals([key, Object.keys((questions[key] as { options: object }).options).sort()], [key, [...list].sort()]);
   for (const key of Object.keys(ASPECTS.palette[2])) assertEquals([key, key in palettes("#123456")], [key, true]);
   const now = design(null, fonts), every = Object.keys(ASPECTS.fonts[2]);
   for (const font of every) for (const part of [suggest(weighed({ fonts: { [font]: 1 } }, ["fonts"]), now, false)[0].design]) // all are in the list
@@ -125,6 +128,7 @@ test("studio: every choice is an attribute, the labels are translated, a new pag
   try {
     const out = await f.render();
     for (const [key, [first]] of Object.entries(CHOICES)) assertStringIncludes(out, `data-${key}="${first}"`);
+    for (const key of Object.keys(MANY)) assertStringIncludes(out, `data-${key}="${key === "mark" ? "line" : ""}"`);
     assertStringIncludes(out, "<h1>Example &amp; more</h1>");
     assertStringIncludes(out, "Skip to content");
     assertEquals([...f.ctx.res.html.styles].some((s) => s.includes("fontsource")), false);

@@ -1,6 +1,6 @@
 // A wish in words becomes choices: a model answers one question per aspect of the design, and the likeliest
 // answers become up to three suggestions. It never invents a value, it only weighs the ones that are here.
-import { HUES, PAIRS } from "./design.js";
+import { HUES, MANY, PAIRS, words } from "./design.js";
 
 /** Per aspect what it is about, a question, and what each answer means. Keys of CHOICES are stored as they are. */
 export const ASPECTS = {
@@ -34,7 +34,7 @@ const ABOUT = "_asked";
 
 /** What a model is asked about a wish. @param {string} wish @param {Record<string, string>} current the design in force */
 export const ask = (wish, current) => ({
-  content: `Design of a website now: ${Object.entries(current).filter(([key]) => key in ASPECTS).map(([key, value]) => `${key}: ${ASPECTS[key][2][value] ?? value}`).join("; ")}.\n` +
+  content: `Design of a website now: ${Object.entries(current).filter(([key]) => key in ASPECTS).map(([key, value]) => `${key}: ${(key in MANY ? words(value || "plain") : [value]).map((word) => ASPECTS[key][2][word] ?? word).join(", ")}`).join("; ")}.\n` +
     `The owner writes: "${wish}"`,
   questions: Object.fromEntries([
     ["whole", { question: "Does the owner describe what the website is about or its overall mood, rather than asking for single changes?" }],
@@ -57,6 +57,7 @@ const LEADING = ["color", "palette", "fonts"]; // they make the look: the best a
  * @param {boolean} logo with one, its colors stay unless others are asked for
  * @returns {{ design: Record<string, string>, color?: string, palette?: string }[]} */
 export function suggest(answers, current, logo) {
+  current = { ...current, head: current.head || "plain" }; // as the model knows it
   const yes = (name) => answers[name].probabilities.yes, keys = Object.keys(ASPECTS);
   const whole = yes("whole") >= WHOLE, asked = keys.filter((key) => yes(key + ABOUT) >= ASKED);
   // a change: only what stands out, for models see a little of everything in a short wish
