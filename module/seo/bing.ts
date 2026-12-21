@@ -97,7 +97,7 @@ export async function syncBingWebmaster(
   const pages = new Map<string, { clicks: number; impressions: number; posSum: number }>();
   let totalClicks = 0, totalImpressions = 0, totalPosSum = 0;
   for (const r of pageRows) {
-    const url = r.Url?.trim().slice(0, 512);
+    const url = r.Url?.trim().slice(0, 255);
     if (!url) continue;
     const clicks = Math.round(Number(r.Clicks ?? 0));
     const impressions = Math.round(Number(r.Impressions ?? 0));

@@ -36,13 +36,14 @@ export function betaHoneypots(app: App, signal: AbortSignal): void {
   }, { signal });
 
   app.on("route", async ({ ctx }) => {
-    if (!ctx.req.appPath.startsWith(trap) || !await enabled()) return;
-    const reason = REASONS[ctx.req.appPath.slice(trap.length, trap.length + 2)] ?? "trap";
+    const path = ctx.req.appPath;
+    if (!path.startsWith(trap) || !await enabled()) return;
+    const sub = path.slice(trap.length);
+    const reason = REASONS[sub.slice(0, 2)] ?? "trap";
     app.fire("suspicious", { ctx, weight: 30, reason: `honeypot: ${reason}` }).catch(() => {});
-    const base = ctx.req.appUrl + trap;
-    const a = hee(`${base}d/${uid(6)}/`);
-    const b = hee(`${base}d/${uid(6)}/`);
-    const body = `<!doctype html><html><head><meta name="robots" content="noindex,nofollow"></head><body><a href="${a}">archive</a> <a href="${b}">index</a></body></html>`;
+    // One deterministic follow-up link (and none on d/ itself), so distributed crawlers don't multiply URLs.
+    const next = sub.startsWith("d/") ? "" : `<a href="${hee(`${ctx.req.appUrl}${trap}d/`)}">archive</a>`;
+    const body = `<!doctype html><html><head><meta name="robots" content="noindex,nofollow"></head><body>${next}</body></html>`;
     throw new Output(body, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
   }, { signal });
 

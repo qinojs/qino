@@ -196,7 +196,7 @@ export async function syncSearchConsole(
   const prevMap = new Map<string, { clicks: number; impressions: number }>();
   let totalPrevClicks = 0, totalPrevImpressions = 0;
   for (const r of prevPages) {
-    const url = r.keys?.[0]?.trim().slice(0, 512);
+    const url = r.keys?.[0]?.trim().slice(0, 255);
     if (!url) continue;
     const c = Math.round(Number(r.clicks ?? 0)), imp = Math.round(Number(r.impressions ?? 0));
     totalPrevClicks += c;
@@ -210,7 +210,7 @@ export async function syncSearchConsole(
   const queriesByPage = new Map<string, QueryStat[]>();
   const globalQueries = new Map<string, { clicks: number; impressions: number; posSum: number }>();
   for (const r of pageQueries) {
-    const url = r.keys?.[0]?.trim().slice(0, 512);
+    const url = r.keys?.[0]?.trim().slice(0, 255);
     const q = r.keys?.[1]?.trim();
     if (!url || !q) continue;
     const clicks = Math.round(Number(r.clicks ?? 0));
@@ -226,11 +226,11 @@ export async function syncSearchConsole(
     else globalQueries.set(q, { clicks, impressions, posSum: position * (impressions || 1) });
   }
 
-  // Deduplicate current page rows by truncated PK (512 chars)
+  // Deduplicate current page rows by truncated PK (255 chars)
   const dedup = new Map<string, { clicks: number; impressions: number; posSum: number }>();
   let totalClicks = 0, totalImpressions = 0, totalPosSum = 0;
   for (const r of curPages) {
-    const url = r.keys?.[0]?.trim().slice(0, 512);
+    const url = r.keys?.[0]?.trim().slice(0, 255);
     if (!url) continue;
     const clicks = Math.round(Number(r.clicks ?? 0));
     const impressions = Math.round(Number(r.impressions ?? 0));
