@@ -19,8 +19,8 @@ const LABELS = {
   scheme: { light: t`Light`, dark: t`Dark`, auto: t`By device` },
   width: { narrow: t`Narrow`, normal: t`Medium`, wide: t`Wide`, full: t`Full` },
   mark: { line: t`Line`, fill: t`Filled`, bold: t`Bold` },
-  head: { line: t`Line`, tint: t`Tinted`, fill: t`Color` },
-  foot: { plain: t`Plain`, tint: t`Tinted`, fill: t`Color` },
+  head: { line: t`Line`, tint: t`Tinted`, fill: t`Color`, shadow: t`Shadow`, blur: t`Frosted glass` },
+  foot: { line: t`Line`, tint: t`Tinted`, fill: t`Color`, shadow: t`Shadow`, blur: t`Frosted glass` },
   brand: { both: t`Both`, logo: t`Only logo` },
   pair: { brand: t`Standard`, clear: t`Clear`, soft: t`Soft`, elegant: t`Elegant`, classic: t`Classic`, technical: t`Technical`,
     playful: t`Playful`, handmade: t`Handmade`, graceful: t`Graceful`, rustic: t`Rustic`, poster: t`Poster` },
@@ -191,7 +191,8 @@ async function show(node, stored, page, ui) {
       input.checked = has(key, input.value);
     for (const [key, value] of Object.entries(now.brand)) $(`[name="${key}"]`).value = value;
     for (const key of Object.keys(CHECKS)) $(`[name=${key}]`).checked = now.design[key] === "yes";
-    $(".-check.-stick").hidden = ["side", "float"].includes(now.design.nav); // they always stay
+    $(".-check.-stick").hidden = ["side", "float"].includes(now.design.nav) || has("head", "blur"); // they always stay
+    $("[name=foot][value=blur]").parentNode.hidden = !now.design.back; // nothing would show through
     for (const button of box.querySelectorAll("[data-for]")) {
       const font = now.design[button.dataset.for], name = button.querySelector("b");
       name.style.fontFamily = font && `"${family(font, fonts[font])}"`;

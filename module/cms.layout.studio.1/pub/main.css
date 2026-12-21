@@ -36,7 +36,7 @@ html:has(> body #container.studio) {
   &:has([data-size=loud]) { --loud: 1.45; --heading-spacing: -.04em; }
   &:has([data-weight=light]) { --heading-weight: 400; }
   &:has([data-weight=bold]) { --heading-weight: 800; }
-  &:has([data-stick=yes]) { scroll-padding-block-start: 6rem; }
+  &:has(:is([data-stick=yes], [data-head~=blur])) { scroll-padding-block-start: 6rem; }
 }
 
 html:has(> body > #container.studio) > :not(head) { /* not only body: overlays may sit beside it */
@@ -122,6 +122,7 @@ body:has(> #container.studio) {
 #container.studio #head {
   position: relative;
   z-index: 2;
+  background: var(--glass, var(--bar, none));
   .-bar {
     display: flex;
     flex-wrap: wrap;
@@ -184,11 +185,21 @@ body:has(> #container.studio) {
   nav > ul > li > a { padding-inline: .8em; margin-inline: -.4em; border-radius: var(--control-radius); }
   nav > ul > li.cmsActive > a { background: color-mix(in oklch, currentColor 12%, transparent); }
 }
-#container.studio[data-head~=tint] #head { background: var(--color-area); }
+/* header and footer alike: --bar is the color, --glass the same with the page shining through */
+#container.studio {
+  &[data-head~=tint] #head, &[data-foot~=tint] #foot { --bar: var(--color-area); }
+  &[data-head~=shadow] #head { box-shadow: 0 .2rem 1.4rem rgb(0 0 0 / .2); }
+  &[data-foot~=shadow] #foot { box-shadow: 0 -.2rem 1.4rem rgb(0 0 0 / .2); }
+  &[data-head~=blur] #head, &[data-foot~=blur] #foot {
+    --glass: color-mix(in oklch, var(--bar, var(--color-bg)) var(--dense, 68%), transparent);
+    backdrop-filter: blur(14px);
+  }
+  &[data-head~=fill] #head, &[data-foot~=fill] #foot { --dense: 85%; } /* the text on it has to stay readable */
+}
 
 #container.studio[data-brand=logo] .-brand:has(img) span { position: absolute; clip-path: inset(50%); } /* still read aloud */
 #container.studio[data-head~=line]:not([data-nav=float]) #head { border-block-end: 1px solid var(--color-line); }
-#container.studio[data-head~=fill] #head { background: var(--color); color: var(--on-color); --color-bg: var(--color); --accent: currentColor; --button: var(--on-color); --on-button: var(--color); }
+#container.studio[data-head~=fill] #head { --bar: var(--color); color: var(--on-color); --color-bg: var(--color); --accent: currentColor; --button: var(--on-color); --on-button: var(--color); }
 #container.studio[data-head~=fill] .-brand img { /* a logo in the same color would vanish */
   padding: .4rem;
   border-radius: min(var(--radius), .75rem);
@@ -200,10 +211,10 @@ body:has(> #container.studio) {
   background: light-dark(transparent, #fff);
   box-shadow: 0 0 0 .4rem light-dark(transparent, #fff);
 }
-#container.studio[data-stick=yes]:is([data-nav=top], [data-nav=center], [data-nav=menu]) #head {
+#container.studio:is([data-stick=yes], [data-head~=blur]):is([data-nav=top], [data-nav=center], [data-nav=menu]) #head {
   position: sticky;
   inset-block-start: 0;
-  &:not([data-head~=fill] *, [data-head~=tint] *) { background: var(--color-bg); }
+  background: var(--glass, var(--bar, var(--color-bg)));
 }
 
 /* ── Where the navigation is ──────────────────────────────────────────────── */
@@ -247,13 +258,16 @@ body:has(> #container.studio) {
     margin-block-start: .75rem;
     padding-inline: 1rem;
     background: none;
+    backdrop-filter: none;
+    box-shadow: none;
     .-bar {
       padding: .5rem 1.4rem;
       border-radius: calc(var(--radius) * 2);
-      background: color-mix(in oklch, var(--color-bg) 88%, transparent);
+      background: var(--glass, color-mix(in oklch, var(--bar, var(--color-bg)) 88%, transparent));
       backdrop-filter: blur(14px);
       box-shadow: 0 0 0 1px var(--color-line), 0 .75rem 2rem -.75rem rgb(0 0 0 / .2);
     }
+    [data-head~=shadow] & .-bar { box-shadow: 0 0 0 1px var(--color-line), 0 1rem 2.5rem -.5rem rgb(0 0 0 / .45); }
     .-brand img { max-block-size: 2.1rem; }
   }
 
@@ -318,18 +332,19 @@ body:has(> #container.studio) {
 
 /* ── Footer ───────────────────────────────────────────────────────────────── */
 #container.studio #foot {
+  position: relative; /* its shadow falls on the page */
+  z-index: 1;
   padding-block: calc(var(--edge) * 1.8);
-  border-block-start: 1px solid var(--color-line);
+  background: var(--glass, var(--bar, none));
   color: var(--soft);
   font-size: .92rem;
   a { color: inherit; }
   a:hover { color: var(--color-text); }
   nav > ul { display: flex; flex-wrap: wrap; gap: .25rem 1.75rem; }
 }
-#container.studio[data-foot=tint] #foot { border: 0; background: var(--color-area); }
-#container.studio[data-foot=fill] #foot {
-  border: 0;
-  background: var(--color);
+#container.studio[data-foot~=line] #foot { border-block-start: 1px solid var(--color-line); }
+#container.studio[data-foot~=fill] #foot {
+  --bar: var(--color);
   color: var(--on-color);
   a:hover { color: inherit; text-decoration: underline; }
 }

@@ -23,8 +23,8 @@ export const ASPECTS = {
   stick: ["whether the menu stays visible while scrolling", "Should the menu stay visible while scrolling?", { no: "it scrolls away", yes: "it stays visible" }],
   scheme: ["light or dark, bright or gloomy", "Should the page be light or dark?", { light: "light background", dark: "dark background", auto: "light or dark by the visitor's device" }],
   width: ["how wide or narrow the content is", "How wide should the content be?", { narrow: "narrow, like a book", normal: "medium", wide: "wide", full: "the full width of the screen" }],
-  head: ["the header bar", "How should the bar at the very top, with logo and menu, be set apart? (Not the headings.)", { plain: "plain, no separation", line: "a fine line below it", tint: "a pale shade of the main color", fill: "filled with the main color" }],
-  foot: ["the footer", "How should the footer, the very bottom of the page, be set apart?", { plain: "plain", tint: "a pale shade of the main color", fill: "filled with the main color" }],
+  head: ["the header bar", "How should the bar at the very top, with logo and menu, be set apart? (Not the headings.)", { plain: "plain, no separation", line: "a fine line below it", tint: "a pale shade of the main color", fill: "filled with the main color", shadow: "a soft shadow below it", blur: "translucent frosted glass, blurring the page behind it" }],
+  foot: ["the footer", "How should the footer, the very bottom of the page, be set apart?", { plain: "plain, no separation", line: "a fine line above it", tint: "a pale shade of the main color", fill: "filled with the main color", shadow: "a soft shadow above it", blur: "translucent frosted glass" }],
   size: ["the size of the headings", "How big should headings be?", { quiet: "small, modest", normal: "medium", loud: "very large, loud" }],
   weight: ["how bold or thin the headings are", "How heavy should headings be?", { light: "thin, light", normal: "medium", bold: "bold, heavy" }],
   shape: ["corners, round or square", "Which corners should buttons and pictures have?", { square: "sharp, square", soft: "slightly rounded", round: "very round" }],
@@ -57,7 +57,7 @@ const LEADING = ["color", "palette", "fonts"]; // they make the look: the best a
  * @param {boolean} logo with one, its colors stay unless others are asked for
  * @returns {{ design: Record<string, string>, color?: string, palette?: string }[]} */
 export function suggest(answers, current, logo) {
-  current = { ...current, head: current.head || "plain" }; // as the model knows it
+  current = { ...current, head: current.head || "plain", foot: current.foot || "plain" }; // as the model knows it
   const yes = (name) => answers[name].probabilities.yes, keys = Object.keys(ASPECTS);
   const whole = yes("whole") >= WHOLE, asked = keys.filter((key) => yes(key + ABOUT) >= ASKED);
   // a change: only what stands out, for models see a little of everything in a short wish

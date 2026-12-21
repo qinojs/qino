@@ -26,7 +26,7 @@ title, which keeps them open. On a phone they cover the bar.
 - **Special:** a pattern behind the page, the opening (the first section, where it holds the page's title), an accent for
   headings, how sections are told apart, how pictures are framed, sections that appear softly, a button to the top.
 - **Surprise me:** a design by chance, of what goes together (`chance` in [pub/design.js](pub/design.js)); a logo keeps its colors.
-- **Beside the rest:** logo and name with the logo, the mark of the current page, header and footer with the navigation,
+- **Beside the rest:** logo and name with the logo, the mark of the current page, header and footer (line, color, shadow, frosted glass) with the navigation,
   size, weight and capitals of the headings and the size of the text with the font.
 
 - **From a text:** `designFor(app, text)` ([mod.ts](mod.ts)) gives the site the likeliest design for a description, such as

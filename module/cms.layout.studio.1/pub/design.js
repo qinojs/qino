@@ -7,7 +7,6 @@ export const CHOICES = {
   width: ["normal", "narrow", "wide", "full"],
   brand: ["both", "logo"],
   ink: ["any", "dark"], // what the logo is drawn in, read from it: a dark one gets a plate on dark pages
-  foot: ["plain", "tint", "fill"],
   size: ["normal", "quiet", "loud"],
   weight: ["normal", "light", "bold"],
   caps: ["no", "yes"], // headings in capitals
@@ -24,7 +23,8 @@ export const CHOICES = {
 /** Of these any number, stored as words in one attribute; none is plain. */
 export const MANY = {
   mark: ["line", "fill", "bold"], // the page one is on, in the navigation
-  head: ["line", "tint", "fill"],
+  head: ["line", "tint", "fill", "shadow", "blur"], // blur: the page shows through, so it stays in view
+  foot: ["line", "tint", "fill", "shadow", "blur"],
   card: ["line", "tint", "lift"], // entries of a list
   back: ["glow", "dots", "grid", "rings", "waves"], // behind the page
   hero: ["fade", "tint", "fill"], // the first section, where it has the title of the page
@@ -32,13 +32,13 @@ export const MANY = {
   band: ["line", "tint", "slant"], // how sections are told apart
   picture: ["shadow", "frame", "tilt", "mono"],
 };
-const START = { mark: "line" };
+const START = { mark: "line", foot: "line" };
 /** The few that can't be together: both color the same thing. */
-export const EITHER = { head: ["tint", "fill"], hero: ["tint", "fill"], accent: ["color", "fade"] };
+export const EITHER = { head: ["tint", "fill"], foot: ["tint", "fill"], hero: ["tint", "fill"], accent: ["color", "fade"] };
 
 /** What goes together, for a design by chance: one of each. */
 const CHANCE = {
-  nav: ["top", "top", "center", "float", "side"], head: ["", "", "line", "tint", "line tint"], foot: ["plain", "tint", "fill"], mark: ["line", "fill", "bold", "line bold"],
+  nav: ["top", "top", "center", "float", "side"], head: ["", "", "line", "tint", "line tint", "shadow", "blur", "shadow blur"], foot: ["line", "tint", "fill"], mark: ["line", "fill", "bold", "line bold"],
   size: ["normal", "loud", "loud"], shape: ["square", "soft", "round"], button: ["fill", "fill", "line"], align: ["start", "start", "center"],
   card: ["line", "tint", "lift", "tint lift", "line tint"], back: ["", "", "glow", "dots", "glow dots", "grid", "glow grid", "rings", "waves"], hero: ["", "fade", "tint", "fill", "fade fill"], tall: ["no", "yes"],
   accent: ["", "color", "fade", "marker", "line", "color line"], band: ["", "", "tint", "tint slant"], picture: ["", "shadow", "frame", "tilt", "shadow frame"], scheme: ["light", "light", "light", "dark"],

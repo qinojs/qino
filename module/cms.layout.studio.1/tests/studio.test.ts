@@ -78,7 +78,7 @@ test("studio: a wish only offers what can be chosen", () => {
   const { content, questions } = ask("Ein Bauernhof", design({ nav: "side" }, fonts));
   assertStringIncludes(content, "Ein Bauernhof");
   assertStringIncludes(content, "left side");
-  for (const [key, list] of [...Object.entries(CHOICES), ["head", ["plain", ...MANY.head]] as const]) if (key in ASPECTS) assertEquals([key, Object.keys((questions[key] as { options: object }).options).sort()], [key, [...list].sort()]);
+  for (const [key, list] of [...Object.entries(CHOICES), ...(["head", "foot"] as const).map((key) => [key, ["plain", ...MANY[key]]] as const)]) if (key in ASPECTS) assertEquals([key, Object.keys((questions[key] as { options: object }).options).sort()], [key, [...list].sort()]);
   for (const key of Object.keys(ASPECTS.palette[2])) assertEquals([key, key in palettes("#123456")], [key, true]);
   const now = design(null, fonts), every = Object.keys(ASPECTS.fonts[2]);
   for (const font of every) for (const part of [suggest(weighed({ fonts: { [font]: 1 } }, ["fonts"]), now, false)[0].design]) // all are in the list
@@ -128,7 +128,7 @@ test("studio: every choice is an attribute, the labels are translated, a new pag
   try {
     const out = await f.render();
     for (const [key, [first]] of Object.entries(CHOICES)) assertStringIncludes(out, `data-${key}="${first}"`);
-    for (const key of Object.keys(MANY)) assertStringIncludes(out, `data-${key}="${key === "mark" ? "line" : ""}"`);
+    for (const key of Object.keys(MANY)) assertStringIncludes(out, `data-${key}="${["mark", "foot"].includes(key) ? "line" : ""}"`);
     assertStringIncludes(out, "<h1>Example &amp; more</h1>");
     assertStringIncludes(out, "Skip to content");
     assertEquals([...f.ctx.res.html.styles].some((s) => s.includes("fontsource")), false);
