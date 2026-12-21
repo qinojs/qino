@@ -71,9 +71,13 @@ async function body(node: Node, ctx: Ctx) {
         <tr><th><td><button>${t`Send link`}</button>
       </table>
       <output class=-msg></output>
+      ${mailbox(app)}
     </form>
   </details>` : ""}`;
 }
+
+/** The way to the mail that was sent; main.js knows the mailbox. */
+const mailbox = (app: App) => html.async`<p class=-mailbox hidden><a target=_blank rel=noopener data-label="${app.t.in(NAME)`Open ${"%"}`}"></a></p>`;
 
 /** Behind the login link. Opening it only looks, too. */
 async function chooseSite(app: App, handle: string) {
@@ -126,6 +130,7 @@ async function signupForm(node: Node, ctx: Ctx) {
       <tr><th><td>${rules}
     </table>
     <output class=-msg></output>
+    ${mailbox(app)}
   </form>`;
 }
 

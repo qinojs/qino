@@ -10,3 +10,20 @@
 [qcms-mod="cont.sites.signup"] .-wrong:not(:empty) {
   flex-basis: 100%;
 }
+/* good news, whatever color the layout gives the others */
+[qcms-mod="cont.sites.signup"] form[data-sent] .-msg.-msg:not(:empty) {
+  color: inherit;
+}
+[qcms-mod="cont.sites.signup"] .-mailbox:not([hidden]) {
+  margin-block: 1rem 0;
+  text-align: center;
+}
+/* outlined in the color of the text, so it is readable in any layout */
+[qcms-mod="cont.sites.signup"] .-mailbox a {
+  display: inline-block;
+  padding: .6em 1.4em;
+  border: 1.5px solid;
+  border-radius: 99rem;
+  font-weight: 600;
+  text-decoration: none;
+}

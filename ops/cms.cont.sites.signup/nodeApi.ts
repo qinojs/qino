@@ -92,8 +92,8 @@ async function request(node: Node, vars: Record<string, unknown>) {
 
   if (!await allowed(app, `to ${wish.email}`, "perDay")) return no(await t`Too many mails to this address. Please try again tomorrow.`);
   const url = await pageUrl(node, TICKET_PARAM, await issue(app, PURPOSE, wish));
-  const site = new URL(String(await ask(app, "url", { name: wish.name }))).host; // no link: that is the other one
-  await mail(app, wish.email, await t`Confirm your website`, await t`Open this link to create the website ${site}:
+  // only the name: mail programs link a whole address, and there is nothing yet
+  await mail(app, wish.email, await t`Confirm your website`, await t`Open this link to create your website "${wish.name}":
 
 ${url}
 

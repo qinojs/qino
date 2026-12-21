@@ -16,6 +16,8 @@ initNode("cont.sites.signup", (el) => {
       if (response?.url) return location.href = response.url;
       msg.value = response?.message || "";
       button.disabled = !!response?.ok;
+      form.toggleAttribute("data-sent", !!response?.ok);
+      if (response?.ok) toMailbox(form, data.email);
     } catch (e) {
       msg.value = e?.message || String(e);
       button.disabled = false;
@@ -25,6 +27,34 @@ initNode("cont.sites.signup", (el) => {
   const form = el.querySelector("form[data-send=request]");
   if (form) addressField(form, node);
 });
+
+/** Where the mailboxes of the large providers are; for others nobody knows. The address stays in the browser. */
+const MAILBOXES = [
+  ["Gmail", "https://mail.google.com/mail/", /^(gmail|googlemail)\.com$/],
+  ["Outlook", "https://outlook.live.com/mail/", /^((outlook|hotmail|live)\.[a-z.]+|msn\.com)$/],
+  ["GMX", "https://www.gmx.ch/", /^gmx\.ch$/],
+  ["GMX", "https://www.gmx.at/", /^gmx\.at$/],
+  ["GMX", "https://www.gmx.net/", /^gmx\.(net|de|li|eu|org|info|biz)$/],
+  ["GMX", "https://www.gmx.com/", /^gmx\.(com|us|co\.uk)$/],
+  ["WEB.DE", "https://web.de/", /^web\.de$/],
+  ["Bluewin", "https://email.bluewin.ch/", /^bluewin\.ch$/],
+  ["iCloud", "https://www.icloud.com/mail", /^(icloud|me|mac)\.com$/],
+  ["Yahoo", "https://mail.yahoo.com/", /^(yahoo\.[a-z.]+|ymail\.com|rocketmail\.com)$/],
+  ["Proton Mail", "https://mail.proton.me/", /^(proton\.me|protonmail\.(com|ch)|pm\.me)$/],
+  ["AOL", "https://mail.aol.com/", /^aol\.[a-z.]+$/],
+];
+
+/** A button to the mailbox, once the mail is on its way. */
+function toMailbox(form, email = "") {
+  const domain = email.trim().toLowerCase().split("@").pop(), found = MAILBOXES.find(([, , domains]) => domains.test(domain));
+  const box = form.querySelector(".-mailbox");
+  if (!box || !found) return;
+  const link = box.querySelector("a");
+  link.href = found[1];
+  link.textContent = link.dataset.label.replace("%", found[0]);
+  box.hidden = false;
+  link.focus();
+}
 
 /** The address follows the title until the visitor chooses one. */
 function addressField(form, node) {

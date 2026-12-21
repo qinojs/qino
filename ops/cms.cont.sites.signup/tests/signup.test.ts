@@ -95,11 +95,13 @@ test("signup: with mail the link makes the site, once, and only when asked to", 
   await set.open(true);
   const me = await visitor("1.1.1.3");
   assertEquals(me.page.includes("name=invite"), false);
+  assertEquals([...me.page.matchAll(/class=-mailbox hidden>.*?data-label="([^"]+)"/g)].map((m) => m[1]), ["Open %", "Open %"]); // sign-up and login
   assertEquals((await me.post({ request: wish("mine") })).ok, true);
   assertEquals(await pool.check({ name: "mine" }), undefined); // nothing yet
   const { to, text } = outbox.pop()!;
   assertEquals(to, "mine@example.com");
-  assertStringIncludes(text, "website mine.sites.localhost:");
+  assertStringIncludes(text, `website "mine":`);
+  assertEquals(text.includes("mine.sites.localhost"), false); // a mail program would link it
   const page = await me.open(text.match(/http:\S+/)![0]); // a mail scanner does this too
   const handle = page.match(/name=handle value="([^"]+)"/)![1];
   assertStringIncludes(page, "data-send=create");
@@ -158,7 +160,7 @@ test("signup: the address comes from the title", async () => {
   assertEquals((await look("x".repeat(300))).length <= 40, true);
   assertEquals(await post({ name: { chosen: "mine" } }), { name: "mine", message: "This address is already taken." } as unknown);
   assertEquals((await post({ request: { title: "Ohne Adresse", email: "ohne@example.com" } })).ok, true);
-  assertStringIncludes(outbox.pop()!.text, "website ohne-adresse.sites.localhost:");
+  assertStringIncludes(outbox.pop()!.text, `website "ohne-adresse":`);
 
   // the link brings the code, and says nothing about whether it is right
   await app.settings[NAME].open(false);

@@ -15,7 +15,8 @@ Opening a link only looks, so mail scanners can't use it up; a button there crea
 
 With a mail account (`messaging.email.address`) owners also get the address of their new site, and can ask for a
 login link: once, for 10 minutes, to the address the site was created with. Whether it owns a site is not said.
-All mails have a fixed text, as strangers decide where they go.
+All mails have a fixed text, as strangers decide where they go. After sending, a button leads to the mailbox of the
+large providers (`MAILBOXES` in [pub/main.js](pub/main.js)).
 
 The text below the button is edited on the page: link your rules there. `reserved` are names nobody gets,
 `perHour` how many forms a visitor may send, `perDay` how many mails an address may get.

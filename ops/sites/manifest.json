@@ -8,6 +8,7 @@
     "QUIRKS.md",
     "README.md",
     "lib/Pool.ts",
+    "lib/home.ts",
     "lib/limits.ts",
     "lib/owner.ts",
     "lib/socket.ts",
