@@ -4,6 +4,7 @@ import { html } from "@qino/pub/html.js";
 import { t as T } from "@qino/pub/t.js";
 
 import { alike, dominant, isDark, palettes, toOklch } from "./colors.js";
+import { backVars } from "./backs.js";
 import { add, chance, CHOICES, COLORS, family, fontVars, HUES, MANY, PAIRS, samples, words } from "./design.js";
 
 const t = T.in("cms.layout.studio.1");
@@ -12,7 +13,7 @@ const TITLES = {
   nav: t`Position`, scheme: t`Light or dark`, width: t`Content width`, head: t`Header`, foot: t`Footer`, brand: t`Logo and name`,
   mark: t`Current page`, read: t`Size of text`, align: t`Alignment`, button: t`Buttons`,
   pair: t`Pairs`, size: t`Size of headings`, weight: t`Weight of headings`, shape: t`Corners`, space: t`Spacing`,
-  card: t`Cards`, back: t`Pattern`, hero: t`Opening`, accent: t`Accent of headings`, band: t`Sections`, picture: t`Pictures`,
+  card: t`Cards`, back: t`Any number together`, hero: t`Opening`, accent: t`Accent of headings`, band: t`Sections`, picture: t`Pictures`,
 };
 const LABELS = {
   nav: { top: t`Top`, center: t`Centered`, side: t`Side`, float: t`Floating`, menu: t`Menu button` },
@@ -32,7 +33,12 @@ const LABELS = {
   shape: { square: t`Square`, soft: t`Soft`, round: t`Round` },
   space: { compact: t`Compact`, normal: t`Medium`, airy: t`Airy` },
   card: { line: t`Line`, tint: t`Tinted`, lift: t`Raised` },
-  back: { glow: t`Glow`, dots: t`Dots`, grid: t`Grid`, rings: t`Rings`, waves: t`Waves` },
+  back: {
+    glow: t`Glow`, dawn: t`Dawn`, aurora: t`Northern lights`, spots: t`Spots`, dots: t`Dots`, lines: t`Lines`, grid: t`Grid`,
+    stripes: t`Stripes`, bands: t`Bands`, checks: t`Checks`, plus: t`Plus`, zigzag: t`Zigzag`, waves: t`Waves`, scales: t`Scales`,
+    honey: t`Honeycomb`, triangles: t`Triangles`, diamonds: t`Diamonds`, bricks: t`Bricks`, rings: t`Rings`, rays: t`Rays`, bubbles: t`Bubbles`,
+    contours: t`Contour lines`, confetti: t`Confetti`, stars: t`Stars`, hearts: t`Hearts`, leaves: t`Leaves`, flowers: t`Flowers`, paper: t`Paper`,
+  },
   hero: { fade: t`Gradient`, tint: t`Tinted`, fill: t`Color` },
   accent: { color: t`Color`, fade: t`Gradient`, marker: t`Marker`, line: t`Line` },
   band: { line: t`Line`, tint: t`Tinted`, slant: t`Slanted` },
@@ -47,7 +53,7 @@ const KINDS = { "*": t`Recommended`, "": t`All`, s: t`Sans serif`, r: t`Serif`, 
 const FIRST = {
   color: ["forest", "blue", "violet", "terracotta", "honey", "black"], nav: ["top", "center", "side"],
   pair: ["clear", "soft", "elegant", "classic"], shape: ["square", "soft", "round"],
-  back: ["glow", "dots", "grid", "waves"],
+  back: ["glow", "aurora", "dots", "grid", "stripes", "waves", "honey", "rays", "contours", "leaves", "confetti", "paper"],
 };
 
 let bar; // one at a time
@@ -87,7 +93,7 @@ async function show(node, stored, page, ui) {
     nav: (value) => html`<i class="-mini -${value}" aria-hidden=true><b></b><em></em></i>`,
     pair: (value) => html`<i class=-sample data-pair="${value}" aria-hidden=true>Aa</i>`,
     shape: (value) => html`<i class="-corner -${value}" aria-hidden=true></i>`,
-    back: (value) => html`<i class="-ground -${value}" aria-hidden=true></i>`,
+    back: (value) => html`<i class=-ground style="${backVars([value]).map(([name, css]) => `${name}:${css}`).join(";")}" aria-hidden=true></i>`,
   };
   const dots = (hues) => html`<div class=-seeds>${hues.map((hue) => html`<button type=button class="-dot u2-unstyle" data-seed="${HUES[hue]}" style="background:${HUES[hue]}" aria-label="${HUES[hue]}"></button>`)}</div>`;
   const first = (key) => html.async`<div class=-first>${FIRST[key].map((value) =>
@@ -139,8 +145,9 @@ async function show(node, stored, page, ui) {
         ${radios("size")}${radios("weight")}${check("caps")}${radios("read")}`)}
       ${row("shape", t`Shapes`, first("shape"), html.async`
         ${radios("shape", drawn.shape)}${["button", "card", "align", "width", "space"].map((key) => radios(key))}`)}
-      ${row("extra", t`Special`, first("back"), html.async`
-        ${radios("back", drawn.back)}${radios("hero")}${check("tall")}
+      ${row("back", t`Background`, first("back"), radios("back", drawn.back))}
+      ${row("extra", t`Special`, "", html.async`
+        ${radios("hero")}${check("tall")}
         ${["accent", "band", "picture"].map((key) => radios(key))}${check("motion")}${check("up")}
         ${stored.files.length ? html.async`<details><summary>${t`For developers`}</summary>${stored.files.map((f) => html`<a target=_blank rel=noopener data-key="${f.key}" href="${f.url}">${f.key}</a>`)}</details>` : ""}`)}
     </div>
@@ -184,6 +191,7 @@ async function show(node, stored, page, ui) {
     for (const key of Object.keys({ ...CHOICES, ...MANY })) page.dataset[key] = now.design[key];
     for (const key of touched) root.style.setProperty(COLORS[key], now.brand[key]);
     for (const [name, value] of fontVars(now.design, fonts)) root.style.setProperty(name, value);
+    for (const [name, value] of backVars(words(now.design.back))) page.style.setProperty(name, value);
   };
   const pair = () => Object.keys(PAIRS).find((key) => PAIRS[key][0] === now.design.heading && PAIRS[key][1] === now.design.text);
   const has = (key, value) => key in MANY ? words(now.design[key]).includes(value) : value === (key === "pair" ? pair() : now.design[key]);
@@ -210,7 +218,7 @@ async function show(node, stored, page, ui) {
     says("nav", LABELS.nav[now.design.nav]);
     says("font", now.design.heading || LABELS.pair.brand);
     says("shape", LABELS.shape[now.design.shape]);
-    says("extra", Promise.all(words(now.design.back).map((word) => LABELS.back[word])).then((names) => names.join(", ")));
+    says("back", Promise.all(words(now.design.back).map((word) => LABELS.back[word])).then((names) => names.join(", ")));
     says("colors", PALETTES[taken()] ?? "");
   };
   const logo = (src) => {
@@ -442,6 +450,11 @@ async function show(node, stored, page, ui) {
     const more = e.target.closest(".-more"), pick = e.target.closest("[data-pick]");
     if (more) return toggle(more.closest(".-row"), e.detail === 0);
     if (e.target.closest(".-done")) return shut(true);
+    if (pick?.dataset.pick in MANY) { // to look through them: one takes the place of the other, together they go beside the row
+      now.design[pick.dataset.pick] = now.design[pick.dataset.pick] === pick.value ? "" : pick.value;
+      sync();
+      return change(paint);
+    }
     if (pick) return box.querySelector(`input[name="${pick.dataset.pick}"][value="${pick.value}"]`).click();
     if (e.target.closest(".-suggest")) return wish();
     if (e.target.closest(".-chance")) return surprise();

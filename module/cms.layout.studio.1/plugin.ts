@@ -7,7 +7,8 @@ import { file as identityFile } from "@qino/qino/identity";
 import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
-import { CHOICES, COLORS, design, FONT_CDN, fontVars, MANY, sheets } from "./pub/design.js";
+import { backVars } from "./pub/backs.js";
+import { CHOICES, COLORS, design, FONT_CDN, fontVars, MANY, sheets, words } from "./pub/design.js";
 import FONTS from "./pub/fonts.json" with { type: "json" };
 import { ask, suggest } from "./pub/wish.js";
 
@@ -46,6 +47,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   link["@u2/css/base/nomotion.css"] = { rel: "stylesheet", media: "(prefers-reduced-motion)" };
   await u2.identity(ctx);
   const look = await chosen(node), fonts = new Set([look.text, look.heading].filter(Boolean));
+  if (look.back) inlineStyles.add(`#container.studio{${backVars(words(look.back)).map(([key, value]) => `${key}:${value}`).join(";")}}`);
   if (fonts.size) {
     for (const source of FONT_CDN) ctx.res.csp["style-src"][source] = true; // uncdn serves from this site what is listed here
     for (const font of fonts) for (const url of sheets(font, FONTS[font as keyof typeof FONTS])) styles.add(url);

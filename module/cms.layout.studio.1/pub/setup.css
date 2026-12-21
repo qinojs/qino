@@ -184,6 +184,8 @@
   }
   .-sample { display: block; font-style: normal; font-size: 2em; font-weight: 600; line-height: 1.3; }
 
+  .-back > div { grid-template-columns: repeat(4, minmax(0, 1fr)); label { padding-inline: .3em; } span { display: block; font-size: .85em; hyphens: auto; } }
+  [data-row=back] > .-first { grid-auto-flow: row; grid-template-columns: repeat(6, 1fr); .-tile { padding: 3px; } }
   .-pair > div { grid-template-columns: repeat(4, minmax(0, 1fr)); label { padding-inline: 0; } span { font-size: .88em; } }
   /* any number of them: each stands alone */
   .-many:not(.-back) {
@@ -214,17 +216,18 @@
     button:hover { background: color-mix(in oklab, currentColor 18%, transparent); }
   }
 
-  /* The patterns, as in main.css */
+  /* The backgrounds in small, as main.css draws them */
   .-ground {
+    --accent: var(--color-light);
+    position: relative;
     display: block;
     block-size: 36px;
     border-radius: var(--radius);
     background: var(--color-area);
-    &.-glow { background: radial-gradient(circle at 80% 10%, var(--color), transparent 60%), radial-gradient(circle at 5% 100%, var(--color-light), transparent 60%), var(--color-area); }
-    &.-dots { background: radial-gradient(circle, var(--color) 1.3px, transparent 1.8px) 0 0 / 9px 9px var(--color-area); }
-    &.-grid { background: linear-gradient(var(--color) 1px, transparent 1px) 0 0 / 11px 11px, linear-gradient(90deg, var(--color) 1px, transparent 1px) 0 0 / 11px 11px, var(--color-area); }
-    &.-rings { background: repeating-radial-gradient(circle at 90% 10%, transparent 0 7px, var(--color) 8px 9px), var(--color-area); }
-    &.-waves::before { content: ""; display: block; block-size: 100%; background: var(--color); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='9'%3E%3Cpath d='M0 4.5q7.500-7 15 0t15 0' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E"); }
+    overflow: hidden;
+    &::before, &::after { content: ""; position: absolute; inset: 0; }
+    &::before { zoom: .07; opacity: .7; background: var(--back-paint); }
+    &::after { zoom: .6; opacity: .8; background: var(--color); mask: var(--back-mask); }
   }
   .-back .-ground { margin-block-end: 5px; }
 

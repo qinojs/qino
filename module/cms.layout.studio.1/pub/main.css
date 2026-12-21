@@ -353,31 +353,14 @@ body:has(> #container.studio) {
 #container.studio {
   --air-y: calc(clamp(2.5rem, 6vw, 5rem) * var(--air, 1));
 
-  /* Behind the page: a glow, and a color that shows through a mask of all patterns */
+  /* Behind the page: color, and a pattern the color shows through (backs.js) */
   &:not([data-back=""]) {
     position: relative;
     isolation: isolate;
-    &::before, &::after { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-    &:is([data-back~=dots], [data-back~=grid], [data-back~=rings], [data-back~=waves])::after {
-      content: "";
-      background: var(--color);
-      opacity: .22;
-      --none: linear-gradient(#0000, #0000);
-      mask: var(--dots, var(--none)), var(--grid, var(--none)), var(--rings, var(--none)), var(--waves, var(--none));
-    }
+    &::before, &::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+    &::before { opacity: .3; background: var(--back-paint); }
+    &::after { opacity: .22; background: var(--color); mask: var(--back-mask); }
   }
-  &[data-back~=glow]::before {
-    content: "";
-    opacity: .3;
-    background:
-      radial-gradient(45rem 32rem at 88% 4rem, var(--color), transparent 70%),
-      radial-gradient(40rem 30rem at 0% 34rem, var(--accent), transparent 70%),
-      radial-gradient(50rem 36rem at 100% 100%, var(--accent), transparent 70%);
-  }
-  &[data-back~=dots]::after { --dots: radial-gradient(circle, #000 1.5px, transparent 2px) 0 0 / 22px 22px; }
-  &[data-back~=grid]::after { --grid: linear-gradient(#000 1px, transparent 1px) 0 0 / 44px 44px, linear-gradient(90deg, #000 1px, transparent 1px) 0 0 / 44px 44px; }
-  &[data-back~=rings]::after { --rings: repeating-radial-gradient(circle at 92% 8rem, transparent 0 46px, #000 47px 48px); }
-  &[data-back~=waves]::after { --waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='28'%3E%3Cpath d='M0 14q30-22 60 0t60 0' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E"); }
 
   /* The first section, where it has the title of the page */
   #content > * > [qcms-mod="cont.section"]:first-child:has(h1) {

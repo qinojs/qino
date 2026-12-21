@@ -8,6 +8,7 @@ import { assertEquals, assertRejects, assertStringIncludes, testContext } from "
 import { designFor } from "../mod.ts";
 import { cms as layout } from "../plugin.ts";
 import { alike, dominant, isDark, palettes, toHex, toOklch } from "../pub/colors.js";
+import { BACKS, backVars } from "../pub/backs.js";
 import { chance, CHOICES, design, fontVars, MANY, PAIRS, sheets } from "../pub/design.js";
 import { ask, ASPECTS, suggest } from "../pub/wish.js";
 import fonts from "../pub/fonts.json" with { type: "json" };
@@ -74,6 +75,13 @@ function weighed(given: Record<string, Record<string, number>>, asked: string[] 
   };
 }
 
+test("studio: every background draws something, and none breaks out of its style", () => {
+  for (const key of BACKS) {
+    const [paint, mask] = backVars([key]).map(([, value]) => value);
+    assertEquals([key, (paint !== "none") !== (mask !== backVars([])[1][1]), /[<>;{}]/.test(paint + mask)], [key, true, false]);
+  }
+});
+
 test("studio: a wish only offers what can be chosen", () => {
   const { content, questions } = ask("Ein Bauernhof", design({ nav: "side" }, fonts));
   assertStringIncludes(content, "Ein Bauernhof");
@@ -134,10 +142,13 @@ test("studio: every choice is an attribute, the labels are translated, a new pag
     assertStringIncludes(out, "<h1>Example &amp; more</h1>");
     assertStringIncludes(out, "Skip to content");
     assertEquals([...f.ctx.res.html.styles].some((s) => s.includes("fontsource")), false);
-    await (await f.cm.layoutPage(NAME)).settings.design({ nav: "side", heading: "Playfair Display", text: "Inter" });
+    assertEquals([...f.ctx.res.html.inlineStyles].some((s) => s.includes("--back-")), false);
+    await (await f.cm.layoutPage(NAME)).settings.design({ back: "waves glow", nav: "side", heading: "Playfair Display", text: "Inter" });
     assertStringIncludes(await f.render(), `data-nav="side"`);
     assertEquals([...f.ctx.res.html.styles].filter((s) => s.includes("fontsource")).length, 2);
     assertEquals([...f.ctx.res.html.inlineStyles].some((s) => s.includes(`--font-heading:"Playfair Display Variable", serif`)), true);
+    const [[, paint], [, mask]] = backVars(["glow", "waves"]);
+    assertEquals([...f.ctx.res.html.inlineStyles].some((s) => s.includes(`--back-paint:${paint};--back-mask:${mask}`)), true);
   } finally { await f.close(); }
 });
 

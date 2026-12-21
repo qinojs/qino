@@ -25,7 +25,9 @@ title, which keeps them open. On a phone they cover the bar.
   packaged by Fontsource). Visitors get them from this site, through `uncdn`; only the open setup bar asks the CDN.
   *Standard* is the identity's font, else the device's.
 - **Shapes:** corners, buttons filled or outlined, entries of a list as cards, text on the left or centered, content width (u2's `--width`), spacing.
-- **Special:** a pattern behind the page, the opening (the first section, where it holds the page's title), an accent for
+- **Background:** color or a pattern behind the page ([pub/backs.js](pub/backs.js)). In the bar one takes the place of the
+  other, beside it any number go together.
+- **Special:** the opening (the first section, where it holds the page's title), an accent for
   headings, how sections are told apart, how pictures are framed, sections that appear softly, a button to the top.
 - **Surprise me:** a design by chance, of what goes together (`chance` in [pub/design.js](pub/design.js)); a logo keeps its colors.
 - **Beside the rest:** the mark of the current page, logo with or without the name, header and footer (line, color, shadow, frosted glass) with the navigation,
