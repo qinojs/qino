@@ -44,6 +44,9 @@ const MASKS = {
 
 export const BACKS = [...Object.keys(PAINTS), ...Object.keys(MASKS)];
 
+/** Whether it is a pattern: only these have a size. @param {string} key */
+export const isPattern = (key) => Object.hasOwn(MASKS, key);
+
 /** What is chosen as CSS variables. @param {string[]} chosen @returns {[string, string][]} */
 export const backVars = (chosen) => [["--back-paint", PAINTS, "none"], ["--back-mask", MASKS, "linear-gradient(#0000, #0000)"]]
   .map(([name, all, none]) => [name, chosen.filter((key) => Object.hasOwn(all, key)).map((key) => all[key]).join(", ") || none]);

@@ -360,6 +360,10 @@ body:has(> #container.studio) {
     &::before, &::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
     &::before { opacity: .3; background: var(--back-paint); }
     &::after { opacity: .22; background: var(--color); mask: var(--back-mask); }
+    &[data-strength=soft] { &::before { opacity: .15; } &::after { opacity: .11; } }
+    &[data-strength=strong] { &::before { opacity: .42; } &::after { opacity: .4; } } /* text on it has to stay readable */
+    &[data-scale=small]::after { zoom: .6; }
+    &[data-scale=large]::after { zoom: 1.8; }
   }
 
   /* The first section, where it has the title of the page */

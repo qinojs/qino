@@ -4,7 +4,7 @@ import { html } from "@qino/pub/html.js";
 import { t as T } from "@qino/pub/t.js";
 
 import { alike, dominant, isDark, palettes, toOklch } from "./colors.js";
-import { backVars } from "./backs.js";
+import { backVars, isPattern } from "./backs.js";
 import { add, chance, CHOICES, COLORS, family, fontVars, HUES, MANY, PAIRS, samples, words } from "./design.js";
 
 const t = T.in("cms.layout.studio.1");
@@ -13,7 +13,7 @@ const TITLES = {
   nav: t`Position`, scheme: t`Light or dark`, width: t`Content width`, head: t`Header`, foot: t`Footer`, brand: t`Logo and name`,
   mark: t`Current page`, read: t`Size of text`, align: t`Alignment`, button: t`Buttons`,
   pair: t`Pairs`, size: t`Size of headings`, weight: t`Weight of headings`, shape: t`Corners`, space: t`Spacing`,
-  card: t`Cards`, back: t`Any number together`, hero: t`Opening`, accent: t`Accent of headings`, band: t`Sections`, picture: t`Pictures`,
+  card: t`Cards`, strength: t`Strength`, scale: t`Size`, back: t`Any number together`, hero: t`Opening`, accent: t`Accent of headings`, band: t`Sections`, picture: t`Pictures`,
 };
 const LABELS = {
   nav: { top: t`Top`, center: t`Centered`, side: t`Side`, float: t`Floating`, menu: t`Menu button` },
@@ -25,6 +25,8 @@ const LABELS = {
   brand: { both: t`Both`, logo: t`Only logo` },
   pair: { brand: t`Standard`, clear: t`Clear`, soft: t`Soft`, elegant: t`Elegant`, classic: t`Classic`, technical: t`Technical`,
     playful: t`Playful`, handmade: t`Handmade`, graceful: t`Graceful`, rustic: t`Rustic`, poster: t`Poster` },
+  strength: { soft: t`Delicate`, normal: t`Medium`, strong: t`Strong` },
+  scale: { small: t`Small`, normal: t`Medium`, large: t`Large` },
   size: { quiet: t`Small`, normal: t`Medium`, loud: t`Large` },
   weight: { light: t`Light weight`, normal: t`Medium`, bold: t`Bold` },
   read: { small: t`Small`, normal: t`Medium`, large: t`Large` },
@@ -145,7 +147,7 @@ async function show(node, stored, page, ui) {
         ${radios("size")}${radios("weight")}${check("caps")}${radios("read")}`)}
       ${row("shape", t`Shapes`, first("shape"), html.async`
         ${radios("shape", drawn.shape)}${["button", "card", "align", "width", "space"].map((key) => radios(key))}`)}
-      ${row("back", t`Background`, first("back"), radios("back", drawn.back))}
+      ${row("back", t`Background`, first("back"), html.async`${radios("strength")}${radios("scale")}${radios("back", drawn.back)}`)}
       ${row("extra", t`Special`, "", html.async`
         ${radios("hero")}${check("tall")}
         ${["accent", "band", "picture"].map((key) => radios(key))}${check("motion")}${check("up")}
@@ -202,6 +204,8 @@ async function show(node, stored, page, ui) {
     for (const [key, value] of Object.entries(now.brand)) $(`[name="${key}"]`).value = value;
     for (const key of Object.keys(CHECKS)) $(`[name=${key}]`).checked = now.design[key] === "yes";
     $(".-check.-stick").hidden = ["side", "float"].includes(now.design.nav) || has("head", "blur"); // they always stay
+    $("fieldset.-strength").disabled = !now.design.back; // without effect, but in place: the tiles below must not jump
+    $("fieldset.-scale").disabled = !words(now.design.back).some(isPattern);
     $("[name=foot][value=blur]").parentNode.hidden = !now.design.back; // nothing would show through
     for (const button of box.querySelectorAll("[data-for]")) {
       const font = now.design[button.dataset.for], name = button.querySelector("b");

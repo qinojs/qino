@@ -170,6 +170,7 @@
     img { max-block-size: 100%; max-inline-size: 75%; }
   }
 
+  .-choice:disabled { opacity: .45; label, input { cursor: default; } }
   .-choice {
     & > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 3px; border-radius: var(--radius); background: var(--color-area); }
     label { position: relative; padding: .45em .3em; border-radius: var(--radius); text-align: center; cursor: pointer; }
