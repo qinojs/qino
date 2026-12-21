@@ -17,6 +17,8 @@ export const CHOICES = {
   read: ["normal", "small", "large"], // size of the text
   align: ["start", "center"],
   button: ["fill", "line"],
+  control: ["normal", "small", "large"], // size of buttons and fields
+  stretch: ["no", "yes"], // fields as wide as there is room
   shape: ["soft", "square", "round"],
   space: ["normal", "compact", "airy"],
   tall: ["no", "yes"], // it fills the screen, on the home page
@@ -30,6 +32,7 @@ export const MANY = {
   head: ["line", "tint", "fill", "shadow", "blur"], // blur: the page shows through, so it stays in view
   foot: ["line", "tint", "fill", "shadow", "blur"],
   card: ["line", "tint", "lift"], // entries of a list
+  field: ["line", "tint", "bold"], // to fill in
   back: BACKS, // behind the page
   hero: ["fade", "tint", "fill"], // the first section, where it has the title of the page
   accent: ["color", "fade", "marker", "line"], // of the headings
@@ -43,7 +46,7 @@ export const EITHER = { head: ["tint", "fill"], foot: ["tint", "fill"], hero: ["
 /** What goes together, for a design by chance: one of each. */
 const CHANCE = {
   nav: ["top", "top", "center", "float", "side"], head: ["", "", "line", "tint", "line tint", "shadow", "blur", "shadow blur"], foot: ["line", "tint", "fill"], mark: ["line", "fill", "bold", "line bold"],
-  size: ["normal", "loud", "loud"], shape: ["square", "soft", "round"], button: ["fill", "fill", "line"], align: ["start", "start", "center"],
+  size: ["normal", "loud", "loud"], shape: ["square", "soft", "round"], button: ["fill", "fill", "line"], field: ["", "", "line", "tint", "line tint", "bold"], align: ["start", "start", "center"],
   card: ["line", "tint", "lift", "tint lift", "line tint"], back: [...Array(10).fill(""), ...BACKS, "glow dots", "glow grid", "dawn waves"], strength: ["normal", "normal", "normal", "soft", "soft", "strong"], scale: ["normal", "normal", "small", "large"], hero: ["", "fade", "tint", "fill", "fade fill"], tall: ["no", "yes"],
   accent: ["", "color", "fade", "marker", "line", "color line"], band: ["", "", "tint", "tint slant"], picture: ["", "shadow", "frame", "tilt", "shadow frame"], scheme: ["light", "light", "light", "dark"],
 };

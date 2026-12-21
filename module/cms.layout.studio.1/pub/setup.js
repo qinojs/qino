@@ -11,7 +11,7 @@ const t = T.in("cms.layout.studio.1");
 
 const TITLES = {
   nav: t`Position`, scheme: t`Light or dark`, width: t`Content width`, head: t`Header`, foot: t`Footer`, brand: t`Logo and name`,
-  mark: t`Current page`, read: t`Size of text`, align: t`Alignment`, button: t`Buttons`,
+  mark: t`Current page`, read: t`Size of text`, align: t`Alignment`, button: t`Buttons`, field: t`Fields`, control: t`Size`,
   pair: t`Pairs`, size: t`Size of headings`, weight: t`Weight of headings`, shape: t`Corners`, space: t`Spacing`,
   card: t`Cards`, strength: t`Strength`, scale: t`Size`, back: t`Any number together`, hero: t`Ground`, accent: t`Accent of headings`, band: t`Sections`, picture: t`Pictures`,
 };
@@ -32,6 +32,8 @@ const LABELS = {
   read: { small: t`Small`, normal: t`Medium`, large: t`Large` },
   align: { start: t`Left`, center: t`Centered` },
   button: { fill: t`Filled`, line: t`Outlined` },
+  field: { line: t`Line`, tint: t`Tinted`, bold: t`Strong` },
+  control: { small: t`Small`, normal: t`Medium`, large: t`Large` },
   shape: { square: t`Square`, soft: t`Soft`, round: t`Round` },
   space: { compact: t`Compact`, normal: t`Medium`, airy: t`Airy` },
   card: { line: t`Line`, tint: t`Tinted`, lift: t`Raised` },
@@ -47,14 +49,14 @@ const LABELS = {
   picture: { shadow: t`Shadow`, frame: t`Offset`, tilt: t`Photo`, mono: t`Grey` },
 };
 /** Yes or no. */
-const CHECKS = { stick: t`Stays visible when scrolling`, caps: t`Headings in capitals`, tall: t`Opening fills the screen`, motion: t`Sections appear softly`, up: t`Button to the top` };
+const CHECKS = { stretch: t`Fields in full width`, stick: t`Stays visible when scrolling`, caps: t`Headings in capitals`, tall: t`Opening fills the screen`, motion: t`Sections appear softly`, up: t`Button to the top` };
 const PALETTES = { clear: t`Clear`, tinted: t`Tinted`, warm: t`Warm`, strong: t`Strong`, swapped: t`Swapped` };
 const COLOR_NAMES = { primaryColor: t`Main color`, accentColor: t`Accent`, backgroundColor: t`Background` };
 const KINDS = { "*": t`Recommended`, "": t`All`, s: t`Sans serif`, r: t`Serif`, d: t`Display`, h: t`Handwriting`, m: t`Monospace` };
 /** What a row of the bar offers at once, the rest is beside it. */
 const FIRST = {
   color: ["forest", "blue", "violet", "terracotta", "honey", "black"], nav: ["top", "center", "side"],
-  pair: ["clear", "soft", "elegant", "classic"], shape: ["square", "soft", "round"],
+  pair: ["clear", "soft", "elegant", "classic"], shape: ["square", "soft", "round"], field: ["line", "tint", "bold"],
   hero: ["fade", "tint", "fill"], width: ["narrow", "normal", "wide", "full"],
   back: ["glow", "aurora", "dots", "grid", "stripes", "waves", "honey", "rays", "contours", "leaves", "confetti", "paper"],
 };
@@ -96,6 +98,7 @@ async function show(node, stored, page, ui) {
     nav: (value) => html`<i class="-mini -${value}" aria-hidden=true><b></b><em></em></i>`,
     hero: (value) => html`<i class="-mini -${value}" aria-hidden=true><b></b><em></em></i>`,
     width: (value) => html`<i class="-mini -${value}" aria-hidden=true><em></em></i>`,
+    field: (value) => html`<i class="-input -${value}" aria-hidden=true>Abc</i>`,
     pair: (value) => html`<i class=-sample data-pair="${value}" aria-hidden=true>Aa</i>`,
     shape: (value) => html`<i class="-corner -${value}" aria-hidden=true></i>`,
     back: (value) => html`<i class=-ground style="${backVars([value]).map(([name, css]) => `${name}:${css}`).join(";")}" aria-hidden=true></i>`,
@@ -153,7 +156,9 @@ async function show(node, stored, page, ui) {
       ${row("width", t`Content`, first("width"), html.async`
         ${radios("width", drawn.width)}${["align", "space", "band"].map((key) => radios(key))}${check("motion")}`)}
       ${row("shape", t`Shapes`, first("shape"), html.async`
-        ${radios("shape", drawn.shape)}${["button", "card", "picture"].map((key) => radios(key))}`)}
+        ${radios("shape", drawn.shape)}${["card", "picture"].map((key) => radios(key))}`)}
+      ${row("field", t`Buttons and fields`, first("field"), html.async`
+        ${radios("field", drawn.field)}${check("stretch")}${radios("button")}${radios("control")}`)}
       ${stored.files.length ? html.async`<details><summary>${t`For developers`}</summary>${stored.files.map((f) => html`<a target=_blank rel=noopener data-key="${f.key}" href="${f.url}">${f.key}</a>`)}</details>` : ""}
     </div>
     <footer class=-foot><button type=submit>${t`Apply`}</button><button type=button class="-cancel -tile u2-unstyle">${t`Cancel`}</button></footer>
@@ -226,7 +231,7 @@ async function show(node, stored, page, ui) {
     says("font", now.design.heading || LABELS.pair.brand);
     says("shape", LABELS.shape[now.design.shape]);
     says("width", LABELS.width[now.design.width]);
-    for (const key of ["back", "hero"]) says(key, Promise.all(words(now.design[key]).map((word) => LABELS[key][word])).then((names) => names.join(", ")));
+    for (const key of ["back", "hero", "field"]) says(key, Promise.all(words(now.design[key]).map((word) => LABELS[key][word])).then((names) => names.join(", ")));
     says("colors", PALETTES[taken()] ?? "");
     keep();
   };

@@ -29,7 +29,8 @@ title, which keeps them open. On a phone they cover the bar.
   on the page. Logo with or without the name, the mark of the current page, line, color, shadow and frosted glass for both.
 - **Opening:** the ground of the first section, where it holds the page's title; it may fill the screen.
 - **Content:** width (u2's `--width`), alignment, spacing, how sections are told apart, whether they appear softly.
-- **Shapes:** corners, buttons, entries of a list as cards, how pictures are framed.
+- **Shapes:** corners, entries of a list as cards, how pictures are framed.
+- **Buttons and fields:** filled or outlined buttons, fields with a frame, a line or a tint, their size and width.
 - **Undo** takes back every change, step by step, until the bar is closed.
 - **Surprise me:** a design by chance, of what goes together (`chance` in [pub/design.js](pub/design.js)); a logo keeps its colors.
 - **From a text:** `designFor(app, text)` ([mod.ts](mod.ts)) gives the site the likeliest design for a description, such as
@@ -38,7 +39,8 @@ title, which keeps them open. On a phone they cover the bar.
 ## How it works
 
 One [template](template.html) for every look. Each choice is a data attribute on `#container`, the rest is
-[CSS](pub/main.css), which is why a click needs no request. The bar is part of the CMS's own
+[CSS](pub/main.css), which is why a click needs no request. The CSS sets u2's variables where there is one (`--gap`,
+`--radius`, `--shadow-*`, `--control-*`, `--line-width`), so u2's own components follow; names of its own never reuse one of u2's. The bar is part of the CMS's own
 interface (`cms.panelRoot`), so it looks like the chosen CMS theme and the design it changes does not reach it.
 [pub/design.js](pub/design.js) lists the choices (one of each in `CHOICES`, any number together in `MANY`) for server
 and browser; a new one needs an entry there, its labels in [pub/setup.js](pub/setup.js) and its CSS.
