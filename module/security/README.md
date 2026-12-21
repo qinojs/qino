@@ -25,9 +25,10 @@ Built-in reports, each in its own file under `lib/`:
 - `robotsHoneypot` — with [`seo`](../seo/), `robots.txt` disallows a random path (new on every
   start) that nothing links to. Whoever requests it ignored robots.txt.
 - `betaHoneypots` (off by default, `security.betaHoneypots`) — isolated experimental honeypots in
-  `lib/betaHoneypots.ts`: decoy follow-up links on the `robots.txt` trap path, an HTML comment
+  `lib/betaHoneypots.ts`, apart from `robotsHoneypot`: an own `robots.txt` trap path with decoy follow-up links, an HTML comment
   and hidden `Disallow`ed link on `html-ready`, and unambiguous exploit patterns in decoded
-  path/query (`../`, `union select`, `<script`, `xdebug_session_start=`, `;cat`/`;wget`/`;curl`).
+  path/query (`${jndi:`, `union select`, `<script`, `/etc/passwd`, `php://`, NUL, `xdebug_session_start=`,
+  `;cat`/`;wget`/`;curl`; `../` in the path only). Checked on `route`, so superusers are exempt.
 - `pathReports` — suspicious paths (`.env`, `.git`, `phpinfo`, …) are reported with a high weight
   and answered with 404 before sessions, static files or routing, even if the path exists. A 404
   on a path of another system (`*.php`, `wp-admin`, `js/`, …) counts lightly. Right after

@@ -26,8 +26,8 @@ export async function init(app: App, { signal }: { signal: AbortSignal }): Promi
   app.on("suspicious", ({ ctx, weight = 1, reason = "" }) => reportCtx(ctx, weight, reason), { signal });
   app.on("request-start", ({ request, peerAddr }) => gate(app, request, peerAddr), { signal });
 
-  const trap = robotsHoneypot(app, signal);
-  betaHoneypots(app, signal, trap);
+  robotsHoneypot(app, signal);
+  betaHoneypots(app, signal);
   suspiciousPaths(app, signal);
   foreignPaths(app, signal);
 }
