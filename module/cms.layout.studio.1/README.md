@@ -8,7 +8,7 @@ Each row of the bar offers a few choices at once. All of them open beside it: un
 title, which keeps them open. On a phone they cover the bar.
 
 - **At the top** are the three ways that change many choices at once: in words, from a logo, by chance. A line below says so
-  and what just happened, and each of them can be undone, one after the other.
+  and what just happened.
 - **In words:** where the app has a model ([ai](../ai/), optional), the owner describes the website or asks for a change.
   In one call the model weighs the choices that are here, one question per aspect ([pub/wish.js](pub/wish.js)); its
   likeliest answers become up to three suggestions. It invents nothing, and a logo's colors stay unless others are asked for.
@@ -19,20 +19,19 @@ title, which keeps them open. On a phone they cover the bar.
   logo's are one click away. Nothing stores which it is: the colors still equal a suggestion, or they do not.
 - **Light, dark or by device:** the chosen colors are the day side, the night side is derived from them. Text, links and
   buttons are derived too, so that they stay readable.
-- **Navigation:** at the top, centered, at the side, floating or behind a menu button, and it may stay in view. Where the
-  list does not fit, `u2-responsive` turns it into the menu button. An optional button beside it is a text on the page.
 - **Font:** pairs that go together, or any Google font for headings and for text ([pub/fonts.json](pub/fonts.json), as
-  packaged by Fontsource). Visitors get them from this site, through `uncdn`; only the open setup bar asks the CDN.
-  *Standard* is the identity's font, else the device's.
-- **Shapes:** corners, buttons filled or outlined, entries of a list as cards, text on the left or centered, content width (u2's `--width`), spacing.
+  packaged by Fontsource), their size and weight, and an accent for headings. Visitors get the fonts from this site, through
+  `uncdn`; only the open setup bar asks the CDN. *Standard* is the identity's font, else the device's.
 - **Background:** color or a pattern behind the page ([pub/backs.js](pub/backs.js)). In the bar one takes the place of the
   other, beside it any number go together, in three strengths and, for patterns, three sizes.
-- **Special:** the opening (the first section, where it holds the page's title), an accent for
-  headings, how sections are told apart, how pictures are framed, sections that appear softly, a button to the top.
+- **Header and footer:** the navigation at the top, centered, at the side, floating or behind a menu button, and it may stay
+  in view. Where the list does not fit, `u2-responsive` turns it into the menu button. An optional button beside it is a text
+  on the page. Logo with or without the name, the mark of the current page, line, color, shadow and frosted glass for both.
+- **Opening:** the ground of the first section, where it holds the page's title; it may fill the screen.
+- **Content:** width (u2's `--width`), alignment, spacing, how sections are told apart, whether they appear softly.
+- **Shapes:** corners, buttons, entries of a list as cards, how pictures are framed.
+- **Undo** takes back every change, step by step, until the bar is closed.
 - **Surprise me:** a design by chance, of what goes together (`chance` in [pub/design.js](pub/design.js)); a logo keeps its colors.
-- **Beside the rest:** the mark of the current page, logo with or without the name, header and footer (line, color, shadow, frosted glass) with the navigation,
-  size, weight and capitals of the headings and the size of the text with the font.
-
 - **From a text:** `designFor(app, text)` ([mod.ts](mod.ts)) gives the site the likeliest design for a description, such as
   its title, without the bar. The same questions as for a wish; what the model is not sure of stays.
 

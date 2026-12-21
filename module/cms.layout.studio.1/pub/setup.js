@@ -13,7 +13,7 @@ const TITLES = {
   nav: t`Position`, scheme: t`Light or dark`, width: t`Content width`, head: t`Header`, foot: t`Footer`, brand: t`Logo and name`,
   mark: t`Current page`, read: t`Size of text`, align: t`Alignment`, button: t`Buttons`,
   pair: t`Pairs`, size: t`Size of headings`, weight: t`Weight of headings`, shape: t`Corners`, space: t`Spacing`,
-  card: t`Cards`, strength: t`Strength`, scale: t`Size`, back: t`Any number together`, hero: t`Opening`, accent: t`Accent of headings`, band: t`Sections`, picture: t`Pictures`,
+  card: t`Cards`, strength: t`Strength`, scale: t`Size`, back: t`Any number together`, hero: t`Ground`, accent: t`Accent of headings`, band: t`Sections`, picture: t`Pictures`,
 };
 const LABELS = {
   nav: { top: t`Top`, center: t`Centered`, side: t`Side`, float: t`Floating`, menu: t`Menu button` },
@@ -55,6 +55,7 @@ const KINDS = { "*": t`Recommended`, "": t`All`, s: t`Sans serif`, r: t`Serif`, 
 const FIRST = {
   color: ["forest", "blue", "violet", "terracotta", "honey", "black"], nav: ["top", "center", "side"],
   pair: ["clear", "soft", "elegant", "classic"], shape: ["square", "soft", "round"],
+  hero: ["fade", "tint", "fill"], width: ["narrow", "normal", "wide", "full"],
   back: ["glow", "aurora", "dots", "grid", "stripes", "waves", "honey", "rays", "contours", "leaves", "confetti", "paper"],
 };
 
@@ -88,11 +89,13 @@ async function show(node, stored, page, ui) {
 
   /** The choices of an aspect: one, or any number where they go together. */
   const radios = (key, draw) => html.async`<fieldset class="-choice -${key}${key in MANY ? " -many" : ""}"><legend>${TITLES[key]}</legend><div>${
-    Object.keys(LABELS[key]).map((value) => html.async`<label><input type=${key in MANY ? "checkbox" : "radio"} name="${key}" value="${value}">${draw?.(value) ?? ""}<span>${LABELS[key][value]}</span></label>`)
+    Object.keys(LABELS[key]).map((value) => html.async`<label title="${LABELS[key][value]}"><input type=${key in MANY ? "checkbox" : "radio"} name="${key}" value="${value}">${draw?.(value) ?? ""}<span>${LABELS[key][value]}</span></label>`)
   }</div></fieldset>`;
   const check = (key) => html.async`<label class="-check -${key}"><input type=checkbox name="${key}"><span>${CHECKS[key]}</span></label>`;
   const drawn = {
     nav: (value) => html`<i class="-mini -${value}" aria-hidden=true><b></b><em></em></i>`,
+    hero: (value) => html`<i class="-mini -${value}" aria-hidden=true><b></b><em></em></i>`,
+    width: (value) => html`<i class="-mini -${value}" aria-hidden=true><em></em></i>`,
     pair: (value) => html`<i class=-sample data-pair="${value}" aria-hidden=true>Aa</i>`,
     shape: (value) => html`<i class="-corner -${value}" aria-hidden=true></i>`,
     back: (value) => html`<i class=-ground style="${backVars([value]).map(([name, css]) => `${name}:${css}`).join(";")}" aria-hidden=true></i>`,
@@ -110,7 +113,7 @@ async function show(node, stored, page, ui) {
     </div>
   </section>`;
   box.innerHTML = await html.async`
-    <header class=-head><h2>${t`Set up website`}</h2></header>
+    <header class=-head><h2>${t`Set up website`}</h2><button type=button class="-undo u2-unstyle" hidden>${t`Undo`}</button></header>
     <div class=-body>
       <section class=-start>
         <h3>${t`Get a design suggested`}</h3>
@@ -126,7 +129,7 @@ async function show(node, stored, page, ui) {
           <button type=button class="-chance -tile u2-unstyle"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM19 15v5M16.5 17.5h5" /></svg><span>${t`Surprise me`}</span></button>
         </div>
         <div class=-looks></div>
-        <p class=-note><span class=-said role=status></span> <button type=button class="-undo -quiet u2-unstyle" hidden>${t`Undo`}</button></p>
+        <p class="-note -said" role=status></p>
       </section>
       <h3 class=-part>${t`Choose yourself`}</h3>
       ${row("colors", t`Colors`, dots(FIRST.color), html.async`
@@ -134,24 +137,24 @@ async function show(node, stored, page, ui) {
         <fieldset class=-palettes><legend>${t`Suggestions`}</legend><div></div></fieldset>
         ${radios("scheme")}
         <div class=-colors>${Object.keys(COLORS).map((key) => html.async`<label><input type=color name="${key}"><span>${COLOR_NAMES[key]}</span></label>`)}</div>`)}
-      ${row("nav", t`Navigation`, first("nav"), html.async`
-        ${radios("nav", drawn.nav)}
-        ${check("stick")}
-        ${radios("mark")}${radios("brand")}${radios("head")}${radios("foot")}`)}
       ${row("font", t`Font`, first("pair"), html.async`
         ${radios("pair", drawn.pair)}
         <div class=-own>
           <button type=button class="-tile u2-unstyle" popovertarget=studio-fonts data-for=heading><span>${t`Headings`}</span><b></b></button>
           <button type=button class="-tile u2-unstyle" popovertarget=studio-fonts data-for=text><span>${t`Text`}</span><b></b></button>
         </div>
-        ${radios("size")}${radios("weight")}${check("caps")}${radios("read")}`)}
+        ${radios("size")}${radios("weight")}${radios("accent")}${check("caps")}${radios("read")}`)}
+      ${row("back", t`Background`, first("back"), html.async`${radios("back", drawn.back)}${radios("strength")}${radios("scale")}`)}
+      ${row("nav", t`Header and footer`, first("nav"), html.async`
+        ${radios("nav", drawn.nav)}
+        ${check("stick")}
+        ${radios("brand")}${radios("mark")}${radios("head")}${radios("foot")}${check("up")}`)}
+      ${row("hero", t`Opening`, first("hero"), html.async`${radios("hero", drawn.hero)}${check("tall")}`)}
+      ${row("width", t`Content`, first("width"), html.async`
+        ${radios("width", drawn.width)}${["align", "space", "band"].map((key) => radios(key))}${check("motion")}`)}
       ${row("shape", t`Shapes`, first("shape"), html.async`
-        ${radios("shape", drawn.shape)}${["button", "card", "align", "width", "space"].map((key) => radios(key))}`)}
-      ${row("back", t`Background`, first("back"), html.async`${radios("strength")}${radios("scale")}${radios("back", drawn.back)}`)}
-      ${row("extra", t`Special`, "", html.async`
-        ${radios("hero")}${check("tall")}
-        ${["accent", "band", "picture"].map((key) => radios(key))}${check("motion")}${check("up")}
-        ${stored.files.length ? html.async`<details><summary>${t`For developers`}</summary>${stored.files.map((f) => html`<a target=_blank rel=noopener data-key="${f.key}" href="${f.url}">${f.key}</a>`)}</details>` : ""}`)}
+        ${radios("shape", drawn.shape)}${["button", "card", "picture"].map((key) => radios(key))}`)}
+      ${stored.files.length ? html.async`<details><summary>${t`For developers`}</summary>${stored.files.map((f) => html`<a target=_blank rel=noopener data-key="${f.key}" href="${f.url}">${f.key}</a>`)}</details>` : ""}
     </div>
     <footer class=-foot><button type=submit>${t`Apply`}</button><button type=button class="-cancel -tile u2-unstyle">${t`Cancel`}</button></footer>
     <div popover id=studio-fonts class=u2-card>
@@ -204,7 +207,7 @@ async function show(node, stored, page, ui) {
     for (const [key, value] of Object.entries(now.brand)) $(`[name="${key}"]`).value = value;
     for (const key of Object.keys(CHECKS)) $(`[name=${key}]`).checked = now.design[key] === "yes";
     $(".-check.-stick").hidden = ["side", "float"].includes(now.design.nav) || has("head", "blur"); // they always stay
-    $("fieldset.-strength").disabled = !now.design.back; // without effect, but in place: the tiles below must not jump
+    $("fieldset.-strength").disabled = !now.design.back; // without effect
     $("fieldset.-scale").disabled = !words(now.design.back).some(isPattern);
     $("[name=foot][value=blur]").parentNode.hidden = !now.design.back; // nothing would show through
     for (const button of box.querySelectorAll("[data-for]")) {
@@ -222,8 +225,10 @@ async function show(node, stored, page, ui) {
     says("nav", LABELS.nav[now.design.nav]);
     says("font", now.design.heading || LABELS.pair.brand);
     says("shape", LABELS.shape[now.design.shape]);
-    says("back", Promise.all(words(now.design.back).map((word) => LABELS.back[word])).then((names) => names.join(", ")));
+    says("width", LABELS.width[now.design.width]);
+    for (const key of ["back", "hero"]) says(key, Promise.all(words(now.design[key]).map((word) => LABELS[key][word])).then((names) => names.join(", ")));
     says("colors", PALETTES[taken()] ?? "");
+    keep();
   };
   const logo = (src) => {
     for (const brand of page.querySelectorAll(".-brand")) {
@@ -268,21 +273,31 @@ async function show(node, stored, page, ui) {
     sync();
   };
 
-  // ── Three ways to a design: described, from the logo, by chance. Each changes many choices at once, so each can be undone
-  const past = []; // what was there before each
+  // ── Back to what was there before
+  const past = [];
+  let settled; // what is there since the last change
   const state = () => ({ design: { ...now.design }, brand: { ...now.brand }, touched: [...touched], logo: now.logo, from: source });
-  /** What just happened, else what is going to. */
-  const tell = async (text) => {
+  const same = (a, b) => a.logo === b.logo && JSON.stringify([a.design, a.brand, a.touched.sort()]) === JSON.stringify([b.design, b.brand, b.touched.sort()]);
+  /** After every change: whatever is different now is a step. */
+  const keep = () => {
+    const is = state();
+    if (settled && !same(settled, is)) past.push(settled);
+    settled = is;
     $(".-undo").hidden = !past.length;
-    $(".-said").textContent = await (text ?? t`This changes the choices below. You can undo it.`);
   };
   const undo = () => {
-    const last = past.pop();
+    const last = settled = past.pop();
     $(".-looks").replaceChildren();
     if (last.logo !== now.logo) setLogo(last.logo);
     now.design.ink = last.design.ink;
     tell();
     return wear(last);
+  };
+
+  // ── Three ways to a design: described, from the logo, by chance. Each changes many choices at once, and says so
+  /** What just happened, else what is going to. */
+  const tell = async (text) => {
+    $(".-said").textContent = await (text ?? t`This changes the choices below. You can undo it.`);
   };
   const setLogo = (value) => { // undefined: the stored one
     now.logo = value;
@@ -292,11 +307,10 @@ async function show(node, stored, page, ui) {
   const choose = async (file) => {
     if (!file?.type.startsWith("image/")) return;
     const src = await dataUrl(file), rgba = await pixels(src), colors = dominant(rgba), kind = untouched() ? "clear" : taken();
-    past.push(state());
     now.logo = src;
     now.design.ink = isDark(rgba) ? "dark" : "any";
     change(() => { logo(src); paint(); });
-    if (!colors.length) return tell(t`The logo is in place.`);
+    if (!colors.length) { sync(); return tell(t`The logo is in place.`); }
     offer(...colors);
     if (kind) { take(offered[kind]); return tell(t`The colors are those of the logo now.`); }
     sync();
@@ -317,9 +331,11 @@ async function show(node, stored, page, ui) {
     now.brand = { ...brand };
     if (from) offer(...from);
     await ready();
+    const gone = [...touched].filter((key) => !own.includes(key));
+    touched.clear();
+    for (const key of own) touched.add(key);
     change(() => {
-      for (const key of touched) if (!own.includes(key)) { touched.delete(key); root.style.removeProperty(COLORS[key]); }
-      for (const key of own) touched.add(key);
+      for (const key of gone) root.style.removeProperty(COLORS[key]);
       paint();
     });
     sync();
@@ -333,7 +349,7 @@ async function show(node, stored, page, ui) {
     try {
       const { suggestions } = await node.api.post({ do: "suggest", wish: text, design: now.design, logo: !$(".-drop img").hidden });
       if (!suggestions.length) return tell(t`The AI can't answer right now. Please try again later.`);
-      past.push(base = { ...state(), palette: taken() });
+      base = { ...state(), palette: taken() };
       looks = suggestions.map(look);
       const title = await t`Suggestion`;
       $(".-looks").replaceChildren(...looks.length > 1 ? looks.map(({ design, brand }, i) => {
@@ -362,7 +378,7 @@ async function show(node, stored, page, ui) {
   /** A design by chance; a logo keeps its colors. */
   const surprise = async () => {
     const { design, color, palette } = chance();
-    past.push(base = { ...state(), palette: taken() });
+    base = { ...state(), palette: taken() };
     looks = [];
     $(".-looks").replaceChildren();
     const next = look({ design, palette, ...$(".-drop img").hidden && { color } });
@@ -467,9 +483,10 @@ async function show(node, stored, page, ui) {
     if (seed) { offer(seed.dataset.seed); return take(offered.clear); }
     if (file) return node.api.post({ do: "open", key: file.dataset.key }); // there before the editor asks for it
     if (e.target.closest(".-remove")) {
-      past.push(state());
       now.design.ink = "any";
+      now.logo = null;
       change(() => { setLogo(null); paint(); });
+      sync();
       return tell(t`The logo is removed.`);
     }
     if (e.target.closest(".-cancel")) {
@@ -575,7 +592,9 @@ async function show(node, stored, page, ui) {
   await styled;
   ui.append(bar);
   bar.showPopover();
-  root.style.margin = innerWidth > 800 ? `0 0 0 ${box.offsetWidth}px` : `0 0 ${box.offsetHeight}px`; // beside the page, on a phone below it
+  const fit = () => { root.style.margin = innerWidth > 800 ? `0 0 0 ${box.offsetWidth}px` : `0 0 ${box.offsetHeight}px`; }; // beside the page, on a phone below it
+  fit();
+  addEventListener("resize", () => { shut(); fit(); }, { signal });
   logo(stored.logo);
   await tell();
   const colors = stored.logo ? await pixels(stored.logo).then(dominant).catch(() => []) : [];
