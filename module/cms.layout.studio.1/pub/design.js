@@ -81,6 +81,12 @@ export const COLORS = { primaryColor: "--color", accentColor: "--accent", backgr
 /** @param {unknown} value */
 export const words = (value) => String(value ?? "").split(" ").filter(Boolean);
 
+/** A word more in one of MANY; what can't be together with it goes. @param {string} key @param {string} value @param {string} word */
+export const add = (key, value, word) => {
+  const others = EITHER[key]?.includes(word) ? EITHER[key] : [];
+  return MANY[key].filter((w) => w === word || words(value).includes(w) && !others.includes(w)).join(" ");
+};
+
 /** Only known choices, the rest as default.
  * @param {Record<string, unknown> | null} values @param {Record<string, string>} fonts fonts.json
  * @returns {Record<string, string>} */

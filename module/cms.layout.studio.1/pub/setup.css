@@ -33,7 +33,6 @@
     .-cancel { text-align: center; }
   }
 
-  .-said, .-hint { margin: .7em 0 0; &:empty { display: none; } }
   legend, .-own span { padding: 0; color: var(--gray); }
   legend { margin-block-end: .4em; background: none; }
   fieldset { margin: 1em 0 0; border: 0; padding: 0; min-inline-size: 0; background: none; box-shadow: none; }
@@ -114,6 +113,27 @@
     & > .-body > :first-child { margin-block-start: 0; }
   }
 
+  /* what changes many choices at once stands apart from the choices */
+  .-start {
+    margin-inline: calc(var(--space) * -1);
+    padding: var(--space);
+    background: var(--color-area);
+    & > * + * { margin-block-start: .7em; }
+    svg { inline-size: 1.3em; block-size: 1.3em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  }
+  .-ways {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .6em;
+    .-tile { display: flex; align-items: center; justify-content: center; gap: .5em; inline-size: 100%; block-size: calc(var(--rem) * 4.5); padding: .4em; background: var(--color-bg); }
+  }
+  .-logo {
+    position: relative;
+    .-remove { position: absolute; inset: 2px 2px auto auto; display: grid; place-items: center; inline-size: 1.9em; block-size: 1.9em; border-radius: 50%; background: var(--color-bg); cursor: pointer; }
+    .-remove:hover { color: var(--color); }
+  }
+  .-note { margin-block-end: 0; color: var(--gray); .-quiet { margin: 0; color: var(--color); } }
+  .-part { margin: calc(var(--space) * 1.1) 0 .8em; color: var(--gray); font-weight: normal; }
   .-wish {
     position: relative;
     textarea { display: block; inline-size: 100%; max-block-size: 12em; padding: .7em 3.4em .7em .8em; resize: none; field-sizing: content; }
@@ -129,7 +149,6 @@
       padding: 0;
       border-radius: 50%;
     }
-    svg { inline-size: 1.3em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   }
   .-looks, .-palettes > div {
     display: grid;
@@ -139,7 +158,6 @@
     button { display: flex; flex-wrap: wrap; align-items: center; gap: .3em; padding: .6em; }
   }
   .-looks {
-    margin-block-start: .9em;
     button { justify-content: center; background: var(--paper); color: #15181c; }
     [data-scheme=dark] { background: color-mix(in oklab, var(--paper) 12%, #101214); color: #fff; }
     b { inline-size: 100%; font-size: 1.8em; line-height: 1.3; text-align: center; }
@@ -148,18 +166,8 @@
 
   .-drop {
     position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 1em;
-    padding: .8em;
-    background: var(--color-bg);
-    border: 1.5px dashed var(--gray-light);
-    border-radius: var(--radius);
-    cursor: pointer;
-    &:hover { border-color: var(--color); }
     input { position: absolute; inset: 0; inline-size: auto; opacity: 0; cursor: pointer; }
-    img { max-block-size: 3em; max-inline-size: 45%; }
+    img { max-block-size: 100%; max-inline-size: 75%; }
   }
 
   .-choice {
@@ -204,8 +212,6 @@
     h2 { flex: 1; }
     button { display: flex; align-items: center; padding: .25em .8em; border-radius: 9em; box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 40%, transparent); font-size: .93em; cursor: pointer; }
     button:hover { background: color-mix(in oklab, currentColor 18%, transparent); }
-    .-undo { padding-inline: .5em; }
-    svg { inline-size: 1.4em; block-size: 1.4em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   }
 
   /* The patterns, as in main.css */

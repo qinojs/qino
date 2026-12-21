@@ -1,6 +1,6 @@
 // A wish in words becomes choices: a model answers one question per aspect of the design, and the likeliest
 // answers become up to three suggestions. It never invents a value, it only weighs the ones that are here.
-import { HUES, MANY, PAIRS, words } from "./design.js";
+import { add, HUES, MANY, PAIRS, words } from "./design.js";
 
 /** Per aspect what it is about, a question, and what each answer means. Keys of CHOICES are stored as they are. */
 export const ASPECTS = {
@@ -63,10 +63,11 @@ export function suggest(answers, current, logo) {
   // a change: only what stands out, for models see a little of everything in a short wish
   const most = Math.max(...keys.map((key) => yes(key + ABOUT)));
   const meant = whole ? keys : keys.filter((key) => yes(key + ABOUT) > most - MARGIN);
+  const has = (key, value) => key in MANY ? words(current[key]).includes(value) : value === current[key];
   const pick = (key, rank) => {
     // a change was clearly asked for: what is there already is not meant, though models tend to keep it
     const change = !whole && yes(key + ABOUT) >= SURE;
-    const ranked = Object.entries(answers[key].probabilities).filter(([value]) => !change || value !== current[key]).sort((a, b) => b[1] - a[1]), best = ranked[0];
+    const ranked = Object.entries(answers[key].probabilities).filter(([value]) => !change || !has(key, value)).sort((a, b) => b[1] - a[1]), best = ranked[0];
     const [value, p] = ranked[rank] ?? best;
     return p >= best[1] * CLOSE ? value : best[0];
   };
@@ -78,7 +79,7 @@ export function suggest(answers, current, logo) {
       if (key === "color") found.color = HUES[value];
       else if (key === "palette") found.palette = value;
       else if (key === "fonts") [design.heading, design.text] = PAIRS[value];
-      else if (ranks[key] || !whole || answers[key].probabilities[value] >= .5) design[key] = value;
+      else if (ranks[key] || !whole || answers[key].probabilities[value] >= .5) design[key] = key in MANY && !whole && value !== "plain" ? add(key, current[key], value) : value; // a change comes on top
     }
     return { design: Object.fromEntries(Object.entries(design).filter(([key, value]) => value !== current[key])), ...found };
   };

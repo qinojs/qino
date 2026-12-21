@@ -7,6 +7,8 @@ page opens it too, for a first visit.
 Each row of the bar offers a few choices at once. All of them open beside it: under the mouse, or with a click on its
 title, which keeps them open. On a phone they cover the bar.
 
+- **At the top** are the three ways that change many choices at once: in words, from a logo, by chance. A line below says so
+  and what just happened, and each of them can be undone, one after the other.
 - **In words:** where the app has a model ([ai](../ai/), optional), the owner describes the website or asks for a change.
   In one call the model weighs the choices that are here, one question per aspect ([pub/wish.js](pub/wish.js)); its
   likeliest answers become up to three suggestions. It invents nothing, and a logo's colors stay unless others are asked for.
@@ -26,7 +28,7 @@ title, which keeps them open. On a phone they cover the bar.
 - **Special:** a pattern behind the page, the opening (the first section, where it holds the page's title), an accent for
   headings, how sections are told apart, how pictures are framed, sections that appear softly, a button to the top.
 - **Surprise me:** a design by chance, of what goes together (`chance` in [pub/design.js](pub/design.js)); a logo keeps its colors.
-- **Beside the rest:** logo and name with the logo, the mark of the current page, header and footer (line, color, shadow, frosted glass) with the navigation,
+- **Beside the rest:** the mark of the current page, logo with or without the name, header and footer (line, color, shadow, frosted glass) with the navigation,
   size, weight and capitals of the headings and the size of the text with the font.
 
 - **From a text:** `designFor(app, text)` ([mod.ts](mod.ts)) gives the site the likeliest design for a description, such as

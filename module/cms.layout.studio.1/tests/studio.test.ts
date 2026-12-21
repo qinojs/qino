@@ -98,6 +98,8 @@ test("studio: a description gives three looks, a change only what was asked for"
   assertEquals(suggest(weighed({ ...look, scheme: { dark: .9, light: .1 } }, ["scheme"]), now, false), [{ design: { scheme: "dark" } }]);
   assertEquals(suggest(weighed(look, ["nav", "size"]), now, false), [{ design: { nav: "side", size: "loud" } }]);
   assertEquals(suggest(weighed({ shape: { soft: .8, round: .2 } }, ["shape"]), now, false), [{ design: { shape: "round" } }]); // asked, so not what it is already
+  const head = (current: string, wished: string) => suggest(weighed({ head: { [wished]: 1 } }, ["head"]), design({ head: current }, fonts), false)[0].design.head;
+  assertEquals([head("line tint", "shadow"), head("line tint", "fill"), head("", "blur"), head("line", "plain")], ["line tint shadow", "line fill", "blur", "plain"]); // comes on top
   const faint = { ...weighed({ scheme: { dark: 1 } }, ["scheme"]), palette_asked: { probabilities: { yes: .6 } } };
   assertEquals(suggest(faint, now, false), [{ design: { scheme: "dark" } }]); // what is asked for less clearly is not meant
 });

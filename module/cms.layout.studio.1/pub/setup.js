@@ -4,7 +4,7 @@ import { html } from "@qino/pub/html.js";
 import { t as T } from "@qino/pub/t.js";
 
 import { alike, dominant, isDark, palettes, toOklch } from "./colors.js";
-import { chance, CHOICES, COLORS, EITHER, family, fontVars, HUES, MANY, PAIRS, samples, words } from "./design.js";
+import { add, chance, CHOICES, COLORS, family, fontVars, HUES, MANY, PAIRS, samples, words } from "./design.js";
 
 const t = T.in("cms.layout.studio.1");
 
@@ -102,32 +102,34 @@ async function show(node, stored, page, ui) {
     </div>
   </section>`;
   box.innerHTML = await html.async`
-    <header class=-head><h2>${t`Set up website`}</h2>
-      <button type=button class="-undo u2-unstyle" title="${t`Undo`}" aria-label="${t`Undo`}" hidden><svg viewBox="0 0 24 24" aria-hidden=true><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" /></svg></button>
-      <button type=button class="-chance u2-unstyle">${t`Surprise me`}</button></header>
+    <header class=-head><h2>${t`Set up website`}</h2></header>
     <div class=-body>
-      ${stored.ai ? html.async`<section class=-ai>
-        <h3><label for=wish>${t`Describe your website`}</label></h3>
-        <div class=-wish>
-          <textarea id=wish name=wish rows=2 maxlength=1000 placeholder="${t`A small farm, calm and natural. Or a change: darker, menu on the left.`}"></textarea>
+      <section class=-start>
+        <h3>${t`Get a design suggested`}</h3>
+        ${stored.ai ? html.async`<div class=-wish>
+          <textarea name=wish rows=2 maxlength=1000 aria-label="${t`Describe your website`}" placeholder="${t`Describe your website: a small farm, calm and natural. Or a change: darker, menu on the left.`}"></textarea>
           <button type=button class=-suggest title="${t`Suggest a design`}" aria-label="${t`Suggest a design`}"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+        </div>` : ""}
+        <div class=-ways>
+          <div class=-logo>
+            <label class="-drop -tile"><input type=file name=logo accept="image/*"><img alt="" hidden><svg viewBox="0 0 24 24" aria-hidden=true><path d="M12 16V5M7 10l5-5 5 5M5 19h14" /></svg><span>${t`Choose logo`}</span></label>
+            <button type=button class="-remove u2-unstyle" title="${t`Remove logo`}" aria-label="${t`Remove logo`}"><svg viewBox="0 0 24 24" aria-hidden=true><path d="m7 7 10 10M17 7 7 17" /></svg></button>
+          </div>
+          <button type=button class="-chance -tile u2-unstyle"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM19 15v5M16.5 17.5h5" /></svg><span>${t`Surprise me`}</span></button>
         </div>
-        <p class=-said role=status></p>
         <div class=-looks></div>
-      </section>` : ""}
-      ${row("logo", t`Logo`,
-        html.async`<label class=-drop><input type=file name=logo accept="image/*"><img alt="" hidden><span>${t`Choose or drop a picture`}</span></label>`,
-        html.async`${radios("brand")}<button type=button class="-remove -quiet u2-unstyle">${t`Remove logo`}</button>`)}
+        <p class=-note><span class=-said role=status></span> <button type=button class="-undo -quiet u2-unstyle" hidden>${t`Undo`}</button></p>
+      </section>
+      <h3 class=-part>${t`Choose yourself`}</h3>
       ${row("colors", t`Colors`, dots(FIRST.color), html.async`
         ${dots(Object.keys(HUES))}
         <fieldset class=-palettes><legend>${t`Suggestions`}</legend><div></div></fieldset>
         ${radios("scheme")}
         <div class=-colors>${Object.keys(COLORS).map((key) => html.async`<label><input type=color name="${key}"><span>${COLOR_NAMES[key]}</span></label>`)}</div>`)}
-      <p class=-hint role=status></p>
       ${row("nav", t`Navigation`, first("nav"), html.async`
         ${radios("nav", drawn.nav)}
         ${check("stick")}
-        ${radios("mark")}${radios("head")}${radios("foot")}`)}
+        ${radios("mark")}${radios("brand")}${radios("head")}${radios("foot")}`)}
       ${row("font", t`Font`, first("pair"), html.async`
         ${radios("pair", drawn.pair)}
         <div class=-own>
@@ -218,17 +220,19 @@ async function show(node, stored, page, ui) {
     }
     const img = $(".-drop img");
     img.hidden = !src;
-    $("[data-row=logo] .-more").disabled = !src; // nothing to choose without one
+    $(".-drop svg").style.display = $(".-drop span").style.display = src ? "none" : "";
+    $(".-remove").hidden = $("fieldset.-brand").hidden = !src; // nothing to choose without one
     if (src) img.src = src;
   };
 
   // ── Colors
   // Colors taken from the suggestions follow a new logo, colors set by hand stay. What they are shows by itself:
   // they still are one of the suggestions.
-  let offered = {};
+  let offered = {}, source; // source: the colors they are made from
   const taken = () => Object.keys(offered).find((key) => Object.keys(COLORS).every((color) => alike(offered[key][color], now.brand[color])));
   const offer = (main, second) => {
     offered = palettes(main, second);
+    source = [main, second];
     const into = $(".-palettes div");
     into.replaceChildren(...Object.entries(offered).map(([key, p]) => {
       const button = Object.assign(document.createElement("button"), { type: "button", className: "-tile u2-unstyle" });
@@ -245,30 +249,50 @@ async function show(node, stored, page, ui) {
       return button;
     }));
   };
-  const hint = async (text) => { $(".-hint").textContent = await text ?? ""; };
   const take = (colors) => {
     Object.assign(now.brand, colors);
-    hint();
     for (const key of Object.keys(colors)) touched.add(key);
     change(paint);
     sync();
   };
+
+  // ── Three ways to a design: described, from the logo, by chance. Each changes many choices at once, so each can be undone
+  const past = []; // what was there before each
+  const state = () => ({ design: { ...now.design }, brand: { ...now.brand }, touched: [...touched], logo: now.logo, from: source });
+  /** What just happened, else what is going to. */
+  const tell = async (text) => {
+    $(".-undo").hidden = !past.length;
+    $(".-said").textContent = await (text ?? t`This changes the choices below. You can undo it.`);
+  };
+  const undo = () => {
+    const last = past.pop();
+    $(".-looks").replaceChildren();
+    if (last.logo !== now.logo) setLogo(last.logo);
+    now.design.ink = last.design.ink;
+    tell();
+    return wear(last);
+  };
+  const setLogo = (value) => { // undefined: the stored one
+    now.logo = value;
+    $("[name=logo]").value = "";
+    logo(value === undefined ? stored.logo : value);
+  };
   const choose = async (file) => {
     if (!file?.type.startsWith("image/")) return;
     const src = await dataUrl(file), rgba = await pixels(src), colors = dominant(rgba), kind = untouched() ? "clear" : taken();
+    past.push(state());
     now.logo = src;
     now.design.ink = isDark(rgba) ? "dark" : "any";
     change(() => { logo(src); paint(); });
-    if (!colors.length) return;
+    if (!colors.length) return tell(t`The logo is in place.`);
     offer(...colors);
-    if (kind) return take(offered[kind]);
+    if (kind) { take(offered[kind]); return tell(t`The colors are those of the logo now.`); }
     sync();
-    await hint(t`Your own colors stay. One click on a suggestion takes those of the new logo.`);
+    await tell(t`Your own colors stay. Those of the logo are among the suggestions for colors.`);
   };
 
   // ── Wishes: a model weighs the choices, the likeliest look is on the page at once, the others are one click away
-  let looks = [], base; // base: the look the suggestions start from, also what undo brings back
-  const state = () => ({ design: { ...now.design }, brand: { ...now.brand }, touched: [...touched] });
+  let looks = [], base; // base: the look the suggestions start from
   const look = ({ design, color, palette }) => {
     const next = { design: { ...base.design, ...design }, brand: base.brand, touched: base.touched };
     if (!color && !palette) return next;
@@ -280,7 +304,6 @@ async function show(node, stored, page, ui) {
     now.design = { ...design, ink: now.design.ink }; // the logo's, which may have changed since
     now.brand = { ...brand };
     if (from) offer(...from);
-    hint();
     await ready();
     change(() => {
       for (const key of touched) if (!own.includes(key)) { touched.delete(key); root.style.removeProperty(COLORS[key]); }
@@ -291,15 +314,14 @@ async function show(node, stored, page, ui) {
   };
   const press = (button) => { for (const b of box.querySelectorAll("[data-look]")) b.ariaPressed = b === button; };
   const wish = async () => {
-    const button = $(".-suggest"), said = $(".-said"), text = $("[name=wish]").value.trim();
+    const button = $(".-suggest"), text = $("[name=wish]").value.trim();
     if (!text || button.disabled) return;
     button.disabled = true;
-    said.textContent = await t`One moment …`;
+    await tell(t`One moment …`);
     try {
       const { suggestions } = await node.api.post({ do: "suggest", wish: text, design: now.design, logo: !$(".-drop img").hidden });
-      said.textContent = suggestions.length ? "" : await t`The AI can't answer right now. Please try again later.`;
-      if (!suggestions.length) return;
-      base = { ...state(), palette: taken() };
+      if (!suggestions.length) return tell(t`The AI can't answer right now. Please try again later.`);
+      past.push(base = { ...state(), palette: taken() });
       looks = suggestions.map(look);
       const title = await t`Suggestion`;
       $(".-looks").replaceChildren(...looks.length > 1 ? looks.map(({ design, brand }, i) => {
@@ -316,22 +338,25 @@ async function show(node, stored, page, ui) {
         }));
         return tile;
       }) : []);
-      $(".-undo").hidden = false;
       press($("[data-look]"));
       await wear(looks[0]);
+      await tell(t`The design has changed.`);
+    } catch (e) {
+      tell();
+      throw e;
     } finally { button.disabled = false; }
   };
 
   /** A design by chance; a logo keeps its colors. */
   const surprise = async () => {
     const { design, color, palette } = chance();
-    base = { ...state(), palette: taken() };
+    past.push(base = { ...state(), palette: taken() });
     looks = [];
-    $(".-looks")?.replaceChildren();
-    $(".-undo").hidden = false;
+    $(".-looks").replaceChildren();
     const next = look({ design, palette, ...$(".-drop img").hidden && { color } });
     if (toOklch(next.brand.backgroundColor)[0] < .5) next.design.scheme = "dark"; // as when it is chosen by hand
     await wear(next);
+    await tell(t`The design has changed.`);
   };
 
   // ── Fonts: the chosen ones and whatever of the list comes into view
@@ -395,8 +420,7 @@ async function show(node, stored, page, ui) {
     if (name === "font") now.design[role] = value;
     else if (name === "pair") [now.design.heading, now.design.text] = PAIRS[value];
     else if (name in MANY) {
-      const others = target.checked && EITHER[name]?.includes(value) ? EITHER[name].filter((word) => word !== value) : [];
-      now.design[name] = MANY[name].filter((word) => word === value ? target.checked : has(name, word) && !others.includes(word)).join(" ");
+      now.design[name] = target.checked ? add(name, now.design[name], value) : words(now.design[name]).filter((word) => word !== value).join(" ");
     }
     else if (name in CHECKS) now.design[name] = target.checked ? "yes" : "no";
     else if (name in CHOICES) now.design[name] = value;
@@ -421,11 +445,16 @@ async function show(node, stored, page, ui) {
     if (pick) return box.querySelector(`input[name="${pick.dataset.pick}"][value="${pick.value}"]`).click();
     if (e.target.closest(".-suggest")) return wish();
     if (e.target.closest(".-chance")) return surprise();
-    if (e.target.closest(".-undo")) { $(".-undo").hidden = true; $(".-looks")?.replaceChildren(); return wear(base); }
+    if (e.target.closest(".-undo")) return undo();
     if (palette) return take(offered[palette.dataset.palette]);
     if (seed) { offer(seed.dataset.seed); return take(offered.clear); }
     if (file) return node.api.post({ do: "open", key: file.dataset.key }); // there before the editor asks for it
-    if (e.target.closest(".-remove")) { now.logo = null; now.design.ink = "any"; $("[name=logo]").value = ""; shut(); return change(() => logo("")); }
+    if (e.target.closest(".-remove")) {
+      past.push(state());
+      now.design.ink = "any";
+      change(() => { setLogo(null); paint(); });
+      return tell(t`The logo is removed.`);
+    }
     if (e.target.closest(".-cancel")) {
       for (const key of touched) root.style.removeProperty(COLORS[key]);
       now.design = before.design;
@@ -531,6 +560,7 @@ async function show(node, stored, page, ui) {
   bar.showPopover();
   root.style.margin = innerWidth > 800 ? `0 0 0 ${box.offsetWidth}px` : `0 0 ${box.offsetHeight}px`; // beside the page, on a phone below it
   logo(stored.logo);
+  await tell();
   const colors = stored.logo ? await pixels(stored.logo).then(dominant).catch(() => []) : [];
   offer(...colors.length ? colors : [now.brand.primaryColor, stored.brand.accentColor ? now.brand.accentColor : undefined]);
   sync();

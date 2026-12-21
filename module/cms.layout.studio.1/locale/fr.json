@@ -1,5 +1,4 @@
 {
-  "A small farm, calm and natural. Or a change: darker, menu on the left.": "Une petite ferme, calme et naturelle. Ou un changement : plus sombre, menu à gauche.",
   "Accent": "Accent",
   "Accent of headings": "Accent des titres",
   "Airy": "Aéré",
@@ -15,7 +14,8 @@
   "Cancel": "Annuler",
   "Cards": "Cartes",
   "Centered": "Centrée",
-  "Choose or drop a picture": "Choisir ou déposer une image",
+  "Choose logo": "Choisir un logo",
+  "Choose yourself": "Choisir soi-même",
   "Classic": "Classique",
   "Clear": "Clair",
   "Close": "Fermer",
@@ -27,6 +27,7 @@
   "Current page": "Page actuelle",
   "Dark": "Sombre",
   "Describe your website": "Décrivez votre site web",
+  "Describe your website: a small farm, calm and natural. Or a change: darker, menu on the left.": "Décrivez votre site web : une petite ferme, calme et naturelle. Ou un changement : plus sombre, menu à gauche.",
   "Design": "Design",
   "Display": "Affiche",
   "Done": "Terminé",
@@ -39,6 +40,7 @@
   "For developers": "Pour développeurs",
   "Frosted glass": "Verre dépoli",
   "Full": "Pleine",
+  "Get a design suggested": "Se faire proposer un design",
   "Glow": "Lueur",
   "Graceful": "Gracieux",
   "Gradient": "Dégradé",
@@ -56,7 +58,6 @@
   "Light or dark": "Clair ou sombre",
   "Light weight": "Fin",
   "Line": "Ligne",
-  "Logo": "Logo",
   "Logo and name": "Logo et nom",
   "Logo, colors, navigation and fonts. The page shows every change at once.": "Logo, couleurs, navigation et polices. La page montre chaque changement aussitôt.",
   "Main color": "Couleur principale",
@@ -116,6 +117,11 @@
   "Technical": "Technique",
   "Text": "Texte",
   "The AI can't answer right now. Please try again later.": "L'IA ne peut pas répondre pour le moment. Veuillez réessayer plus tard.",
+  "The colors are those of the logo now.": "Les couleurs sont maintenant celles du logo.",
+  "The design has changed.": "Le design a été modifié.",
+  "The logo is in place.": "Le logo est en place.",
+  "The logo is removed.": "Le logo est retiré.",
+  "This changes the choices below. You can undo it.": "Cela modifie les choix ci-dessous. Vous pouvez l'annuler.",
   "Tinted": "Teinté",
   "To the top": "Vers le haut",
   "Top": "En haut",
@@ -124,5 +130,5 @@
   "Waves": "Vagues",
   "Weight of headings": "Graisse des titres",
   "Wide": "Large",
-  "Your own colors stay. One click on a suggestion takes those of the new logo.": "Vos propres couleurs restent. Un clic sur une suggestion prend celles du nouveau logo."
+  "Your own colors stay. Those of the logo are among the suggestions for colors.": "Vos propres couleurs restent. Celles du logo figurent dans les suggestions de couleurs."
 }
