@@ -38,10 +38,10 @@ const LABELS = {
   space: { compact: t`Compact`, normal: t`Medium`, airy: t`Airy` },
   card: { line: t`Line`, tint: t`Tinted`, lift: t`Raised` },
   back: {
-    glow: t`Glow`, dawn: t`Dawn`, aurora: t`Northern lights`, spots: t`Spots`, dots: t`Dots`, lines: t`Lines`, grid: t`Grid`,
-    stripes: t`Stripes`, bands: t`Bands`, checks: t`Checks`, plus: t`Plus`, zigzag: t`Zigzag`, waves: t`Waves`, scales: t`Scales`,
-    honey: t`Honeycomb`, triangles: t`Triangles`, diamonds: t`Diamonds`, bricks: t`Bricks`, rings: t`Rings`, rays: t`Rays`, bubbles: t`Bubbles`,
-    contours: t`Contour lines`, confetti: t`Confetti`, stars: t`Stars`, hearts: t`Hearts`, leaves: t`Leaves`, flowers: t`Flowers`, paper: t`Paper`,
+    glow: t`Glow`, dawn: t`Dawn`, aurora: t`Northern lights`, mist: t`Mist`, veil: t`Veil`, horizon: t`Horizon`, spotlight: t`Spotlight`,
+    corner: t`Corner`, diagonal: t`Diagonal`, duo: t`Two colors`, edges: t`Edges`, arc: t`Arc`, silk: t`Silk`, fan: t`Fan`,
+    dots: t`Dots`, lines: t`Lines`, grid: t`Grid`, stripes: t`Stripes`, bands: t`Bands`, checks: t`Checks`, plus: t`Plus`, waves: t`Waves`,
+    honey: t`Honeycomb`, triangles: t`Triangles`, diamonds: t`Diamonds`, rings: t`Rings`, rays: t`Rays`, paper: t`Paper`,
   },
   hero: { fade: t`Gradient`, tint: t`Tinted`, fill: t`Color` },
   accent: { color: t`Color`, fade: t`Gradient`, marker: t`Marker`, line: t`Line` },
@@ -49,7 +49,7 @@ const LABELS = {
   picture: { shadow: t`Shadow`, frame: t`Offset`, tilt: t`Photo`, mono: t`Grey` },
 };
 /** Yes or no. */
-const CHECKS = { stretch: t`Fields in full width`, stick: t`Stays visible when scrolling`, caps: t`Headings in capitals`, tall: t`Opening fills the screen`, motion: t`Sections appear softly`, up: t`Button to the top` };
+const CHECKS = { stick: t`Stays visible when scrolling`, caps: t`Headings in capitals`, tall: t`Opening fills the screen`, motion: t`Sections appear softly`, up: t`Button to the top` };
 const PALETTES = { clear: t`Clear`, tinted: t`Tinted`, warm: t`Warm`, strong: t`Strong`, swapped: t`Swapped` };
 const COLOR_NAMES = { primaryColor: t`Main color`, accentColor: t`Accent`, backgroundColor: t`Background` };
 const KINDS = { "*": t`Recommended`, "": t`All`, s: t`Sans serif`, r: t`Serif`, d: t`Display`, h: t`Handwriting`, m: t`Monospace` };
@@ -58,7 +58,7 @@ const FIRST = {
   color: ["forest", "blue", "violet", "terracotta", "honey", "black"], nav: ["top", "center", "side"],
   pair: ["clear", "soft", "elegant", "classic"], shape: ["square", "soft", "round"], field: ["line", "tint", "bold"],
   hero: ["fade", "tint", "fill"], width: ["narrow", "normal", "wide", "full"],
-  back: ["glow", "aurora", "dots", "grid", "stripes", "waves", "honey", "rays", "contours", "leaves", "confetti", "paper"],
+  back: ["glow", "mist", "silk", "corner", "dots", "grid"],
 };
 
 let bar; // one at a time
@@ -158,7 +158,7 @@ async function show(node, stored, page, ui) {
       ${row("shape", t`Shapes`, first("shape"), html.async`
         ${radios("shape", drawn.shape)}${["card", "picture"].map((key) => radios(key))}`)}
       ${row("field", t`Buttons and fields`, first("field"), html.async`
-        ${radios("field", drawn.field)}${check("stretch")}${radios("button")}${radios("control")}`)}
+        ${radios("field", drawn.field)}${radios("button")}${radios("control")}`)}
       ${stored.files.length ? html.async`<details><summary>${t`For developers`}</summary>${stored.files.map((f) => html`<a target=_blank rel=noopener data-key="${f.key}" href="${f.url}">${f.key}</a>`)}</details>` : ""}
     </div>
     <footer class=-foot><button type=submit>${t`Apply`}</button><button type=button class="-cancel -tile u2-unstyle">${t`Cancel`}</button></footer>

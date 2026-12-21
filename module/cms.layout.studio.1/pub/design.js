@@ -18,7 +18,6 @@ export const CHOICES = {
   align: ["start", "center"],
   button: ["fill", "line"],
   control: ["normal", "small", "large"], // size of buttons and fields
-  stretch: ["no", "yes"], // fields as wide as there is room
   shape: ["soft", "square", "round"],
   space: ["normal", "compact", "airy"],
   tall: ["no", "yes"], // it fills the screen, on the home page

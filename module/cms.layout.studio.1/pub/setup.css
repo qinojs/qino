@@ -246,7 +246,7 @@
     overflow: hidden;
     &::before, &::after { content: ""; position: absolute; inset: 0; }
     &::before { zoom: .07; opacity: .7; background: var(--back-paint); }
-    &::after { zoom: .6; opacity: .8; background: var(--color); mask: var(--back-mask); }
+    &::after { zoom: .4; opacity: .8; background: var(--color); mask: var(--back-mask); }
   }
 
   /* A page in small: the bar is the navigation */

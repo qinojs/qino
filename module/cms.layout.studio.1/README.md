@@ -22,7 +22,7 @@ title, which keeps them open. On a phone they cover the bar.
 - **Font:** pairs that go together, or any Google font for headings and for text ([pub/fonts.json](pub/fonts.json), as
   packaged by Fontsource), their size and weight, and an accent for headings. Visitors get the fonts from this site, through
   `uncdn`; only the open setup bar asks the CDN. *Standard* is the identity's font, else the device's.
-- **Background:** color or a pattern behind the page ([pub/backs.js](pub/backs.js)). In the bar one takes the place of the
+- **Background:** a gradient or a pattern behind the page ([pub/backs.js](pub/backs.js)). In the bar one takes the place of the
   other, beside it any number go together, in three strengths and, for patterns, three sizes.
 - **Header and footer:** the navigation at the top, centered, at the side, floating or behind a menu button, and it may stay
   in view. Where the list does not fit, `u2-responsive` turns it into the menu button. An optional button beside it is a text
@@ -30,7 +30,7 @@ title, which keeps them open. On a phone they cover the bar.
 - **Opening:** the ground of the first section, where it holds the page's title; it may fill the screen.
 - **Content:** width (u2's `--width`), alignment, spacing, how sections are told apart, whether they appear softly.
 - **Shapes:** corners, entries of a list as cards, how pictures are framed.
-- **Buttons and fields:** filled or outlined buttons, fields with a frame, a line or a tint, their size and width.
+- **Buttons and fields:** filled or outlined buttons, fields with a frame, a line or a tint, and their size. How wide a field is, is up to its module.
 - **Undo** takes back every change, step by step, until the bar is closed.
 - **Surprise me:** a design by chance, of what goes together (`chance` in [pub/design.js](pub/design.js)); a logo keeps its colors.
 - **From a text:** `designFor(app, text)` ([mod.ts](mod.ts)) gives the site the likeliest design for a description, such as

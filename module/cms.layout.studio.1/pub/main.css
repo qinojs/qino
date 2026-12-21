@@ -111,7 +111,6 @@ body:has(> #container.studio) {
   /* Fields: u2's, with its variables; its outline for focus and errors stays */
   :is(input:not([type=radio], [type=checkbox], [type=range], [type=color], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select, u2-input):not(u2-input *) {
     border-color: color-mix(in oklch, var(--color-text) 55%, var(--color-bg)); /* it is all that shows where a field is */
-    [data-stretch=yes] #content & { inline-size: 100%; }
     [data-field~=tint] & { background-color: var(--color-area); border-color: transparent; }
     [data-field~=tint][data-field~=bold] & { border-color: color-mix(in oklch, var(--color) 45%, var(--color-bg)); }
     [data-field~=line] & { border-color: transparent transparent var(--color); border-radius: min(var(--control-radius), .6rem) min(var(--control-radius), .6rem) 0 0; }
@@ -377,11 +376,11 @@ body:has(> #container.studio) {
     isolation: isolate;
     &::before, &::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
     &::before { opacity: .3; background: var(--back-paint); }
-    &::after { opacity: .22; background: var(--color); mask: var(--back-mask); }
+    &::after { zoom: .6; opacity: .22; background: var(--color); mask: var(--back-mask); }
     &[data-strength=soft] { &::before { opacity: .15; } &::after { opacity: .11; } }
     &[data-strength=strong] { &::before { opacity: .42; } &::after { opacity: .4; } } /* text on it has to stay readable */
-    &[data-scale=small]::after { zoom: .6; }
-    &[data-scale=large]::after { zoom: 1.8; }
+    &[data-scale=small]::after { zoom: .4; }
+    &[data-scale=large]::after { zoom: 1; }
   }
 
   /* The first section, where it has the title of the page */
