@@ -44,7 +44,8 @@ once, and the next one is built in the background. What sites load from a CDN is
 `.uncdn/`.
 
 The owner starts without a password. `enter` gives an address that signs them in, once and within ten
-minutes, and leads to the first steps, where they can choose one. Without a password, and without mail to reset it, the
+minutes, and leads to the home page. The first time the layout's setup bar is open there, and the tour of the CMS
+follows it. Every login starts in edit mode. A password can be chosen under *First steps*. Without a password, and without mail to reset it, the
 way back in closes with the session; `enter` opens it again.
 
 ## What an owner may do

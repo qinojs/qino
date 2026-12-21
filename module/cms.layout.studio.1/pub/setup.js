@@ -4,32 +4,42 @@ import { html } from "@qino/pub/html.js";
 import { t as T } from "@qino/pub/t.js";
 
 import { alike, dominant, isDark, palettes, toOklch } from "./colors.js";
-import { CHOICES, COLORS, family, fontVars, PAIRS, samples } from "./design.js";
+import { CHOICES, COLORS, family, fontVars, HUES, PAIRS, samples } from "./design.js";
 
 const t = T.in("cms.layout.studio.1");
 
 const TITLES = {
   nav: t`Position`, scheme: t`Light or dark`, width: t`Content width`, head: t`Header`, foot: t`Footer`, brand: t`Logo and name`,
+  mark: t`Current page`, caps: t`Capitals`, read: t`Size of text`, align: t`Alignment`, button: t`Buttons`,
   pair: t`Pairs`, size: t`Size of headings`, weight: t`Weight of headings`, shape: t`Corners`, space: t`Spacing`,
 };
 const LABELS = {
   nav: { top: t`Top`, center: t`Centered`, side: t`Side`, float: t`Floating`, menu: t`Menu button` },
   scheme: { light: t`Light`, dark: t`Dark`, auto: t`By device` },
   width: { narrow: t`Narrow`, normal: t`Medium`, wide: t`Wide`, full: t`Full` },
-  head: { plain: t`Plain`, line: t`Line`, fill: t`Color` },
-  foot: { plain: t`Plain`, fill: t`Color` },
+  mark: { line: t`Line`, fill: t`Filled`, plain: t`Bold` },
+  head: { plain: t`Plain`, line: t`Line`, tint: t`Tinted`, fill: t`Color` },
+  foot: { plain: t`Plain`, tint: t`Tinted`, fill: t`Color` },
   brand: { both: t`Both`, logo: t`Only logo` },
-  pair: { brand: t`Standard`, clear: t`Clear`, soft: t`Soft`, elegant: t`Elegant`, classic: t`Classic`, technical: t`Technical` },
+  pair: { brand: t`Standard`, clear: t`Clear`, soft: t`Soft`, elegant: t`Elegant`, classic: t`Classic`, technical: t`Technical`,
+    playful: t`Playful`, handmade: t`Handmade`, graceful: t`Graceful`, rustic: t`Rustic`, poster: t`Poster` },
   size: { quiet: t`Small`, normal: t`Medium`, loud: t`Large` },
   weight: { light: t`Light weight`, normal: t`Medium`, bold: t`Bold` },
+  caps: { no: t`No`, yes: t`Yes` },
+  read: { small: t`Small`, normal: t`Medium`, large: t`Large` },
+  align: { start: t`Left`, center: t`Centered` },
+  button: { fill: t`Filled`, line: t`Outlined` },
   shape: { square: t`Square`, soft: t`Soft`, round: t`Round` },
   space: { compact: t`Compact`, normal: t`Medium`, airy: t`Airy` },
 };
 const PALETTES = { clear: t`Clear`, tinted: t`Tinted`, warm: t`Warm`, strong: t`Strong`, swapped: t`Swapped` };
 const COLOR_NAMES = { primaryColor: t`Main color`, accentColor: t`Accent`, backgroundColor: t`Background` };
 const KINDS = { "*": t`Recommended`, "": t`All`, s: t`Sans serif`, r: t`Serif`, d: t`Display`, h: t`Handwriting`, m: t`Monospace` };
-/** To start from without a logo. */
-const SEEDS = ["#2f5d50", "#1f5fd1", "#b8432f", "#6b3fa0", "#c98a1b", "#1d1f24"];
+/** What a row of the bar offers at once, the rest is beside it. */
+const FIRST = {
+  color: ["forest", "blue", "violet", "terracotta", "honey", "black"], nav: ["top", "center", "side"],
+  pair: ["clear", "soft", "elegant", "classic"], shape: ["square", "soft", "round"],
+};
 
 let bar; // one at a time
 
@@ -43,6 +53,7 @@ export async function open(id) {
     const stored = await node.api.post({ do: "get" });
     if (!stored) return bar = undefined;
     await show(node, stored, page, ui);
+    return bar;
   } catch (e) {
     bar.remove();
     bar = undefined;
@@ -61,47 +72,58 @@ async function show(node, stored, page, ui) {
   const radios = (key, draw) => html.async`<fieldset class="-choice -${key}"><legend>${TITLES[key]}</legend><div>${
     Object.keys(LABELS[key]).map((value) => html.async`<label><input type=radio name="${key}" value="${value}">${draw?.(value) ?? ""}<span>${LABELS[key][value]}</span></label>`)
   }</div></fieldset>`;
+  const drawn = {
+    nav: (value) => html`<i class="-mini -${value}" aria-hidden=true><b></b><em></em></i>`,
+    pair: (value) => html`<i class=-sample data-pair="${value}" aria-hidden=true>Aa</i>`,
+    shape: (value) => html`<i class="-corner -${value}" aria-hidden=true></i>`,
+  };
+  const dots = (hues) => html`<div class=-seeds>${hues.map((hue) => html`<button type=button class="-dot u2-unstyle" data-seed="${HUES[hue]}" style="background:${HUES[hue]}" aria-label="${HUES[hue]}"></button>`)}</div>`;
+  const first = (key) => html.async`<div class=-first>${FIRST[key].map((value) =>
+    html.async`<button type=button class="-tile u2-unstyle" data-pick="${key}" value="${value}" title="${LABELS[key][value]}" aria-label="${LABELS[key][value]}">${drawn[key](value)}</button>`)}</div>`;
+  /** A row: a few choices at once, all of them beside it. */
+  const row = (key, title, some, all) => html.async`<section class=-row data-row="${key}">
+    <h3><button type=button class="-more u2-unstyle" aria-expanded=false aria-controls="studio-${key}">${title}<span class=-now></span></button></h3>
+    ${some}
+    <div popover=manual id="studio-${key}" class="-all u2-card" role=group aria-label="${title}">
+      <header class=-head><h2>${title}</h2><button type=button class=-done>${t`Done`}</button></header>
+      <div class=-body>${all}</div>
+    </div>
+  </section>`;
   box.innerHTML = await html.async`
     <header class=-head><h2>${t`Set up website`}</h2></header>
     <div class=-body>
       ${stored.ai ? html.async`<section class=-ai>
         <h3><label for=wish>${t`Describe your website`}</label></h3>
-        <textarea id=wish name=wish rows=3 maxlength=1000 placeholder="${t`A small farm, calm and natural. Or a change: darker, menu on the left.`}"></textarea>
-        <button type=button class=-suggest>${t`Suggest a design`}</button>
+        <div class=-wish>
+          <textarea id=wish name=wish rows=2 maxlength=1000 placeholder="${t`A small farm, calm and natural. Or a change: darker, menu on the left.`}"></textarea>
+          <button type=button class=-suggest title="${t`Suggest a design`}" aria-label="${t`Suggest a design`}"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+        </div>
         <p class=-said role=status></p>
         <div class=-looks></div>
         <button type=button class="-undo -quiet u2-unstyle" hidden>${t`Undo`}</button>
       </section>` : ""}
-      <section>
-        <h3>${t`Logo`}</h3>
-        <label class=-drop><input type=file name=logo accept="image/*"><img alt="" hidden><span>${t`Choose or drop a picture`}</span></label>
-        <button type=button class="-remove -quiet u2-unstyle" hidden>${t`Remove logo`}</button>
-      </section>
-      <section>
-        <h3>${t`Colors`}</h3>
-        <div class=-seeds></div>
+      ${row("logo", t`Logo`,
+        html.async`<label class=-drop><input type=file name=logo accept="image/*"><img alt="" hidden><span>${t`Choose or drop a picture`}</span></label>`,
+        html.async`${radios("brand")}<button type=button class="-remove -quiet u2-unstyle">${t`Remove logo`}</button>`)}
+      ${row("colors", t`Colors`, dots(FIRST.color), html.async`
+        ${dots(Object.keys(HUES))}
         <fieldset class=-palettes><legend>${t`Suggestions`}</legend><div></div></fieldset>
-        <p class=-hint role=status></p>
         ${radios("scheme")}
-      </section>
-      <section>
-        <h3>${t`Navigation`}</h3>
-        ${radios("nav", (value) => html`<i class="-mini -${value}" aria-hidden=true><b></b><em></em></i>`)}
+        <div class=-colors>${Object.keys(COLORS).map((key) => html.async`<label><input type=color name="${key}"><span>${COLOR_NAMES[key]}</span></label>`)}</div>`)}
+      <p class=-hint role=status></p>
+      ${row("nav", t`Navigation`, first("nav"), html.async`
+        ${radios("nav", drawn.nav)}
         <label class=-check><input type=checkbox name=stick><span>${t`Stays visible when scrolling`}</span></label>
-      </section>
-      <section>
-        <h3>${t`Font`}</h3>
-        ${radios("pair", (value) => html`<i class=-sample data-pair="${value}" aria-hidden=true>Aa</i>`)}
+        ${radios("mark")}${radios("head")}${radios("foot")}`)}
+      ${row("font", t`Font`, first("pair"), html.async`
+        ${radios("pair", drawn.pair)}
         <div class=-own>
           <button type=button class="-tile u2-unstyle" popovertarget=studio-fonts data-for=heading><span>${t`Headings`}</span><b></b></button>
           <button type=button class="-tile u2-unstyle" popovertarget=studio-fonts data-for=text><span>${t`Text`}</span><b></b></button>
         </div>
-      </section>
-      <details>
-        <summary>${t`More settings`}</summary>
-        <div class=-colors>${Object.keys(COLORS).map((key) => html.async`<label><input type=color name="${key}"><span>${COLOR_NAMES[key]}</span></label>`)}</div>
-        ${["width", "brand", "head", "foot", "size", "weight", "shape", "space"].map((key) => radios(key))}
-      </details>
+        ${radios("size")}${radios("weight")}${radios("caps")}${radios("read")}`)}
+      ${row("shape", t`Shapes`, first("shape"), html.async`
+        ${radios("shape", drawn.shape)}${["button", "align", "width", "space"].map((key) => radios(key))}`)}
       ${stored.files.length ? html.async`<details><summary>${t`For developers`}</summary>${stored.files.map((f) => html`<a target=_blank rel=noopener data-key="${f.key}" href="${f.url}">${f.key}</a>`)}</details>` : ""}
     </div>
     <footer class=-foot><button type=submit>${t`Apply`}</button><button type=button class="-cancel -tile u2-unstyle">${t`Cancel`}</button></footer>
@@ -159,6 +181,14 @@ async function show(node, stored, page, ui) {
       else LABELS.pair.brand.then((text) => { name.textContent = text; });
     }
     for (const button of box.querySelectorAll("[data-palette]")) button.ariaPressed = button.dataset.palette === taken();
+    for (const button of box.querySelectorAll("[data-pick]")) button.ariaPressed = button.value === (button.dataset.pick === "pair" ? pair() : now.design[button.dataset.pick]);
+    for (const button of box.querySelectorAll("[data-seed]")) button.ariaPressed = alike(button.dataset.seed, now.brand.primaryColor);
+    // what is in force, beside the title of its row
+    const says = (row, text) => Promise.resolve(text).then((text) => { $(`[data-row=${row}] .-now`).textContent = text; });
+    says("nav", LABELS.nav[now.design.nav]);
+    says("font", now.design.heading || LABELS.pair.brand);
+    says("shape", LABELS.shape[now.design.shape]);
+    says("colors", PALETTES[taken()] ?? "");
   };
   const logo = (src) => {
     for (const brand of page.querySelectorAll(".-brand")) {
@@ -167,8 +197,7 @@ async function show(node, stored, page, ui) {
     }
     const img = $(".-drop img");
     img.hidden = !src;
-    $(".-remove").hidden = !src;
-    $(".-brand").hidden = !src;
+    $("[data-row=logo] .-more").disabled = !src; // nothing to choose without one
     if (src) img.src = src;
   };
 
@@ -349,12 +378,16 @@ async function show(node, stored, page, ui) {
     const palette = e.target.closest("[data-palette]"), seed = e.target.closest("[data-seed]"), file = e.target.closest("[data-key]");
     const tile = e.target.closest("[data-look]");
     if (tile) { press(tile); return wear(looks[tile.dataset.look]); }
+    const more = e.target.closest(".-more"), pick = e.target.closest("[data-pick]");
+    if (more) return toggle(more.closest(".-row"), e.detail === 0);
+    if (e.target.closest(".-done")) return shut(true);
+    if (pick) return box.querySelector(`input[name="${pick.dataset.pick}"][value="${pick.value}"]`).click();
     if (e.target.closest(".-suggest")) return wish();
     if (e.target.closest(".-undo")) { $(".-undo").hidden = true; $(".-looks").replaceChildren(); return wear(base); }
     if (palette) return take(offered[palette.dataset.palette]);
     if (seed) { offer(seed.dataset.seed); return take(offered.clear); }
     if (file) return node.api.post({ do: "open", key: file.dataset.key }); // there before the editor asks for it
-    if (e.target.closest(".-remove")) { now.logo = null; now.design.ink = "any"; $("[name=logo]").value = ""; return change(() => logo("")); }
+    if (e.target.closest(".-remove")) { now.logo = null; now.design.ink = "any"; $("[name=logo]").value = ""; shut(); return change(() => logo("")); }
     if (e.target.closest(".-cancel")) {
       for (const key of touched) root.style.removeProperty(COLORS[key]);
       now.design = before.design;
@@ -370,7 +403,55 @@ async function show(node, stored, page, ui) {
       close();
     }
   });
+
+  // ── The rows: the mouse opens what is beside one, a click keeps it open; by keyboard and touch it is the click alone
+  let shown, kept = false, timer;
+  const shut = (back) => {
+    clearTimeout(timer);
+    if (!shown) return;
+    const more = shown.querySelector(".-more");
+    shown.querySelector(".-all").hidePopover();
+    more.ariaExpanded = "false";
+    shown = undefined;
+    kept = false;
+    if (back) more.focus();
+  };
+  const unfold = (row) => {
+    clearTimeout(timer);
+    if (row === shown || row.querySelector(".-more").disabled) return;
+    shut();
+    shown = row;
+    const all = row.querySelector(".-all");
+    all.showPopover();
+    row.querySelector(".-more").ariaExpanded = "true";
+    all.style.insetBlockStart = innerWidth > 800 ? `${Math.max(8, Math.min(row.getBoundingClientRect().top, innerHeight - all.offsetHeight - 8))}px` : "";
+    sample(all);
+  };
+  const toggle = (row, keyboard) => {
+    if (row === shown && kept) return shut();
+    unfold(row);
+    kept = true;
+    if (keyboard) row.querySelector(".-all .-body :is(input, button)")?.focus();
+  };
+  const busy = () => kept || popover.matches(":popover-open") || box.getRootNode().activeElement?.type === "color"; // a color picker is a window of its own
+  on("pointerover", (e) => {
+    if (e.pointerType !== "mouse" || innerWidth <= 800) return;
+    const row = e.target.closest(".-row");
+    clearTimeout(timer);
+    if (busy() || row === shown) return;
+    timer = row ? setTimeout(unfold, shown ? 220 : 90, row) : setTimeout(shut, 500); // on the way into it, other rows are crossed
+  });
+  on("pointerleave", (e) => {
+    clearTimeout(timer);
+    if (e.pointerType === "mouse" && !busy()) timer = setTimeout(shut, 500);
+  });
+  on("focusout", (e) => {
+    const all = shown?.querySelector(".-all");
+    if (all?.contains(e.target) && e.relatedTarget && !shown.contains(e.relatedTarget) && !popover.contains(e.relatedTarget)) shut();
+  });
+  document.addEventListener("pointerdown", (e) => { if (!e.composedPath().includes(box)) shut(); }, { signal });
   on("keydown", (e) => {
+    if (e.key === "Escape" && shown && !popover.matches(":popover-open")) { e.stopPropagation(); return shut(true); }
     if (e.target.name !== "wish" || e.key !== "Enter" || e.shiftKey || e.isComposing) return;
     e.preventDefault();
     return wish();
@@ -392,18 +473,21 @@ async function show(node, stored, page, ui) {
 
   // ── Beside the page, not over it
   const close = () => {
+    clearTimeout(timer);
     abort();
     seen.disconnect();
     bar.remove();
     bar = undefined;
     root.style.removeProperty("margin");
+    box.dispatchEvent(new Event("close"));
   };
-  for (const seed of SEEDS) {
-    const button = Object.assign(document.createElement("button"), { type: "button", className: "-dot u2-unstyle", ariaLabel: seed });
-    button.dataset.seed = seed;
-    button.style.background = seed;
-    $(".-seeds").append(button);
-  }
+  /** The pairs in their own font, once they are to be seen. */
+  const sample = (within) => {
+    for (const el of within.querySelectorAll("[data-pair]")) {
+      const [font] = PAIRS[el.dataset.pair];
+      if (font) load(font, fonts[font]).then(() => { el.style.fontFamily = `"${family(font, fonts[font])}"`; });
+    }
+  };
   await styled;
   ui.append(bar);
   bar.showPopover();
@@ -413,10 +497,7 @@ async function show(node, stored, page, ui) {
   offer(...colors.length ? colors : [now.brand.primaryColor, stored.brand.accentColor ? now.brand.accentColor : undefined]);
   sync();
   ready();
-  for (const el of box.querySelectorAll("[data-pair]")) {
-    const [font] = PAIRS[el.dataset.pair];
-    if (font) load(font, fonts[font]).then(() => { el.style.fontFamily = `"${family(font, fonts[font])}"`; });
-  }
+  sample($("[data-row=font] .-first"));
   ($("[name=wish]") ?? $("[name=logo]")).focus({ preventScroll: true });
 }
 

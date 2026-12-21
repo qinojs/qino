@@ -1,21 +1,6 @@
 // A wish in words becomes choices: a model answers one question per aspect of the design, and the likeliest
 // answers become up to three suggestions. It never invents a value, it only weighs the ones that are here.
-import { PAIRS } from "./design.js";
-
-/** Main colors to choose from: what each is called, and what it is. */
-const HUES = {
-  forest: "#2f5d50", leaf: "#4c8a3f", olive: "#76753a", teal: "#1b7a78", sky: "#2f8fc4", blue: "#1f5fd1", navy: "#1d3557", violet: "#6b3fa0",
-  berry: "#9b2c5c", pink: "#d6538c", red: "#c22f2f", terracotta: "#b85a38", orange: "#dd7420", honey: "#c98a1b", brown: "#6f4e37", black: "#1d1f24",
-};
-/** Beside the pairs of the bar, for what they can't say. */
-const FONTS = {
-  ...PAIRS,
-  playful: ["Fredoka", "Nunito"],
-  handmade: ["Caveat", "Nunito"],
-  graceful: ["Cormorant Garamond", "Jost"],
-  rustic: ["Fraunces", "Source Sans 3"],
-  poster: ["Bebas Neue", "Barlow"],
-};
+import { HUES, PAIRS } from "./design.js";
 
 /** Per aspect what it is about, a question, and what each answer means. Keys of CHOICES are stored as they are. */
 export const ASPECTS = {
@@ -38,8 +23,8 @@ export const ASPECTS = {
   stick: ["whether the menu stays visible while scrolling", "Should the menu stay visible while scrolling?", { no: "it scrolls away", yes: "it stays visible" }],
   scheme: ["light or dark, bright or gloomy", "Should the page be light or dark?", { light: "light background", dark: "dark background", auto: "light or dark by the visitor's device" }],
   width: ["how wide or narrow the content is", "How wide should the content be?", { narrow: "narrow, like a book", normal: "medium", wide: "wide", full: "the full width of the screen" }],
-  head: ["the header bar", "How should the bar at the very top, with logo and menu, be set apart? (Not the headings.)", { plain: "plain, no separation", line: "a fine line below it", fill: "filled with the main color" }],
-  foot: ["the footer", "How should the footer, the very bottom of the page, be set apart?", { plain: "plain", fill: "filled with the main color" }],
+  head: ["the header bar", "How should the bar at the very top, with logo and menu, be set apart? (Not the headings.)", { plain: "plain, no separation", line: "a fine line below it", tint: "a pale shade of the main color", fill: "filled with the main color" }],
+  foot: ["the footer", "How should the footer, the very bottom of the page, be set apart?", { plain: "plain", tint: "a pale shade of the main color", fill: "filled with the main color" }],
   size: ["the size of the headings", "How big should headings be?", { quiet: "small, modest", normal: "medium", loud: "very large, loud" }],
   weight: ["how bold or thin the headings are", "How heavy should headings be?", { light: "thin, light", normal: "medium", bold: "bold, heavy" }],
   shape: ["corners, round or square", "Which corners should buttons and pictures have?", { square: "sharp, square", soft: "slightly rounded", round: "very round" }],
@@ -91,7 +76,7 @@ export function suggest(answers, current, logo) {
       const value = pick(key, ranks[key] ?? 0);
       if (key === "color") found.color = HUES[value];
       else if (key === "palette") found.palette = value;
-      else if (key === "fonts") [design.heading, design.text] = FONTS[value];
+      else if (key === "fonts") [design.heading, design.text] = PAIRS[value];
       else if (ranks[key] || !whole || answers[key].probabilities[value] >= .5) design[key] = value;
     }
     return { design: Object.fromEntries(Object.entries(design).filter(([key, value]) => value !== current[key])), ...found };

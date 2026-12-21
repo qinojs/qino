@@ -102,9 +102,11 @@ test("sites: a new owner is let in once, without a password, and is offered one"
   await Promise.all(["new-one", "new-two"].map(create)); // the second finds nothing ready
   assertEquals(existsSync(dir + spare[0]), false);
   const link = await ask(manager, "enter", { name: "new-one" }) as string;
-  const { page } = await owner("new-one");
-  assertEquals([page.status, new URL(page.url).search, page.text.includes('qcms-mod="cont.my.password"')], [200, "", true]);
-  assertStringIncludes(page.text, "new-one@example.com");
+  const { page, go } = await owner("new-one");
+  assertEquals([page.status, new URL(page.url).search, new URL(page.url).hash, /"editmode":\s*1/.test(page.text)], [200, "", "#studio-setup", true]);
+  const steps = await read(dir + "new-one/site.sqlite", (db) => db.one`SELECT id FROM page WHERE name = 'first-steps'`);
+  const { text } = await go(`${pool.url("new-one")}?cmspid=${steps}`);
+  assertEquals([text.includes('qcms-mod="cont.my.password"'), text.includes("new-one@example.com")], [true, true]);
 
   const elsewhere = link.replace("new-one", "new-two");
   for (const [url, inside] of [[elsewhere, false], [link, true], [link, false], [pool.url("new-one") + "?sites_enter=x", false]] as const)
@@ -127,7 +129,7 @@ test("sites: a new one has its addresses from the first request on", async () =>
 test("sites: the owner signs in as editor, not as superuser, and only on the own site", async () => {
   const me = await login("one", "one@example.com");
   assertEquals(me.page.status, 200);
-  assertEquals(me.page.text.includes("name=core_login"), false);
+  assertEquals([me.page.text.includes("name=core_login"), /"editmode":\s*1/.test(me.page.text)], [false, true]); // led on, and editing
   assertEquals(existsSync(dir + "one/data/starter.cms/superuser.txt"), false);
   assertEquals(readFileSync(dir + "one/site.json", "utf8").includes("fresh"), false);
 

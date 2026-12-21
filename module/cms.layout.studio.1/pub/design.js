@@ -7,10 +7,15 @@ export const CHOICES = {
   width: ["normal", "narrow", "wide", "full"],
   brand: ["both", "logo"],
   ink: ["any", "dark"], // what the logo is drawn in, read from it: a dark one gets a plate on dark pages
-  head: ["plain", "line", "fill"],
-  foot: ["plain", "fill"],
+  mark: ["line", "fill", "plain"], // the page one is on, in the navigation
+  head: ["plain", "line", "tint", "fill"],
+  foot: ["plain", "tint", "fill"],
   size: ["normal", "quiet", "loud"],
   weight: ["normal", "light", "bold"],
+  caps: ["no", "yes"], // headings in capitals
+  read: ["normal", "small", "large"], // size of the text
+  align: ["start", "center"],
+  button: ["fill", "line"],
   shape: ["soft", "square", "round"],
   space: ["normal", "compact", "airy"],
 };
@@ -26,6 +31,17 @@ export const PAIRS = {
   elegant: ["Playfair Display", "Inter"],
   classic: ["Source Serif 4", "Source Serif 4"],
   technical: ["Space Grotesk", "Inter"],
+  playful: ["Fredoka", "Nunito"],
+  handmade: ["Caveat", "Nunito"],
+  graceful: ["Cormorant Garamond", "Jost"],
+  rustic: ["Fraunces", "Source Sans 3"],
+  poster: ["Bebas Neue", "Barlow"],
+};
+
+/** Main colors to start from. */
+export const HUES = {
+  forest: "#2f5d50", leaf: "#4c8a3f", olive: "#76753a", teal: "#1b7a78", sky: "#2f8fc4", blue: "#1f5fd1", navy: "#1d3557", violet: "#6b3fa0",
+  berry: "#9b2c5c", pink: "#d6538c", red: "#c22f2f", terracotta: "#b85a38", orange: "#dd7420", honey: "#c98a1b", brown: "#6f4e37", black: "#1d1f24",
 };
 
 export const COLORS = { primaryColor: "--color", accentColor: "--accent", backgroundColor: "--color-bg" };

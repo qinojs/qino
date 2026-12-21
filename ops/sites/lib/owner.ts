@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
-import { addContact, hee, login, Redirect } from "@qino/qino";
-import { cms, WRITE } from "@qino/qino/cms";
+import { addContact, getCtx, hee, login, Redirect } from "@qino/qino";
+import { cms, cmsCtx, WRITE } from "@qino/qino/cms";
 import { link, section, text } from "@qino/qino/starter.cms";
 
 import type { App, Ctx } from "@qino/qino";
@@ -13,6 +13,8 @@ const DONE = ["todo-account", "todo-mail", "todo-languages"];
 const PASSWORD = "cms.cont.my.password";
 /** The one layout of the sites, instead of the starter's. */
 export const LAYOUT = "cms.layout.studio.1";
+/** Opens the layout's setup bar. */
+const SETUP = "#studio-setup";
 const STARTERS = "cms.layout.standard.2";
 /** Modules a site has beside its starter. Strangers write the content: nothing here takes HTML, CSS or code. */
 export const PARTS = [PASSWORD, LAYOUT, "fileEditor", "cms.cont.slideshow", "cms.cont.map.openstreet", "cms.cont.blog", "cms.cont.blog.post"];
@@ -44,15 +46,23 @@ export function keepOut(app: App): void {
   });
 }
 
-/** Signs the owner in and leads to the first steps, or with `superuser` the site's superuser to the start; with no
- *  `email` (a used link) to the login. */
+/** Who signs in came to write: every login starts in edit mode. */
+export function editFirst(app: App): void {
+  app.on("auth:login", async () => { await getCtx().settings.cms.editmode(true); });
+  // the answer to the login form is not edited yet: the form leads on, instead of showing itself for editing
+  app.on("route", ({ ctx }) => { if (ctx.userId && ctx.req.method === "POST" && ctx.req.body?.core_login != null) cmsCtx(ctx).editmode = 0; });
+}
+
+/** Signs the owner in and leads to the home page, the first time with the setup bar open, or with `superuser` the
+ *  site's superuser to the start; with no `email` (a used link) to the login. */
 export async function enter(ctx: Ctx, email: string, superuser = false): Promise<never> {
   const { app } = ctx;
   const id = email && (superuser ? await operator(app) : await app.db.one`SELECT id FROM usr WHERE username = ${email}`);
   const known = !!id && await login(ctx, Number(id), "sites");
   if (known && superuser) throw new Redirect(ctx.req.appUrl);
-  const page = await cms(app).nodeByName(known ? "first-steps" : "login");
-  throw new Redirect(await page?.url() ?? ctx.req.appUrl);
+  const page = await cms(app).nodeByName(known ? "home" : "login");
+  const fresh = known && !await ctx.settings["cms.frontend"].tour_seen(); // the tour follows the setup
+  throw new Redirect((await page?.url() ?? ctx.req.appUrl) + (fresh ? SETUP : ""));
 }
 
 /** The starter's superuser, active but without a password: only `enter` leads in, and only a superuser may change it. */
@@ -86,6 +96,7 @@ async function build(app: App, { title, email, lang }: Owner) {
     for (const node of (await cms(app).nodesByName(name)).values()) await (await node.parent())?.removeChild(node);
   }
   await askPassword(app, email);
+  await greet(app, title);
 }
 
 /** Every page of the starter's layout gets `LAYOUT`. So does the page that keeps the layout's own content: the footer stays. */
@@ -124,4 +135,18 @@ async function askPassword(app: App, email: string) {
   await form.createCont({ module: PASSWORD });
   const block = (await form.parent())!, main = (await block.parent())!;
   await main.insertBefore(block, (await main.conts())[1]); // below the greeting
+}
+
+/** The starter's welcome explains how to sign in and start editing. The owner is past that. */
+async function greet(app: App, title: string) {
+  const cm = cms(app), home = await cm.nodeByName("home"), steps = await cm.nodeByName("first-steps");
+  const node = (await home?.bough({ type: "c" }))?.values().find((c) => c.vs.module === "cms.cont.text");
+  if (!node || !steps) return;
+  const h1 = `<h1>${hee(title)}</h1>\n`;
+  await text(node, "main", {
+    en: `${h1}<p>Click this text and write your own.</p>\n<p>${link(steps, "First steps")} shows what is left to do, such as choosing a password.</p>`,
+    de: `${h1}<p>Klicken Sie in diesen Text und schreiben Sie Ihren eigenen.</p>\n<p>Unter ${link(steps, "Erste Schritte")} steht, was noch zu tun ist, zum Beispiel ein Passwort wählen.</p>`,
+    fr: `${h1}<p>Cliquez dans ce texte et écrivez le vôtre.</p>\n<p>${link(steps, "Premiers pas")} indique ce qu'il reste à faire, par exemple choisir un mot de passe.</p>`,
+    it: `${h1}<p>Cliccate su questo testo e scrivete il vostro.</p>\n<p>${link(steps, "Primi passi")} mostra cosa resta da fare, per esempio scegliere una password.</p>`,
+  });
 }

@@ -86,6 +86,21 @@ body:has(> #container.studio) {
   }
   :where(input, textarea, select) { font-size: max(1em, 16px); } /* below, iOS zooms in */
 
+  &[data-caps=yes] :is(h1, h2, h3, h4) { text-transform: uppercase; letter-spacing: .01em; }
+  &[data-read=small] #content { font-size: .92em; }
+  &[data-read=large] #content { font-size: 1.15em; }
+  &[data-align=center] #content [qcms-mod="cont.text"] {
+    text-align: center;
+    :where(p, ul, ol, blockquote) { margin-inline: auto; }
+    :where(ul, ol) { inline-size: fit-content; text-align: start; }
+  }
+  &[data-button=line] :is(button, .btn, input:is([type=submit], [type=button])):not(#head *) {
+    background-color: transparent;
+    color: var(--link);
+    box-shadow: inset 0 0 0 2px;
+    &:not(:disabled):is(:hover, :focus-visible) { background-color: var(--color-area); }
+  }
+
   > .-skip {
     position: fixed;
     inset-block-start: 0;
@@ -163,6 +178,12 @@ body:has(> #container.studio) {
     nav .cmsActive > a { text-decoration: underline; text-underline-offset: .45em; text-decoration-thickness: 2px; text-decoration-color: var(--accent); }
   }
 }
+#container.studio[data-mark=plain] #head #head-nav nav .cmsActive > a { text-decoration: none; font-weight: 700; }
+#container.studio[data-mark=fill] #head #head-nav {
+  nav > ul > li > a { padding-inline: .8em; margin-inline: -.4em; border-radius: var(--control-radius); }
+  nav > ul > li.cmsActive > a { background: color-mix(in oklch, currentColor 12%, transparent); text-decoration: none; }
+}
+#container.studio[data-head=tint] #head { background: var(--color-area); }
 
 #container.studio[data-brand=logo] .-brand:has(img) span { position: absolute; clip-path: inset(50%); } /* still read aloud */
 #container.studio[data-head=line]:not([data-nav=float]) #head { border-block-end: 1px solid var(--color-line); }
@@ -181,7 +202,7 @@ body:has(> #container.studio) {
 #container.studio[data-stick=yes]:is([data-nav=top], [data-nav=center], [data-nav=menu]) #head {
   position: sticky;
   inset-block-start: 0;
-  &:not([data-head=fill] *) { background: var(--color-bg); }
+  &:not([data-head=fill] *, [data-head=tint] *) { background: var(--color-bg); }
 }
 
 /* ── Where the navigation is ──────────────────────────────────────────────── */
@@ -304,6 +325,7 @@ body:has(> #container.studio) {
   a:hover { color: var(--color-text); }
   nav > ul { display: flex; flex-wrap: wrap; gap: .25rem 1.75rem; }
 }
+#container.studio[data-foot=tint] #foot { border: 0; background: var(--color-area); }
 #container.studio[data-foot=fill] #foot {
   border: 0;
   background: var(--color);

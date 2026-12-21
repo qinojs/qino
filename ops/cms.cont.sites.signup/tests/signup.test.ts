@@ -85,7 +85,7 @@ test("signup: without mail an invitation makes the site at once", async () => {
   const { url } = await post({ request: { ...wish("guest"), invite: "def" } });
   assertEquals(url?.split("=")[0], "http://guest.sites.localhost/?sites_enter");
   const inside = await pool.fetch(new Request(url!));
-  assertStringIncludes(inside.headers.get("location")!, "first-steps");
+  assertStringIncludes(inside.headers.get("location")!, "#studio-setup");
   assertEquals((await pool.list()).map((s) => [s.name, s.email, s.title]), [["guest", "guest@example.com", "Site guest"]]);
 });
 
@@ -146,7 +146,7 @@ test("signup: an owner gets a login link, for the own sites only", async () => {
   for (const name of ["mine", "quick-true"]) assertEquals((await me.post({ enter: { handle, name } })).ok, false);
   const { url } = await me.post({ enter: { handle, name: "quick-false" } });
   const inside = await pool.fetch(new Request(url!));
-  assertStringIncludes(inside.headers.get("location")!, "first-steps");
+  assertStringIncludes(inside.headers.get("location")!, "#studio-setup");
   assertEquals((await me.post({ enter: { handle, name: "quick-false" } })).ok, false); // once
 });
 

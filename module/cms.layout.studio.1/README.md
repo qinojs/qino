@@ -1,7 +1,11 @@
 # cms.layout.studio.1
 
 A frontend layout that is set up by clicking. *Settings → Design → Set up website* opens a bar beside the page, and the
-page shows every choice at once. Nothing is stored before *Apply*.
+page shows every choice at once. Nothing is stored before *Apply*. In edit mode the address `#studio-setup` on such a
+page opens it too, for a first visit.
+
+Each row of the bar offers a few choices at once. All of them open beside it: under the mouse, or with a click on its
+title, which keeps them open. On a phone they cover the bar.
 
 - **In words:** where the app has a model ([ai](../ai/), optional), the owner describes the website or asks for a change.
   In one call the model weighs the choices that are here, one question per aspect ([pub/wish.js](pub/wish.js)); its
@@ -18,7 +22,9 @@ page shows every choice at once. Nothing is stored before *Apply*.
 - **Font:** pairs that go together, or any Google font for headings and for text ([pub/fonts.json](pub/fonts.json), as
   packaged by Fontsource). Visitors get them from this site, through `uncdn`; only the open setup bar asks the CDN.
   *Standard* is the identity's font, else the device's.
-- **More settings:** content width (u2's `--width`), logo and name, header, footer, headings, corners, spacing.
+- **Shapes:** corners, buttons filled or outlined, text on the left or centered, content width (u2's `--width`), spacing.
+- **Beside the rest:** logo and name with the logo, the mark of the current page, header and footer with the navigation,
+  size, weight and capitals of the headings and the size of the text with the font.
 
 - **From a text:** `designFor(app, text)` ([mod.ts](mod.ts)) gives the site the likeliest design for a description, such as
   its title, without the bar. The same questions as for a wish; what the model is not sure of stays.

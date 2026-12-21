@@ -4,7 +4,7 @@ import process from "node:process";
 import { App, Db, randB64, sql, sys } from "@qino/qino";
 
 import { dropCache, limitFiles, MB, Usage } from "./limits.ts";
-import { AI_PARTS, enter, isTheme, keepOut, PARTS, settle } from "./owner.ts";
+import { AI_PARTS, editFirst, enter, isTheme, keepOut, PARTS, settle } from "./owner.ts";
 import { listen } from "./socket.ts";
 
 import type { Server } from "node:net";
@@ -171,6 +171,7 @@ export class Pool {
     const app = await this.#app(dir);
     try {
       keepOut(app);
+      editFirst(app);
       await app.settings.core.url(this.url(name));
       await app.settings.core.uploadMaxFileSize(uploadMb * MB);
       if (info.fresh) {
