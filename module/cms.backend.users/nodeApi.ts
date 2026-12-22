@@ -78,10 +78,8 @@ export default async function (node: Node, vars:any): Promise<any> {
   }
 
   if ("set_grp" in vars) {
-    if (!await target(vars.set_grp)) return false;
-    const grpId = Number(vars.grp_id);
-    const usrId = Number(vars.set_grp);
-    if (!grpId || !usrId) return false;
+    const grpId = Number(vars.grp_id), usrId = Number(vars.set_grp);
+    if (!grpId || !usrId || !await target(usrId)) return false;
     const rel = { grp_id: grpId, usr_id: usrId };
     await (vars.add ? db.table("usr_grp").ensure(rel) : db.table("usr_grp").delete(rel));
     return 1;

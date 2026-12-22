@@ -46,12 +46,8 @@ async function renderOverview(node: Node, ctx: Ctx) {
 
   const loginAsTh = allowLoginAs(node, ctx) ? html.raw('<th width=20>') : "";
 
-  const grpId = ctx.req.query.grp_id ? Number(ctx.req.query.grp_id) : 0;
+  const grpId = Number(ctx.req.query.grp_id) || 0;
   const grps = await db.query`SELECT id, name FROM grp ORDER BY name`;
-  const grpOpts: (HtmlString | Promise<HtmlString>)[] = [html.async`<option value="">${t`All groups`}</option>`];
-  for (const g of grps) {
-    grpOpts.push(html`<option value=${g.id}${Number(g.id) === grpId ? " selected" : ""}>${g.name}</option>`);
-  }
 
   return html.async`<div class=u2-flex>
   <div class=u2-card>
@@ -85,7 +81,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
     <div class=-head> ${t`Search users`} </div>
     <div>
       <input type=search placeholder="${t`search`}..." id=usrSearch style="width:18.75rem; max-width:100%">
-      <select id=usrGrp>${grpOpts}</select>
+      <select id=usrGrp><option value="">${t`All groups`}</option>${grps.map((g) => html`<option value=${g.id}${Number(g.id) === grpId ? " selected" : ""}>${g.name}</option>`)}</select>
     </div>
     <div style="overflow:auto; padding:0">
       <table class=u2-table>

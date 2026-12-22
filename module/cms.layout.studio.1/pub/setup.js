@@ -92,7 +92,7 @@ async function show(node, stored, page, ui) {
 
   /** The choices of an aspect: one, or any number where they go together. */
   const radios = (key, draw) => html.async`<fieldset class="-choice -${key}${key in MANY ? " -many" : ""}"><legend>${TITLES[key]}</legend><div>${
-    Object.keys(LABELS[key]).map((value) => html.async`<label title="${LABELS[key][value]}"><input type=${key in MANY ? "checkbox" : "radio"} name="${key}" value="${value}">${draw?.(value) ?? ""}<span>${LABELS[key][value]}</span></label>`)
+    Object.keys(LABELS[key]).map((value) => html.async`<label title="${LABELS[key][value]}"><input type=${key in MANY ? "checkbox" : "radio"} name="${key}" value="${value}">${draw?.(value)}<span>${LABELS[key][value]}</span></label>`)
   }</div></fieldset>`;
   const check = (key) => html.async`<label class="-check -${key}"><input type=checkbox name="${key}"><span>${CHECKS[key]}</span></label>`;
   const drawn = {

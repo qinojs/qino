@@ -126,10 +126,8 @@ async function moduleFiles(ctx: Ctx, pid: number) {
     const root = await moduleRoot(ctx, pid, scope);
     const paths = await Array.fromAsync(walkDir(root));
     const stats = await Promise.all(paths.map((p) => fs.stat(p, { ttl: 0 }))); // may be edited by hand
-    return paths
-      .map((path, i) => ({ path, info: stats[i] }))
-      .filter(({ info }) => info?.isFile)
-      .map(({ path, info }) => ({ path, name: path.slice(root.length), mtime: Number(info!.mtime ?? 0), editor: editorUrl(path) }));
+    return paths.flatMap((path, i) => stats[i]?.isFile
+      ? [{ path, name: path.slice(root.length), mtime: Number(stats[i]!.mtime ?? 0), editor: editorUrl(path) }] : []);
   };
   const [data, app] = await Promise.all(ROOTS.map(filesIn));
   // the module's app settings, if it has any — shown below the files

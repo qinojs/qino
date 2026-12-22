@@ -72,12 +72,12 @@ export function renderMetaList(node: Node): Promise<HtmlString> {
 }
 
 /** Renders only active analytics/heatmap/marketing services so unused platforms don't clutter the UI. */
-function serviceListHtml(app: App, values: Record<string, string>, all = services(app)): Promise<HtmlString> {
+async function serviceListHtml(app: App, values: Record<string, string>, all = services(app)): Promise<HtmlString> {
   const active = all.filter((s) => values[s.id]);
   if (!active.length) {
     return html.async`<div class=-body><small>${app.t`No analytics or marketing tags active yet. Choose a service below or paste a snippet above.`}</small></div>`;
   }
-  return Promise.resolve(html`<table class=u2-table>
+  return html`<table class=u2-table>
     <tbody>
       ${active.map((s) => html`<tr data-active>
         <th>
@@ -86,16 +86,16 @@ function serviceListHtml(app: App, values: Record<string, string>, all = service
         <td><input id="seo-svc-${s.id}" data-service="${s.id}" value="${values[s.id]}" placeholder="${s.placeholder}">
         <td class=-btns><button type=button class=u2-unstyle data-delete-service="${s.id}" title="Delete"><u2-ico icon=delete>✕</u2-ico></button>`)}
     </tbody>
-  </table>`);
+  </table>`;
 }
 
 export function renderServiceList(node: Node): Promise<HtmlString> {
   return node.app.t.with(NS, async () => serviceListHtml(node.app, await readSeoMap(node.app, "services")));
 }
 
-function filesHtml(app: App, appUrl: string, files: Record<string, string>): Promise<HtmlString> {
+async function filesHtml(app: App, appUrl: string, files: Record<string, string>): Promise<HtmlString> {
   const entries = Object.entries(files).sort(([a], [b]) => a.localeCompare(b));
-  if (!entries.length) return Promise.resolve(html``);
+  if (!entries.length) return html``;
   return html.async`<table class=u2-table>
     <thead><tr>
       <th>${app.t`File`}

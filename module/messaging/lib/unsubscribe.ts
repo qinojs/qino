@@ -21,7 +21,7 @@ const SIG = 8;
 /** The link for one recipient, for `{{unsubscribe}}`; with the delivery, the unsubscribe is
  *  credited to that message. */
 export async function link(app: App, usrId: number, grpId: number, deliveryId?: number): Promise<string> {
-  const stem = [usrId, grpId, deliveryId].filter((id) => id).map((id) => id!.toString(36)).join("-");
+  const stem = [usrId, grpId, deliveryId].filter(Boolean).map((id) => id!.toString(36)).join("-");
   return `${await app.url()}${PATH}/${stem}-${await sign(app, stem)}`;
 }
 

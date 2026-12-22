@@ -15,9 +15,9 @@ const TTL = 30_000;
 
 /** Where the limits come from: each reads the login of a tool on the machine running the server. */
 export const SOURCES: Record<string, { title: string; read: () => Promise<Limits | undefined> }> = {
-  claude: { title: "Claude", read: () => claude() },
-  codex: { title: "Codex", read: () => codex() },
-  antigravity: { title: "Antigravity", read: () => antigravity() },
+  claude: { title: "Claude", read: claude },
+  codex: { title: "Codex", read: codex },
+  antigravity: { title: "Antigravity", read: antigravity },
 };
 
 const settingsSchema = {
