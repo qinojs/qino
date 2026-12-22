@@ -1,6 +1,5 @@
 import { api } from "@qino/pub/api.js";
 import { t as tAll } from "@qino/pub/t.js";
-
 import { html } from "@qino/pub/html.js";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
 

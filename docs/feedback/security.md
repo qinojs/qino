@@ -120,7 +120,7 @@ Vorschlag: `edit` per Default aus; die Regel selbst bleibt.
 
 *Getestet: anonymes Lesen eines gesetzten `where`.*
 
-`GET /api/cms/node/:node/settings` läuft unter `nodeRead` ([api.ts](../../module/cms/api.ts#L613)), auch `shape` liefert sie. Sichtbar werden etwa die Empfänger-Adressen von Formularen ([plugin.ts](../../module/cms.cont.form/plugin.ts#L16)) und das SQL von dbtable. Ein Modul mit Secret in den Node-Settings fand sich nicht (Suche nach Feldnamen), die Route wäre dafür aber offen.
+`GET /api/cms/node/:node/settings` läuft unter `nodeRead` ([api.ts](../../module/cms/api.ts#L613)), auch `shape` liefert sie. Sichtbar werden etwa die Empfänger-Adressen von Formularen ([plugin.ts](../../module/cms.cont.form/plugin.ts#L16)), das SQL von dbtable sowie Secrets in Dashboard-Blöcken: Klartext-IMAP-Passwort in [dashboard.mail/plugin.ts#L19](../../extras/cms.cont.dashboard.mail/plugin.ts#L19) und private iCal-URLs in [dashboard.calendar/plugin.ts#L21](../../extras/cms.cont.dashboard.calendar/plugin.ts#L21).
 
 Vorschlag: Lesen der Settings und `shape` mit `nodeWrite`; vorher prüfen, ob Frontend-Code sie als Leser braucht.
 
@@ -188,7 +188,7 @@ Zu entscheiden: bleibt „eingeloggt = darf Kosten verursachen" die Regel? Falls
 
 *Aus dem Code.*
 
-Einfügen können diese Blöcke nur noch Superuser (`access: 2`). Steht einer da, ändert ein Editor aber seine Einstellungen: bei `cms.cont.iot.values` den Provider (0 = alle Entitäten aller Provider, [plugin.ts](../../iot/cms.cont.iot.values/plugin.ts#L10)), bei `cms.cont.iot.command` das Kommando ([plugin.ts](../../iot/cms.cont.iot.command/plugin.ts#L36)), bei `cms.cont.wp.register` die Gruppe neuer Konten und die Freigabe ([plugin.ts](../../wp/cms.cont.wp.register/plugin.ts#L58)) und damit den Weg in jede Gruppe.
+Einfügen können diese Blöcke nur noch Superuser (`access: 2`). Steht einer da, ändert ein Editor aber seine Einstellungen: bei `cms.cont.iot.values` den Provider (0 = alle Entitäten aller Provider, [plugin.ts](../../iot/cms.cont.iot.values/plugin.ts#L10)), bei `cms.cont.iot.command` das Kommando ([plugin.ts](../../iot/cms.cont.iot.command/plugin.ts#L36)), bei `cms.cont.iot.chart` den Datenpunkt ([plugin.ts](../../iot/cms.cont.iot.chart/plugin.ts#L60)), bei `cms.cont.wp.register` die Gruppe neuer Konten und die Freigabe ([plugin.ts](../../wp/cms.cont.wp.register/plugin.ts#L58)) und damit den Weg in jede Gruppe.
 
 Vorschlag: `access: 1` statt 2, wie bei `cms.cont.dbtable`.
 
@@ -258,7 +258,7 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 
 `safeFetch()` ist inzwischen solide: Verbindung auf die geprüfte IP gepinnt, Redirects neu geprüft, `100.64.0.0/10` und IPv6-Sonderbereiche abgedeckt ([fileStream.ts](../../module/core/lib/fileStream.ts#L93), [fileStream.ts](../../module/core/lib/fileStream.ts#L147)).
 
-Offen: Aufrufer mit direktem `fetch` — AI, OAuth, Übersetzung und der Domain-Monitor, der Redirects einer eingegebenen Domain ohne `safeFetch` folgt ([check.ts](../../ops/cms.backend.domain_monitor/lib/check.ts#L260); Scan-Fund vom 2026-09-29). Feste Provider-URLs sind weniger kritisch als frei wählbare Ziele.
+Offen: Aufrufer mit direktem `fetch` — AI, OAuth, Übersetzung, der Domain-Monitor, der Redirects einer eingegebenen Domain ohne `safeFetch` folgt ([check.ts](../../ops/cms.backend.domain_monitor/lib/check.ts#L260); Scan-Fund vom 2026-09-29), sowie [dashboard.calendar/plugin.ts#L47](../../extras/cms.cont.dashboard.calendar/plugin.ts#L47) (ruft editor-editierbare `urls` direkt ohne `safeFetch` ab). Feste Provider-URLs sind weniger kritisch als frei wählbare Ziele.
 
 Vorschlag: Aufrufe mit nicht vertrauenswürdigen Zielen über `safeFetch`; Timeouts, Grössenlimits und erlaubte Ziele pro Dienst.
 
@@ -291,7 +291,7 @@ Vorschlag: Streaming-Multipart-Parser, der Dateien direkt in Tempfiles schreibt.
 ### Weitere Einzel-Funde (Sanitizer, Zugriff, OOM)
 
 - **Chunked `res.arrayBuffer()` ohne Streaming-Limit vor Grössenprüfung:** [ai.web/readers/fetch.ts#L28-L31](../../module/ai.web/readers/fetch.ts#L28-L31), [uncdn/plugin.ts#L66-L67](../../module/uncdn/plugin.ts#L66-L67).
-- **Sanitizer / Style-Injection / Zugriffsprüfungen:** [cms.cont.image/plugin.ts#L35-L39](../../module/cms.cont.image/plugin.ts#L35-L39) (`cssLen`), [cms.cont.login.password/plugin.ts#L60-L61](../../module/cms.cont.login.password/plugin.ts#L60-L61) / [cms.cont.trash/plugin.ts#L14-L21](../../module/cms.cont.trash/plugin.ts#L14-L21) (`isReadable`/Denylist), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (Alias-Owner-Wechsel umgeht Abo-Check), [cms.cont.wp.reviews/plugin.ts#L13-L25](../../wp/cms.cont.wp.reviews/plugin.ts#L13-L25) (anonyme Produkt-Bewertungen ohne Honeypot, Rate-Limit oder `suspicious`-Meldung — unbegrenztes Schreiben in `wp_product_review`, anders als `wp.comments`).
+- **Sanitizer / Style-Injection / Zugriffsprüfungen:** [cms.cont.image/plugin.ts#L35-L39](../../module/cms.cont.image/plugin.ts#L35-L39) (`cssLen`), [cms.cont.login.password/plugin.ts#L60-L61](../../module/cms.cont.login.password/plugin.ts#L60-L61) / [cms.cont.trash/plugin.ts#L14-L21](../../module/cms.cont.trash/plugin.ts#L14-L21) (`isReadable`/Denylist), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (Alias-Owner-Wechsel umgeht Abo-Check), [cms.cont.wp.reviews/plugin.ts#L13-L25](../../wp/cms.cont.wp.reviews/plugin.ts#L13-L25) (anonyme Produkt-Bewertungen ohne Honeypot, Rate-Limit oder `suspicious`-Meldung — unbegrenztes Schreiben in `wp_product_review`, anders als `wp.comments`), [wp.workflow/plugin.ts#L119-L135](../../wp/wp.workflow/plugin.ts#L119-L135) (Level-2-Editor kann `author_id` umsetzen und `pending_review` selbst freigeben), [cms.cont.not_found/plugin.ts#L72](../../module/cms.cont.not_found/plugin.ts#L72) & [cms.backend.cms.redirects/render.ts#L66](../../module/cms.backend.cms.redirects/render.ts#L66) (Redirect-Zielprüfung per Denylist statt `https?`-Allowlist).
 
 ---
 

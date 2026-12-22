@@ -173,11 +173,11 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString | str
       LEFT JOIN usr u  ON s.usr_id  = u.id
      ORDER BY nc.id DESC LIMIT 600`.catch(() => []);
 
-  const latest = new Map<string, { time: number; name: string; pageId: number }>();
+  const cm = cmsOf(app), latest = new Map<string, { time: number; name: string; pageId: number }>();
   for (const r of rows) {
     const uid = r.usr_id ? "u" + r.usr_id : "guest";
     if (latest.has(uid)) continue; // rows are newest-first → first hit is this user's latest
-    if (await (await cmsOf(app).node(Number(r.node_id))).access() < WRITE) continue;
+    if (await (await cm.node(Number(r.node_id))).access() < WRITE) continue;
     const name = r.usr_id ? (`${r.given_name ?? ""} ${r.family_name ?? ""}`.trim() || r.username || "#" + r.usr_id) : await t`guest`;
     latest.set(uid, { time: Number(r.time), name, pageId: Number(r.page_id) });
     if (latest.size >= 12) break;
@@ -186,7 +186,7 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString | str
 
   const items = [...latest.values()].sort((a, b) => b.time - a.time);
   const trs = await Promise.all(items.map(async (it) => {
-    const page = await cmsOf(app).node(it.pageId);
+    const page = await cm.node(it.pageId);
     const [rawTitle, url] = await Promise.all([
       page.title().then((t) => t.string()),
       page.url().catch(() => ""), // no url

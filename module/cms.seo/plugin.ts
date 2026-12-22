@@ -128,10 +128,9 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     ]);
     if (blocked || !base || !isValidIndexNowKey(String(key ?? "").trim())) return;
 
-    const urls: string[] = [];
-    const langs = app.languages.all;
+    const urls: string[] = [], langs = app.languages.all, cm = cms(app);
     for (const id of ids) {
-      const page = await cms(app).node(id).catch(() => undefined);
+      const page = await cm.node(id).catch(() => undefined);
       if (!page || page.vs.type !== "p" || !page.vs.searchable) continue;
       if (!await page.isPublic() || !await page.isOnline()) continue;
       for (const lang of langs) urls.push(base + await page.urlSeo(lang));

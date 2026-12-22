@@ -68,7 +68,7 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
   const main = await mainCurrency(app), page = Math.max(1, Number(q("page")) || 1);
   // every product's category: for the filter, and only here
   const all = await app.db.col`SELECT id FROM shop_product`;
-  const categories = new Map(await Promise.all(all.map(async (id) => [Number(id), await categoryOf(await cmsOf(app).node(Number(id)))] as const)));
+  const categories = new Map(await Promise.all(all.map(async (id) => [Number(id), await categoryOf(await node.cms.node(Number(id)))] as const)));
   const named = new Map<number, Node>();
   for (const c of categories.values()) if (c && !named.has(c.id) && await c.isOnline()) named.set(c.id, c);
   const inCategory = [...categories].filter(([, c]) => c?.id === Number(q("category"))).map(([id]) => id);

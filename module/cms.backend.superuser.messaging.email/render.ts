@@ -1,7 +1,6 @@
 import { html, typeContacts, unixTime } from "@qino/qino";
 import * as u2 from "@qino/qino/u2";
 import { backend } from "@qino/qino/cms.backend";
-import { cms } from "@qino/qino/cms";
 import { status } from "@qino/qino/cron";
 import { pendingContacts, templates, textOf } from "@qino/qino/messaging";
 
@@ -312,12 +311,12 @@ export async function journal(node: Node): Promise<HtmlString> {
         SUM(CASE WHEN direction = ${"out"} THEN 1 ELSE 0 END) AS sent,
         SUM(CASE WHEN direction = ${"in"} THEN 1 ELSE 0 END) AS incoming
       FROM message WHERE channel = ${CHANNEL} AND time >= ${week}`.catch(() => undefined),
-    messagingUrl(app),
+    backend.toModuleUrl(node, "cms.backend.superuser.messaging"),
   ]);
   const [outgoing, incoming, nothing] = await Promise.all([t`sent`, t`received`, t`Nothing yet.`]);
   const body = rows.length
-    ? rows.map((m) => html`<tr u2-href>
-      <td>${url ? html`<a href="${backend.toUrl(url, { msg: m.id })}">${m.id}</a>` : m.id}
+    ? rows.map((m) => { const href = url({ msg: m.id }); return html`<tr u2-href>
+      <td>${href ? html`<a href="${href}">${m.id}</a>` : m.id}
       <td>${u2.el.time(m.time)}
       <td>${m.direction === "out"
         ? html`<u2-ico inline icon=send>→</u2-ico>`
@@ -325,7 +324,7 @@ export async function journal(node: Node): Promise<HtmlString> {
       <td>${m.title ? html`<b>${m.title}</b> ` : ""}${cut(textOf({ text: String(m.text ?? ""), format: m.format || undefined }))}
       <td>${Number(m.attachments) || 0}
       <td>${m.recipient}${Number(m.recipients) > 1 ? html` <small>+${Number(m.recipients) - 1}</small>` : ""}
-      <td>${Number(m.errors) ? html`<span class=u2-badge>${m.errors}</span>` : ""}`)
+      <td>${Number(m.errors) ? html`<span class=u2-badge>${m.errors}</span>` : ""}`; })
     : html`<tr><td colspan=7>${nothing}`;
 
   return html.async`<div class=-head>${t`Journal`}
@@ -343,12 +342,6 @@ export async function journal(node: Node): Promise<HtmlString> {
       <th>${t`Errors`}
     <tbody>${body}
   </table>`;
-}
-
-/** The messaging panel's address, so one journal row opens with its deliveries. */
-async function messagingUrl(app: App) {
-  const node = await cms(app).nodeByModule("cms.backend.superuser.messaging");
-  return await (await node?.page())?.url() ?? "";
 }
 
 function userName(user: Row) {
