@@ -83,7 +83,7 @@ async function tableSizes(db: Db): Promise<Size[]> {
 }
 
 async function sqliteTableSizes(db: Db): Promise<Size[]> {
-  const tables = await db.col<string>`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`;
+  const tables = await db.listTables();
   if (!tables.length) return [];
   const stats = await db.indexCol`
     SELECT COALESCE(m.tbl_name, d.name) AS name, SUM(d.pgsize) AS bytes

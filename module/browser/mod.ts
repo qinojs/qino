@@ -97,7 +97,11 @@ export async function open(app: App, { guard = true }: { guard?: boolean } = {})
   clearTimeout(run.idle);
   run.pages++;
   const page = await (async () => {
-    const via = guard ? (await (run.proxy ??= proxy())).server : undefined;
+    let via: string | undefined;
+    if (guard) {
+      const p = (run.proxy ??= proxy());
+      via = (await p.catch((e) => { if (run.proxy === p) run.proxy = undefined; throw e; })).server;
+    }
     return (await run.browser).page({ proxy: via });
   })().catch((e) => {
     release(cmd, run);

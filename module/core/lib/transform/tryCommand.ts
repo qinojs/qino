@@ -5,6 +5,12 @@ export function tryCommand(cmd: string, args: string[]): Promise<boolean> {
   return sys.command(cmd, { args, stdout: 'piped', stderr: 'piped' }).then((r) => r.success, () => false);
 }
 
+/** Runs `cmd` and throws with stderr on non-zero exit. */
+export async function runCommand(cmd: string, args: string[], signal?: AbortSignal): Promise<void> {
+  const { code, stderr } = await sys.command(cmd, { args, signal, stdout: 'piped', stderr: 'piped' });
+  if (code !== 0) throw new Error(`${cmd} error: ${new TextDecoder().decode(stderr).trim() || `exit code ${code}`}`);
+}
+
 export type Probe = (() => Promise<boolean>) & { reset(): void };
 
 const probes = new Set<Probe>();
