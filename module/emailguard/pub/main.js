@@ -14,7 +14,7 @@ if (key) {
 }
 
 function decode(token, key) {
-  const bin = atob(token.replace(/-/g, "+").replace(/_/g, "/"));
+  const bin = atob(token.replaceAll("-", "+").replaceAll("_", "/"));
   let out = "";
   for (let i = 0; i < bin.length; i++) out += String.fromCharCode(bin.charCodeAt(i) ^ key.charCodeAt(i % key.length));
   return out;

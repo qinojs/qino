@@ -9,7 +9,7 @@ import { modules as moduleList, shortName } from './modules.js';
 const FALLBACK = () => ctx.moduleUrl + 'cms.frontend/pub/img/module_default.svg';
 
 const label = (name) => {
-  const short = shortName(name).replace(/\./g, ' ');
+  const short = shortName(name).replaceAll('.', ' ');
   return short.charAt(0).toUpperCase() + short.slice(1);
 };
 

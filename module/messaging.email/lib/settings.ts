@@ -1,3 +1,5 @@
+import { isOn } from "@qino/qino";
+
 import type { App } from "@qino/qino";
 
 // Settings are read leaf by leaf: awaiting a branch does not guarantee its children are loaded.
@@ -23,11 +25,11 @@ export async function inbound(app: App) {
     str(s.user), str(smtp.user), str(s.pass), str(smtp.pass), str(s.mailbox),
   ]);
   return {
-    enabled: enabled === true || enabled === "true" || enabled === 1 || enabled === "1",
+    enabled: isOn(enabled),
     address: address || systemAddress,
     host: host || smtpHost,
     port: Number(port) || 993,
-    secure: secure == null || secure === "" ? Number(port) !== 143 : secure === true || secure === "true" || secure === 1 || secure === "1",
+    secure: secure == null || secure === "" ? Number(port) !== 143 : isOn(secure),
     user: user || smtpUser || systemAddress,
     pass: pass || smtpPass,
     mailbox: mailbox || "INBOX",

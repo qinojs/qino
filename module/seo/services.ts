@@ -481,7 +481,7 @@ export function applyServices(ctx: Ctx, values: Record<string, string>): void {
     const val = raw.trim();
     if (!val) continue;
     const def = serviceById(ctx.app, id);
-    if (!def || !def.validate(val)) continue;
+    if (!def?.validate(val)) continue;
     def.apply(ctx, val);
   }
 }

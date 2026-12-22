@@ -48,7 +48,7 @@ export async function fetchJson(name: string, url: string,
   const res = await safeFetch(url, { ...init, headers }, 0).catch((e) => { throw new ProviderError(`${name}: ${errMsg(e)}`); });
   const data = await res.json().catch(() => ({}));
   if (res.ok) return data;
-  const message = `${name}: ${String(error?.(data) ?? `${res.status} ${res.statusText}`)}`;
+  const message = `${name}: ${error?.(data) ?? `${res.status} ${res.statusText}`}`;
   const retry = res.status === 429 ? Number(res.headers.get("retry-after")) || 60 : res.status >= 500 ? 60 : undefined;
   throw retry ? new ProviderError(message, retry) : new Error(message);
 }

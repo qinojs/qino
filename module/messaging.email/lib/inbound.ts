@@ -52,7 +52,7 @@ export async function receive(app: App, { limit = 50, probe }: { limit?: number;
       const last = mailbox.uidNext - 1;
       if (uid >= last) return 0;
       const uids = await client.search({ uid: `${uid + 1}:${last}` }, { uid: true });
-      if (!uids || !uids.length) return 0;
+      if (!uids?.length) return 0;
       // No other IMAP command may run while a fetch streams — finish fetching before importing.
       const batch = uids.sort((a, b) => a - b).slice(0, limit);
       const messages = await client.fetchAll(batch, { uid: true, source: true }, { uid: true });

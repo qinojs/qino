@@ -42,6 +42,7 @@ Remaining server and frontend/browser performance improvements measured against 
 | 341. Request-Pfad & N+1 in CMS/Core (`Node.html`, `dbfiles`, `dbtable`, `Intl`, DNS) | *** | *** | 9 | +50 |
 | 171. CMS-Baum macht N+1-Queries | **** | **** | 8 | +140 |
 | 351. Produktversand fragt Tarife einzeln pro Warenkorbposition ab | ** | ** | 8 | +10 |
+| 352. Einzelner Tool-Aufruf baut alle API-Tool-Schemas | ** | ** | 8 | +10 |
 | 278. Extrahierter Dateitext gehört nicht in die Zeile `file` | ** | *** | 6 | +40 |
 | 322. N+1-Queries & blockierende Aufrufe in Modulen | *** | **** | 6 | +80 |
 
@@ -68,7 +69,8 @@ Ziel: so schnell laden, wie es technisch geht. Leitlinien:
 
 ### 338. Prozessweite `Map`-Caches ohne Eviction & unbegrenzter NDJSON-Puffer
 
-- Unbegrenzte `Map`-Caches ohne Eviction: [locale.currency/lib/rates.ts#L72-L86](../../module/locale.currency/lib/rates.ts#L72-L86) (`days`), [cms.cont.map.openstreet/lib/geocode.ts#L35](../../module/cms.cont.map.openstreet/lib/geocode.ts#L35) (`misses`), [cms.templateParser/mod.ts#L11-L23](../../module/cms.templateParser/mod.ts#L11-L23) (Remote-Templates), [cms.image/imageData.ts#L10](../../module/cms.image/imageData.ts#L10) (`read`-Map).
+- Unbegrenzte `Map`-Caches ohne Eviction: [locale.currency/lib/rates.ts#L72-L86](../../module/locale.currency/lib/rates.ts#L72-L86) (`days`), [cms.cont.map.openstreet/lib/geocode.ts#L35](../../module/cms.cont.map.openstreet/lib/geocode.ts#L35) (`misses`), [cms.templateParser/mod.ts#L11-L23](../../module/cms.templateParser/mod.ts#L11-L23) (Remote-Templates), [cms.image/imageData.ts#L10](../../module/cms.image/imageData.ts#L10) (`read`-Map), [auth.oauth/lib/provider.ts#L20](../../module/auth.oauth/lib/provider.ts#L20) (`discoveryCache`, auch ohne TTL).
+- Dasselbe pro `App`: [DbTextManager.ts#L9](../../module/core/lib/DbTextManager.ts#L9), [DbFileManager.ts#L35](../../module/core/lib/DbFileManager.ts#L35) und [CMS.ts#L30-L32](../../module/cms/lib/CMS.ts#L30-L32) (`#nodes`, `#idsByUrl`) wachsen mit dem Inhalt der Site. Vorbilder: `DbTable.#rows` (`WeakRef`), `SessionManager.#cache` (`MAX_CACHED`).
 - [ops/cms.backend.hosting.backup/host/helper.ts#L632-L648](../../ops/cms.backend.hosting.backup/host/helper.ts#L632-L648): unbegrenzter `restic`-NDJSON-Puffer.
 
 ### 317. Ungecachte Disk-I/O & `magick identify` im Request-Pfad
@@ -94,6 +96,10 @@ Vorschlag: Teilbäume ebenenweise laden, Titel/Access gebündelt holen oder die 
 
 [shippingProvider.cost()](../../shop/cms.shop.shipping.product/plugin.ts#L25) wartet pro Position auf eine eigene Tarifabfrage, auch bei wiederholter Produkt-ID. Die relevanten Staffeln gesammelt laden und pro Position die höchste erreichte Mindestmenge wählen. Zwei Positionen desselben Produkts mit verschiedenen Mengen sowie Mengen unter der ersten Staffel testen.
 
+### 352. Einzelner Tool-Aufruf baut alle API-Tool-Schemas
+
+[mcp/mod.ts#L92](../../module/mcp/mod.ts#L92) ruft pro `tools/call` `toTools(ctx.app.apiTree).find(…)` auf und baut dafür die Tools samt JSON-Schemas des ganzen Baums. Dasselbe in [cms.backend.ai.agents/plugin.ts#L511](../../module/cms.backend.ai.agents/plugin.ts#L511) (`vars.run`).
+
 ### 322. N+1-Queries & blockierende Aufrufe in Modulen
 
 - Die [KI-Proxy-Liste](../../ops/cms.backend.ai.proxy/plugin.ts#L39) lädt alle Clients und ruft je Client [drei weitere Abfragen](../../ops/ai.proxy/lib/clients.ts#L79) ab. Bei 100 Clients sind das 301 Abfragen.
@@ -108,3 +114,9 @@ Vorschlag: Teilbäume ebenenweise laden, Titel/Access gebündelt holen oder die 
 `file.text` hält den extrahierten Text einer Datei als Suchindex ([DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L325)). Jedes `SELECT f.*` (Dateiliste `LIMIT 1000`, Filebrowser `LIMIT 500`, CMS-Dateisuche) lädt den Volltext jeder Zeile mit, ohne ihn je zu rendern; deshalb deckelt `MAX_TEXT` bei 8'000 Zeichen.
 
 Vorschlag: eigene Tabelle für den Text (Schlüssel `file_id` oder `md5` noch zu entscheiden), Fulltext-Index dort, Suche per Join. `file.*` wird wieder leicht und `hpos`/`vpos` bleiben unberührt.
+
+### Kleinigkeiten
+
+- [ticket/mod.ts#L58-L65](../../module/ticket/mod.ts#L58-L65): `redeem()` berechnet den Hash des Handles zweimal (in `check()` und fürs `UPDATE`).
+- [auth.oauth/lib/provider.ts#L13](../../module/auth.oauth/lib/provider.ts#L13): neuer `TextDecoder` pro `jwtPayload()`. Weitere `new TextDecoder()`/`new TextEncoder()` pro Aufruf: [ai.chatgpt/lib/account.ts#L120](../../module/ai.chatgpt/lib/account.ts#L120), [L136](../../module/ai.chatgpt/lib/account.ts#L136), [core/lib/fileStream.ts#L54](../../module/core/lib/fileStream.ts#L54), [ops/auth.oauth.relay/plugin.ts#L26](../../ops/auth.oauth.relay/plugin.ts#L26), [ops/sites/lib/socket.ts#L27](../../ops/sites/lib/socket.ts#L27), [ops/cms.backend.domain_monitor/lib/check.ts#L201](../../ops/cms.backend.domain_monitor/lib/check.ts#L201), [ops/cms.backend.hosting.backup/host/helper.ts#L507](../../ops/cms.backend.hosting.backup/host/helper.ts#L507).
+- [ops/sites/lib/Pool.ts#L505](../../ops/sites/lib/Pool.ts#L505): das Wartungsintervall wird nie gestoppt und kann während `close()` noch einmal laufen.

@@ -302,7 +302,7 @@ export class MediaPool extends EventTarget {
 
   async #buildThumbsFallback(entry, dur, count) {
     const v = await loadVideoElement(entry.url).catch(() => null);
-    if (!v || !v.videoWidth) return;
+    if (!v?.videoWidth) return;
     const w = 160;
     const h = Math.max(1, Math.round((v.videoHeight / v.videoWidth) * w));
     for (let i = 0; i < count; i++) {

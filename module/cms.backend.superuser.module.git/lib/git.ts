@@ -39,7 +39,7 @@ export async function status(root: string): Promise<Omit<Repo, "root" | "holds">
       const field = line.split(" ");
       // XY = staged and worktree state; a dot means unchanged, so take the other letter.
       res.files.push({
-        code: line[0] === "u" ? "C" : field[1].replace(/\./g, "")[0] ?? "M",
+        code: line[0] === "u" ? "C" : field[1].replaceAll(".", "")[0] ?? "M",
         path: field.slice(PATH_AT[line[0]]).join(" ").split("\t")[0],
       });
     }

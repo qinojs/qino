@@ -31,7 +31,7 @@ initNode("backend.system.api", (el) => {
         let path = r.path;
         for (const p of r.pathParams) {
           const field = form.elements[p];
-          if (!field || !field.value) {
+          if (!field?.value) {
             result.value ="⚠ fill in path param: " + p;
             return;
           }

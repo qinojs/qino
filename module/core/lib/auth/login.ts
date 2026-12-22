@@ -58,7 +58,7 @@ async function loginUser(app: App, typed: string) {
  *  Resolves with the reason if no session was opened, "" on success. */
 export async function tryLogin(ctx: Ctx, email: string, pw = ""): Promise<LoginError | ""> {
   const user = await loginUser(ctx.app, email.trim());
-  if (!user || !user.active) { await pwVerify(pw, DUMMY_HASH); return user ? "inactive" : "username"; }
+  if (!user?.active) { await pwVerify(pw, DUMMY_HASH); return user ? "inactive" : "username"; }
   const usr = ctx.app.db.table("usr").row<Usr>(user.id).$receive(user); // loaded by the SELECT above
   const usrId = Number(user.id);
   const rehash = pwNeedsRehash(usr.pw);

@@ -26,6 +26,8 @@ Gaps, bugs and friction found while using qino.
 - **Remember-Me greift nicht für passwort-/usernamelose Accounts**: [login.ts#L42-L43](../../module/core/lib/auth/login.ts#L42-L43), [L64](../../module/core/lib/auth/login.ts#L64), [L154-L156](../../module/core/lib/auth/login.ts#L154-L156).
 - **Fehlerberichte: `unsupported_ua` wird nie gesetzt** (#280): `m_error_report.unsupported_ua` bleibt immer 0 („oldies"-Balken in [cms.backend.superuser.error_report/plugin.ts#L162](../../module/cms.backend.superuser.error_report/plugin.ts#L162)); in `addReport()` ([error_report/plugin.ts#L136](../../module/error_report/plugin.ts#L136)) gegen browserCheck-Mindestversionen prüfen oder Anzeige streichen.
 - **Kleine UI-/i18n-Mängel** (Bedienbarkeit: [a11y.md](a11y.md)): `externMediaDialog` ([rte.js#L170-L206](../../module/cms.frontend/pub/inline/rte.js#L170-L206)) wird an `document.body` statt `cms.panelRoot` angehängt (verliert CMS-Styles; beim Umhängen muss die Markierung `.cmsExtMediaHighlight` im Dokument bleiben, sie trifft Elemente der Seite); `cms.image_editor` ([imageEditor.js#L191-L237](../../module/cms.image_editor/pub/imageEditor.js#L191-L237)) hat hartcodierte deutsche Texte statt `t`.
+- **`wp.shop_extras`: Low-Stock-Warnung ignoriert Varianten**: [plugin.ts#L57-L60](../../wp/wp.shop_extras/plugin.ts#L57-L60) prüft nur `shop_product.stock`, [cms.shop.stock](../../shop/cms.shop.stock/plugin.ts) führt den Bestand bei Varianten aber auf `shop_variant.stock`.
+- **Request-Log: „Table optimized“ für die ganze Datenbank**: auf SQLite führt [plugin.ts#L213](../../module/cms.backend.superuser.requests.log/plugin.ts#L213) `VACUUM` über die gesamte Datenbank aus, die Meldung nennt nur die Tabelle.
 
 ---
 

@@ -38,7 +38,7 @@ export const css = `
   table :is(input, select) { width:100%; }
 }
 `;
-const short = (module) => String(module ?? '').replace(/^cms\.cont\./, '').replace(/\./g, ' ');
+const short = (module) => String(module ?? '').replace(/^cms\.cont\./, '').replaceAll('.', ' ');
 
 /**
  * @param widget   the widget element (`html`, `on`, reload)
