@@ -1,4 +1,4 @@
-import { DbFile, html, sql, FileTransformer, deleteUnlinkedDbFiles, fs } from "@qino/qino";
+import { DbFile, html, sql, sqlSearch, FileTransformer, deleteUnlinkedDbFiles, fs } from "@qino/qino";
 import { thumb } from "@qino/qino/cms";
 import { backend } from "@qino/qino/cms.backend";
 import * as u2 from "@qino/qino/u2";
@@ -95,7 +95,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
     else if (/^[\da-f]{32}$/i.test(s)) cond = sql` AND f.md5 = ${s}`;
     else if (s.includes("@")) cond = sql` AND (${emailSub("log_id")} OR ${emailSub("log_id_ch")})`;
     else if (db.dialect === "mysql") cond = sql` AND (MATCH(f.name) AGAINST (${s + "*"} IN BOOLEAN MODE) OR MATCH(f.text) AGAINST (${s + "*"} IN BOOLEAN MODE))`;
-    else cond = sql` AND (f.name LIKE ${"%" + s + "%"} OR f.text LIKE ${"%" + s + "%"})`;
+    else cond = sql` AND ${sqlSearch(s, ["f.name", "f.text"]).where}`;
   }
 
   const rows = await db.query`

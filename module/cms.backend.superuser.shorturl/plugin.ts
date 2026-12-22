@@ -63,7 +63,7 @@ async function table(node: Node, { rows, sort, dir, page, pages, total }: Awaite
     const expired = row.expires != null && Number(row.expires) < now;
     return html`<tr${expired ? html.raw(' style="opacity:.5"') : ""}>
       <td><a href="${link}" target=_blank><code>${row.code}</code></a>
-      <td class=-url><a href="${row.url}" target=_blank>${row.url}</a>
+      <td class=-url>${/^https?:/i.test(row.url) ? html`<a href="${row.url}" target=_blank>${row.url}</a>` : row.url}
       <td style="text-align:right">${Number(row.hits)}
       <td>${u2.el.time(row.last, { narrow: true })}
       <td>${row.expires == null ? html`<small>${tNever}</small>` : u2.el.time(row.expires, { narrow: true })}

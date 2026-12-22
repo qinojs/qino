@@ -1,4 +1,4 @@
-import { hee, isEmptyObject, sql, unixTime } from "@qino/qino";
+import { hee, isEmptyObject, isOn, sql, unixTime } from "@qino/qino";
 import { addDays, addMonths, partyOf, today } from "@qino/qino/fin";
 import { create as invoice, issue, send as sendInvoice } from "@qino/qino/fin.invoice";
 
@@ -70,7 +70,7 @@ async function withNext(app: App, where: Record<string, unknown> = {}): Promise<
       currencyCode: String(s.currency ?? p?.currency ?? ""),
       rate: s.tax_rate ?? p?.tax_rate ?? null,
       unit: String(s.interval_unit ?? p?.interval_unit ?? "year"),
-      count: Number(s.interval_count ?? p?.interval_count ?? 1) || 1,
+      count: Math.max(1, Number(s.interval_count ?? p?.interval_count ?? 1) || 1),
       next: s.billed ? addDays(day(s.billed), 1) : day(s.start_date),
     };
   });
@@ -78,7 +78,7 @@ async function withNext(app: App, where: Record<string, unknown> = {}): Promise<
 
 /** A user's subscriptions, or all, each with what applies to it (see `withNext`). */
 export const subscriptions = (app: App, usrId?: number): Promise<Row[]> =>
-  withNext(app, usrId ? { usr_id: usrId } : {});
+  withNext(app, usrId === undefined ? {} : { usr_id: usrId });
 
 /** What a subscription may be given; empty fields take the plan's. */
 type Values = {
@@ -207,7 +207,7 @@ export async function bill(
       start = following;
     }
   }
-  const [send, shouldIssue] = await Promise.all([settings.send, settings.issue]);
+  const [send, shouldIssue] = (await Promise.all([settings.send, settings.issue])).map(isOn);
   const ids: number[] = [];
   for (const { usrId, currency, periods } of groups.values()) {
     if (signal?.aborted) break;

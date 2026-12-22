@@ -15,7 +15,7 @@ const MAX = 9000;
 async function ratio(path: string) {
   const head = (await fs.text(path)).slice(0, 4000);
   const box = head.match(/viewBox\s*=\s*["']\s*[-\d.eE]+[,\s]+[-\d.eE]+[,\s]+([\d.eE]+)[,\s]+([\d.eE]+)/);
-  const size = !box && head.match(/width\s*=\s*["']([\d.]+)[a-z%]*["'][^>]*?height\s*=\s*["']([\d.]+)/);
+  const size = !box && head.match(/\swidth\s*=\s*["']([\d.]+)[a-z%]*["'][^>]*?\sheight\s*=\s*["']([\d.]+)/);
   const [w, h] = box ? [+box[1], +box[2]] : size ? [+size[1], +size[2]] : [0, 0];
   return w > 0 && h > 0 ? w / h : 1;
 }

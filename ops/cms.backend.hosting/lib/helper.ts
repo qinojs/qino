@@ -6,6 +6,7 @@ export function call(path: string, verb: string, args: Record<string, unknown> =
     let buf = "";
     const sock = createConnection(path, () => sock.write(JSON.stringify({ ...args, verb }) + "\n"));
     sock.setTimeout(timeout, () => sock.destroy(new Error(`helper on ${path} timed out`)));
+    sock.setEncoding("utf8"); // a character may span two chunks
     sock.on("data", (chunk) => buf += chunk);
     sock.on("error", reject);
     sock.on("end", () => {

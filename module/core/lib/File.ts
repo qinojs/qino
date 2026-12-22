@@ -11,7 +11,7 @@ export class File {
   }
 
   get extension(): string {
-    return this.path.replace(/.*\./, "").toLowerCase();
+    return this.path.match(/\.([^./\\]*)$/)?.[1].toLowerCase() ?? "";
   }
 
   get mime(): string {

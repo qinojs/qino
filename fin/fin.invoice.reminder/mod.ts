@@ -1,4 +1,4 @@
-import { sql } from "@qino/qino";
+import { isOn, sql } from "@qino/qino";
 import { addDays, today, toMinor } from "@qino/qino/fin";
 import { create, inLanguage, issue, lines, round, send } from "@qino/qino/fin.invoice";
 
@@ -19,8 +19,8 @@ async function settingsOf(app: App) {
     fees: list(fees).map((fee) => fee || 0),
     interest: Number(interest) || 0,
     term: Number(term ?? 10),
-    issue: issue ?? false,
-    send: send ?? true,
+    issue: isOn(issue),
+    send: isOn(send ?? true),
   };
 }
 

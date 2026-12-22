@@ -50,11 +50,12 @@ const note = (content: string | Part[]): Message => ({
 /** A chat completion takes no images in a tool's result: they follow the step's results, as the user's. */
 function shown(messages: Message[]): Message[] {
   let images: Part[] = [];
-  return messages.flatMap((m, i) => {
-    if (m.role !== "tool" || typeof m.content === "string") return [m];
-    images.push(...m.content.filter((p) => p.type === "image"));
-    const said = m.content.filter(p => p.type === "text").map(p => p.text).join("\n");
-    const result = { ...m, content: said || "An image, shown below." };
+  return messages.flatMap((m, i): Message[] => {
+    if (m.role !== "tool") return [m];
+    const parts = typeof m.content === "string" ? undefined : m.content;
+    if (parts) images.push(...parts.filter((p) => p.type === "image"));
+    const said = parts?.filter(p => p.type === "text").map(p => p.text).join("\n");
+    const result = parts ? { ...m, content: said || "An image, shown below." } : m;
     if (messages[i + 1]?.role === "tool" || !images.length) return [result];
     const content = [{ type: "text" as const, text: "The images of the tool results above:" }, ...images];
     images = [];

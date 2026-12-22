@@ -1,5 +1,5 @@
 /* The panel's "more" sidebar: who is logged in, feedback, password, cms settings. */
-import { html } from '@qino/pub/html.js';
+import { hee, html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '../../js/t.js';
 import { forget } from '@qino/pub/t.js';
@@ -95,7 +95,7 @@ export default async function (widget, { dialogs, signal }) {
     }
     msg.value = '';
     form.insertAdjacentHTML('beforebegin',
-      `<i class=-thanks role=status>${await t`Thank you for your feedback.`} ${await t`We will get back to you as soon as possible.`}</i>`);
+      `<i class=-thanks role=status>${hee(await t`Thank you for your feedback.`)} ${hee(await t`We will get back to you as soon as possible.`)}</i>`);
   });
   // the draft survives a closed panel; the send clears it server-side
   let draftTimer;

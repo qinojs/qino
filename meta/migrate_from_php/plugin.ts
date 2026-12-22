@@ -185,7 +185,7 @@ async function moveNodeCode(app: App): Promise<void> {
   const files = await fs.list(from).catch(() => []);
   if (files.length) {
     await fs.mkdir(to);
-    for (const file of files) await fs.rename(from + file.name, to + file.name).catch(() => {});
+    for (const file of files) await fs.rename(from + file.name, to + file.name).catch((e) => console.warn(`[migrate_from_php] ${from + file.name} not moved:`, e));
     await fs.remove(from).catch(() => {});
     console.log(`[migrate_from_php] ${files.length} cmsPhpFiles → data/cms.cont.ts/ (still PHP, port by hand)`);
   }
@@ -196,12 +196,17 @@ async function moveNodeCode(app: App): Promise<void> {
   await fs.mkdir(to + "pub/");
   for (const { name: id } of nodes) {
     // a ported file already in place wins over its legacy source
-    const move = async (src: string, dst: string) =>
-      await fs.stat(to + dst, { ttl: 0 }) || await fs.rename(to + id + "/" + src, to + dst).catch(() => {});
+    const move = async (src: string, dst: string) => {
+      const file = to + id + "/" + src;
+      if (await fs.stat(to + dst, { ttl: 0 }) || !await fs.stat(file, { ttl: 0 })) return;
+      await fs.rename(file, to + dst).catch((e) => console.warn(`[migrate_from_php] ${file} not moved:`, e));
+    };
     await move("index.php", id + ".php");
     await move("pub/main.css", "pub/" + id + ".css");
     await move("pub/main.js", "pub/" + id + ".js");
-    await fs.remove(to + id, { recursive: true }).catch(() => {});
+    // only empty folders go: what was not moved stays
+    await fs.remove(to + id + "/pub").catch(() => {});
+    await fs.remove(to + id).catch(() => {});
   }
   console.log(`[migrate_from_php] ${nodes.length} cms.cont.phpfile1 nodes → data/cms.cont.ts/ (still PHP, port by hand)`);
 }

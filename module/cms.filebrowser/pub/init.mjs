@@ -45,7 +45,7 @@ panelRoot.then(async root => {
   const { SelectorObserver } = await import('@qino/u2/js/SelectorObserver/SelectorObserver.js');
 
   new SelectorObserver({ on: async tools => {
-    const button = dom.el('<button>' + await t`existing file`);
+    const button = dom.el('<button type=button>' + await t`existing file`);
     button.addEventListener('click', () => browse({ multiple: true }, addFiles));
     tools.querySelector('.-upload').after(button);
   }}).observe('.-media .-tools', { root });
@@ -83,8 +83,8 @@ cms.fileBrowser = class {
       </u2-tabs>
       <footer>
         <div class=-picked></div>
-        <button class=-cancel>${cancel}</button>
-        ${this.options.multiple ? `<button class=-ok>${ok}</button>` : ''}
+        <button type=button class=-cancel>${cancel}</button>
+        ${this.options.multiple ? `<button type=button class=-ok>${ok}</button>` : ''}
       </footer>
       <style>
       .cmsFileBrowser {
@@ -151,7 +151,7 @@ cms.fileBrowser = class {
               position:absolute;
               top:.5rem;
               left:.5rem;
-              ${this.options.multiple ? '' : 'display:none;'}
+              ${this.options.multiple ? '' : 'opacity:0;'} /* still the way to a tile by keyboard */
             }
             & > .-ext {
               position:absolute;
@@ -175,6 +175,7 @@ cms.fileBrowser = class {
               transition:opacity .6s;
             }
             &:hover > .-title { opacity:0; }
+            &:has(:focus-visible) { outline:.2rem solid var(--color); }
           }
         }
       }

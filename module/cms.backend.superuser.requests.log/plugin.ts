@@ -114,7 +114,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
     } else if (db.dialect === "mysql") {
       where.push(sql`log.url_id IN (SELECT id FROM log_url WHERE MATCH(url) AGAINST (${s + "*"} IN BOOLEAN MODE))`);
     } else {
-      where.push(sql`log.url_id IN (SELECT id FROM log_url WHERE url LIKE ${"%" + s + "%"})`);
+      where.push(sql`log.url_id IN (SELECT id FROM log_url WHERE ${sqlSearch(s, ["url"]).where})`);
     }
   }
 

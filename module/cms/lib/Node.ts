@@ -1,4 +1,4 @@
-import { $item, bildJsonItem, enableItemSchemaDefaults, hee, html, getCtx, unixTime, fs, sql, tableRef, DbFile, isEmptyObject, unhee } from "@qino/qino";
+import { $item, bildJsonItem, enableItemSchemaDefaults, hee, html, getCtx, unixTime, fs, sql, tableRef, DbFile, isEmptyObject, Output, unhee } from "@qino/qino";
 
 import { cmsCtx } from "./CmsContext.ts";
 import { generate, hasOwnUrl } from "./urls.ts";
@@ -240,6 +240,7 @@ export class Node {
         try {
             return String(await run());
         } catch (err: any) {
+            if (err instanceof Output) throw err; // a download or another whole answer
             console.error(`Error in module "${this.vs.module}": ${err.message}`, err);
             return await this.edit() ? `<div>Webmaster: ${await this.app.t`module error!`} <code>${hee(err.message)}</code></div>` : "<div></div>";
         }
@@ -308,7 +309,7 @@ export class Node {
                 map.set(id, child);
             }
             return map;
-        })();
+        })().catch((e) => { this.#children = null; throw e; });
         if (filter) return this.#children.then((map) => this.cms.filter(map, filter));
         return this.#children;
     }
@@ -440,7 +441,7 @@ export class Node {
                 if (exist[i]) files.set(vs.pf_name, dbFiles[i]);
             });
             return files;
-        })();
+        })().catch((e) => { this.#files = null; throw e; });
     }
 
     async filesAndPlaceholders(): Promise<Map<string, DbFile>> {
@@ -504,7 +505,7 @@ export class Node {
             const urls = new Map<string, Record<string, string>>();
             for (const row of await this.db.query`SELECT lang, url, target, custom FROM ${sql.id(tableRef("page_url"))} WHERE page_id = ${this.id}`) urls.set(row.lang, row);
             return urls;
-        })();
+        })().catch((e) => { this.#urls = null; throw e; });
     }
 
     async url(lang?: string): Promise<string> {
@@ -716,7 +717,7 @@ export class Node {
         const page = await this.cms.node(Number(child));
         if (!(await this.children()).has(page.id)) return false;
         for (const sub of (await page.children({ type: "*" })).values()) await page.removeChild(sub);
-        for (const name of [...(await page.files()).keys()]) await page.deleteFile(name);
+        for (const name of [...(await page.filesAndPlaceholders()).keys()]) await page.deleteFile(name);
         for (const name of [...(await page.texts()).keys()]) await page.textDelete(name);
         await this.db.table("page").delete(String(page));
         this.#clearTreeCache();

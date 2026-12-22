@@ -42,5 +42,7 @@ export function ics(entries: (Entry & { location?: string; description?: string;
       "END:VEVENT",
     ];
   });
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//${host}//qino//EN`, ...events, "END:VCALENDAR"].map(fold).join("\r\n") + "\r\n";
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//${host}//qino//EN`, ...events, "END:VCALENDAR"]
+    .map((line) => fold(line.replace(/[\r\n]+/g, " "))) // a line break in a value would start a property
+    .join("\r\n") + "\r\n";
 }

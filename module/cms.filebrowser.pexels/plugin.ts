@@ -31,7 +31,7 @@ async function search(needle: string, ctx: Ctx) {
   const key = String(await ctx.app.settings.core.keys["api.pexels.com"] ?? "");
   if (!key || !needle) return [];
   const url = "https://api.pexels.com/v1/search?per_page=50&page=1&query=" + encodeURIComponent(needle);
-  const res = await fetch(url, { headers: { Authorization: key } }).catch(() => null);
+  const res = await fetch(url, { headers: { Authorization: key }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
   if (!res?.ok) return [];
   // deno-lint-ignore no-explicit-any
   const data = await res.json().catch(() => null) as { photos?: any[] } | null;

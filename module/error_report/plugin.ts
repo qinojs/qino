@@ -156,7 +156,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   const reporter = (globalThis as any).reporterJsOptions;
   apps.add(app);
   reporter.onError ??= async (data: Report) => {
-    data.source ??= "deno";
+    data.source ??= "server";
     const target = reportingApp();
     if (target) await addReport(target, data);
   };

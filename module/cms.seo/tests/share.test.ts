@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { App, fs } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
-import { assert, assertStringIncludes } from "@qino/qino/tests";
+import { assert, assertEquals, assertStringIncludes } from "@qino/qino/tests";
 
 test("cms.seo sets the tags for shared links from the page's values", async () => {
   const dir = await fs.tempDir() + "/";
@@ -52,6 +52,8 @@ test("cms.seo sets the tags for shared links from the page's values", async () =
     assertStringIncludes(multi, `<link rel=alternate hreflang="en" href="${url}">`);
     assertStringIncludes(multi, `<link rel=alternate hreflang="de" href="${deUrl}">`);
     assertStringIncludes(multi, `<link rel=alternate hreflang=x-default href="${url}">`);
+    assertEquals(multi.split("rel=canonical").length, 2);
+    assertEquals(multi.split("<link rel=alternate hreflang=").length, 4); // en, de and x-default, once each
 
     // non-searchable page is marked noindex and has no canonical/hreflang tags
     const hidden = await (await cms(app).node(1)).createChild({ access: 1, searchable: false });

@@ -35,8 +35,8 @@ const CmsVersViewer = function(){
     if (e.key === 'Escape') this.hide();
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const active = find(this.container, '.-list > li.-active');
-    const next = active.nextElementSibling;
-    const prev = active.previousElementSibling;
+    const next = active?.nextElementSibling;
+    const prev = active?.previousElementSibling;
     if (e.key === 'ArrowDown' && next) this.load(next.getAttribute('v'));
     if (e.key === 'ArrowUp' && prev) this.load(prev.getAttribute('v'));
   };

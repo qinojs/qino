@@ -80,7 +80,11 @@ export const api: ApiTree = {
           description: "List related page IDs sharing terms with this page",
           access: Access.PUBLIC,
           guard: readable,
-          execute: ({ pageId }: { pageId: number }, ctx: Ctx) => relatedPageIds(ctx.app, pageId),
+          execute: async ({ pageId }: { pageId: number }, ctx: Ctx) => {
+            const ids = await relatedPageIds(ctx.app, pageId);
+            const shown = await Promise.all(ids.map((id) => readable({ pageId: id }, ctx)));
+            return ids.filter((_, i) => shown[i]);
+          },
         },
       },
     },

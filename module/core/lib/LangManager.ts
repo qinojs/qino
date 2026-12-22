@@ -114,7 +114,8 @@ export class LangManager {
    * English. Known but not translated: "". One query per (ns, lang), the first time a lookup needs it.
    */
   #index(ns: string, lang: string): Promise<Map<string, string>> {
-    return this.#indexes.getOrInsertComputed(`${ns}|${lang}`, async () => {
+    const key = `${ns}|${lang}`;
+    return this.#indexes.getOrInsertComputed(key, () => (async () => {
       const order = [lang, ...this.#langs.filter((l) => l !== lang)];
       const en = order.indexOf("en"), chain = en < 0 ? order : order.slice(0, en + 1);
       const rows = await this.#app.db.query`SELECT s.original, s.namespace, l.lang, l.text FROM smalltext s
@@ -128,7 +129,7 @@ export class LangManager {
         if (r < (rank.get(original) ?? Infinity)) rank.set(original, r), index.set(original, text);
       }
       return index;
-    });
+    })().catch((e) => { this.#indexes.delete(key); throw e; })); // the next lookup tries again
   }
 
   /** A text no namespace in reach knows yet, so it can be translated: added to `ns`, once — also when the

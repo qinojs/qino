@@ -8,7 +8,7 @@ import type { Module } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const read = (source: URL) => source.protocol === "file:" ? fs.text(fileURLToPath(source)) : fetch(source).then((r) => r.text());
-const write = (path: string, content: string) => fs.write(path, content, { createNew: true }).catch(() => {});
+const write = (path: string, content: string) => fs.write(path, content, { createNew: true }).catch((e) => { if (e.code !== "EEXIST") throw e; });
 
 /** A module's template as starting point: the site's copy in the app dir wins over the shipped one. */
 export function moduleTemplate(mod: Module): {

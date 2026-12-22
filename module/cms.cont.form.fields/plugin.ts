@@ -66,19 +66,18 @@ async function field(node: Node, name: string, form: Form | undefined, ctx: Ctx,
   const posted = form?.value(name);
   const value = posted ?? String(set.default() ?? "");
 
-  let error: HtmlString | string = "";
+  let error = "";
   if (form?.sent) {
+    const t = node.app.t.in("cms.cont.form");
     if (type === "file") {
       // ReqBody keeps only the last file per field name
       const file = await ctx.req.files[name]?.catch(() => undefined);
       if (file?.name) form.files.push({ field: name, upload: file });
-      else if (required) form.errors++;
+      else if (required) error = await t`This field is required`;
     } else if (required && !value) {
-      form.errors++;
-      error = html`<div class=-error>${await node.app.t.in("cms.cont.form")`This field is required`}</div>`;
+      error = await t`This field is required`;
     } else if (type === "email" && value && !isEmail(value)) {
-      form.errors++;
-      error = html`<div class=-error>${await node.app.t.in("cms.cont.form")`Please enter a valid e-mail address`}</div>`;
+      error = await t`Please enter a valid e-mail address`;
     } else if (value) {
       form.values[name] = type === "number" ? Number(value) : type === "checkbox" ? true : value;
       form.labels[name] = label;
@@ -87,6 +86,7 @@ async function field(node: Node, name: string, form: Form | undefined, ctx: Ctx,
         if (set.copy_to_sender()) form.recipients.push(value);
       }
     }
+    if (error) form.errors++;
   }
 
   const placeholder = await plain(node, name + "_placeholder");
@@ -101,6 +101,8 @@ async function field(node: Node, name: string, form: Form | undefined, ctx: Ctx,
     placeholder,
     required,
     "u2-disableif": disableIf,
+    "aria-invalid": error && "true",
+    "aria-describedby": error && `${node.id}_${name}_error`,
   };
 
   let control: HtmlString;
@@ -135,7 +137,7 @@ async function field(node: Node, name: string, form: Form | undefined, ctx: Ctx,
       <th scope=row><label for="${common.id}">${node.cms.text(node, name + "_title", { tag: "span" })}${required ? " *" : ""}</label>${taken
         ? html.async` <span class=-taken title="${node.app.t.in("cms.cont.form")`Another field block of this form has a field "${name}" too: only one value is kept.`}">!</span>`
         : ""}
-      <td>${control}${error}`;
+      <td>${control}${error && html`<div class=-error id="${common.id}_error">${error}</div>`}`;
 }
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {

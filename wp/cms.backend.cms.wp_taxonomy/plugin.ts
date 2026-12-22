@@ -109,7 +109,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const countNum = Number(term.count || 0);
     const filterParam = term.taxonomy === "tag" ? "wp_tag" : "wp_cat";
     const countCell = blogUrl && countNum > 0 && (term.taxonomy === "category" || term.taxonomy === "tag")
-      ? html`<a href="${blogUrl}?${filterParam}=${encodeURIComponent(String(term.slug))}" target=_blank>${countNum}</a>`
+      ? html`<a href="${backend.toUrl(blogUrl, { [filterParam]: term.slug })}" target=_blank>${countNum}</a>`
       : html`${countNum}`;
 
     dialogs.push(html.async`<dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(36rem, 92vw)">

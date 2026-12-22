@@ -21,6 +21,7 @@ async function call(app: App, path: string, init: RequestInit = {}) {
   if (!url || !key) throw new Error("fin.payment.lightning: url and invoiceKey are required");
   const res = await fetch(`${url}/api/v1/${path}`, {
     ...init,
+    signal: AbortSignal.timeout(30_000),
     headers: { "x-api-key": key, "content-type": "application/json", accept: "application/json" },
   }).catch((e) => {
     throw new Error(`fin.payment.lightning: unreachable — ${errMsg(e)}`);

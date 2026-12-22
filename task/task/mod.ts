@@ -68,7 +68,10 @@ export const tasks = async (app: App, usrId: number, { done = false, due, parent
  */
 function stored(due: string): string | undefined {
   try {
-    return due.includes("[") ? Temporal.ZonedDateTime.from(due).toString({ smallestUnit: "minute" }) : due;
+    if (due.includes("[")) return Temporal.ZonedDateTime.from(due).toString({ smallestUnit: "minute" });
+    if (!due) return due;
+    Temporal.PlainDate.from(due.slice(0, 10)); // throws for a day there is not
+    return Number.isNaN(Date.parse(due)) ? undefined : due;
   } catch {
     return;
   }

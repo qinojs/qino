@@ -37,7 +37,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   if (vars.save_seo) {
     const pid = Number(vars.save_seo);
     const target = await node.cms.node(pid);
-    if (target.exists()) {
+    if (target.exists() && await target.access() >= 2) {
       const seoTitle = String(vars.seo_title ?? "").trim();
       const seoDesc = String(vars.seo_desc ?? "").trim();
       if (seoTitle || (await target.texts()).has("_title")) await target.text("_title", ctx.lang, seoTitle);
@@ -100,7 +100,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <td>
         <div class=wp-serp>
           <div class=-url>${origin}/${seoUrl}</div>
-          <a class=-title href="${url}?cms_editmode=1">${title}</a>
+          <a class=-title href="${backend.toUrl(url, { cms_editmode: 1 })}">${title}</a>
           <div class=-desc>${desc || "No meta description set yet."}</div>
         </div>
       <td><small>${issues.join(" · ") || "All checks passed"}</small>

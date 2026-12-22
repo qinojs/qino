@@ -86,10 +86,12 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       app.db.exec`UPDATE wp_redirect_rule SET hits = hits + 1 WHERE id = ${rule.id}`.catch(() => {});
 
       if (rule.status === 410) throw new Output("Gone", { status: 410 });
-      let target = rule.target;
-      for (let i = 1; i < match.length; i++) target = target.replaceAll(`$${i}`, match[i] ?? "");
+      // `$12` is the 12th capture, or the first and a 2; in one pass, so a captured `$1` stays text
+      const target = rule.target.replace(/\$([1-9]\d?)/g, (all, n) =>
+        n < match.length ? match[n] ?? "" : n[0] < match.length ? (match[n[0]] ?? "") + n.slice(1) : all);
       if (!target) continue;
-      const location = /^https?:\/\//i.test(target) ? target : ctx.req.appUrl + target.replace(/^\/+/, "");
+      // the rule decides whether it leaves the site, never what the visitor's path put in
+      const location = /^https?:\/\//i.test(rule.target) ? target : ctx.req.appUrl + target.replace(/^[/\\]+/, "");
       throw new Redirect(location, rule.status);
     }
   }, { signal });

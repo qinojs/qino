@@ -36,7 +36,7 @@ initNode("cont.fin.my.domains", async (el) => {
             <td>${subs.map((s) => html`<div>${day(s.next)}</div>`)}`;
         })}
       </table>`
-      : labels.empty;
+      : html`${labels.empty}`;
   } catch (e) {
     list.textContent = labels.error;
     el.querySelector(".-msg").value = e?.message || String(e);

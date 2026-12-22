@@ -66,7 +66,7 @@ initNode("cont.fin.my.invoices", async (el) => {
             <th>
           <tbody>${rows.map(row)}
         </table>`
-        : labels.empty;
+        : html`${labels.empty}`;
     } catch (e) {
       list.textContent = labels.error;
       show(e?.message || String(e));
@@ -88,7 +88,7 @@ initNode("cont.fin.my.invoices", async (el) => {
         // a tab opened at the click, or the browser blocks it
         const tab = globalThis.open("about:blank");
         const { url } = await node.api.post({ pdf: id }).catch((e) => (tab?.close(), Promise.reject(e)));
-        tab.location = url;
+        (tab ?? globalThis).location = url; // blocked: here
       } else if (event.target.closest("[data-pay]")) {
         const ways = await node.api.post({ methods: id });
         if (!ways.length) return show(labels.none);

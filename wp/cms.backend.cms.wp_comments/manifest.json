@@ -1,5 +1,16 @@
 {
   "name": "cms.backend.cms.wp_comments",
   "description": "WordPress-style Comments moderation queue (Pending / Approved / Spam / Trash) with 1-click actions.",
-  "dependencies": ["cms.backend", "wp.comments", "wp.workflow", "u2"]
+  "dependencies": [
+    "cms.backend",
+    "wp.comments",
+    "wp.workflow",
+    "u2"
+  ],
+  "files": [
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.js"
+  ]
 }

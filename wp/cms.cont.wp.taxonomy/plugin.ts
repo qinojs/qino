@@ -67,7 +67,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           const slug = String(r.slug);
           return html`<li><a class="-chip${activeSlug === slug ? " -active" : ""}" href="${termHref(slug)}">${r.name} <small>${r.count}</small></a>`;
         })}
-        ${!showAll && rows.length > 24 ? html.async`<li><a class="-chip -more" href="${base}?wp_all_terms=1">+${rows.length - 24} ${t`more`}</a>` : ""}
+        ${!showAll && rows.length > 24 ? html.async`<li><a class="-chip -more" href="${base}${base.includes("?") ? "&" : "?"}wp_all_terms=1">+${rows.length - 24} ${t`more`}</a>` : ""}
       </ul>
     </nav>`;
   }

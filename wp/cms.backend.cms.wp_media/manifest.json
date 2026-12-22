@@ -1,5 +1,14 @@
 {
   "name": "cms.backend.cms.wp_media",
   "description": "Global media library for editors with grid/list toggle, type/folder filters, metadata editing, and usage counts.",
-  "dependencies": ["cms.backend", "wp.media"]
+  "dependencies": [
+    "cms.backend",
+    "wp.media"
+  ],
+  "files": [
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.js"
+  ]
 }

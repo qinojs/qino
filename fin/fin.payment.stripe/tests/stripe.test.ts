@@ -63,15 +63,18 @@ test("a webhook counts only with Stripe's signature", async () => {
       const { id } = await create(app, { method: "stripe", amount: 1000, currency: "CHF", return: "/" });
       Object.assign(session, { status: "complete", payment_status: "paid", amount_total: 1000 });
       const body = JSON.stringify({ type: "checkout.session.completed", data: { object: { id: "cs_1", metadata: { payment: String(id) } } } });
-      const sign = async (secret: string) => {
+      const sign = async (secret: string, time = Math.floor(Date.now() / 1000)) => {
         const bytes = (text: string) => new TextEncoder().encode(text);
         const key = await crypto.subtle.importKey("raw", bytes(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-        return `t=1,v1=${new Uint8Array(await crypto.subtle.sign("HMAC", key, bytes(`1.${body}`))).toHex()}`;
+        return `t=${time},v1=${new Uint8Array(await crypto.subtle.sign("HMAC", key, bytes(`${time}.${body}`))).toHex()}`;
       };
       const post = async (signature: string) => (await app.fetch(new Request("https://shop.test/payment/webhook/stripe", {
         method: "POST", body, headers: { "content-type": "application/json", "stripe-signature": signature },
       }))).text();
       await post(await sign("whsec_wrong"));
+      assertEquals(await app.db.one`SELECT status FROM payment WHERE id = ${id}`, "pending");
+      // a recorded webhook sent again later
+      await post(await sign("whsec_1", 1));
       assertEquals(await app.db.one`SELECT status FROM payment WHERE id = ${id}`, "pending");
       // while a secret is rolled, Stripe signs with the old one too: one of them is ours
       const rolled = `${await sign("whsec_1")},v1=${(await sign("whsec_old")).split("v1=")[1]}`;

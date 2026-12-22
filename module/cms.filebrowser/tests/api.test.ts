@@ -96,6 +96,7 @@ test("cms.filebrowser: search groups existing accessible files by md5", async ()
         return [
           { pid: 10, id: 1, mime: "image/jpeg", name: "a.jpg", md5: "same", access: 1 },
           { pid: 11, id: 2, mime: "image/jpeg", name: "a-copy.jpg", md5: "same", access: 1 },
+          { pid: 13, id: 2, mime: "image/jpeg", name: "a-copy.jpg", md5: "same", access: 1 }, // a page the user must not see
           { pid: 12, id: 3, mime: "image/jpeg", name: "private.jpg", md5: "private", access: 1 },
         ];
       },
@@ -107,6 +108,7 @@ test("cms.filebrowser: search groups existing accessible files by md5", async ()
   fakeCms(app, {
     node: (id: number) => ({
       id,
+      access: () => id === 13 ? 0 : 1,
       title: () => ({ string: () => `Page ${id}` }),
     }),
   } as never);

@@ -4,8 +4,8 @@
   "files": [
     "manifest.json",
     "plugin.ts",
-    "pub/ui.css",
-    "pub/module.svg"
+    "pub/module.svg",
+    "pub/ui.css"
   ],
   "dependencies": [
     "u2"

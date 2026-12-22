@@ -63,7 +63,7 @@ async function http(settings: Record<string, unknown>, to: string, text: string)
 
 /** Resolves with the id the provider gave the text, when it named one. */
 async function request(url: string, init: RequestInit): Promise<string | undefined> {
-  const res = await fetch(url, init).catch((e) => {
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) }).catch((e) => {
     throw new ChannelError(`messaging.sms: provider unreachable — ${errMsg(e)}`);
   });
   if (res.ok) return res.json().then((body) => body?.sid ?? body?.id, () => undefined);

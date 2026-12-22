@@ -43,6 +43,16 @@ test("cron positions jobs within hours and weeks", () => {
   assert(nextRun(hourly, noon, { ...UTC, random: () => 0.999999 }) < unix("2026-01-01T12:33:00Z"));
   assertEquals(nextRun(hourly, unix("2026-01-01T12:23:00Z"), { ...UTC, nextPeriod: true, random: () => 0 }), unix("2026-01-01T13:22:00Z"));
 
+  // a run in the slot's early half serves that slot: the next one is a period later
+  const monday = job("week", { jitter: 43200 });
+  const early = nextRun(monday, unix("2026-12-12T12:00:00Z"), { ...UTC, random: () => 0.2 });
+  assertEquals(early, unix("2026-12-13T16:48:00Z"));
+  assertEquals(nextRun(monday, early, { ...UTC, nextPeriod: true, random: () => 0 }), unix("2026-12-20T12:00:00Z"));
+  const midnight = job("day", { jitter: 3600 });
+  assertEquals(nextRun(midnight, unix("2026-01-01T23:30:00Z"), { ...UTC, nextPeriod: true, random: () => 0 }), unix("2026-01-02T23:00:00Z"));
+  const full = job("hour", { jitter: 600 });
+  assertEquals(nextRun(full, unix("2026-01-01T12:55:00Z"), { ...UTC, nextPeriod: true, random: () => 0 }), unix("2026-01-01T13:50:00Z"));
+
   const sunday = job("week", { at: { weekday: "sunday", hour: 12 }, jitter: 12 * 60 * 60 });
   const zurich = { timeZone: "Europe/Zurich" };
   assertEquals(nextRun(sunday, unix("2026-03-28T12:00:00Z"), { ...zurich, random: () => 0 }), unix("2026-03-28T23:00:00Z"));

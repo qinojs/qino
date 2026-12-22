@@ -94,15 +94,18 @@ export const iotProvider: Adapter = {
   },
   async actions(app, id) {
     const rows = (await virtuals(app, id)).filter((row) => row.command);
-    return Promise.all(rows.map(async (row): Promise<Action> => {
-      const { parameter } = await command(app, row.command).catch(() => ({ parameter: "" }));
-      return {
+    return (await Promise.all(rows.map(async (row): Promise<Action[]> => {
+      const stored = await command(app, row.command).catch((e) => {
+        if (!(e instanceof NotFoundError)) throw e;
+      });
+      if (!stored) return []; // the command was removed
+      return [{
         id: `set.${row.id}`, name: row.name, targets: [String(row.id)],
-        input: parameter
+        input: stored.parameter
           ? { type: "object", properties: { value: row.value }, required: ["value"] }
           : { type: "object", properties: {} },
-      };
-    }));
+      }];
+    }))).flat();
   },
   async call(app, id, action, { data = {} }) {
     const row = /^set\.\d+$/.test(action) ? await virtual(app, Number(action.slice(4))) : undefined;

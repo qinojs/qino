@@ -82,7 +82,7 @@ export function valuesOf(read: Read, main = "") {
     addressLocality: s.city,
     addressCountry: s.country?.toUpperCase(),
   }).filter(([, v]) => v));
-  const iban = s.iban ? { iban: s.iban.replace(/\s+/g, "") } : {};
+  const iban = s.iban ? { iban: s.iban.replace(/\s+/g, "").toUpperCase() } : {};
   return {
     direction: "in" as const,
     currency,

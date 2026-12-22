@@ -20,6 +20,7 @@ async function call(app: App, path: string, init: RequestInit = {}) {
   if (!url || !storeId || !apiKey) throw new Error("fin.payment.btcpay: url, storeId and apiKey are required");
   const res = await fetch(`${url}/api/v1/stores/${encodeURIComponent(storeId)}/${path}`, {
     ...init,
+    signal: AbortSignal.timeout(30_000),
     headers: { authorization: `token ${apiKey}`, "content-type": "application/json", accept: "application/json" },
   }).catch((e) => {
     throw new Error(`fin.payment.btcpay: unreachable — ${errMsg(e)}`);

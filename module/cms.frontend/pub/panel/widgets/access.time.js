@@ -23,8 +23,8 @@ export default async function (widget, { node, signal }) {
   const edge = (field, label) => html.async`<div>
     <div class=-label>${t`visible`} ${label}:</div>
     <u2-buttongroup data-edge=${field}>
-      <button class=-always ${vs[field] === 0 ? 'disabled' : ''}>${t`unlimited`}</button>
-      <button class=-inherit ${vs[field] === null ? 'disabled' : ''}>${t`inherited`}</button>
+      <button class=-always aria-pressed=${vs[field] === 0} ${vs[field] === 0 ? 'disabled' : ''}>${t`unlimited`}</button>
+      <button class=-inherit aria-pressed=${vs[field] === null} ${vs[field] === null ? 'disabled' : ''}>${t`inherited`}</button>
       ${vs[field] ? html.async`<input type=datetime-local value="${toLocal(vs[field])}" aria-label="${t`visible`} ${label}" required>` : html.async`<button class=-now>${t`scheduled`}</button>`}
     </u2-buttongroup>
   </div>`;

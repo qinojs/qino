@@ -17,6 +17,7 @@ export default async function (node: Node, vars: Record<string, unknown>): Promi
     const id = String(vars.rate).toUpperCase();
     if (!await app.db.one`SELECT id FROM currency WHERE id = ${id}`) return false;
     const value = String(vars.value ?? "");
+    if (!Number.isFinite(Number(value))) return false;
     return await app.db.table("currency").update({ id, rate_to_usd: value === "" ? null : Number(value) }) ? 1 : false;
   }
 

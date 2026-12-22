@@ -16,7 +16,7 @@ function contactSearch(search: string) {
   if (!term) return sql``;
   const digits = term.replace(/[\s()./-]/g, "");
   const number = /^\+?\d{4,}$/.test(digits) ? digits.replace(/^(\+|00|0)/, "") : "";
-  return sql` OR id IN (SELECT usr_id FROM usr_contact WHERE address LIKE ${`%${term}%`}${
+  return sql` OR id IN (SELECT usr_id FROM usr_contact WHERE ${sqlSearch(term, ["address"]).where}${
     number ? sql` OR address LIKE ${`%${number}%`}` : sql``})`;
 }
 

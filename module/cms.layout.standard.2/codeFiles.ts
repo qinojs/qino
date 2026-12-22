@@ -42,7 +42,7 @@ export function codeFiles(node: Node) {
     async open(key: "html" | "css") {
       if (await fs.isFile(this[key], { ttl: 0 })) return;
       await fs.mkdir(this[key].replace(/[^/]+$/, ""));
-      await fs.write(this[key], await this.read(key), { createNew: true }).catch(() => {});
+      await fs.write(this[key], await this.read(key), { createNew: true }).catch((e) => { if (e.code !== "EEXIST") throw e; });
     },
   };
 }

@@ -1,5 +1,12 @@
 {
   "name": "wp.customizer",
   "description": "Layout-agnostic Site Customizer with 1-click theme presets, color/typography/radius tokens, and live frontend CSS injection.",
-  "dependencies": ["core", "cms"]
+  "dependencies": [
+    "core",
+    "cms"
+  ],
+  "files": [
+    "manifest.json",
+    "plugin.ts"
+  ]
 }

@@ -288,11 +288,11 @@ export async function searchFiles(s: string): Promise<any[]> {
     // file contents live in the fulltext-indexed `text` column; only MySQL can use that index
     const inText = db.dialect === "mysql"
         ? sql`MATCH(f.text) AGAINST (${s + "*"} IN BOOLEAN MODE)`
-        : sql`f.text LIKE ${"%" + s + "%"}`;
+        : sqlSearch(s, ["f.text"]).where;
     for (const vs of await db.query`
         SELECT pf.page_id AS pid, f.*
         FROM page_file pf, file f WHERE pf.file_id = f.id
-        AND ( f.id = ${id} OR f.name LIKE ${"%" + s + "%"} OR ${inText} )
+        AND ( f.id = ${id} OR ${sqlSearch(s, ["f.name"]).where} OR ${inText} )
         ORDER BY f.id = ${id} DESC, f.name = ${s} DESC, f.name LIKE ${s + "%"} DESC,
         f.name LIKE ${"% " + s + "%"} DESC, ${inText} DESC, f.name ASC
         LIMIT 100`) { // the loop keeps 10 after access checks; this caps the work

@@ -128,7 +128,7 @@ async function item(node: Node, page: Node, text: string, re: RegExp | null) {
   if (node.settings.breadcrumb()) {
     const links = [];
     for (const p of (await page.path()).values()) {
-      if (p.id === 1 || !(await p.showTitle()).plain()) continue;
+      if (p.id === 1 || !await p.isReadable() || !(await p.showTitle()).plain()) continue;
       links.push(await cms.link(p));
     }
     path = html`<div class=-breadcrumb>${html.join(links, " - ")}</div>`;

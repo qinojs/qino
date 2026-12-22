@@ -34,11 +34,13 @@ export const imageResize: TransformerDef = {
     let h = targetH ? Math.min(origH, targetH) : 0;
 
     const out = nodePath.join(ctx.tmpDir, 'resized');
+    // of several layers, pages or sizes the first; a WebP keeps its frames
+    const input = ctx.mime === 'image/webp' ? ctx.currentPath : ctx.currentPath + '[0]';
 
     if (max || h === 0 || w === 0) {
       // Scale only, no crop – '>' prevents upscaling
       const size = w && h ? `${w}x${h}>` : w ? `${w}>` : `x${h}>`;
-      await magick.run(ctx.currentPath, ['-resize', size], out, { signal: ctx.signal });
+      await magick.run(input, ['-resize', size], out, { signal: ctx.signal });
     } else {
       // After limiting upscale, restore the target aspect ratio (PHP: makeProportional)
       if (targetW / targetH > w / h) h = Math.round((targetH / targetW) * w);
@@ -55,7 +57,7 @@ export const imageResize: TransformerDef = {
       const cropY = Math.round((rH - h) * vpos / 100);
 
       await magick.run(
-        ctx.currentPath,
+        input,
         [
           '-resize', `${rW}x${rH}`,
           '-crop', `${w}x${h}+${cropX}+${cropY}`,

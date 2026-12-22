@@ -29,6 +29,7 @@ export async function call(app: App, method: string, params: Record<string, unkn
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(params),
+    signal: AbortSignal.timeout(30_000),
   });
   const data = await res.json().catch(() => ({}));
   // error_code is the authoritative one — Telegram mirrors it into the HTTP status, proxies may not

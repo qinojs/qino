@@ -109,9 +109,9 @@ export async function init(app: App, { signal }: { signal: AbortSignal }) {
         const zipPid = query.cms_nodeFilesZip;
         if (zipPid) return (async () => {
             const page = await cm.node(Number(zipPid));
-            if (!(await page.isReadable())) { ctx.res.status = 403; return; }
+            if (!(await page.isReadable())) throw new Output("Forbidden", { status: 403 });
             const files = [...(await page.files()).values()];
-            if (!files.length) { ctx.res.status = 404; return; }
+            if (!files.length) throw new Output("Not found", { status: 404 });
             const stream = await dbFiles2Zip(files).catch((e) => {
                 console.error(e);
                 throw new Output("ZIP not available", { status: 501 });
@@ -183,7 +183,7 @@ async function dbFiles2Zip(files: DbFile[]): Promise<ReadableStream<Uint8Array>>
     const names: string[] = [];
     try {
         for (const dbFile of files) {
-            let name = dbFile.name.replace(/[/\0]/g, "_") || "file";
+            let name = dbFile.name.replace(/[/\0]/g, "_").replace(/^\.+$/, "") || "file";
             if (names.includes(name)) name = names.length + "_" + name;
             await fs.symlink(dbFile.path, `${dir}/${name}`);
             names.push(name);

@@ -28,7 +28,7 @@ function parseRir(line: string, table: Table) {
 }
 
 async function get(url: string) {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(10 * 60_000) }); // the whole download
   if (!res.ok || !res.body) throw new Error(`${url}: ${res.status}`);
   return res.body;
 }

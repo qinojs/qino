@@ -35,6 +35,7 @@ async function connect(client: net.Socket, head: Buffer, end: number) {
   const url = new URL(tunnel ? `https://${target}` : target);
   if (!tunnel && url.protocol !== "http:") throw new Error(`Not proxied: ${url.protocol}`);
   const [ip] = await publicIps(url);
+  if (client.destroyed) return; // gone while the name was looked up
   const upstream = net.connect(Number(url.port) || (tunnel ? 443 : 80), ip);
   client.on("close", () => upstream.destroy()); // also while connecting
   await once(upstream, "connect");

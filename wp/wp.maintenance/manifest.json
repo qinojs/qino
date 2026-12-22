@@ -1,5 +1,13 @@
 {
   "name": "wp.maintenance",
   "description": "Site-wide Maintenance / Coming Soon mode returning HTTP 503 with Retry-After for visitors while logged-in editors keep access.",
-  "dependencies": ["core", "cms", "u2"]
+  "dependencies": [
+    "core",
+    "cms",
+    "u2"
+  ],
+  "files": [
+    "manifest.json",
+    "plugin.ts"
+  ]
 }

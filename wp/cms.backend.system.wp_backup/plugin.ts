@@ -11,7 +11,10 @@ const { name } = manifest;
 // Exclude volatile session/request logs and credential/secret tables from browser-downloadable snapshots.
 const SKIP_TABLES = new Set([
   "sess", "log", "log_url", "log_ip", "log_user_agent",
-  "usr", "api_key", "oauth_token", "oauth_client", "usr_auth_factor", "usr_auth_attempt", "ticket", "qg_setting",
+  "usr", "client", "api_key", "oauth_token", "oauth_client", "usr_auth_factor", "usr_auth_attempt", "ticket", "qg_setting",
+  "oauth_provider", "oauth_grant", "usr_contact_verification", "webauthn_challenge", "webpush_subscription",
+  "ai_provider", "ai_proxy_client", "reporting_instance", "fin_hosting_source",
+  "wp_webhook", "wp_page_password", "wp_preview_token",
 ]);
 
 export async function install({ app }: { app: App }): Promise<void> {

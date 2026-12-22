@@ -63,6 +63,7 @@ async function run(call: Call, input: Record<string, unknown>) {
     const status = await (await call.fetch(path(call, status_url), { headers: auth(call) })).json();
     if (status.error) throw new AiError(`fal: ${status.error}`);
     if (status.status === "COMPLETED") break;
+    if (status.status !== "IN_QUEUE" && status.status !== "IN_PROGRESS") throw new AiError(`fal: unexpected status "${status.status}"`, 502);
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   return (await call.fetch(path(call, response_url), { headers: auth(call) })).json();

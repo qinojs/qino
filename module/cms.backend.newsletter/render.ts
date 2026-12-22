@@ -407,7 +407,7 @@ async function report(node: Node, ctx: Ctx, row: Row) {
   const stat = (label: Promise<string>, value: unknown, note: unknown = "") =>
     html.async`<div><b>${value}</b> ${label} ${note}</div>`;
   const target = (code: string) => code === unsubscribeCode ? t`Unsubscribe`
-    : urls.has(code) ? html`<a href="${urls.get(code)}" target=_blank rel=noreferrer>${urls.get(code)}</a>` : code;
+    : /^https?:/i.test(urls.get(code) ?? "") ? html`<a href="${urls.get(code)}" target=_blank rel=noreferrer>${urls.get(code)}</a>` : urls.get(code) ?? code;
   const at = (time: unknown, log: unknown) => {
     const href = log ? logUrl({ id: log }) : "";
     return href ? html`<a href="${href}">${u2.el.time(time, { narrow: true })}</a>` : u2.el.time(time, { narrow: true });

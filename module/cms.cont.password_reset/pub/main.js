@@ -17,6 +17,7 @@ initNode("cont.password_reset", (el) => {
       const response = await node.api.post(vars);
       msg.value = response?.message || "";
       if (response?.ok) form.querySelectorAll("input, button").forEach((v) => v.disabled = true);
+      else button.disabled = false;
     } catch (e) {
       msg.value = e?.message || String(e);
       button.disabled = false;

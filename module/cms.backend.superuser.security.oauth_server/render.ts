@@ -47,7 +47,7 @@ function card(app: App, client: Partial<Row> = {}) {
     <small>${t`One per line, compared exactly. https, or http on localhost.`}</small>
     ${isNew ? "" : html.async`<div><small>${t`Registered`} ${u2.el.time(client.created)} · ${client.tokens} ${t`active tokens`}</small></div>`}
     <div>
-      <button type=button data-save>${isNew ? t`Add` : t`Save`}</button>
+      <button data-save>${isNew ? t`Add` : t`Save`}</button>
       ${isNew ? "" : html.async`<button type=button data-delete="${client.id}" class=u2-unstyle
         u2-confirm="${t`Delete ${client.name} and all its tokens?`}"><u2-ico icon=delete>✕</u2-ico></button>`}
     </div>

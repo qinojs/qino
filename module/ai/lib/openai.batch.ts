@@ -1,4 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
+import { errMsg } from "@qino/qino";
+
 import { AiError } from "./request.ts";
 import { auth, chatAnswer, chatBody, format, post } from "./openai.ts";
 
@@ -39,9 +41,14 @@ function kindOf(capability: string) {
 }
 
 /** An answer as both APIs give it: the call's id, its response or why there is none. */
-const answer = (kind: typeof kinds[string], { custom_id: id, response, error }: any): BatchAnswer =>
-  response?.status_code === 200 ? { id, ...kind.answer(response.body) }
-    : { id, error: error?.message ?? response?.body?.error?.message ?? `HTTP ${response?.status_code}` };
+const answer = (kind: typeof kinds[string], { custom_id: id, response, error }: any): BatchAnswer => {
+  if (response?.status_code !== 200) return { id, error: error?.message ?? response?.body?.error?.message ?? `HTTP ${response?.status_code}` };
+  try {
+    return { id, ...kind.answer(response.body) };
+  } catch (e) { // one unreadable answer must not lose the others
+    return { id, error: errMsg(e) };
+  }
+};
 
 const state = async (call: Call, handle: string) => (await call.fetch(`/batches/${handle}`, { headers: auth(call) })).json();
 

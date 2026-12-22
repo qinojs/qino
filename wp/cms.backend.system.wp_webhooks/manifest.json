@@ -1,5 +1,14 @@
 {
   "name": "cms.backend.system.wp_webhooks",
   "description": "Backend UI to manage outgoing webhooks, send test pings, and inspect delivery logs.",
-  "dependencies": ["cms.backend", "u2", "wp.webhooks"]
+  "dependencies": [
+    "cms.backend",
+    "u2",
+    "wp.webhooks"
+  ],
+  "files": [
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts"
+  ]
 }

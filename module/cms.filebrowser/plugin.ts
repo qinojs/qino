@@ -92,7 +92,7 @@ async function search(s_: string, ctx: Ctx) {
     };
     if (vs.pid) {
       const page = await cm.node(Number(vs.pid));
-      res[md5].pages[String(page.id)] = await (await page.title()).string();
+      if (await page.access()) res[md5].pages[String(page.id)] = await (await page.title()).string();
     }
   }
 

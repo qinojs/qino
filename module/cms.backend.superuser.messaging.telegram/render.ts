@@ -124,7 +124,7 @@ export async function chats(node: Node): Promise<HtmlString> {
 
 function chat(c: Row, labels: Record<string, string>) {
   return html`<tr>
-    <td>${c.username ?? "#" + c.usr_id}
+    <td>${c.usr_username ?? "#" + c.usr_id}
     <td>${c.username ? "@" + c.username : "-"}
     <td>${c.chat_id}
     <td>${u2.el.time(c.created)}

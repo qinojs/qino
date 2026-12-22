@@ -227,7 +227,7 @@ export async function importAccounting(
     const invs = await invoices(app, data, usrs, pdfs, report);
     const subs = data.accounting1_abo1 ? await subscriptions(app, data, usrs, invs, report) : new Map<number, number>();
     const domainCount = app.modules.linked("fin.hosting") && data.managed_domains
-      ? await domains(app, data.managed_domains, data.accounting1_abo1, usrs, subs, report)
+      ? await domains(app, data.managed_domains, data.accounting1_abo1 ?? [], usrs, subs, report)
       : 0;
     await balances(app, data, usrs, report);
     await app.db.exec`DELETE FROM invoice_counter`; // new invoices count from their own format

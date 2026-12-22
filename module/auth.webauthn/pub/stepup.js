@@ -1,11 +1,12 @@
 // Step-up with a passkey. The authenticator is the whole dialog, so this only starts it.
+import { hee } from "@qino/pub/html.js";
 import { t } from "@qino/pub/t.js";
 import { ctx } from "@qino/pub/qino.js";
 
 import { WebAuthn } from "./webauthn.js";
 
 export async function prove(root) {
-  root.innerHTML = `<button type=button>${await t`Use passkey`}</button><output></output>`;
+  root.innerHTML = `<button type=button>${hee(await t`Use passkey`)}</button><output></output>`;
   const button = root.querySelector("button");
   return new Promise((resolve) => {
     button.addEventListener("click", async () => {

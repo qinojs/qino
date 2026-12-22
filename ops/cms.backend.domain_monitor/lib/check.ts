@@ -186,8 +186,10 @@ async function certInfo(host: string, signal?: AbortSignal) {
 }
 
 /** Does a certificate name cover this host — exact, or as a one-label wildcard. */
-export const covers = (name: string, host: string): boolean =>
-  name === host || (name.startsWith("*.") && host.endsWith(name.slice(1)) && !host.slice(0, -name.slice(1).length).includes("."));
+export const covers = (name: string, host: string): boolean => {
+  name = name.toLowerCase(), host = host.toLowerCase();
+  return name === host || (name.startsWith("*.") && host.endsWith(name.slice(1)) && !host.slice(0, -name.slice(1).length).includes("."));
+};
 
 // An AAAA record proves nothing, so send real HTTP to that address. No IPv6 route here = unknown,
 // not broken.

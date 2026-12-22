@@ -160,7 +160,9 @@ export async function cmsTreeInit(json) {
       if (done) return; done = true;
       const title = save ? input.value : node.data.title;
       if (title === node.data.title) return renderNode(node); // unchanged: no request
-      api.cms.txt(node.data.title_id).put({ value: title }).then(() => { node.data.title = title; renderNode(node); });
+      api.cms.txt(node.data.title_id).put({ value: title })
+        .then(() => api.cms.node(node.dataset.id).get()) // the title as the server gives it: sanitized html
+        .then((data) => { node.data.title = data.title; renderNode(node); });
     };
     input.addEventListener("keydown", (ev) => {
       ev.stopPropagation(); // keep it from the tree keydown handler

@@ -17,11 +17,14 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
   await backend.uninstall(app, name);
 }
 
+/** A path or a web address, no other scheme. */
+const isTarget = (target: string) => !/^[a-z][a-z0-9+.-]*:/i.test(target) || /^https?:/i.test(target);
+
 async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const { db } = node.app;
   const t = node.app.t.in(name);
 
-  if (vars.add_rule && typeof vars.pattern === "string" && vars.pattern.trim()) {
+  if (vars.add_rule && typeof vars.pattern === "string" && vars.pattern.trim() && isTarget(String(vars.target ?? "").trim())) {
     const status = [301, 302, 307, 308, 410].includes(Number(vars.status)) ? Number(vars.status) : 301;
     await db.table("wp_redirect_rule").insert({
       pattern: vars.pattern.trim().replace(/^\/+/, ""),
@@ -38,7 +41,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
   if (vars.clear_404) await db.exec`DELETE FROM wp_404_log`;
   if (vars.promote_id && typeof vars.promote_target === "string") {
     const target = vars.promote_target.trim();
-    const path = target && (!/^[a-z][a-z0-9+.-]*:/i.test(target) || /^https?:/i.test(target))
+    const path = target && isTarget(target)
       ? await db.one`SELECT path FROM wp_404_log WHERE id = ${Number(vars.promote_id)}`
       : undefined;
     if (path) {

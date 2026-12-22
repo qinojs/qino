@@ -1,4 +1,4 @@
-import { unixTime } from "@qino/qino";
+import { sql, unixTime } from "@qino/qino";
 
 import type { App } from "@qino/qino";
 
@@ -37,7 +37,8 @@ export async function applySpeed(app: App): Promise<void> {
 }
 
 /** Halve the counts, so what happens now outweighs the past (run daily: a half-life of a day). The
- *  usage stays a total. */
+ *  usage stays a total. Whole numbers: MySQL rounds a half up, so a 1 would never go. */
 export async function fade(app: App): Promise<void> {
-  await app.db.exec`UPDATE ai_model_provider_stat SET calls = calls / 2, errors = errors / 2, ms = ms / 2, output = output / 2`;
+  await app.db.exec`UPDATE ai_model_provider_stat SET ${sql.join(
+    ["calls", "errors", "ms", "output"].map(sql.id).map((c) => sql`${c} = (${c} - ${c} % 2) / 2`))}`;
 }

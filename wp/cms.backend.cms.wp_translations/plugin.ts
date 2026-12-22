@@ -29,7 +29,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const pid = Number(vars.page_id);
     const target = await node.cms.node(pid);
     const val = String(vars.title_val ?? "").trim();
-    if (target.exists() && val) {
+    if (val && target.exists() && await target.access() >= 2) {
       await target.title(vars.lang, val);
       notice = `Saved ${vars.lang.toUpperCase()} title for page #${pid}.`;
     }
@@ -80,7 +80,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <div style="display:flex;align-items:center;gap:.4rem">
         ${v.val ? CHECK_SVG : MISS_SVG}
         ${v.val
-          ? html.async`<a href="${v.url}?cms_editmode=1" title="${t`Edit page in`} ${v.lang.toUpperCase()}">${v.val}</a>`
+          ? html.async`<a href="${backend.toUrl(v.url, { cms_editmode: 1 })}" title="${t`Edit page in`} ${v.lang.toUpperCase()}">${v.val}</a>`
           : html.async`<form method=post style="display:inline-flex;gap:.25rem;align-items:center">${node.cms.formFields(node)}
               <input type=hidden name=page_id value="${p.id}">
               <input type=hidden name=lang value="${v.lang}">

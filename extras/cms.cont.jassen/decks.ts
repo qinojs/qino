@@ -73,7 +73,7 @@ export const DECKS: Record<DeckId, { id: DeckId; name: string; suits: readonly S
 export const DECK_IDS = Object.keys(DECKS) as DeckId[];
 
 export function isDeckId(v: unknown): v is DeckId {
-  return typeof v === "string" && v in DECKS;
+  return typeof v === "string" && Object.hasOwn(DECKS, v);
 }
 
 export function buildDeck(deckId: DeckId): Card[] {

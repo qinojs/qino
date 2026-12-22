@@ -47,7 +47,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
       : html`<div class=-avatar aria-hidden=true>${initials}</div>`}
     <div class=-info>
       <strong>${fullName}</strong>
-      <small>${count} post${count === 1 ? "" : "s"}${blogUrl ? html` · <a href="${blogUrl}?wp_author=${authorId}">View all posts</a>` : ""}</small>
+      <small>${count} post${count === 1 ? "" : "s"}${blogUrl ? html` · <a href="${blogUrl}${blogUrl.includes("?") ? "&" : "?"}wp_author=${authorId}">View all posts</a>` : ""}</small>
     </div>
   </aside>`;
 }

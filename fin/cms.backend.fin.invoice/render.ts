@@ -1,4 +1,4 @@
-import { html, inlinePolicy, sanitizeHtml, sql, sqlSearch } from "@qino/qino";
+import { hee, html, inlinePolicy, sanitizeHtml, sql, sqlSearch } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import {
   amounts, badge, direction, field, inputAmount, money, openInvoices, option, overdueInvoices, pager, refLink, rowLink,
@@ -253,7 +253,7 @@ async function editor(node: Node, row: Row) {
     app.settings["fin.invoice"].term,
     app.db.query`SELECT id, given_name, family_name, organization FROM usr ORDER BY family_name, given_name`,
     lines(app, id),
-    document(app, id).catch((e) => `<p>${e.message}</p>`),
+    document(app, id).catch((e) => `<p>${hee(e.message)}</p>`),
     node.page().then((page) => page.url()),
     app.settings["fin.invoice"].taxRate,
     app.settings.identity.organization.vatID,
@@ -391,7 +391,7 @@ async function detail(node: Node, id: number) {
   const waiting = payments.some((p) => p.status === "pending" || p.status === "processing");
   const pdfUrl = file ? await file.url({ grant: "session" }).catch(() => "") : "";
   // a received invoice shows its original instead
-  const preview = row.direction === "in" ? "" : document(app, id).catch((e) => `<p>${e.message}</p>`);
+  const preview = row.direction === "in" ? "" : document(app, id).catch((e) => `<p>${hee(e.message)}</p>`);
   return html.async`<div class=u2-flex>
   <div class=u2-card style="flex:0 1 auto">
     <div class=-head>

@@ -19,6 +19,7 @@ async function line(sock: Socket, max = Infinity) {
     if (done || head.length > max) throw new Error("no complete line");
     head = Buffer.concat([head, value]);
   }
+  if (end > max) throw new Error("line too long"); // the newline may come with the last chunk
   async function* rest(): AsyncGenerator<Uint8Array> {
     if (end! + 1 < head.length) yield head.subarray(end! + 1);
     for (let next; !(next = await chunks.next()).done;) yield next.value;

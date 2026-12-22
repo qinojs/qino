@@ -204,7 +204,7 @@ export async function apply(app: App, sleep: number): Promise<void> {
   if (row?.stage !== "planned") return;
   const agent = new Agent(app, Number(row.agent_id)), plan = JSON.parse(String(row.plan)) as Plan;
   const own = new Set((await app.db.col`SELECT id FROM ai_agent_memory WHERE agent_id = ${agent.id}`).map(Number));
-  const mine = (list: number[] = []) => list.filter((id) => own.has(id));
+  const mine = (list: number[] = []) => [...new Set(list)].filter((id) => own.has(id));
   const users = await app.db.indexCol`SELECT id, usr_id FROM ai_session WHERE agent_id = ${agent.id} AND
     ${sql.in("id", [0, ...(plan.add ?? []).map((a) => a.session)])}`;
   const score = async (id: number) => Number(await app.db.one`SELECT score FROM score_ai_agent_memory_use WHERE memory_id = ${id}`) || 0;

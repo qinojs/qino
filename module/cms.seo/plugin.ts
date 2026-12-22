@@ -32,10 +32,15 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (isPublic && isOnline && page.vs.searchable) {
       const target = ownUrl ? c.mainNode : page;
       const base = ctx.req.url.origin + ctx.req.appUrl;
-      const hasCanonical = Object.values(html.link).some((l) => l.rel === "canonical");
+      const hasCanonical = Object.values(html.link).some((l) => l.rel === "canonical") || /rel="?canonical\b/.test(html.head);
       const langs = app.languages.all;
       if (langs.length > 1) {
-        const urls = await Promise.all(langs.map(async (lang) => [lang, base + await target.urlSeo(lang)] as const));
+        // what the page itself declared moves to the head: `link` is keyed by url, the canonical has the same one
+        const declared = Object.entries(html.link).filter(([, l]) => l.rel === "alternate" && l.hreflang);
+        for (const [url] of declared) delete html.link[url];
+        const urls = declared.length
+          ? declared.map(([url, l]) => [String(l.hreflang), url] as const)
+          : await Promise.all(langs.map(async (lang) => [lang, base + await target.urlSeo(lang)] as const));
         if (!hasCanonical) {
           const current = urls.find(([lang]) => lang === ctx.lang)?.[1] ?? urls[0][1];
           html.link[current] ??= { rel: "canonical" };

@@ -136,12 +136,14 @@ initNode("backend.ai.chat", (el, { signal }) => {
   talk?.addEventListener("click", async () => {
     if (call) return hangUp();
     const id = session;
+    talk.disabled = true; // a second click would open a second call
     try {
       const { live } = await import("@qino/m/ai/pub/live.js");
       call = await live(async (sdp) => (await agents.sessions(id).live.post({ sdp })).sdp);
       talk.textContent = talk.dataset.end;
       listening = setInterval(() => show().catch(() => {}), 2000);
-    } catch (err) { await alert(err.message); }
+    } catch (err) { alert(err.message); }
+    talk.disabled = false;
   });
   button.addEventListener("click", (e) => {
     if (!busy) return;

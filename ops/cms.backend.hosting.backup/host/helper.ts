@@ -98,6 +98,7 @@ export function parseEnv(text: string): Record<string, string> {
 
 /** Serialize env key/value pairs safely (single-quoted, no shell expansion). */
 export function formatEnv(vars: Record<string, string>): string {
+  if (Object.values(vars).some((v) => /[\r\n]/.test(v))) throw new Error("line breaks are not allowed in settings");
   return Object.entries(vars)
     .filter(([, v]) => v !== "")
     .map(([k, v]) => `${k}='${v.replaceAll("'", "'\"'\"'")}'`)
@@ -138,6 +139,7 @@ export function buildRcloneRemote(opts: {
     }
     if (opts.type === "drive") lines.push("scope = drive");
   }
+  if (lines.some((line) => /[\r\n]/.test(line))) throw new Error("line breaks are not allowed in a remote's settings");
   return lines.join("\n") + "\n";
 }
 
@@ -1053,9 +1055,10 @@ export async function serve(path: string, host: Host): Promise<Server> {
     let buf = "";
     sock.setTimeout(60 * 60_000, () => sock.destroy()); // initial offsite backups can take a while
     sock.on("error", () => {});
+    sock.setEncoding("utf8"); // a character may span two chunks
     sock.on("data", async (chunk) => {
       buf += chunk;
-      if (buf.length > 1 << 20) return sock.destroy(); // allow rclone.conf / tokens up to 1 MB
+      if (Buffer.byteLength(buf) > 1 << 20) return sock.destroy(); // allow rclone.conf / tokens up to 1 MB
       const nl = buf.indexOf("\n");
       if (nl < 0) return;
       sock.removeAllListeners("data");
@@ -1088,6 +1091,7 @@ if (import.meta.main) {
     const res = await new Promise<{ results?: unknown[]; errors?: unknown[] }>((resolve, reject) => {
       let buf = "";
       const sock = createConnection(socket, () => sock.write(JSON.stringify({ verb: "backup" }) + "\n"));
+      sock.setEncoding("utf8");
       sock.on("data", (c) => buf += c);
       sock.on("error", reject);
       sock.on("end", () => {

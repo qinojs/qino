@@ -21,7 +21,7 @@ async function settings(app: App) {
 async function call(app: App, path: string, body?: unknown) {
   const { clientId, secret, base } = await settings(app);
   if (!clientId || !secret) throw new Error("fin.payment.paypal: clientId and secret are required");
-  const request = (url: string, init: RequestInit) => fetch(url, init).catch((e) => {
+  const request = (url: string, init: RequestInit) => fetch(url, { ...init, signal: AbortSignal.timeout(30_000) }).catch((e) => {
     throw new Error(`fin.payment.paypal: unreachable — ${errMsg(e)}`);
   });
   const auth = await request(`${base}/v1/oauth2/token`, {
@@ -31,7 +31,7 @@ async function call(app: App, path: string, body?: unknown) {
       "content-type": "application/x-www-form-urlencoded",
     },
     body: "grant_type=client_credentials",
-  }).then((res) => res.json());
+  }).then((res) => res.json().catch(() => ({ error: res.status })));
   if (!auth.access_token) throw new Error(`fin.payment.paypal: ${auth.error ?? "no access token"}`);
   const res = await request(`${base}${path}`, {
     method: body === undefined ? "GET" : "POST",

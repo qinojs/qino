@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any -- db rows are dynamically shaped (as in the sibling cms modules)
 import * as u2 from "@qino/qino/u2";
-import { html, sql, uaInfo } from "@qino/qino";
+import { html, sql, sqlSearch, uaInfo } from "@qino/qino";
 import { cms as cmsOf, describeChange, WRITE } from "@qino/qino/cms";
 import { backend } from "@qino/qino/cms.backend";
 
@@ -38,8 +38,7 @@ function candidates(app: App, f: Record<string, string>, ctx: Ctx) {
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(s) || s.includes(":")) {
     where.push(sql`l.ip_id = (SELECT id FROM log_ip WHERE ip = ${s})`);
   } else if (s) {
-    const like = "%" + s + "%";
-    where.push(sql`(u.username LIKE ${like} OR u.given_name LIKE ${like} OR u.family_name LIKE ${like})`);
+    where.push(sqlSearch(s, ["u.username", "u.given_name", "u.family_name"]).where);
   }
   return db.query`
     SELECT nc.id, nc.log_id, nc.node_id, nc.page_id, nc.data,

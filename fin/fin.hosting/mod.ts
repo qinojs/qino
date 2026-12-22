@@ -372,7 +372,8 @@ export async function adopt(app: App, sub: Row): Promise<string | undefined> {
   if (domain?.usr_id != null && Number(domain.usr_id) !== Number(sub.usr_id)) return;
   if (!domain) await save(app, name, { usrId: Number(sub.usr_id) });
   const plan = sub.plan_id ? await app.db.one`SELECT name FROM subscription_plan WHERE id = ${sub.plan_id}` : "";
-  const kind = kindIn(`${sub.name} ${plan ?? ""}`);
+  // without the domain itself: "mail-example.ch" says nothing about the subscription
+  const kind = kindIn(`${String(sub.name).trim().replace(/\S+$/, "")} ${plan ?? ""}`);
   await link(app, name, Number(sub.id), kind === "hosting" && domain?.alias_of ? undefined : kind);
   return name;
 }

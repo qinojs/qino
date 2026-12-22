@@ -182,7 +182,7 @@ export async function runSeoInsights(
   // 1. Aggregated user-agent query (crawlers vs humans) + previous period count
   const [uaRows, refRows, urlRows, prevRows] = await Promise.all([
     app.db.query`
-      SELECT ua.user_agent AS ua, COUNT(*) AS hits, COUNT(DISTINCT l.url_id) AS urls
+      SELECT MAX(ua.user_agent) AS ua, COUNT(*) AS hits, COUNT(DISTINCT l.url_id) AS urls
       FROM log l
       LEFT JOIN log_user_agent ua ON ua.id = l.user_agent_id
       WHERE l.time >= ${since}
@@ -191,7 +191,7 @@ export async function runSeoInsights(
       LIMIT 500
     `,
     app.db.query`
-      SELECT r.url AS referer, u.url AS target, ua.user_agent AS ua,
+      SELECT MAX(r.url) AS referer, MAX(u.url) AS target, MAX(ua.user_agent) AS ua,
              COUNT(*) AS visits, COUNT(DISTINCT l.client_id) AS clients
       FROM log l
       JOIN log_url r ON r.id = l.referer_id
@@ -203,7 +203,7 @@ export async function runSeoInsights(
       LIMIT 1500
     `,
     app.db.query`
-      SELECT u.url AS target, ua.user_agent AS ua,
+      SELECT MAX(u.url) AS target, MAX(ua.user_agent) AS ua,
              COUNT(*) AS visits, COUNT(DISTINCT l.client_id) AS clients
       FROM log l
       JOIN log_url u ON u.id = l.url_id
@@ -214,7 +214,7 @@ export async function runSeoInsights(
       LIMIT 1500
     `,
     app.db.query`
-      SELECT u.url AS target, ua.user_agent AS ua, COUNT(*) AS visits
+      SELECT MAX(u.url) AS target, MAX(ua.user_agent) AS ua, COUNT(*) AS visits
       FROM log l
       JOIN log_url u ON u.id = l.url_id
       LEFT JOIN log_user_agent ua ON ua.id = l.user_agent_id
@@ -287,7 +287,7 @@ export async function runSeoInsights(
     if (classifyCrawler(String(row.ua ?? ""))) continue;
     const refUrl = parseUrlSafe(String(row.referer ?? ""));
     const targetUrl = parseUrlSafe(String(row.target ?? ""));
-    if (!refUrl || !targetUrl) continue;
+    if (!refUrl?.hostname || !targetUrl) continue; // about: and the like
     const targetPath = normalizePath(targetUrl.pathname);
     if (isIgnored(targetPath)) continue;
     if (isOwnHost(refUrl.hostname, ownHost || targetUrl.hostname)) continue;
@@ -305,7 +305,7 @@ export async function runSeoInsights(
     else refHostMap.set(host, { host, category, visits, clients });
 
     // Concrete external page backlink (skip bare search engines and scanner probes)
-    if (category !== "search" && refUrl.pathname && refUrl.pathname !== "/" && !isScannerNoise(refUrl.pathname)) {
+    if (category !== "search" && refUrl.origin !== "null" && refUrl.pathname && refUrl.pathname !== "/" && !isScannerNoise(refUrl.pathname)) {
       const cleanRef = refUrl.origin + refUrl.pathname;
       const bKey = `${cleanRef}\0${targetPath}`;
       const prevB = backlinkMap.get(bKey);
@@ -351,7 +351,7 @@ export async function runSeoInsights(
         LIMIT 1000
       `,
       app.db.query`
-        SELECT request, file, source, message, COUNT(*) AS hits, MAX(time) AS last_seen
+        SELECT request, MAX(file) AS file, source, message, COUNT(*) AS hits, MAX(time) AS last_seen
         FROM m_error_report
         WHERE source NOT IN ('404', 'csp', 'suspicious') AND time >= ${sinceIso}
         GROUP BY request, source, message

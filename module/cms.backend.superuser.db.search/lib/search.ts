@@ -78,8 +78,8 @@ function condition(db: Db, part: Part, terms: string[], term: string) {
     if (!query) return;
     return sql`MATCH(${sql.join(ids)}) AGAINST (${query} IN BOOLEAN MODE)`;
   }
-  // Postgres needs ILIKE to stay case-insensitive (its index would only serve LIKE with text_pattern_ops).
-  const like = sql.raw(db.dialect === "postgres" ? "ILIKE" : "LIKE");
+  // Postgres needs ILIKE to stay case-insensitive (its index would only serve LIKE with text_pattern_ops), and text for uuid or json.
+  const like = sql.raw(db.dialect === "postgres" ? "::text ILIKE" : "LIKE");
   const pattern = (word: string) => part.mode === "prefix" ? esc(word) + "%" : "%" + esc(word) + "%";
   return sql.join(terms.map((word) => sql`(${sql.join(ids.map((id) => sql`${id} ${like} ${pattern(word)} ESCAPE '!'`), " OR ")})`), " AND ");
 }

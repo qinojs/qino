@@ -52,7 +52,7 @@ initNode("cont.my.phones", async (el) => {
       </div>`;
       list.innerHTML = shown.length || pending.length
         ? html`${shown.map(verified)}${pending.map(claimed)}`
-        : labels.empty;
+        : html`${labels.empty}`;
     } catch (e) {
       list.textContent = labels.error;
       show(e?.message || String(e));

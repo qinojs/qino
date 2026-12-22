@@ -162,7 +162,7 @@ export const api: ApiTree = {
               const cname = String(child.vs.name ?? "");
               if (cname === "backend" || cname === "system") continue;
               const title = (await child.showTitle()).plain() || cname || `#${child.id}`;
-              if (title.toLowerCase().includes(q)) {
+              if (title.toLowerCase().includes(q) && await child.access()) {
                 results.push({ kind: "page", title, url: backend.toUrl(await child.url(), { cms_editmode: 1 }) });
               }
               await scan(child);

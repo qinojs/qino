@@ -263,6 +263,7 @@ cms.console = {
     el.togglePopover(true);
     el.classList.add('-active');
     el.dataset.type = type;
+    el.ariaLive = type === 'error' ? 'assertive' : 'polite';
     el.firstElementChild.textContent = msg;
     clearTimeout(this.timeout);
     this.timeout = setTimeout(()=>el.classList.remove('-active'), 2200);

@@ -47,5 +47,9 @@
     "cms.backend.cms.wp_import",
     "cms.backend.system.wp_backup",
     "wp.backend_ux"
+  ],
+  "files": [
+    "manifest.json",
+    "plugin.ts"
   ]
 }

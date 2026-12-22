@@ -31,7 +31,7 @@ async function bingGet<T>(
   required = false,
 ): Promise<T | undefined> {
   const q = new URLSearchParams({ apikey: apiKey, ...params });
-  const res = await fetcher(`${BING_API}/${method}?${q}`);
+  const res = await fetcher(`${BING_API}/${method}?${q}`, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) {
     if (!required) return;
     const data = await res.json().catch(() => null) as { Message?: string } | null;

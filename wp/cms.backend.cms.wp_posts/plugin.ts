@@ -1,4 +1,4 @@
-import { html, unixTime } from "@qino/qino";
+import { AccessError, hee, html, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
 import { setPagePassword } from "../wp.password/mod.ts";
@@ -31,12 +31,17 @@ function toDatetimeLocal(ts: unknown): string {
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const app = node.app, { db } = app, t = app.t.in(name), cm = node.cms;
   let notice = "";
+  const editable = async (id: unknown) => {
+    const target = await cm.node(Number(id));
+    return target.exists() && await target.access() >= 2 ? target : undefined;
+  };
 
   // Quick Draft / Quick Publish
   if (vars.quick_save && typeof vars.title === "string" && vars.title.trim()) {
     const publish = vars.quick_save === "publish";
     const parentId = Number(vars.parent_id) || 1;
-    const parent = await cm.node(parentId);
+    const parent = await editable(parentId);
+    if (!parent) throw new AccessError();
     const created = await parent.createChild({
       access: publish ? 1 : 0,
       visible: publish,
@@ -49,7 +54,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     if (body) {
       const flex = await created.cont("main", "cms.cont.flexible");
       const textBlock = await flex.createCont({ module: "cms.cont.text" });
-      await textBlock.text("main", ctx.lang, `<p>${body}</p>`);
+      await textBlock.text("main", ctx.lang, `<p>${hee(body)}</p>`);
     }
     const cat = String(vars.category ?? "").trim();
     if (cat) {
@@ -65,8 +70,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const ids = rawIds.map(Number).filter((n) => n > 0);
     const action = vars.bulk_action;
     for (const pid of ids) {
-      const target = await cm.node(pid);
-      if (!target.exists()) continue;
+      const target = await editable(pid);
+      if (!target) continue;
       if (action === "publish") {
         await target.set({ access: 1, searchable: true });
         await upsertMeta(app, pid, { status: "approved" });
@@ -87,8 +92,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   // Inline Quick Edit
   if (vars.quick_edit) {
     const pid = Number(vars.quick_edit);
-    const target = await cm.node(pid);
-    if (target.exists()) {
+    const target = await editable(pid);
+    if (target) {
       const newTitle = String(vars.qe_title ?? "").trim();
       if (newTitle) await target.title(ctx.lang, newTitle);
       const st = String(vars.qe_status ?? "published");
@@ -116,33 +121,32 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
   }
 
-  if (vars.publish_id) {
-    const pid = Number(vars.publish_id);
-    const target = await cm.node(pid);
-    await target.set({ access: 1, searchable: true });
+  const publish = vars.publish_id ? await editable(vars.publish_id) : undefined;
+  if (publish) {
+    const pid = publish.id;
+    await publish.set({ access: 1, searchable: true });
     await upsertMeta(app, pid, { status: "approved" });
     notice = await t`Published page #${pid}.`;
   }
-  if (vars.pending_id) {
+  if (vars.pending_id && await editable(vars.pending_id)) {
     const pid = Number(vars.pending_id);
     await upsertMeta(app, pid, { status: "pending_review", authorId: ctx.user?.id ?? 0 });
     notice = await t`Marked #${pid} as Pending Review.`;
   }
-  if (vars.toggle_sticky) {
+  if (vars.toggle_sticky && await editable(vars.toggle_sticky)) {
     const pid = Number(vars.toggle_sticky);
     const sticky = await db.one`SELECT sticky FROM wp_page_meta WHERE page_id = ${pid}`;
     await upsertMeta(app, pid, { sticky: !sticky, authorId: ctx.user?.id ?? 0 });
   }
-  if (vars.preview_id) {
-    const pid = Number(vars.preview_id);
-    const target = await cm.node(pid);
-    const { token } = await createPreviewToken(app, pid, { usrId: ctx.user?.id ?? 0 });
-    notice = await t`Preview URL: ${await target.url()}?wp_preview=${token}`;
+  const preview = vars.preview_id ? await editable(vars.preview_id) : undefined;
+  if (preview) {
+    const { token } = await createPreviewToken(app, preview.id, { usrId: ctx.user?.id ?? 0 });
+    notice = await t`Preview URL: ${backend.toUrl(await preview.url(), { wp_preview: token })}`;
   }
   if (vars.duplicate_id) {
     const pid = Number(vars.duplicate_id);
-    const src = await cm.node(pid);
-    if (src.exists()) {
+    const src = await editable(pid);
+    if (src) {
       const parent = (await src.parent()) ?? await cm.node(1);
       const copy = await parent.createChild({ access: 0, visible: false, searchable: false, online_start: unixTime() });
       const origTitle = (await src.showTitle(ctx.lang)).plain() || String(src.vs.name || `#${pid}`);
@@ -237,9 +241,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     items.push(html.async`<tr>
       <td style="width:1.75rem"><input type=checkbox name=ids value="${p.id}" form=wp-bulk-form aria-label="${t`Select`} ${title}">
       <td>
-        ${sticky ? html.async`<small class=u2-badge>${t`Pinned`}</small> ` : ""}${isProtected ? html.async`<small class=u2-badge style="--color:var(--gray)">${t`Protected`}</small> ` : ""}<b><a href="${url}?cms_editmode=1">${title}</a></b>
+        ${sticky ? html.async`<small class=u2-badge>${t`Pinned`}</small> ` : ""}${isProtected ? html.async`<small class=u2-badge style="--color:var(--gray)">${t`Protected`}</small> ` : ""}<b><a href="${backend.toUrl(url, { cms_editmode: 1 })}">${title}</a></b>
         <form method=post class=wp-row-actions>${node.cms.formFields(node)}
-          <a href="${url}?cms_editmode=1">${t`Edit`}</a>
+          <a href="${backend.toUrl(url, { cms_editmode: 1 })}">${t`Edit`}</a>
           <button type=button class=u2-unstyle command=show-modal commandfor="${dlgId}">${t`Quick Edit`}</button>
           <a href="${url}" target=_blank>${t`View`}</a>
           ${status !== "published" ? html.async`<button class=u2-unstyle name=publish_id value="${p.id}">${t`Publish`}</button>` : ""}

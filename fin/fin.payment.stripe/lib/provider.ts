@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { errMsg, safeEqual } from "@qino/qino";
+import { errMsg, safeEqual, unixTime } from "@qino/qino";
 import { dataOf } from "@qino/qino/fin.payment";
 
 import type { App } from "@qino/qino";
@@ -35,6 +35,7 @@ async function call(app: App, path: string, body?: Record<string, unknown>) {
       ...body ? { "content-type": "application/x-www-form-urlencoded" } : {},
     },
     body: body ? form(body) : undefined,
+    signal: AbortSignal.timeout(30_000),
   }).catch((e) => {
     throw new Error(`fin.payment.stripe: unreachable — ${errMsg(e)}`);
   });
@@ -110,6 +111,8 @@ export const paymentProvider: Provider = {
     // `t=…,v1=…,v1=…`: while a secret is rolled, one v1 per secret — any of them will do
     const parts = (ctx.req.header("stripe-signature") ?? "").split(",").map((part) => part.split("="));
     const t = parts.find(([key]) => key === "t")?.[1];
+    // signed anew for each delivery: an old one is a replay (Stripe's own tolerance is 5 minutes too)
+    if (!(Math.abs(unixTime() - Number(t)) <= 300)) return [];
     const expected = createHmac("sha256", webhookSecret).update(`${t}.${body}`).digest("hex");
     if (!parts.some(([key, value]) => key === "v1" && safeEqual(value, expected))) return [];
     const object = JSON.parse(body)?.data?.object ?? {};

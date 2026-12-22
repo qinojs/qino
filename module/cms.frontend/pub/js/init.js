@@ -14,7 +14,7 @@ function toggleEdit() {
   import('@qino/pub/c1/scrollSync.mjs').then(({ default: scrollSync }) => {
     scrollSync.reevaluate(globalThis);
     const config = scrollSync.getConfig(globalThis);
-    localStorage.setItem('cmsLastScrollPosition', JSON.stringify(config));
+    sessionStorage.setItem('cmsLastScrollPosition', JSON.stringify(config));
     location.href = url;
   });
 }
@@ -50,9 +50,9 @@ onShortcut(key => {
   }
 });
 
-const savedScroll = localStorage.getItem('cmsLastScrollPosition');
+const savedScroll = sessionStorage.getItem('cmsLastScrollPosition');
 if (savedScroll) {
-  localStorage.removeItem('cmsLastScrollPosition');
+  sessionStorage.removeItem('cmsLastScrollPosition');
   import('@qino/pub/c1/scrollSync.mjs').then(({ default: scrollSync }) => {
     scrollSync.restoreIn(JSON.parse(savedScroll), globalThis);
   });

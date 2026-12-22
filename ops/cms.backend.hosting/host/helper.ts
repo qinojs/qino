@@ -435,9 +435,10 @@ export async function serve(path: string, host: Host): Promise<void> {
     let buf = "";
     sock.setTimeout(30 * 60_000, () => sock.destroy()); // a create clones and installs, an upgrade installs
     sock.on("error", () => {});
+    sock.setEncoding("utf8"); // a character may span two chunks
     sock.on("data", async (chunk) => {
       buf += chunk;
-      if (buf.length > 65536) return sock.destroy();
+      if (Buffer.byteLength(buf) > 65536) return sock.destroy();
       const nl = buf.indexOf("\n");
       if (nl < 0) return;
       sock.removeAllListeners("data");

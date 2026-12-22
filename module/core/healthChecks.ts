@@ -255,6 +255,7 @@ export async function healthChecks(app: App) {
     try {
       for (const entry of await fs.list(dir)) {
         const full = dir + entry.name;
+        if (entry.isDirectory && entry.name === "remote") continue; // a remote module's files: fetched only once
         if (entry.isDirectory) { n += await staleFiles(full + "/", maxAge, del); if (!del && n > 100) break; continue; }
         const stat = await fs.stat(full, { ttl: 0 }); // atime changes without writes
         if (!stat) continue;

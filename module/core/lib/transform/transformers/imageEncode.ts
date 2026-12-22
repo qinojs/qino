@@ -30,10 +30,16 @@ export const imageEncode: TransformerDef = {
     const q = Math.min(Math.max(ctx.options.q ?? 77, 1), 100);
     const fmt = ctx.options.fmt === 'md' ? 'auto' : ctx.options.fmt ?? 'auto';
 
+    // An animation stays one where the format can; else the first of several layers, pages or
+    // sizes: ImageMagick would write a file for each.
+    const animation = ctx.meta.animated || ctx.mime === 'image/webp';
+    const input = (format: string) =>
+      animation && ['avif', 'webp', 'gif'].includes(format) ? ctx.currentPath : ctx.currentPath + '[0]';
+
     // Explicit format requested
     if (fmt !== 'auto') {
       const out = nodePath.join(ctx.tmpDir, `out.${fmt}`);
-      await magick.run(ctx.currentPath, ['-quality', String(q)], out, { signal: ctx.signal });
+      await magick.run(input(fmt), ['-quality', String(q)], out, { signal: ctx.signal });
       ctx.currentPath = out;
       ctx.mime = mimeTypes.lookup(fmt) || 'application/octet-stream';
       return;
@@ -43,7 +49,7 @@ export const imageEncode: TransformerDef = {
     // wouldn't be comparable anyway: `-quality 77` means something different per codec.
     if (canSend(ctx, 'image/avif') && await magick.avifSupported()) {
       const out = nodePath.join(ctx.tmpDir, 'out.avif');
-      await magick.run(ctx.currentPath, ['-quality', String(q)], out, { signal: ctx.signal });
+      await magick.run(input('avif'), ['-quality', String(q)], out, { signal: ctx.signal });
       ctx.currentPath = out;
       ctx.mime = 'image/avif';
       return;
@@ -54,7 +60,7 @@ export const imageEncode: TransformerDef = {
 
     if (ctx.meta.hasAlpha) {
       const out = nodePath.join(ctx.tmpDir, 'out.png');
-      await magick.run(ctx.currentPath, ['-quality', String(q)], out, { signal: ctx.signal });
+      await magick.run(input('png'), ['-quality', String(q)], out, { signal: ctx.signal });
       ctx.currentPath = out;
       ctx.mime = 'image/png';
     } else {
@@ -62,8 +68,8 @@ export const imageEncode: TransformerDef = {
       const jpg = nodePath.join(ctx.tmpDir, 'out.jpg');
       const png = nodePath.join(ctx.tmpDir, 'out.png');
       await Promise.all([
-        magick.run(ctx.currentPath, ['-quality', String(q)], jpg, { signal: ctx.signal }),
-        magick.run(ctx.currentPath, [], png, { signal: ctx.signal }),
+        magick.run(input('jpg'), ['-quality', String(q)], jpg, { signal: ctx.signal }),
+        magick.run(input('png'), [], png, { signal: ctx.signal }),
       ]);
       const [sizeJpg, sizePng] = await Promise.all([fileSize(jpg), fileSize(png)]);
       if (sizeJpg <= sizePng) {

@@ -101,7 +101,7 @@ export function userChats(app: App, usrId: number): Promise<Row[]> {
 /** Every linked chat with its user's e-mail. */
 export function chats(app: App, limit = 500): Promise<Row[]> {
   return app.db.query`
-    SELECT c.*, u.username
+    SELECT c.*, u.username AS usr_username
     FROM telegram_chat c
     LEFT JOIN usr u ON u.id = c.usr_id
     ORDER BY c.created DESC LIMIT ${limit}`;

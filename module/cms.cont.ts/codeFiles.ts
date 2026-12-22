@@ -2,7 +2,7 @@ import { fs, getCtx } from "@qino/qino";
 
 import type { Node } from "@qino/qino/cms";
 
-const write = (path: string, content: string) => fs.write(path, content, { createNew: true }).catch(() => {});
+const write = (path: string, content: string) => fs.write(path, content, { createNew: true }).catch((e) => { if (e.code !== "EEXIST") throw e; });
 
 /** A node's code files: source outside pub/, css and js inside (served statically). */
 export function codeFiles(node: Node) {

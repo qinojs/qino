@@ -37,29 +37,12 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | M5 | 404-Tracking schreibt ohne Limit | niedrig | anonym |
 | K1 | App-Schlüssel `core._secret` liegt in der DB | mittel | Zugriff auf DB oder Backup |
 | G6b | `wp.redirects`: `is_regex` ohne ReDoS-Schutz | niedrig | Superuser (Regex-Eingabe) |
-| G6d | `cms.cont.wp.register`: unverifizierte E-Mail direkt in `usr_contact` & case-sensitiver Username-Check | mittel | anonym (Registrierung) |
-| G6e | `wp.backend_ux`: Quick-Jump-Suche zeigt Seiten und alle `usr.username` ohne Rechteprüfung | mittel | jeder `backendUser` |
-| G6f | `cms.backend.system.wp_backup`: `SKIP_TABLES`-Denylist übersieht Geheimnisse anderer Module | hoch | Zugriff auf `wp_backup` |
-| G6h | `fin.payment.stripe`: Webhook prüft `t`-Timestamp nicht auf Vorhandensein / Replay-Fenster | mittel | extern (Webhook) |
+| G6d | `cms.cont.wp.register`: unverifizierte E-Mail direkt in `usr_contact` | mittel | anonym (Registrierung) |
 | G6i | `wp.seo`, `wp.customizer` & `cms.cont.wp.darkmode`: `html-ready` injiziert auch auf Nicht-CMS-Seiten (`/authorize` u. a.) | mittel | Admin-Config wirkt auf Auth-Seiten |
-| G6k | `auth.oauth`: `jwtPayload()` ohne `try/catch` & `exp` nicht verpflichtend | mittel | IdP / Token-Antwort |
-| G6l | Übersetzungen landen unescaped in `innerHTML` (Step-up, Panel, `my.*`) | niedrig | wer Übersetzungen bearbeitet |
-| G6m | `calendar/ics.ts`: Keine CR/LF-Bereinigung in `ORGANIZER`, `UID`, `URL`, `IMAGE` | niedrig | Editoren von Kalenderdaten |
-| G6n | `cms.cont.wp.blog`: Feed-Endpunkt (`?wp_feed=json\|rss`) prüft `node.isReadable()` nicht | mittel | anonym |
-| G6o | `wp`-Backend-Panels ändern beliebige Zielseiten ohne `target.access()`-Prüfung | hoch | Zugriff auf `wp_posts` / `wp_seo_audit` / `wp_translations` |
-| G6p | `cms.backend.cms.wp_redirects`: `add_rule` validiert URL-Schema von `target` nicht | mittel | Zugriff auf `wp_redirects` |
 | G6q | `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log` | niedrig | anonym |
-| G6u | `ops/cms.backend.hosting.backup`: INI- & `.env`-Newline-Injection im Root-Backup-Helper | hoch | Admin / Backup-Konfiguration |
-| G6v | `wp.redirects`: Open Redirect durch Capture-Substitution (`$1..$n`) | mittel | anonym (bei passenden Regeln) |
-| G6w | `wp.taxonomy`: Öffentliche Related-API gibt private/Entwurfs-Seiten-IDs preis | mittel | anonym |
 | G6x | `wp.workflow`: `pending_review`-Seiten für eingeloggte Nicht-Editoren lesbar | mittel | eingeloggte User |
-| G6y | `cms.filebrowser`: `api.search.get` leakt Titel/IDs privater Seiten bei geteilten Dateien | mittel | User mit Dateizugriff |
-| G6z | `cms.cont.search`: Breadcrumb rendert Vorfahren-Seiten ohne `isReadable()`-Prüfung | niedrig | anonym / Leser |
 | G7a | `cms.frontend`: `api.feedback` offen für jeden `Access.USER` ohne Edit-Recht & Rate-Limit | mittel | eingeloggte User |
-| G7c | `cms.backend.fin.invoice`: Unescaped `e.message` in un-sandboxed `<iframe srcdoc>` | mittel | Backend-Ansicht |
-| G7d | `cms.backend.superuser.shorturl` & `newsletter`: `<a href>` ohne URL-Schema-Prüfung | mittel | wer URLs anlegt |
 | G7g | `cms.versions`: `publish-node` erlaubt beliebigen Editoren unbegrenzte permanente SQL-Views | mittel | Editor einer einzelnen Seite |
-| G7h | Browser-XSS über unescaped `innerHTML` in Panel-Tree & SQL-Autocomplete | mittel | Editoren / DB-Namen |
 
 ### S3. Passwort-Reset beendet API-Keys und OAuth-Tokens nicht, Passwort-Änderung gar nichts
 
@@ -256,77 +239,23 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 ### G6b. `wp.redirects`: `is_regex` ohne ReDoS-Schutz
 - [wp.redirects/plugin.ts](../../wp/wp.redirects/plugin.ts#L23): `is_regex` kompiliert beliebige Regexes (von Superusern angelegt) ohne Laufzeit-/Komplexitätsgrenze gegen katastrophales Backtracking.
 
-### G6d. `cms.cont.wp.register`: Unverifizierte E-Mail direkt in `usr_contact` & case-sensitiver Username-Check
-- [cms.cont.wp.register/plugin.ts](../../wp/cms.cont.wp.register/plugin.ts#L37-L54): Schreibt die ungeprüfte Registrierungs-E-Mail direkt in `usr_contact` (Vertrag in [contacts.ts](../../module/core/lib/contacts.ts#L8): dort stehen nur verifizierte Adressen) und prüft `usr.username` case-sensitiv statt per `LOWER(TRIM(username))` wie in [login.ts](../../module/core/lib/auth/login.ts#L51).
-
-### G6e. `wp.backend_ux`: Quick-Jump-Suche zeigt Seiten und alle `usr.username` ohne Rechteprüfung
-- [wp.backend_ux/plugin.ts](../../wp/wp.backend_ux/plugin.ts#L157-L179): `api.search.get` verlangt nur `backendUser`. Backend-Seiten filtert sie per `child.access()`, die CMS-Seiten unter Root nicht. Usernames (auch von Superusern) liefert sie ohne Zugriff auf `cms.backend.users` (anders als [cms.frontend.search/search.ts](../../module/cms.frontend.search/search.ts#L126-L132)).
-
-### G6f. `cms.backend.system.wp_backup`: Hardcodierte `SKIP_TABLES`-Denylist übersieht Geheimnisse anderer Module
-- [cms.backend.system.wp_backup/plugin.ts](../../wp/cms.backend.system.wp_backup/plugin.ts#L12-L15): Schliesst Core-Auth-Tabellen aus, exportiert aber u. a. `wp_webhook` (`secret`), `wp_page_password` (`password_hash`), `wp_preview_token`, `oauth_provider` (`client_secret`) und `ai_provider` (API-Keys).
-
-### G6h. `fin.payment.stripe`: Webhook prüft `t`-Timestamp nicht auf Vorhandensein / Replay-Fenster
-- [fin.payment.stripe/lib/provider.ts](../../fin/fin.payment.stripe/lib/provider.ts#L112-L114): Fehlt `t` im `stripe-signature`-Header, wird dennoch HMAC über `"undefined." + body` berechnet statt sofort `[]` zurückzugeben; zudem wird das Alter von `t` nicht gegen Replay geprüft.
+### G6d. `cms.cont.wp.register`: Unverifizierte E-Mail direkt in `usr_contact`
+- [cms.cont.wp.register/plugin.ts](../../wp/cms.cont.wp.register/plugin.ts#L37-L54): Schreibt die ungeprüfte Registrierungs-E-Mail direkt in `usr_contact` (Vertrag in [contacts.ts](../../module/core/lib/contacts.ts#L8): dort stehen nur verifizierte Adressen).
 
 ### G6i. `wp.seo`, `wp.customizer` & `cms.cont.wp.darkmode`: `html-ready` injiziert auch auf Nicht-CMS-Seiten
 - [wp.seo/plugin.ts](../../wp/wp.seo/plugin.ts#L117-L129), [wp.customizer/plugin.ts](../../wp/wp.customizer/plugin.ts#L30), [cms.cont.wp.darkmode/plugin.ts](../../wp/cms.cont.wp.darkmode/plugin.ts#L14): Prüfen nur `c.mainNode?.vs.module === "cms.layout.backend"`, nicht ob `c.mainNode` überhaupt existiert. Custom-HTML/-CSS/-JS landen so auch auf `/authorize` (OAuth-Login/Consent), 401-Passwort- und 503-Wartungsseiten.
 
-### G6k. `auth.oauth`: `jwtPayload()` ohne `try/catch` & `exp` nicht verpflichtend
-- [auth.oauth/lib/provider.ts](../../module/auth.oauth/lib/provider.ts#L11-L13), [L119-L125](../../module/auth.oauth/lib/provider.ts#L119-L125): `jwtPayload(tok.id_token)` wirft bei fehlerhaftem Base64/JSON einen ungefangenen Fehler (HTTP 500 statt 400/502); zudem prüft `(claims.exp && claims.exp < unixTime())` nur bei truthy `exp` und akzeptiert Tokens ohne bzw. mit `exp: 0`.
-
-### G6l. Übersetzungen landen unescaped in `innerHTML` (Step-up, Panel, `my.*`)
-- Step-up: [stepUpDialog.js](../../module/core/pub/js/stepUpDialog.js#L71-L74), [auth.webauthn](../../module/auth.webauthn/pub/stepup.js#L8), [auth.backup_codes](../../module/auth.backup_codes/pub/stepup.js#L9), [auth.otp](../../module/auth.otp/pub/stepup.js#L10-L11), [auth.totp](../../module/auth.totp/pub/stepup.js#L9).
-- Panel: [more.js](../../module/cms.frontend/pub/panel/widgets/more.js#L97-L98).
-- `list.innerHTML = labels.empty` in 9 `my.*`-Modulen: [cms.cont.my.webauthn](../../module/cms.cont.my.webauthn/pub/main.js#L32-L41), `totp`, `api_keys`, `phones`, `oauth`, `emails`, `fin.my.domains`, `fin.my.invoices`, `fin.my.subscriptions`.
-
-### G6m. `calendar/ics.ts`: Keine CR/LF-Bereinigung in `ORGANIZER`, `UID`, `URL`, `IMAGE`
-- [calendar/ics.ts](../../module/calendar/ics.ts#L27), [L33-L40](../../module/calendar/ics.ts#L33-L40): `organizer.name` entfernt nur `"`, aber weder `organizer.name`/`organizer.email` noch `entry.id`/`entry.url`/`entry.image`/`entry.status` entfernen `\r`/`\n` — Zeilenumbrüche können beliebige ICS-Properties injizieren.
-
-### G6n. `cms.cont.wp.blog`: Feed-Endpunkt (`?wp_feed=json|rss`) prüft `node.isReadable()` nicht
-- [cms.cont.wp.blog/plugin.ts](../../wp/cms.cont.wp.blog/plugin.ts#L152-L157): Prüft nur `node.exists() && node.vs.module === "cms.cont.wp.blog"`, nicht `await node.isReadable()` — der Titel privater/offline Blog-Seiten sowie öffentlich gesetzte Kindseiten sind über den Feed-Endpunkt abrufbar.
-
-### G6o. `wp`-Backend-Panels ändern beliebige Zielseiten ohne `target.access()`-Prüfung
-- [cms.backend.cms.wp_posts/plugin.ts](../../wp/cms.backend.cms.wp_posts/plugin.ts#L39-L168), [cms.backend.cms.wp_seo_audit/plugin.ts](../../wp/cms.backend.cms.wp_seo_audit/plugin.ts#L38-L49), [cms.backend.cms.wp_translations/plugin.ts](../../wp/cms.backend.cms.wp_translations/plugin.ts#L29-L37): Mutieren beliebige übergebene `page_id`s (Titel, SEO-Texte, `searchable`, `access`, Passwort, Preview-Token) ohne pro Ziel-Node `await target.access() >= 2` zu prüfen (anders als [cms.backend.cms.module/plugin.ts](../../module/cms.backend.cms.module/plugin.ts#L128)).
-
-### G6p. `cms.backend.cms.wp_redirects`: `add_rule` validiert URL-Schema von `target` nicht
-- [cms.backend.cms.wp_redirects/plugin.ts](../../wp/cms.backend.cms.wp_redirects/plugin.ts#L24-L35): Anders als `promote_id` direkt darunter ([L41](../../wp/cms.backend.cms.wp_redirects/plugin.ts#L41)) prüft `add_rule` das Ziel-Schema nicht und akzeptiert auch `javascript:`/`data:`-Ziele.
-
 ### G6q. `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log`
 - [wp.consent/plugin.ts](../../wp/wp.consent/plugin.ts#L47-L66): Öffentlicher POST-Endpunkt (`Access.PUBLIC`) ohne Rate-Limit oder Zeilen-Cap; bei aktivem `logConsent` kann jeder anonyme Client die Tabelle mit 2-KB-Zeilen fluten (analog zu M5).
-
-### G6u. `ops/cms.backend.hosting.backup`: INI- & `.env`-Newline-Injection im Root-Backup-Helper
-- [cms.backend.hosting.backup/host/helper.ts](../../ops/cms.backend.hosting.backup/host/helper.ts#L94-L99), [L120-L131](../../ops/cms.backend.hosting.backup/host/helper.ts#L120-L131), [L642-L666](../../ops/cms.backend.hosting.backup/host/helper.ts#L642-L666): `buildRcloneRemote()` interpoliert `host`/`user`/`driveId`/`driveType` ohne `\r`/`\n`-Prüfung in `rclone.conf`, und `formatEnv()` lässt `\n` in `backup.env` zu (obwohl `parseEnv()` an `\n` trennt).
-
-### G6v. `wp.redirects`: Open Redirect durch Capture-Substitution (`$1..$n`)
-- [wp.redirects/plugin.ts](../../wp/wp.redirects/plugin.ts#L93-L97): `/^https?:\/\//i` wird erst nach dem Einsetzen von `$1..$n` aus dem Request-Pfad geprüft (z. B. `old/* → $1` erlaubt `/old/https://evil.com`); zudem expandiert sequenzielles `replaceAll` Platzhalter innerhalb bereits eingesetzter Captures.
-
-### G6w. `wp.taxonomy`: Öffentliche Related-API gibt private/Entwurfs-Seiten-IDs preis
-- [wp.taxonomy/plugin.ts](../../wp/wp.taxonomy/plugin.ts#L78-L85): `api.page.:pageId.related.get` (`Access.PUBLIC`) prüft nur die angefragte Seite; die IDs aus `relatedPageIds()` gehen ohne `isReadable()`-Filter raus (anders als [cms.cont.wp.taxonomy/plugin.ts](../../wp/cms.cont.wp.taxonomy/plugin.ts#L80)).
 
 ### G6x. `wp.workflow`: `pending_review`-Seiten für eingeloggte Nicht-Editoren lesbar
 - [wp.workflow/plugin.ts](../../wp/wp.workflow/plugin.ts#L62-L65): `node:access` prüft `e.access === 1 && !e.user` — anonyme Besucher werden gesperrt, aber eingeloggte Benutzer mit Leserecht (`access === 1`) sehen `pending_review`-Seiten.
 
-### G6y. `cms.filebrowser`: `api.search.get` leakt Titel/IDs privater Seiten bei geteilten Dateien
-- [cms.filebrowser/plugin.ts](../../module/cms.filebrowser/plugin.ts#L93-L96): Hängt zu jeder lesbaren Datei alle `page_file`-Seiten (`page.id`, `page.title()`) an, ohne `page.isReadable()`/`page.access()` zu prüfen.
-
-### G6z. `cms.cont.search`: Breadcrumb rendert Vorfahren-Seiten ohne `isReadable()`-Prüfung
-- [cms.cont.search/plugin.ts](../../module/cms.cont.search/plugin.ts#L130-L133): Rendert Links und Titel aller Pfad-Vorfahren ohne `p.isReadable()` (anders als [cms.frontend.search/search.ts](../../module/cms.frontend.search/search.ts#L35)).
-
 ### G7a. `cms.frontend`: `api.feedback` offen für jeden `Access.USER` ohne Edit-Recht & Rate-Limit
 - [cms.frontend/plugin.ts](../../module/cms.frontend/plugin.ts#L137-L179): Jeder eingeloggte Benutzer kann `cms.feedback.email` auslesen (`GET`) und unbegrenzt E-Mails an diese Adresse auslösen (`POST`).
 
-### G7c. `cms.backend.fin.invoice`: Unescaped `e.message` in un-sandboxed `<iframe srcdoc>`
-- [cms.backend.fin.invoice/render.ts](../../fin/cms.backend.fin.invoice/render.ts#L256), [L332](../../fin/cms.backend.fin.invoice/render.ts#L332), [L394](../../fin/cms.backend.fin.invoice/render.ts#L394), [L537](../../fin/cms.backend.fin.invoice/render.ts#L537): `document(app, id).catch((e) => \`<p>${e.message}</p>\`)` schreibt `e.message` ohne `hee()` in `srcdoc`.
-
-### G7d. `cms.backend.superuser.shorturl` & `cms.backend.newsletter`: `<a href>` ohne URL-Schema-Prüfung
-- [cms.backend.superuser.shorturl/plugin.ts](../../module/cms.backend.superuser.shorturl/plugin.ts#L66) & [cms.backend.newsletter/render.ts](../../module/cms.backend.newsletter/render.ts#L410): Rendern `shorturl.url` direkt in `<a href="${url}">` ohne `http(s):`-Prüfung (wie `backend.link()`).
-
 ### G7g. `cms.versions`: `publish-node` erlaubt beliebigen Editoren unbegrenzte permanente SQL-Views
 - [cms.versions/plugin.ts](../../module/cms.versions/plugin.ts#L78-L88), [serverInterface.ts](../../module/cms.versions/serverInterface.ts#L10-L23), [Vers.ts](../../module/cms.versions/lib/Vers.ts#L97-L119): `POST /api/cms.versions/publish-node` (`Access.USER`) übergibt beliebige `toSpace`/`fromSpace`/`fromLog`-Werte an `ensureView()`. Jeder Benutzer mit Edit-Recht auf einer einzelnen Seite kann beliebig viele permanente `_vers_0_space_<N>_<table>`-Views in der DB anlegen und `dbState(db).views` im RAM unbegrenzt wachsen lassen.
-
-### G7h. Browser-XSS über unescaped `innerHTML` in Panel-Tree & SQL-Autocomplete
-- [cms.frontend/pub/panel/tree.js](../../module/cms.frontend/pub/panel/tree.js#L61), [L158](../../module/cms.frontend/pub/panel/tree.js#L158): `editNode()` schreibt rohes `input.value` in `node.data.title`, und `renderNode()` setzt `${d.title}` unescaped in `a.innerHTML`.
-- [cms.backend.superuser.db.query/pub/main.js](../../module/cms.backend.superuser.db.query/pub/main.js#L64): Setzt DB-Tabellen-/Spaltennamen unescaped in `box.innerHTML`.
 
 ---
 
@@ -337,7 +266,6 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 | 256. Manche Outbound-Aufrufe umgehen `safeFetch` | **** | *** | 12 | +90 |
 | 263. Datei-Transformationen haben keine harten Limits | **** | *** | 12 | +110 |
 | 332. Coupon: Double-Spend + Lost-Update auf `shop_coupon.value` | *** | ** | 12 | +15 |
-| 339. Prototype-Key-Lookups ohne `Object.hasOwn()` in Core, CMS & Modulen | *** | ** | 12 | +25 |
 | 44. App-Pfad-Policy ist zu grob und nur lexikalisch | ***** | **** | 10 | +100 |
 | 264. Multipart-Uploads landen vollständig im Speicher | **** | **** | 8 | +160 |
 
@@ -360,10 +288,6 @@ Offen: Obergrenzen, Cache-Quota mit Eviction, Abbruch mit dem Request, kurzes Ne
 ### 332. Coupon: Double-Spend + Lost-Update auf `shop_coupon.value`
 
 Der Deckel wird beim Berechnen aus `coupon.value` gelesen ([cms.shop.coupon/plugin.ts#L44](../../shop/cms.shop.coupon/plugin.ts#L44)), der Abzug erfolgt erst bei `shop:ordered` als Read-Modify-Write (`Math.max(0, value - spent)`, [L72-L75](../../shop/cms.shop.coupon/plugin.ts#L72-L75)). Zwei parallele `place()` bekommen beide den vollen Rabatt. Vorschlag: atomarer Abzug im `UPDATE` + Deckelprüfung beim Einfügen (vgl. N11).
-
-### 339. Prototype-Key-Lookups ohne `Object.hasOwn()` in Core, CMS & Modulen
-
-[core/lib/contacts.ts#L45](../../module/core/lib/contacts.ts#L45) (`TYPES[type]`), [core/lib/api/invoke.ts#L21-L22](../../module/core/lib/api/invoke.ts#L21-L22), [uncdn/plugin.ts#L110](../../module/uncdn/plugin.ts#L110) (`MEDIA_TYPES[...]`), [cms.cont.jassen/decks.ts#L76](../../extras/cms.cont.jassen/decks.ts#L76) (`v in DECKS`), [cms.cont.redirect/plugin.ts#L29](../../module/cms.cont.redirect/plugin.ts#L29), [cms.backend.cms.history/plugin.ts#L67](../../module/cms.backend.cms.history/plugin.ts#L67), [fileEditor/view/codemirror.ts#L74-L80](../../module/fileEditor/view/codemirror.ts#L74-L80), [translate.export/plugin.ts#L23-L27](../../module/cms.backend.config.translate.export/plugin.ts#L23-L27), [cms.backend.ai.web/plugin.ts#L129](../../module/cms.backend.ai.web/plugin.ts#L129), [ticket/mod.ts#L20](../../module/ticket/mod.ts#L20), [wp.customizer/plugin.ts#L36](../../wp/wp.customizer/plugin.ts#L36) (`PRESETS[presetKey]`), [cms.backend.config.wp_customizer/plugin.ts#L34](../../wp/cms.backend.config.wp_customizer/plugin.ts#L34), [cms.cont.wp.callout/plugin.ts#L21](../../wp/cms.cont.wp.callout/plugin.ts#L21), [cms.cont.wp.share/plugin.ts#L46](../../wp/cms.cont.wp.share/plugin.ts#L46).
 
 ### 44. App-Pfad-Policy ist zu grob und nur lexikalisch
 

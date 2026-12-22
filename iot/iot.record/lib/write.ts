@@ -22,7 +22,7 @@ export async function write(
   // One null marks a gap; nothing marks the time before the first value. Late values are never skipped.
   const same = value === null ? sql`value IS NULL AND (time IS NULL OR ${time} >= time)`
     : sql`value IS NOT NULL AND value = ${value} AND ${time} >= time
-      AND (${interval} = 0 OR ${time} - time < ${interval} * 1000)`;
+      AND (${interval} = 0 OR ${time} - time < ${interval} * 1000.0)`;
   // A value the source reported with a change is a measurement even if equal: each press of a button.
   const fresh = reported ? sql`id = ${point.id} AND record = ${true}`
     : sql`id = ${point.id} AND record = ${true} AND NOT (${same})`;

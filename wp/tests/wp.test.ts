@@ -149,6 +149,11 @@ test("wp.redirects: auto-301 on slug change, wildcard rule, and 404 log", async 
     assertEquals(ruleRes.status, 302);
     assertEquals(ruleRes.headers.get("location"), "/modern/hello");
 
+    // what the visitor's path put in never leaves the site
+    await app.db.table("wp_redirect_rule").insert({ pattern: "old/*", target: "$1", status: 302, is_regex: false, active: true, hits: 0, created: 1 });
+    const outward = await app.fetch(new Request("https://example.test/old/https://evil.test/x"));
+    assertEquals(new URL(outward.headers.get("location")!, "https://example.test/").host, "example.test");
+
     // 404 logging (ensure public system/not-found exists so CMS keeps 404 status)
     const sys = await root.child("system", { access: 0 });
     await sys.child("not-found", { access: 1 });

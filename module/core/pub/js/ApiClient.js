@@ -84,7 +84,7 @@ export class ApiClient extends EventTarget {
       if (!res.ok) {
         const text = await res.text();
         let body; try { body = JSON.parse(text); } catch { /* not json */ }
-        throw new ApiError(res.status, body?.error ?? (text || `${res.status} ${res.statusText}`), body);
+        throw new ApiError(res.status, body?.error ?? (text || `${res.status} ${res.statusText}`), body ?? undefined);
       }
       const value = res.status === 204 ? undefined : await res.json();
       const done = { ...detail, status: res.status, value };

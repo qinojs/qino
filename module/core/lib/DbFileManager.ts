@@ -151,7 +151,7 @@ export class DbFile extends File {
     if (vs) this.setLocalVs(vs);
   }
 
-  override get extension(): string { return String(this.vs?.name ?? "").replace(/.*\./, "").toLowerCase(); }
+  override get extension(): string { return String(this.vs?.name ?? "").match(/\.([^.]*)$/)?.[1].toLowerCase() ?? ""; }
 
   /** Normalized on read too: old rows, restored versions and hand-edited values may carry parameters or capitals. */
   override get mime(): string { return mimeType(this.vs?.mime ?? ""); }
@@ -192,7 +192,7 @@ export class DbFile extends File {
     const vs = await this.ensureVs();
     const { grant: mode, ...opts } = params;
     const parts = [`u-${String(vs.md5 ?? "").slice(0, 5)}`];
-    for (const [k, v] of Object.entries(opts)) parts.push(v === true || k === "max" ? k : `${k}-${v}`);
+    for (const [k, v] of Object.entries(opts)) if (v !== undefined && v !== false) parts.push(v === true || k === "max" ? k : `${k}-${v}`);
     // outside a request (jobs, the outbox) the app's public path stands in; grants need the session
     const ctx = requestStorage.getStore();
     const root = ctx ? ctx.req.appUrl : new URL(await this.#manager.app.url()).pathname;

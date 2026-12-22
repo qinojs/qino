@@ -58,6 +58,11 @@ test("a task moves under another of one's own, never below itself", () => withAp
   assertEquals(await set(app, 7, loose, { parent_id: 0 }), true);
 }));
 
+test("a due that is no date is refused", () => withApp(async (app) => {
+  for (const due of ["2026-02-30", "2026-12-24T25:00", "soon"]) assertEquals(await add(app, 7, { title: "a", due }), undefined);
+  for (const due of ["", "2026-02-28", "2026-12-24T09:00[Europe/Zurich]"]) assertEquals(typeof await add(app, 7, { title: "a", due }), "number");
+}));
+
 test("done marks the open tasks below it done; opening it again opens only it", () => withApp(async (app) => {
   const top = (await add(app, 7, { title: "top" }))!;
   const sub = (await add(app, 7, { title: "sub", parent_id: top }))!;

@@ -1,5 +1,13 @@
 {
   "name": "cms.backend.system.wp_backup",
   "description": "Standalone site-admin database backup and portable JSON export UI without requiring server-level hosting tools.",
-  "dependencies": ["core", "cms.backend"]
+  "dependencies": [
+    "core",
+    "cms.backend"
+  ],
+  "files": [
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts"
+  ]
 }

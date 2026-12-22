@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { App, fs } from "@qino/qino";
 import { assertEquals, assertRejects } from "@qino/qino/tests";
-import { reported, commands, entities, save, saveCommand } from "@qino/qino/iot";
+import { reported, commands, entities, removeCommand, save, saveCommand } from "@qino/qino/iot";
 
 import { apply, iotProvider, saveVirtual, virtuals } from "../mod.ts";
 
@@ -60,6 +60,8 @@ test("virtual entities read their source, set through their command and validate
     // Sources are real entities; a virtual source could form a cycle.
     await assertRejects(() => saveVirtual(app, { provider, name: "Loop", source_provider: provider, source_entity: String(id) }));
     await assertRejects(() => saveVirtual(app, { provider: source, name: "Not virtual" }), Error, "virtual provider");
+    await removeCommand(app, order);
+    assertEquals(await iotProvider.actions(app, provider), []); // nothing left to call
   } finally { await close(); }
 });
 

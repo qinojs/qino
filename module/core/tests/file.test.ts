@@ -73,6 +73,6 @@ test("File: missing files return safe defaults", async () => {
   assertEquals(await file.mtime(), undefined);
   assertEquals(await file.size(), 0);
   assertEquals(await file.md5(), "");
-  assertEquals(file.extension, file.path.toLowerCase());
+  assertEquals(file.extension, "");
   assertEquals(file.mime, "application/octet-stream");
 });

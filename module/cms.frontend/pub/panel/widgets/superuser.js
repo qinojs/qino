@@ -2,6 +2,7 @@
 import './sets.js'; // <settings-editor>
 import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
+import { ctx } from '@qino/pub/qino.js';
 import { t } from '../../js/t.js';
 
 export const lazy = true;
@@ -38,7 +39,7 @@ export default async function (widget, { node, dialogs, signal }) {
   ${list.settings
     ? html`<details open>
       <summary><span class=-title>Global Settings</span></summary>
-      <div class=-content><settings-editor source="/api/core/settings/${list.settings}"></settings-editor></div>
+      <div class=-content><settings-editor source="${ctx.appUrl}api/core/settings/${list.settings}"></settings-editor></div>
     </details>`
     : ''}`;
 

@@ -1,4 +1,4 @@
-import { Access, html, s } from "@qino/qino";
+import { Access, hee, html, s } from "@qino/qino";
 import { cms as getCms } from "@qino/qino/cms";
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
@@ -43,7 +43,7 @@ export async function ensureReusableBlock(
     const flex = await block.cont("main", "cms.cont.flexible");
     const text = await flex.createCont({ module: "cms.cont.text" });
     await text.text("main", "en",
-      initialHtml ?? `<p><strong>${title || slug}</strong> — Edit this synced block once to update it everywhere.</p>`,
+      initialHtml ?? `<p><strong>${hee(title || slug)}</strong> — Edit this synced block once to update it everywhere.</p>`,
     );
   }
   return block;
@@ -92,6 +92,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       const blockPage = await node.cms.nodeByPath(["system", "reusable", slug]);
       if (blockPage) {
         blockUrl = await blockPage.url();
+        blockUrl += (blockUrl.includes("?") ? "&" : "?") + "cms_editmode=1";
         const flex = await blockPage.cont("main", "cms.cont.flexible");
         content = await flex.html();
       }
@@ -115,7 +116,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ${content}
     <div style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem;font-size:.85rem">
       <button type=button command=show-modal commandfor="${dlgId}">${t`Synced Block`}${slug ? `: ${slug}` : ""}</button>
-      ${blockUrl ? html.async`<a href="${blockUrl}?cms_editmode=1">${t`Edit content`} →</a>` : ""}
+      ${blockUrl ? html.async`<a href="${blockUrl}">${t`Edit content`} →</a>` : ""}
     </div>
     <dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(32rem,92vw);padding:1.1rem;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:var(--radius,.5rem)">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem">
@@ -123,7 +124,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
       </div>
       <div style="display:grid;gap:.85rem">
-        ${blockUrl ? html.async`<div><a href="${blockUrl}?cms_editmode=1">${t`Open synced block in visual editor`} →</a></div>` : ""}
+        ${blockUrl ? html.async`<div><a href="${blockUrl}">${t`Open synced block in visual editor`} →</a></div>` : ""}
         ${blocks.length ? html.async`<form method=post style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">${node.cms.formFields(node)}
           <select name=target_slug style="flex:1">${options}</select>
           <button name=select_reusable value=1>${t`Use Selected`}</button>

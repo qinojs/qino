@@ -14,8 +14,9 @@ export async function sequenceIssue(db: Db, tableName: string) {
     const status = await db.row`SHOW TABLE STATUS LIKE ${tableName}`;
     current = status?.Auto_increment != null ? Number(status.Auto_increment) - 1 : null;
   } else if (db.dialect === "postgres") {
+    // null until its first use
     const value = await db.one`
-      SELECT s.last_value
+      SELECT COALESCE(s.last_value, 0)
       FROM pg_sequences s
       WHERE s.schemaname = current_schema()
         AND format('%I.%I', s.schemaname, s.sequencename) = pg_get_serial_sequence(${tableName}, ${field.name})`;

@@ -12,7 +12,7 @@ initNode("cont.shop.buy", (form) => {
     const button = form.querySelector(".-buy");
     const done = new URL(form.dataset.success || location.href, location.href).href;
     button.disabled = true;
-    const res = await order(done);
+    const res = await order(done).catch((err) => ({ errors: { order: err.message } }));
     const errors = Object.values(res.errors ?? {}).filter(Boolean);
     if (errors.length) alert(`${form.dataset.errors}:\n\n${errors.join("\n")}`);
     // the order stands, only the payment did not start: ask, then try again, else on to the end

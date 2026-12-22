@@ -1,5 +1,25 @@
 {
   "name": "wp.acf",
   "description": "No-code Custom Fields (ACF-style): define reusable typed field groups and store per-page structured values without SQL or code.",
-  "dependencies": ["core", "cms"]
+  "dependencies": [
+    "core",
+    "cms"
+  ],
+  "files": [
+    "QUIRKS.md",
+    "README.md",
+    "dbschema.json",
+    "fields.ts",
+    "manifest.json",
+    "meta.ts",
+    "mod.ts",
+    "plugin.ts",
+    "pub/controls.mjs",
+    "pub/definitions.mjs",
+    "pub/editor.mjs",
+    "pub/links.mjs",
+    "pub/page.mjs",
+    "pub/rules.mjs",
+    "pub/terms.mjs"
+  ]
 }

@@ -111,7 +111,7 @@ export async function gscProperties(
   const bearer = options.bearer ?? await gscBearer(app, options.usrId, options.account);
   if (!bearer) throw new Error("Google Search Console is not connected.");
   const fetcher = options.fetcher ?? fetch;
-  const res = await fetcher(`${GSC_API}/sites`, { headers: { authorization: `Bearer ${bearer}` } });
+  const res = await fetcher(`${GSC_API}/sites`, { headers: { authorization: `Bearer ${bearer}` }, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw await apiError(res, "Google Search Console API error");
   const data = await res.json() as { siteEntry?: { siteUrl: string; permissionLevel: string }[] };
   return (data.siteEntry ?? []).sort((a, b) => a.siteUrl.localeCompare(b.siteUrl));
@@ -133,6 +133,7 @@ async function queryGsc(
     method: "POST",
     headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) {
     if (required) throw await apiError(res, "Google Search Console sync failed");
@@ -145,6 +146,7 @@ async function queryGsc(
 async function fetchSitemaps(fetcher: typeof fetch, bearer: string, property: string) {
   const res = await fetcher(`${GSC_API}/sites/${encodeURIComponent(property)}/sitemaps`, {
     headers: { authorization: `Bearer ${bearer}` },
+    signal: AbortSignal.timeout(30_000),
   }).catch(() => null);
   if (!res?.ok) return [];
   const data = await res.json().catch(() => ({})) as {

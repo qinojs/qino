@@ -1,3 +1,4 @@
+import { hee } from "@qino/pub/html.js";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.superuser.db.query", (el) => {
@@ -61,7 +62,7 @@ function setup(el, editor, vocab) {
     items = word ? vocab.filter(v => v.toLowerCase().startsWith(low) && v.toLowerCase() !== low).slice(0, 10) : [];
     if (!items.length) return close();
     active = 0;
-    box.innerHTML = items.map((v, i) => `<button type=button class="-opt${i === 0 ? " -on" : ""}" data-i="${i}">${v}</button>`).join("");
+    box.innerHTML = items.map((v, i) => `<button type=button class="-opt${i === 0 ? " -on" : ""}" data-i="${i}">${hee(v)}</button>`).join("");
     box.hidden = false;
     place();
   };

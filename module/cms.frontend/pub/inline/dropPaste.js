@@ -111,13 +111,22 @@ function fileGetPreview(f) {
 let internalDrag = false;
 let draggedEl = null;
 
+const caretRange = ({ clientX, clientY }) => {
+  if (!document.caretPositionFromPoint) return document.caretRangeFromPoint(clientX, clientY); // older Safari
+  const pos = document.caretPositionFromPoint(clientX, clientY);
+  if (!pos) return null;
+  const range = document.createRange();
+  range.setStart(pos.offsetNode, pos.offset);
+  return range;
+};
+
 const dragOver = e => {
   const el = e.target.closest('[cmstxt][contenteditable]');
   if (!el) return;
   e.stopImmediatePropagation();
   if (internalDrag) return;
   e.preventDefault(); // Needed outside Firefox to access dropped data
-  setRange(document.caretRangeFromPoint(e.clientX, e.clientY));
+  setRange(caretRange(e));
 };
 
 const drop = async e => {
@@ -130,7 +139,7 @@ const drop = async e => {
     // firefox turns images dropped into a contenteditable into links, so we place it ourselves.
     // draggedEl is the real dragged element (composedPath sees through the shadow panel).
     const dragImg = draggedEl?.tagName === 'IMG' ? draggedEl : null;
-    const range = dragImg && document.caretRangeFromPoint(e.clientX, e.clientY);
+    const range = dragImg && caretRange(e);
     if (range && txtEl.contains(range.startContainer)) {
       e.preventDefault();
       if (txtEl.contains(dragImg)) {

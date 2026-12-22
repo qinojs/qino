@@ -96,7 +96,7 @@ export function pending(user: number, clientId: string, redirectUri: string, ret
 
 const post = (url: string, form: Record<string, string>) =>
   fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams(form) });
+    body: new URLSearchParams(form), signal: AbortSignal.timeout(30_000) });
 
 /** The tokens of a token request; plan usage must be granted. */
 async function token(form: Record<string, string>) {
@@ -111,7 +111,7 @@ async function token(form: Record<string, string>) {
 
 /** An endpoint from OpenAI's discovery document, only at its own origin. */
 async function endpoint(name: string) {
-  const url = String((await fetch(AUTH + "/.well-known/openid-configuration").then((r) => r.json()))[name] ?? "");
+  const url = String((await fetch(AUTH + "/.well-known/openid-configuration", { signal: AbortSignal.timeout(30_000) }).then((r) => r.json()))[name] ?? "");
   if (URL.parse(url)?.origin !== AUTH) throw new AiError(`Invalid ChatGPT ${name}`, 400);
   return url;
 }
@@ -127,7 +127,7 @@ async function verify(idToken: string, clientId: string, nonce: string) {
   const head = claims(parts[0]), body = claims(parts[1]);
   const alg = head.alg;
   if (alg !== "RS256" && alg !== "ES256") throw new AiError("Unsupported ChatGPT identity signature", 400);
-  const jwks = await fetch(await endpoint("jwks_uri")).then((r) => r.json());
+  const jwks = await fetch(await endpoint("jwks_uri"), { signal: AbortSignal.timeout(30_000) }).then((r) => r.json());
   const jwk = jwks.keys?.find((k: JsonWebKey & { kid?: string }) => k.kid === head.kid && k.alg === alg);
   if (!jwk) throw new AiError("ChatGPT identity key was not found", 400);
   const algorithm = alg === "RS256" ? { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" } : { name: "ECDSA", namedCurve: "P-256" };
@@ -186,7 +186,7 @@ export async function revoke(account: Account): Promise<void> {
 export async function models(app: App, user: number): Promise<string[]> {
   const account = await active(app, user);
   if (!account) return [];
-  const res = await fetch(RESOURCE + "/models", { headers: { authorization: `Bearer ${account.access_token}` } });
+  const res = await fetch(RESOURCE + "/models", { headers: { authorization: `Bearer ${account.access_token}` }, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new AiError(`ChatGPT model catalog failed (HTTP ${res.status})`, res.status);
   const catalog = await res.json();
   const names: string[] = Array.isArray(catalog.models) ? catalog.models.filter((m: { visibility?: string }) => m.visibility === "list")

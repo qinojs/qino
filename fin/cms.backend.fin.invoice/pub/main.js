@@ -102,7 +102,7 @@ initNode("backend.fin.invoice", (el) => {
       await saving;
       try {
         const answer = await node.api.post({ pdf: form.dataset.edit });
-        tab.location = URL.createObjectURL(new Blob([Uint8Array.fromBase64(answer.pdf)], { type: "application/pdf" }));
+        (tab ?? globalThis).location = URL.createObjectURL(new Blob([Uint8Array.fromBase64(answer.pdf)], { type: "application/pdf" }));
       } catch (e) {
         tab?.close();
         state.textContent = e?.message || String(e);

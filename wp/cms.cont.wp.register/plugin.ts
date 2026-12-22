@@ -36,7 +36,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       else if (password.length < minLen) error = `Password must be at least ${minLen} characters.`;
       else {
         const [taken, emailTaken] = await Promise.all([
-          db.one`SELECT 1 FROM usr WHERE username = ${username}`,
+          db.one`SELECT 1 FROM usr WHERE LOWER(TRIM(username)) = ${username.toLowerCase()}`,
           db.one`SELECT 1 FROM usr_contact WHERE type = ${"email"} AND address = ${email}`,
         ]);
         if (taken || emailTaken) {

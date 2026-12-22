@@ -1,5 +1,14 @@
 {
   "name": "cms.cont.wp.reviews",
   "description": "Product reviews & star ratings block with inline moderation for editors.",
-  "dependencies": ["core", "cms", "wp.shop_extras"]
+  "dependencies": [
+    "core",
+    "cms",
+    "wp.shop_extras"
+  ],
+  "files": [
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.css"
+  ]
 }

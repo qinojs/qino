@@ -1,4 +1,4 @@
-import { html, sql } from "@qino/qino";
+import { html, sql, sqlSearch } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
 import api from "./nodeApi.ts";
@@ -56,9 +56,8 @@ async function table(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string
   const sortable = ["namespace", "original", "missing", ...counter ? ["count"] : [], ...langs];
   const order = sortable.includes(orderRaw) ? orderRaw : "missing";
 
-  const like = `%${search}%`;
   const conditions = [inNs(ns)];
-  if (search) conditions.push(sql`(s.namespace LIKE ${like} OR s.original LIKE ${like} OR EXISTS (SELECT 1 FROM smalltext_lang l WHERE ${own} AND l.text LIKE ${like}))`);
+  if (search) conditions.push(sql`(${sqlSearch(search, ["s.namespace", "s.original"]).where} OR EXISTS (SELECT 1 FROM smalltext_lang l WHERE ${own} AND ${sqlSearch(search, ["l.text"]).where}))`);
   const where = sql.join(conditions, " AND ");
   const orderExpr = order === "missing" ? missingIn(targets(app))
     : langs.includes(order) ? sql`(SELECT l.text FROM smalltext_lang l WHERE ${own} AND l.lang = ${order})` : sql.id(order);

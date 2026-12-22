@@ -9,14 +9,18 @@ export const UTF8 = new TextEncoder();
 /** Decode a JWT payload without checking the signature — fine here: it comes from the token
  *  endpoint over TLS (allowed by OIDC). */
 export function jwtPayload(token: string) {
-  return JSON.parse(new TextDecoder().decode(unb64url(token.split(".")[1] ?? "")));
+  try {
+    return JSON.parse(new TextDecoder().decode(unb64url(token.split(".")[1] ?? "")));
+  } catch {
+    throw new Output("oauth token invalid", { status: 400 });
+  }
 }
 
 // public IdP metadata, keyed by issuer — identical across tenants, so a shared cache is safe
 const discoveryCache = new Map<string, Promise<any>>();
 export function discover(issuer: string) {
   return discoveryCache.getOrInsertComputed(issuer, () => {
-    const doc = fetch(issuer.replace(/\/$/, "") + "/.well-known/openid-configuration")
+    const doc = fetch(issuer.replace(/\/$/, "") + "/.well-known/openid-configuration", { signal: AbortSignal.timeout(10_000) })
       .then((r) => { if (!r.ok) throw new Output("oauth discovery failed", { status: 502 }); return r.json(); });
     doc.catch(() => discoveryCache.delete(issuer)); // never cache a failed lookup
     return doc;
@@ -121,15 +125,15 @@ export async function claimsOf(p: any, e: Awaited<ReturnType<typeof endpoints>>,
     // a multi-tenant issuer (Microsoft "common") names the user's tenant: .../{tenantid}/v2.0
     const issuer = String(e.issuer ?? p.issuer).replace("{tenantid}", String(claims.tid ?? ""));
     const issOk = String(claims.iss ?? "").replace(/\/$/, "") === issuer.replace(/\/$/, "");
-    if (!issOk || !aud.includes(p.client_id) || claims.nonce !== nonce || (claims.exp && claims.exp < unixTime()))
+    if (!issOk || !aud.includes(p.client_id) || claims.nonce !== nonce || !(claims.exp >= unixTime()))
       throw new Output("oauth token invalid", { status: 400 });
     return claims;
   }
   if (!e.userinfo || !tok.access_token) throw new Output("oauth token exchange failed", { status: 502 });
   const bearer = { authorization: "Bearer " + tok.access_token, accept: "application/json", "user-agent": "qino" };
-  const claims = await fetch(e.userinfo, { headers: bearer }).then((r) => r.json()).catch(() => ({}));
+  const claims = await fetch(e.userinfo, { headers: bearer, signal: AbortSignal.timeout(10_000) }).then((r) => r.json()).catch(() => ({}));
   if (!claims.email && p.email_url) { // e.g. GitHub returns the primary e-mail from a separate endpoint
-    const list = await fetch(p.email_url, { headers: bearer }).then((r) => r.json()).catch(() => []);
+    const list = await fetch(p.email_url, { headers: bearer, signal: AbortSignal.timeout(10_000) }).then((r) => r.json()).catch(() => []);
     const primary = Array.isArray(list) ? list.find((m) => m.primary && m.verified) : null;
     if (primary) { claims.email = primary.email; claims.email_verified = true; }
   }

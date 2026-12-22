@@ -47,7 +47,8 @@ export function nextRun(job: Job, now: number, o: { timeZone: string; nextPeriod
     target = withTime(monday.add({ days: weekday - 1 }), at);
     advance = { weeks: 1 };
   }
-  if (o.nextPeriod) target = target.add(advance);
+  // jitter opens a slot before its period begins: count from the slot the run was in, not from the date
+  if (o.nextPeriod) while (window(target, jitter, o.timeZone).start <= now) target = target.add(advance);
   let range = window(target, jitter, o.timeZone);
   if (range.end <= now + 1) range = window(target.add(advance), jitter, o.timeZone);
   return randomBetween(range.start, range.end, now, random);

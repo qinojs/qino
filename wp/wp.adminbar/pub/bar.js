@@ -53,7 +53,7 @@ if (cfg && !document.getElementById("wp-adminbar")) {
   if (cfg.customizerUrl) left.append(makeLink(ICONS.sliders, L.customize || "Customize", cfg.customizerUrl));
   // Comments with their pending count, shown even at 0 (as in WordPress).
   if (cfg.commentsUrl) {
-    const cLink = makeLink(ICONS.comment, String(cfg.pendingComments), `${cfg.commentsUrl}?status=pending`);
+    const cLink = makeLink(ICONS.comment, String(cfg.pendingComments), cfg.commentsUrl + (cfg.commentsUrl.includes("?") ? "&" : "?") + "status=pending");
     cLink.title = `${cfg.pendingComments} ${L.pending || "pending comment(s)"}`;
     left.append(cLink);
   }

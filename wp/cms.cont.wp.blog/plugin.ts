@@ -148,7 +148,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if ((format !== "json" && format !== "rss") || !blogId) return;
 
     const node = await cmsOf(app).node(blogId);
-    if (!node.exists() || node.vs.module !== "cms.cont.wp.blog") return;
+    if (!node.exists() || node.vs.module !== "cms.cont.wp.blog" || !await node.isReadable()) return;
     const page = await node.page();
     const origin = (await app.url().catch(() => ctx.req.url.origin + "/")).replace(/\/$/, "");
     const title = (await page.showTitle()).plain() || "Blog";

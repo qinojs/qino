@@ -190,7 +190,7 @@ export class Query {
     for (const [name, value] of Object.entries(user.filters ?? {})) {
       const f = this.fields.get(name);
       if (!f?.is("filter") || value === "") continue;
-      this.#narrow.push(f.type === "text" || f.type === "textarea" ? sql`${f.sql} LIKE ${"%" + value + "%"}` : sql`${f.sql} = ${value}`);
+      this.#narrow.push(f.type === "text" || f.type === "textarea" ? sqlSearch(String(value), [`${f.from}.${f.column.name}`]).where : sql`${f.sql} = ${value}`);
     }
     const search = user.search ?? String(this.settings.search ?? "");
     const searched = [...this.fields.values()].filter((f) => f.is("search")).map((f) => `${f.from}.${f.column.name}`);

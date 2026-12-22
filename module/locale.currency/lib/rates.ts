@@ -101,7 +101,7 @@ async function first(sources: typeof SOURCES, urlOf: (source: typeof SOURCES[num
 }
 
 async function read(url: string, parse: (text: string) => Rates) {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`${res.status}`);
   return parse(await res.text());
 }

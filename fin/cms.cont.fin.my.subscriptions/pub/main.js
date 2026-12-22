@@ -42,7 +42,7 @@ initNode("cont.fin.my.subscriptions", async (el) => {
             <td>${day(s.end_date)}
             <td>${s.end_date ? "" : html`<button type=button data-cancel>${labels.cancel}</button>`}`)}
         </table>`
-        : labels.empty;
+        : html`${labels.empty}`;
     } catch (e) {
       list.textContent = labels.error;
       show(e?.message || String(e));

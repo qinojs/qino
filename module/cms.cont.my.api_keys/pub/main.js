@@ -27,7 +27,7 @@ initNode("cont.my.api_keys", async (el) => {
               ? html` · ${labels.expires} <u2-time datetime=${k.expires * 1000} type=date></u2-time>` : ""}</small>
             <button data-del="${k.id}"><u2-ico icon=delete>✕</u2-ico></button>
           </div>`)}`
-        : labels.empty;
+        : html`${labels.empty}`;
     } catch { list.textContent = await t`Error loading.`; }
   };
 

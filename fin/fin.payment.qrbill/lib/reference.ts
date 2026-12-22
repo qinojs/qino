@@ -29,6 +29,7 @@ export function scor(n: number): string {
 
 /** A QR-IBAN has an institution id from 30000 to 31999; it takes QR references only. */
 export function isQrIban(iban: string): boolean {
-  const id = Number(iban.replace(/\s+/g, "").slice(4, 9));
-  return id >= 30000 && id <= 31999;
+  iban = iban.replace(/\s+/g, "");
+  const id = Number(iban.slice(4, 9));
+  return /^(CH|LI)/i.test(iban) && id >= 30000 && id <= 31999;
 }

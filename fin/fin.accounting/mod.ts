@@ -85,12 +85,12 @@ export async function reverse(
 ): Promise<number> {
   const entry = await app.db.row`SELECT * FROM accounting_entry WHERE id = ${id}`;
   if (!entry) fail(`no entry ${id}`);
-  if (await app.db.one`SELECT id FROM accounting_entry WHERE reverses = ${id}`) fail("already reversed");
   const lines = await app.db.query`
     SELECT a.number, l.amount, l.tax_code FROM accounting_entry_line l
     JOIN accounting_account a ON a.id = l.account_id WHERE l.entry_id = ${id}`;
   // one transaction: an entry that takes another back is always marked so
   return app.db.transaction(async () => {
+    if (await app.db.one`SELECT id FROM accounting_entry WHERE reverses = ${id}`) fail("already reversed");
     const back = await book(app, {
       date: date ?? today(),
       text: text ?? `Reversal: ${entry.text}`,

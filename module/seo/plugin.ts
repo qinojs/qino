@@ -447,6 +447,8 @@ export async function verifyLive(app: App, base: string) {
 }
 
 /** AI- and automation-ready API tree for managing and verifying SEO settings. */
+const SOURCE = s.object({ source: s.optional(s.string().describe("all, google or bing")) });
+
 export const api: ApiTree = {
   status: {
     get: {
@@ -593,17 +595,16 @@ export const api: ApiTree = {
     get: {
       description: "Read aggregated ranking summary across Google and/or Bing (optional source: all|google|bing).",
       access: Access.SUPERUSER,
-      execute: async (_input, ctx) => {
-        const src = String(ctx.req.query.source ?? "all");
-        return await rankingSummary(ctx.app, src) ?? null;
-      },
+      query: SOURCE,
+      execute: async ({ source = "all" }, ctx) => await rankingSummary(ctx.app, String(source)) ?? null,
     },
   },
   opportunities: {
     get: {
       description: "List actionable SEO quick wins (traffic drops, low CTR, almost page 1) from synced ranking stats.",
       access: Access.SUPERUSER,
-      execute: (_input, ctx) => rankingOpportunities(ctx.app, String(ctx.req.query.source ?? "all")),
+      query: SOURCE,
+      execute: ({ source = "all" }, ctx) => rankingOpportunities(ctx.app, String(source)),
     },
   },
   bingSubmitSitemap: {

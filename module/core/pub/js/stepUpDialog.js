@@ -1,7 +1,7 @@
 // Dialog for `step_up_required`, plus the shared form for its handlers. Knows no factor: each has a
 // `pub/stepup.js` exporting `prove(root, factor)`; the error names the module.
 import { t } from "./t.js";
-import { html } from "./html.js";
+import { hee, html } from "./html.js";
 
 // Browsers that don't know `one-time-code` (Firefox) keep the codes in their form history and offer
 // stale ones again; `off` avoids that there, while the others keep filling codes in.
@@ -69,7 +69,7 @@ export async function stepUp({ factors = [] } = {}) {
  *  true on success. Returns `{ form, done }`, so handlers can add to the form and await `done`. */
 export async function proveForm(root, fields, check) {
   root.innerHTML = `<form>${fields}
-    <button>${await t`Confirm`}</button>
+    <button>${hee(await t`Confirm`)}</button>
     <output></output>
   </form>`;
   const form = root.querySelector("form");

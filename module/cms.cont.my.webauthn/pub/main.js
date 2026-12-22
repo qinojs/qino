@@ -38,7 +38,7 @@ initNode("cont.my.webauthn", async (el) => {
                   : labels.never}</small></p>
             <button type=button data-delete>${labels.del}</button>
           </div>`)}`
-        : labels.empty;
+        : html`${labels.empty}`;
     } catch (e) {
       list.textContent = labels.error;
       show(e?.message || String(e));
