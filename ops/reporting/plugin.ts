@@ -1,5 +1,5 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ensureSlash, sys, uid, unixTime } from "@qino/qino";
+import { sys, uid, unixTime } from "@qino/qino";
 
 import type { App } from "@qino/qino";
 import type { Jobs } from "@qino/qino/cron";
@@ -32,7 +32,7 @@ export function relative(file: string, roots: [string, string][]): string {
 
 /** What the instance runs, and its errors since report `since` up to `last`, grouped like error_report does. */
 export async function report(app: App, since: number, last: number) {
-  const roots: [string, string][] = [[qinoUrl, "qino/"], [ensureSlash(pathToFileURL(app.dir).href), "app/"]];
+  const roots: [string, string][] = [[qinoUrl, "qino/"], [pathToFileURL(app.dir).href.replace(/\/?$/, "/"), "app/"]];
   const errors = await app.db.query`
     SELECT source, file, line, col, MAX(prio) AS prio, MAX(message) AS message,
       COUNT(*) AS hits, MIN(time) AS first_seen, MAX(time) AS last_seen
@@ -71,7 +71,7 @@ export async function send(app: App, { signal }: { signal: AbortSignal }): Promi
     await set.id(id);
     await set.key(key);
   }
-  const res = await fetch(new URL("reporting", ensureSlash(url)), {
+  const res = await fetch(new URL("reporting", url.replace(/\/?$/, "/")), {
     method: "POST",
     headers: { authorization: `Bearer ${id}.${key}`, "content-type": "application/json" },
     body: JSON.stringify(await report(app, since, last)),

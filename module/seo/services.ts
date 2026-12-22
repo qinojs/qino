@@ -106,7 +106,7 @@ const BUILTIN_SERVICES: readonly ServiceDef[] = [
     },
     apply: (ctx, value) => {
       const [rawUrl, siteId] = splitPipe(value);
-      const base = ensureSlash(rawUrl);
+      const base = rawUrl.endsWith("/") ? rawUrl : rawUrl + "/";
       const origin = parseOrigin(base)!;
       inlineJs(ctx, `var _paq=window._paq=window._paq||[];_paq.push(["trackPageView"]);_paq.push(["enableLinkTracking"]);(function(){var u=${JSON.stringify(base)};_paq.push(["setTrackerUrl",u+"matomo.php"]);_paq.push(["setSiteId",${JSON.stringify(siteId)}]);var d=document,g=d.createElement("script"),s=d.getElementsByTagName("script")[0];g.async=true;g.src=u+"matomo.js";s.parentNode.insertBefore(g,s);})();`);
       allow(ctx, "script-src", origin);

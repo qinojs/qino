@@ -23,7 +23,7 @@ test("blog lists published posts and serves escaped Atom and RSS feeds", async (
     await live.text("_description", "de", "Ein kurzer & nützlicher Beitrag");
     const picture = await app.dbFiles.add(new File([new Uint8Array([137, 80, 78, 71])], "coffee.png", { type: "image/png" }));
     await live.addFile(picture, "image");
-    const brief = await page.createChild({ access: 1, searchable: true, online_start: 1726473600 });
+    const brief = await page.createChild({ access: 1, searchable: false, online_start: 1726473600 });
     await brief.title("en", "Without an excerpt");
     const hidden = await page.createChild({ access: 0, searchable: true, online_start: 1726646400 });
     await hidden.title("en", "Private draft");
@@ -37,6 +37,7 @@ test("blog lists published posts and serves escaped Atom and RSS feeds", async (
     assert(!document.includes("<h1"), "no heading without the block's own title");
     assertStringIncludes(document, "A short &amp; useful post");
     assertStringIncludes(document, `<cms-image`);
+    assertStringIncludes(document, "Without an excerpt", "a non-searchable post is listed");
     assert(!document.includes("Private draft"));
     assert(!/<h2><a[^>]*>Scheduled draft<\/a>/.test(document));
     assertStringIncludes(document, "application/atom+xml");
@@ -54,6 +55,7 @@ test("blog lists published posts and serves escaped Atom and RSS feeds", async (
     assertStringIncludes(xml, "Coffee &lt; tea");
     assertStringIncludes(xml, "A short &amp; useful post");
     assertStringIncludes(xml, "<author><name>News &amp; notes</name></author>");
+    assertStringIncludes(xml, "Without an excerpt");
     assert(!xml.includes("Private draft"));
     assert(!xml.includes("Scheduled draft"));
     assertStringIncludes(xml, `<updated>2024-09-17T08:00:00.000Z</updated>`);
