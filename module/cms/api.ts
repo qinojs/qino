@@ -195,7 +195,7 @@ const node = {
     get: {
       description: "Read page tree from this node",
       ...nodeRead,
-      query: s.object({ ...treeQuery }),
+      query: s.object(treeQuery),
       execute: ({ node, filter, level }: any) =>
         fns.tree(node.id, { filter: filter ?? "*", level: level ?? 0 }),
     },

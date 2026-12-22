@@ -105,14 +105,13 @@ export function nodeRemove(node: any): Promise<{ parent_id: number }> {
 }
 async function nodeRemoveTx(node: any): Promise<{ parent_id: number }> {
     const ctx  = getCtx();
-    const ret  = { parent_id: Number(await node.parent()) };
+    const parent = await node.parent();
     const trash = await cms(ctx.app).nodeByPath(["system", "trash"]);
     if (!trash) throw new ApiError(500, "No trash page (system/trash)");
     if (await node.in(trash)) {
         if (await node.access() < 3) throw new AccessError("Forbidden");
-        await (await node.parent()).removeChild(node);
+        await parent.removeChild(node);
     } else {
-        const parent = await node.parent();
         const siblings = parent ? [...(await parent.children({ type: node.vs.type })).values()] : [];
         const idx = siblings.findIndex(s => s.id === node.id);
         const before = siblings[idx + 1] ?? null;
@@ -130,7 +129,7 @@ async function nodeRemoveTx(node: any): Promise<{ parent_id: number }> {
             await ctx.app.db.exec`DELETE FROM page_access_grp WHERE page_id = ${child.id} AND access < 2`;
         }
     }
-    return ret;
+    return { parent_id: Number(parent) };
 }
 
 export function nodeRestore(node: any): Promise<{ url: string }> {

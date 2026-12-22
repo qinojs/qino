@@ -1,4 +1,4 @@
-import * as nodeCrypto from "node:crypto";
+import { createHash } from "node:crypto";
 
 import { mimeTypes } from "../deps.ts";
 import { fs } from "./fs.ts";
@@ -44,7 +44,7 @@ export class File {
   async md5(): Promise<string> {
     const stream = await fs.stream(this.path).catch(() => null);
     if (!stream) return "";
-    const hash = nodeCrypto.createHash("md5");
+    const hash = createHash("md5");
     // streamed, so big files don't fill memory. A directory opens fine and only throws here.
     try { for await (const chunk of stream) hash.update(chunk); } catch { return ""; }
     return hash.digest("hex");

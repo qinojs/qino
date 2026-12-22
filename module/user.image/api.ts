@@ -9,7 +9,7 @@ export const api: ApiTree = {
   get: {
     description: "The URL of one's own image, or null",
     access: Access.USER,
-    execute: async (_: Params, ctx: Ctx) => ({ image: await imageUrl(ctx.app, ctx.userId!) ?? null }),
+    execute: async (_: Params, ctx: Ctx) => ({ image: await imageUrl(ctx.app, ctx.userId) ?? null }),
   },
   put: {
     description: "Set one's image from a data: URI; the old one is removed",
@@ -22,15 +22,15 @@ export const api: ApiTree = {
         await fresh.remove();
         throw new ApiError(400, "Choose an image");
       }
-      await replace(ctx.app, ctx.userId!, fresh.id);
-      return { image: await imageUrl(ctx.app, ctx.userId!) };
+      await replace(ctx.app, ctx.userId, fresh.id);
+      return { image: await imageUrl(ctx.app, ctx.userId) };
     },
   },
   delete: {
     description: "Remove one's image",
     access: Access.USER,
     execute: async (_: Params, ctx: Ctx) => {
-      await replace(ctx.app, ctx.userId!, null);
+      await replace(ctx.app, ctx.userId, null);
       return { ok: true };
     },
   },

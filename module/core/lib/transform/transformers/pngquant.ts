@@ -9,9 +9,8 @@ export const pngquant: TransformerDef = {
   phase: 'encode',
   after: 'image-encode',
   props: ['q'],
-  handles: (ctx) => ctx.mime === 'image/png' && (!!ctx.meta.geometryApplied || ctx.options.q !== undefined || ctx.options.fmt !== undefined),
+  handles: (ctx) => ctx.mime === 'image/png' && (!!ctx.meta.geometryApplied || ctx.options.q !== undefined || ctx.options.fmt !== undefined) && pngquantCli.available(),
   transform: async (ctx) => {
-    if (!await pngquantCli.available()) return;
     const q = Math.min(Math.max(ctx.options.q ?? 77, 1), 100);
     const min = Math.max(1, q - 20);
     const out = nodePath.join(ctx.tmpDir, 'out.pngquant.png');

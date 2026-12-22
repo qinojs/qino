@@ -97,29 +97,25 @@ async function verifyAssertion(
 
   const rpId = await getRpId(ctx.app);
   const expectedOrigin = await expectedOrigins(ctx, rpId);
-  try {
-    const { verified, authenticationInfo } = await verifyAuthenticationResponse({
-      response: {
-        id: credentialId, rawId: credentialId,
-        response: { clientDataJSON, authenticatorData, signature },
-        type: "public-key",
-        clientExtensionResults: {},
-      },
-      expectedChallenge,
-      expectedOrigin,
-      expectedRPID: rpId,
-      credential: {
-        id: credentialId,
-        publicKey: unb64url(cred.public_key),
-        counter: Number(cred.sign_count),
-      },
-      requireUserVerification: true,
-    });
-    if (!verified) return { ok: false, error: "verification_failed" };
-    return { ok: true, cred, newCounter: authenticationInfo.newCounter };
-  } catch {
-    return { ok: false, error: "verification_failed" };
-  }
+  const res = await verifyAuthenticationResponse({
+    response: {
+      id: credentialId, rawId: credentialId,
+      response: { clientDataJSON, authenticatorData, signature },
+      type: "public-key",
+      clientExtensionResults: {},
+    },
+    expectedChallenge,
+    expectedOrigin,
+    expectedRPID: rpId,
+    credential: {
+      id: credentialId,
+      publicKey: unb64url(cred.public_key),
+      counter: Number(cred.sign_count),
+    },
+    requireUserVerification: true,
+  }).catch(() => undefined);
+  if (!res?.verified) return { ok: false, error: "verification_failed" };
+  return { ok: true, cred, newCounter: res.authenticationInfo.newCounter };
 }
 
 // ─── API ──────────────────────────────────────────────────────────────────────

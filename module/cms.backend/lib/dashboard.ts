@@ -27,7 +27,7 @@ export async function renderDashboard(node: Node): Promise<HtmlString> {
 /** A widget as card, headed by a link to the module's backend page — named after it, or as the widget
  *  says. Widget bodies are trusted markup from the module itself. */
 async function card(page: Node, body: unknown, title?: unknown): Promise<HtmlString> {
-  const [url, head] = await Promise.all([page.url(), title ?? page.title().then((t) => t.string())]);
+  const [url, head] = await Promise.all([page.url(), title ?? Promise.resolve(page.title()).then((t) => t.string())]);
   return html`<div class=u2-card><a class=-head href="${url}">${head}</a>${html.raw(body)}</div>`;
 }
 

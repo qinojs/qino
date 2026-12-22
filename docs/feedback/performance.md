@@ -75,7 +75,7 @@ Ziel: so schnell laden, wie es technisch geht. Leitlinien:
 ### 317. Ungecachte Disk-I/O & `magick identify` im Request-Pfad
 
 - [cms.image/imageData.ts#L101-L123](../../module/cms.image/imageData.ts#L101-L123): `vectorData()` liest und parst SVGs noch bei jedem `<cms-image>`-Render von Disk (Raster-Metadaten sind inzwischen in-memory gecacht); fehlgeschlagene Preview-Transforms ([imageData.ts#L58-L63](../../module/cms.image/imageData.ts#L58-L63)) werden ohne Negativ-Cache bei jedem Render neu gestartet. Lösungsidee: Breite/Höhe einmalig beim Upload/Ersetzen in `file` speichern.
-- [FileTransformer.ts#L139-L190](../../module/core/lib/transform/FileTransformer.ts#L139-L190) & [gifGuard.ts#L13](../../module/core/lib/transform/transformers/gifGuard.ts#L13): tmpDir + `magick identify` auch bei unbearbeiteten `/dbFile/`-Requests.
+- [FileTransformer.ts#L139-L190](../../module/core/lib/transform/FileTransformer.ts#L139-L190) & [gifGuard.ts#L13](../../module/core/lib/transform/transformers/gifGuard.ts#L13): tmpDir + `magick identify` auch bei unbearbeiteten `/dbFile/`-Requests; zudem startet `#toolchain()` ([FileTransformer.ts#L113-L118](../../module/core/lib/transform/FileTransformer.ts#L113-L118)) beim ersten Transform alle 11 externen Binaries (inkl. `inkscape`/`magick -list format`).
 - [gallery.photoswipe1/plugin.ts#L31-L47](../../cms-legacy/cms.cont.gallery.photoswipe1/plugin.ts#L31-L47): ImageMagick pro Request.
 
 ### 341. Request-Pfad & N+1 in CMS/Core (`Node.html`, `dbfiles`, `dbtable`, `Intl`, DNS)
