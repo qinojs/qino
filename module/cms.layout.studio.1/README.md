@@ -17,8 +17,11 @@ title, which keeps them open. On a phone they cover the bar.
 - **Colors:** a suggestion, or main color, accent and background one by one. They are the brand of `identity`, so mails
   and other modules have them too. Colors taken from a suggestion follow a new logo; colors set by hand stay, and the new
   logo's are one click away. Nothing stores which it is: the colors still equal a suggestion, or they do not.
-- **Light, dark or by device:** the chosen colors are the day side, the night side is derived from them. Text, links and
-  buttons are derived too, so that they stay readable.
+- **Light, dark or by device:** the chosen colors are the day side, the night side is derived from them. Text, lines,
+  areas and fields are u2's color steps, so they fit any color; without a chosen background the page is step 0. A background
+  that is dark already makes a dark page.
+- **Contrast:** delicate, medium or strong: how far these steps reach toward white and black. The chosen colors stay. A
+  device that asks for more contrast gets the strong one.
 - **Font:** pairs that go together, or any Google font for headings and for text ([pub/fonts.json](pub/fonts.json), as
   packaged by Fontsource), their size and weight, and an accent for headings. Visitors get the fonts from this site, through
   `uncdn`; only the open setup bar asks the CDN. *Standard* is the identity's font, else the device's.

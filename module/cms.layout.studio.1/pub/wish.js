@@ -22,6 +22,7 @@ export const ASPECTS = {
   }],
   stick: ["whether the menu stays visible while scrolling", "Should the menu stay visible while scrolling?", { no: "it scrolls away", yes: "it stays visible" }],
   scheme: ["light or dark, bright or gloomy", "Should the page be light or dark?", { light: "light background", dark: "dark background", auto: "light or dark by the visitor's device" }],
+  contrast: ["contrast: how strong, faint or easy to read text, lines and fields are", "How strong should the contrast be?", { soft: "low contrast, soft, gentle, muted", normal: "medium", strong: "high contrast, crisp, easy to read for older or visually impaired people" }],
   width: ["how wide or narrow the content is", "How wide should the content be?", { narrow: "narrow, like a book", normal: "medium", wide: "wide", full: "the full width of the screen" }],
   head: ["the header bar", "How should the bar at the very top, with logo and menu, be set apart? (Not the headings.)", { plain: "plain, no separation", line: "a fine line below it", tint: "a pale shade of the main color", fill: "filled with the main color", shadow: "a soft shadow below it", blur: "translucent frosted glass, blurring the page behind it" }],
   foot: ["the footer", "How should the footer, the very bottom of the page, be set apart?", { plain: "plain, no separation", line: "a fine line above it", tint: "a pale shade of the main color", fill: "filled with the main color", shadow: "a soft shadow above it", blur: "translucent frosted glass" }],

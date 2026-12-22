@@ -8,6 +8,7 @@ import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
 import { backVars } from "./pub/backs.js";
+import { toOklch } from "./pub/colors.js";
 import { CHOICES, COLORS, design, FONT_CDN, fontVars, MANY, sheets, words } from "./pub/design.js";
 import FONTS from "./pub/fonts.json" with { type: "json" };
 import { ask, suggest } from "./pub/wish.js";
@@ -21,13 +22,21 @@ const U2_ASSETS = [
   "css/norm/norm.css", "css/base/base.css",
   "css/classless/variables.css", "css/classless/classless.css", "css/classless/more.css",
   "class/width/width.css", "class/grid/grid.css", "class/flex/flex.css",
+  "attr/skin/skin.css",
   "el/responsive/responsive.css", "el/responsive/responsive.js", "u2/auto.js",
 ];
 const WISH = 1000; // characters of a wish
 const SITE_CSS = "/* Styles of this site: they come last and win. */\n";
 
 /** The choices sit on the layout page: one design for every page that uses the layout. */
-const chosen = async (node: Node) => design((await node.cms.layoutPage(name)).settings.design(), FONTS);
+const chosen = async (node: Node) => look(node.app, (await node.cms.layoutPage(name)).settings.design());
+
+/** The design in force: a background that is dark already makes a dark page. */
+async function look(app: App, stored: Record<string, unknown> | null) {
+  const chosen = design(stored, FONTS), background = String(await app.settings.identity.brand.backgroundColor ?? "");
+  if (/^#[\da-f]{6}$/i.test(background) && toOklch(background)[0] < .5) chosen.scheme = "dark";
+  return chosen;
+}
 
 export const templatePlaceholders: Record<string, TemplatePlaceholder<Node>> = {
   ...Object.fromEntries(Object.keys({ ...CHOICES, ...MANY }).map((key) => [key, async (_app: App, node: Node) => ({ text: (await chosen(node))[key] })])),
@@ -46,12 +55,12 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   link["@u2/css/base/print.css"] = { rel: "stylesheet", media: "print" };
   link["@u2/css/base/nomotion.css"] = { rel: "stylesheet", media: "(prefers-reduced-motion)" };
   await u2.identity(ctx);
-  const look = await chosen(node), fonts = new Set([look.text, look.heading].filter(Boolean));
-  if (look.back) inlineStyles.add(`#container.studio{${backVars(words(look.back)).map(([key, value]) => `${key}:${value}`).join(";")}}`);
+  const now = await chosen(node), fonts = new Set([now.text, now.heading].filter(Boolean));
+  if (now.back) inlineStyles.add(`#container.studio{${backVars(words(now.back)).map(([key, value]) => `${key}:${value}`).join(";")}}`);
   if (fonts.size) {
     for (const source of FONT_CDN) ctx.res.csp["style-src"][source] = true; // uncdn serves from this site what is listed here
     for (const font of fonts) for (const url of sheets(font, FONTS[font as keyof typeof FONTS])) styles.add(url);
-    inlineStyles.add(`html{${fontVars(look, FONTS).map(([key, value]) => `${key}:${value}`).join(";")}}`);
+    inlineStyles.add(`html{${fontVars(now, FONTS).map(([key, value]) => `${key}:${value}`).join(";")}}`);
   }
 
   const template = moduleTemplate(node.module!);
@@ -107,7 +116,7 @@ async function api(node: Node, vars: Record<string, unknown>) {
   const { primaryColor, accentColor, backgroundColor } = app.settings.identity.brand;
   const [primary, accent, background, logo] = await Promise.all([primaryColor, accentColor, backgroundColor, identityFile(app, "logo")]);
   return {
-    design: design(layout.settings.design(), FONTS),
+    design: await look(app, layout.settings.design()),
     brand: { primaryColor: primary, accentColor: accent, backgroundColor: background },
     logo: logo ? await logo.url() : "",
     ai: await hasAi(app),

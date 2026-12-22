@@ -1,13 +1,16 @@
 /* cms.layout.studio.1: one markup, many looks. Every choice is a data attribute on #container (design.js).
-   u2 makes the palette from three colors; what has to be readable is derived from them here. */
+   Everything colored is a step of u2: 0 page, 1 area, 4 line, 5 the color, 7 border of a field, 9 muted, 10 text.
+   #container is a u2-skin, so its steps are made anew from the night side of the color. */
 @layer normalize, studio;
 @layer studio {
   html {
     --color: #1d1f24; /* graphite: neutral until a logo or the title gives the site its own */
-    --color-bg: #fff;
+    --color-bg: light-dark(var(--color-0), oklch(from var(--color) var(--night-ground) calc(c * .3) h)); /* step 0; at night of a dark color too it is no plain black */
     --width: 68rem;
     --control-padding-x: 1.2em;
     --control-padding-y: .65em;
+  }
+  html, #container.studio {
     /* all of u2's shadows are made of these; black, for the color of the text would shine at night */
     --shadow-y: .5rem;
     --shadow-blur: 1.6rem;
@@ -22,12 +25,22 @@ html:has(> body #container.studio) {
   --second: var(--accent);
   --second-night: oklch(from var(--accent) max(l, .5) c h);
   --paper: var(--color-bg);
-  --paper-night: oklch(from var(--color-bg) min(l, .2 + max(0, .5 - l) * 1000) c h); /* one that is dark already stays */
+  --paper-night: oklch(from var(--color-bg) min(l, var(--night-ground) + max(0, .5 - l) * 1000) c h); /* one that is dark already stays */
   color-scheme: light;
   background-color: light-dark(var(--paper), var(--paper-night));
 
-  &:has([data-scheme=dark]) { color-scheme: dark; }
-  &:has([data-scheme=auto]) { color-scheme: light dark; }
+  /* How far the steps reach toward white and black: at night less, a page is easier to read on dark grey than on black */
+  --color-contrast: calc(var(--level, 2) * var(--night, 1));
+  --night-ground: calc(.6 * pow(1/6, var(--color-contrast) / 2)); /* lightness of the page */
+  &:has([data-contrast=soft]) { --level: 1.5; }
+  &:has([data-contrast=strong]) { --level: 3; }
+  @media (prefers-contrast: more) { --level: 3 !important; }
+
+  &:has([data-scheme=dark]) { color-scheme: dark; --night: .78; }
+  &:has([data-scheme=auto]) {
+    color-scheme: light dark;
+    @media (prefers-color-scheme: dark) { --night: .78; }
+  }
   &:has([data-width=narrow]) { --width: 52rem; }
   &:has([data-width=wide]) { --width: 90rem; }
   &:has([data-width=full]) { --width: 100%; }
@@ -46,18 +59,15 @@ html:has(> body #container.studio) {
   &:has(:is([data-stick=yes], [data-head~=blur])) { scroll-padding-block-start: 6rem; }
 }
 
-html:has(> body > #container.studio) > :not(head) { /* not only body: overlays may sit beside it */
+html:has(> body > #container.studio) > :not(head), #container.studio { /* not only body: overlays may sit beside it */
   --color: light-dark(var(--main), var(--main-night));
   --accent: light-dark(var(--second), var(--second-night));
   --color-bg: light-dark(var(--paper), var(--paper-night));
-  /* black or white, whatever reads on the color, then a little of it mixed in */
-  --on-bg: light-dark(oklch(from var(--paper) calc((.62 - l) * 1000) 0 0), #fff);
+  /* black or white, whatever reads on the color */
   --on-color: light-dark(oklch(from var(--main) calc((.68 - l) * 1000) 0 0), oklch(from var(--main-night) calc((.68 - l) * 1000) 0 0));
-  --link: light-dark(oklch(from var(--main) min(l, .51) c h), oklch(from var(--main) max(l, .75) c h));
-  --color-text: color-mix(in oklch, var(--on-bg) 87%, var(--color-bg));
-  --color-line: color-mix(in oklch, var(--color-text) 22%, var(--color-bg));
-  --color-area: light-dark(var(--color-1), color-mix(in oklab, var(--main-night) 16%, var(--paper-night))); /* u2's step goes to black, the paper of the night is lighter */
-  --soft: color-mix(in oklch, var(--color-text) 72%, var(--color-bg));
+  /* no step: it keeps as much of the color as can be read */
+  --link: light-dark(oklch(from var(--main) min(l, .48) c h), oklch(from var(--main) max(l, .75) c h));
+  --color-line: var(--color-4);
   --font-1: var(--font-text, inherit);
   --font-2: var(--font-heading, var(--font-1));
 }
@@ -68,10 +78,13 @@ body:has(> #container.studio) {
 }
 
 #container.studio {
+  color-scheme: inherit; /* a skin has its own */
   --edge: calc(var(--gap) * 1.25);
   display: flex;
   flex-direction: column;
   min-block-size: 100dvh;
+
+  &[data-contrast=strong] { --color-line: var(--color-7); }
 
   :where(h1, h2, h3, h4) {
     font-family: var(--font-2);
@@ -89,7 +102,7 @@ body:has(> #container.studio) {
     background-color: var(--color);
     color: var(--on-color);
     font-weight: 600;
-    &:not(:disabled):is(:hover, :focus-visible) { background-color: color-mix(in oklch, var(--color) 85%, var(--on-color)); }
+    &:not(:disabled):is(:hover, :focus-visible) { background-color: light-dark(var(--color-6), var(--color-4)); } /* darker, day and night */
   }
   :where(input, textarea, select) { font-size: max(1em, 16px); } /* below, iOS zooms in */
 
@@ -110,7 +123,9 @@ body:has(> #container.studio) {
 
   /* Fields: u2's, with its variables; its outline for focus and errors stays */
   :is(input:not([type=radio], [type=checkbox], [type=range], [type=color], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select, u2-input):not(u2-input *) {
+    background-color: light-dark(var(--color-0), var(--color-1));
     border-color: var(--color-7); /* it is all that shows where a field is */
+    &::placeholder { color: var(--color-8); opacity: 1; }
     [data-field~=tint] & { background-color: var(--color-area); border-color: transparent; }
     [data-field~=tint][data-field~=bold] & { border-color: var(--color-line); }
     [data-field~=line] & { border-color: transparent transparent var(--color); border-radius: min(var(--control-radius), .6rem) min(var(--control-radius), .6rem) 0 0; }
@@ -353,7 +368,7 @@ body:has(> #container.studio) {
   z-index: 1;
   padding-block: calc(var(--edge) * 1.8);
   background: var(--glass, var(--bar, none));
-  color: var(--soft);
+  color: var(--color-9);
   font-size: .92rem;
   a { color: inherit; }
   a:hover { color: var(--color-text); }
@@ -385,7 +400,7 @@ body:has(> #container.studio) {
 
   /* The first section, where it has the title of the page */
   #content > * > [qcms-mod="cont.section"]:first-child:has(h1) {
-    [data-hero~=fade] & { background: linear-gradient(color-mix(in oklch, var(--color) 22%, transparent), transparent); }
+    [data-hero~=fade] & { background: linear-gradient(light-dark(var(--color-2), var(--color-1)), transparent); }
     [data-hero~=tint] & { background: var(--color-area); }
     [data-hero~=fade][data-hero~=tint] & { background: linear-gradient(115deg, var(--color-area), color-mix(in oklab, var(--accent) 16%, var(--color-bg))); }
     [data-hero~=fill] & {
@@ -459,7 +474,7 @@ body:has(> #container.studio) {
   &[data-card~=line] { --card-line: inset 0 0 0 var(--line-width) var(--color-line); }
   &[data-card~=lift] {
     --card-lift: var(--shadow);
-    --card: light-dark(color-mix(in oklch, var(--color-bg), #fff 60%), color-mix(in oklch, var(--color-bg), #fff 6%));
+    --card: light-dark(var(--color-0), var(--color-1));
   }
   &[data-card~=tint] { --card: var(--color-area); }
   &:not([data-card=""]) #content [qcms-mod="cont.items"] > :not([qcms-mod="cont.image"]) {

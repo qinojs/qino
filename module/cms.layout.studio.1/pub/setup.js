@@ -10,7 +10,7 @@ import { add, chance, CHOICES, COLORS, family, fontVars, HUES, MANY, PAIRS, samp
 const t = T.in("cms.layout.studio.1");
 
 const TITLES = {
-  nav: t`Position`, scheme: t`Light or dark`, width: t`Content width`, head: t`Header`, foot: t`Footer`, brand: t`Logo and name`,
+  nav: t`Position`, scheme: t`Light or dark`, contrast: t`Contrast`, width: t`Content width`, head: t`Header`, foot: t`Footer`, brand: t`Logo and name`,
   mark: t`Current page`, read: t`Size of text`, align: t`Alignment`, button: t`Buttons`, field: t`Fields`, control: t`Size`,
   pair: t`Pairs`, size: t`Size of headings`, weight: t`Weight of headings`, shape: t`Corners`, space: t`Spacing`,
   card: t`Cards`, strength: t`Strength`, scale: t`Size`, back: t`Any number together`, hero: t`Ground`, accent: t`Accent of headings`, band: t`Sections`, picture: t`Pictures`,
@@ -18,6 +18,7 @@ const TITLES = {
 const LABELS = {
   nav: { top: t`Top`, center: t`Centered`, side: t`Side`, float: t`Floating`, menu: t`Menu button` },
   scheme: { light: t`Light`, dark: t`Dark`, auto: t`By device` },
+  contrast: { soft: t`Delicate`, normal: t`Medium`, strong: t`Strong` },
   width: { narrow: t`Narrow`, normal: t`Medium`, wide: t`Wide`, full: t`Full` },
   mark: { line: t`Line`, fill: t`Filled`, bold: t`Bold` },
   head: { line: t`Line`, tint: t`Tinted`, fill: t`Color`, shadow: t`Shadow`, blur: t`Frosted glass` },
@@ -138,7 +139,7 @@ async function show(node, stored, page, ui) {
       ${row("colors", t`Colors`, dots(FIRST.color), html.async`
         ${dots(Object.keys(HUES))}
         <fieldset class=-palettes><legend>${t`Suggestions`}</legend><div></div></fieldset>
-        ${radios("scheme")}
+        ${radios("scheme")}${radios("contrast")}
         <div class=-colors>${Object.keys(COLORS).map((key) => html.async`<label><input type=color name="${key}"><span>${COLOR_NAMES[key]}</span></label>`)}</div>`)}
       ${row("font", t`Font`, first("pair"), html.async`
         ${radios("pair", drawn.pair)}

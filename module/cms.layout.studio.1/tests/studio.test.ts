@@ -214,6 +214,19 @@ test("studio: saving needs write access to the layout page, and takes only choic
   } finally { page5.access = access; await f.close(); }
 });
 
+test("studio: a dark background makes a dark page", async () => {
+  const f = await fixture(), page5 = await f.cm.layoutPage(NAME), access = page5.access;
+  const scheme = async () => (await f.run(() => layout.node.api(f.page, { do: "get" })) as { design: Record<string, string> }).design.scheme;
+  const background = f.app.settings.identity.brand.backgroundColor;
+  try {
+    page5.access = () => Promise.resolve(2);
+    await background("#faf6f0");
+    assertEquals(await scheme(), "light");
+    await background("#10151c");
+    assertEquals(await scheme(), "dark");
+  } finally { page5.access = access; await f.close(); }
+});
+
 test("studio: a site's title gives it a design, and without a model it stays as it is", async () => {
   const f = await fixture("ai"), { app } = f, org = globalThis.fetch;
   try {
