@@ -23,7 +23,7 @@ async function render(node: Node, data: { ctx: Ctx }): Promise<string | HtmlStri
   const fontCss = String(await node.app.settings[name]["font-css-file"] ?? "");
   if (fontCss) {
     data.ctx.res.html.head += `<link rel=stylesheet href="${
-      hee(fontCss.replace(/\|/g, "%7C"))
+      hee(fontCss.replaceAll("|", "%7C"))
     }">\n`;
   }
 

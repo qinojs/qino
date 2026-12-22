@@ -12,7 +12,7 @@ const LANG_NAMES: Record<string, string> = {
   es: "Español",
   nl: "Nederlands",
   pl: "Polski",
-  cz: "Česky",
+  cs: "Česky",
 };
 
 const settingsSchema = {

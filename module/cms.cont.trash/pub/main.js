@@ -4,6 +4,7 @@ import { initNode } from "@qino/m/cms/pub/js/cms.js";
 initNode("cont.trash", (el) => {
 
   const dialog = el.querySelector('.-preview');
+  if (!dialog) return;
   const iframe = dialog.querySelector('iframe');
 
   dialog.addEventListener('click', e => e.target === dialog && dialog.close());

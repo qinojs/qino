@@ -147,10 +147,10 @@ async function insert(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   u2.assets(ctx, ["class/table/table.css", "class/card/card.css", "class/unstyle/unstyle.css", "el/ico/ico.js", "el/ico/ico.css", "el/pagination/pagination.js", "el/pagination/pagination.css", "attr/href/href.js"]);
   if (node.settings.search_reset()) await setState(ctx, node, (s) => delete s.search);
-  const q = await query(node, ctx);
+  const user = await state(ctx, node), q = await Query.of(node, { user, id: ctx.req.query.id });
   const t = node.app.t.in(NAME);
   if (!q) return html.async`<div class=u2-card><div>${t`Choose the table in the widget.`}</div></div>`;
-  const user = await state(ctx, node), page = await paging(node, q, 1);
+  const page = await paging(node, q, 1);
 
   // the filters sit in a popover behind one button, which counts the set ones
   let filters = "", set = 0;

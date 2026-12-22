@@ -48,9 +48,9 @@ async function ipHosts(ips: string[]): Promise<Record<string, string>> {
 const ACTIVE = 15 * 60; // seconds since the last request that still count as "here"
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  u2.assets(ctx, ["class/table/table.css"]);
   const t = node.app.t.in("cms.cont.my.clients");
   if (!ctx.user) return html.async`<p>${t`Please sign in.`}</p>`;
+  u2.assets(ctx, ["class/table/table.css"]);
 
   // client_usr records "this user signed in on this device".
   const links = await node.app.db.query`SELECT client_id, save_login FROM client_usr WHERE usr_id = ${ctx.userId}`;
