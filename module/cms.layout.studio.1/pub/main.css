@@ -15,12 +15,12 @@
   }
 }
 
-/* The three colors as they were chosen, and beside each its night side */
+/* The three colors as they were chosen, and beside each its night side: the same, unless it is too dark to be seen there */
 html:has(> body #container.studio) {
   --main: var(--color);
-  --main-night: oklch(from var(--color) max(l, .62) c h);
+  --main-night: oklch(from var(--color) max(l, .5) c h);
   --second: var(--accent);
-  --second-night: oklch(from var(--accent) max(l, .7) c h);
+  --second-night: oklch(from var(--accent) max(l, .5) c h);
   --paper: var(--color-bg);
   --paper-night: oklch(from var(--color-bg) min(l, .2 + max(0, .5 - l) * 1000) c h); /* one that is dark already stays */
   color-scheme: light;
@@ -53,10 +53,10 @@ html:has(> body > #container.studio) > :not(head) { /* not only body: overlays m
   /* black or white, whatever reads on the color, then a little of it mixed in */
   --on-bg: light-dark(oklch(from var(--paper) calc((.62 - l) * 1000) 0 0), #fff);
   --on-color: light-dark(oklch(from var(--main) calc((.68 - l) * 1000) 0 0), oklch(from var(--main-night) calc((.68 - l) * 1000) 0 0));
-  --link: light-dark(oklch(from var(--main) min(l, .52) c h), oklch(from var(--main) max(l, .75) c h));
+  --link: light-dark(oklch(from var(--main) min(l, .51) c h), oklch(from var(--main) max(l, .75) c h));
   --color-text: color-mix(in oklch, var(--on-bg) 87%, var(--color-bg));
-  --color-area: color-mix(in oklch, var(--color) 9%, var(--color-bg));
   --color-line: color-mix(in oklch, var(--color-text) 22%, var(--color-bg));
+  --color-area: light-dark(var(--color-1), color-mix(in oklab, var(--main-night) 16%, var(--paper-night))); /* u2's step goes to black, the paper of the night is lighter */
   --soft: color-mix(in oklch, var(--color-text) 72%, var(--color-bg));
   --font-1: var(--font-text, inherit);
   --font-2: var(--font-heading, var(--font-1));
@@ -110,9 +110,9 @@ body:has(> #container.studio) {
 
   /* Fields: u2's, with its variables; its outline for focus and errors stays */
   :is(input:not([type=radio], [type=checkbox], [type=range], [type=color], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select, u2-input):not(u2-input *) {
-    border-color: color-mix(in oklch, var(--color-text) 55%, var(--color-bg)); /* it is all that shows where a field is */
+    border-color: var(--color-7); /* it is all that shows where a field is */
     [data-field~=tint] & { background-color: var(--color-area); border-color: transparent; }
-    [data-field~=tint][data-field~=bold] & { border-color: color-mix(in oklch, var(--color) 45%, var(--color-bg)); }
+    [data-field~=tint][data-field~=bold] & { border-color: var(--color-line); }
     [data-field~=line] & { border-color: transparent transparent var(--color); border-radius: min(var(--control-radius), .6rem) min(var(--control-radius), .6rem) 0 0; }
     [data-field~=line]:not([data-field~=tint]) & { border-radius: 0; background-color: transparent; }
   }
@@ -387,7 +387,7 @@ body:has(> #container.studio) {
   #content > * > [qcms-mod="cont.section"]:first-child:has(h1) {
     [data-hero~=fade] & { background: linear-gradient(color-mix(in oklch, var(--color) 22%, transparent), transparent); }
     [data-hero~=tint] & { background: var(--color-area); }
-    [data-hero~=fade][data-hero~=tint] & { background: linear-gradient(115deg, color-mix(in oklch, var(--color) 24%, var(--color-bg)), color-mix(in oklch, var(--accent) 24%, var(--color-bg))); }
+    [data-hero~=fade][data-hero~=tint] & { background: linear-gradient(115deg, var(--color-area), color-mix(in oklab, var(--accent) 16%, var(--color-bg))); }
     [data-hero~=fill] & {
       background: var(--color);
       color: var(--on-color);
@@ -461,7 +461,7 @@ body:has(> #container.studio) {
     --card-lift: var(--shadow);
     --card: light-dark(color-mix(in oklch, var(--color-bg), #fff 60%), color-mix(in oklch, var(--color-bg), #fff 6%));
   }
-  &[data-card~=tint] { --card: color-mix(in oklch, var(--color) 9%, var(--color-bg)); }
+  &[data-card~=tint] { --card: var(--color-area); }
   &:not([data-card=""]) #content [qcms-mod="cont.items"] > :not([qcms-mod="cont.image"]) {
     background: var(--card, var(--color-bg));
     box-shadow: var(--card-line, 0 0 #0000), var(--card-lift, 0 0 #0000);

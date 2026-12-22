@@ -16,7 +16,7 @@ import type { App, Ctx, TemplatePlaceholder } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
-const U2_VERSION = "2.0.0-beta.31"; // pinned: the css is written against it
+const U2_VERSION = "2.0.0-beta.32"; // pinned: the css is written against it
 const U2_ASSETS = [
   "css/norm/norm.css", "css/base/base.css",
   "css/classless/variables.css", "css/classless/classless.css", "css/classless/more.css",
