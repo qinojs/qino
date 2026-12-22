@@ -37,7 +37,8 @@ export const comparer = {
     iframe1 = div.querySelector('.-i1');
     iframe2 = div.querySelector('.-i2');
     view1   = div.querySelector('.-v1');
-    div.querySelector('.-fade').addEventListener('input', e => {
+    const fade = div.querySelector('.-fade');
+    fade.addEventListener('input', e => {
       view1.style.opacity = e.target.value;
     });
     div.querySelector('.-mode-side').addEventListener('click', () => {
@@ -60,14 +61,14 @@ export const comparer = {
           const otherEl = other.contentWindow.document.querySelector(selector);
           const event = new MouseEvent('click', { view: globalThis, bubbles: true, cancelable: true });
           event.c1Synced = true;
-          otherEl.dispatchEvent(event);
+          otherEl?.dispatchEvent(event);
         }, true);
       });
 
       // mousemove  => opacity
       doc1.addEventListener('mousemove', e => {
         const opacity = e.clientX / win.innerWidth;
-        div.querySelector('.-fade').value = opacity;
+        fade.value = opacity;
         view1.style.opacity = opacity;
       });
       const prevent = e => { e.preventDefault(); e.stopPropagation(); };

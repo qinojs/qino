@@ -50,6 +50,6 @@ export async function live(app: App, session: number, sdp: string): Promise<stri
     onMessage: (message) => save(app, session, agent, message).catch((e) => console.error("[ai.agent] live:", errMsg(e))),
   }, { prefer });
   const timer = setTimeout(() => call.close().catch(() => {}), LIVE_MS);
-  call.done.then(() => clearTimeout(timer));
+  call.done.finally(() => clearTimeout(timer));
   return call.sdp;
 }

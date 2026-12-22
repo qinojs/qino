@@ -10,7 +10,7 @@ function keyBadge(key: string) {
   if (key === "PRI") return html.raw(' <small class=u2-badge style="--color:var(--yellow)">PRI</small>');
   if (key === "UNI") return html.raw(' <small class=u2-badge style="--color:var(--blue)">UNI</small>');
   if (key === "MUL") return html.raw(' <small class=u2-badge style="--color:var(--green)">IDX</small>');
-  return html.raw("");
+  return "";
 }
 
 function statusBadge(app: App, inSchema: boolean, uncovered: number) {

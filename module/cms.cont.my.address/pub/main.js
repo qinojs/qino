@@ -1,8 +1,9 @@
 import { api } from "@qino/pub/api.js";
 import { t as tAll } from "@qino/pub/t.js";
 
-const t = tAll.in("cms.cont.my.address");
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
+
+const t = tAll.in("cms.cont.my.address");
 
 const profile = api["user.profile"];
 

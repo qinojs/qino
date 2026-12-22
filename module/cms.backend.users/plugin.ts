@@ -124,7 +124,7 @@ export function backendDashboardWidget(app: App, page: Node): Promise<HtmlString
   <thead><tr><th>${t`Recent logins`}<th>
   <tbody>${logins.map((row) => html`<tr u2-href><td><a href="${backend.toUrl(pageUrl, { id: row.id })}">${row.username ?? "–"}</a><td>${u2.el.time(row.access)}`)}
 </table>`
-      : html.raw(""));
+      : "");
 
   return html.async`<div style="overflow:auto; padding:0">
 <table class=u2-table style="white-space:nowrap">

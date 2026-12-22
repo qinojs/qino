@@ -1,9 +1,10 @@
 import { api } from "@qino/pub/api.js";
 import { t as tAll } from "@qino/pub/t.js";
 
-const t = tAll.in("cms.cont.my.backup_codes");
 import { html } from "@qino/pub/html.js";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
+
+const t = tAll.in("cms.cont.my.backup_codes");
 
 const codes = api["auth.backup_codes"];
 

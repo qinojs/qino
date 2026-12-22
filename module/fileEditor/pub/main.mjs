@@ -8,7 +8,7 @@ const file   = query.get('file');
 // the capability that opened this page also authorises the save
 const exp    = query.get('exp') ?? undefined;
 const sig    = query.get('sig') ?? undefined;
-let cmLine = editorEl.getAttribute('line')-1;
+const cmLine = parseInt(editorEl.getAttribute('line'), 10) - 1;
 const cmCol  = editorEl.getAttribute('col')-1;
 
 function saveFile(content){
@@ -53,8 +53,7 @@ editor.on('change', ()=>{
   btn.style.backgroundColor = '#faa';
 });
 
-if (cmLine !== '' && cmLine !== -1) {
-  cmLine = parseInt(cmLine);
+if (cmLine >= 0) {
   setTimeout(()=>{
     editor.setCursor(cmLine, cmCol);
     editor.addLineClass(cmLine, null, 'markLine');

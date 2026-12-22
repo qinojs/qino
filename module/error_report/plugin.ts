@@ -133,10 +133,10 @@ async function addReport(app: App, vs: Report) {
     row.request ??= ctx.req.appUrl + ctx.req.appPath;
     row.referer ??= ctx.req.header("referer");
     row.browser = ctx.req.header("user-agent");
-    row.bot = uaInfo(String(row.browser ?? "")).bot;
     row.ip = ctx.req.clientIp;
     row.log_id = await ctx.logId;
   }
+  row.bot = uaInfo(String(row.browser ?? "")).bot;
   // the column always holds a JSON array — a report from the browser may send anything at all
   row.backtrace = JSON.stringify(Array.isArray(row.backtrace) ? row.backtrace : []);
   await outside(() => app.db.table("m_error_report").insert(row)).catch(() => {});

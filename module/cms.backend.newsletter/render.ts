@@ -1,4 +1,4 @@
-import { addContact, contactKey, contactOwner, errMsg, getCtx, hee, html, modulePlaceholders, Output, placeholderNames, safeEqual, sql, sqlSearch, unixTime } from "@qino/qino";
+import { addContact, contactKey, contactOwner, errMsg, getCtx, html, modulePlaceholders, Output, placeholderNames, safeEqual, sql, sqlSearch, unixTime } from "@qino/qino";
 import * as u2 from "@qino/qino/u2";
 import { backend } from "@qino/qino/cms.backend";
 import { record, release, template, templated, unsubscribeCode } from "@qino/qino/messaging";
@@ -362,7 +362,7 @@ export async function preview(app: App, msg: { text?: unknown; template?: unknow
     .map(async (name) => [name, await made[name](app, {}).catch(() => undefined) ?? { text: "" }] as const)));
   // a recipient's own link would unsubscribe them: the preview shows where it stands, leading nowhere
   const label = await app.t`Unsubscribe`;
-  values.unsubscribe = { text: label, html: html.raw(`<a href="#">${hee(label)}</a>`) };
+  values.unsubscribe = { text: label, html: html`<a href="#">${label}</a>` };
   return templated(frame, { text, format: "html" })(values).html ?? "";
 }
 

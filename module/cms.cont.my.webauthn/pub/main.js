@@ -1,9 +1,10 @@
 import { WebAuthn } from "@qino/m/auth.webauthn/pub/webauthn.js";
 import { t as tAll } from "@qino/pub/t.js";
 
-const t = tAll.in("cms.cont.my.webauthn");
 import { html } from "@qino/pub/html.js";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
+
+const t = tAll.in("cms.cont.my.webauthn");
 
 
 initNode("cont.my.webauthn", async (el) => {

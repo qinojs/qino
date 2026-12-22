@@ -1,9 +1,10 @@
 import { api } from "@qino/pub/api.js";
 import { t as tAll } from "@qino/pub/t.js";
 
-const t = tAll.in("cms.cont.my.emails");
 import { html } from "@qino/pub/html.js";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
+
+const t = tAll.in("cms.cont.my.emails");
 
 const email = api["messaging.email"];
 // Browsers that don't know `one-time-code` (Firefox) would offer stale codes from their form history.

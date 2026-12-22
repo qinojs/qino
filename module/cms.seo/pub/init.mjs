@@ -20,7 +20,7 @@ async function render(part, id) {
     ${t`Share title`}:
     <input cmstxt=${shareTitle.id} value="${unhee(shareTitle.value)}" placeholder="${unhee(title.value)}">
     ${t`Share description`}:
-    <textarea cmstxt=${shareDescr.id} rows=3 placeholder="${unhee(descr.value)}">${shareDescr.value}</textarea>
+    <textarea cmstxt=${shareDescr.id} rows=3 placeholder="${unhee(descr.value)}">${unhee(shareDescr.value)}</textarea>
     ${t`Share image`}:
     <div>
       ${file ? html`<img src="${file.thumb}" alt="" style="display:block; max-width:100%">` : ''}

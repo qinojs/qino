@@ -57,7 +57,7 @@ export default async function (widget, { node, dialogs, signal }) {
 
       ${parent
         ? html.async`<span>${t`Parent:`}</span>
-            <a class=-editparent href="${parent.url}" style="font-weight:bold;">${parent.title}${parent.type === 'c'
+            <a class=-editparent href="${parent.url}" style="font-weight:bold;">${unhee(parent.title)}${parent.type === 'c'
               ? html` ${shortName(parent.module)} <u2-ico inline icon=edit aria-hidden=true>✎</u2-ico>`
               : ''}</a>`
         : ''}

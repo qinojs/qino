@@ -54,7 +54,7 @@ async function buildTree(app: App, path: string) {
   const tree = html.join(entries.map(({ name, isDirectory, size }) => {
     const file = path + name;
     const lazy = isDirectory && folders.get(file + "/")?.length;
-    return html`<u2-tree ${lazy ? html`aria-expanded="false" data-path="${file}/"` : html``}>
+    return html`<u2-tree ${lazy ? html`aria-expanded="false" data-path="${file}/"` : ""}>
       <u2-ico slot=icon icon=${isDirectory ? "folder" : "description"}>${isDirectory ? "🗀" : "🗎"}</u2-ico>
       ${isDirectory ? name : html`<code>${name}</code>`}
       <small style="margin-left:auto"><u2-bytes>${size}</u2-bytes></small>

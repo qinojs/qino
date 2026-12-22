@@ -149,7 +149,7 @@ export function backendDashboardWidget(app: App, page: Node): Promise<HtmlString
   <thead><tr><th>${t`Group`}<th>${t`Members`}
   <tbody>${grps.map((row) => html`<tr u2-href><td><a href="${backend.toUrl(pageUrl, { id: row.id })}">${row.name}</a><td>${Number(row.members)}`)}
 </table>`
-      : html.raw(""));
+      : "");
 
   return html.async`<div style="overflow:auto; padding:0">${grpRows}</div>`;
 }

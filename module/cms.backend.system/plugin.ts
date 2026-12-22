@@ -138,10 +138,10 @@ ${link ? html.async`<div class=-body>${app.t`Health`}: ${link}</div>` : ""}`;
 // One health box, run on demand: nothing when the check passes.
 async function healthItem(node: Node, { vars }: { vars: Record<string, unknown> }) {
   const check = findCheck(await getHealthChecks(node.app), vars);
-  if (!check) return html.raw("");
+  if (!check) return "";
 
   const data = await Promise.try(check.run).catch(() => null);
-  if (!data) return html.raw("");
+  if (!data) return "";
 
   return html`<small>${check.mod}</small><br>
   <strong>${cap(check.name)}</strong>

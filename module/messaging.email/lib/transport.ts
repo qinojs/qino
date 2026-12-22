@@ -1,3 +1,4 @@
+import { isOn } from "@qino/qino";
 import { ChannelError } from "@qino/qino/messaging";
 
 import type { App } from "@qino/qino";
@@ -76,7 +77,8 @@ async function config(app: App) {
     const port = Number(await get("port")) || 465;
     const user = await get("user") || await app.settings["messaging.email"].address;
     const pass = await get("pass");
-    Object.assign(options, { host, port, secure: toBool(await get("secure")) ?? true });
+    const secure = await get("secure");
+    Object.assign(options, { host, port, secure: secure == null || secure === "" ? true : isOn(secure) });
     if (user || pass) options.auth = { user, pass };
   } else {
     for (const key of UPYO[type]?.keys ?? []) options[key] = await get(key);
@@ -97,9 +99,4 @@ function importUpyo(pkg: string): Promise<Record<string, unknown>> {
 function clean(obj: Record<string, unknown>) {
   for (const key in obj) if (obj[key] === "" || obj[key] == null) delete obj[key];
   return obj;
-}
-
-function toBool(v: unknown) {
-  if (v === "" || v == null) return;
-  return v === true || v === 1 || v === "1" || v === "true";
 }
