@@ -6,12 +6,16 @@ import { provider } from "@qino/qino/fin.payment";
 import type { App, DbFile, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
+const FORMATS = new Map<string, Intl.NumberFormat>();
+
 /** Minor units as the request's language writes the currency: `CHF 472.26`, `JPY 1,000`. */
 export function money(amount: unknown, currency: unknown): string {
   // without a currency its decimals are unknown: the amount as stored
   if (!currency) return String(amount ?? "");
-  const code = String(currency);
-  const format = new Intl.NumberFormat(requestStorage.getStore()?.lang ?? "en", { style: "currency", currency: code });
+  const code = String(currency), lang = requestStorage.getStore()?.lang ?? "en";
+  if (FORMATS.size > 100) FORMATS.clear(); // lang comes from requests: bounded
+  const format = FORMATS.getOrInsertComputed(`${lang}\0${code}`,
+    () => new Intl.NumberFormat(lang, { style: "currency", currency: code }));
   return format.format(fromMinor(Number(amount), code));
 }
 

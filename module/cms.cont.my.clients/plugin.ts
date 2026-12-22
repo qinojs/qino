@@ -38,9 +38,10 @@ const device = (ua: string) => {
 
 /** Host names for the IPs, "" if none. Best effort, with short timeout. */
 async function ipHosts(ips: string[]): Promise<Record<string, string>> {
+  const resolver = new Resolver({ timeout: 1000, tries: 1 });
   return Object.fromEntries(await Promise.all([...new Set(ips.filter(Boolean))].map(async (ip) => [
     ip,
-    await new Resolver({ timeout: 1000, tries: 1 }).reverse(ip).then((names) => names[0] ?? "", () => ""),
+    await resolver.reverse(ip).then((names) => names[0] ?? "", () => ""),
   ])));
 }
 

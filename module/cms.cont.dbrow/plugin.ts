@@ -13,11 +13,7 @@ import type { Node } from "@qino/qino/cms";
 const { table, where, field_order, fields } = listSchema.properties;
 const settingsSchema = { properties: { table, where, field_order, fields } };
 
-/** The row's fields, label beside value; a row `where` does not reach is not found. */
-async function row(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string, unknown> }) {
-  const id = vars.id ?? ctx.req.query.id;
-  const q = await Query.of(node, { id });
-  if (!q) return "";
+async function rowHtml(node: Node, q: Query, id: unknown) {
   const row = await q.row(node.db, id ?? null);
   if (!row) return html.async`<p>${node.app.t`Not found.`}</p>`;
   const edit = await node.edit();
@@ -30,12 +26,22 @@ async function row(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string, u
   return html.raw(`<table class=u2-table data-row="${hee(row.__id)}">${body}</table>`);
 }
 
+/** The row's fields, label beside value; a row `where` does not reach is not found. */
+async function row(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string, unknown> }) {
+  const id = vars.id ?? ctx.req.query.id;
+  const q = await Query.of(node, { id });
+  if (!q) return "";
+  return rowHtml(node, q, id);
+}
+
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   u2.assets(ctx, ["class/table/table.css", "class/card/card.css"]);
-  if (!await Query.of(node)) return html.async`<div class=u2-card><div>${node.app.t.in("cms.cont.dbtable")`Choose the table in the widget.`}</div></div>`;
-  return html.async`<div class=u2-card data-id="${ctx.req.query.id}">
+  const id = ctx.req.query.id;
+  const q = await Query.of(node, { id });
+  if (!q) return html.async`<div class=u2-card><div>${node.app.t.in("cms.cont.dbtable")`Choose the table in the widget.`}</div></div>`;
+  return html.async`<div class=u2-card data-id="${id}">
 	${node.cms.text(node, "title", { tag: "h2", class: "-head" })}
-	<div cms-part=row>${row(node, { ctx, vars: {} })}</div>
+	<div cms-part=row>${rowHtml(node, q, id)}</div>
 </div>`;
 }
 

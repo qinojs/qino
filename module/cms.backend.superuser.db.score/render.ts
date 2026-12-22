@@ -23,9 +23,8 @@ export function render(node: Node): Promise<HtmlString> {
 
 /** All rows of every score table. */
 export async function total(db: Db): Promise<number> {
-  let n = 0;
-  for (const { table } of scores(db)) n += Number(await db.one`SELECT COUNT(*) FROM ${sql.id(table)}`);
-  return n;
+  const counts = await Promise.all(scores(db).map(({ table }) => db.one<number>`SELECT COUNT(*) FROM ${sql.id(table)}`));
+  return counts.reduce<number>((n, c) => n + Number(c), 0);
 }
 
 export async function list(node: Node): Promise<HtmlString> {

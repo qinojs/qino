@@ -6,8 +6,11 @@ import type { Range } from "@qino/qino/calendar";
 
 // building a formatter costs far more than formatting with it; the same few serve every request
 const FORMATS = new Map<string, Intl.DateTimeFormat>();
-const format = (lang: string, timeZone: string, time: boolean) => FORMATS.getOrInsertComputed(`${lang} ${timeZone} ${time}`,
-  () => new Intl.DateTimeFormat(lang, { dateStyle: "long", ...(time && { timeStyle: "short" }), timeZone }));
+const format = (lang: string, timeZone: string, time: boolean) => {
+  if (FORMATS.size > 50) FORMATS.clear(); // lang comes from requests: bounded
+  return FORMATS.getOrInsertComputed(`${lang} ${timeZone} ${time}`,
+    () => new Intl.DateTimeFormat(lang, { dateStyle: "long", ...(time && { timeStyle: "short" }), timeZone }));
+};
 
 /** What a status says, empty while it takes place as planned. */
 export function statusText(app: App, status: unknown) {
