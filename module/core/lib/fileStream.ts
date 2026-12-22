@@ -41,6 +41,8 @@ export async function fetchRemoteFile(opt: { url: string; maxSize: number }): Pr
   return { name, type, size: file.size, tmpPath: file.path, md5: file.md5 };
 }
 
+const ENC = new TextEncoder();
+
 /** Inline bytes: `data:<mime>[;name=<file>][;base64],<data>` — no network or filesystem access. */
 export async function readDataUrl(uri: string, opt: { maxSize: number }): Promise<UploadedFile> {
   const m = uri.match(/^data:([^;,]*)((?:;[^;,]*)*),([\s\S]*)$/);
@@ -51,7 +53,7 @@ export async function readDataUrl(uri: string, opt: { maxSize: number }): Promis
   try {
     bytes = /;base64(;|$)/i.test(params)
       ? Uint8Array.fromBase64(payload)
-      : new TextEncoder().encode(decodeURIComponent(payload));
+      : ENC.encode(decodeURIComponent(payload));
   } catch {
     throw new Error("Invalid data URI payload");
   }

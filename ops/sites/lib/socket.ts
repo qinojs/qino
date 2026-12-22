@@ -9,6 +9,7 @@ import type { Server, Socket } from "node:net";
 
 const MAX = 64 * 1024; // of a request
 const TIMEOUT = 10 * 60_000;
+const DEC = new TextDecoder();
 
 /** The first line, and an iterator over what follows it. */
 async function line(sock: Socket, max = Infinity) {
@@ -24,7 +25,7 @@ async function line(sock: Socket, max = Infinity) {
     if (end! + 1 < head.length) yield head.subarray(end! + 1);
     for (let next; !(next = await chunks.next()).done;) yield next.value;
   }
-  return { json: JSON.parse(new TextDecoder().decode(head.subarray(0, end))), rest: rest() };
+  return { json: JSON.parse(DEC.decode(head.subarray(0, end))), rest: rest() };
 }
 
 /** Ask; rejects with the other side's error. `rest` is the stream of verbs that answer with one. */

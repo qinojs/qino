@@ -5,12 +5,13 @@ import { b64url, Output, randB64, Redirect, sha256b64url, unb64url, unixTime } f
 import type { App, Ctx } from "@qino/qino";
 
 export const UTF8 = new TextEncoder();
+const DEC = new TextDecoder();
 
 /** Decode a JWT payload without checking the signature — fine here: it comes from the token
  *  endpoint over TLS (allowed by OIDC). */
 export function jwtPayload(token: string) {
   try {
-    return JSON.parse(new TextDecoder().decode(unb64url(token.split(".")[1] ?? "")));
+    return JSON.parse(DEC.decode(unb64url(token.split(".")[1] ?? "")));
   } catch {
     throw new Output("oauth token invalid", { status: 400 });
   }

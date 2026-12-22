@@ -15,6 +15,7 @@ import type { ChildProcess } from "node:child_process";
 import type { Server } from "node:net";
 
 const run = promisify(execFile);
+const DEC = new TextDecoder();
 
 /** Host paths and managing instance (`self`, which may be backed up, never restored over itself). */
 type Host = {
@@ -504,7 +505,7 @@ async function isSqlite(path: string) {
   const file = await open(path);
   try {
     const { buffer } = await file.read(new Uint8Array(16), 0, 16, 0);
-    return new TextDecoder().decode(buffer) === "SQLite format 3\0";
+    return DEC.decode(buffer) === "SQLite format 3\0";
   } finally {
     await file.close();
   }

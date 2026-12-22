@@ -21,9 +21,11 @@ export const signed = (keys: string[], data: string, sig: string): boolean =>
 const secrets = async (app: App): Promise<string[]> =>
   (await app.db.col`SELECT client_secret FROM oauth_provider WHERE client_secret <> ''`).map(String);
 
+const DEC = new TextDecoder();
+
 /** The app's own callback, carried by auth.oauth as `<random>.<base64url(url)>[.<signature>]` in the state. */
 function target(part: string) {
-  try { return URL.parse(new TextDecoder().decode(unb64url(part))); } catch { return null; }
+  try { return URL.parse(DEC.decode(unb64url(part))); } catch { return null; }
 }
 
 /** The provider's callback: forward its answer to the app that started the login. A POST (Apple's form_post)

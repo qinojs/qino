@@ -238,7 +238,7 @@ function changedCell(row: DomainRow) {
 }
 
 /** The comma-separated column as one line per missing header. */
-const missingHeaders = (row: DomainRow) => lines((row.headers_missing ?? "").replace(/, /g, "\n"));
+const missingHeaders = (row: DomainRow) => lines((row.headers_missing ?? "").replaceAll(", ", "\n"));
 
 function headersCell(row: DomainRow) {
   const missing = missingHeaders(row);

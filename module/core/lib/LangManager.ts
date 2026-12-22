@@ -84,7 +84,8 @@ export class LangManager {
           currentQ = langQuality;
           break;
         }
-        code = code.slice(0, code.lastIndexOf("-"));
+        const dash = code.lastIndexOf("-");
+        code = dash > 0 ? code.slice(0, dash) : "";
       }
     }
     return currentLang;

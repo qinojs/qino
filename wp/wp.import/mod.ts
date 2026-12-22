@@ -88,7 +88,7 @@ function seoMeta(meta: Record<string, string>) {
     description: own("_yoast_wpseo_metadesc", "rank_math_description"),
     shareTitle: own("_yoast_wpseo_opengraph-title", "rank_math_facebook_title"),
     shareDescription: own("_yoast_wpseo_opengraph-description", "rank_math_facebook_description"),
-    noindex: meta["_yoast_wpseo_meta-robots-noindex"] === "1" || /noindex/.test(meta.rank_math_robots ?? ""),
+    noindex: meta["_yoast_wpseo_meta-robots-noindex"] === "1" || !!meta.rank_math_robots?.includes("noindex"),
   };
 }
 

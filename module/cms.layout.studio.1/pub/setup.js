@@ -616,7 +616,7 @@ const isNight = (color) => toOklch(color)[0] < .5;
 /** A font for this visit; after saving, the page links its stylesheets itself. */
 const load = async (font, info) => {
   const name = family(font, info);
-  if ([...document.fonts].some((face) => face.family.replace(/"/g, "") === name)) return;
+  if ([...document.fonts].some((face) => face.family.replaceAll('"', "") === name)) return;
   await Promise.all(samples(font, info).map(([url, weight]) => {
     const face = new FontFace(name, `url(${url})`, { weight });
     document.fonts.add(face);

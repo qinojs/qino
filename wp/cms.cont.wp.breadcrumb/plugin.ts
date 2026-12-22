@@ -54,7 +54,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     });
   }
 
-  return html`<u2-breadcrumb class="wp-breadcrumb u2-width" aria-label="Breadcrumb" style="--u2-breadcrumb-separator:'${sep.replace(/'/g, "\\'")}'">
+  return html`<u2-breadcrumb class="wp-breadcrumb u2-width" aria-label="Breadcrumb" style="--u2-breadcrumb-separator:'${sep.replaceAll("'", "\\'")}'">
     ${items.map((item) =>
       item.current
         ? html`<span aria-current=page>${item.title}</span>`

@@ -142,7 +142,7 @@ async function lines(node: Node, url: URL, pageUrl: string) {
  *  fours, anything else as it is. */
 const readable = (ref: string) =>
   /^\d{27}$/.test(ref) ? `${ref.slice(0, 2)} ${ref.slice(2).replace(/(\d{5})(?=\d)/g, "$1 ")}`
-    : /^RF/.test(ref) ? ref.replace(/(.{4})(?=.)/g, "$1 ")
+    : ref.startsWith("RF") ? ref.replace(/(.{4})(?=.)/g, "$1 ")
     : ref;
 
 /** What a line could be for: a ref typed in, or an open invoice of the same amount and direction. */

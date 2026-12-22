@@ -191,6 +191,8 @@ export const covers = (name: string, host: string): boolean => {
   return name === host || (name.startsWith("*.") && host.endsWith(name.slice(1)) && !host.slice(0, -name.slice(1).length).includes("."));
 };
 
+const DEC = new TextDecoder();
+
 // An AAAA record proves nothing, so send real HTTP to that address. No IPv6 route here = unknown,
 // not broken.
 async function ipv6Answers(host: string, ip: string, signal?: AbortSignal) {
@@ -198,7 +200,7 @@ async function ipv6Answers(host: string, ip: string, signal?: AbortSignal) {
   try {
     conn = await connect(ip, PORT, { tls: host, signal: timedSignal(signal, 8000) });
     conn.write(`HEAD / HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: ${agent}\r\nConnection: close\r\n\r\n`);
-    return /^HTTP\/1\.[01] \d{3}/.test(new TextDecoder().decode(await conn.read() ?? undefined));
+    return /^HTTP\/1\.[01] \d{3}/.test(DEC.decode(await conn.read() ?? undefined));
   } catch (e) {
     const msg = errText(e);
     if (isCertError(msg)) return true; // a webserver answered, that's enough

@@ -92,7 +92,7 @@ const editColumn = (tr, icon) => {
     tr.lastElementChild.before(td);
   }
   const img = tr.querySelector('.-preview img');
-  if (!img || !img.src.match(/dbFile\/\d+\/.*\.(jpg|jpeg|png)/i) || td.firstElementChild) return;
+  if (!img || !/dbFile\/\d+\/.*\.(jpg|jpeg|png)/i.test(img.src) || td.firstElementChild) return;
   td.style.cursor = 'pointer';
   td.title = 'Edit image';
   td.innerHTML = icon;

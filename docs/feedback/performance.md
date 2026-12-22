@@ -69,7 +69,7 @@ Ziel: so schnell laden, wie es technisch geht. Leitlinien:
 
 ### 338. Prozessweite `Map`-Caches ohne Eviction & unbegrenzter NDJSON-Puffer
 
-- Unbegrenzte `Map`-Caches ohne Eviction: [locale.currency/lib/rates.ts#L72-L86](../../module/locale.currency/lib/rates.ts#L72-L86) (`days`), [cms.cont.map.openstreet/lib/geocode.ts#L35](../../module/cms.cont.map.openstreet/lib/geocode.ts#L35) (`misses`), [cms.templateParser/mod.ts#L11-L23](../../module/cms.templateParser/mod.ts#L11-L23) (Remote-Templates), [cms.image/imageData.ts#L10](../../module/cms.image/imageData.ts#L10) (`read`-Map), [auth.oauth/lib/provider.ts#L20](../../module/auth.oauth/lib/provider.ts#L20) (`discoveryCache`, auch ohne TTL).
+- Unbegrenzte `Map`-Caches ohne Eviction: [locale.currency/lib/rates.ts#L72-L86](../../module/locale.currency/lib/rates.ts#L72-L86) (`days`), [cms.cont.map.openstreet/lib/geocode.ts#L35](../../module/cms.cont.map.openstreet/lib/geocode.ts#L35) (`misses`), [cms.templateParser/mod.ts#L11-L23](../../module/cms.templateParser/mod.ts#L11-L23) (Remote-Templates), [cms.image/imageData.ts#L10](../../module/cms.image/imageData.ts#L10) (`read`-Map), [auth.oauth/lib/provider.ts#L20](../../module/auth.oauth/lib/provider.ts#L20) (`discoveryCache`, auch ohne TTL), [cms.cont.event/dates.ts#L8](../../module/cms.cont.event/dates.ts#L8) (`FORMATS`).
 - Dasselbe pro `App`: [DbTextManager.ts#L9](../../module/core/lib/DbTextManager.ts#L9), [DbFileManager.ts#L35](../../module/core/lib/DbFileManager.ts#L35) und [CMS.ts#L30-L32](../../module/cms/lib/CMS.ts#L30-L32) (`#nodes`, `#idsByUrl`) wachsen mit dem Inhalt der Site. Vorbilder: `DbTable.#rows` (`WeakRef`), `SessionManager.#cache` (`MAX_CACHED`).
 - [ops/cms.backend.hosting.backup/host/helper.ts#L632-L648](../../ops/cms.backend.hosting.backup/host/helper.ts#L632-L648): unbegrenzter `restic`-NDJSON-Puffer.
 
@@ -117,6 +117,4 @@ Vorschlag: eigene Tabelle für den Text (Schlüssel `file_id` oder `md5` noch zu
 
 ### Kleinigkeiten
 
-- [ticket/mod.ts#L58-L65](../../module/ticket/mod.ts#L58-L65): `redeem()` berechnet den Hash des Handles zweimal (in `check()` und fürs `UPDATE`).
-- [auth.oauth/lib/provider.ts#L13](../../module/auth.oauth/lib/provider.ts#L13): neuer `TextDecoder` pro `jwtPayload()`. Weitere `new TextDecoder()`/`new TextEncoder()` pro Aufruf: [ai.chatgpt/lib/account.ts#L120](../../module/ai.chatgpt/lib/account.ts#L120), [L136](../../module/ai.chatgpt/lib/account.ts#L136), [core/lib/fileStream.ts#L54](../../module/core/lib/fileStream.ts#L54), [ops/auth.oauth.relay/plugin.ts#L26](../../ops/auth.oauth.relay/plugin.ts#L26), [ops/sites/lib/socket.ts#L27](../../ops/sites/lib/socket.ts#L27), [ops/cms.backend.domain_monitor/lib/check.ts#L201](../../ops/cms.backend.domain_monitor/lib/check.ts#L201), [ops/cms.backend.hosting.backup/host/helper.ts#L507](../../ops/cms.backend.hosting.backup/host/helper.ts#L507).
 - [ops/sites/lib/Pool.ts#L505](../../ops/sites/lib/Pool.ts#L505): das Wartungsintervall wird nie gestoppt und kann während `close()` noch einmal laufen.

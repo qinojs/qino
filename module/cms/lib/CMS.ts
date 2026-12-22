@@ -93,7 +93,7 @@ export class CMS extends Emitter<CmsEvents> {
    *  none. Only finds: pages are made with `node.child(name)`. */
   async nodeByPath(path: string[]): Promise<Node | undefined> {
     let node: Node | undefined = await this.node(1);
-    for (const name of path) node = node && (await node.children()).values().find((c) => c.vs.name === name);
+    for (const name of path) node &&= (await node.children()).values().find((c) => c.vs.name === name);
     return node;
   }
 

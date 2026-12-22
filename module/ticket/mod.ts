@@ -40,9 +40,8 @@ export async function issue(app: App, purpose: string, data?: unknown): Promise<
   return handle;
 }
 
-/** The ticket, if still valid — without using it. `purpose`: the kind the caller accepts. */
-export async function check(app: App, handle: string, purpose?: string): Promise<Ticket | undefined> {
-  const row = await app.db.row`SELECT * FROM ticket WHERE hash = ${await sha256b64url(handle)}`;
+async function checkHash(app: App, hash: string, purpose?: string): Promise<Ticket | undefined> {
+  const row = await app.db.row`SELECT * FROM ticket WHERE hash = ${hash}`;
   if (!row || Number(row.used) >= Number(row.uses)) return;
   if (purpose && String(row.purpose) !== purpose) return;
   if (row.expires != null && Number(row.expires) < unixTime()) return;
@@ -54,13 +53,19 @@ export async function check(app: App, handle: string, purpose?: string): Promise
   };
 }
 
+/** The ticket, if still valid — without using it. `purpose`: the kind the caller accepts. */
+export async function check(app: App, handle: string, purpose?: string): Promise<Ticket | undefined> {
+  return checkHash(app, await sha256b64url(handle), purpose);
+}
+
 /** Use it; resolves with `redeem`'s result, or the ticket if the kind has none. */
 export async function redeem(app: App, handle: string, purpose?: string, input?: unknown): Promise<unknown> {
-  const ticket = await check(app, handle, purpose);
+  const hash = await sha256b64url(handle);
+  const ticket = await checkHash(app, hash, purpose);
   if (!ticket) throw new ApiError(404, "Nothing to redeem");
   // one statement, so parallel redemptions can't both pass; before the handler, so a throwing
   // handler still uses up the ticket
-  const spent = await app.db.exec`UPDATE ticket SET used = used + 1 WHERE hash = ${await sha256b64url(handle)} AND used < uses`;
+  const spent = await app.db.exec`UPDATE ticket SET used = used + 1 WHERE hash = ${hash} AND used < uses`;
   if (!spent.affectedRows) throw new ApiError(404, "Nothing to redeem");
   return await kindOf(app, ticket.purpose).redeem?.(app, ticket, input) ?? ticket;
 }

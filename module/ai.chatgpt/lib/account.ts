@@ -21,6 +21,7 @@ export type Pending = { state: string; nonce: string; verifier: string; client_i
 const AUTH = "https://auth.openai.com";
 const RESOURCE = "https://api.openai.com/v1";
 const PLAN_SCOPE = "chatgpt.tokens.use.direct";
+const ENC = new TextEncoder(), DEC = new TextDecoder();
 
 const dir = (app: App) => app.modules.get("ai.chatgpt")!.data;
 const path = (app: App, user: number) => `${dir(app)}user-${user}.json`;
@@ -117,7 +118,7 @@ async function endpoint(name: string) {
 }
 
 function claims(part: string): Record<string, unknown> {
-  return JSON.parse(new TextDecoder().decode(unb64url(part)));
+  return JSON.parse(DEC.decode(unb64url(part)));
 }
 
 /** Verify signature and the OIDC claims before associating credentials with a Qino user. */
@@ -133,7 +134,7 @@ async function verify(idToken: string, clientId: string, nonce: string) {
   const algorithm = alg === "RS256" ? { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" } : { name: "ECDSA", namedCurve: "P-256" };
   const key = await crypto.subtle.importKey("jwk", jwk, algorithm, false, ["verify"]);
   const check = alg === "RS256" ? { name: "RSASSA-PKCS1-v1_5" } : { name: "ECDSA", hash: "SHA-256" };
-  const valid = await crypto.subtle.verify(check, key, unb64url(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
+  const valid = await crypto.subtle.verify(check, key, unb64url(parts[2]), ENC.encode(`${parts[0]}.${parts[1]}`));
   const aud = Array.isArray(body.aud) ? body.aud : [body.aud];
   const now = Date.now() / 1000;
   if (!valid || body.iss !== AUTH || !aud.includes(clientId) || body.nonce !== nonce || typeof body.sub !== "string" || !body.sub ||
