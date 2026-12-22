@@ -266,6 +266,7 @@ test("anonymous players can create, join, deal privately, play tricks and render
     const rendered = String(await requestStorage.run(alice, () => cms.node.render(node, { ctx: alice })));
     assertStringIncludes(rendered, "cms-jassen");
     assertStringIncludes(rendered, "swiss36");
+    assertStringIncludes(alice.res.csp.toHeader(), "blob:", "the French deck draws its cards from blobs");
   } finally {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await app.db.close();

@@ -223,6 +223,7 @@ export const api: ApiTree = {
 };
 
 function render(node: Node, { ctx }: { ctx: Ctx }) {
+  ctx.res.csp["img-src"]["blob:"] = true; // cards.js draws the French deck from blobs
   const t = node.app.t.in(NAME);
   const set = node.settings;
   const rawDeck = set.deck();
