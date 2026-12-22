@@ -55,8 +55,8 @@ Review-Funde aus Codex, Claude, Gemini, Mistral und einem Security-Scan (zuletzt
 | 342. `sandbox`: Handle-Leak bei Init-Fehler | * | ** | 4 | +5 |
 | 258. App-Lifecycle bei Re-Init und Shutdown unvollständig | *** | *** | 9 | +100 |
 | 315. `CMS`: `clearCache()`/`clearUrlCache()` ignorieren `scopeCache` | *** | *** | 9 | +30 |
-| 316. `ai`: Sleep-Race, `user_memory` ohne Request & Nicht-JSON-Tool-Result | *** | *** | 9 | +50 |
-| 318. Timer-, Datei- und Stream-Leaks (`ai`, `cron`, `browser`, `fetch`-Bodies) | *** | *** | 9 | +35 |
+| 316. `ai`: Sleep-Race & Nicht-JSON-Tool-Result | *** | *** | 9 | +50 |
+| 318. Timer-, Datei- und Stream-Leaks (`ai`, `fetch`-Bodies) | *** | *** | 9 | +35 |
 | 319. Ausgeloggte `my.*`-Widgets & Slideshow-Leak | *** | *** | 9 | +50 |
 | 325. `fin.accounting.export`: GuV-Salden | *** | *** | 9 | +20 |
 | 327. `ai`: `turn.ts` Cancel-Queue, `notes.ts` & `discover` Chunk-Limit | *** | *** | 9 | +30 |
@@ -90,7 +90,7 @@ Vorschlag: das CSRF-Token direkt ins INSERT von `#create()`/`regenerateId()` leg
 
 ### 304. `fin`: Währungs-Check, MWST & Races
 
-- **Währung:** [fin.invoice/mod.ts#L423-L438](../../fin/fin.invoice/mod.ts#L423-L438) (`allocate()`/Bank-Match) und [cms.shop/plugin.ts#L86-L93](../../shop/cms.shop/plugin.ts#L86-L93) prüfen die Währung nicht.
+- **Währung:** [fin.invoice/mod.ts#L458-L492](../../fin/fin.invoice/mod.ts#L458-L492) (`allocate()`/Bank-Match) und [cms.shop/plugin.ts#L86-L93](../../shop/cms.shop/plugin.ts#L86-L93) prüfen die Währung nicht.
 - **MWST:** [fin.accounting.ch/mod.ts#L65-L72](../../fin/fin.accounting.ch/mod.ts#L65-L72) zählt unversteuerte `vatInput`-Ausgleiche in die Vorsteuer.
 - **TOCTOU:** [fin.bank/mod.ts#L71-L89](../../fin/fin.bank/mod.ts#L71-L89) (doppelte Zahlung) & [fin.payment/mod.ts#L176-L189](../../fin/fin.payment/mod.ts#L176-L189) (doppelter Refund); Muster dagegen: [ideas.md](ideas.md) #30.
 - **Sonstiges:** [fin.accounting/mod.ts#L172-L192](../../fin/fin.accounting/mod.ts#L172-L192) (`reopen()`/`businessYear()`).
@@ -142,13 +142,13 @@ Vorschlag: Lifecycle und Fehlerverhalten für Locales festlegen; beim Shutdown M
 
 [CMS.ts#L53-L58](../../module/cms/lib/CMS.ts#L53-L58)
 
-### 316. `ai`: Sleep-Race, `user_memory` ohne Request & Nicht-JSON-Tool-Result
+### 316. `ai`: Sleep-Race & Nicht-JSON-Tool-Result
 
-- [ai.agent.sleep/lib/sleep.ts#L165-L167](../../module/ai.agent.sleep/lib/sleep.ts#L165-L167), [L179-L231](../../module/ai.agent.sleep/lib/sleep.ts#L179-L231) (Merge/Apply-Races, hängender `"merge"`-Status), [ai.user_memory/plugin.ts#L74-L78](../../module/ai.user_memory/plugin.ts#L74-L78) (`usr_id = 0`/Crash ohne Request-Kontext), [cms.backend.ai.agents/plugin.ts#L486](../../module/cms.backend.ai.agents/plugin.ts#L486) (`SyntaxError` bei Nicht-JSON-Tool-Result).
+- [ai.agent.sleep/lib/sleep.ts#L165-L167](../../module/ai.agent.sleep/lib/sleep.ts#L165-L167), [L179-L231](../../module/ai.agent.sleep/lib/sleep.ts#L179-L231) (Merge/Apply-Races, hängender `"merge"`-Status), [cms.backend.ai.agents/plugin.ts#L486](../../module/cms.backend.ai.agents/plugin.ts#L486) (`SyntaxError` bei Nicht-JSON-Tool-Result).
 
-### 318. Timer-, Datei- und Stream-Leaks (`ai`, `cron`, `browser`, `fetch`-Bodies)
+### 318. Timer-, Datei- und Stream-Leaks (`ai`, `fetch`-Bodies)
 
-[ai/lib/request.ts#L187-L208](../../module/ai/lib/request.ts#L187-L208) (60s-Timer bei `body === null`/Fehler, `res.clone()`-Pufferung), [ai.web/readers/fetch.ts#L40-L49](../../module/ai.web/readers/fetch.ts#L40-L49) (2 permanente Cache-Dateien/Seite), [cron/scheduler.ts#L150-L170](../../module/cron/scheduler.ts#L150-L170) (Abort-Listener), [browser/api.ts#L38-L40](../../module/browser/api.ts#L38-L40) (10-Min-Idle-Timer), [cms.backend.system/lib/instanceMarker.ts#L11-L22](../../module/cms.backend.system/lib/instanceMarker.ts#L11-L22) (Timer/Marker bei Startup-Abort), [ops/cms.backend.hosting.backup/host/helper.ts#L1000](../../ops/cms.backend.hosting.backup/host/helper.ts#L1000), [L1014](../../ops/cms.backend.hosting.backup/host/helper.ts#L1014), [L1017](../../ops/cms.backend.hosting.backup/host/helper.ts#L1017) (fehlende Timeouts/Body-Cancels & ungeclearter 30s-Timer), unverbrauchte `fetch()`-Response-Bodies (`res.body?.cancel()` fehlt): [ops/reporting/plugin.ts#L74-L81](../../ops/reporting/plugin.ts#L74-L81), [fin.payment.bitcoin/lib/provider.ts#L28](../../fin/fin.payment.bitcoin/lib/provider.ts#L28), [cms.filebrowser.pexels/plugin.ts#L34-L35](../../module/cms.filebrowser.pexels/plugin.ts#L34-L35), [core/lib/fileStream.ts#L32-L34](../../module/core/lib/fileStream.ts#L32-L34), [seo/gsc.ts#L138-L150](../../module/seo/gsc.ts#L138-L150), [seo/bing.ts#L35-L36](../../module/seo/bing.ts#L35-L36).
+[ai/lib/request.ts#L187-L208](../../module/ai/lib/request.ts#L187-L208) (60s-Timer bei `body === null`/Fehler, `res.clone()`-Pufferung), [ai.web/readers/fetch.ts#L40-L49](../../module/ai.web/readers/fetch.ts#L40-L49) (2 permanente Cache-Dateien/Seite), [cms.backend.system/lib/instanceMarker.ts#L11-L22](../../module/cms.backend.system/lib/instanceMarker.ts#L11-L22) (Timer/Marker bei Startup-Abort), [ops/cms.backend.hosting.backup/host/helper.ts#L1000](../../ops/cms.backend.hosting.backup/host/helper.ts#L1000), [L1014](../../ops/cms.backend.hosting.backup/host/helper.ts#L1014), [L1017](../../ops/cms.backend.hosting.backup/host/helper.ts#L1017) (fehlende Timeouts/Body-Cancels & ungeclearter 30s-Timer), unverbrauchte `fetch()`-Response-Bodies (`res.body?.cancel()` fehlt): [ops/reporting/plugin.ts#L74-L81](../../ops/reporting/plugin.ts#L74-L81), [fin.payment.bitcoin/lib/provider.ts#L28](../../fin/fin.payment.bitcoin/lib/provider.ts#L28), [cms.filebrowser.pexels/plugin.ts#L34-L35](../../module/cms.filebrowser.pexels/plugin.ts#L34-L35), [core/lib/fileStream.ts#L32-L34](../../module/core/lib/fileStream.ts#L32-L34), [seo/gsc.ts#L138-L150](../../module/seo/gsc.ts#L138-L150), [seo/bing.ts#L35-L36](../../module/seo/bing.ts#L35-L36).
 
 ### 319. Ausgeloggte `my.*`-Widgets & Slideshow-Leak
 
@@ -168,7 +168,7 @@ Vorschlag: Lifecycle und Fehlerverhalten für Locales festlegen; beim Shutdown M
 
 ### 336. `allocate()` ohne Transaktion — halbe Zuordnungen als Dauerzustand
 
-[fin.invoice/mod.ts#L417-L450](../../fin/fin.invoice/mod.ts#L417-L450): `DELETE FROM invoice_settlement`, Einfügungen und `settle()` inkl. `finalize()`-Netzwerkaufrufen laufen ohne `db.transaction`. Ein Fehler in der Mitte hinterlässt halbe Zuordnungen. Vorschlag: DB-Teil in `db.transaction`, Netzwerk danach.
+[fin.invoice/mod.ts#L458-L492](../../fin/fin.invoice/mod.ts#L458-L492): `DELETE FROM invoice_settlement`, Einfügungen und `settle()` inkl. `finalize()`-Netzwerkaufrufen laufen ohne `db.transaction`. Ein Fehler in der Mitte hinterlässt halbe Zuordnungen. Vorschlag: DB-Teil in `db.transaction`, Netzwerk danach.
 
 ### 343. Weitere Korrektheits-Bugs in Core, CMS & Modulen (Gemini-Durchgang)
 
@@ -205,7 +205,7 @@ Vorschlag: `searchable` und den Teilbaum von `startPage` schon im SQL einschrän
 
 ### 321. Kleinere Einzel-Bugs in Core, Backend, IoT & Ops
 
-[Emitter.ts#L26-L29](../../module/core/lib/Emitter.ts#L26-L29) & [c1.js#L56](../../module/core/pub/js/c1.js#L56) (`off()` während Dispatch), [crypto.ts#L34](../../module/core/lib/crypto.ts#L34) (`uid` max 22) & [L81-L86](../../module/core/lib/crypto.ts#L81-L86) (`grant.verify` legt `grantKey` bei Probe an), [dbfiles.transform/plugin.ts#L83-L209](../../module/cms.backend.superuser.dbfiles.transform/plugin.ts#L83-L209) (Importzeit-Cache), [system.api/plugin.ts#L27-L35](../../module/cms.backend.system.api/plugin.ts#L27-L35) (async `access()`), [cms.module/plugin.ts#L141](../../module/cms.backend.cms.module/plugin.ts#L141) (`r.username` statt `usr_id`), [hosting/host/helper.ts#L65-L66](../../ops/cms.backend.hosting/host/helper.ts#L65-L66) (`parseSs()`/`addresses()`).
+[Emitter.ts#L26-L29](../../module/core/lib/Emitter.ts#L26-L29) & [c1.js#L56](../../module/core/pub/js/c1.js#L56) (`off()` während Dispatch), [crypto.ts#L81-L86](../../module/core/lib/crypto.ts#L81-L86) (`grant.verify` legt `grantKey` bei Probe an), [system.api/plugin.ts#L27-L35](../../module/cms.backend.system.api/plugin.ts#L27-L35) (async `access()`), [cms.module/plugin.ts#L141](../../module/cms.backend.cms.module/plugin.ts#L141) (`r.username` statt `usr_id`), [hosting/host/helper.ts#L65-L66](../../ops/cms.backend.hosting/host/helper.ts#L65-L66) (`parseSs()`/`addresses()`).
 
 ### 328. Weitere Nebenfunde in Core, CMS, IoT, Meta & Legacy
 

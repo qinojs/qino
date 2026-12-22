@@ -65,7 +65,7 @@ Auch [Deck](../../module/cms.layout.deck.1/plugin.ts#L38) und [Standard 1](../..
 
 - **Uhrzeit der Datenbank** · [Core](../../module/core/healthChecks.ts#L195) (Hinweis ab 2 s) und [cms.backend.system](../../module/cms.backend.system/healthChecks.ts#L21) (Warnung ab 60 s) prüfen dasselbe, mit je eigenem Dialekt-SQL. Einen Check behalten.
 - **Gleiche Helfer in Geschwistermodulen** · `isWritable()`/`writablePage()` in [Video-](../../module/cms.video_editor/lib/service.ts#L10) und [Bildeditor](../../module/cms.image_editor/lib/service.ts#L12), `claim()` in [messaging.sms](../../module/cms.backend.superuser.messaging.sms/render.ts#L131) und [messaging.email](../../module/cms.backend.superuser.messaging.email/render.ts#L288), `userName()` in [messaging.email](../../module/cms.backend.superuser.messaging.email/render.ts#L354) und [messaging](../../module/cms.backend.superuser.messaging/plugin.ts#L495), `match()` in [score](../../module/score/mod.ts#L56) und [ai.embed](../../module/ai.embed/mod.ts#L30).
-- **Nicht exportierte Core-Helfer** · [ensureSlash()](../../module/core/lib/util.ts#L18) ist nachgebaut in [seo/services.ts](../../module/seo/services.ts#L109), [seo/plugin.ts](../../module/seo/plugin.ts#L342), [git.ts](../../module/cms.backend.superuser.module.git/lib/git.ts#L73), [cms.backend.cms.seo.ranking/render.ts](../../module/cms.backend.cms.seo.ranking/render.ts#L48) und intern in [core/lib/fs.ts](../../module/core/lib/fs.ts#L39) (dort Zyklus zu `util.ts`), [mimeType()](../../module/core/lib/fileStream.ts#L20) in [ai.web](../../module/ai.web/readers/fetch.ts#L29). Ein Export vergrössert die öffentliche API, siehe 296.
+- **Nicht exportierte Core-Helfer** · [ensureSlash()](../../module/core/lib/util.ts#L18) ist nachgebaut in [git.ts](../../module/cms.backend.superuser.module.git/lib/git.ts#L73), [cms.backend.cms.seo.ranking/render.ts](../../module/cms.backend.cms.seo.ranking/render.ts#L48) und intern in [core/lib/fs.ts](../../module/core/lib/fs.ts#L39) (dort Zyklus zu `util.ts`), [mimeType()](../../module/core/lib/fileStream.ts#L20) in [ai.web](../../module/ai.web/readers/fetch.ts#L29). Ein Export vergrössert die öffentliche API, siehe 296.
 - **Social-Backends** · [bluesky](../../module/cms.backend.superuser.social.bluesky/plugin.ts), [mastodon](../../module/cms.backend.superuser.social.mastodon/plugin.ts), [telegram](../../module/cms.backend.superuser.social.telegram/plugin.ts) und [threads](../../module/cms.backend.superuser.social.threads/plugin.ts) teilen dasselbe Gerüst aus Formular, `act()` und `render()`.
 - **CSS `flex: 1`** · rund 20 Stellen entgegen den Coding-Regeln (Basis 0), z.B. [cms.layout.backend](../../module/cms.layout.backend/pub/main.css#L82), [panel.css](../../module/cms.frontend/pub/panel/panel.css#L112), [tree.urls](../../module/cms.backend.cms.tree.urls/pub/main.css#L8), [my.tasks](../../task/cms.cont.my.tasks/pub/main.css#L255).
 - **AI-Backend-Helfer** · Identisches `colored()` in 6 Modulen ([agents](../../module/cms.backend.ai.agents/plugin.ts#L82), [calls](../../module/cms.backend.ai.calls/plugin.ts#L18), [web](../../module/cms.backend.ai.web/plugin.ts#L25), [agents.sleep](../../module/cms.backend.ai.agents.sleep/plugin.ts#L19), [feedback](../../module/cms.backend.ai.feedback/plugin.ts#L20), [user_memory](../../module/cms.backend.ai.user_memory/plugin.ts#L20)), `time()` ebenso in 5 davon und `short()` in [agents](../../module/cms.backend.ai.agents/plugin.ts#L92) / [agents.sleep](../../module/cms.backend.ai.agents.sleep/plugin.ts#L21).
@@ -181,18 +181,6 @@ Vorbedingung: `minAccess`/`editmode`/`csp` sauber definieren, sonst entsteht ein
 Ein `Ctx` wird heute immer aus einem `Request` gebaut ([Ctx.ts](../../module/core/lib/ctx/Ctx.ts#L86)). Arbeit ohne Request (Agents, Jobs) laeuft deshalb ueber `runAs` mit einem internen Request auf `core.url`, ohne Header, Body und IP ([runAs.ts](../../module/core/lib/ctx/runAs.ts)) — ein Kompromiss. Andere Frameworks trennen "wer handelt" (Rails `Current`, Laravel Jobs, Django `user.has_perm`) vom HTTP-Request.
 
 Sauberer: `Ctx` = Identitaet, Session, Settings, Sprache, Log; `ctx.req`/`ctx.res` nur, wenn ein Request da ist. Aufwand: `ctx.req` wird rund 350-mal gelesen, auch indirekt beim Rendern. Erst angehen, wenn der Kompromiss irgendwo drueckt.
-
-### 26. Typisierte Settings-Reads
-
-Persistierte Settings kommen als Strings zurueck ([qino/module/core/lib/SettingItem.ts](../../module/core/lib/SettingItem.ts)). Aufrufer pruefen wiederholt `!!await settings.flag` (`"false"` ist truthy, z.B. [fin.subscription/mod.ts](../../fin/fin.subscription/mod.ts#L210)).
-
-Vorschlag: beim Lesen anhand eines vorhandenen `settingsSchema` koerzieren oder kleine typisierte Accessoren (`.bool()`, `.num()`) direkt am Setting-Item anbieten (Fundstellen: [issues.md](issues.md) #304).
-
-### 27. Async-Cache-Primitiv gegen Poisoned Promises
-
-An mehreren Stellen ([Node.ts](../../module/cms/lib/Node.ts), [iot.virtual/mod.ts](../../iot/iot.virtual/mod.ts), [tesseract.ts](../../module/core/lib/transform/tesseract.ts), [magick.ts](../../module/core/lib/transform/magick.ts)) werden `Map<..., Promise<...>>`-Caches von Hand gebaut — oft ohne Eviction bei Rejection (ein transienter Fehler vergiftet den Cache dauerhaft) oder ohne In-Flight-Deduplikation.
-
-Vorschlag: ein winziger Core-Helfer (z.B. `cachedMap` / `once`) mit automatischem Evict bei Rejection und sauberer `scopeCache`-Anbindung (vgl. [issues.md](issues.md) #315, #342).
 
 ## Aus nux, noch nicht bewertet
 
