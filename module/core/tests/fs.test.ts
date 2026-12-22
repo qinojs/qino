@@ -106,6 +106,14 @@ test("fs: list, mkdir", () => inDir(async (dir) => {
   await assertRejects(() => fs.list(dir + "/nope"));
 }));
 
+test("fs: mkdir is seen on the parents it creates too", () => inDir(async (dir) => {
+  assertEquals(await fs.stat(dir + "/a"), undefined);
+  assertEquals(await fs.stat(dir + "/a/b/"), undefined);
+  await fs.mkdir(dir + "/a/b/c/");
+  assertEquals((await fs.stat(dir + "/a"))?.isDirectory, true);
+  assertEquals((await fs.stat(dir + "/a/b/"))?.isDirectory, true);
+}));
+
 test("fs: remove forgets the path and everything below", () => inDir(async (dir) => {
   await fs.mkdir(dir + "/sub");
   await fs.write(dir + "/sub/a.txt", "x");

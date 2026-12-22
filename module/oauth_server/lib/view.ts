@@ -33,6 +33,7 @@ export async function loginPage(ctx: Ctx, client: string): Promise<never> {
 export async function consentPage(ctx: Ctx, client: string, redirectUri: string): Promise<never> {
   const t = ctx.app.t;
   const title = await t`Authorize ${client}`;
+  ctx.res.headers.set("X-Frame-Options", "DENY"); // a framed "Allow" could be clickjacked; the CSP may only report
   return page(ctx, title, await html.async`
   <p>${t`Signed in as ${ctx.user?.username}.`}</p>
   <p>${t`${client} will be able to act on your behalf, with all your permissions.`}</p>

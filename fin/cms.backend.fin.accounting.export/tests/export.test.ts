@@ -29,6 +29,17 @@ test("the books of a period export as a ZIP: journal, balances, receipts", async
   });
 });
 
+test("two receipts of an entry with the same name are both exported", async () => {
+  await withApp(async (app) => {
+    const add = (text: string) => app.dbFiles.add(new File([text], "scan.pdf", { type: "application/pdf" }));
+    const lines = [{ account: "6000", amount: 100 }, { account: "1020", amount: -100 }];
+    await book(app, { date: "2026-10-01", text: "Rent", lines, files: [await add("one"), await add("two")] });
+    const files = unzipSync(await exportBooks(app, { from: "2026-01-01", to: "2026-12-31" }));
+    const receipts = Object.keys(files).filter((name) => name.startsWith("receipts/"));
+    assertEquals(receipts.map((name) => strFromU8(files[name])).sort(), ["one", "two"]);
+  });
+});
+
 test("a book in another currency is written in that currency's decimals", async () => {
   await withApp(async (app) => {
     await app.settings.fin.mainCurrency("JPY");

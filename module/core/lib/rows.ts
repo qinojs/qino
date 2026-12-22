@@ -34,6 +34,8 @@ export class Usr extends DbRow {
   async grps(): Promise<number[]> {
     return this.#grps ??= [0, ...(await this.$table.db.col`SELECT grp_id FROM usr_grp WHERE usr_id = ${this.$id}`).map(Number)];
   }
+  /** After a change of the user's memberships. */
+  forgetGrps(): void { this.#grps = null; }
 }
 
 /** A user's contacts, as a namespace on the row. */
@@ -89,4 +91,7 @@ export function registerRows(db: Db): void {
   db.table("usr").rowClass = Usr;
   db.table("client").rowClass = Client;
   db.table("client_usr").rowClass = ClientUsr;
+  for (const name of ["table:insert-after", "table:delete-after"] as const) db.on(name, ({ table, data }) => {
+    if (String(table) === "usr_grp") return db.afterCommit(() => db.table("usr").row<Usr>(data.usr_id).forgetGrps());
+  });
 }

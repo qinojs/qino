@@ -39,7 +39,7 @@ function parse(declared: string, deep = false) {
     if (!deep) result[match ? match[1] : "*"] = inner ? inner.split(/\s+/) : [];
     else {
       const [attribute, ...rest] = inner.split(":");
-      result[match ? match[1] : "*"] = { [attribute.trim()]: rest.join(":").split(/\s+/).filter(Boolean) };
+      Object.assign(result[match ? match[1] : "*"] ??= {}, { [attribute.trim()]: rest.join(":").split(/\s+/).filter(Boolean) });
     }
   }
   return result;

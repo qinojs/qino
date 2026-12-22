@@ -97,6 +97,16 @@ test("sandbox (quickjs): values cross as JSON; what JSON can't carry fails the c
   await assertRejects(() => box.run(async (_: unknown, { big }: any) => await big()), Error, "BigInt");
 });
 
+test("sandbox (quickjs): a failed start is not kept, the next run starts anew", async () => {
+  let failing = true;
+  const keys = Object.assign(["a"], { toJSON: () => { if (failing) throw new Error("no start"); return ["a"]; } });
+  const engine = quickjs({ keys, call: () => Promise.resolve(1), timeout: 1000 });
+  await assertRejects(() => engine.run("() => 1", undefined), Error, "no start");
+  failing = false;
+  assertEquals(await engine.run("() => 1", undefined), 1);
+  engine.close(new Error("closed"));
+});
+
 test("sandbox (quickjs): memory is capped", async () => {
   using box = new Sandbox();
   await assertRejects(() => box.run(() => { const a = []; while (true) a.push(new Array(1e5).fill(1)); }), Error);

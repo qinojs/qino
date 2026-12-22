@@ -162,6 +162,26 @@ test("wp.redirects: auto-301 on slug change, wildcard rule, and 404 log", async 
     await new Promise((r) => setTimeout(r, 30));
     const logged = await app.db.row`SELECT hits FROM wp_404_log WHERE path = ${"does-not-exist-xyz"}`;
     assertEquals(Number(logged?.hits), 1);
+
+    // a 404 turned into a redirect replaces the one the path already had
+    const { api } = await import("../wp.redirects/plugin.ts");
+    await app.db.table("page_redirect").insert({ request: "does-not-exist-xyz", redirect: "1" });
+    const id = Number(await app.db.one`SELECT id FROM wp_404_log WHERE path = ${"does-not-exist-xyz"}`);
+    // deno-lint-ignore no-explicit-any
+    assertEquals(await (api as any).log404.promote.post.execute({ id, redirect: String(page.id) }, { app }), { ok: true });
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${"does-not-exist-xyz"}`, String(page.id));
+  });
+});
+
+test("wp.seo, wp.customizer and darkmode leave pages outside the cms alone", async () => {
+  await withWpApp(["wp.maintenance", "wp.seo", "wp.customizer", "cms.cont.wp.darkmode"], async (app) => {
+    await app.settings["wp.seo"].headHtml("<meta name=mark>");
+    await app.settings["wp.customizer"].primary("#123456");
+    const load = async () => (await app.fetch(new Request("https://example.test/"))).text();
+    const marks = (html: string) => ["name=mark", "#123456", "wp_color_scheme"].map((s) => html.includes(s));
+    assertEquals(marks(await load()), [true, true, true]);
+    await app.settings["wp.maintenance"].enabled(true);
+    assertEquals(marks(await load()), [false, false, false]);
   });
 });
 

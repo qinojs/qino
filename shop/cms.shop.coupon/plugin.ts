@@ -3,7 +3,7 @@ import { toMinor } from "@qino/qino/fin";
 import { cart, listen, mainCurrency, shopT } from "@qino/qino/cms.shop";
 
 import type { ApiTree, App, Row, Ctx } from "@qino/qino";
-import type { Extra, Order } from "@qino/qino/cms.shop";
+import type { Extra, Order, Status } from "@qino/qino/cms.shop";
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
@@ -75,8 +75,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   });
 
   // a canceled order gives it back
-  on("shop:status", async ({ order }: { order: Order }) => {
-    const use = order.status === "canceled" ? await spentOn(app, order) : undefined;
+  on("shop:status", async ({ order, previous }: { order: Order; previous: Status }) => {
+    const use = order.status === "canceled" && previous !== "cart" ? await spentOn(app, order) : undefined;
     if (use) await app.db.table("shop_coupon").update(String(use.coupon.code), { value: Number(use.coupon.value) + use.spent });
   });
 }

@@ -46,14 +46,14 @@ test("policyCss renders the policy for the editor", () => {
 test("policyOf resolves the site's own policy in the background", async () => {
   const app = {
     dev: true,
-    settings: { cms: { sanitize: { elements: "p a", attributes: "class, a(href)", protocols: "href: https" } } },
+    settings: { cms: { sanitize: { elements: "p a", attributes: "class, a(href)", protocols: "href: https, img(src: https), img(srcset: https)" } } },
   };
   assertEquals(policyOf(app as never).elements, policy.elements, "The first call answers with what qino ships");
   await new Promise(resolve => setTimeout(resolve, 5));
   const site = policyOf(app as never);
   assertEquals(site.elements, ["p", "a"]);
   assertEquals(site.attributes, { "*": ["class"], a: ["href"] });
-  assertEquals(site.protocols, { "*": { href: ["https"] } });
+  assertEquals(site.protocols, { "*": { href: ["https"] }, img: { src: ["https"], srcset: ["https"] } });
   assertEquals(sanitizeHtml('<p class="x" title="t">t</p><div>d</div>', site), '<p class="x">t</p>d');
   // unchanged settings keep the object, so the sanitize cache keyed by it stays warm
   policyOf(app as never);

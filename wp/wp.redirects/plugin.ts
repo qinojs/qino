@@ -188,7 +188,7 @@ export const api: ApiTree = {
           if (!target || (/^[a-z][a-z0-9+.-]*:/i.test(target) && !/^https?:/i.test(target))) return { ok: false };
           const path = await ctx.app.db.one`SELECT path FROM wp_404_log WHERE id = ${id}`;
           if (path == null) return { ok: false };
-          await ctx.app.db.exec`INSERT INTO page_redirect (request, redirect) VALUES (${String(path)}, ${target})`;
+          await ctx.app.db.table("page_redirect").ensure({ request: String(path), redirect: target });
           await ctx.app.db.exec`DELETE FROM wp_404_log WHERE id = ${id}`;
           return { ok: true };
         },

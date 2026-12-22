@@ -54,7 +54,7 @@ function newestOrders(app: App, url: string): Promise<HtmlString[]> {
 
 async function bestsellers(app: App, url: string): Promise<HtmlString[]> {
   const rows = await app.db.query`SELECT l.product_id, MIN(l.name) AS name, SUM(l.quantity) AS sold FROM shop_order_line l
-    JOIN shop_order o ON o.id = l.order_id WHERE o.status <> ${"cart"} AND l.${sql.id("key")} = ${""} AND l.product_id IS NOT NULL
+    JOIN shop_order o ON o.id = l.order_id WHERE o.status NOT IN (${"cart"}, ${"canceled"}) AND l.${sql.id("key")} = ${""} AND l.product_id IS NOT NULL
     GROUP BY l.product_id ORDER BY sold DESC LIMIT ${LIST}`;
   return rows.map((r) => html`<tr u2-href><td>${Number(r.sold)} ×<td><a href="${backend.toUrl(url, { id: r.product_id })}">${r.name}</a>`);
 }

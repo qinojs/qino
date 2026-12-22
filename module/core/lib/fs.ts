@@ -2,7 +2,7 @@ import { access, copyFile, mkdir, mkdtemp, open, readdir, readFile, rename, rm, 
 import { constants, createWriteStream } from "node:fs";
 import { Readable, Writable } from "node:stream";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import type { Stats } from "node:fs";
 
@@ -134,8 +134,10 @@ export const fs = {
   },
   /** Always recursive; an existing directory is fine. `mode` applies to the directories created. */
   async mkdir(path: string, { mode }: { mode?: number } = {}): Promise<void> {
-    await mkdir(path, { recursive: true, mode });
+    const first = await mkdir(path, { recursive: true, mode }); // the topmost directory created
     cache.delete(path);
+    // parents created along the way may be cached as missing
+    if (first) for (let dir = resolve(path); dir.length >= resolve(first).length; dir = dirname(dir)) cache.delete(dir), cache.delete(dir + "/");
   },
   /** Missing is fine. A file or empty directory, like `Deno.remove`; `recursive` removes content too. */
   async remove(path: string, { recursive = false } = {}): Promise<void> {

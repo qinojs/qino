@@ -25,8 +25,7 @@ Gaps, bugs and friction found while using qino.
 - **Stylesheet order depends on timing**: nested nodes add their css while rendering in parallel, so the first render after a start can link the same files in another order than later ones; with equal specificity another rule wins. `module/cms/lib/Node.ts` `html`, seen on two pages of z3280-murten.ch (Deno and Bun alike).
 - **Remember-Me greift nicht für passwort-/usernamelose Accounts**: [login.ts#L42-L43](../../module/core/lib/auth/login.ts#L42-L43), [L64](../../module/core/lib/auth/login.ts#L64), [L154-L156](../../module/core/lib/auth/login.ts#L154-L156).
 - **Fehlerberichte: `unsupported_ua` wird nie gesetzt** (#280): `m_error_report.unsupported_ua` bleibt immer 0 („oldies"-Balken in [cms.backend.superuser.error_report/plugin.ts#L162](../../module/cms.backend.superuser.error_report/plugin.ts#L162)); in `addReport()` ([error_report/plugin.ts#L136](../../module/error_report/plugin.ts#L136)) gegen browserCheck-Mindestversionen prüfen oder Anzeige streichen.
-- **Kleine UI-/i18n-Mängel** (Bedienbarkeit: [a11y.md](a11y.md)): `externMediaDialog` ([rte.js#L170-L206](../../module/cms.frontend/pub/inline/rte.js#L170-L206)) wird an `document.body` statt `cms.panelRoot` angehängt (verliert CMS-Styles); `cms.image_editor` ([imageEditor.js#L191-L237](../../module/cms.image_editor/pub/imageEditor.js#L191-L237)) hat hartcodierte deutsche Texte statt `t`.
-- **`cms.cont.redirect` Test-Mock ignoriert `children("readable")`**: [render.test.ts#L94-L99](../../module/cms.cont.redirect/tests/render.test.ts#L94-L99) liefert ungefilterte Kinder zurück; deshalb behält [cms.cont.redirect/plugin.ts#L20-L24](../../module/cms.cont.redirect/plugin.ts#L20-L24) den eigenen `readablePages()`-Loop statt `page.children("readable")`.
+- **Kleine UI-/i18n-Mängel** (Bedienbarkeit: [a11y.md](a11y.md)): `externMediaDialog` ([rte.js#L170-L206](../../module/cms.frontend/pub/inline/rte.js#L170-L206)) wird an `document.body` statt `cms.panelRoot` angehängt (verliert CMS-Styles; beim Umhängen muss die Markierung `.cmsExtMediaHighlight` im Dokument bleiben, sie trifft Elemente der Seite); `cms.image_editor` ([imageEditor.js#L191-L237](../../module/cms.image_editor/pub/imageEditor.js#L191-L237)) hat hartcodierte deutsche Texte statt `t`.
 
 ---
 
@@ -45,19 +44,19 @@ Review-Funde aus Codex, Claude, Gemini, Mistral und einem Security-Scan (zuletzt
 | 299. Nicht abgewartete Session-Writes (samt CSRF-Token) fehlen dem nächsten Request | *** | ** | 12 | +25 |
 | 304. `fin`: Währungs-Check, MWST & Races | **** | *** | 12 | +60 |
 | 305. `shop`: Stock/Rent-Lücken, Währung & Storno | **** | *** | 12 | +80 |
-| 309. `DbFile`: veralteter Cache nach `remove()`/`extractText()` | *** | ** | 12 | +20 |
+| 309. `DbFile`: veralteter Cache nach `extractText()` | *** | ** | 12 | +20 |
 | 310. `SettingItem`: Skalar-Overwrite lässt verwaiste Kinder stehen | *** | ** | 12 | +15 |
 | 313. PHP-Migration: MySQL-only `ALTER TABLE MODIFY COLUMN` | *** | ** | 12 | +30 |
 | 326. `shop`: Mengenrabatt-Vorschau & Versandfrei-Grenze | *** | ** | 12 | +25 |
 | 331. `patch`-Migration: `required` ohne Default bricht Postgres-Boot dauerhaft | **** | *** | 12 | +15 |
 | 333. `fin.payment.create()`: TOCTOU erzeugt zwei QR-Rechnungen pro Doppelklick | **** | *** | 12 | +10 |
-| 342. `sandbox`: abgelehntes Promise bleibt im Cache | *** | ** | 12 | +20 |
+| 342. `sandbox`: Handle-Leak bei Init-Fehler | * | ** | 4 | +5 |
 | 258. App-Lifecycle bei Re-Init und Shutdown unvollständig | *** | *** | 9 | +100 |
 | 315. `CMS`: `clearCache()`/`clearUrlCache()` ignorieren `scopeCache` | *** | *** | 9 | +30 |
 | 316. `ai`: Sleep-Race, `user_memory` ohne Request & Nicht-JSON-Tool-Result | *** | *** | 9 | +50 |
 | 318. Timer-, Datei- und Stream-Leaks (`ai`, `cron`, `browser`, `fetch`-Bodies) | *** | *** | 9 | +35 |
 | 319. Ausgeloggte `my.*`-Widgets & Slideshow-Leak | *** | *** | 9 | +50 |
-| 325. `fin.accounting.export`: Belegnamen & GuV-Salden | *** | *** | 9 | +20 |
+| 325. `fin.accounting.export`: GuV-Salden | *** | *** | 9 | +20 |
 | 327. `ai`: `turn.ts` Cancel-Queue, `notes.ts` & `discover` Chunk-Limit | *** | *** | 9 | +30 |
 | 334. `#freeze()`: Extra-Inserts ohne Transaktion → doppelte Zustellkosten | *** | *** | 9 | +10 |
 | 336. `allocate()` ohne Transaktion — halbe Zuordnungen als Dauerzustand | *** | *** | 9 | +5 |
@@ -66,7 +65,6 @@ Review-Funde aus Codex, Claude, Gemini, Mistral und einem Security-Scan (zuletzt
 | 286. Was `find_tools` findet, zählt nicht als `known` | ** | ** | 8 | +10 |
 | 291. Newsletter-Platzhalter sperrt das OAuth-Login derselben Adresse | ** | ** | 8 | +5 |
 | 323. `stripe`: `sync()` ohne `external_id`-Guard | ** | ** | 8 | +35 |
-| 344. Browser-UI: `click` statt `submit` & Listener-Leak | ** | ** | 8 | +30 |
 | 290. CMS-Suche schneidet vor dem Rechte-Filter ab | ** | *** | 6 | +20 |
 | 321. Kleinere Einzel-Bugs in Core, Backend, IoT & Ops | ** | *** | 6 | +60 |
 | 328. Weitere Nebenfunde in Core, CMS, IoT, Meta & Legacy | ** | *** | 6 | +80 |
@@ -97,13 +95,13 @@ Vorschlag: das CSRF-Token direkt ins INSERT von `#create()`/`regenerateId()` leg
 
 ### 305. `shop`: Stock/Rent-Lücken, Währung & Storno
 
-- **Stock & Storno:** [cms.shop.stock/plugin.ts#L33-L56](../../shop/cms.shop.stock/plugin.ts#L33-L56) (keine Summenprüfung über Zeilen, Cart-Cancel-Inflation, Oversell-Race); [cms.backend.shop.orders/plugin.ts#L115-L122](../../shop/cms.backend.shop.orders/plugin.ts#L115-L122) erlaubt Un-Canceling (doppelte Rückbuchung); [cms.backend.shop/plugin.ts#L54-L56](../../shop/cms.backend.shop/plugin.ts#L54-L56) zählt Stornos bei Bestsellern.
-- **Miete & Gutscheine:** [cms.shop.rent/plugin.ts#L60-L61](../../shop/cms.shop.rent/plugin.ts#L60-L61) (ohne `data.rent` entfällt die Verfügbarkeitsprüfung), [cms.cont.shop.rent/plugin.ts#L23-L24](../../shop/cms.cont.shop.rent/plugin.ts#L23-L24) (DST-Verschiebung); [cms.shop.coupon/plugin.ts#L38-L45](../../shop/cms.shop.coupon/plugin.ts#L38-L45), [L65-L68](../../shop/cms.shop.coupon/plugin.ts#L65-L68) (negativer Total/`-0`, Fixwährungspreise), [L78-L81](../../shop/cms.shop.coupon/plugin.ts#L78-L81) (Storno eines nie bestellten `cart` bucht `use.spent` trotzdem auf `shop_coupon.value` auf; Double-Spend: [security.md](security.md) #332).
+- **Stock & Storno:** [cms.shop.stock/plugin.ts#L33-L56](../../shop/cms.shop.stock/plugin.ts#L33-L56) (keine Summenprüfung über Zeilen, Oversell-Race); [cms.backend.shop.orders/plugin.ts#L115-L122](../../shop/cms.backend.shop.orders/plugin.ts#L115-L122) erlaubt Un-Canceling (doppelte Rückbuchung).
+- **Miete & Gutscheine:** [cms.shop.rent/plugin.ts#L60-L61](../../shop/cms.shop.rent/plugin.ts#L60-L61) (ohne `data.rent` entfällt die Verfügbarkeitsprüfung), [cms.cont.shop.rent/plugin.ts#L23-L24](../../shop/cms.cont.shop.rent/plugin.ts#L23-L24) (DST-Verschiebung); [cms.shop.coupon/plugin.ts#L38-L45](../../shop/cms.shop.coupon/plugin.ts#L38-L45), [L65-L68](../../shop/cms.shop.coupon/plugin.ts#L65-L68) (negativer Total/`-0`, Fixwährungspreise), Double-Spend: [security.md](security.md) #332.
 - **Währungen:** [cms.shop/lib/rows.ts#L369-L371](../../shop/cms.shop/lib/rows.ts#L369-L371) (Deaktivierung verfälscht Altbestellungen); [cms.backend.shop.settings/plugin.ts#L44-L48](../../shop/cms.backend.shop.settings/plugin.ts#L44-L48) (0 oder mehrere Hauptwährungen).
 
-### 309. `DbFile`: veralteter Cache nach `remove()`/`extractText()`
+### 309. `DbFile`: veralteter Cache nach `extractText()`
 
-[DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L232-L244), [L307](../../module/core/lib/DbFileManager.ts#L307): `remove()` und `extractText()` lassen den Cache veraltet.
+[DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L232-L244), [L307](../../module/core/lib/DbFileManager.ts#L307): `extractText()` schreibt den Text auch in andere Zeilen derselben Datei, deren gecachte Objekte ihn nicht sehen.
 
 ### 310. `SettingItem`: Skalar-Overwrite lässt verwaiste Kinder stehen
 
@@ -126,9 +124,9 @@ Qino migriert Module immer mit `migrate(patch: true)` ([ModuleManager.ts#L380](.
 
 `waiting`-SELECT und INSERT sind zwei Statements ([fin.payment/mod.ts#L105-L115](../../fin/fin.payment/mod.ts#L105-L115)). Zwei gleichzeitige Zahlstarts erzeugen zwei `pending`-Zahlungen mit gleicher Referenz. Vorschlag: Partial-Unique-Index über `ref+provider+method` (Schemaänderung → Rückfrage) oder Transaktion mit `ON CONFLICT`.
 
-### 342. `sandbox`: abgelehntes Promise bleibt im Cache
+### 342. `sandbox`: Handle-Leak bei Init-Fehler
 
-[sandbox/lib/quickjs.ts#L69-L70](../../module/sandbox/lib/quickjs.ts#L69-L70), [L119-L171](../../module/sandbox/lib/quickjs.ts#L119-L171) (auch Handle-Leak bei Init-Fehler).
+[sandbox/lib/quickjs.ts](../../module/sandbox/lib/quickjs.ts#L122): scheitert der Start mittendrin, werden Runtime und Handles nicht freigegeben.
 
 ### 258. App-Lifecycle bei Re-Init und Shutdown unvollständig
 
@@ -154,9 +152,9 @@ Vorschlag: Lifecycle und Fehlerverhalten für Locales festlegen; beim Shutdown M
 
 - Ausgeloggte `my.*`-Widgets (8× `cms.cont.my.*`, 4× `cms.cont.fin.my.*`, z.B. [cms.cont.my.emails/pub/main.js#L12-L79](../../module/cms.cont.my.emails/pub/main.js#L12-L79)), Leak in [b1_slideshow.js#L53-L58](../../cms-legacy/cms.cont.slideshow.schwups3/pub/b1_slideshow.js#L53-L58).
 
-### 325. `fin.accounting.export`: Belegnamen & GuV-Salden
+### 325. `fin.accounting.export`: GuV-Salden
 
-[cms.backend.fin.accounting.export/lib/export.ts#L49-L50](../../fin/cms.backend.fin.accounting.export/lib/export.ts#L49-L50): Accounting-Export überschreibt doppelte Belegnamen und leert geschlossene GuV-Salden.
+[cms.backend.fin.accounting.export/lib/export.ts#L49-L50](../../fin/cms.backend.fin.accounting.export/lib/export.ts#L49-L50): Der Accounting-Export leert geschlossene GuV-Salden.
 
 ### 327. `ai`: `turn.ts` Cancel-Queue, `notes.ts` & `discover` Chunk-Limit
 
@@ -172,7 +170,7 @@ Vorschlag: Lifecycle und Fehlerverhalten für Locales festlegen; beim Shutdown M
 
 ### 343. Weitere Korrektheits-Bugs in Core, CMS & Modulen (Gemini-Durchgang)
 
-- **Core/CMS:** [fs.ts#L136-L139](../../module/core/lib/fs.ts#L136-L139) (`mkdir` invalidiert negativ gecachte Eltern nicht), [cms.text/api.ts#L111-L119](../../module/cms.text/api.ts#L111-L119) (`sourceLang === "auto"` wählt letzte statt erste Sprache; der Test hält das so fest), [cms.templateParser/moduleTemplate.ts#L10](../../module/cms.templateParser/moduleTemplate.ts#L10) (`!r.ok`/Timeout) & [render.ts#L95](../../module/cms.templateParser/render.ts#L95) (`{{...}}` in Seitentiteln), [fileEditor/plugin.ts#L54-L56](../../module/fileEditor/plugin.ts#L54-L56) (Fehler liefern HTTP 200), [db.merge/lib/merge.ts#L14-L16](../../module/cms.backend.superuser.db.merge/lib/merge.ts#L14-L16) (`keyOf` wirft bei unbekannter Tabelle), [cms.backend.superuser.db/render.ts#L38](../../module/cms.backend.superuser.db/render.ts#L38) & [cms.cont.wp.reactions/plugin.ts#L52](../../wp/cms.cont.wp.reactions/plugin.ts#L52) (defektes `t\`${label}\``), [cms.cont.dbtable/lib/query.ts#L54-L60](../../module/cms.cont.dbtable/lib/query.ts#L54-L60) (`boolean` auf Postgres → `"text"`).
+- **Core/CMS:** [cms.text/api.ts#L111-L119](../../module/cms.text/api.ts#L111-L119) (`sourceLang === "auto"` wählt letzte statt erste Sprache; der Test hält das so fest), [cms.templateParser/moduleTemplate.ts#L10](../../module/cms.templateParser/moduleTemplate.ts#L10) (`!r.ok`/Timeout) & [render.ts#L95](../../module/cms.templateParser/render.ts#L95) (`{{...}}` in Seitentiteln), [db.merge/lib/merge.ts#L14-L16](../../module/cms.backend.superuser.db.merge/lib/merge.ts#L14-L16) (`keyOf` wirft bei unbekannter Tabelle), [cms.cont.dbtable/lib/query.ts#L54-L60](../../module/cms.cont.dbtable/lib/query.ts#L54-L60) (`boolean` auf Postgres → `"text"`).
 - **Module/Kontexte:** [sandbox.flow/mod.ts#L57-L65](../../module/sandbox.flow/mod.ts#L57-L65) (synchrones `view(e)` bricht Emittenten bei Zyklus/`BigInt`, `hosts(app)` ohne `Object.hasOwn`), [cms.versions/plugin.ts#L135](../../module/cms.versions/plugin.ts#L135) & [cms.cont.booking/nodeApi.ts#L16-L17](../../module/cms.cont.booking/nodeApi.ts#L16-L17) (ungefangene 500er bei ungültigem Float/Temporal), [cms.cont.form.fields/plugin.ts#L83](../../module/cms.cont.form.fields/plugin.ts#L83) (`NaN` → `null`), [migrate_from_php/migrateL1.ts#L132-L134](../../meta/migrate_from_php/migrateL1.ts#L132-L134) (`usr`-Renames auf allen Tabellen), [ai.chatgpt/lib/account.ts#L119-L121](../../module/ai.chatgpt/lib/account.ts#L119-L121) (`claims()` ohne `try/catch`), [cms.cont.jassen/hub.ts#L859](../../extras/cms.cont.jassen/hub.ts#L859) (`NaN` `tableIndex`, unbegrenzte `#tables`), [cms.image_editor/plugin.ts#L78-L89](../../module/cms.image_editor/plugin.ts#L78-L89) & [cms.video_editor/plugin.ts#L104-L115](../../module/cms.video_editor/plugin.ts#L104-L115) (MIME-Prüfung, `NaN`, sequenzielle Loops).
 
 ### 187. `initLog`-Dedup ist nicht race-frei
@@ -197,11 +195,6 @@ Zu entscheiden: darf ein Login über einen Provider einen Platzhalter ohne Passw
 
 [fin.payment.stripe/lib/provider.ts](../../fin/fin.payment.stripe/lib/provider.ts)
 
-### 344. Browser-UI: `click` statt `submit` & Listener-Leak
-
-- `click` statt `submit`: [cms.backend.system.health/pub/main.js#L36-L51](../../module/cms.backend.system.health/pub/main.js#L36-L51).
-- [cms.backend.newsletter/pub/main.js#L4](../../module/cms.backend.newsletter/pub/main.js#L4), [L24](../../module/cms.backend.newsletter/pub/main.js#L24) (`visibilitychange` ohne `{ signal }`).
-
 ### 290. CMS-Suche schneidet vor dem Rechte-Filter ab
 
 `cms.cont.search` holt Titel und Texte mit `LIMIT 100` bzw. `200` und filtert erst danach nach `searchable`, Leserecht und `startPage` ([plugin.ts](../../module/cms.cont.search/plugin.ts#L78)). Auf einer grossen Site findet eine Suche in einem Bereich (oder als User mit wenig Rechten) so womöglich nichts, obwohl es Treffer gibt.
@@ -219,5 +212,5 @@ Vorschlag: `searchable` und den Teilbaum von `startPage` schon im SQL einschrän
 ### 345. `wp`-Module: Redirects/Media/Shop/Workflow/SEO
 
 - [wp.backend_ux/pub/ux.js#L34-L52](../../wp/wp.backend_ux/pub/ux.js#L34-L52) (parallele `fetch()` ohne Abort/Sequenz).
-- [wp.seo/plugin.ts#L21](../../wp/wp.seo/plugin.ts#L21) (`searchPageIds` ohne Invalidierung), [cms.cont.wp.breadcrumb/plugin.ts#L61](../../wp/cms.cont.wp.breadcrumb/plugin.ts#L61) (CSS-Backslash-Escaping), [wp.redirects/plugin.ts#L193](../../wp/wp.redirects/plugin.ts#L193) (500 bei bestehender Zeile) & [L109-L124](../../wp/wp.redirects/plugin.ts#L109-L124) (Hintergrund-404-Writes ausserhalb `db.unit()`), [cms.backend.cms.wp_media/plugin.ts#L54](../../wp/cms.backend.cms.wp_media/plugin.ts#L54) (`page_file` statt `dbFile.used()`), [wp.shop_extras/plugin.ts#L34-L47](../../wp/wp.shop_extras/plugin.ts#L34-L47) (bedingungsloses `usr_grp.delete()`), [wp_taxonomy#L22-L37](../../wp/cms.backend.cms.wp_taxonomy/plugin.ts#L22-L37) (Parent-Zyklus), [wp.reactions#L43-L45](../../wp/cms.cont.wp.reactions/plugin.ts#L43-L45) (TOCTOU).
+- [wp.seo/plugin.ts#L21](../../wp/wp.seo/plugin.ts#L21) (`searchPageIds` ohne Invalidierung), [cms.cont.wp.breadcrumb/plugin.ts#L61](../../wp/cms.cont.wp.breadcrumb/plugin.ts#L61) (CSS-Backslash-Escaping), [wp.redirects/plugin.ts#L109-L124](../../wp/wp.redirects/plugin.ts#L109-L124) (Hintergrund-404-Writes ausserhalb `db.unit()`), [cms.backend.cms.wp_media/plugin.ts#L54](../../wp/cms.backend.cms.wp_media/plugin.ts#L54) (`page_file` statt `dbFile.used()`), [wp.shop_extras/plugin.ts#L34-L47](../../wp/wp.shop_extras/plugin.ts#L34-L47) (bedingungsloses `usr_grp.delete()`), [wp_taxonomy#L22-L37](../../wp/cms.backend.cms.wp_taxonomy/plugin.ts#L22-L37) (Parent-Zyklus), [wp.reactions#L43-L45](../../wp/cms.cont.wp.reactions/plugin.ts#L43-L45) (TOCTOU).
 - Unübersetzte UI-Texte neben `t`: [cms.cont.wp.reviews/plugin.ts#L24,L61-L66](../../wp/cms.cont.wp.reviews/plugin.ts#L24), [cms.backend.cms.wp_media/plugin.ts#L161-L176](../../wp/cms.backend.cms.wp_media/plugin.ts#L161-L176), [cms.backend.system.wp_webhooks/plugin.ts#L38-L62](../../wp/cms.backend.system.wp_webhooks/plugin.ts#L38-L62), [cms.backend.cms.seo/pub/main.js#L253-L308](../../module/cms.backend.cms.seo/pub/main.js#L253-L308).

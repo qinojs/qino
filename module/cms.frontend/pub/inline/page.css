@@ -6,10 +6,10 @@ a[cmstxt][contenteditable]:empty, span[cmstxt][contenteditable]:empty { display:
 :hover:where([qcms-mod]) [cmstxt][contenteditable] { min-height:.8em; min-width:1em; }
 :hover:where([qcms-mod]) :not([qcms-id])[cmstxt][contenteditable]      { outline:1px solid rgba(255,50,0,.3); }
 :hover:where([qcms-mod]) :not([qcms-id])[cmstxt][contenteditable]:hover { outline:1px solid rgba(255,50,0,.5); }
-:hover:where([qcms-mod]) :not([qcms-id])[cmstxt][contenteditable]:focus { outline:.125rem solid rgba(255,50,0,.8); }
+[qcms-mod] :not([qcms-id])[cmstxt][contenteditable]:focus { outline:.125rem solid rgba(255,50,0,.8); }
 :hover:where([qcms-mod]) [qcms-id][cmstxt][contenteditable]       { box-shadow:0 0 0 1px rgba(255,50,0,.3); }
 :hover:where([qcms-mod]) [qcms-id][cmstxt][contenteditable]:hover { box-shadow:0 0 0 1px rgba(255,50,0,.5); }
-:hover:where([qcms-mod]) [qcms-id][cmstxt][contenteditable]:focus { box-shadow:0 0 0 .125rem rgba(255,50,0,.8); }
+[qcms-mod] [qcms-id][cmstxt][contenteditable]:focus { box-shadow:0 0 0 .125rem rgba(255,50,0,.8); }
 
 
 /* text-fields placeholder */

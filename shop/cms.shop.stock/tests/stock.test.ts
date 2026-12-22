@@ -29,5 +29,11 @@ test("stock blocks what is not there and is taken off when ordered; none is not 
       await order.cancel();
       assertEquals(Number((await product.variant(variant))!.$get("stock")), 2, "canceled: back in stock");
     });
+    await asVisitor(app, async (ctx) => {
+      const order = (await cart(ctx))!, variant = [...await product.variants()][0];
+      await order.add(product, { variant });
+      await order.cancel();
+      assertEquals(Number(variant.$get("stock")), 2, "a cart never took any");
+    });
   });
 });

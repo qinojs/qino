@@ -22,7 +22,7 @@ export default async function (widget, { node, signal }) {
     <input cmstxt=${title.id} value="${unhee(title.value)}" required pattern=".{10,55}" maxlength=100
            placeholder="${t`max. 55 characters`}"></label>
     <label>${t`Description`}:
-    <textarea class=-desc cmstxt=${descr.id} required pattern=".{60,156}" maxlength=220
+    <textarea class=-desc cmstxt=${descr.id} required maxlength=220
               placeholder="${t`max. 156 characters`}" rows=4>${unhee(descr.value)}</textarea></label>
   </div>`;
 

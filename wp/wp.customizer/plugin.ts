@@ -27,7 +27,8 @@ const safeCss = (v: unknown) => String(v ?? "").replace(/[;{}<>]/g, "").trim();
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.on("html-ready", async ({ ctx }) => {
-    if (cmsCtx(ctx).mainNode?.vs.module === "cms.layout.backend") return;
+    const { mainNode } = cmsCtx(ctx);
+    if (!mainNode || mainNode.vs.module === "cms.layout.backend") return; // cms pages only, not e.g. /authorize
     const set = app.settings["wp.customizer"];
     const [preset, primary, accent, bg, fg, font, radius, width] = await Promise.all([
       set.preset, set.primary, set.accent, set.bg, set.fg, set.font, set.radius, set.width,

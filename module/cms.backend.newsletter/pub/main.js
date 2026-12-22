@@ -1,7 +1,7 @@
 import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
 
-initNode("backend.newsletter", (el) => {
+initNode("backend.newsletter", (el, { signal }) => {
   const form = el.querySelector("form[data-issue]");
   if (!form) return; // only the draft editor previews and schedules
   const { node, alert } = nodePanel(el);
@@ -21,7 +21,7 @@ initNode("backend.newsletter", (el) => {
   form.addEventListener("input", (event) => { if (event.target.closest("u2-fields, u2-rte")) later(); });
   form.addEventListener("change", (event) => { if (event.target.closest("u2-fields")) later(); });
   // leaving with unsaved typing: save at once
-  document.addEventListener("visibilitychange", () => { if (document.hidden && pending) store(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && pending) store(); }, { signal });
   form.addEventListener("submit", () => clearTimeout(pending)); // the post carries the fields itself
 
   // the server knows the template; it renders, the page only shows

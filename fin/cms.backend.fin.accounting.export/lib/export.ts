@@ -46,7 +46,8 @@ export async function exportBooks(app: App, { from, to }: { from: string; to: st
   for (const row of receiptRows) {
     const file = await app.dbFiles.file(Number(row.file_id)).catch(() => undefined);
     if (!file || !await file.exists()) continue;
-    const name = `receipts/${row.entry_id}-${safe(file.name || `file-${file.id}`)}`;
+    let name = `receipts/${row.entry_id}-${safe(file.name || `file-${file.id}`)}`;
+    if (name in files) name = `receipts/${row.entry_id}-${file.id}-${safe(file.name)}`; // same name twice
     files[name] = await fs.bytes(file.path);
     receipts.getOrInsertComputed(Number(row.entry_id), () => []).push(name);
   }

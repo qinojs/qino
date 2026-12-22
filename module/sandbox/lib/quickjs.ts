@@ -67,7 +67,10 @@ class QuickJsEngine implements Engine {
 
   async run(source: string, input: unknown): Promise<unknown> {
     const started = this.#box ??= this.#start();
-    const box = await started;
+    const box = await started.catch((e) => {
+      if (this.#box === started) this.#box = undefined; // the next run starts anew
+      throw e;
+    });
     if (started !== this.#box) throw new Error("Sandbox: closed"); // closed while starting
     const json = encode({ input });
     return new Promise((resolve, reject) => {
@@ -117,7 +120,7 @@ class QuickJsEngine implements Engine {
   }
 
   async #start(): Promise<Box> {
-    const runtime = (await (loaded ??= getQuickJS())).newRuntime();
+    const runtime = (await (loaded ??= getQuickJS().catch((e) => { loaded = undefined; throw e; }))).newRuntime();
     runtime.setMemoryLimit(MEMORY);
     runtime.setInterruptHandler(() => Date.now() > this.#deadline && (this.#interrupted = true));
     this.#deadline = Date.now() + this.#timeout; // setting up is a stretch of code too

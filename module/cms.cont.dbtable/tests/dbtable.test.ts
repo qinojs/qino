@@ -109,6 +109,20 @@ test("cms.cont.dbtable: columns of one row pointing here, chosen by ref_where", 
   }
 });
 
+test("cms.cont.dbtable: an html field shows its markup, but nothing that executes", async () => {
+  const { app, page, run, close } = await setup();
+  try {
+    await app.db.exec`UPDATE pupil SET name = ${"<b>Anna</b><img src=x onerror=alert(1)><script>alert(1)</script>"} WHERE id = 1`;
+    for (const edit of [false, true]) {
+      const node = await page.createCont({ module: "cms.cont.dbtable", settings: { table: "pupil", fields: { name: { type: "html", edit } } } });
+      const out = await run(async () => String(await node.htmlRaw()));
+      assertEquals([out.includes("<b>Anna</b>"), /onerror|<script/.test(out)], [true, false], out);
+    }
+  } finally {
+    await close();
+  }
+});
+
 test("cms.cont.dbtable: a row the list does not reach is not touched", async () => {
   const { app, page, run, close } = await setup();
   try {

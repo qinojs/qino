@@ -11,7 +11,8 @@ const BOOT_JS = `try{const m=localStorage.getItem("wp_color_scheme");if(m==="dar
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // Apply saved dark/light theme across every public page (not only pages with the toggle block).
   app.on("html-ready", ({ ctx }) => {
-    if (cmsCtx(ctx).mainNode?.vs.module === "cms.layout.backend") return;
+    const { mainNode } = cmsCtx(ctx);
+    if (!mainNode || mainNode.vs.module === "cms.layout.backend") return; // cms pages only, not e.g. /authorize
     ctx.res.html.inlineScripts.set(BOOT_JS, { type: "text/javascript" });
     ctx.res.html.styles.add(ctx.req.moduleUrl + "cms.cont.wp.darkmode/pub/main.css");
   }, { signal });

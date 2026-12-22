@@ -1,7 +1,7 @@
 import { listen, shopT } from "@qino/qino/cms.shop";
 
 import type { App } from "@qino/qino";
-import type { Line, Order, Product, Solution, Variant } from "@qino/qino/cms.shop";
+import type { Line, Order, Product, Solution, Status, Variant } from "@qino/qino/cms.shop";
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
@@ -47,8 +47,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   });
 
   // a canceled order puts its amounts back
-  on("shop:status", async ({ order }: { order: Order }) => {
-    if (order.status !== "canceled") return;
+  on("shop:status", async ({ order, previous }: { order: Order; previous: Status }) => {
+    if (order.status !== "canceled" || previous === "cart") return; // a cart never took any
     for (const line of await order.lines()) {
       const row = await holder(line);
       if (kept(row)) row.stock = Number(row.stock) + Number(line.quantity);

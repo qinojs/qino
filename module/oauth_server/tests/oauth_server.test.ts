@@ -152,8 +152,10 @@ test("oauth_server: authorize asks for the core login, then for consent", async 
   assertStringIncludes(anon.text, "name=core_login"); // the core logs the user in — this module never sees a password
   assertStringIncludes(anon.text, "Demo Client wants to access your account");
 
-  const consent = await run(authorize, makeCtx(db, { path: "authorize", query: authQuery(), userId: 1 }));
+  const ctx = await makeCtx(db, { path: "authorize", query: authQuery(), userId: 1 });
+  const consent = await run(authorize, ctx);
   assertStringIncludes(consent.text, "name=oauth_consent");
+  assertEquals(ctx.res.headers.get("X-Frame-Options"), "DENY");
   assertStringIncludes(consent.text, "user@qino.test");
 });
 

@@ -11,17 +11,16 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | # | Befund | Schwere | Wer kann es |
 | --- | --- | --- | --- |
 | S3 | Passwort-Reset beendet API-Keys und OAuth-Tokens nicht, Passwort-Änderung gar nichts | mittel | wer einmal Zugang hatte |
-| S16 | OAuth-Server: offene Registrierung, volle Rechte und kein erzwungener Frame-Schutz der Consent-Seite | niedrig | registrierter Client + Phishing; Framing bei passender Cookie-Site |
+| S16 | OAuth-Server: offene Registrierung und volle Rechte | niedrig | registrierter Client + Phishing |
 | S17 | Seitenbaum zeigt jedem User URL, Name und Zeitfenster gesperrter Nodes | niedrig, falls diese Daten vertraulich sein sollen | eingeloggte User |
 | A2 | Template-Referenzen `node=<id>` umgehen die Rechte des Zielknotens | mittel | Editoren eines Knotens |
 | A5 | Neue Messaging-Empfänger werden ohne frischen Nachweis zum OTP-Faktor | mittel | wer eine Session hat |
-| A6 | Entzogene Gruppen gelten weiter (gecachte `usr.grps()`) | niedrig | User mit entzogener Gruppe |
+| A6 | Newsletter-Massenlöschung lässt gecachte Gruppen stehen | niedrig | User mit entzogener Gruppe |
 | N2 | Unterseitendefinition und Vorgabe-Modul der Liste umgehen `cms.node.access` | hoch | Editoren eines Knotens |
 | N3 | Schreibrecht führt zu JavaScript im App-Origin | hoch | Editoren eines Knotens |
 | N4 | Jeder eingeloggte User verändert fremde KI-Agenten | hoch, wo `ai.agent` läuft | eingeloggte User |
 | N5 | Agenten-Suche zeigt Nachrichten fremder Sessions | mittel | eingeloggte User; braucht Embedding-Collection |
 | N6 | Neue dbtable-Felder sind standardmässig editierbar, auch für Besucher | mittel | anonym, wo ein Superuser eine öffentliche Liste einrichtet |
-| N7 | dbtable-Typ `html` gibt ungefiltert aus | mittel | wer das Feld bearbeiten darf |
 | N8 | Node-Settings sind für jeden Leser offen | mittel | anonym, auf öffentlichen Knoten |
 | N9 | Web-Push nimmt anonym jeden Endpoint und jeden Kanal an | mittel | anonym |
 | N10 | SMS- und Mail-Verifizierung ist nur pro Adresse begrenzt | mittel | eingeloggte User |
@@ -38,7 +37,6 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | K1 | App-Schlüssel `core._secret` liegt in der DB | mittel | Zugriff auf DB oder Backup |
 | G6b | `wp.redirects`: `is_regex` ohne ReDoS-Schutz | niedrig | Superuser (Regex-Eingabe) |
 | G6d | `cms.cont.wp.register`: unverifizierte E-Mail direkt in `usr_contact` | mittel | anonym (Registrierung) |
-| G6i | `wp.seo`, `wp.customizer` & `cms.cont.wp.darkmode`: `html-ready` injiziert auch auf Nicht-CMS-Seiten (`/authorize` u. a.) | mittel | Admin-Config wirkt auf Auth-Seiten |
 | G6q | `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log` | niedrig | anonym |
 | G6x | `wp.workflow`: `pending_review`-Seiten für eingeloggte Nicht-Editoren lesbar | mittel | eingeloggte User |
 | G7a | `cms.frontend`: `api.feedback` offen für jeden `Access.USER` ohne Edit-Recht & Rate-Limit | mittel | eingeloggte User |
@@ -50,11 +48,11 @@ Der Reset meldet Sessions und Remember-me-Geräte ab ([cms.cont.password_reset/p
 
 Vorschlag: `logoutEverywhere(app, usrId, { keep?: Ctx, credentials?: boolean })` in [login.ts](../../module/core/lib/auth/login.ts) neben `logout()`. Beendet Sessions und Remember-me (ausser `keep`) und feuert `auth:logout` `{ usrId, credentials }`; bei `credentials` löschen `auth.api_keys` und `oauth_server` ihre Keys/Tokens. Das Passwort setzt weiterhin der Aufrufer (der Rehash beim Login darf nicht abmelden). Reset und Admin rufen mit `credentials: true`, die Konto-Änderung mit `keep: ctx`.
 
-### S16. OAuth-Server: offene Registrierung, volle Rechte und kein erzwungener Frame-Schutz der Consent-Seite
+### S16. OAuth-Server: offene Registrierung und volle Rechte
 
-`dynamicRegistration` ist per Default an ([oauth_server/plugin.ts](../../module/oauth_server/plugin.ts#L13)); jeder kann einen Client mit beliebigem Namen und zulässiger Redirect-URL registrieren ([mod.ts](../../module/oauth_server/mod.ts#L134)). Ein bewilligtes Token hat alle Rechte des Users, was die Consent-Seite ausdrücklich sagt ([mod.ts](../../module/oauth_server/mod.ts#L120), [view.ts](../../module/oauth_server/lib/view.ts#L39)). Das ermöglicht Phishing für Superuser-Tokens mit 30 Tagen Refresh, falls ein Superuser zustimmt. `frame-ancestors 'self'` ist inzwischen im Core vorgesehen ([ResCsp.ts](../../module/core/lib/ctx/ResCsp.ts#L25)), wird standardmäßig aber nur als Report-Only-CSP gesendet ([plugin.ts](../../module/core/plugin.ts#L82), [plugin.ts](../../module/core/plugin.ts#L265)); die OAuth-Seite setzt kein `X-Frame-Options`. Bei fremden Sites begrenzt `SameSite=Lax` das Clickjacking, bei einer angreiferkontrollierten Subdomain derselben Site nicht zwingend.
+`dynamicRegistration` ist per Default an ([oauth_server/plugin.ts](../../module/oauth_server/plugin.ts#L13)); jeder kann einen Client mit beliebigem Namen und zulässiger Redirect-URL registrieren ([mod.ts](../../module/oauth_server/mod.ts#L134)). Ein bewilligtes Token hat alle Rechte des Users, was die Consent-Seite ausdrücklich sagt ([mod.ts](../../module/oauth_server/mod.ts#L120), [view.ts](../../module/oauth_server/lib/view.ts#L39)). Das ermöglicht Phishing für Superuser-Tokens mit 30 Tagen Refresh, falls ein Superuser zustimmt.
 
-Vorschlag: Frame-Schutz für die Consent-Seite erzwingen. Ob offene Registrierung und volle User-Rechte zulässig sind, als OAuth-Vertrauensmodell entscheiden; erst daraus folgen Änderungen an Registrierung oder Token-Rechten.
+Ob offene Registrierung und volle User-Rechte zulässig sind, als OAuth-Vertrauensmodell entscheiden; erst daraus folgen Änderungen an Registrierung oder Token-Rechten.
 
 ### S17. Seitenbaum zeigt jedem User URL, Name und Zeitfenster gesperrter Nodes
 
@@ -74,11 +72,9 @@ Web-Push-Abo ([messaging.webpush/plugin.ts](../../module/messaging.webpush/plugi
 
 Vorschlag: neuen Empfänger nur mit frischem Nachweis eines bisherigen Faktors verknüpfen, oder erst dann als Login-Faktor werten.
 
-### A6. Entzogene Gruppen gelten weiter (gecachte `usr.grps()`)
+### A6. Newsletter-Massenlöschung lässt gecachte Gruppen stehen
 
-`Usr.grps()` merkt sich die Gruppen in der Row ([rows.ts](../../module/core/lib/rows.ts#L35)); die Row lebt in der app-weiten Identity-Map. Das Entfernen aus `usr_grp` ([cms.backend.users/nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L86)) leert den Cache nicht, die CMS-Rechte nutzen ihn weiter ([Node.ts](../../module/cms/lib/Node.ts#L157)).
-
-Vorschlag: Cache bei `usr_grp`-Änderungen verwerfen oder pro Request laden.
+`Usr.grps()` folgt Änderungen über `DbTable` ([rows.ts](../../module/core/lib/rows.ts#L94)). Das Entfernen vieler Mitglieder im Newsletter-Panel schreibt aber per rohem SQL ([render.ts](../../module/cms.backend.newsletter/render.ts#L509)), ohne Events; dort gilt die Gruppe weiter, solange die Row lebt (gleiche Ursache wie #292 in [issues.md](issues.md)).
 
 ### N2. Unterseitendefinition und Vorgabe-Modul der Liste umgehen `cms.node.access`
 
@@ -119,14 +115,6 @@ Vorschlag: Über die API nur die Sessions des Fragenden durchsuchen. Ob der Agen
 „Who may see the list may use it" ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L196)), und das Widget legt eigene Spalten mit `edit: true` an ([plugin.ts](../../module/cms.cont.dbtable/plugin.ts#L316)). Auf einer öffentlichen Seite kann damit nach dem Hinzufügen eines Felds jeder Besucher jede erreichbare Zeile ändern.
 
 Vorschlag: `edit` per Default aus; die Regel selbst bleibt.
-
-### N7. dbtable-Typ `html` gibt ungefiltert aus
-
-*Aus dem Code.*
-
-`read` und `edit` setzen den Wert roh ein ([types.ts](../../module/cms.cont.dbtable/lib/types.ts#L48)), am Sanitizer vorbei, den CMS-Texte bei der Ausgabe durchlaufen. Wer das Feld bearbeiten darf, wegen N6 womöglich jeder Besucher, setzt Skript für alle anderen Betrachter.
-
-Vorschlag: `sanitizeHtml(..., policyOf(app))` wie bei Texten.
 
 ### N8. Node-Settings sind für jeden Leser offen
 
@@ -242,9 +230,6 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 ### G6d. `cms.cont.wp.register`: Unverifizierte E-Mail direkt in `usr_contact`
 - [cms.cont.wp.register/plugin.ts](../../wp/cms.cont.wp.register/plugin.ts#L37-L54): Schreibt die ungeprüfte Registrierungs-E-Mail direkt in `usr_contact` (Vertrag in [contacts.ts](../../module/core/lib/contacts.ts#L8): dort stehen nur verifizierte Adressen).
 
-### G6i. `wp.seo`, `wp.customizer` & `cms.cont.wp.darkmode`: `html-ready` injiziert auch auf Nicht-CMS-Seiten
-- [wp.seo/plugin.ts](../../wp/wp.seo/plugin.ts#L117-L129), [wp.customizer/plugin.ts](../../wp/wp.customizer/plugin.ts#L30), [cms.cont.wp.darkmode/plugin.ts](../../wp/cms.cont.wp.darkmode/plugin.ts#L14): Prüfen nur `c.mainNode?.vs.module === "cms.layout.backend"`, nicht ob `c.mainNode` überhaupt existiert. Custom-HTML/-CSS/-JS landen so auch auf `/authorize` (OAuth-Login/Consent), 401-Passwort- und 503-Wartungsseiten.
-
 ### G6q. `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log`
 - [wp.consent/plugin.ts](../../wp/wp.consent/plugin.ts#L47-L66): Öffentlicher POST-Endpunkt (`Access.PUBLIC`) ohne Rate-Limit oder Zeilen-Cap; bei aktivem `logConsent` kann jeder anonyme Client die Tabelle mit 2-KB-Zeilen fluten (analog zu M5).
 
@@ -306,7 +291,7 @@ Vorschlag: Streaming-Multipart-Parser, der Dateien direkt in Tempfiles schreibt.
 ### Weitere Einzel-Funde (Sanitizer, Zugriff, OOM)
 
 - **Chunked `res.arrayBuffer()` ohne Streaming-Limit vor Grössenprüfung:** [ai.web/readers/fetch.ts#L28-L31](../../module/ai.web/readers/fetch.ts#L28-L31), [uncdn/plugin.ts#L66-L67](../../module/uncdn/plugin.ts#L66-L67).
-- **Sanitizer / Style-Injection / Zugriffsprüfungen:** [cms/lib/sanitize.ts#L42](../../module/cms/lib/sanitize.ts#L42) (Protokoll-Regeln überschreiben sich), [cms.cont.image/plugin.ts#L35-L39](../../module/cms.cont.image/plugin.ts#L35-L39) (`cssLen`), [cms.cont.login.password/plugin.ts#L60-L61](../../module/cms.cont.login.password/plugin.ts#L60-L61) / [cms.cont.trash/plugin.ts#L14-L21](../../module/cms.cont.trash/plugin.ts#L14-L21) (`isReadable`/Denylist), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (Alias-Owner-Wechsel umgeht Abo-Check), [cms.cont.wp.reviews/plugin.ts#L13-L25](../../wp/cms.cont.wp.reviews/plugin.ts#L13-L25) (anonyme Produkt-Bewertungen ohne Honeypot, Rate-Limit oder `suspicious`-Meldung — unbegrenztes Schreiben in `wp_product_review`, anders als `wp.comments`).
+- **Sanitizer / Style-Injection / Zugriffsprüfungen:** [cms.cont.image/plugin.ts#L35-L39](../../module/cms.cont.image/plugin.ts#L35-L39) (`cssLen`), [cms.cont.login.password/plugin.ts#L60-L61](../../module/cms.cont.login.password/plugin.ts#L60-L61) / [cms.cont.trash/plugin.ts#L14-L21](../../module/cms.cont.trash/plugin.ts#L14-L21) (`isReadable`/Denylist), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (Alias-Owner-Wechsel umgeht Abo-Check), [cms.cont.wp.reviews/plugin.ts#L13-L25](../../wp/cms.cont.wp.reviews/plugin.ts#L13-L25) (anonyme Produkt-Bewertungen ohne Honeypot, Rate-Limit oder `suspicious`-Meldung — unbegrenztes Schreiben in `wp_product_review`, anders als `wp.comments`).
 
 ---
 

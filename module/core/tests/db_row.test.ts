@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { assert, assertEquals, assertRejects, assertThrows } from "./deps.ts";
 import { Db } from "../lib/db/Db.ts";
 import { DbRow } from "../lib/db/DbRow.ts";
-import { Usr } from "../lib/rows.ts";
+import { registerRows, Usr } from "../lib/rows.ts";
 import { sql } from "../deps.ts";
 import coreSchema from "../dbschema.json" with { type: "json" };
 
@@ -408,6 +408,20 @@ test("usr.contacts is the natural way in and out of usr_contact", async () => {
 
   await usr.contacts.remove("email", "work@qino.test");
   assertEquals(await usr.contact("email"), "private@qino.test"); // the flag moves on
+  await db.close();
+});
+
+test("usr.grps() follows changes of usr_grp", async () => {
+  const db = new Db("sqlite::memory:");
+  await db.migrate({ properties: (({ usr, usr_grp, client, client_usr }) => ({ usr, usr_grp, client, client_usr }))(coreSchema.properties) });
+  await db.loadTables();
+  registerRows(db);
+  const usr = (await db.table("usr").add<Usr>({ username: "one@qino.test" }))!;
+  assertEquals(await usr.grps(), [0]);
+  await db.table("usr_grp").ensure({ usr_id: usr.id, grp_id: 7 });
+  assertEquals(await usr.grps(), [0, 7]);
+  await db.table("usr_grp").delete({ usr_id: usr.id, grp_id: 7 });
+  assertEquals(await usr.grps(), [0]);
   await db.close();
 });
 

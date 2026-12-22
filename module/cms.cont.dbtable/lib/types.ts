@@ -1,6 +1,7 @@
 // How a field shows, how it is edited and what an edit stores, per type. An unknown type acts as
 // `text`.
 import { hee, sql } from "@qino/qino";
+import { policyOf, sanitizeHtml } from "@qino/qino/cms";
 
 import { parentOf } from "./query.ts";
 
@@ -45,8 +46,8 @@ const types: Record<string, Type> = {
     edit: (f, v) => `<textarea data-f="${hee(f.name)}">${hee(v)}</textarea>`,
   },
   html: {
-    read: (_f, v) => `<div class=-html>${str(v)}</div>`,
-    edit: (f, v) => `<div class=-html data-f="${hee(f.name)}" contenteditable>${str(v)}</div>`,
+    read: (_f, v, app) => `<div class=-html>${sanitizeHtml(str(v), policyOf(app))}</div>`,
+    edit: (f, v, app) => `<div class=-html data-f="${hee(f.name)}" contenteditable>${sanitizeHtml(str(v), policyOf(app))}</div>`,
   },
   number: {
     read: (_f, v) => hee(v),

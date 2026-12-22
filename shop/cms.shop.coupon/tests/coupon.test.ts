@@ -61,6 +61,11 @@ test("a percentage of the regular prices, an amount up to the order's cost, used
       await order.setParty("bill", anna);
       redeem(order, "ONCE");
       assertEquals(await off(order), -245, "a canceled order did not use it");
+      const before = await app.db.query`SELECT code, value FROM shop_coupon ORDER BY code`;
+      redeem(order, "FIVE");
+      assertEquals(await off(order), -500);
+      await order.cancel();
+      assertEquals(await app.db.query`SELECT code, value FROM shop_coupon ORDER BY code`, before, "a canceled cart gives nothing back");
     });
   });
 });

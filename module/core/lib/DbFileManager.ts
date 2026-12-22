@@ -232,6 +232,7 @@ export class DbFile extends File {
     const db = this.#manager.db;
     const { md5 } = await this.ensureVs();
     await db.table("file").delete(this.id);
+    this.#manager.clearCache(this.id);
     const e = await this.#manager.app.fire("dbFile:unlink-before", { file: this, prevent: false });
     this.path = "";
     if (e.prevent || !md5) return;
