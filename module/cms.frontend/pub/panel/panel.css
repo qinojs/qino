@@ -31,14 +31,14 @@
     display:flex;
     cursor:pointer;
     align-items: center;
-    color: var(--color-bg);
+    color: var(--cms-on-color, var(--color-bg));
   }
   /* beats .u2-unstyle.u2-unstyle.u2-unstyle (0,4,0) and theme button.u2-unstyle (0,3,1),
      while staying below themes' #panel > .-sidebar > .-item > .-title (1,3,0) */
   & > .-sidebar > .-item > button.-title.u2-unstyle {
     display: flex;
     width: 100%;
-    color: var(--color-bg);
+    color: var(--cms-on-color, var(--color-bg));
     background: transparent;
     border-radius: 0;
     box-shadow: none;
@@ -90,7 +90,7 @@
   }
   & > .-sidebar > .-item.-open > .-title,
   & > .-sidebar > .-item.-open > button.-title.u2-unstyle {
-    color: var(--color-text);
+    color: var(--cms-on-color, var(--color-text));
   }
 
   /* accordion */
@@ -112,7 +112,7 @@
       & > .-title { flex: 1; }
       & > .-icon { font-family: 'Material Icons'; }
     }
-    &[open] > summary { color: var(--color-bg); background: var(--color-darker); }
+    &[open] > summary { color: #fff; background: var(--cms-dark); }
     & > :not(summary) { padding: 1em; max-height: 90vh; overflow: auto; }
     & > [widget=options] { position: relative; } /* phpfile */
   }
@@ -130,7 +130,7 @@
       text-transform: uppercase;
       font-size: .77em;
       background: var(--color-area);
-      &:hover { box-shadow: var(--shadow); background: var(--color-darker); color: var(--color-bg); }
+      &:hover { box-shadow: var(--shadow); background: var(--cms-dark); color: #fff; }
     }
     & .-img { width: calc(var(--rem) * 3); height: calc(var(--rem) * 3); margin-block: calc(var(--rem) * 1.4); fill: currentColor; }
     & .-title { justify-self: start; }

@@ -41,10 +41,10 @@
   /* what is drawn: tiles and dots */
   .-tile {
     border-radius: var(--radius);
-    box-shadow: inset 0 0 0 1px var(--gray-light);
+    box-shadow: inset 0 0 0 1px var(--color-3);
     cursor: pointer;
     &:is([aria-pressed=true], :has(:checked)) { box-shadow: inset 0 0 0 2px var(--color); }
-    &:hover { box-shadow: inset 0 0 0 2px var(--color-light); }
+    &:hover { box-shadow: inset 0 0 0 2px var(--color-4); }
   }
   .-dot {
     display: block;
@@ -179,7 +179,7 @@
   }
   :is(.-nav, .-pair, .-shape, .-back, .-hero, .-width, .-field) {
     & > div { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); gap: .6em; padding: 0; background: none; }
-    label { padding: .6em .4em .4em; box-shadow: inset 0 0 0 1px var(--gray-light); }
+    label { padding: .6em .4em .4em; box-shadow: inset 0 0 0 1px var(--color-3); }
     label:has(:checked) { box-shadow: inset 0 0 0 2px var(--color); }
     span { font-weight: normal; }
   }
@@ -196,7 +196,7 @@
   /* any number of them: each stands alone */
   .-many:not(.-back, .-hero, .-field) {
     & > div { display: flex; flex-wrap: wrap; gap: .5em; padding: 0; background: none; }
-    label { padding: .4em .95em; border-radius: 9em; box-shadow: inset 0 0 0 1px var(--gray-light); }
+    label { padding: .4em .95em; border-radius: 9em; box-shadow: inset 0 0 0 1px var(--color-3); }
     label:hover { box-shadow: inset 0 0 0 1px var(--color); }
     label:has(:checked) { background: var(--color); box-shadow: none; color: #fff; font-weight: 600; }
   }
@@ -237,7 +237,7 @@
 
   /* The backgrounds in small, as main.css draws them */
   .-ground {
-    --accent: var(--color-light);
+    --accent: var(--color-3);
     position: relative;
     display: block;
     block-size: 36px;
@@ -266,7 +266,7 @@
     &.-float { b { inset: 5px 12px auto; inline-size: auto; block-size: 8px; border-radius: 8px; } em { inset: 0; z-index: -1; } isolation: isolate; }
     /* the opening above the text */
     &:is(.-fade, .-tint, .-fill) { b { inset: 0 0 auto; inline-size: auto; block-size: 55%; border-radius: 0; } em { inset: 70% 8px 8px; } }
-    &.-fade b { background: linear-gradient(100deg, var(--color), var(--color-light)); }
+    &.-fade b { background: linear-gradient(100deg, var(--color), var(--color-3)); }
     &.-tint { background: none; box-shadow: inset 0 0 0 1px var(--color-area); b { background: color-mix(in oklab, var(--color) 30%, var(--color-bg)); } }
     /* the text between the edges */
     &:is(.-narrow, .-normal, .-wide, .-full) em { inset: 7px var(--edge); background: var(--color); }

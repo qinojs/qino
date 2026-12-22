@@ -107,7 +107,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
       </header>
       <div>
-        <blockquote style="margin:0 0 .85rem;padding:.5rem .75rem;border-inline-start:.2rem solid var(--color,currentColor);background:var(--gray-lighter,color-mix(in srgb,currentColor 6%,transparent));border-radius:0 var(--radius,.25rem) var(--radius,.25rem) 0">
+        <blockquote style="margin:0 0 .85rem;padding:.5rem .75rem;border-inline-start:.2rem solid var(--color,currentColor);background:var(--color-area,color-mix(in srgb,currentColor 6%,transparent));border-radius:0 var(--radius,.25rem) var(--radius,.25rem) 0">
           ${c.body}
         </blockquote>
         <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}

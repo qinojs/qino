@@ -39,12 +39,13 @@
   /* core palette & u2 tokens */
   --ink: light-dark(#111111, #f4f1ea);
   --paper: light-dark(#ffffff, #1b1b1b);
-  --signal: #ffe600;
-  --signal-ink: #111111;
+  --signal: var(--cms-chosen, #ffe600);
+  --signal-ink: var(--cms-on-color, #111111);
+  --signal-lit: var(--cms-lit, #ffe600); /* as text on black */
   --vermilion: #ff3b1d;
   --grid-line: light-dark(rgb(17 17 17 / .055), rgb(244 241 234 / .055));
   --drop: light-dark(#111111, #4a4842);
-  --drop-accent: light-dark(#111111, #ffe600);
+  --drop-accent: light-dark(#111111, var(--signal));
 
   --color-bg: var(--paper);
   --color-text: var(--ink);
@@ -135,7 +136,7 @@
     transition: background-color .1s, color .1s, box-shadow .1s;
     &:not(:disabled):hover {
       background: var(--ink);
-      color: light-dark(var(--signal), #111111);
+      color: light-dark(var(--signal-lit), #111111);
       box-shadow: var(--shadow-sm-hover);
     }
     &:not(:disabled):active { box-shadow: 0 0 0 var(--drop); }
@@ -269,7 +270,7 @@
     text-transform: uppercase;
     font-variant-numeric: tabular-nums;
     padding-inline: .55em;
-    color: light-dark(#fff, #111111);
+    color: var(--on-color, light-dark(#fff, #111111));
   }
   & u2-alert {
     background: var(--signal);
@@ -396,8 +397,8 @@
   bottom: calc(var(--rem) * 1.2);
   border-radius: 0;
   border: 2px solid #111111;
-  background: #ffe600;
-  color: #111111;
+  background: var(--signal);
+  color: var(--signal-ink);
   font-family: brutalist-mono, ui-monospace, monospace;
   font-size: calc(var(--rem) * .86);
   font-weight: 700;
@@ -441,7 +442,7 @@ html.qgCMS {
       & path[fill="#d01f2b"] { fill: var(--ink); }
       & path[fill="#ad1a24"] { fill: var(--vermilion); }
     }
-    &:hover { background: var(--signal); & svg path[fill="#fffffe"] { fill: var(--signal); } & svg path[fill="#282929"], & svg path[fill="#d01f2b"] { fill: #111111; } }
+    &:hover { background: var(--signal); & svg path[fill="#fffffe"] { fill: var(--signal); } & svg path[fill="#282929"], & svg path[fill="#d01f2b"] { fill: var(--signal-ink); } }
   }
 
   #nav {
@@ -612,7 +613,7 @@ html.qgCMS {
     & > .-sidebar > .-item > .-title {
       color: #f4f1ea;
       position: relative;
-      &:hover { background: #242424; color: var(--signal); }
+      &:hover { background: #242424; color: var(--signal-lit); }
       &::before { display: none; }
       & > .-text {
         font-family: var(--font-mono);
@@ -728,14 +729,14 @@ html.qgCMS {
     }
     & i { border-radius: 0; background: #f4f1ea; }
     &.-active div { background: var(--signal); border-color: #111111; }
-    &.-active i { background: #111111; }
+    &.-active i { background: var(--signal-ink); }
   }
 
   /* inline content toolbar: background comes inline from the block's outline-color (--cms-color / offline) */
   #qgCmsContPosMenu {
     border-radius: 0;
     padding: calc(var(--rem) * .28) calc(var(--rem) * .55);
-    color: light-dark(#ffe600, #111111);
+    color: var(--cms-on-color, light-dark(#ffe600, #111111));
     border: 2px solid var(--ink);
     box-shadow: 3px 3px 0 var(--drop);
   }

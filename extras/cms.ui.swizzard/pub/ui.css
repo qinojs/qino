@@ -21,11 +21,12 @@
 /* everything else only inside the CMS UI: never on the website */
 :host, .qgCMS {
   color-scheme: light;
-  --sw-cyan: #009fe3;
-  --sw-cyan-dark: #0083bd;
+  --sw-cyan: var(--cms-color);
+  --sw-cyan-dark: color-mix(in oklch, var(--cms-color), #000 14%);
+  --sw-cyan-pale: color-mix(in srgb, var(--cms-color) 7%, #fff);
   --sw-dark: #3c3c3c;
   --sw-line: #e0e0e0;
-  --link: var(--sw-cyan);
+  --link: var(--cms-link, var(--sw-cyan)); /* cyan as text */
   --radius: 0;
   --gap: 16px;
   --shadow-x: 0;
@@ -48,7 +49,7 @@
   color: var(--color-text);
 
   & a { color: var(--link); text-decoration: none; }
-  & a:hover { color: var(--sw-cyan-dark); }
+  & a:hover { color: var(--cms-link, var(--sw-cyan-dark)); }
   & :is(h1, h2, h3) { color: var(--sw-dark); font-weight: 500; letter-spacing: .08em; }
   & svg:has(> use) { fill: currentColor; }
 
@@ -69,7 +70,7 @@
   & .u2x-modal .-buttons > button:first-child {
     border-color: var(--sw-cyan);
     background: var(--sw-cyan);
-    color: #fff;
+    color: var(--cms-on-color, #fff);
     &:hover { border-color: var(--sw-cyan-dark); background: var(--sw-cyan-dark); }
   }
   & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select) {
@@ -99,7 +100,7 @@
     cursor: pointer;
   }
   & input:is([type=checkbox], [type=radio]) { accent-color: var(--sw-cyan); }
-  & .u2-badge { color: #fff; font-size: 11px; font-weight: 600; }
+  & .u2-badge { color: var(--on-color, #fff); font-size: 11px; font-weight: 600; }
 
   & .qgSettingsEditor {
     & > ul { background: transparent; }
@@ -124,7 +125,7 @@
     }
     & > a.-head {
       &::after { content: "›"; float: right; opacity: .6; }
-      &:hover { background: var(--sw-cyan); color: #fff; &::after { opacity: 1; } }
+      &:hover { background: var(--sw-cyan); color: var(--cms-on-color, #fff); &::after { opacity: 1; } }
     }
   }
 
@@ -135,7 +136,7 @@
     &.-Sticky > thead > tr > th { background-color: var(--sw-dark); }
     & > tbody > tr > * { border-top-color: transparent; }
     & > tbody > tr:nth-child(even) { background: var(--color-area); }
-    &.cmsBeTree > tbody > tr.-isCont { background: #eef8fd; }
+    &.cmsBeTree > tbody > tr.-isCont { background: var(--sw-cyan-pale); }
   }
 }
 
@@ -181,10 +182,10 @@ html.qgCMS {
     & u2-breadcrumb {
       --u2-breadcrumb-separator: "›";
       & a { color: var(--sw-dark); }
-      & a:hover { color: var(--sw-cyan); }
+      & a:hover { color: var(--link); }
       & > [aria-current] { color: var(--sw-dark); }
     }
-    & nav a { color: var(--sw-dark); &:hover { color: var(--sw-cyan); } }
+    & nav a { color: var(--sw-dark); &:hover { color: var(--link); } }
     & [shape=circle] { background: var(--sw-dark); color: #fff; border: 0; }
   }
 
@@ -208,7 +209,7 @@ html.qgCMS {
     }
     & .-item:hover { background: #f4f4f4; color: var(--sw-dark); }
     & .-item:focus-visible { outline: 2px solid var(--sw-cyan); outline-offset: -2px; }
-    & .-item.-active { background: var(--sw-cyan); color: #fff; }
+    & .-item.-active { background: var(--sw-cyan); color: var(--cms-on-color, #fff); }
     & ul ul .-item { padding-inline-start: calc(8px + 16px * (var(--level) - 1)); font-size: 13px; }
   }
 
@@ -268,7 +269,7 @@ html.qgCMS {
       padding: 16px 0;
       color: #fff;
       &::before { border-right-color: var(--sw-dark); }
-      &:hover { color: var(--sw-cyan); }
+      &:hover { color: var(--link); }
       /* the icon, by item: a mask, so it takes the text color */
       &::after {
         content: "";
@@ -288,7 +289,7 @@ html.qgCMS {
         text-align: center;
       }
     }
-    & > .-sidebar > .-item.-open > .-title { color: var(--sw-cyan); }
+    & > .-sidebar > .-item.-open > .-title { color: var(--link); }
     /* the narrow rail (see panel.css): icons only, the label stays for screen readers */
     @media (max-width: 64rem) {
       & > .-sidebar > .-item > .-title {
@@ -373,7 +374,7 @@ html.qgCMS {
         font-weight: 500;
         letter-spacing: .02em;
         line-height: 1.25;
-        &:hover { background: var(--sw-cyan); box-shadow: 0 2px 6px rgb(0 0 0 / .3); color: #fff; }
+        &:hover { background: var(--sw-cyan); box-shadow: 0 2px 6px rgb(0 0 0 / .3); color: var(--cms-on-color, #fff); }
       }
       & .-img { order: -1; align-self: center; width: 60px; height: 60px; margin: 6px 0 0; }
       & .-title { justify-self: start; align-self: end; text-align: start; overflow-wrap: anywhere; }
@@ -382,10 +383,10 @@ html.qgCMS {
 
   #tree {
     & u2-tree::part(row):hover { background: var(--color-area); }
-    & u2-tree[aria-selected="true"]::part(row) { background: #eef8fd; box-shadow: inset 3px 0 var(--sw-cyan); }
+    & u2-tree[aria-selected="true"]::part(row) { background: var(--sw-cyan-pale); box-shadow: inset 3px 0 var(--sw-cyan); }
     & .-title { color: var(--sw-dark); }
-    & .-title:hover { font-weight: inherit; color: var(--sw-cyan); text-decoration: none; }
-    & [aria-selected="true"] > .-title { color: var(--sw-cyan); }
+    & .-title:hover { font-weight: inherit; color: var(--link); text-decoration: none; }
+    & [aria-selected="true"] > .-title { color: var(--link); }
     & [aria-selected="true"] > .-title::after { content: ""; }
   }
 

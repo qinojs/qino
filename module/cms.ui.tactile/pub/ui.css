@@ -42,8 +42,8 @@
   --rail: #17191d;
   --rail-hi: #252931;
   --rail-line: rgb(255 255 255 / .11);
-  --led: #c8f135;
-  --led-glow: rgb(200 241 53 / .55);
+  --led: var(--cms-lit, #c8f135);
+  --led-glow: rgb(from var(--led) r g b / .55);
   --dot-grid: light-dark(rgb(15 23 42 / .055), rgb(255 255 255 / .05));
 
   --color-bg: light-dark(#fcfcfd, #1b1f26);
@@ -52,8 +52,8 @@
   --color-line: light-dark(#d2d6df, #2f3642);
   --color-line-strong: light-dark(#b3bac7, #454e5e);
   --gray: light-dark(#5b6270, #949dac);
-  --link: light-dark(#1a1d21, #e8edf4);
-  --accent: light-dark(#76960c, #c8f135);
+  --link: var(--cms-link, light-dark(#1a1d21, #e8edf4));
+  --accent: var(--cms-link, light-dark(#76960c, #c8f135));
   /* fixed-chroma base: avoids powerless-hue shifts when --color is near-neutral */
   --palette-base: light-dark(oklch(.52 .16 250), oklch(.74 .16 250));
 
@@ -79,13 +79,18 @@
   --shadow-pill: inset 0 1px 0 var(--bevel), inset 0 0 0 1px var(--bevel-ring), 0 1px 2px var(--shade-1), 0 calc(var(--rem) * .32) calc(var(--rem) * .8) calc(var(--rem) * -.22) var(--shade-2);
   --shadow-inset: inset 0 1px 3px light-dark(rgb(15 23 42 / .12), rgb(0 0 0 / .65)), inset 0 0 0 1px light-dark(rgb(15 23 42 / .03), rgb(255 255 255 / .03)), 0 1px 0 light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .05));
   --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 -1px 0 rgb(0 0 0 / .22), 0 1px 2px rgb(0 0 0 / .28), 0 calc(var(--rem) * .32) calc(var(--rem) * .85) calc(var(--rem) * -.2) rgb(0 0 0 / .3);
-  --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 -1px 0 rgb(0 0 0 / .25), 0 2px 6px rgb(0 0 0 / .32), 0 calc(var(--rem) * .6) calc(var(--rem) * 1.5) calc(var(--rem) * -.25) light-dark(rgb(15 23 42 / .4), rgb(200 241 53 / .3));
+  --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 -1px 0 rgb(0 0 0 / .25), 0 2px 6px rgb(0 0 0 / .32), 0 calc(var(--rem) * .6) calc(var(--rem) * 1.5) calc(var(--rem) * -.25) light-dark(rgb(15 23 42 / .4), rgb(from var(--led) r g b / .3));
 
-  --btn-top: light-dark(#2e333c, #d5f750);
-  --btn-bot: light-dark(#14161a, #b2dc1c);
-  --btn-top-hover: light-dark(#393f4a, #e0ff6b);
-  --btn-bot-hover: light-dark(#1b1e24, #bfe629);
-  --btn-ink: light-dark(#ffffff, #141b04);
+  /* the pill around a chosen color; unset without one */
+  --pill-hi: oklch(from var(--cms-chosen) calc(l + .08) c h);
+  --pill-top: oklch(from var(--cms-chosen) calc(l + .05) c h);
+  --pill-bot: oklch(from var(--cms-chosen) calc(l - .05) c h);
+  --pill-edge: oklch(from var(--cms-chosen) calc(l - .1) c h);
+  --btn-top: var(--pill-top, light-dark(#2e333c, #d5f750));
+  --btn-bot: var(--pill-bot, light-dark(#14161a, #b2dc1c));
+  --btn-top-hover: var(--pill-hi, light-dark(#393f4a, #e0ff6b));
+  --btn-bot-hover: var(--cms-chosen, light-dark(#1b1e24, #bfe629));
+  --btn-ink: var(--cms-on-color, light-dark(#ffffff, #141b04));
 
   --font-1: tactile-inter, system-ui, -apple-system, sans-serif;
   --font-mono: tactile-mono, ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -147,7 +152,7 @@
     border-radius: 999px;
     padding-block: .4em;
     padding-inline: 1.1em;
-    border: 1px solid light-dark(#101215, #9ec418);
+    border: 1px solid var(--pill-edge, light-dark(#101215, #9ec418));
     background: linear-gradient(to bottom var(--in-oklab), var(--btn-top), var(--btn-bot));
     color: var(--btn-ink);
     font-weight: 560;
@@ -156,7 +161,7 @@
     transition: box-shadow .16s ease, border-color .16s ease, background .16s ease;
     &:not(:disabled):hover {
       background: linear-gradient(to bottom var(--in-oklab), var(--btn-top-hover), var(--btn-bot-hover));
-      border-color: light-dark(#090a0c, #c8f135);
+      border-color: var(--pill-edge, light-dark(#090a0c, #c8f135));
       box-shadow: var(--shadow-btn-hover);
     }
     &:not(:disabled):active {
@@ -307,7 +312,7 @@
     letter-spacing: .02em;
     font-variant-numeric: tabular-nums;
     padding-inline: .65em;
-    color: light-dark(#fff, #111316);
+    color: var(--on-color, light-dark(#fff, #111316));
   }
   & u2-alert {
     background: color-mix(in oklab, var(--color-bg), var(--led) 14%);
@@ -821,7 +826,7 @@ html.qgCMS {
   #qgCmsContPosMenu {
     border-radius: 999px;
     padding: calc(var(--rem) * .28) calc(var(--rem) * .6);
-    color: light-dark(#f4f6f8, #141b04);
+    color: var(--cms-on-color, light-dark(#f4f6f8, #141b04));
     border: 1px solid light-dark(rgb(255 255 255 / .14), rgb(0 0 0 / .2));
     box-shadow: 0 calc(var(--rem) * .55) calc(var(--rem) * 1.4) calc(var(--rem) * -.3) rgb(0 0 0 / .45);
   }

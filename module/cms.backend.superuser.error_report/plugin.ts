@@ -99,7 +99,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <button data-delete-matching u2-confirm="${t`Really delete all matching entries?`}">${t`Delete matching`}</button>
     </div>
   </div>
-  <div cms-part=list style="overflow:auto; max-height:80vh; padding:0; border-top:.4rem solid var(--color-darker)">${list(node, { ctx, vars: { ...get, range } })}</div>
+  <div cms-part=list style="overflow:auto; max-height:80vh; padding:0; border-top:.4rem solid var(--cms-dark)">${list(node, { ctx, vars: { ...get, range } })}</div>
 </div>`;
 }
 

@@ -8,7 +8,7 @@
     width: 1.25rem;
   }
   & tbody td {
-    border-inline-end: 1px solid var(--gray-lighter);
+    border-inline-end: 1px solid var(--color-2);
   }
   & tbody tr.-isCont {
     font-size: .75em;

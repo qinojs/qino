@@ -74,8 +74,9 @@ and what `dependencies` refer to. It cannot be renamed later.
 
 - **Role prefixes** say where a module plugs in — `CMS.getModules()` looks for `cms.cont.`,
   `getLayouts()` for `cms.layout.`. A `cms.ui.` module is a look for the CMS UI: its `pub/ui.css`
-  goes on top of the default one wherever the site chose it (settings `cms.ui`). Qino defines and
-  reserves them.
+  goes on top of the default one wherever the site chose it (settings `cms.ui`). The
+  site may choose its main color, too (`cms.uiColor`): build on `--cms-color`, and on `--cms-on-color`,
+  `--cms-link`, `--cms-lit` with the UI's own value as fallback. Qino defines and reserves them.
 - **The vendor segment** follows the role prefix and belongs to the publisher, so two stores don't
   collide: `cms.cont.acme.blog` vs `cms.cont.other.blog`.
 

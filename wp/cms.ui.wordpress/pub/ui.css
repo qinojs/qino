@@ -12,15 +12,19 @@
 /* everything else only inside the CMS UI: never on the website */
 :host, .qgCMS {
   color-scheme: light;
-  --wp-blue: #3858e9;
-  --wp-blue-dark: #2145e6; /* --wp-admin-theme-color-darker-10 */
-  --wp-blue-darker: #183ad6; /* -darker-20 */
+  /* darker and lighter tones of a chosen color; unset without one */
+  --tone-dark: oklch(from var(--cms-chosen) calc(l * .9) c h);
+  --tone-pale: color-mix(in srgb, var(--cms-chosen) 7%, #fff);
+  --wp-blue: var(--cms-color);
+  --wp-on-blue: var(--cms-on-color, #fff);
+  --wp-blue-dark: var(--tone-dark, #2145e6); /* --wp-admin-theme-color-darker-10 */
+  --wp-blue-darker: var(--cms-link, #183ad6); /* -darker-20 */
   --wp-menu: #1e1e1e;
   --wp-menu-sub: #0c0c0c;
   --wp-menu-text: #fff;
   --wp-menu-icon: #f3f1f1;
-  --wp-menu-hover: #7b90ff; /* submenu links; top items turn blue instead */
-  --link: var(--wp-blue);
+  --wp-menu-hover: var(--cms-lit, #7b90ff); /* submenu links; top items turn blue instead */
+  --link: var(--cms-link, var(--wp-blue)); /* blue as text */
   --radius: 4px;
   --gap: var(--rem);
   --shadow-x: 0;
@@ -43,7 +47,7 @@
   color: var(--color-text);
 
   & a { color: var(--link); }
-  & a:hover { color: var(--wp-blue-dark); }
+  & a:hover { color: var(--cms-link, var(--wp-blue-dark)); }
   & :is(h1, h2, h3) { color: #1d2327; }
   & h1 { font-size: 23px; font-weight: 400; }
   & svg:has(> use) { fill: currentColor; }
@@ -55,7 +59,7 @@
     border: 1px solid transparent;
     border-radius: 2px;
     background: var(--wp-blue);
-    color: #fff;
+    color: var(--wp-on-blue);
     font-size: 13px;
     font-weight: 500;
     box-shadow: none;
@@ -66,8 +70,8 @@
   & .u2x-modal .-buttons > button:not(:first-child) {
     border-color: var(--wp-blue);
     background: transparent;
-    color: var(--wp-blue);
-    &:hover { background: rgb(56 88 233 / .04); color: var(--wp-blue-darker); border-color: var(--wp-blue-darker); }
+    color: var(--link);
+    &:hover { background: rgb(from var(--wp-blue) r g b / .04); color: var(--wp-blue-darker); border-color: var(--wp-blue-darker); }
   }
   /* inputs: grey border, blue ring on focus */
   & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select) {
@@ -91,13 +95,13 @@
     border: 1px solid var(--wp-blue);
     border-radius: 2px;
     background: transparent;
-    color: var(--wp-blue);
+    color: var(--link);
     font: inherit;
     cursor: pointer;
   }
   & input:is([type=checkbox], [type=radio]) { border-color: #949494; background-color: #fff; accent-color: var(--wp-blue); }
   /* the count bubble of the admin menu */
-  & .u2-badge { border-radius: 9px; color: #fff; font-size: 11px; font-weight: 600; }
+  & .u2-badge { border-radius: 9px; color: var(--on-color, #fff); font-size: 11px; font-weight: 600; }
 
   & .qgSettingsEditor {
     & > ul { background: transparent; }
@@ -124,7 +128,7 @@
     & > a.-head {
       text-decoration: none;
       &::after { content: "›"; float: right; color: #787c82; font-weight: 400; }
-      &:hover { color: var(--wp-blue); &::after { color: var(--wp-blue); } }
+      &:hover { color: var(--link); &::after { color: var(--link); } }
     }
   }
 
@@ -135,7 +139,7 @@
     &.-Sticky > thead > tr > th { background-color: #fff; }
     & > tbody > tr > * { border-top-color: transparent; }
     & > tbody > tr:nth-child(odd) { background: #f6f7f7; }
-    &.cmsBeTree > tbody > tr.-isCont { background: #f0f6fc; }
+    &.cmsBeTree > tbody > tr.-isCont { background: var(--tone-pale, #f0f6fc); }
   }
 
   /* .row-actions: plain links, shown when the row is pointed at (always on touch screens) */
@@ -226,7 +230,7 @@ html.qgCMS {
       & > .-subIcon { display: none; }
     }
     /* Modern: a top item turns blue under the pointer */
-    & .-item:hover { background: var(--wp-blue); color: #fff; & > svg { fill: #fff; } }
+    & .-item:hover { background: var(--wp-blue); color: var(--wp-on-blue); & > svg { fill: currentColor; } }
     /* a 4px stripe in the text colour marks the link under the pointer (also in the submenu) */
     & .-item:is(:hover, :focus-visible) { box-shadow: inset 4px 0 0 0 currentColor; transition: box-shadow .1s linear; }
     /* the count bubble: blue in Modern */
@@ -235,8 +239,8 @@ html.qgCMS {
     /* the current item: blue, with the notch pointing at the page */
     & .-item.-active {
       background: var(--wp-blue);
-      color: #fff;
-      & > svg { fill: #fff; }
+      color: var(--wp-on-blue);
+      & > svg { fill: currentColor; }
       &::after {
         content: "";
         position: absolute;
@@ -319,7 +323,7 @@ html.qgCMS {
       &::before { display: none; }
       & > .-text { font-size: 13px; font-weight: 400; letter-spacing: 0; padding: 12px 8px; }
     }
-    & > .-sidebar > .-item.-open > .-title { background: var(--wp-blue); color: #fff; }
+    & > .-sidebar > .-item.-open > .-title { background: var(--wp-blue); color: var(--wp-on-blue); }
     & > .-sidebar > .-item > .-content {
       color-scheme: light;
       color: #1e1e1e;
@@ -371,7 +375,7 @@ html.qgCMS {
         text-transform: none;
         font-size: 13px;
         transition: color .1s, box-shadow .1s;
-        &:hover { background: none; color: var(--wp-blue); box-shadow: inset 0 0 0 1.5px var(--wp-blue); }
+        &:hover { background: none; color: var(--link); box-shadow: inset 0 0 0 1.5px var(--wp-blue); }
       }
       & .-img { order: -1; width: 24px; height: 24px; margin-block: 8px; } /* icon above the name */
       & .-title { justify-self: center; }
@@ -380,11 +384,11 @@ html.qgCMS {
 
   #tree {
     & u2-tree::part(row) { padding-block: 2px; }
-    & u2-tree::part(row):hover { background: #f0f6fc; }
-    & u2-tree[aria-selected="true"]::part(row) { background: #f0f6fc; box-shadow: inset 3px 0 var(--wp-blue); }
+    & u2-tree::part(row):hover { background: var(--tone-pale, #f0f6fc); }
+    & u2-tree[aria-selected="true"]::part(row) { background: var(--tone-pale, #f0f6fc); box-shadow: inset 3px 0 var(--wp-blue); }
     & .-title { color: #1d2327; }
-    & .-title:hover { font-weight: inherit; color: var(--wp-blue); text-decoration: none; }
-    & [aria-selected="true"] > .-title { color: var(--wp-blue); font-weight: 600; }
+    & .-title:hover { font-weight: inherit; color: var(--link); text-decoration: none; }
+    & [aria-selected="true"] > .-title { color: var(--link); font-weight: 600; }
     & [aria-selected="true"] > .-title::after { content: ""; }
   }
 
@@ -393,6 +397,6 @@ html.qgCMS {
     & div { background: #fff; border: 1px solid #1e1e1e; box-shadow: none; }
     & i { background: #1e1e1e; }
     &.-active div { background: var(--wp-blue); border-color: var(--wp-blue); }
-    &.-active i { background: #fff; }
+    &.-active i { background: var(--wp-on-blue); }
   }
 }

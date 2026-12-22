@@ -12,7 +12,7 @@ body {
   & > h1 { text-align: center; }
 
   /* the contents bring their cards, the page gives them a surface */
-  & .u2-card { background: light-dark(#fff, var(--color-darker)); max-inline-size: 100%; }
+  & .u2-card { background: light-dark(#fff, var(--color-1)); max-inline-size: 100%; }
   /* a content that is a card is a form: narrow; a content holding cards may use the width */
   & [qcms-name=main] > .u2-card { inline-size: 28rem; margin-inline: auto; }
 }

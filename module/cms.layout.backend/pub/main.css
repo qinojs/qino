@@ -16,8 +16,8 @@ html {
   display:flex;
   align-items:center;
   justify-content:center;
-  background:var(--color-dark);
-  color:var(--color-light);
+  background:oklch(from var(--color) min(l * .7, .5) calc(c * .7) h); /* dark in both schemes, whatever the color */
+  color:#fff;
   text-decoration:none;
   padding:1rem;
   & svg {
@@ -28,8 +28,8 @@ html {
 }
 
 #toolbar {
-  background:var(--color-dark);
-  color:var(--color-bg);
+  background:oklch(from var(--color) min(l * .7, .5) calc(c * .7) h);
+  color:#fff;
   align-items:center;
   padding-inline: 2rem;
 

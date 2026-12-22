@@ -7,7 +7,7 @@
     &.-error   { --color:var(--red); }
     &.-warning { --color:var(--orange); }
     &.-notice  { --color:var(--blue); }
-    &.-passed  { --color:var(--gray-light); }
+    &.-passed  { --color:var(--gray); }
   }
   form, button { margin:0; }
   .-only-issues tr.-passed { display:none; }

@@ -16,13 +16,18 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
 :root, :host, qino-cms {
   --cms-color: #a06aef;
   --cms-access-2: #dd8E00; /* edit; u2's orange is too close to its red. Here: also used on customer pages without u2 */
-  --cms-background:var(--cms-color) radial-gradient(ellipse farthest-corner at -10% 40% , rgba(255,255,255,.5) 0%, rgba(0,0,0,0) 60%);
+  --cms-background:var(--cms-ground, var(--cms-color)) radial-gradient(ellipse farthest-corner at -10% 40% , rgba(255,255,255,.5) 0%, rgba(0,0,0,0) 60%);
 }
 
 :where(:host, .qgCMS) {
   --u2-ico-dir:;
   --u2-ico-font: 'Material Icons';
   --color: var(--cms-color);
+  /* as u2 derives them, but from the readable tone of a chosen color */
+  --gray: oklch(from var(--cms-link, var(--color)) l min(c, .01) h);
+  --palette-base: oklch(from var(--cms-link, var(--color)) max(l, .4) max(c, .15) h);
+  /* heads, dark in both schemes. Mixed here: a customer page may bring a u2 without the color steps */
+  --cms-dark: color-mix(in oklch, var(--color), #000 60%);
   /* access levels: none, read, edit (--cms-access-2, above), admin */
   --cms-access-0: var(--gray);
   --cms-access-1: var(--green);
@@ -56,8 +61,14 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
       }
   }
 
-  & a { color: var(--color); text-decoration:none; }
+  & a { color: var(--cms-link, var(--color)); text-decoration:none; }
   & a:hover { text-decoration:underline; }
+  & button, & .btn { color: var(--cms-on-color, var(--color-bg)); }
+  /* a badge may have a color of its own; unset without --cms-flip. Doubled: u2 loads its sheet later */
+  & .u2-badge.u2-badge {
+    --on-color: oklch(from var(--color) clamp(0, (var(--cms-flip) - l) * 1000, 1) 0 0);
+    color: var(--on-color, var(--color-bg));
+  }
   & small { color: var(--gray); }
 
   & :is(input, textarea, select):not([type=range]):user-invalid { border-color: var(--red); }
@@ -76,7 +87,7 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
     --u2-Gap: .9rem;
     & > tbody > tr:is(:hover, .active) { background-color: var(--color-area); }
     & > tbody > tr > * {
-      border-top: 1px solid var(--gray-lighter);
+      border-top: 1px solid var(--color-2, #8884);
       vertical-align: middle;
     }
     &.-noborder > tbody > tr > * { border-top: 0; }
@@ -104,8 +115,8 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
     & > * { padding:1.2rem; margin:0;}
     & > :is(header, .-head) {
       padding-block: .8rem;
-      background: var(--color-darker);
-      color: var(--color-bg);
+      background: var(--cms-dark);
+      color: #fff;
       display:flex;
       justify-content: space-between;
       align-items: center;
@@ -130,8 +141,8 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
     & > .-head {
       align-items: center;
       justify-content: space-between;
-      background: var(--color-darker);
-      color: var(--color-bg);
+      background: var(--cms-dark);
+      color: #fff;
       padding: .7rem 1rem;
       margin-bottom: 1px;
       font-weight: bold;
@@ -143,7 +154,7 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
   & u2-ico[icon="delete"] { color: var(--red); }
   & u2-accordion {
     &::part(item) {
-      background-color: var(--gray-lighter);
+      background-color: var(--color-area);
       border-radius: var(--radius);
     }
     &::part(trigger) {
@@ -174,7 +185,7 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
   background:var(--cms-color);
   border-radius:.9375rem;
   text-align:center;
-  color:#fff;
+  color:var(--cms-on-color, #fff);
   opacity:0;
   pointer-events:none;
   transition-property: transform, opacity;
@@ -188,8 +199,8 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
     transform:scale(1.2);
   }
   &[data-type=info]    { background: var(--color, var(--cms-color)); }
-  &[data-type=warning] { background: var(--orange, #dd8E00); }
-  &[data-type=error]   { background: var(--red, #aa0018); }
+  &[data-type=warning] { background: var(--orange, #dd8E00); color:#fff; }
+  &[data-type=error]   { background: var(--red, #aa0018); color:#fff; }
 }
 
 /* File previews: the boxes of THUMB_SIZES (cms/api-exports.ts), the preview fits inside. */

@@ -149,7 +149,7 @@ if (cfg) {
       body.append(grid, actions);
       if (res.pending?.length) {
         const listWrap = document.createElement("div");
-        listWrap.style.cssText = "margin-top:.85rem;padding-top:.75rem;border-top:1px solid var(--gray-lighter,color-mix(in srgb,currentColor 12%,transparent));display:grid;gap:.35rem;font-size:.875em";
+        listWrap.style.cssText = "margin-top:.85rem;padding-top:.75rem;border-top:1px solid var(--color-2,color-mix(in srgb,currentColor 12%,transparent));display:grid;gap:.35rem;font-size:.875em";
         const h = document.createElement("strong");
         h.textContent = L.pending || "Pending Comments";
         listWrap.append(h);

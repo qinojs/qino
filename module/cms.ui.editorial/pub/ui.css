@@ -37,11 +37,14 @@
   color-scheme: light dark;
 
   /* warm archival palette & u2 tokens */
-  --rail: #1a231e;
+  --rail-chosen: oklch(from var(--cms-chosen) .25 .015 h);
+  --rail: var(--rail-chosen, #1a231e);
   --terracotta: light-dark(#b54a28, #dc8364);
-  --forest: light-dark(#1f4d3a, #89bfa2);
-  --forest-hover: light-dark(#163a2b, #9ed0b5);
-  --btn-ink: light-dark(#fbf9f4, #121714);
+  --forest: var(--cms-chosen, light-dark(#1f4d3a, #89bfa2));
+  --forest-ink: var(--cms-link, var(--forest)); /* as text and hairline */
+  --forest-hover-chosen: oklch(from var(--cms-chosen) calc(l * .9) c h);
+  --forest-hover: var(--forest-hover-chosen, light-dark(#163a2b, #9ed0b5));
+  --btn-ink: var(--cms-on-color, light-dark(#fbf9f4, #121714));
 
   --color-bg: light-dark(#fbf9f4, #1c1916);
   --color-text: light-dark(#1d1a16, #ede7dc);
@@ -49,7 +52,7 @@
   --color-line: light-dark(#d7cfc0, #36302a);
   --color-line-strong: light-dark(#b9ae9b, #4f473e);
   --gray: light-dark(#6c6356, #a3998b);
-  --link: light-dark(#1f4d3a, #9ed0b5);
+  --link: var(--cms-link, light-dark(#1f4d3a, #9ed0b5));
   --accent: var(--terracotta);
   --palette-base: light-dark(oklch(.5 .14 250), oklch(.73 .14 250));
 
@@ -111,7 +114,7 @@
     &:not(:disabled):hover {
       background: var(--forest-hover);
       border-color: var(--forest-hover);
-      box-shadow: 0 2px 8px -2px light-dark(rgb(31 77 58 / .35), rgb(137 191 162 / .28));
+      box-shadow: 0 2px 8px -2px light-dark(rgb(from var(--forest) r g b / .35), rgb(from var(--forest) r g b / .28));
     }
     &:not(:disabled):active { box-shadow: inset 0 1px 3px rgb(0 0 0 / .28); }
     &:focus-visible { outline: 2px solid var(--terracotta); outline-offset: 2px; }
@@ -240,7 +243,7 @@
     letter-spacing: .02em;
     font-variant-numeric: tabular-nums;
     padding-inline: .6em;
-    color: light-dark(#fbf9f4, #141210);
+    color: var(--on-color, light-dark(#fbf9f4, #141210));
   }
   & u2-alert {
     background: color-mix(in oklab, var(--color-bg), var(--terracotta) 10%);
@@ -314,7 +317,7 @@
       &::after { content: "→"; margin-inline-start: auto; font-family: var(--font-1); font-size: .78em; color: var(--gray); transition: color .15s; }
       &:hover {
         background: color-mix(in oklab, var(--color-area), transparent 45%);
-        color: var(--forest);
+        color: var(--forest-ink);
         text-decoration: none;
         &::after { color: var(--terracotta); }
       }
@@ -350,7 +353,7 @@
   bottom: calc(var(--rem) * 1.15);
   border-radius: calc(var(--rem) * .25);
   border: 1px solid rgb(237 231 220 / .16);
-  background: #1a231e;
+  background: var(--rail);
   color: #ede7dc;
   font-size: calc(var(--rem) * .9);
   letter-spacing: .01em;
@@ -388,7 +391,7 @@ html.qgCMS {
       height: 1.65rem;
       & path[fill="#282929"] { fill: var(--color-text); }
       & path[fill="#fffffe"] { fill: var(--sidebar-bg); }
-      & path[fill="#d01f2b"] { fill: var(--forest); }
+      & path[fill="#d01f2b"] { fill: var(--forest-ink); }
       & path[fill="#ad1a24"] { fill: var(--terracotta); }
     }
   }
@@ -427,7 +430,7 @@ html.qgCMS {
     }
     & .-item.-active.-hasSub {
       background: color-mix(in oklab, var(--color-area), transparent 35%);
-      box-shadow: inset 2px 0 var(--forest);
+      box-shadow: inset 2px 0 var(--forest-ink);
     }
   }
 
@@ -643,7 +646,7 @@ html.qgCMS {
       box-shadow: inset -3px 0 var(--terracotta);
     }
     & .-title { color: var(--color-text); }
-    & .-title:hover { font-weight: inherit; color: var(--forest); text-decoration: none; }
+    & .-title:hover { font-weight: inherit; color: var(--forest-ink); text-decoration: none; }
     & [aria-selected="true"] > .-title { color: var(--color-text); font-weight: 600; }
     & [aria-selected="true"] > .-title::after { content: ""; }
   }
@@ -651,7 +654,7 @@ html.qgCMS {
   /* editorial brass/parchment toggle switch */
   .qgCMS_editmode_switch {
     & div {
-      background: #1a231e;
+      background: var(--rail);
       border: 1px solid rgb(237 231 220 / .22);
       box-shadow: none;
     }
@@ -664,7 +667,7 @@ html.qgCMS {
   #qgCmsContPosMenu {
     border-radius: var(--radius);
     padding: calc(var(--rem) * .26) calc(var(--rem) * .55);
-    color: light-dark(#fbf9f4, #121714);
+    color: var(--btn-ink);
     border: 1px solid light-dark(rgb(237 231 220 / .16), rgb(0 0 0 / .2));
     box-shadow: 0 calc(var(--rem) * .4) calc(var(--rem) * 1.2) rgb(0 0 0 / .32);
   }

@@ -124,7 +124,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
     </nav>
     <div id=toolbar class=u2-flex>
       <u2-breadcrumb>${pathHtml}</u2-breadcrumb>
-      <!--input type=search id=search placeholder="Search..." style="width:100%; max-width:20rem; background:var(--color-light); border:0; border-radius: var(--radius);"-->
+      <!--input type=search id=search placeholder="Search..." style="width:100%; max-width:20rem; background:var(--color-3); border:0; border-radius: var(--radius);"-->
       <div style="margin-left:auto; display:flex; align-items:center; gap:.5rem">
         ${langHtml ? html`<nav aria-label=Languages><ul>${langHtml}</ul></nav>` : ""}
         <div shape=circle size=32>

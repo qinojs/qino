@@ -32,6 +32,10 @@ export const settingsSchema = {
             type: "string",
             description: "Name of the active CMS UI module, e.g. cms.ui.clean: its pub/ui.css goes on top of the default UI. Empty = the default UI.",
         },
+        uiColor: {
+            type: "string",
+            description: "Main color of the CMS UI as #rrggbb. Empty = the UI's own.",
+        },
         models: {
             type: "string",
             description: "Default module list for new content.",
