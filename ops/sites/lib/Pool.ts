@@ -76,6 +76,7 @@ export class Pool {
   #held = new Set<string>(); // being locked or removed
   #usage = new Map<string, Usage>();
   #spare?: Promise<string | undefined>; // the folder of a site built ahead, without an owner
+  #tick?: ReturnType<typeof setInterval>;
   #keys = new Map<string, { name: string; expires: number; superuser: boolean }>(); // of `enter`
 
   constructor(config: Partial<typeof DEFAULTS> & { dir: string; url: string }) {
@@ -284,6 +285,8 @@ export class Pool {
 
   /** Stops every site. */
   async close(): Promise<void> {
+    clearInterval(this.#tick);
+    this.#tick = undefined;
     for (const [name, site] of this.#awake) this.#sleep(name, site);
     await Promise.all([this.#spare, ...this.#stopping.values()]);
   }
@@ -502,7 +505,7 @@ export class Pool {
     await this.listen(socket);
     sys.serve({ port, hostname }, this.fetch);
     this.prepare();
-    setInterval(() => {
+    this.#tick = setInterval(() => {
       this.tidy();
       this.prepare();
     }, TICK);

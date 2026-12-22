@@ -157,7 +157,8 @@ export class MediaPool extends EventTarget {
 
   /** Probe metadata (duration, dimensions, audio) and register runtime handles for an asset. */
   async prepare(mediaItem, blob = null) {
-    if (this.#entries.has(mediaItem.id)) return this.#entries.get(mediaItem.id);
+    const existing = this.#entries.get(mediaItem.id);
+    if (existing) return existing;
     const url = blob ? URL.createObjectURL(blob) : mediaItem.url;
     const entry = {
       id: mediaItem.id,
@@ -223,7 +224,8 @@ export class MediaPool extends EventTarget {
   getClipVideo(clipId, mediaId) {
     const entry = this.#entries.get(mediaId);
     if (!entry || entry.kind !== "video") return null;
-    if (this.#clipVideos.has(clipId)) return this.#clipVideos.get(clipId);
+    const existing = this.#clipVideos.get(clipId);
+    if (existing) return existing;
     if (entry.video && ![...this.#clipVideos.values()].includes(entry.video)) {
       this.#clipVideos.set(clipId, entry.video);
       return entry.video;

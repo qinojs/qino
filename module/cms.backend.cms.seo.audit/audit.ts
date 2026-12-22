@@ -107,8 +107,8 @@ export async function runSiteAudit(app: App, base: string, lang: string): Promis
   }
 
   // Sort pages with errors first, then by number of findings
-  const errCount = (p: PageIssue) => p.issues.filter((i) => i.severity === "error").length;
-  pageIssues.sort((a, b) => errCount(b) - errCount(a) || b.issues.length - a.issues.length);
+  const errors = new Map(pageIssues.map((p) => [p, p.issues.reduce((n, i) => n + (i.severity === "error" ? 1 : 0), 0)]));
+  pageIssues.sort((a, b) => errors.get(b)! - errors.get(a)! || b.issues.length - a.issues.length);
 
   // Score calculation: start at 100, deduct for failed technical checks & on-page error/warning ratio
   let score = 100;
@@ -118,7 +118,8 @@ export async function runSiteAudit(app: App, base: string, lang: string): Promis
     else if (c.severity === "warn") score -= 8;
   }
   if (pages.length) {
-    const errorPages = pageIssues.filter((p) => p.issues.some((i) => i.severity === "error")).length;
+    let errorPages = 0;
+    for (const count of errors.values()) if (count) errorPages++;
     const warnPages = pageIssues.length - errorPages;
     score -= Math.round((errorPages / pages.length) * 30 + (warnPages / pages.length) * 15);
   }

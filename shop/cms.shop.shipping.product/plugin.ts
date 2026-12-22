@@ -5,10 +5,6 @@ import type { Order, ShippingProvider } from "@qino/qino/cms.shop";
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
-/** What a line ships for: the rate of the highest step its amount reaches; none below the first. */
-const rateOf = (app: App, product: unknown, quantity: number) =>
-  app.db.one`SELECT price FROM shop_shipping_product WHERE product_id = ${product} AND min_quantity <= ${quantity} ORDER BY min_quantity DESC LIMIT 1`;
-
 /** Delivery by the products: every line adds the rate of its product for its amount. */
 export const shippingProvider: ShippingProvider = {
   name: "product",
@@ -23,8 +19,17 @@ export const shippingProvider: ShippingProvider = {
   all: () => [{ name: "", label: "" }],
 
   async cost(app: App, order: Order) {
+    const lines = await order.lines();
+    const ids = [...new Set(lines.map((l) => l.product_id))];
+    if (!ids.length) return 0;
+    const rows = await app.db.query`SELECT product_id, min_quantity, price FROM shop_shipping_product WHERE ${sql.in("product_id", ids)} ORDER BY min_quantity DESC`;
+    const rates = new Map<string, { min: number; price: number }[]>();
+    for (const r of rows) rates.getOrInsert(String(r.product_id), []).push({ min: Number(r.min_quantity), price: Number(r.price) });
     let cost = 0;
-    for (const line of await order.lines()) cost += Number(await rateOf(app, line.product_id, Number(line.quantity)) ?? 0);
+    for (const l of lines) {
+      const qty = Number(l.quantity);
+      cost += rates.get(String(l.product_id))?.find((r) => r.min <= qty)?.price ?? 0;
+    }
     return cost;
   },
 };

@@ -44,6 +44,7 @@ export class FileTransformer {
   timeout: number;
   #transformers: TransformerDef[] = [];
   #running = new Map<string, Promise<TransformResult>>();
+  #unchanged = new Set<string>();
   #ocrEngines: OcrEngine[] = [];
   #transcriptEngines: TranscriptEngine[] = [];
 
@@ -142,6 +143,7 @@ export class FileTransformer {
     for (const k of [...props].sort()) if (opts[k] !== undefined) parts.push(`${k}=${opts[k]}`);
     parts.push(await this.#toolchain(), accepts(accept, opts));
     const cacheKey = createHash('sha1').update(parts.join('|')).digest('hex');
+    if (this.#unchanged.has(cacheKey)) return { path: sourcePath, mime, transformed: false, key: cacheKey };
     const run = async (): Promise<TransformResult> => {
       const cachePath = nodePath.join(this.cacheDir, `tf_${cacheKey}`);
       const metaPath = `${cachePath}.mime`;
@@ -172,6 +174,8 @@ export class FileTransformer {
           if (await transformer.handles(ctx)) await transformer.transform(ctx);
 
         if (ctx.currentPath === sourcePath) {
+          if (this.#unchanged.size >= 1000) this.#unchanged.delete(this.#unchanged.values().next().value!);
+          this.#unchanged.add(cacheKey);
           return { path: sourcePath, mime, transformed: false, key: cacheKey };
         }
 

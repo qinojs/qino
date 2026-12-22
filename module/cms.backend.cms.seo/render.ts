@@ -14,7 +14,7 @@ import {
   services,
 } from "@qino/qino/seo";
 
-import type { Ctx, HtmlString } from "@qino/qino";
+import type { App, Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const NS = "cms.backend.cms.seo";
@@ -48,73 +48,72 @@ export function renderRobotsPreview(_node: Node, { ctx }: { ctx: Ctx }): Promise
 }
 
 /** Renders Google + Bing plus any other active meta verifications, keeping the table concise. */
+function metaListHtml(meta: Record<string, string>): HtmlString {
+  const keys = [...PINNED_META, ...Object.keys(meta).filter((k) => !PINNED_META.has(k))];
+  return html`<table class=u2-table>
+    <tbody>
+      ${keys.map((key) => {
+        const preset = PRESET_META_MAP.get(key);
+        const val = meta[key] ?? "";
+        const pinned = PINNED_META.has(key);
+        return html`<tr ${val ? "data-active" : ""}>
+          <th>
+            <label for="seo-meta-${key}">${preset?.label ?? key}</label>${extLink(preset?.url)}
+            <br><small><code>${key}</code></small>
+          <td><input id="seo-meta-${key}" data-meta="${key}" value="${val}" placeholder="${preset?.placeholder ?? "Verification code"}">
+          <td class=-btns>${!pinned ? html`<button type=button class=u2-unstyle data-delete-meta="${key}" title="Delete"><u2-ico icon=delete>✕</u2-ico></button>` : ""}`;
+      })}
+    </tbody>
+  </table>`;
+}
+
 export function renderMetaList(node: Node): Promise<HtmlString> {
-  return node.app.t.with(NS, async () => {
-    const meta = await readSeoMap(node.app, "meta");
-    const keys = [...PINNED_META, ...Object.keys(meta).filter((k) => !PINNED_META.has(k))];
-    return html`<table class=u2-table>
-      <tbody>
-        ${keys.map((key) => {
-          const preset = PRESET_META_MAP.get(key);
-          const val = meta[key] ?? "";
-          const pinned = PINNED_META.has(key);
-          return html`<tr ${val ? "data-active" : ""}>
-            <th>
-              <label for="seo-meta-${key}">${preset?.label ?? key}</label>${extLink(preset?.url)}
-              <br><small><code>${key}</code></small>
-            <td><input id="seo-meta-${key}" data-meta="${key}" value="${val}" placeholder="${preset?.placeholder ?? "Verification code"}">
-            <td class=-btns>${!pinned ? html`<button type=button class=u2-unstyle data-delete-meta="${key}" title="Delete"><u2-ico icon=delete>✕</u2-ico></button>` : ""}`;
-        })}
-      </tbody>
-    </table>`;
-  });
+  return node.app.t.with(NS, async () => metaListHtml(await readSeoMap(node.app, "meta")));
 }
 
 /** Renders only active analytics/heatmap/marketing services so unused platforms don't clutter the UI. */
+function serviceListHtml(app: App, values: Record<string, string>, all = services(app)): Promise<HtmlString> {
+  const active = all.filter((s) => values[s.id]);
+  if (!active.length) {
+    return html.async`<div class=-body><small>${app.t`No analytics or marketing tags active yet. Choose a service below or paste a snippet above.`}</small></div>`;
+  }
+  return Promise.resolve(html`<table class=u2-table>
+    <tbody>
+      ${active.map((s) => html`<tr data-active>
+        <th>
+          <label for="seo-svc-${s.id}">${s.label}</label>${extLink(s.url)}
+          ${s.hint ? html`<br><small>${s.hint}</small>` : ""}
+        <td><input id="seo-svc-${s.id}" data-service="${s.id}" value="${values[s.id]}" placeholder="${s.placeholder}">
+        <td class=-btns><button type=button class=u2-unstyle data-delete-service="${s.id}" title="Delete"><u2-ico icon=delete>✕</u2-ico></button>`)}
+    </tbody>
+  </table>`);
+}
+
 export function renderServiceList(node: Node): Promise<HtmlString> {
-  return node.app.t.with(NS, async () => {
-    const t = node.app.t;
-    const all = services(node.app);
-    const values = await readSeoMap(node.app, "services");
-    const active = all.filter((s) => values[s.id]);
-    if (!active.length) {
-      return html.async`<div class=-body><small>${t`No analytics or marketing tags active yet. Choose a service below or paste a snippet above.`}</small></div>`;
-    }
-    return html`<table class=u2-table>
-      <tbody>
-        ${active.map((s) => html`<tr data-active>
-          <th>
-            <label for="seo-svc-${s.id}">${s.label}</label>${extLink(s.url)}
-            ${s.hint ? html`<br><small>${s.hint}</small>` : ""}
-          <td><input id="seo-svc-${s.id}" data-service="${s.id}" value="${values[s.id]}" placeholder="${s.placeholder}">
-          <td class=-btns><button type=button class=u2-unstyle data-delete-service="${s.id}" title="Delete"><u2-ico icon=delete>✕</u2-ico></button>`)}
-      </tbody>
-    </table>`;
-  });
+  return node.app.t.with(NS, async () => serviceListHtml(node.app, await readSeoMap(node.app, "services")));
+}
+
+function filesHtml(app: App, appUrl: string, files: Record<string, string>): Promise<HtmlString> {
+  const entries = Object.entries(files).sort(([a], [b]) => a.localeCompare(b));
+  if (!entries.length) return Promise.resolve(html``);
+  return html.async`<table class=u2-table>
+    <thead><tr>
+      <th>${app.t`File`}
+      <th>${app.t`Preview`}
+      <th>
+    <tbody>
+      ${entries.map(([path, content]) => html`<tr>
+        <td><a href="${appUrl}${path}" target=_blank><code>${path}</code></a>
+        <td><small>${content.slice(0, 60)}${content.length > 60 ? "…" : ""}</small>
+        <td class=-btns>
+          <button type=button class=u2-unstyle data-edit-file="${path}" data-content="${content}" title="Edit"><u2-ico icon=edit>✎</u2-ico></button>
+          <button type=button class=u2-unstyle data-delete-file="${path}" title="Delete"><u2-ico icon=delete>✕</u2-ico></button>`)}
+    </tbody>
+  </table>`;
 }
 
 export function renderFiles(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
-  return node.app.t.with(NS, async () => {
-    const t = node.app.t;
-    const appUrl = ctx.req.appUrl;
-    const files = await readSeoMap(node.app, "files");
-    const entries = Object.entries(files).sort(([a], [b]) => a.localeCompare(b));
-    if (!entries.length) return html``;
-    return html.async`<table class=u2-table>
-      <thead><tr>
-        <th>${t`File`}
-        <th>${t`Preview`}
-        <th>
-      <tbody>
-        ${entries.map(([path, content]) => html`<tr>
-          <td><a href="${appUrl}${path}" target=_blank><code>${path}</code></a>
-          <td><small>${content.slice(0, 60)}${content.length > 60 ? "…" : ""}</small>
-          <td class=-btns>
-            <button type=button class=u2-unstyle data-edit-file="${path}" data-content="${content}" title="Edit"><u2-ico icon=edit>✎</u2-ico></button>
-            <button type=button class=u2-unstyle data-delete-file="${path}" title="Delete"><u2-ico icon=delete>✕</u2-ico></button>`)}
-      </tbody>
-    </table>`;
-  });
+  return node.app.t.with(NS, async () => filesHtml(node.app, ctx.req.appUrl, await readSeoMap(node.app, "files")));
 }
 
 export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
@@ -228,7 +227,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
 
       <div class=u2-card>
         <div class=-head>${t`Verification & ownership`} <small data-status aria-live=polite></small></div>
-        <div cms-part=metaList>${renderMetaList(node)}</div>
+        <div cms-part=metaList>${metaListHtml(meta)}</div>
         <div class=-body>
           <form data-add-meta class=-stack>
             <div class=-row>
@@ -254,7 +253,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
 
       <div class=u2-card>
         <div class=-head>${t`Analytics, heatmaps & tags`} <small data-status aria-live=polite></small></div>
-        <div cms-part=serviceList>${renderServiceList(node)}</div>
+        <div cms-part=serviceList>${serviceListHtml(app, svcValues, allServices)}</div>
         <div class=-body>
           <form data-add-service class=-stack>
             <div class=-row>
@@ -279,7 +278,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
 
       <div class=u2-card>
         <div class=-head>${t`Verification & standard files`} <small data-status aria-live=polite></small></div>
-        <div cms-part=files>${renderFiles(node, { ctx })}</div>
+        <div cms-part=files>${filesHtml(app, appUrl, files)}</div>
         <div class=-body>
           <form data-add-file class=-stack>
             <div class=-row>

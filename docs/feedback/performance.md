@@ -41,7 +41,6 @@ Remaining server and frontend/browser performance improvements measured against 
 | 317. Ungecachte Disk-I/O & `magick identify` im Request-Pfad | *** | *** | 9 | +40 |
 | 341. Request-Pfad & N+1 in CMS/Core (`Node.html`, `dbfiles`, `dbtable`, `Intl`, DNS) | *** | *** | 9 | +50 |
 | 171. CMS-Baum macht N+1-Queries | **** | **** | 8 | +140 |
-| 351. Produktversand fragt Tarife einzeln pro Warenkorbposition ab | ** | ** | 8 | +10 |
 | 352. Einzelner Tool-Aufruf baut alle API-Tool-Schemas | ** | ** | 8 | +10 |
 | 278. Extrahierter Dateitext gehört nicht in die Zeile `file` | ** | *** | 6 | +40 |
 | 322. N+1-Queries & blockierende Aufrufe in Modulen | *** | **** | 6 | +80 |
@@ -92,10 +91,6 @@ Alle Tree-Serialisierer laufen über `treeToJson()`, das Kinder, Titel und Acces
 
 Vorschlag: Teilbäume ebenenweise laden, Titel/Access gebündelt holen oder die Caches vorfüllen.
 
-### 351. Produktversand fragt Tarife einzeln pro Warenkorbposition ab
-
-[shippingProvider.cost()](../../shop/cms.shop.shipping.product/plugin.ts#L25) wartet pro Position auf eine eigene Tarifabfrage, auch bei wiederholter Produkt-ID. Die relevanten Staffeln gesammelt laden und pro Position die höchste erreichte Mindestmenge wählen. Zwei Positionen desselben Produkts mit verschiedenen Mengen sowie Mengen unter der ersten Staffel testen.
-
 ### 352. Einzelner Tool-Aufruf baut alle API-Tool-Schemas
 
 [mcp/mod.ts#L92](../../module/mcp/mod.ts#L92) ruft pro `tools/call` `toTools(ctx.app.apiTree).find(…)` auf und baut dafür die Tools samt JSON-Schemas des ganzen Baums. Dasselbe in [cms.backend.ai.agents/plugin.ts#L511](../../module/cms.backend.ai.agents/plugin.ts#L511) (`vars.run`).
@@ -103,9 +98,7 @@ Vorschlag: Teilbäume ebenenweise laden, Titel/Access gebündelt holen oder die 
 ### 322. N+1-Queries & blockierende Aufrufe in Modulen
 
 - Die [KI-Proxy-Liste](../../ops/cms.backend.ai.proxy/plugin.ts#L39) lädt alle Clients und ruft je Client [drei weitere Abfragen](../../ops/ai.proxy/lib/clients.ts#L79) ab. Bei 100 Clients sind das 301 Abfragen.
-- Die [SEO-Übersicht](../../module/cms.backend.cms.seo/render.ts#L133) liest Meta-Tags, Dateien und Dienste ein. Die eingebetteten Listen für [Meta-Tags](../../module/cms.backend.cms.seo/render.ts#L53), [Dateien](../../module/cms.backend.cms.seo/render.ts#L100) und [Dienste](../../module/cms.backend.cms.seo/render.ts#L78) bauen dieselben Maps beim vollständigen Rendern erneut auf.
 - [SEO Insights](../../module/cms.backend.cms.seo.insights/insights.ts#L330) ermittelt die stärkste Quelle aller Einstiegsseiten, zeigt aber nur 15 an. Im Vergleich mit synthetischen Daten war die Auswahl vor der Quellensuche bei grossen Listen schneller, bei kleinen unter Bun teils langsamer.
-- Das [SEO-Audit](../../module/cms.backend.cms.seo.audit/audit.ts#L110) erzeugt pro Sortiervergleich zwei temporäre Arrays, um die Fehler beider Seiten erneut zu zählen.
 
 [cms.accessRules/plugin.ts#L42-L60](../../module/cms.accessRules/plugin.ts#L42-L60), [DbTextManager.ts#L58-L67](../../module/core/lib/DbTextManager.ts#L58-L67), [cms.shop.mail/plugin.ts#L62-L64](../../shop/cms.shop.mail/plugin.ts#L62-L64) (blockierender SMTP), [cms.shop.minimum/plugin.ts#L22-L28](../../shop/cms.shop.minimum/plugin.ts#L22-L28), [cms.shop.options/plugin.ts#L15-L20](../../shop/cms.shop.options/plugin.ts#L15-L20), [cms.cont.shop.cart/plugin.ts#L32-L43](../../shop/cms.cont.shop.cart/plugin.ts#L32-L43), [cms.cont.dbtable/lib/types.ts#L94-L108](../../module/cms.cont.dbtable/lib/types.ts#L94-L108), sequenzielle `await t` in ~12 `cms.cont.my.*`-Skripten ([cms.cont.my.totp/pub/main.js#L17-L33](../../module/cms.cont.my.totp/pub/main.js#L17-L33)), [ai.user_memory/plugin.ts#L63-L70](../../module/ai.user_memory/plugin.ts#L63-L70), [translate.export/plugin.ts#L47-L53](../../module/cms.backend.config.translate.export/plugin.ts#L47-L53), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (N+1 Subscription-Scans bei `sync()`), [ai.embed/mod.ts#L55-L57](../../module/ai.embed/mod.ts#L55-L57) (redundante `candidates()`-Query), [wp.workflow/plugin.ts#L53-L59](../../wp/wp.workflow/plugin.ts#L53-L59) (N+1 auf `?wp_preview=`), Admin-Perf: [superuser.module/stores.ts#L159](../../module/cms.backend.superuser.module/stores.ts#L159), [superuser.db.score/render.ts#L36-L41](../../module/cms.backend.superuser.db.score/render.ts#L36-L41), [cms.backend.ai/render.ts#L186-L254](../../module/cms.backend.ai/render.ts#L186-L254), [cms.backend.ai/lib/sources.ts#L258-L262](../../module/cms.backend.ai/lib/sources.ts#L258-L262), [ai/lib/batch.ts#L64](../../module/ai/lib/batch.ts#L64).
 
@@ -114,7 +107,3 @@ Vorschlag: Teilbäume ebenenweise laden, Titel/Access gebündelt holen oder die 
 `file.text` hält den extrahierten Text einer Datei als Suchindex ([DbFileManager.ts](../../module/core/lib/DbFileManager.ts#L325)). Jedes `SELECT f.*` (Dateiliste `LIMIT 1000`, Filebrowser `LIMIT 500`, CMS-Dateisuche) lädt den Volltext jeder Zeile mit, ohne ihn je zu rendern; deshalb deckelt `MAX_TEXT` bei 8'000 Zeichen.
 
 Vorschlag: eigene Tabelle für den Text (Schlüssel `file_id` oder `md5` noch zu entscheiden), Fulltext-Index dort, Suche per Join. `file.*` wird wieder leicht und `hpos`/`vpos` bleiben unberührt.
-
-### Kleinigkeiten
-
-- [ops/sites/lib/Pool.ts#L505](../../ops/sites/lib/Pool.ts#L505): das Wartungsintervall wird nie gestoppt und kann während `close()` noch einmal laufen.
