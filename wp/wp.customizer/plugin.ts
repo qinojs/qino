@@ -27,7 +27,7 @@ const safeCss = (v: unknown) => String(v ?? "").replace(/[;{}<>]/g, "").trim();
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.on("html-ready", async ({ ctx }) => {
-    const { mainNode } = cmsCtx(ctx);
+    const { mainNode, editmode } = cmsCtx(ctx);
     if (!mainNode || mainNode.vs.module === "cms.layout.backend") return; // cms pages only, not e.g. /authorize
     const set = app.settings["wp.customizer"];
     const [preset, primary, accent, bg, fg, font, radius, width] = await Promise.all([
@@ -61,7 +61,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (t.bg || t.fg || t.font) {
       rules.push(`body{${t.bg ? `background:${t.bg};` : ""}${t.fg ? `color:${t.fg};` : ""}${t.font ? `font-family:${t.font};` : ""}}`);
     }
-    if (t.primary && !cmsCtx(ctx).editmode) rules.push(`a{color:${t.primary}}`);
+    if (t.primary && !editmode) rules.push(`a{color:${t.primary}}`);
     ctx.res.html.inlineStyles.add(rules.join("\n"));
   }, { signal });
 }

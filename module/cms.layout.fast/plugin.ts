@@ -46,11 +46,9 @@ const cleanColor = (v: unknown) => String(v ?? "").replace(/[^\w#(),.%\s-]/g, ""
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const app = node.app;
   const brand = app.settings.identity;
-  const layoutPromise = node.cms.layoutPage(node.module!.name);
-
   // Fetch brand settings, layout page and main content concurrently.
   const [layout, name, accent, bg, main] = await Promise.all([
-    layoutPromise,
+    node.cms.layoutPage(node.module!.name),
     Promise.resolve(brand?.name).catch(() => ""),
     Promise.resolve(brand?.brand?.primaryColor).catch(() => ""),
     Promise.resolve(brand?.brand?.backgroundColor).catch(() => ""),
@@ -62,10 +60,8 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     layout.cont("foot").then((c) => c.html()),
   ]);
 
-  const vars = [
-    cleanColor(accent) && `--c-acc:${cleanColor(accent)}`,
-    cleanColor(bg) && `--c-bg:${cleanColor(bg)}`,
-  ].filter(Boolean);
+  const acc = cleanColor(accent), bgc = cleanColor(bg);
+  const vars = [acc && `--c-acc:${acc}`, bgc && `--c-bg:${bgc}`].filter(Boolean);
   ctx.res.html.inlineStyles.add(vars.length ? `:root{${vars.join(";")}}${CSS}` : CSS);
 
   const label = String(name ?? "").trim() || "Home";

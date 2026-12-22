@@ -187,9 +187,9 @@ async function nameError(app: App, name: string) {
   const t = app.t.in(NAME);
   const reserved = String(await app.settings[NAME].reserved ?? "").split(/[\s,]+/);
   switch (reserved.includes(name) ? "taken" : await ask(app, "check", { name })) {
-    case "invalid": return await t`The address needs 3 to 40 characters: lower-case letters, digits and single hyphens.`;
-    case "taken": return await t`This address is already taken.`;
-    case "full": return await t`All places are taken at the moment.`;
+    case "invalid": return t`The address needs 3 to 40 characters: lower-case letters, digits and single hyphens.`;
+    case "taken": return t`This address is already taken.`;
+    case "full": return t`All places are taken at the moment.`;
   }
 }
 

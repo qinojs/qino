@@ -97,6 +97,6 @@ export function htmlToText(html: string): string {
   parser.write(html.replace(/\r\n?/g, "\n"));
   parser.end();
   // non-breaking spaces become normal spaces
-  return out.replace(/\u00a0/g, " ").replace(PADDING, "")
+  return out.replaceAll("\u00a0", " ").replace(PADDING, "")
     .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }

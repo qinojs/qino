@@ -46,7 +46,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const topPages: { id: number; title: string }[] = [{ id: 1, title: "Root (Home)" }];
   for (const child of (await root.children({ type: "p" })).values()) {
     const cname = String(child.vs.name ?? "");
-    if (["backend", "system"].includes(cname)) continue;
+    if (cname === "backend" || cname === "system") continue;
     const title = (await child.showTitle()).plain() || cname || `#${child.id}`;
     topPages.push({ id: child.id, title });
   }

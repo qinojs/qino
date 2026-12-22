@@ -436,10 +436,8 @@ export class Order extends ShopRow {
   /** The user's groups — prices and methods may depend on them. */
   grps(): Promise<number[]> { return this.#grps ??= grpsOf(this.$app, this.usr_id); }
 
-  async #lineSums(): Promise<{ name: string; quantity?: number; price: number; taxRate: number }[]> {
-    const lines = [];
-    for (const line of await this.lines()) lines.push({ name: line.name, quantity: Number(line.quantity), price: Number(line.price), taxRate: await line.taxRate() });
-    return lines;
+  #lineSums() {
+    return this.lines().then((ls) => Promise.all(ls.map(async (l) => ({ name: l.name, quantity: Number(l.quantity), price: Number(l.price), taxRate: await l.taxRate() }))));
   }
 
   /** Net, tax and total as fin computes them — tax rounded once per rate. */
@@ -456,16 +454,13 @@ export class Order extends ShopRow {
 
   /** The highest VAT rate of the goods: what delivery and a voucher carry. */
   async taxRate(): Promise<number> {
-    let rate = 0;
-    for (const line of await this.lines()) rate = Math.max(rate, await line.taxRate());
-    return rate;
+    return Math.max(0, ...await Promise.all((await this.lines()).map((l) => l.taxRate())));
   }
 
   /** Delivery methods that fit this order, as `provider.method`. */
   shippings(): Promise<Method[]> { return this.#shippings ??= this.#offerShippings(); }
   async #offerShippings(): Promise<Method[]> {
-    const offered: Method[] = [];
-    for (const p of shippingProviders(this.$app)) offered.push(...named(p, await p.methods(this.$app, this)));
+    const offered = (await Promise.all(shippingProviders(this.$app).map(async (p) => named(p, await p.methods(this.$app, this))))).flat();
     const e = { order: this, methods: await this.#labelled(pick(offered, await listOf(settingsOf(this.$app).shippings))) };
     await this.$app.fire("shop:shippings", e);
     return e.methods;
@@ -627,9 +622,7 @@ const named = (p: ShippingProvider, methods: Method[]): Method[] =>
 
 /** Every delivery method there is, whatever the order — what a shop chooses from. */
 export async function shippingMethods(app: App): Promise<Method[]> {
-  const all: Method[] = [];
-  for (const p of shippingProviders(app)) all.push(...named(p, await p.all(app)));
-  return all;
+  return (await Promise.all(shippingProviders(app).map(async (p) => named(p, await p.all(app))))).flat();
 }
 
 export function registerRows(app: App): void {

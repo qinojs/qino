@@ -60,7 +60,7 @@ export function payerOf(invoice: Row): Payer | undefined {
   const party = JSON.parse(String(invoice.party ?? "null"));
   // a QR bill has one name line: the contact joins it
   const name = [party?.legalName || party?.name, party?.contact].filter(Boolean).join(", ");
-  return party?.name ? { name, address: party.address } : undefined;
+  return name ? { name, address: party.address } : undefined;
 }
 
 /** A new draft. `in` is an invoice received: it keeps the sender's `number`. `listed`: what it lists — a

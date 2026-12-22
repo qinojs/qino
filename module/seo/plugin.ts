@@ -1,4 +1,4 @@
-import { $item, Access, ApiError, App, Ctx, errMsg, hee, Output, s } from "@qino/qino";
+import { $item, Access, ApiError, App, Ctx, ensureSlash, errMsg, hee, Output, s } from "@qino/qino";
 
 import { bingInspectUrl, bingSubmitSitemap, syncBingWebmaster } from "./bing.ts";
 import { gscInspectUrl, gscProperties, rankingOpportunities, rankingSummary, syncSearchConsole } from "./gsc.ts";
@@ -339,7 +339,7 @@ async function buildSiteJsonLd(ctx: Ctx, links: { rel: string; href: string }[])
   const siteName = String(name ?? "").trim();
   if (!siteName) return;
   const rawUrl = String(url ?? "").trim();
-  const siteUrl = rawUrl ? (rawUrl.endsWith("/") ? rawUrl : rawUrl + "/") : (ctx.req.url.origin + ctx.req.appUrl);
+  const siteUrl = rawUrl ? ensureSlash(rawUrl) : (ctx.req.url.origin + ctx.req.appUrl);
   const sameAs = links.filter((l) => l.rel === "me" && /^https?:\/\//i.test(l.href)).map((l) => l.href);
 
   const website: Record<string, unknown> = { "@type": "WebSite", "@id": `${siteUrl}#website`, name: siteName, url: siteUrl };

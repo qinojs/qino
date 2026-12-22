@@ -1,4 +1,4 @@
-import { sql } from "@qino/qino";
+import { ensureSlash, sql } from "@qino/qino";
 
 import { userKey } from "./lib/keys.ts";
 
@@ -14,7 +14,7 @@ export const ROUTE = "ai.proxy/";
 export type Proxy = { url: string; key: string };
 export type Overview = Awaited<ReturnType<typeof overview>>;
 
-const endpoint = (url: string) => url.replace(/\/?$/, "/") + ROUTE;
+const endpoint = (url: string) => ensureSlash(url) + ROUTE;
 
 /** Budgets and use of the client and its users; with `change`, sets a user's budget first (null: the default). */
 export async function users({ url, key }: Proxy, change?: { name: string; budget: number | null }): Promise<Overview> {

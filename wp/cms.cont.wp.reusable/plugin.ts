@@ -91,8 +91,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     try {
       const blockPage = await node.cms.nodeByPath(["system", "reusable", slug]);
       if (blockPage) {
-        blockUrl = await blockPage.url();
-        blockUrl += (blockUrl.includes("?") ? "&" : "?") + "cms_editmode=1";
+        if (edit) {
+          blockUrl = await blockPage.url();
+          blockUrl += (blockUrl.includes("?") ? "&" : "?") + "cms_editmode=1";
+        }
         const flex = await blockPage.cont("main", "cms.cont.flexible");
         content = await flex.html();
       }

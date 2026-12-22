@@ -494,7 +494,7 @@ export class Pool {
     };
     return listen(path, async (verb, args) => {
       if (!Object.hasOwn(verbs, verb)) throw new Error(`unknown verb "${verb}"`);
-      return await verbs[verb](args);
+      return verbs[verb](args);
     });
   }
 

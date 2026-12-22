@@ -205,6 +205,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
     ctx.res.status = 303;
     ctx.res.headers.set("Location", await post.url());
+    return html``;
   }
 
   const perPage = Math.max(1, Number(node.settings.perPage()) || 10);

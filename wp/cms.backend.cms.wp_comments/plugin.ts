@@ -25,8 +25,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   let notice = "";
 
   if (vars.bulk_apply && typeof vars.bulk_action === "string" && STATUSES.has(vars.bulk_action)) {
-    const rawIds = Array.isArray(vars.cids) ? vars.cids : vars.cids ? [vars.cids] : [];
-    const ids = rawIds.map(Number).filter((n) => n > 0);
+    const ids = [vars.cids ?? []].flat().map(Number).filter((n) => n > 0);
     for (const id of ids) {
       await db.table("wp_comment").update(id, { status: vars.bulk_action });
     }

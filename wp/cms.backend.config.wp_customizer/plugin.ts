@@ -1,6 +1,5 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { cms as cmsOf } from "@qino/qino/cms";
 
 import { PRESETS } from "../wp.customizer/plugin.ts";
 import manifest from "./manifest.json" with { type: "json" };
@@ -52,7 +51,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const [preset, primary, accent, bg, fg, font, radius, width] = await Promise.all([set.preset, ...KEYS.map((k) => set[k])]);
   const activePreset = String(preset || "none");
   const base = PRESETS[activePreset] ?? PRESETS.none;
-  const cm = cmsOf(app);
+  const cm = node.cms;
   const showcase = await cm.nodeByPath(["wp-showcase"]) ?? await cm.nodeByPath(["home"]);
   const previewUrl = showcase ? await showcase.url() : `${ctx.req.appUrl}${ctx.lang}/`;
 

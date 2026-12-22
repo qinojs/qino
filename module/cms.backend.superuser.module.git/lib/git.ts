@@ -70,7 +70,7 @@ export async function reposOf<T>(dirs: Map<string, T>): Promise<Map<string, T[]>
     if (known) { roots.get(known)!.push(holds); continue; }
     const { ok, out } = await git(dir, ["rev-parse", "--show-toplevel"], 5_000);
     if (!ok) continue; // not a repository, or git cannot read it
-    const root = out.endsWith("/") ? out : out + "/";
+    const root = ensureSlash(out);
     roots.getOrInsert(root, []).push(holds);
   }
   return roots;

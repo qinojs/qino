@@ -8,6 +8,7 @@ import type { App } from "@qino/qino";
 // lifetime limits leaked links (whoever opens it is linked). Telegram allows [A-Za-z0-9_-]{1,64}.
 
 const TTL = 15 * 60;
+const ENC = new TextEncoder();
 
 export async function linkToken(app: App, usrId: number): Promise<string> {
   const body = `${usrId}-${unixTime() + TTL}`;
@@ -25,7 +26,6 @@ export async function readLinkToken(app: App, payload: string): Promise<number |
 }
 
 async function sign(app: App, data: string) {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey("raw", enc.encode(await botToken(app)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return b64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(data)))).slice(0, 24);
+  const key = await crypto.subtle.importKey("raw", ENC.encode(await botToken(app)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, ENC.encode(data)))).slice(0, 24);
 }

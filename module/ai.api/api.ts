@@ -6,6 +6,7 @@ import type { ApiTree, Ctx, Params } from "@qino/qino";
 
 // The capabilities for the browser, shaped like their functions. Any signed-in user may call them.
 
+const ENC = new TextEncoder();
 const opts = s.optional(s.object({ model: s.optional(s.string()), prefer: s.optional(s.record(s.number())) }));
 const answer = { messages: s.array(s.record()), temperature: s.optional(s.number()), maxTokens: s.optional(s.number()) };
 const textInput = { ...answer, tools: s.optional(s.array(s.record())) };
@@ -26,10 +27,10 @@ export const api: ApiTree = {
   text: {
     ...capability(ai.text, "Answer the messages", textInput),
     stream: post("Answer the messages as a stream (SSE): { delta } events, then { done } or { error }", { ...textInput, opts }, ({ opts, ...input }, ctx) => {
-      const encoder = new TextEncoder(), abort = new AbortController(); // a closed connection cancels the call
+      const abort = new AbortController(); // a closed connection cancels the call
       throw new Output(new ReadableStream({
         start: async (out) => {
-          const send = (data: unknown) => abort.signal.aborted || out.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
+          const send = (data: unknown) => abort.signal.aborted || out.enqueue(ENC.encode(`data: ${JSON.stringify(data)}\n\n`));
           const onText = (delta: string) => send({ delta });
           await ai.text(ctx.app, { ...input as any, onText }, { ...opts as any, signal: abort.signal })
             .then((done) => send({ done }), (e) => send({ error: e.message }));

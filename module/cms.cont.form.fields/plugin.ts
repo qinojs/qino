@@ -36,7 +36,7 @@ const plain = async (node: Node, name: string) => (await node.showText(name)).pl
  * `plain()`, which would trim them away.
  */
 async function choicesOf(node: Node, name: string) {
-  const lines = (await rawText(node, name + "_options")).replace(/\r/g, "").split("\n").map((c) => c.trim());
+  const lines = (await rawText(node, name + "_options")).replaceAll("\r", "").split("\n").map((c) => c.trim());
   while (lines.at(-1) === "") lines.pop(); // the newline behind the last line is none
   return lines;
 }

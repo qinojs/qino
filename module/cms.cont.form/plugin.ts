@@ -83,7 +83,7 @@ async function send(node: Node, form: Form, attachments: { name: string; content
   let body = String(await node.showText("email_before"));
   for (const [name, value] of Object.entries(form.values)) {
     const label = form.labels[name] || name;
-    body += `<p><b>${hee(label)}</b><br>${hee([value].flat().join(", ")).replace(/\n/g, "<br>")}</p>`;
+    body += `<p><b>${hee(label)}</b><br>${hee([value].flat().join(", ")).replaceAll("\n", "<br>")}</p>`;
   }
   body += String(await node.showText("email_after"));
 

@@ -78,7 +78,7 @@ async function renderContent(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record
 
   const edit = await node.edit();
   const newTitle = String(vars.title ?? "").trim();
-  if (edit && vars.create && newTitle) await create(page, newTitle, ctx);
+  if (edit && vars.create && newTitle) { await create(page, newTitle, ctx); return html``; }
   const heading = edit || (await node.showTitle()).plain() ? node.cms.text(node, "title", { tag: "h1" }) : "";
   const found = await posts(node, !edit, { offset: (pageNo - 1) * LIMIT, limit: LIMIT + 1 });
   const items = found.slice(0, LIMIT).map(async (post) => {

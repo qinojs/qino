@@ -85,7 +85,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
         ? html`<u2-ico class=-subIcon icon="${active ? "expand_less" : "expand_more"}" aria-hidden=true>${active ? "⌃" : "⌄"}</u2-ico>`
         : "";
       const classes = `-item ${active ? "-active" : ""} ${subs.length ? "-hasSub" : ""}`;
-      const current = child.id !== undefined && child.id === page.id ? html` aria-current=page` : "";
+      const current = child.id === page.id ? html` aria-current=page` : "";
       return html`<li><a class="${classes}" style="--level:${level}" href="${await child.url()}"${current}>${icon}${
         await (await child.title()).string()}${subIcon}</a>${sub}`;
     })));

@@ -9,6 +9,7 @@ import type { Reader } from "../mod.ts";
 
 /** A page larger than this is not read. */
 const MAX_SIZE = 5 * 1024 * 1024;
+const DEC = new TextDecoder();
 
 /** The page's <title>, its entities decoded (&auml; is ä). */
 function titleOf(html: string) {
@@ -34,9 +35,8 @@ export async function fetched(url: string): Promise<{ mime: string; bytes: Uint8
 
 export const own: Reader = async (app, url) => {
   const { mime, bytes } = await fetched(url);
-  const text = new TextDecoder().decode(bytes);
-  if (mime.startsWith("text/") && mime !== "text/html") return { title: "", content: text };
-  const title = mime === "text/html" ? titleOf(text) : "";
+  if (mime.startsWith("text/") && mime !== "text/html") return { title: "", content: DEC.decode(bytes) };
+  const title = mime === "text/html" ? titleOf(DEC.decode(bytes)) : "";
   const dir = app.modules.get("ai.web")!.tmp, path = `${dir}${crypto.randomUUID()}`;
   await fs.mkdir(dir);
   await fs.write(path, bytes);

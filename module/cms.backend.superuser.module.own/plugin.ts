@@ -29,8 +29,9 @@ export async function install({ app }: { app: App }): Promise<void> {
 const rename = (text: string, from: string, to: string) =>
   text.split(from).map((part) => part.replaceAll(from.replace(/^cms\./, ""), to.replace(/^cms\./, ""))).join(to);
 
+const DEC = new TextDecoder("utf-8", { fatal: true });
 const utf8 = (bytes: Uint8Array) => {
-  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return; } // binary
+  try { return DEC.decode(bytes); } catch { return; } // binary
 };
 
 const isModuleFile = (file: unknown): file is string =>

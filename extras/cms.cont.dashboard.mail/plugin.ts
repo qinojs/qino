@@ -72,7 +72,7 @@ async function imap({ host, port, user, pass, mailbox }: Account, count: number)
     const lock = await client.getMailboxLock(mailbox, { readOnly: true });
     try {
       const uids = (await client.search({ seen: false }, { uid: true })) || [];
-      const last = uids.slice(-count);
+      const last = count ? uids.slice(-count) : [];
       const mails: Unread["mails"] = [];
       if (last.length) {
         for await (const m of client.fetch(last, { envelope: true }, { uid: true })) {

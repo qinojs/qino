@@ -66,8 +66,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   // Bulk Actions
   if (vars.bulk_apply && typeof vars.bulk_action === "string" && vars.bulk_action) {
-    const rawIds = Array.isArray(vars.ids) ? vars.ids : vars.ids ? [vars.ids] : [];
-    const ids = rawIds.map(Number).filter((n) => n > 0);
+    const ids = [vars.ids ?? []].flat().map(Number).filter((n) => n > 0);
     const action = vars.bulk_action;
     for (const pid of ids) {
       const target = await editable(pid);

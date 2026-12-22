@@ -47,10 +47,11 @@ export async function collect(app: App, opts: {
   const alive = new Set(aliveIds.map(String));
   const shadowed = new Set(shadowedUrls.map(String));
 
+  const cm = cms(app);
   const rows = await Promise.all(all.map(async (r): Promise<Row> => {
     const request = String(r.request ?? ""), redirect = String(r.redirect ?? "");
     const kind = !isNodeId(redirect) ? "external" : alive.has(redirect) ? "page" : "orphan";
-    const target = kind === "page" ? await cms(app).node(Number(redirect)) : undefined;
+    const target = kind === "page" ? await cm.node(Number(redirect)) : undefined;
     return {
       request,
       redirect,

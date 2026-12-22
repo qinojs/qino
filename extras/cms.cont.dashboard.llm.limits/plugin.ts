@@ -68,7 +68,7 @@ export const only = (windows: Window[], group: string): Window[] =>
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const t = node.app.t.in(NAME);
-  const source = SOURCES[String(node.settings.source())] ? String(node.settings.source()) : "codex";
+  const raw = String(node.settings.source()), source = Object.hasOwn(SOURCES, raw) ? raw : "codex";
   u2.assets(ctx, ["class/card/card.css", "el/time/time.js"]);
   const head = (plan?: string) => html`<header class=-head>${SOURCES[source].title}${plan ? ` · ${plan}` : ""}</header>`;
   // The limits of whoever runs the server: not for every visitor.

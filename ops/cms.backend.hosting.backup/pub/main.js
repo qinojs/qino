@@ -156,8 +156,8 @@ initNode("backend.hosting.backup", (el) => {
       rcloneConfig: f.rcloneConfig.value.trim(),
       password: f.password.value,
       keepDaily: Number(f.keepDaily.value) || 7,
-      keepWeekly: Number(f.keepWeekly.value) || 4,
-      keepMonthly: Number(f.keepMonthly.value) || 6,
+      keepWeekly: Number(f.keepWeekly.value || 4),
+      keepMonthly: Number(f.keepMonthly.value || 6),
     });
   });
 });

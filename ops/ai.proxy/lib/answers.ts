@@ -98,11 +98,12 @@ async function chat(job: Job): Promise<Response> {
 }
 
 /** The stream opens with the first text, so what fails before still answers with its status. */
+const ENC = new TextEncoder();
 async function stream(job: Job, base: Record<string, unknown>): Promise<Response> {
-  const encoder = new TextEncoder(), gone = new AbortController(), started = Promise.withResolvers<void>();
+  const gone = new AbortController(), started = Promise.withResolvers<void>();
   let out!: ReadableStreamDefaultController<Uint8Array>;
   const body = new ReadableStream<Uint8Array>({ start: (c) => { out = c; }, cancel: () => gone.abort() });
-  const raw = (data: string) => gone.signal.aborted || out.enqueue(encoder.encode(`data: ${data}\n\n`));
+  const raw = (data: string) => gone.signal.aborted || out.enqueue(ENC.encode(`data: ${data}\n\n`));
   const send = (choices: unknown[], more?: Record<string, unknown>) =>
     raw(JSON.stringify({ ...base, object: "chat.completion.chunk", model: job.body.model, choices, ...more }));
   const delta = (delta: unknown, finish_reason: string | null = null) => send([{ index: 0, delta, finish_reason }]);

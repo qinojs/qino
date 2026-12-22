@@ -123,8 +123,7 @@ initNode("backend.fin.invoice", (el) => {
       const fields = Object.entries(address).filter(([name]) => form.elements[name]);
       const typed = fields.some(([name, value]) =>
         form.elements[name].value.trim() && form.elements[name].value !== value);
-      const { confirm } = await import("@qino/u2/js/dialog/dialog.js");
-      if (!typed || await confirm(await t`Take over the user's name and address?`)) {
+      if (!typed || await (await import("@qino/u2/js/dialog/dialog.js")).confirm(await t`Take over the user's name and address?`)) {
         for (const [name, value] of fields) form.elements[name].value = value;
         // the user's language, where the invoice can be written in it
         if ([...form.elements.lang.options].some((o) => o.value === lang)) form.elements.lang.value = lang;
