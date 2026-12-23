@@ -573,7 +573,7 @@ export async function importWxr(
     }
     const authorId = item.author ? users.get(authors.get(item.author)?.id ?? 0) : undefined;
     if (item.sticky || authorId) {
-      await upsertPageMeta(app, page.id, { ...(item.sticky ? { sticky: true } : {}), ...(authorId ? { authorId } : {}) });
+      await upsertPageMeta(app, page.id, { ...(item.sticky && { sticky: true }), ...(authorId && { authorId }) });
     }
     for (const term of item.terms) {
       const key = slugify(term.taxonomy) + ":" + slugify(term.slug);
@@ -585,10 +585,9 @@ export async function importWxr(
     if (hasComments && item.comments.length) {
       const idMap = new Map<number, number>();
       for (const c of item.comments) {
-        const parentId = c.origParent ? (idMap.get(c.origParent) ?? 0) : 0;
         const newId = Number(await app.db.table("wp_comment").insert({
           page_id: page.id,
-          parent_id: parentId,
+          parent_id: idMap.get(c.origParent) ?? 0,
           usr_id: 0,
           author_name: c.author.slice(0, 120),
           author_email: c.email.slice(0, 200),

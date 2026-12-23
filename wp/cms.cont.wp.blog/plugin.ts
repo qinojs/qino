@@ -170,7 +170,6 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
         home_page_url: origin + ctx.req.appUrl + await page.urlSeo(ctx.lang),
         items,
       }, null, 2), {
-        status: 200,
         headers: { "Content-Type": "application/feed+json; charset=utf-8" },
       });
     }
@@ -181,7 +180,6 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     }));
     const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${hee(title)}</title><link>${hee(origin + "/")}</link>${rssItems.join("")}</channel></rss>`;
     throw new Output(xml, {
-      status: 200,
       headers: { "Content-Type": "application/rss+xml; charset=utf-8" },
     });
   }, { signal });

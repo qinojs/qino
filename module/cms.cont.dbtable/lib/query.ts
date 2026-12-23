@@ -183,7 +183,7 @@ export class Query {
 
   #sorted(names: string[]) {
     const order = String(this.settings.field_order ?? "").split(",").filter((n) => names.includes(n));
-    return [...order, ...names.filter((n) => !order.includes(n))];
+    return [...new Set([...order, ...names])];
   }
 
   #narrowBy(user: State) {

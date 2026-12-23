@@ -36,7 +36,7 @@ new SelectorObserver({ on: async (el) => {
       if (template) {
         const icon = template.content.cloneNode(true);
         if (color) icon.querySelector("svg").style.color = color;
-        title.prepend(icon, document.createTextNode(" "));
+        title.prepend(icon, " ");
       }
       const url = item.editUrl || item.url;
       if (url && ["http:", "https:"].includes(new URL(url, location.href).protocol)) {

@@ -62,7 +62,6 @@ export const api = {
         const snap = await createJsonSnapshot(ctx.app);
         const filename = `qino-backup-${new Date().toISOString().slice(0, 10)}.json`;
         throw new Output(JSON.stringify(snap, null, 2), {
-          status: 200,
           headers: {
             "Content-Type": "application/json; charset=utf-8",
             "Content-Disposition": `attachment; filename="${filename}"`,

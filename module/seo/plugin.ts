@@ -234,29 +234,24 @@ function route(ctx: Ctx) {
   return serveStatic(ctx, path);
 }
 
+/** Answers with `body`, to be kept for TTL seconds. */
+function send(body: string, type: string): never {
+  throw new Output(body, { headers: { "Content-Type": `${type}; charset=utf-8`, "Cache-Control": `public, max-age=${TTL}` } });
+}
+
 async function serveStatic(ctx: Ctx, path: string) {
   const indexnow = String(await ctx.app.settings.seo.indexnow ?? "").trim();
   if (indexnow && isValidIndexNowKey(indexnow) && path === `${indexnow}.txt`) {
-    throw new Output(indexnow, { headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": `public, max-age=${TTL}`,
-    } });
+    send(indexnow, "text/plain");
   }
   const files = await readSeoMap(ctx.app, "files");
   if (!(path in files)) return;
-  throw new Output(files[path], { headers: {
-    "Content-Type": fileContentType(path) + "; charset=utf-8",
-    "Cache-Control": `public, max-age=${TTL}`,
-  } });
+  send(files[path], fileContentType(path));
 }
 
 async function serveLlms(ctx: Ctx) {
   const body = await cached(ctx, (base) => llms(ctx, base));
-  if (!body) return;
-  throw new Output(body, { headers: {
-    "Content-Type": "text/plain; charset=utf-8",
-    "Cache-Control": `public, max-age=${TTL}`,
-  } });
+  if (body) send(body, "text/plain");
 }
 
 async function llms(ctx: Ctx, base: string) {
@@ -282,10 +277,7 @@ function cached(ctx: Ctx, build: (base: string) => Promise<string>) {
 }
 
 async function serve(ctx: Ctx, type: string, build: (ctx: Ctx, base: string) => Promise<string>) {
-  throw new Output(await cached(ctx, (base) => build(ctx, base)), { headers: {
-    "Content-Type": type + "; charset=utf-8",
-    "Cache-Control": `public, max-age=${TTL}`,
-  } });
+  send(await cached(ctx, (base) => build(ctx, base)), type);
 }
 
 /** Builds the complete robots.txt body (also usable for backend previews). */
@@ -446,9 +438,9 @@ export async function verifyLive(app: App, base: string) {
   };
 }
 
-/** AI- and automation-ready API tree for managing and verifying SEO settings. */
 const SOURCE = s.object({ source: s.optional(s.string().describe("all, google or bing")) });
 
+/** AI- and automation-ready API tree for managing and verifying SEO settings. */
 export const api: ApiTree = {
   status: {
     get: {

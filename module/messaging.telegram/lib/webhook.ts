@@ -15,7 +15,7 @@ export async function webhook(ctx: Ctx): Promise<never> {
   const updateBody = ctx.req.body;
   await update(ctx.app, updateBody).catch((e) => console.error("[telegram]", e));
   await ctx.app.fire("telegram:update", { update: updateBody }).catch((e) => console.error("[telegram]", e));
-  throw new Output(undefined, { status: 200 });
+  throw new Output();
 }
 
 /** Journal private messages; `/start` and `/stop` additionally manage the chat link. */

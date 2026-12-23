@@ -64,7 +64,7 @@ export default async function (widget, { node, dialogs, signal }) {
 
   const all = Object.keys(fields);
   const order = String(settings.field_order ?? '').split(',').filter((n) => all.includes(n));
-  const names = [...order, ...all.filter((n) => !order.includes(n))];
+  const names = [...new Set([...order, ...all])];
   widget.badge = names.length;
 
   const txt = (name) => texts[name] ?? { id: '', value: '' };

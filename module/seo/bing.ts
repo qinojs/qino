@@ -105,7 +105,7 @@ export async function syncBingWebmaster(
   }
 
   // Optional per-page top queries for top 15 pages (keeps API calls fast & bounded)
-  const topUrls = [...pages.entries()]
+  const topUrls = [...pages]
     .sort(([, a], [, b]) => b.clicks - a.clicks || b.impressions - a.impressions)
     .slice(0, 15)
     .map(([u]) => u);

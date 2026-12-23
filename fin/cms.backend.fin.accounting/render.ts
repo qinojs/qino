@@ -324,14 +324,20 @@ async function detail(node: Node, id: number) {
       ${reversal ? html.async`<tr><th>${t`Reversed by`}<td>${link(reversal)}` : ""}
       ${links.length ? html.async`<tr><th>${t`Receipts`}<td>${html.join(links, ", ")}` : ""}
     </table>
-    <div style="overflow:auto"><table class=u2-table>
-      <thead><tr><th>${t`Account`}<th>${t`Debit`}<th>${t`Credit`}<th>${t`Tax code`}
-      <tbody>${lines.map((l) => html`<tr>
-        <td>${l.number} ${l.name}
-        <td style="text-align:end">${Number(l.amount) > 0 ? money(l.amount, entry.currency) : ""}
-        <td style="text-align:end">${Number(l.amount) < 0 ? money(-Number(l.amount), entry.currency) : ""}
-        <td>${l.tax_code}`)}
-    </table>
+    <div style="overflow:auto">
+      <table class=u2-table>
+        <thead><tr>
+          <th>${t`Account`}
+          <th>${t`Debit`}
+          <th>${t`Credit`}
+          <th>${t`Tax code`}
+        <tbody>${lines.map((l) => html`<tr>
+          <td>${l.number} ${l.name}
+          <td style="text-align:end">${Number(l.amount) > 0 ? money(l.amount, entry.currency) : ""}
+          <td style="text-align:end">${Number(l.amount) < 0 ? money(-Number(l.amount), entry.currency) : ""}
+          <td>${l.tax_code}`)}
+      </table>
+    </div>
     ${reversal || entry.reverses ? "" : html.async`<div>
       <button data-reverse="${id}" u2-confirm="${t`Take this entry back with a reversal?`}">${t`Reverse`}</button>
     </div>`}

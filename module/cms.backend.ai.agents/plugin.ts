@@ -404,7 +404,7 @@ export async function conversation(node: Node, { vars = {} }: { vars?: Vars } = 
       ${head}
       ${!text ? "" : m.role === "assistant" ? html`<div data-md>${text}</div>` // markdown, rendered by pub/main.js
         : html`<div data-text>${text}</div>`}
-      ${m.toolCalls?.length ? html`<div>${m.toolCalls.map(called).map((c: any) => html`<button type=button class=u2-unstyle data-call=${c.id}><small class=u2-badge style="--color:${uniqueColor(c.name)}">${c.name}</small></button> `)}</div>` : ""}
+      ${m.toolCalls?.length ? html`<div>${m.toolCalls.map(called).map((c: any) => html`<button type=button class=u2-unstyle data-call="${c.id}"><small class=u2-badge style="--color:${uniqueColor(c.name)}">${c.name}</small></button> `)}</div>` : ""}
     </div>`;
   })}</div>`;
 }

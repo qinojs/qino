@@ -44,7 +44,7 @@ export function betaHoneypots(app: App, signal: AbortSignal): void {
     // One deterministic follow-up link (and none on d/ itself), so distributed crawlers don't multiply URLs.
     const next = sub.startsWith("d/") ? "" : `<a href="${hee(`${ctx.req.appUrl}${trap}d/`)}">archive</a>`;
     const body = `<!doctype html><html><head><meta name=robots content="noindex,nofollow"></head><body>${next}</body></html>`;
-    throw new Output(body, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
+    throw new Output(body, { headers: { "Content-Type": "text/html; charset=utf-8" } });
   }, { signal });
 
   app.on("html-ready", async ({ ctx }) => {

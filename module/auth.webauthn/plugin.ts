@@ -241,12 +241,12 @@ export const api: ApiTree = {
         description: "Verify WebAuthn login and create session",
         access: Access.PUBLIC,
         input: assertionInput,
-        execute: async ({ token, credentialId, clientDataJSON, authenticatorData, signature }: any, ctx: Ctx) => {
+        execute: async ({ token, ...assertion }: any, ctx: Ctx) => {
           const db = ctx.app.db;
           const stored = await consumeChallenge(db, token, "login");
           if (!stored) return { ok: false, error: "challenge_expired" };
 
-          const r = await verifyAssertion(ctx, { credentialId, clientDataJSON, authenticatorData, signature }, stored.challenge);
+          const r = await verifyAssertion(ctx, assertion, stored.challenge);
           if (!r.ok) {
             ctx.app.fire("suspicious", { ctx, weight: 2, reason: "webauthn login verification failed" }).catch(() => {});
             return r;
@@ -296,14 +296,14 @@ export const api: ApiTree = {
         description: "Verify a confirmation — a fresh proof in the session, or the factor a login was missing",
         access: Access.IDENTIFIED,
         input: assertionInput,
-        execute: async ({ token, credentialId, clientDataJSON, authenticatorData, signature }: any, ctx: Ctx) => {
+        execute: async ({ token, ...assertion }: any, ctx: Ctx) => {
           const db     = ctx.app.db;
           const usrId  = identified(ctx);
           const stored = await consumeChallenge(db, token, "confirm");
           if (!stored)                   return { ok: false, error: "challenge_expired" };
           if (stored.usr_id !== usrId)   return { ok: false, error: "user_mismatch" };
 
-          const r = await verifyAssertion(ctx, { credentialId, clientDataJSON, authenticatorData, signature }, stored.challenge);
+          const r = await verifyAssertion(ctx, assertion, stored.challenge);
           if (!r.ok) return r;
           if (Number(r.cred.usr_id) !== usrId) return { ok: false, error: "user_mismatch" };
 

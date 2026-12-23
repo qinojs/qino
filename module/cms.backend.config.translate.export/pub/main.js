@@ -45,14 +45,5 @@ function renderChanges(changes) {
   return frag;
 }
 
-function term(mark, text) {
-  const dt = document.createElement("dt");
-  dt.textContent = `${mark} ${text}`;
-  return dt;
-}
-
-function def(text) {
-  const dd = document.createElement("dd");
-  dd.textContent = text;
-  return dd;
-}
+const term = (mark, text) => Object.assign(document.createElement("dt"), { textContent: `${mark} ${text}` });
+const def = (text) => Object.assign(document.createElement("dd"), { textContent: text });

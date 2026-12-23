@@ -414,7 +414,7 @@ export async function rankingSources(app: App): Promise<{ id: string; label: str
 
 /** Reads a single source's summary (`"google"` or `"bing"`) or aggregates all available sources (`"all"` / omitted). */
 export async function rankingSummary(app: App, source?: string): Promise<GscSummary | undefined> {
-  if (source === "google") return parseJson<GscSummary>(await app.settings.seo.gsc?.summary);
+  if (source === "google") return gscSummary(app);
   if (source === "bing") return parseJson<GscSummary>(await app.settings.seo.bing?.summary);
 
   const [gRaw, bRaw] = await Promise.all([
@@ -460,10 +460,10 @@ export async function rankingSummary(app: App, source?: string): Promise<GscSumm
     position: impressions ? posSum / impressions : 0,
     days: list[0].days,
     updated,
-    daily: [...dailyMap.entries()].map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)),
+    daily: [...dailyMap].map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date)),
     topQueries,
-    devices: [...devMap.entries()].map(([device, v]) => ({ device, ...v })),
-    countries: [...ctryMap.entries()].map(([country, v]) => ({ country, ...v })).sort((a, b) => b.clicks - a.clicks).slice(0, 10),
+    devices: [...devMap].map(([device, v]) => ({ device, ...v })),
+    countries: [...ctryMap].map(([country, v]) => ({ country, ...v })).sort((a, b) => b.clicks - a.clicks).slice(0, 10),
     sitemaps,
     ...(backlinks ? { backlinks } : {}),
   };

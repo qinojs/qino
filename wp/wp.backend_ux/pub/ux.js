@@ -160,7 +160,7 @@ if (cfg) {
           const left = document.createElement("span");
           const b = document.createElement("b");
           b.textContent = `${p.author}: `;
-          left.append(b, document.createTextNode(p.excerpt));
+          left.append(b, p.excerpt);
           const act = document.createElement("small");
           act.textContent = L.review || "Review →";
           row.append(left, act);

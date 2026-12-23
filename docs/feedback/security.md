@@ -271,7 +271,7 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 
 `safeFetch()` ist inzwischen solide: Verbindung auf die geprüfte IP gepinnt, Redirects neu geprüft, `100.64.0.0/10` und IPv6-Sonderbereiche abgedeckt ([fileStream.ts](../../module/core/lib/fileStream.ts#L93), [fileStream.ts](../../module/core/lib/fileStream.ts#L147)).
 
-Offen: Aufrufer mit direktem `fetch` — AI, OAuth, Übersetzung, der Domain-Monitor, der Redirects einer eingegebenen Domain ohne `safeFetch` folgt ([check.ts](../../ops/cms.backend.domain_monitor/lib/check.ts#L260); Scan-Fund vom 2026-09-29), sowie [dashboard.calendar/plugin.ts#L47](../../extras/cms.cont.dashboard.calendar/plugin.ts#L47) (ruft editor-editierbare `urls` direkt ohne `safeFetch` ab). Feste Provider-URLs sind weniger kritisch als frei wählbare Ziele.
+Offen: Aufrufer mit direktem `fetch` — AI, OAuth, Übersetzung, der Domain-Monitor, der Redirects einer eingegebenen Domain ohne `safeFetch` folgt ([check.ts](../../ops/cms.backend.domain_monitor/lib/check.ts#L259); Scan-Fund vom 2026-09-29), sowie [dashboard.calendar/plugin.ts#L47](../../extras/cms.cont.dashboard.calendar/plugin.ts#L47) (ruft editor-editierbare `urls` direkt ohne `safeFetch` ab). Feste Provider-URLs sind weniger kritisch als frei wählbare Ziele.
 
 Vorschlag: Aufrufe mit nicht vertrauenswürdigen Zielen über `safeFetch`; Timeouts, Grössenlimits und erlaubte Ziele pro Dienst.
 

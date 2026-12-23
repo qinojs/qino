@@ -26,5 +26,5 @@ export function fieldName(label: string): string {
 export function sortedNames(node: Node): string[] {
   const all = Object.keys(node.settings.fields);
   const sorted = String(node.settings.field_order() ?? "").split(",").filter((name) => all.includes(name));
-  return [...sorted, ...all.filter((name) => !sorted.includes(name))];
+  return [...new Set([...sorted, ...all])];
 }

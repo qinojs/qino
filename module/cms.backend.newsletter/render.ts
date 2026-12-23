@@ -1,4 +1,4 @@
-import { addContact, contactKey, contactOwner, errMsg, getCtx, html, modulePlaceholders, Output, placeholderNames, safeEqual, sql, sqlSearch, unixTime } from "@qino/qino";
+import { addContact, contactKey, contactOwner, csv, errMsg, getCtx, header, html, modulePlaceholders, Output, placeholderNames, safeEqual, sql, sqlSearch, unixTime } from "@qino/qino";
 import * as u2 from "@qino/qino/u2";
 import { backend } from "@qino/qino/cms.backend";
 import { record, release, template, templated, unsubscribeCode } from "@qino/qino/messaging";
@@ -643,13 +643,8 @@ function imported(app: App, { added, known, invalid }: Awaited<ReturnType<typeof
 
 /** The members as CSV, ends the request. */
 function exportCsv(name: string, rows: Row[]): never {
-  const cell = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-  const lines = [["email", "given_name", "family_name", "error"], ...rows.map((r) => [r.address, r.given_name, r.family_name, r.error])];
-  throw new Output(lines.map((line) => line.map(cell).join(",")).join("\r\n") + "\r\n", {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${name.replace(/[^\w.-]+/g, "_")}.csv"`,
-    },
+  throw new Output(csv([["email", "given_name", "family_name", "error"], ...rows.map((r) => [r.address, r.given_name, r.family_name, r.error])]), {
+    headers: [["Content-Type", "text/csv; charset=utf-8"], header.contentDisposition("attachment", `${name}.csv`)],
   });
 }
 

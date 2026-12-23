@@ -71,18 +71,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     for (const pid of ids) {
       const target = await editable(pid);
       if (!target) continue;
-      if (action === "publish") {
-        await target.set({ access: 1, searchable: true });
-        await upsertMeta(app, pid, { status: "approved" });
-      } else if (action === "draft") {
-        await target.set({ access: 0, searchable: false });
+      if (action === "publish" || action === "draft") {
+        const publish = action === "publish";
+        await target.set({ access: publish ? 1 : 0, searchable: publish });
         await upsertMeta(app, pid, { status: "approved" });
       } else if (action === "pending") {
         await upsertMeta(app, pid, { status: "pending_review" });
-      } else if (action === "pin") {
-        await upsertMeta(app, pid, { sticky: true });
-      } else if (action === "unpin") {
-        await upsertMeta(app, pid, { sticky: false });
+      } else if (action === "pin" || action === "unpin") {
+        await upsertMeta(app, pid, { sticky: action === "pin" });
       }
     }
     if (ids.length) notice = await t`Applied "${action}" to ${ids.length} item(s).`;

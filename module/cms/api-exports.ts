@@ -234,9 +234,8 @@ export async function filesSetOrder(node: any, by: string): Promise<void> {
         const vs: Record<string, string> = {};
         for (const row of rows) vs[row.name] = row.fname;
         if (by === "name_reverse") for (const n in vs) vs[n] = String(vs[n] ?? '').split("").reverse().join("");
-        sorted = Object.keys(vs).sort((a, b) =>
-            vs[a].localeCompare(vs[b], undefined, { numeric: true, sensitivity: "base" }),
-        );
+        const { compare } = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+        sorted = Object.keys(vs).sort((a, b) => compare(vs[a], vs[b]));
     } else {
         const order = by === "date" ? sql`f.log_id` : sql`pf.sort DESC`;
         sorted = await db.col<string>`SELECT pf.name FROM file f, page_file pf WHERE f.id = pf.file_id AND pf.page_id = ${nid} ORDER BY ${order}`;

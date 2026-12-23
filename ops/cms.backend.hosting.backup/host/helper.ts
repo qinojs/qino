@@ -362,6 +362,8 @@ export function parseBackupProgress(line: string): {
 }
 
 type SnapshotCache = { repo: string; snapshots: Snapshot[]; error: string; at: number };
+const begin = (project: string, phase: RunningBackup["phase"], index: number, total: number, percent = 0): RunningBackup =>
+  ({ project, phase, index, total, percent, bytesDone: 0, totalBytes: 0, started: Date.now() });
 let cachedTools: { restic: string | null; rclone: string | null; sqlite3: string | null } | null = null;
 let snapshotCache: SnapshotCache | null = null;
 let inflightSnapshots: Promise<SnapshotCache> | null = null;
@@ -608,7 +610,7 @@ async function runHook(host: Host, name: string, action: "prepare" | "cleanup" |
 async function backupOne(host: Host, name: string, env: NodeJS.ProcessEnv, index = 1, total = 1) {
   const root = nodePath.join(host.www, name);
   if (!await exists(root)) throw new Error(`project not found: ${name}`);
-  running = { project: name, phase: "prepare", index, total, percent: 0, bytesDone: 0, totalBytes: 0, started: Date.now() };
+  running = begin(name, "prepare", index, total);
   await runHook(host, name, "prepare");
   try {
     const stage = await openStage(host, name);
@@ -672,7 +674,7 @@ async function runBackupJob(host: Host, cfg: Awaited<ReturnType<typeof loadConfi
     }
     let pruned = "";
     if (prune && results.length) {
-      running = { project: "", phase: "prune", index: names.length, total: names.length, percent: 100, bytesDone: 0, totalBytes: 0, started: Date.now() };
+      running = begin("", "prune", names.length, names.length, 100);
       pruned = (await resticExclusive(cfg.env, pruneArgs(cfg.retention))).stdout.trim();
     }
     lastRun = { finished: Date.now(), results, errors };
@@ -702,7 +704,7 @@ async function backup(host: Host, args: Args) {
   const prune = !args.name;
 
   if (args.async) {
-    running = { project: names[0], phase: "prepare", index: 1, total: names.length, percent: 0, bytesDone: 0, totalBytes: 0, started: Date.now() };
+    running = begin(names[0], "prepare", 1, names.length);
     // chain onto `queue` so restore/forget/configure wait for the background backup to release the repo lock
     queue = queue.catch(() => {}).then(() => runBackupJob(host, cfg, names, prune));
     return { started: true, total: names.length };

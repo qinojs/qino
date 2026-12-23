@@ -45,7 +45,7 @@ initNode("backend.calendar", (el) => {
           entry.append(link);
         } else entry.textContent = item.title;
         const icon = icons.get(item.source)?.content.cloneNode(true);
-        if (icon) (entry.querySelector("a") ?? entry).prepend(icon, document.createTextNode(" "));
+        if (icon) (entry.querySelector("a") ?? entry).prepend(icon, " ");
         calendar.append(entry);
       }
     } catch (error) {
@@ -72,10 +72,10 @@ initNode("backend.calendar", (el) => {
       input.name = source.id;
       input.value = "1";
       input.toggleAttribute("checked", selected.includes(source.id));
-      label.append(input, document.createTextNode(" "));
+      label.append(input, " ");
       const icon = icons.get(source.id)?.content.cloneNode(true);
-      if (icon) label.append(icon, document.createTextNode(" "));
-      label.append(document.createTextNode(source.title));
+      if (icon) label.append(icon, " ");
+      label.append(source.title);
       fields.append(label, document.createElement("br"));
     }
     const values = await form(fields.outerHTML, {

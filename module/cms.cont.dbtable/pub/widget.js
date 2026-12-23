@@ -63,7 +63,7 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
   const fields = settings.fields ?? {};
   const all = Object.keys(fields);
   const order = String(settings.field_order ?? '').split(',').filter((n) => all.includes(n));
-  const names = [...order, ...all.filter((n) => !order.includes(n))];
+  const names = [...new Set([...order, ...all])];
   const pathOf = (name) => fields[name]?.path || name;
   widget.badge = names.length;
 

@@ -210,30 +210,29 @@ async function ipv6Answers(host: string, ip: string, signal?: AbortSignal) {
   }
 }
 
+/** One request, redirects not followed: what `test` makes of the answer, `failed` without one. */
+const ask = <T>(url: string, signal: AbortSignal | undefined, test: (r: Response) => boolean, failed: T, method = "HEAD") =>
+  fetch(url, { method, redirect: "manual", signal: timedSignal(signal, 8000), headers: ua })
+    .then((r) => { r.body?.cancel(); return test(r); })
+    .catch(() => failed);
+
 // The www ↔ apex counterpart should be served too, not merely resolve.
 async function wwwCounterpart(host: string, signal?: AbortSignal) {
   const alt = wwwAlt(host);
   if (!alt.includes(".")) return null;
   const [a, aaaa] = await Promise.all([dnsList(alt, "A"), dnsList(alt, "AAAA")]);
   if (!a.length && !aaaa.length) return null; // deliberately not published
-  return fetch(`https://${alt}/`, { method: "HEAD", redirect: "manual", signal: timedSignal(signal, 8000), headers: ua })
-    .then((r) => { r.body?.cancel(); return r.status < 500; })
-    .catch(() => false);
+  return ask(`https://${alt}/`, signal, (r) => r.status < 500, false);
 }
 
 // http→https enforcement (best-effort; stays null on any hiccup).
-function redirectsToHttps(host: string, signal?: AbortSignal) {
-  return fetch(`http://${host}/`, { method: "HEAD", redirect: "manual", signal: timedSignal(signal, 8000), headers: ua })
-    .then((r) => { r.body?.cancel(); return r.status >= 300 && r.status < 400 && (r.headers.get("location") ?? "").startsWith("https:"); })
-    .catch(() => null);
-}
+const redirectsToHttps = (host: string, signal?: AbortSignal) =>
+  ask(`http://${host}/`, signal, (r) => r.status >= 300 && r.status < 400 && !!r.headers.get("location")?.startsWith("https:"), null);
 
 // A made-up path must not return 200, otherwise typos and dead links look like success.
 function missingPage(host: string, signal?: AbortSignal) {
   const url = `https://${host}/qino-monitor-probe-${Math.random().toString(36).slice(2, 10)}`;
-  return fetch(url, { method: "GET", redirect: "manual", signal: timedSignal(signal, 8000), headers: ua })
-    .then((r) => { r.body?.cancel(); return r.status >= 400 && r.status < 500; })
-    .catch(() => null);
+  return ask(url, signal, (r) => r.status >= 400 && r.status < 500, null, "GET");
 }
 
 // Expected security headers. Frame protection: CSP frame-ancestors or X-Frame-Options.
