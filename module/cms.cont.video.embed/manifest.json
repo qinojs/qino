@@ -1,6 +1,6 @@
 {
   "name": "cms.cont.video.embed",
-  "description": "A YouTube or Vimeo video by its link, loaded only after a click.",
+  "description": "A YouTube or Vimeo video by its link.",
   "dependencies": [
     "cms"
   ],

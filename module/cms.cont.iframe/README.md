@@ -6,11 +6,14 @@ Shows another page inside this one: a booking tool, a form, a map. For YouTube a
 | setting      | meaning                                                                            |
 |--------------|------------------------------------------------------------------------------------|
 | `url`        | address of the page; the settings panel also takes the provider's `<iframe …>` code |
-| `min-height` | a CSS value, plain numbers are pixels; `30rem` unless `ratio` is set              |
+| `min-height` | a CSS value, plain numbers are pixels; `30rem` unless `ratio` is set               |
+| `max-height` | the same, for a frame with `ratio` or one that grows; `min-height` wins over it    |
+| `max-width`  | the same; empty for the full width                                                 |
 | `ratio`      | `16/9`, `4/3`, `1/1` or `9/16`, for content that scales                            |
 
 The title of the content names the frame for screen readers, else the host does. The page's origin is
-added to `frame-src` of the CSP. Of a pasted code only address and height are taken.
+added to `frame-src` of the CSP. Of a pasted code only address and height are taken,
+its width is mostly just an example.
 
 Many pages forbid being embedded (`X-Frame-Options`, `frame-ancestors` in their CSP); the browser then says so
 in the frame.

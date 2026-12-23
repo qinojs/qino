@@ -2,6 +2,8 @@
   "Set the address of the page to show in the settings of this content.": "Indiquez dans les réglages de ce contenu l'adresse de la page à afficher.",
   "Address or embed code": "Adresse ou code d'intégration",
   "Format": "Format",
-  "By height": "Selon la hauteur",
-  "Minimum height": "Hauteur minimale"
+  "Free": "Libre",
+  "Minimum height": "Hauteur minimale",
+  "Maximum height": "Hauteur maximale",
+  "Maximum width": "Largeur maximale"
 }
