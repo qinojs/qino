@@ -304,8 +304,11 @@
     text-transform: uppercase;
     font-variant-numeric: tabular-nums;
     padding-inline: .6em;
-    color: var(--on-color, #06030d);
-    box-shadow: 0 0 10px color-mix(in oklab, var(--color), transparent 35%);
+    background: color-mix(in oklab, var(--color), transparent 86%);
+    border: 1px solid var(--color);
+    color: var(--color);
+    box-shadow: 0 0 10px color-mix(in oklab, var(--color), transparent 45%);
+    &:empty { background: var(--color); border: 0; }
   }
   & u2-alert {
     background: rgb(from var(--pink) r g b / .12);

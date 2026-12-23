@@ -60,7 +60,12 @@
     font: inherit;
     cursor: pointer;
   }
-  & .u2-badge { color: var(--on-color, light-dark(#fff, #0d1117)); } /* the status colors are light on dark surfaces: dark text there */
+  & .u2-badge {
+    background: color-mix(in oklab, var(--color), transparent 88%);
+    border: 1px solid color-mix(in oklab, var(--color), transparent 55%);
+    color: color-mix(in oklab, var(--color), var(--color-text) 20%);
+    &:empty { background: var(--color); border: 0; }
+  }
 
   & .qgSettingsEditor {
     & > ul { background: transparent; }

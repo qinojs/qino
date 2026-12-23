@@ -243,7 +243,10 @@
     letter-spacing: .02em;
     font-variant-numeric: tabular-nums;
     padding-inline: .6em;
-    color: var(--on-color, light-dark(#fbf9f4, #141210));
+    background: color-mix(in oklab, var(--color), transparent 88%);
+    border: 1px solid color-mix(in oklab, var(--color), transparent 55%);
+    color: color-mix(in oklab, var(--color), var(--color-text) 20%);
+    &:empty { background: var(--color); border: 0; }
   }
   & u2-alert {
     background: color-mix(in oklab, var(--color-bg), var(--terracotta) 10%);
