@@ -87,7 +87,7 @@ mkdir -p "$APP/site-templates"
 [ -f "$APP/deno.json" ] || cp "$HERE/deno.template.json" "$APP/deno.json"
 
 # server.ts holds the modules this site really uses: every page.module, under the name the
-# migration gives it, sorted by where that module lives. What is left over needs a port.
+# migration gives it. What is left over is migrated by hand.
 if [ ! -f "$APP/server.ts" ]; then
   sql -N -e "SELECT DISTINCT module FROM \`${DB}_qino\`.page WHERE module <> ''" |
   QINO="$QINO" DBURL="mysql://$MYSQL_USER:$MYSQL_PASS@localhost/${DB}_qino" python3 -c '
@@ -97,17 +97,16 @@ renames = dict(re.findall(r"\"([^\"]+)\": \"([^\"]+)\"", open(qino + "/meta/migr
 # already in the template, they must not appear twice
 std = {"core", "cms", "cms.text", "cms.image", "cms.cont.flexible", "cms.cont.text",
        "cms.cont.image", "cms.frontend", "cms.filebrowser", "fileEditor"}
-fixed, legacy, missing = set(std), {"cms.legacy.c1"}, set()
+fixed, missing = set(std), set()
 def needs(mod):
     """what the module declares it needs, so the list stays startable"""
-    for store, bucket in ((f"{qino}/module", std), (f"{qino}/cms-legacy", legacy)):
-        path = f"{store}/{mod}/plugin.ts"
-        if not os.path.isfile(path): continue
-        if mod in bucket: return True
-        bucket.add(mod)
-        declared = re.search(r"export const needs = \[([^\]]*)\]", open(path).read())
-        for need in re.findall(r"\"([^\"]+)\"", declared.group(1) if declared else ""): needs(need)
-        return True
+    path = f"{qino}/module/{mod}/plugin.ts"
+    if not os.path.isfile(path): return False
+    if mod in std: return True
+    std.add(mod)
+    declared = re.search(r"export const needs = \[([^\]]*)\]", open(path).read())
+    for need in re.findall(r"\"([^\"]+)\"", declared.group(1) if declared else ""): needs(need)
+    return True
 for line in sys.stdin:
     mod = renames.get(line.strip(), line.strip())
     if mod and not needs(mod): missing.add(mod)
@@ -119,7 +118,7 @@ def block(names, indent):
     if line: out.append(line)
     return "\n".join(out)
 tpl = open(sys.argv[1]).read()
-tpl = tpl.replace("__STD__", block(std - fixed, "    ")).replace("__LEGACY__", block(legacy - {"cms.legacy.c1"}, "    "))
+tpl = tpl.replace("__STD__", block(std - fixed, "    "))
 tpl = tpl.replace("__MISSING__", "// no qino module yet, the pages stay empty until these are ported:\n" +
     "".join(f"// {m}\n" for m in sorted(missing)) if missing else "")
 for k, v in [("__SITE__", sys.argv[2]), ("__DB__", sys.argv[3]), ("__SHORT__", sys.argv[4]),

@@ -75,7 +75,6 @@ Review-Funde aus Codex, Claude, Gemini, Mistral und einem Security-Scan (zuletzt
 | 315. `CMS`: `clearCache()`/`clearUrlCache()` ignorieren `scopeCache` | *** | *** | 9 | +30 |
 | 316. `ai`: Sleep-Race & Nicht-JSON-Tool-Result | *** | *** | 9 | +50 |
 | 318. Timer-, Datei- und Stream-Leaks (`ai`, `fetch`-Bodies) | *** | *** | 9 | +35 |
-| 319. Slideshow-Leak | *** | *** | 9 | +50 |
 | 325. `fin.accounting.export`: GuV-Salden | *** | *** | 9 | +20 |
 | 327. `ai`: `turn.ts` Cancel-Queue, `notes.ts` & `discover` Chunk-Limit | *** | *** | 9 | +30 |
 | 334. `#freeze()`: Extra-Inserts ohne Transaktion → doppelte Zustellkosten | *** | *** | 9 | +10 |
@@ -167,10 +166,6 @@ Vorschlag: Lifecycle und Fehlerverhalten für Locales festlegen; beim Shutdown M
 ### 318. Timer-, Datei- und Stream-Leaks (`ai`, `fetch`-Bodies)
 
 [ai/lib/request.ts#L187-L208](../../module/ai/lib/request.ts#L187-L208) (60s-Timer bei `body === null`/Fehler, `res.clone()`-Pufferung), [ai.web/readers/fetch.ts#L40-L49](../../module/ai.web/readers/fetch.ts#L40-L49) (2 permanente Cache-Dateien/Seite), [cms.backend.system/lib/instanceMarker.ts#L11-L22](../../module/cms.backend.system/lib/instanceMarker.ts#L11-L22) (Timer/Marker bei Startup-Abort), [ops/cms.backend.hosting.backup/host/helper.ts#L1002](../../ops/cms.backend.hosting.backup/host/helper.ts#L1002), [L1014](../../ops/cms.backend.hosting.backup/host/helper.ts#L1016), [L1017](../../ops/cms.backend.hosting.backup/host/helper.ts#L1019) (fehlende Timeouts/Body-Cancels & ungeclearter 30s-Timer), unverbrauchte `fetch()`-Response-Bodies (`res.body?.cancel()` fehlt): [fin.payment.bitcoin/lib/provider.ts#L28](../../fin/fin.payment.bitcoin/lib/provider.ts#L28), [cms.filebrowser.pexels/plugin.ts#L34-L35](../../module/cms.filebrowser.pexels/plugin.ts#L34-L35), [core/lib/fileStream.ts#L32-L34](../../module/core/lib/fileStream.ts#L32-L34), [seo/gsc.ts#L160-L172](../../module/seo/gsc.ts#L160-L172), [seo/bing.ts#L37-L38](../../module/seo/bing.ts#L37-L38), [dashboard.calendar/plugin.ts#L48](../../extras/cms.cont.dashboard.calendar/plugin.ts#L48), [dashboard.quotes/plugin.ts#L50](../../extras/cms.cont.dashboard.quotes/plugin.ts#L50), [dashboard.llm.limits/sources/{claude,codex,antigravity}.ts](../../extras/cms.cont.dashboard.llm.limits/sources/claude.ts#L24-L25).
-
-### 319. Slideshow-Leak
-
-- Leak in [b1_slideshow.js#L53-L58](../../cms-legacy/cms.cont.slideshow.schwups3/pub/b1_slideshow.js#L53-L58).
 
 ### 325. `fin.accounting.export`: GuV-Salden
 

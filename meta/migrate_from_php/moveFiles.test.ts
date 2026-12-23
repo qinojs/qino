@@ -55,5 +55,5 @@ test("moveMerge: a second run is a no-op, dirNames ignores a missing dir", async
 test("dataDir: uploads go to core, a renamed module's files to its successor", () => {
   assertEquals(dataDir("file"), "core/file");
   assertEquals(dataDir("cms.cont.nav3"), "cms.cont.nav"); // qino loads the site css from data/<module>/
-  assertEquals(dataDir("cms.cont.section3"), "cms.cont.section3"); // a port keeps its name
+  assertEquals(dataDir("cms.cont.section3"), "cms.cont.section3"); // anything else keeps its name
 });

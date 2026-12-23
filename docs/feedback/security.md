@@ -4,7 +4,7 @@ Befunde aus mehreren statischen Reviews. Nichts aus [issues.md](issues.md) oder 
 
 > **Wichtig:** Aus dem Code abgeleitet, ein Angriff wurde nur reproduziert, wo „Getestet" steht. Vor einer Umsetzung Code-Link, Reproduzierbarkeit und gewünschtes Verhalten bestätigen. Erledigtes wird gelöscht, nicht als „done" markiert.
 
-Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS wurden nur per Grep auf Senken geprüft, `mcp` nur überflogen.
+Kein vollständiger Audit: iot-Adapter, `social.*` und Client-JS wurden nur per Grep auf Senken geprüft, `mcp` nur überflogen.
 
 **Entschieden (2026-12-16):** Schreibrecht gegenüber Superuser ist eine Sicherheitsgrenze: Ein Redaktor darf nicht zum Superuser werden können. Was `cms.cont.dbtable`/`dbrow` erreicht und erlaubt, stellt deshalb nur ein Superuser ein (`access: 1` im Modul).
 

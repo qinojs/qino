@@ -26,15 +26,6 @@ __STD__
   ]
 ) std.add(mod);
 
-// old page.module names — listed one by one, addAll() would pull in modules of other stores too
-const legacy = app.stores.add(url("../../qino/cms-legacy/store.json"));
-for (
-  const mod of [
-    "cms.legacy.c1", // browser helpers the ported site templates load
-__LEGACY__
-  ]
-) legacy.add(mod);
-
 // the standard set every site starts from: it adds the pages it does not find under its names
 // (home, contact, service/imprint …) — name the site's own ones first, or they come twice
 std.add("starter.cms");

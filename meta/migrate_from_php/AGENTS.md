@@ -2,7 +2,7 @@
 
 Bringt eine bestehende PHP-CMS-Installation (Vanilla CMS, `v9`) auf qino. Der komplette Ablauf mit
 sieben durchgespielten Sites steht in [MIGRATION.md](MIGRATION.md), die Verhaltensunterschiede in
-[DIFFERENCES.md](DIFFERENCES.md), die Modul-Ports in [cms-legacy](../../cms-legacy/README.md).
+[DIFFERENCES.md](DIFFERENCES.md).
 
 Das PHP-Original liegt ausserhalb des Workspace unter `/var/www/workplace/v9` und wird nur gelesen.
 
@@ -56,10 +56,13 @@ Repos liegen, weil das erzeugte Projekt `@qino/qino` nur als Deno-Workspace-Mitg
 
 ## Wo Module landen
 
-Drei Regeln, in dieser Reihenfolge:
+Was ein Skript direkt kann, macht die Migration; der Rest wird von Hand migriert, mit Hilfe von KI. In
+dieser Reihenfolge:
 
 - Reine Umbenennung → [renamedModules.ts](renamedModules.ts) (`cms.backend.struct` → `cms.backend.cms.tree`).
-- Eigene Ausgabe oder eigenes Verhalten → Port im `cms-legacy`-Store.
+- Andere Daten, aber ein klarer Nachfolger → eine `migrate….ts` vor der Umbenennung (wie `migrateTable1`).
+- Kein Nachfolger → von Hand: die Inhalte in aktuelle Module, sonst ein eigenes Modul in der Site. Frühere
+  Ports zum Nachschlagen: `git show c2a1f962:cms-legacy/<modul>/plugin.ts`.
 - `cms.cont.phpfile` → `cms.cont.ts`; die Dateien wandern mit, ihr PHP-Inhalt wird von Hand portiert.
 
 Fehlende Module meldet qino beim ersten Rendern selbst — das ist zuverlässiger als ein

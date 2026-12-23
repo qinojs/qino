@@ -16,8 +16,8 @@ eingebunden werden. Sie liegen dort resetfest und werden vor dem ersten Start na
 `migrate_from_php` verschiebt sie zusammen mit den übrigen Site-Daten nach `data/`.
 
 Welche Module noch fehlen, steht als Kommentarblock im erzeugten `server.ts`: kundenspezifische
-PHP-Module müssen entweder portiert (`cms-legacy`-Store) oder einem aktuellen Modul zugeordnet
-werden (`renamedModules.ts`).
+PHP-Module werden entweder einem aktuellen Modul zugeordnet (`renamedModules.ts`) oder von Hand migriert
+(siehe [AGENTS.md](AGENTS.md)).
 
 Der Rest dieses Dokuments beschreibt, warum die Schritte so aussehen.
 
@@ -143,12 +143,9 @@ dessen Abhängigkeiten aufgelöst werden (`Import "@qino/item/..." not a depende
 
 Die Modulliste in `server.ts` schreibt `tools/new-project.sh` aus den Daten der Site: jedes `page.module`,
 umbenannt wie `renamedModules.ts` es tut, dazu rekursiv alles aus den `needs`-Deklarationen. Was es
-in `qino/module/` gibt, landet im Standard-Store, was in `cms-legacy/` liegt im Legacy-Store, der
-Rest als Kommentarblock am Ende — genau die Module, die noch portiert werden müssen. Vorlage ist
+in `qino/module/` gibt, landet im Standard-Store, der Rest als
+Kommentarblock am Ende — genau die Module, die noch von Hand migriert werden müssen. Vorlage ist
 [server.template.ts](tools/server.template.ts).
-
-Die Legacy-Module werden dabei **einzeln** aufgezählt statt mit `legacy.addAll()`: eine Site bekommt
-nur, was sie verwendet.
 
 Ein erneuter Aufruf von `tools/new-project.sh` legt nur an, was fehlt — Site-Ordner, Datenbanken und
 `server.ts` bleiben stehen. Wer neu importieren will, nimmt den Reset weiter unten.
@@ -229,18 +226,17 @@ cp -a qino-sps/site-templates/. qino-sps/qg/   # portierte Templates zurück
 Die von Hand portierten Templates liegen deshalb in `qino-sps/site-templates/` und nicht nur in
 `data/` — sonst löscht der Reset sie mit.
 
-## 9. Fehlende Module: Store `cms-legacy`
+## 9. Fehlende Module
 
 Jede Seite verweist über `page.module` auf einen PHP-Modulnamen. Von 42 verwendeten kennt qino 22
-unter demselben Namen, 20 nicht — ohne Modul rendert die Seite leer. Die alten Namen leben deshalb
-in einem eigenen Store: [cms-legacy](../../cms-legacy/README.md).
+unter demselben Namen, 20 nicht — ohne Modul rendert die Seite leer. Was einen
+Nachfolger mit denselben Daten hat (`cms.cont.nav2` → `cms.cont.nav`), steht in
+[renamedModules.ts](renamedModules.ts), der Rest wird von Hand migriert ([AGENTS.md](AGENTS.md)).
 
-Der Store enthält inzwischen die für beide Testprojekte benötigten Layout-, Inhalts-, Slideshow-
-und Galerie-Module. Was einen Nachfolger mit denselben Daten hat (`cms.cont.nav2` → `cms.cont.nav`), steht
-stattdessen in [renamedModules.ts](renamedModules.ts). Die vollständige Liste und die Abgrenzung zu echten
-Umbenennungen stehen in [qino/cms-legacy/README.md](../../cms-legacy/README.md).
+> Für die Testläufe unten gab es dafür den Store `cms-legacy` mit Ports unter den alten Namen. Er ist
+> gelöscht; zum Nachschlagen steht er in Commit `c2a1f962`.
 
-Der Port ist klein, weil qinos `cms.layout.custom.9` dasselbe Muster hat — das Modul ist nur eine
+Der Port eines Layouts ist klein, weil qinos `cms.layout.custom.9` dasselbe Muster hat — das Modul ist nur eine
 Hülle, das Layout selbst ist Site-Daten:
 
 | PHP | qino |
@@ -591,8 +587,7 @@ reiner Namensabgleich. Die Auflösung folgt drei Regeln:
 
 - Reine Umbenennungen stehen in `renamedModules.ts`, zum Beispiel `cms.backend.struct` →
   `cms.backend.cms.tree` und `cms.backend.mails` → `cms.backend.superuser.messaging`.
-- Module mit eigener Ausgabe oder eigenem Verhalten bleiben als Port im `cms-legacy`-Store, etwa
-  `cms.cont.section3`, `cms.cont.cd.boxes` und die Slideshow der Schule.
+- Module ohne Nachfolger, etwa `cms.cont.section3` und `cms.cont.cd.boxes`, werden von Hand migriert.
 - `cms.cont.phpfile` wird zu `cms.cont.ts`; die Dateien werden nach `data/cms.cont.ts/` verschoben,
   ihr PHP-Inhalt muss aber weiterhin von Hand nach TypeScript portiert werden.
 

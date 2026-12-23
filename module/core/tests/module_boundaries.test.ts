@@ -7,7 +7,6 @@ import { assertEquals, assertStringIncludes } from "./deps.ts";
 import { itemRoot, u2Root } from "../lib/util.ts";
 
 const moduleDir = fileURLToPath(new URL("../../", import.meta.url));
-const cmsLegacyDir = fileURLToPath(new URL("../../../cms-legacy/", import.meta.url));
 const metaDir = fileURLToPath(new URL("../../../meta/", import.meta.url));
 const testModuleDir = fileURLToPath(new URL("../../../test-modules/", import.meta.url));
 const shopDir = fileURLToPath(new URL("../../../shop/", import.meta.url));
@@ -17,7 +16,7 @@ const opsDir = fileURLToPath(new URL("../../../ops/", import.meta.url));
 const extrasDir = fileURLToPath(new URL("../../../extras/", import.meta.url));
 const qinoDir = fileURLToPath(new URL("../../../", import.meta.url));
 const stores = [moduleDir, shopDir, finDir, iotDir, opsDir, extrasDir, testModuleDir];
-const sourceDirs = [moduleDir, cmsLegacyDir, metaDir, shopDir, finDir, iotDir, opsDir, extrasDir, testModuleDir];
+const sourceDirs = [moduleDir, metaDir, shopDir, finDir, iotDir, opsDir, extrasDir, testModuleDir];
 
 async function* files(dir: string): AsyncGenerator<string> {
   for (const entry of await fs.list(dir)) {

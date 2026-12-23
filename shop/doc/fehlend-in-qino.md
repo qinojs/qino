@@ -20,8 +20,7 @@ Elixan. Nichts davon ist angefasst, es sind Vorschläge. Stand 09.11.2026.
    `node.settings[$item].set()`. Vorschlag: `set()` baut das Objekt neu.
 4. **`renamedModules.ts`: `cms.cont.lang.choose2` fehlt.** Es ist `cms.cont.lang.choose`, nur die
    Einstellung heisst `to Page` statt `toPage`. Das Projekt biegt es selbst um.
-5. **`cms.cont.breadcrumb2`** gibt es in qino nicht. Für Lascaux im Projekt portiert, ein Kandidat
-   für `cms-legacy`.
+5. **`cms.cont.breadcrumb2`** gibt es in qino nicht. Für Lascaux im Projekt portiert.
 
 ## Für Lascaux nötig, ausserhalb des Shops
 
