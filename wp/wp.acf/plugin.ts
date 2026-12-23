@@ -1,14 +1,13 @@
 import { Access, ApiError, s, unixTime } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 
-import dbSchema from "./dbschema.json" with { type: "json" };
 import { expand, fieldChanges, loadTerms, matches, saveRelationships, saveTerms } from "./fields.ts";
 import { definitions, getPageFields, importDefinitions, setPageFields } from "./mod.ts";
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
 import type { Values } from "./mod.ts";
 
-export { dbSchema };
+export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
 export function init(app: App, { signal }: { signal: AbortSignal }) {
   app.on("html-ready", ({ ctx }) => {

@@ -36,7 +36,7 @@ test("a Lightning invoice in the payment's currency, its slip, and paid once LNb
 
       // the payer's page looks again until it is paid, then leads back
       const page = await app.fetch(new Request(`https://shop.test${new URL(redirect).pathname}`));
-      assertStringIncludes(await page.text(), 'http-equiv="refresh"');
+      assertStringIncludes(await page.text(), 'http-equiv=refresh');
       state.paid = true;
       const done = await app.fetch(new Request(`https://shop.test${new URL(redirect).pathname}`));
       assertEquals([done.status, done.headers.get("location")], [302, "https://shop.test/done"]);

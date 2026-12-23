@@ -50,7 +50,7 @@ test("cms.cont.map.openstreet: coordinates place the marker, and the frame is si
   assertStringIncludes(out, "marker=46.9284,7.1147");
   assertStringIncludes(out, "<iframe");
   assertStringIncludes(out, 'title="Map"'); // no address to name it by
-  assertStringIncludes(out, 'referrerpolicy="no-referrer"');
+  assertStringIncludes(out, "referrerpolicy=no-referrer");
   assert(!out.includes("<button"), "no interstitial between the visitor and the map");
   assertEquals(ctx.res.csp["frame-src"]["https://www.openstreetmap.org"], true);
 });

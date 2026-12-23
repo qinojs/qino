@@ -5,7 +5,7 @@ import { ctx } from "@qino/pub/qino.js";
 const DBFILE = /dbFile\/(\d+)\//;
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|$)/i;
 
-const EDIT_SVG = '<svg style="display:block;background:#fff" width="32" height="28" viewBox="0 0 32 28"><path d="M29.996 2c.002 0 .003.002.004.004v23.992c0 .002-.002.003-.004.004H2.004C2.002 26 2 25.998 2 25.996V2.004C2 2.002 2.002 2 2.004 2h27.992zM30 0H2C.9 0 0 .9 0 2v24c0 1.1.9 2 2 2h28c1.1 0 2-.9 2-2V2c0-1.1-.9-2-2-2z"/><polygon points="12,8 23,14 12,20"/></svg>';
+const EDIT_SVG = '<svg style="display:block;background:#fff" width=32 height=28 viewBox="0 0 32 28"><path d="M29.996 2c.002 0 .003.002.004.004v23.992c0 .002-.002.003-.004.004H2.004C2.002 26 2 25.998 2 25.996V2.004C2 2.002 2.002 2 2.004 2h27.992zM30 0H2C.9 0 0 .9 0 2v24c0 1.1.9 2 2 2h28c1.1 0 2-.9 2-2V2c0-1.1-.9-2-2-2z"/><polygon points="12,8 23,14 12,20"/></svg>';
 
 const cmsRoot = () => document.querySelector("qino-cms")?.shadowRoot;
 

@@ -28,7 +28,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const t = node.app.t.in(NAME);
   const title = String(node.settings.title() || "") || await t`Tasks`;
   const link: { target?: string } = {}, url = await node.cms.url(String(node.settings.url() ?? ""), link);
-  const head = html`<h2>${url ? html`<a href=${url}${link.target === "_blank" ? html` target=_blank rel=noopener` : ""}>${title}</a>` : title}</h2>`;
+  const head = html`<h2>${url ? html`<a href="${url}"${link.target === "_blank" ? html` target=_blank rel=noopener` : ""}>${title}</a>` : title}</h2>`;
   if (!ctx.userId) return html.async`<section>${head}<p>${t`Sign in to see your tasks.`}</p></section>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
   u2.assets(ctx, ["class/badge/badge.css"]);
@@ -51,7 +51,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
       <input type=checkbox aria-label="${task.title}">
       ${task.description ? html`<details><summary>${text}</summary></details>` : html`<span>${text}</span>`}
       ${task.estimate ? html`<time class=-estimate datetime=PT${task.estimate}M>${lasts.format(duration(task.estimate))}</time>` : ""}
-      ${day ? html`<time datetime=${task.due}${over ? html` title="${late}"` : ""}>${date.format(new Date(`${day}T12:00:00`))}</time>` : ""}
+      ${day ? html`<time datetime="${task.due}"${over ? html` title="${late}"` : ""}>${date.format(new Date(`${day}T12:00:00`))}</time>` : ""}
     </li>`;
   });
   return html.async`<section>

@@ -61,4 +61,3 @@ async function build(app: App) {
   // accounts hold personal data: the privacy policy says so
   await (await cm.nodeByModule("cms.cont.privacy"))?.settings.account(true);
 }
-

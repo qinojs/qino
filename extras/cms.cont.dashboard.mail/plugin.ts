@@ -96,7 +96,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const name = String(s.title() || s.user() || "") || await t`Mail`;
   const url = String(s.url() || (s.host() ? "" : "https://mail.google.com/"));
   const head = (total?: number) => html`<header class=-head>
-    ${url ? html`<a href=${url} target=_blank rel=noopener>${name}</a>` : name}
+    ${url ? html`<a href="${url}" target=_blank rel=noopener>${name}</a>` : name}
     ${total ? html`<span class=-count>${total}</span>` : ""}
   </header>`;
   // A private mailbox: not for every visitor.
@@ -112,13 +112,13 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const box = await unread(node.app, ctx.userId, account, Number(s.count() ?? 5)).catch((e) => { console.warn(NAME, e.message); return null; });
   if (box === undefined) {
     return html.async`<article class=u2-card>${head()}<p>${t`Add host, user and password of an IMAP mailbox in this tile's settings, or`}
-      <a href=${grantUrl(ctx, "google", [SCOPE])}>${t`connect a Gmail account`}</a>.</p></article>`;
+      <a href="${grantUrl(ctx, "google", [SCOPE])}">${t`connect a Gmail account`}</a>.</p></article>`;
   }
   if (!box) return html.async`<article class=u2-card>${head()}<p>${t`The mailbox cannot be reached.`}</p></article>`;
   const rows = box.mails.map((m) => html`<li>
     <span class=-from>${m.from}</span>
     <u2-time datetime=${new Date(m.date).toISOString()} type=relative></u2-time>
-    ${m.url ? html`<a class=-subject href=${m.url} target=_blank rel=noopener>${m.subject}</a>` : html`<span class=-subject>${m.subject}</span>`}
+    ${m.url ? html`<a class=-subject href="${m.url}" target=_blank rel=noopener>${m.subject}</a>` : html`<span class=-subject>${m.subject}</span>`}
   </li>`);
   return html.async`<article class=u2-card>
     ${head(box.total)}

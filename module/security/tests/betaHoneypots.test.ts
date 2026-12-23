@@ -54,7 +54,7 @@ test("security: betaHoneypots serve decoy links, inject HTML decoys, and catch e
   const page = await (await get(app, "1.1.1.2", "page")).text();
   assertStringIncludes(page, `<!-- /site/${trap}c/ -->`);
   assertStringIncludes(page, `<style>a[href="/site/${trap}l/"]{display:none!important}</style>`);
-  assertStringIncludes(page, `<a href="/site/${trap}l/" rel="nofollow" aria-hidden="true" tabindex="-1" hidden></a>`);
+  assertStringIncludes(page, `<a href="/site/${trap}l/" rel=nofollow aria-hidden=true tabindex=-1 hidden></a>`);
   await get(app, "6.6.6.4", `${trap}c/`);
   await get(app, "6.6.6.5", `${trap}l/`);
   await settle();

@@ -294,4 +294,3 @@ test("setLangs: a comma list or an array, trimmed and lowercased; none: en", () 
   assertEquals(lm.all, ["en"]);
   assert(lm.def === "en");
 });
-

@@ -1,11 +1,9 @@
 import { Access, ApiError, hee, s, unixTime } from "@qino/qino";
 import { cmsCtx } from "@qino/qino/cms";
 
-import dbSchema from "./dbschema.json" with { type: "json" };
-
 import type { ApiTree, App } from "@qino/qino";
 
-export { dbSchema };
+export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
 export const settingsSchema = {
   properties: {

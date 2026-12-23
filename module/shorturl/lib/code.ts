@@ -21,4 +21,3 @@ export const sign = async (app: App, stem: string) => stem + await keyed(app, ["
 export async function valid(app: App, code: string): Promise<boolean> {
   return code.length === LEN && safeEqual(code, await sign(app, code.slice(0, -SIG)));
 }
-

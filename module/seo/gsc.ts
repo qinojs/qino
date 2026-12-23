@@ -203,9 +203,8 @@ export async function syncSearchConsole(
     const c = Math.round(Number(r.clicks ?? 0)), imp = Math.round(Number(r.impressions ?? 0));
     totalPrevClicks += c;
     totalPrevImpressions += imp;
-    const prev = prevMap.get(url);
-    if (prev) { prev.clicks += c; prev.impressions += imp; }
-    else prevMap.set(url, { clicks: c, impressions: imp });
+    const prev = prevMap.getOrInsertComputed(url, () => ({ clicks: 0, impressions: 0 }));
+    prev.clicks += c; prev.impressions += imp;
   }
 
   // Group top queries per page AND globally
@@ -223,9 +222,8 @@ export async function syncSearchConsole(
     const list = queriesByPage.getOrInsertComputed(url, () => []);
     if (list.length < 15) list.push({ q, clicks, impressions, ctr, position });
 
-    const g = globalQueries.get(q);
-    if (g) { g.clicks += clicks; g.impressions += impressions; g.posSum += position * (impressions || 1); }
-    else globalQueries.set(q, { clicks, impressions, posSum: position * (impressions || 1) });
+    const g = globalQueries.getOrInsertComputed(q, () => ({ clicks: 0, impressions: 0, posSum: 0 }));
+    g.clicks += clicks; g.impressions += impressions; g.posSum += position * (impressions || 1);
   }
 
   // Deduplicate current page rows by truncated PK (255 chars)
@@ -240,9 +238,8 @@ export async function syncSearchConsole(
     totalClicks += clicks;
     totalImpressions += impressions;
     totalPosSum += pos * (impressions || 1);
-    const prev = dedup.get(url);
-    if (prev) { prev.clicks += clicks; prev.impressions += impressions; prev.posSum += pos * (impressions || 1); }
-    else dedup.set(url, { clicks, impressions, posSum: pos * (impressions || 1) });
+    const prev = dedup.getOrInsertComputed(url, () => ({ clicks: 0, impressions: 0, posSum: 0 }));
+    prev.clicks += clicks; prev.impressions += impressions; prev.posSum += pos * (impressions || 1);
   }
 
   const statsTable = app.db.table("seo_page_stats");

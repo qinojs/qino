@@ -91,7 +91,7 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
 
   const field = (name) => {
     const set = fields[name] ?? {}, title = txt(name + '_title');
-    return html.async`<div class=-field itemid=${name} draggable>
+    return html.async`<div class=-field itemid="${name}" draggable>
       <button type=button class="u2-unstyle -handle" u2-draghandle title="${t`Reorder`}"><u2-ico icon=drag_indicator>⠿</u2-ico></button>
       <span class=-name title="${pathOf(name)}">${unhee(title.value) || name}</span>
       <select name=type setting="fields.${name}.type" aria-label="${t`Type`}">${option('', set.type, t`automatic`)}${types.map((type) => option(type, set.type))}</select>

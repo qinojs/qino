@@ -61,7 +61,7 @@ export async function cmsTreeInit(json) {
     a.className = "-title" + typeMod;
     a.href = d.url || "#";
     let html = `<span cmstxt="${d.title_id}">${d.title}</span>`;
-    if (d.ptype === "c") html += ` <span class=-col1 title="${hee(d.module)}"> ${hee(String(d.module).replace(/^cms\.cont\./, ""))} </span> `;
+    if (d.ptype === "c") html += ` <span class=-col1 title="${hee(d.module)}"> ${hee(d.module?.replace(/^cms\.cont\./, ""))} </span> `;
     html += ` <span class=-col2> ${hee(d.name)} </span> `;
     if (!d.public) html += "<span class=-private title=private role=img aria-label=private></span>";
     if (!d.online) html += "<span class=-offline title=offline role=img aria-label=offline></span>";

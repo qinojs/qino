@@ -277,6 +277,7 @@ test("session: what the next request needs is stored when the call returns", asy
 
     // the request retried after a step-up finds the proof
     assertEquals(await loginProof(ctx, totp, 7), undefined);
+    await app.db.table("usr").get(ctx.user); // as initRequest does, the row cache is weak
     await app.api.core.password.verify.post({ pw: "secret" });
     assert(Number((await stored(app, ctx)).core.via.password) > 0);
 

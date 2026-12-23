@@ -65,7 +65,7 @@ export async function connect(app: App, { url, key }: Proxy, user?: string): Pro
 /** Takes key and provider out of a database that leaves its place: a copy, a backup for someone else. */
 export async function disconnect(db: Db): Promise<void> {
   const names = OFFERS.map((offer) => offer.name);
-  await db.exec`DELETE FROM qg_setting WHERE ${sql.id("offset")} IN (${sql.join(names.map((name) => sql`${name}`))}) AND basis IN (SELECT id FROM qg_setting
+  await db.exec`DELETE FROM qg_setting WHERE ${sql.in("offset", names)} AND basis IN (SELECT id FROM qg_setting
     WHERE ${sql.id("offset")} = 'keys' AND basis IN (SELECT id FROM qg_setting WHERE ${sql.id("offset")} = 'core'))`;
   if (!(await db.listTables()).includes("ai_provider")) return;
   await db.exec`DELETE FROM ai_model_provider WHERE provider_id IN (SELECT id FROM ai_provider WHERE ${sql.in("name", names)})`;

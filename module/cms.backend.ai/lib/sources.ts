@@ -185,7 +185,7 @@ export async function importModels(app: App, priced = new Set<number>(), told = 
  * models.dev: context length and capabilities per model, the price per provider — where the
  * provider didn't price it itself (`priced`).
  */
-export async function importMeta(app: App, priced = new Set<number>()): Promise<number> {
+async function importMeta(app: App, priced = new Set<number>()): Promise<number> {
   const db = app.db;
   const providers = Object.values(await get(MODELS_DEV)) as any[];
   // lookups by exact id and by reduced name: per provider, and over all
@@ -226,7 +226,7 @@ export async function importMeta(app: App, priced = new Set<number>()): Promise<
  * them as its quality. A model the arena doesn't name may be named in its description (`told`):
  * "GPT-5 Image … with GPT Image 1". Needs a key.
  */
-export async function importBenchmarks(app: App, told = new Map<number, string>()): Promise<number | undefined> {
+async function importBenchmarks(app: App, told = new Map<number, string>()): Promise<number | undefined> {
   const db = app.db;
   const apiKey = String(await app.settings.core.keys[BENCHMARKS_KEY] ?? "");
   if (!apiKey) return;

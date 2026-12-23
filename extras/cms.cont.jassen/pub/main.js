@@ -282,7 +282,7 @@ initNode("cont.jassen", (box, { signal }) => {
     enterFullscreen();
     try {
       const coords = await silentPosition();
-      const res = await run({ op: "join", code, ...(coords ?? {}) });
+      const res = await run({ op: "join", code, ...coords });
       if (res?.table) {
         openStream(res.table.code);
         const url = new URL(location.href);
@@ -309,7 +309,7 @@ initNode("cont.jassen", (box, { signal }) => {
         op: "create",
         deck: deckPick.value,
         mode: modePick.value,
-        ...(coords ?? {}),
+        ...coords,
       });
       if (res?.table) {
         openStream(res.table.code);

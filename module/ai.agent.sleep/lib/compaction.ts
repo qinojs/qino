@@ -11,13 +11,13 @@ import type { Message } from "@qino/qino/ai";
 /** Compacted from this share of the model's context on. */
 export const AT = 0.8;
 /** Turns kept word for word, at most; fewer while they alone fill more than `TAIL` of the context. */
-export const TURNS = 4;
+const TURNS = 4;
 const TAIL = 0.4;
 /** The only tool that runs while compacting: the agent's own `remember`. */
 const REMEMBER = "memories_post";
 
 /** Told to the agent at the end of what it was given, so the prompt cache holds. */
-export const PROMPT = (turns: number): string => `\
+const PROMPT = (turns: number): string => `\
 Your context is about to be compacted: what came before the last ${turns} user turns will be replaced by what you
 write now; those turns stay word for word.
 1. First keep with \`${REMEMBER}\` what lasts beyond this session: rules and preferences the user gave, also casual

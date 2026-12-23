@@ -18,7 +18,7 @@ function validatePart(schema: StandardSchema | undefined, src: Params, where: st
   const shape = shapeOf(schema);
   const out: Params = Object.create(null);
   // strict: unknown fields throw instead of being dropped
-  if (schema.shape) for (const k of Object.keys(src)) if (!Object.hasOwn(shape, k)) throw new ValidationError([{ message: "unexpected field", path: [k] }], where);
+  if (schema.shape) for (const k in src) if (!Object.hasOwn(shape, k)) throw new ValidationError([{ message: "unexpected field", path: [k] }], where);
   for (const [k, field] of Object.entries(shape)) if (k in src) out[k] = doCoerce ? coerce(src[k], field) : src[k];
   return validate(schema, out, where) as Params;
 }

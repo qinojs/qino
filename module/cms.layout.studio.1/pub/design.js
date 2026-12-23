@@ -41,7 +41,7 @@ export const MANY = {
 };
 const START = { mark: "line", foot: "line" };
 /** The few that can't be together: both color the same thing. */
-export const EITHER = { head: ["tint", "fill"], foot: ["tint", "fill"], hero: ["tint", "fill"], accent: ["color", "fade"] };
+const EITHER = { head: ["tint", "fill"], foot: ["tint", "fill"], hero: ["tint", "fill"], accent: ["color", "fade"] };
 
 /** What goes together, for a design by chance: one of each. */
 const CHANCE = {

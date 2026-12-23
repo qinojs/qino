@@ -20,13 +20,12 @@ const KIND: Record<string, Kind> = { c: "click", l: "load" };
 export function markers(app: App, links: Link[]): (deliveryId: number) => Promise<(text: string) => string> {
   if (!links.length) return async () => (text) => text;
   const kinds = new Map(links.map(({ url, kind }) => [url, kind]));
+  const distinct = [...new Set(kinds.values())];
   // longest first — a link may be the prefix of another
   const any = new RegExp([...kinds.keys()].sort((a, b) => b.length - a.length).map(RegExp.escape).join("|"), "g");
   return async (deliveryId) => {
-    const byKind = new Map<Kind, string>();
-    for (const kind of new Set(kinds.values())) byKind.set(kind, await marker(app, deliveryId, kind));
-    const marked = new Map([...kinds].map(([url, kind]) => [url, `${url}/${byKind.get(kind)}`]));
-    return (text) => text.replace(any, (url) => marked.get(url) ?? url);
+    const byKind = new Map(await Promise.all(distinct.map(async (kind) => [kind, await marker(app, deliveryId, kind)] as const)));
+    return (text) => text.replace(any, (url) => `${url}/${byKind.get(kinds.get(url)!)}`);
   };
 }
 

@@ -1,4 +1,4 @@
-import { errMsg, hee, html } from "@qino/qino";
+import { errMsg, html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
 import { duplicates, empty, keyOf, merge, references } from "./lib/merge.ts";
@@ -111,8 +111,8 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
     const result = await merge(db, table, vars.into, vars.merge).catch((e) => ({ error: errMsg(e) }));
     if ("error" in result) return result;
     const moved = Object.entries(result.moved).map(([ref, n]) => `${n} × ${ref}`).join(", ") || "no references";
-    return { message: hee(`#${vars.merge} merged into #${vars.into}: ${moved} moved${result.dropped ? `, ${result.dropped} duplicates dropped` : ""}` +
-      (result.filled.length ? `, filled: ${result.filled.join(", ")}` : "")) };
+    return { message: `#${vars.merge} merged into #${vars.into}: ${moved} moved${result.dropped ? `, ${result.dropped} duplicates dropped` : ""}` +
+      (result.filled.length ? `, filled: ${result.filled.join(", ")}` : "") };
   }
   return { error: "unknown action" };
 }

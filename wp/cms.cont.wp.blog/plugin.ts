@@ -212,7 +212,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const layout = node.settings.layout() === "grid" ? "grid" : "list";
   const showReading = node.settings.showReadingTime() ?? true;
   const showFilters = node.settings.showFilters() ?? true;
-  const pageNo = Math.max(1, Number(ctx.req.query.wp_blog_page) || 1);
+  const pageNo = Math.max(1, Number(ctx.req.query.wp_blog_page) | 0);
 
   const filters = {
     cat: String(ctx.req.query.wp_cat ?? "").trim() || undefined,
@@ -282,11 +282,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         ${termRow.description ? html`<p>${termRow.description}</p>` : ""}
       </header>`;
     }
-  } else if (filters.author) {
-    const uRow = await node.app.db.row`SELECT username, given_name, family_name FROM usr WHERE id = ${filters.author}`.catch(() => null);
-    if (uRow) {
-      archiveHeader = html`<header class=-archive-head><h1>${publicAuthorName(uRow)} <small>(${all.length})</small></h1></header>`;
-    }
+  } else if (filters.author && all[0]?.authorName) { // only who has posts here: users are not public
+    archiveHeader = html`<header class=-archive-head><h1>${all[0].authorName} <small>(${all.length})</small></h1></header>`;
   }
 
   const filterBar = showFilters ? html.async`<form method=get class=-filters>

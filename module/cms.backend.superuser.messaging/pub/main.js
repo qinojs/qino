@@ -29,6 +29,7 @@ initNode("backend.superuser.messaging", (el) => {
     const button = form.querySelector("[data-reply]");
     busy = true;
     button.disabled = true;
+    const alert = async (m) => (await import("@qino/u2/js/dialog/dialog.js")).alert(m);
     try {
       const response = await node.api.post({
         reply: {
@@ -38,10 +39,10 @@ initNode("backend.superuser.messaging", (el) => {
           format: form.elements.format.value,
         },
       });
-      await (await import("@qino/u2/js/dialog/dialog.js")).alert(response?.message || "");
+      await alert(response?.message || "");
       if (response?.ok) location.reload();
     } catch (e) {
-      await (await import("@qino/u2/js/dialog/dialog.js")).alert(e?.message || String(e));
+      await alert(e?.message || String(e));
     } finally {
       busy = false;
       button.disabled = false;

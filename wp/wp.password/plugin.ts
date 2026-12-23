@@ -2,12 +2,11 @@ import { Access, html, isTrustedOrigin, pwVerify, Redirect, s, safeEqual } from 
 import { cms } from "@qino/qino/cms";
 import * as u2 from "@qino/qino/u2";
 
-import dbSchema from "./dbschema.json" with { type: "json" };
 import { setPagePassword } from "./mod.ts";
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
 
-export { dbSchema };
+export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
 const protectedPagesCache = new WeakMap<App, Promise<Set<number>>>();
 

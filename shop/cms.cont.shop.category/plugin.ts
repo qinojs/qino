@@ -8,11 +8,10 @@ async function render(node: Node) {
   const child = node.cms.requestedChild(node);
   if (child) return html.async`<div>${child}</div>`;
   const conts = [...(await node.children()).values()].filter((c) => c.vs.type === "c");
-  const products = [];
-  if (conts.length) {
-    const ids = new Set((await node.app.db.col`SELECT id FROM shop_product WHERE ${sql.in("id", conts.map((c) => c.id))}`).map(Number));
-    for (const child of conts) if (ids.has(child.id) && await child.isReadable()) products.push(child.html());
-  }
+  const ids = new Set(conts.length
+    ? (await node.app.db.col`SELECT id FROM shop_product WHERE ${sql.in("id", conts.map((c) => c.id))}`).map(Number)
+    : []);
+  const products = conts.map(async (c) => ids.has(c.id) && await c.isReadable() ? c.html() : "");
   return html.async`<div>
   ${node.cms.text(node, "title", { tag: "h2", class: "-title" })}
   <div class=-products>${products}</div>

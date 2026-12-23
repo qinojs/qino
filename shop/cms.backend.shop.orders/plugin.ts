@@ -44,7 +44,7 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
     carts ? sql`status = ${"cart"}` : sql`status <> ${"cart"}`, search.where, q("status") && !carts ? sql`status = ${q("status")}` : null,
     day("from") ? sql`${time} >= ${day("from")}` : null, day("to") ? sql`${time} < ${day("to") + 86400}` : null,
   ].filter(w => w != null);
-  const page = Math.max(0, Number(q("page")) || 0);
+  const page = Math.max(0, Number(q("page")) | 0);
   const orders = await app.db.table("shop_order").all<Order>`WHERE ${sql.join(where, " AND ")} ORDER BY id DESC LIMIT ${PER_PAGE + 1} OFFSET ${page * PER_PAGE}`;
   const more = orders.length > PER_PAGE, names = await labels(app);
   const link = (params: Record<string, unknown>) => backend.toUrl(url.pathname + url.search, { search: q("search"), status: q("status"), from: q("from"), to: q("to"), ...params });

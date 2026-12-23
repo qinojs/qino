@@ -121,7 +121,7 @@ function routeHtml(r: Route, idx: number, toolJson: string) {
     <u2-tabs>
       <h3>Test</h3>
       <form class="-form u2-stack">
-        <div class="u2-table" style="width:auto">
+        <div class=u2-table style="width:auto">
           ${hasForm ? html`
             ${r.pathParams.length ? html`<div class=-section><b>Path params</b>${paramForm}</div>` : ""}
             ${inputForm           ? html`<div class=-section><b>Body</b>${inputForm}</div>` : ""}

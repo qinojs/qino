@@ -45,7 +45,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
       ? await db.one`SELECT path FROM wp_404_log WHERE id = ${Number(vars.promote_id)}`
       : undefined;
     if (path) {
-      await db.exec`INSERT INTO page_redirect (request, redirect) VALUES (${String(path)}, ${target})`.catch(() => {});
+      await db.table("page_redirect").ensure({ request: String(path), redirect: target });
       await db.exec`DELETE FROM wp_404_log WHERE id = ${Number(vars.promote_id)}`;
     }
   }

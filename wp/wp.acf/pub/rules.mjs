@@ -1,6 +1,6 @@
 // WordPress calls its built-in tag taxonomy post_tag. Qino stores taxonomy slugs.
 export function taxonomySlug(name = "category") {
-  return name === "post_tag" ? "tag" : String(name || "category").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return name === "post_tag" ? "tag" : String(name || "category").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
 export function matches(rules, context) {

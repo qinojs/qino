@@ -22,7 +22,7 @@ function sparkline(daily: GscSummary["daily"]): HtmlString {
     const y = h - 4 - (d.clicks / max) * (h - 8);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(" ");
-  return html`<svg class=-spark viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden=true>
+  return html`<svg class=-spark viewBox="0 0 ${w} ${h}" preserveAspectRatio=none aria-hidden=true>
     <polyline fill=none stroke=currentColor stroke-width=2 points="${pts}"/>
   </svg>`;
 }

@@ -136,7 +136,7 @@ export async function inbound(node: Node): Promise<HtmlString> {
   const own = leaves(schema(app).properties?.inbound, "inbound");
   const [values, jobs] = await Promise.all([
     read(app, own.map((leaf) => leaf.path)),
-    Promise.resolve().then(() => status(app)).catch(() => []),
+    Promise.try(() => status(app)).catch(() => []),
   ]);
   const job = jobs.find((v) => v.id === `${MODULE}:inbox`);
   const receiving = bool(values.get("inbound.enabled"));

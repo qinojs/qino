@@ -25,7 +25,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.on("seo:robots", async ({ lines }) => {
     const extra = String(await app.settings["wp.seo"].robotsExtra ?? "").trim();
     if (!extra) return;
-    for (const line of extra.split(/\r?\n/)) {
+    for (const line of extra.split("\n")) {
       const trimmed = line.trim();
       if (trimmed) lines.push(trimmed);
     }

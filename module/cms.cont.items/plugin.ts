@@ -35,7 +35,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     conts = await node.conts();
   }
 
-  return html.async`<div class="u2-grid">${conts}</div>`;
+  return html.async`<div class=u2-grid>${conts}</div>`;
 }
 
 export const cms = {

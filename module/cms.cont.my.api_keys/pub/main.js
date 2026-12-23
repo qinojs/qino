@@ -15,7 +15,7 @@ initNode("cont.my.api_keys", async (el) => {
   const token = el.querySelector("[data-token]");
   const msg   = el.querySelector(".-msg");
 
-  const labels = { expires: await t`expires`, empty: await t`No keys yet.`, del: await t`Really delete this key?` };
+  const [expires, empty, del] = await Promise.all([t`expires`, t`No keys yet.`, t`Really delete this key?`]);
 
   const load = async () => {
     try {
@@ -24,17 +24,17 @@ initNode("cont.my.api_keys", async (el) => {
         ? html`${keys.map((k) => html`<div data-key>
             <code>${k.prefix}…</code> <strong>${k.name}</strong>
             <small><u2-time datetime=${k.created * 1000} type=date></u2-time>${k.expires
-              ? html` · ${labels.expires} <u2-time datetime=${k.expires * 1000} type=date></u2-time>` : ""}</small>
+              ? html` · ${expires} <u2-time datetime=${k.expires * 1000} type=date></u2-time>` : ""}</small>
             <button data-del="${k.id}"><u2-ico icon=delete>✕</u2-ico></button>
           </div>`)}`
-        : html`${labels.empty}`;
+        : html`${empty}`;
     } catch { list.textContent = await t`Error loading.`; }
   };
 
   list.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-del]");
     if (!btn) return;
-    if (!confirm(labels.del)) return;
+    if (!confirm(del)) return;
     const r = await apiKeys(btn.dataset.del).delete();
     if (r.ok) btn.closest("[data-key]")?.remove();
   });

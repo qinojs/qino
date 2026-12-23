@@ -24,8 +24,8 @@ test("cms.backend.superuser: render links child modules", async () => {
     vs: { visible: 1 },
     access: () => 1,
     conts: () => [{ module: { plugin: { backendDashboardWidget: () => "<p>DB stats</p>" } } }],
-    url: () => Promise.resolve(`/backend/superuser?q="><script>x</script>`),
-    title: () => ({ string: () => `DB"><script>x</script>` }),
+    url: async () => `/backend/superuser?q="><script>x</script>`,
+    title: async () => ({ string: () => `DB"><script>x</script>` }),
   };
   const page = { children: () => new Map([[1, child]]) };
   const node = { page: () => page, app: {} };

@@ -17,9 +17,9 @@ import { debounce, Eventer, dom } from '@qino/pub/c1.js';
 const find    = (el, sel) => el.querySelector(':scope '+sel);
 const findAll = (el, sel) => el.querySelectorAll(':scope '+sel);
 
-/** Finds simple class selectors available to an element in same-origin stylesheets. */
-function possibleClasses(el) {
-  const ret = {}, reg = el ? new RegExp('(^'+el.tagName+'|^)\\.[^ ]+$', 'i') : /^\.[^ ]+$/;
+/** Finds simple class selectors in same-origin stylesheets. */
+function possibleClasses() {
+  const ret = {}, reg = /^\.[^ ]+$/;
   function test(sel) {
     sel = sel.trim();
     if (!sel.includes('.')) return;
@@ -57,7 +57,7 @@ editor.add(blockStyles([
 /* Content classes come from the site's stylesheets; capitalized class names are meant for the
    editor. The property is inherited, so one declaration covers all fields, and it tells the
    sanitizer which classes are content. */
-const contentClasses = () => Object.keys(possibleClasses(null)).filter(cl => /^[A-Z]/.test(cl));
+const contentClasses = () => Object.keys(possibleClasses()).filter(cl => /^[A-Z]/.test(cl));
 // Scanning the stylesheets is only the fallback; a list declared by the site wins.
 addEventListener('load', () => {
   const root = document.documentElement;

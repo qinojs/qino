@@ -99,7 +99,7 @@ ${unhee(choices.value)}</textarea></label>
   await widget.html`<div class=-fields>
     <div class=-list u2-dropzone style="padding-bottom:.5rem">${names.map(field)}</div>
     <datalist id=fields-names>${names.map((n) => html`<option value="${n}">`)}</datalist>
-    <button type=button class="-add">${t`Add field`}</button>
+    <button type=button class=-add>${t`Add field`}</button>
   </div>`;
 
   bindSettings(widget, ref);

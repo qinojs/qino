@@ -190,9 +190,9 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     const suffixVal = String(titleSuffix ?? "");
 
     const badges: string[] = [];
-    for (const k of Object.keys(meta)) badges.push(PRESET_META_MAP.get(k)?.label ?? k);
-    for (const p of Object.keys(files)) badges.push(p);
-    for (const id of Object.keys(svcValues)) badges.push(allServices.find((s) => s.id === id)?.label ?? id);
+    for (const k in meta) badges.push(PRESET_META_MAP.get(k)?.label ?? k);
+    for (const p in files) badges.push(p);
+    for (const id in svcValues) badges.push(allServices.find((s) => s.id === id)?.label ?? id);
     if (indexnowVal) badges.push("IndexNow");
     if (llmsVal) badges.push("llms.txt");
     if (gscPropVal) badges.push("Search Console Sync");
@@ -239,7 +239,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
                     ${items.map((p) => html`<option value="${p.key}" data-placeholder="${p.placeholder}">${p.label}`)}
                   </optgroup>` : "";
                 })}
-                <option value="__custom__">${t`Custom meta tag…`}
+                <option value=__custom__>${t`Custom meta tag…`}
               </select>
               <input name=key hidden placeholder="${t`Custom meta name`}">
             </div>

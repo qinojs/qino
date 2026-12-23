@@ -12,17 +12,17 @@ initNode("cont.my.webauthn", async (el) => {
   const name = el.querySelector("[data-name]");
   const add = el.querySelector("[data-add]");
   const msg = el.querySelector(".-msg");
-  const labels = {
-    added: await t`Added`,
-    lastUsed: await t`Last used`,
-    never: await t`Never used`,
-    unnamed: await t`Passkey`,
-    del: await t`Remove`,
-    delConfirm: await t`Remove this passkey?`,
-    empty: await t`No passkeys yet.`,
-    adding: await t`Registering…`,
-    error: await t`Error loading.`,
-  };
+  const [added, lastUsed, never, unnamed, del, delConfirm, empty, adding, error] = await Promise.all([
+    t`Added`,
+    t`Last used`,
+    t`Never used`,
+    t`Passkey`,
+    t`Remove`,
+    t`Remove this passkey?`,
+    t`No passkeys yet.`,
+    t`Registering…`,
+    t`Error loading.`,
+  ]);
 
   const show = (value = "") => void (msg.value = value);
 
@@ -31,16 +31,16 @@ initNode("cont.my.webauthn", async (el) => {
       const keys = await wa.listCredentials();
       list.innerHTML = keys.length
         ? html`${keys.map((key) => html`<div data-key="${key.id}">
-            <p><strong>${key.name || labels.unnamed}</strong>
-              <small>${labels.added} <u2-time datetime=${key.created * 1000} type=date></u2-time> ·
+            <p><strong>${key.name || unnamed}</strong>
+              <small>${added} <u2-time datetime=${key.created * 1000} type=date></u2-time> ·
                 ${key.lastUsed
-                  ? html`${labels.lastUsed} <u2-time datetime=${key.lastUsed * 1000} type=date></u2-time>`
-                  : labels.never}</small></p>
-            <button type=button data-delete>${labels.del}</button>
+                  ? html`${lastUsed} <u2-time datetime=${key.lastUsed * 1000} type=date></u2-time>`
+                  : never}</small></p>
+            <button type=button data-delete>${del}</button>
           </div>`)}`
-        : html`${labels.empty}`;
+        : html`${empty}`;
     } catch (e) {
-      list.textContent = labels.error;
+      list.textContent = error;
       show(e?.message || String(e));
     }
   };
@@ -48,7 +48,7 @@ initNode("cont.my.webauthn", async (el) => {
   add.addEventListener("click", async () => {
     const prev = add.textContent;
     add.disabled = true;
-    add.textContent = labels.adding;
+    add.textContent = adding;
     show();
     try {
       const result = await wa.register({ name: name.value.trim() });
@@ -66,7 +66,7 @@ initNode("cont.my.webauthn", async (el) => {
   list.addEventListener("click", async (event) => {
     const row = event.target.closest("[data-key]");
     if (!row || !event.target.closest("[data-delete]")) return;
-    if (!confirm(labels.delConfirm)) return;
+    if (!confirm(delConfirm)) return;
     show();
     try {
       const result = await wa.deleteCredential(row.dataset.key);

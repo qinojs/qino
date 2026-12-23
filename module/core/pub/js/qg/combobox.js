@@ -42,13 +42,12 @@ Combobox.prototype = {
   }, 150),
   setOptions(array){
     dialog.innerHTML = "";
-    let el, i=0, item;
-    for (;(item = array[i++]);) {
-      el = doc.createElement("div");
+    for (const item of array) {
+      const el = doc.createElement("div");
       el.innerHTML = item.html;
       el.setAttribute("value", item.value);
       el.setAttribute("text", item.text);
-      dialog.appendChild(el);
+      dialog.append(el);
     }
     this.initOptions();
   },
@@ -69,8 +68,7 @@ Combobox.prototype = {
     if (el.offsetTop < dialog.scrollTop + 10) dialog.scrollTop = el.offsetTop - 2;
   },
   handleEvent(e){
-    if (!this["on"+e.type]) return;
-    this["on"+e.type](e);
+    this["on"+e.type]?.(e);
   },
   onfocus(){
     this.input.select();
@@ -132,7 +130,7 @@ const css =
   border: 1px solid #aaa; \
   overflow: auto; \
   overscroll-behavior: contain; \
-  left: 0px; \
+  left: 0; \
   white-space:nowrap; \
   line-height:1.2; \
   box-shadow: 0 0 8px rgba(0,0,0,.3); \

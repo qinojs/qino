@@ -42,7 +42,7 @@ test("cms.cont.items: metadata is wired", () => {
 test("cms.cont.items: the entries sit in a u2 grid", async () => {
   const ctx = await testContext();
   const out = await run(listNode({ children: 2 }), ctx);
-  assertEquals(out.startsWith('<div class="u2-grid">'), true, out);
+  assertEquals(out.startsWith('<div class=u2-grid>'), true, out);
   assertStringIncludes(out, "<div qcms-id=1>entry</div><div qcms-id=2>entry</div>");
   // linked in the head: loaded later by u2/auto.js, images in the grid would measure the full width first
   assertEquals([...ctx.res.html.styles].some((url: string) => url.endsWith("class/grid/grid.css")), true);
@@ -56,7 +56,7 @@ test("cms.cont.items: an empty list gets its first entry — for the editor only
 
   // A visitor's page view must not write to the database.
   const visitor = listNode({});
-  assertStringIncludes(await run(visitor, ctx), '<div class="u2-grid"></div>');
+  assertStringIncludes(await run(visitor, ctx), '<div class=u2-grid></div>');
   assertEquals(visitor.created, []);
 });
 

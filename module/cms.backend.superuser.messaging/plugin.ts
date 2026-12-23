@@ -281,12 +281,13 @@ function linkTable(app: App, rows: Row[], urls: Map<unknown, unknown>) {
           <th>${t`Loads`}
           <th>${t`Clicks`}
         <tbody>${rows.length
-          ? rows.map((row) => html`<tr>
-            <td>${urls.has(row.code)
-              ? html`<a href="${urls.get(row.code)}" target=_blank rel=noreferrer>${urls.get(row.code)}</a>`
-              : row.code}
+          ? rows.map((row) => {
+            const u = urls.get(row.code);
+            return html`<tr>
+            <td>${u ? html`<a href="${u}" target=_blank rel=noreferrer>${u}</a>` : row.code}
             <td>${row.loads}
-            <td>${row.clicks}`)
+            <td>${row.clicks}`;
+          })
           : html.async`<tr><td colspan=3>${t`No links yet.`}`}
       </table>
     </div>

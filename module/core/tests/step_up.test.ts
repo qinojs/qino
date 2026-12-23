@@ -71,4 +71,3 @@ test("requireStepUp: a credential is offered nothing, and a proof in its session
   const e = await thrown(requireStepUp(await ctxWith({ password: now() - 10 }, [factor("password")], { statelessAuth: true })));
   assertEquals((e.data as any).factors, []);
 });
-

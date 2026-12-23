@@ -17,7 +17,7 @@ export class WebAuthn {
 
   async #fetch(path, init = {}) {
     const method = (init.method ?? "GET").toUpperCase();
-    const headers = { ...csrfHeaders(method), ...(init.headers ?? {}) };
+    const headers = { ...csrfHeaders(method), ...init.headers };
     const res = await fetch(this.apiBase + path, { credentials: "same-origin", ...init, headers });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();

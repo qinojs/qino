@@ -9,8 +9,8 @@ import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
 
-const CHECK_SVG = html.raw(`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00a32a" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>`);
-const MISS_SVG = html.raw(`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8c8f94" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>`);
+const CHECK_SVG = html.raw(`<svg width=14 height=14 viewBox="0 0 24 24" fill=none stroke="#00a32a" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>`);
+const MISS_SVG = html.raw(`<svg width=14 height=14 viewBox="0 0 24 24" fill=none stroke="#8c8f94" stroke-width=2><line x1="5" y1="12" x2="19" y2="12"/></svg>`);
 
 export async function install({ app }: { app: App }): Promise<void> {
   await backend.install(app, name, { en: "Translation Matrix", de: "Übersetzungs-Matrix" });
@@ -37,7 +37,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const filter = String(ctx.req.query.show ?? "all");
   const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
-  const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
+  const pageNo = Math.max(1, Number(ctx.req.query.p) | 0);
   const PER_PAGE = 25;
   const pages = await sitePages(node.app, 500);
 

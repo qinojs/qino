@@ -10,7 +10,9 @@ export default async function codemirrorView(file: string): Promise<string> {
 
   u2.assets(ctx, ["css/norm/norm.css", "css/base/base.css"]);
 
-  resHtml.scripts.add(ctx.req.moduleUrl + "core/pub/js/c1.js");
+  const { scripts, legacyScripts, styles } = resHtml;
+  const { moduleUrl } = ctx.req;
+  scripts.add(moduleUrl + "core/pub/js/c1.js");
 
   const CDN = "https://cdn.jsdelivr.net/npm/codemirror@5.65.5";
   const MIN = "min.";
@@ -19,36 +21,36 @@ export default async function codemirrorView(file: string): Promise<string> {
   ctx.res.csp["script-src"][CDN] = true;
   ctx.res.csp["style-src"][CDN] = true;
 
-  resHtml.styles.add(`${CDN}/lib/codemirror.${MIN}css`);
-  resHtml.styles.add(`${CDN}/theme/eclipse.${MIN}css`);
+  styles.add(`${CDN}/lib/codemirror.${MIN}css`);
+  styles.add(`${CDN}/theme/eclipse.${MIN}css`);
 
-  resHtml.legacyScripts.add(`${CDN}/lib/codemirror.${MIN}js`);
+  legacyScripts.add(`${CDN}/lib/codemirror.${MIN}js`);
 
-  resHtml.legacyScripts.add(`${CDN}/addon/hint/show-hint.${MIN}js`);
-  resHtml.styles.add(`${CDN}/addon/hint/show-hint.${MIN}css`);
-  resHtml.legacyScripts.add(`${CDN}/addon/hint/javascript-hint.${MIN}js`);
+  legacyScripts.add(`${CDN}/addon/hint/show-hint.${MIN}js`);
+  styles.add(`${CDN}/addon/hint/show-hint.${MIN}css`);
+  legacyScripts.add(`${CDN}/addon/hint/javascript-hint.${MIN}js`);
 
-  resHtml.legacyScripts.add(`${CDN}/addon/scroll/annotatescrollbar.${MIN}js`);
-  resHtml.legacyScripts.add(`${CDN}/addon/search/matchesonscrollbar.${MIN}js`);
-  resHtml.legacyScripts.add(`${CDN}/addon/search/searchcursor.${MIN}js`);
-  resHtml.legacyScripts.add(`${CDN}/addon/search/match-highlighter.${MIN}js`);
+  legacyScripts.add(`${CDN}/addon/scroll/annotatescrollbar.${MIN}js`);
+  legacyScripts.add(`${CDN}/addon/search/matchesonscrollbar.${MIN}js`);
+  legacyScripts.add(`${CDN}/addon/search/searchcursor.${MIN}js`);
+  legacyScripts.add(`${CDN}/addon/search/match-highlighter.${MIN}js`);
 
-  resHtml.legacyScripts.add(`${CDN}/addon/fold/xml-fold.${MIN}js`);
-  resHtml.legacyScripts.add(`${CDN}/addon/edit/matchtags.${MIN}js`);
+  legacyScripts.add(`${CDN}/addon/fold/xml-fold.${MIN}js`);
+  legacyScripts.add(`${CDN}/addon/edit/matchtags.${MIN}js`);
 
-  resHtml.legacyScripts.add(`${CDN}/addon/edit/trailingspace.${MIN}js`);
+  legacyScripts.add(`${CDN}/addon/edit/trailingspace.${MIN}js`);
 
-  resHtml.legacyScripts.add(`${CDN}/mode/xml/xml.${MIN}js`);
-  resHtml.legacyScripts.add(`${CDN}/mode/javascript/javascript.${MIN}js`);
-  resHtml.legacyScripts.add(`${CDN}/mode/css/css.${MIN}js`);
-  resHtml.legacyScripts.add(`${CDN}/mode/clike/clike.${MIN}js`);
-  resHtml.legacyScripts.add(`${CDN}/mode/php/php.${MIN}js`);
-  resHtml.legacyScripts.add(`${CDN}/mode/htmlmixed/htmlmixed.${MIN}js`);
+  legacyScripts.add(`${CDN}/mode/xml/xml.${MIN}js`);
+  legacyScripts.add(`${CDN}/mode/javascript/javascript.${MIN}js`);
+  legacyScripts.add(`${CDN}/mode/css/css.${MIN}js`);
+  legacyScripts.add(`${CDN}/mode/clike/clike.${MIN}js`);
+  legacyScripts.add(`${CDN}/mode/php/php.${MIN}js`);
+  legacyScripts.add(`${CDN}/mode/htmlmixed/htmlmixed.${MIN}js`);
 
-  resHtml.legacyScripts.add(`${CDN}/keymap/sublime.${MIN}js`);
+  legacyScripts.add(`${CDN}/keymap/sublime.${MIN}js`);
 
-  resHtml.scripts.add(ctx.req.moduleUrl + "fileEditor/pub/main.mjs");
-  resHtml.styles.add(ctx.req.moduleUrl + "fileEditor/pub/main.css");
+  scripts.add(moduleUrl + "fileEditor/pub/main.mjs");
+  styles.add(moduleUrl + "fileEditor/pub/main.css");
 
   resHtml.title = nodePath.basename(file) + " | Editor";
 

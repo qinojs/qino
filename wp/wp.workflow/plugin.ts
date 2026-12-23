@@ -2,11 +2,10 @@ import { Access, requestStorage, s, unixTime } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 
 import { createPreviewToken, upsertPageMeta } from "./mod.ts";
-import dbSchema from "./dbschema.json" with { type: "json" };
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
 
-export { dbSchema };
+export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
 export const settingsSchema = {
   properties: {

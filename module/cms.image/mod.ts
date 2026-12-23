@@ -30,7 +30,7 @@ async function imageHtml(dbFile: DbFile, options: Record<string, any>, mod: Modu
 
   const alt = String(options.alt ?? "").trim() || name2alt(dbFile.name);
 
-  const styles: Record<string, string> = { ...(options.css ?? {}) };
+  const styles: Record<string, string> = { ...options.css };
   styles["--image-width"] ||= w + "px";
   if (data.preview) styles["background-image"] = `url(${data.preview})`;
   if (position) styles["background-position"] = position;

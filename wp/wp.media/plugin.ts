@@ -1,11 +1,10 @@
 import { Access, s } from "@qino/qino";
 
-import dbSchema from "./dbschema.json" with { type: "json" };
 import { listFiles, upsertFileMeta } from "./mod.ts";
 
 import type { ApiTree, Ctx } from "@qino/qino";
 
-export { dbSchema };
+export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
 export const api: ApiTree = {
   files: {

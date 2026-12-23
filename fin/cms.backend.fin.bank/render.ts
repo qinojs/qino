@@ -101,7 +101,7 @@ async function lines(node: Node, url: URL, pageUrl: string) {
     q("account") ? sql`account_id = ${Number(q("account"))}` : null,
     q("state") === "open" ? sql`payment_id IS NULL` : q("state") === "assigned" ? sql`payment_id IS NOT NULL` : null,
   ].filter(term => term != null);
-  const page = Math.max(1, Number(q("page")) || 1);
+  const page = Math.max(1, Number(q("page")) | 0);
   const cond = sql.join(where, " AND ");
   const [rows, total] = await Promise.all([
     app.db.query`SELECT * FROM bank_tx WHERE ${cond} ORDER BY date DESC, id DESC LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,

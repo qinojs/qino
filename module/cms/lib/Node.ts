@@ -150,8 +150,8 @@ export class Node {
         if (parent)
             return Math.max(await parent.#rawAccess(user), await this.#accessUserLevel(user));
 
-        if (!user) return Number(nodeLevel); // no user, return node level (or 0 if null)
-        const access = Math.max(Number(nodeLevel), await this.#accessUserLevel(user));
+        if (!user) return nodeLevel ?? 0; // no user, return node level (or 0 if null)
+        const access = Math.max(nodeLevel ?? 0, await this.#accessUserLevel(user));
         if (access === 3) return 3; // already ADMIN, no need to check groups
 
         const grpAccess = await this.#accessGroupLevel(await user.grps());
@@ -635,8 +635,7 @@ export class Node {
         const page = await this.cms.node(newId);
 
         const titleCopy = await (await this.title()).copy();
-        const ctx = getCtx();
-        await page.set({ log_id: await ctx.logId, title_id: titleCopy.id });
+        await page.set({ log_id: await getCtx().logId, title_id: titleCopy.id });
         page.#title = titleCopy;
 
         const texts = await this.texts();
@@ -646,25 +645,24 @@ export class Node {
         }
         page.#texts = null;
 
-        const old2new: Record<string, string> = {};
+        const old2new: [string, string][] = [];
         const files = await this.files();
         for (const [name, file] of files) {
             const newFile = await file.clone();
-            old2new[String(file.id)] = String(newFile.id);
+            old2new.push([`/dbFile/${file.id}/`, `/dbFile/${newFile.id}/`]);
             await this.db.table("page_file").insert({ page_id: newId, file_id: newFile.id, name });
         }
         page.clearFileCache();
 
-        if (!isEmptyObject(old2new)) {
+        if (old2new.length) {
             const newTexts = await page.texts();
             for (const dbText of newTexts.values()) {
                 for (const l of this.app.languages.all) {
                     const tl = dbText.lang(l);
                     const old = await tl.get();
+                    if (!old.includes("/dbFile/")) continue;
                     let text = old;
-                    for (const [oldId, newFileId] of Object.entries(old2new)) {
-                        text = text.replaceAll(`/dbFile/${oldId}/`, `/dbFile/${newFileId}/`);
-                    }
+                    for (const [from, to] of old2new) text = text.replaceAll(from, to);
                     if (text !== old) await tl.set(text);
                 }
             }

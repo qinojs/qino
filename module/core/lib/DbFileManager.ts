@@ -109,7 +109,7 @@ export class DbFileManager {
     });
     let mime = mimeType(outputMime || mimeTypes.lookup(f.extension) || "application/octet-stream");
 
-    if (!transformed && (/\.pdf$/.test(name) || mime === "application/pdf")) {
+    if (!transformed && (name.endsWith(".pdf") || mime === "application/pdf")) {
       mime = "application/pdf";
       headers.set(...header.contentDisposition("inline", f.name));
       headers.set("Cache-Control", "no-cache");

@@ -26,7 +26,7 @@ const input = (f: Field, v: unknown, attrs = "") =>
 
 /** `value=Label` per line; a bare value is its own label. */
 export const choices = (f: Field): [string, string][] =>
-  f.str("choices").split(/\r?\n/).filter((l) => l.trim()).map((l) => {
+  f.str("choices").split("\n").filter((l) => l.trim()).map((l) => {
     const i = l.indexOf("="); // the first "=" only: a label may hold one
     return i < 0 ? [l.trim(), l.trim()] : [l.slice(0, i).trim(), l.slice(i + 1).trim()];
   });

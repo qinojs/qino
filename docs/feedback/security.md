@@ -38,6 +38,8 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | G6b | `wp.redirects`: `is_regex` ohne ReDoS-Schutz | niedrig | Superuser (Regex-Eingabe) |
 | G6d | `cms.cont.wp.register`: unverifizierte E-Mail direkt in `usr_contact` | mittel | anonym (Registrierung) |
 | G6q | `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log` | niedrig | anonym |
+| G6y | `wp.password`: Seitenpasswort lässt sich über die Knoten-API umgehen | hoch, wo genutzt | anonym |
+| G6z | `cms.backend.system.wp_backup`: Ausschlussliste kennt neuere Tabellen mit Codes nicht | niedrig | Superuser (Export) |
 | G6x | `wp.workflow`: `pending_review`-Seiten für eingeloggte Nicht-Editoren lesbar | mittel | eingeloggte User |
 | G7a | `cms.frontend`: `api.feedback` offen für jeden `Access.USER` ohne Edit-Recht & Rate-Limit | mittel | eingeloggte User |
 | G7g | `cms.versions`: `publish-node` erlaubt beliebigen Editoren unbegrenzte permanente SQL-Views | mittel | Editor einer einzelnen Seite |
@@ -235,6 +237,12 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 
 ### G6x. `wp.workflow`: `pending_review`-Seiten für eingeloggte Nicht-Editoren lesbar
 - [wp.workflow/plugin.ts](../../wp/wp.workflow/plugin.ts#L62-L65): `node:access` prüft `e.access === 1 && !e.user` — anonyme Besucher werden gesperrt, aber eingeloggte Benutzer mit Leserecht (`access === 1`) sehen `pending_review`-Seiten.
+
+### G6y. `wp.password`: Seitenpasswort lässt sich über die Knoten-API umgehen
+- **Getestet:** Die Sperre hängt an `route` und lässt `api/` durch ([wp.password/plugin.ts](../../wp/wp.password/plugin.ts#L24)). Der Knoten selbst bleibt öffentlich, also liefern `GET api/cms/node/<id>/html` und `…/text/main` den Inhalt anonym mit 200, während die Seite 401 zeigt. IDs sind fortlaufend. Sauber wäre die Sperre in `node:access` (wie [wp.workflow](../../wp/wp.workflow/plugin.ts#L41)); dann muss die Passwort-Maske auch bei Zugriff 0 erscheinen.
+
+### G6z. `cms.backend.system.wp_backup`: Ausschlussliste kennt neuere Tabellen mit Codes nicht
+- [wp_backup/plugin.ts](../../wp/cms.backend.system.wp_backup/plugin.ts#L12): Ausgeschlossen wird namentlich. `cms_booking.token` (Storno-Links) und `webauthn_credential` landen im Export; jede neue Tabelle mit Geheimnissen ebenso, bis jemand die Liste nachführt.
 
 ### G7a. `cms.frontend`: `api.feedback` offen für jeden `Access.USER` ohne Edit-Recht & Rate-Limit
 - [cms.frontend/plugin.ts](../../module/cms.frontend/plugin.ts#L137-L179): Jeder eingeloggte Benutzer kann `cms.feedback.email` auslesen (`GET`) und unbegrenzt E-Mails an diese Adresse auslösen (`POST`).

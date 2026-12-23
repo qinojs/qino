@@ -255,9 +255,7 @@ export class JassHub {
     this.#prune();
     const code = makeCode(this.#tables);
     const deck: DeckId = isDeckId(opts.deck) ? opts.deck : "swiss36";
-    const mode: GameMode = opts.mode === "free" || opts.mode === "tschau" || opts.mode === "aloechlen" || opts.mode === "hoseabe"
-      ? opts.mode
-      : "jass";
+    const mode = opts.mode ?? "jass";
     const coords = validCoords(opts.lat, opts.lon);
     const now = Date.now();
     const table: Table = {
@@ -445,7 +443,7 @@ export class JassHub {
       table.trump = "";
       table.wishSuit = "";
     }
-    if (opts.mode === "jass" || opts.mode === "tschau" || opts.mode === "aloechlen" || opts.mode === "hoseabe" || opts.mode === "free") {
+    if (opts.mode) {
       table.mode = opts.mode;
       if (opts.dealCount === undefined) table.dealCount = opts.mode === "jass" ? 9 : 7;
     }
@@ -1039,7 +1037,7 @@ export class JassHub {
           if (chosen.rank === "J" && current.hand.length) {
             const counts = new Map<string, number>();
             for (const c of current.hand) counts.set(c.suit, (counts.get(c.suit) ?? 0) + 1);
-            wish = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? chosen.suit;
+            wish = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? chosen.suit;
           }
           this.#applyTschauPlay(table, seatIdx, current, chosen, wish);
         } else {

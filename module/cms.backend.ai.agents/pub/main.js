@@ -15,7 +15,8 @@ const render = async (box) => {
 initNode("backend.ai.agents", (el) => {
   const nid = Number(cms.el.nid(el));
   const agents = api["ai.agent"], node = api.cms.node(nid);
-  const alert = async (message) => (await import("@qino/u2/js/dialog/dialog.js")).alert(message);
+  const dialog = () => import("@qino/u2/js/dialog/dialog.js");
+  const alert = async (message) => (await dialog()).alert(message);
   let waiting;
   const weights = (form) => Object.fromEntries([...form.querySelectorAll("[data-prefer]")].filter((s) => +s.value).map((s) => [s.dataset.key, +s.value]));
   const preview = (form) => {
@@ -116,7 +117,7 @@ initNode("backend.ai.agents", (el) => {
   el.addEventListener("click", async (e) => {
     const button = e.target.closest("button[data-memory]");
     if (!button) return;
-    const { form } = await import("@qino/u2/js/dialog/dialog.js");
+    const { form } = await dialog();
     const title = await t`Edit memory`;
     const { content } = await form({
       body: '<label><textarea name=content rows=10 style="display:block;width:min(40rem,80vw)"></textarea></label>',
@@ -136,7 +137,7 @@ initNode("backend.ai.agents", (el) => {
   // the tool calls of the session with their results: the list left, the chosen one right
   const showCalls = async (select) => {
     const [{ calls }, { modal }, ...label] = await Promise.all([
-      node.api.post({ calls: Number(session), call: select }), import("@qino/u2/js/dialog/dialog.js"), t`Arguments`, t`Result`, t`Close`, t`Run`,
+      node.api.post({ calls: Number(session), call: select }), dialog(), t`Arguments`, t`Result`, t`Close`, t`Run`,
     ]);
     const dom = (tag, props, ...kids) => {
       const el = Object.assign(document.createElement(tag), props);
@@ -199,7 +200,7 @@ initNode("backend.ai.agents", (el) => {
   };
   // what the model is given at the next turn, loaded when asked for
   const showRaw = async () => {
-    const [{ messages, tools }, { modal }, close] = await Promise.all([node.api.post({ raw: Number(session) }), import("@qino/u2/js/dialog/dialog.js"), t`Close`]);
+    const [{ messages, tools }, { modal }, close] = await Promise.all([node.api.post({ raw: Number(session) }), dialog(), t`Close`]);
     const text = Object.assign(document.createElement("textarea"), { value: JSON.stringify({ messages, tools }, null, 2), readOnly: true });
     const code = Object.assign(document.createElement("u2-code"), { style: "font-size:.8rem;overflow:auto;max-height:75vh;width:min(90vw,80rem)" });
     code.setAttribute("language", "json");

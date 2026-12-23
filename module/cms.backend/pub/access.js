@@ -69,7 +69,7 @@ new SelectorObserver({ on: async (el) => {
       const grants = el.querySelector("[data-grants]");
       grants.hidden = inherited;
       if (inherited) return;
-      const rows = await html.async`<table class="u2-table" style="padding:0">
+      const rows = await html.async`<table class=u2-table style="padding:0">
         <thead><tr>
           <th scope=col>${t`Group`}</th>
           ${levels.map((label, level) => html.async`<th scope=col style="text-align:center" title="${label}">${level ? label : "—"}</th>`)}

@@ -78,7 +78,7 @@ type Paging = { page: number; pages: number; total: number; limit: number };
 async function paging(node: Node, q: Query, page: unknown): Promise<Paging> {
   const limit = Number(q.settings.limit) || 20, total = await q.count(node.db);
   const pages = Math.max(1, Math.ceil(total / limit));
-  return { page: Math.min(pages, Math.max(1, Number(page) || 1)), pages, total, limit };
+  return { page: Math.min(pages, Math.max(1, Number(page) | 0)), pages, total, limit };
 }
 
 /** The pager: above the list and outside its part, so it stays in place as the list reloads and keeps the focus; the list tells it where it stands. */

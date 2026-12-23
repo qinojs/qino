@@ -110,10 +110,10 @@ export function isValidIndexNowKey(key: string): boolean {
 /** Parses multiline `rel href` entries into valid `<link>` pairs. */
 export function parseLinks(raw: string): { rel: string; href: string }[] {
   const out: { rel: string; href: string }[] = [];
-  for (const line of raw.split(/\r?\n/)) {
+  for (const line of raw.split("\n")) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
-    const space = trimmed.search(/\s+/);
+    const space = trimmed.search(/\s/);
     if (space < 1) continue;
     const rel = trimmed.slice(0, space);
     const href = trimmed.slice(space).trim();

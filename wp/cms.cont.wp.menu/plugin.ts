@@ -81,11 +81,11 @@ function handleMutation(items: MenuItem[], vars: Record<string, unknown>): boole
 
   if (typeof vars.menu_del === "string") {
     const [p, c] = vars.menu_del.split(":").map(Number);
-    if (!Number.isNaN(c) && items[p]?.children) {
+    if (c >= 0 && items[p]?.children) {
       items[p].children!.splice(c, 1);
       return true;
     }
-    if (!Number.isNaN(p) && items[p]) {
+    if (items[p]) {
       items.splice(p, 1);
       return true;
     }
@@ -95,8 +95,8 @@ function handleMutation(items: MenuItem[], vars: Record<string, unknown>): boole
     const [dir, path] = vars.menu_move.split("|");
     const delta = dir === "up" ? -1 : 1;
     const [p, c] = path.split(":").map(Number);
-    const list = !Number.isNaN(c) ? items[p]?.children : items;
-    const idx = !Number.isNaN(c) ? c : p;
+    const list = c >= 0 ? items[p]?.children : items;
+    const idx = c >= 0 ? c : p;
     if (list && idx >= 0 && idx + delta >= 0 && idx + delta < list.length) {
       [list[idx], list[idx + delta]] = [list[idx + delta], list[idx]];
       return true;

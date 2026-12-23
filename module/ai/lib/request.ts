@@ -174,11 +174,10 @@ export async function candidates(app: App, capability: string, input: unknown, {
       r.rank += weight * (k === "cost" ? 1 - share : share);
     }
   }
-  rows.sort((a, b) => b.rank - a.rank || a.id - b.id);
-  const list = model ? [...rows.filter((c) => c.model === model), ...rows.filter((c) => c.model !== model)] : rows;
-  const pinned = modelProvider ? list.findIndex((c) => c.id === modelProvider) : -1;
-  if (pinned > 0) list.unshift(...list.splice(pinned, 1));
-  return one ? list.filter((c) => c.model === (model ?? list[0]?.model)) : list;
+  rows.sort((a, b) => Number(b.model === model) - Number(a.model === model) || b.rank - a.rank || a.id - b.id);
+  const pinned = modelProvider ? rows.findIndex((c) => c.id === modelProvider) : -1;
+  if (pinned > 0) rows.unshift(...rows.splice(pinned, 1));
+  return one ? rows.filter((c) => c.model === (model ?? rows[0]?.model)) : rows;
 }
 
 /** A `Call` to the candidate's provider, its usage added to `used`. */

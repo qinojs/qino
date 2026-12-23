@@ -7,7 +7,7 @@ import type { Node } from "@qino/qino/cms";
 // Shared by the backend dashboard and the grouping pages (e.g. superuser).
 export async function renderDashboard(node: Node): Promise<HtmlString> {
   const page = await node.page();
-  const widgets = (await Promise.all([...(await page.children()).values()].map(async (child) => {
+  const widgets = (await Promise.all((await page.children()).values().map(async (child) => {
     if (!child.vs.visible || !(await child.access())) return; // only visible pages the user may see
     const widget = (await child.conts())[0]?.module?.plugin.backendDashboardWidget;
     if (typeof widget !== "function") return;

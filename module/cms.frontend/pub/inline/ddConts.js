@@ -92,8 +92,7 @@ function elementDistances(e, els) {
   return items.sort((a, b) => a.distance - b.distance);
 }
 function getNearestElement2(e, els, notInside) {
-  els = Array.prototype.filter.call(els, el => !notInside.contains(el) )
-  return elementDistances(e, els)[0]?.element;
+  return elementDistances(e, els.filter(el => !notInside.contains(el)))[0]?.element;
 }
 
 /* testen: https://gemini.google.com/app/d742aa7e9c82dddd?hl=de */
@@ -130,8 +129,7 @@ function moveToTargetEffect(element) {
   'max-width:none; '+
   'min-width:0; '+
   'max-height:none; '+
-  'min-height:0; '+
-  'boxSizing:content-box; ';
+  'min-height:0; ';
   const opacity = element.style.opacity;
   setTimeout(()=>{
     const DURATION = 190;

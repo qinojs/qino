@@ -14,23 +14,23 @@ initNode("cont.my.totp", async (el) => {
   const setup = el.querySelector("[data-setup]");
   const start = el.querySelector("[data-start]");
   const msg = el.querySelector(".-msg");
-  const labels = {
-    added: await t`Set up`,
-    lastUsed: await t`Last used`,
-    never: await t`Never used`,
-    unnamed: await t`Authenticator app`,
-    del: await t`Remove`,
-    delConfirm: await t`Remove this authenticator app?`,
-    empty: await t`No authenticator app yet.`,
-    scan: await t`Scan this with your authenticator app, then enter what it shows.`,
-    byHand: await t`Or type the secret by hand:`,
-    name: await t`What is this device called?`,
-    code: await t`6-digit code`,
-    confirm: await t`Confirm`,
-    cancel: await t`Cancel`,
-    done: await t`Set up. The app can prove it is you from now on.`,
-    error: await t`Error loading.`,
-  };
+  const [added, lastUsed, never, unnamed, del, delConfirm, empty, scan, byHand, namePh, codePh, okLabel, cancel, done, error] = await Promise.all([
+    t`Set up`,
+    t`Last used`,
+    t`Never used`,
+    t`Authenticator app`,
+    t`Remove`,
+    t`Remove this authenticator app?`,
+    t`No authenticator app yet.`,
+    t`Scan this with your authenticator app, then enter what it shows.`,
+    t`Or type the secret by hand:`,
+    t`What is this device called?`,
+    t`6-digit code`,
+    t`Confirm`,
+    t`Cancel`,
+    t`Set up. The app can prove it is you from now on.`,
+    t`Error loading.`,
+  ]);
 
   const show = (value = "") => void (msg.value = value);
 
@@ -39,16 +39,16 @@ initNode("cont.my.totp", async (el) => {
       const apps = await totp.get();
       list.innerHTML = apps.length
         ? html`${apps.map((app) => html`<div data-app="${app.id}">
-            <p><strong>${app.label || labels.unnamed}</strong>
-              <small>${labels.added} <u2-time datetime=${app.created * 1000} type=date></u2-time> ·
+            <p><strong>${app.label || unnamed}</strong>
+              <small>${added} <u2-time datetime=${app.created * 1000} type=date></u2-time> ·
                 ${app.lastUsed
-                  ? html`${labels.lastUsed} <u2-time datetime=${app.lastUsed * 1000} type=date></u2-time>`
-                  : labels.never}</small></p>
-            <button type=button data-delete>${labels.del}</button>
+                  ? html`${lastUsed} <u2-time datetime=${app.lastUsed * 1000} type=date></u2-time>`
+                  : never}</small></p>
+            <button type=button data-delete>${del}</button>
           </div>`)}`
-        : html`${labels.empty}`;
+        : html`${empty}`;
     } catch (e) {
-      list.textContent = labels.error;
+      list.textContent = error;
       show(e?.message || String(e));
     }
   };
@@ -58,13 +58,13 @@ initNode("cont.my.totp", async (el) => {
     try {
       const { secret, uri } = await totp.enrol.post();
       setup.innerHTML = html`<form>
-        <p>${labels.scan}</p>
+        <p>${scan}</p>
         <u2-qrcode>${uri}</u2-qrcode>
-        <p>${labels.byHand} <code>${secret}</code></p>
-        <p><input name=label placeholder="${labels.name}"></p>
-        <p><input name=code inputmode=numeric autocomplete=${OTC} pattern="[0-9]{6}" maxlength=6 placeholder="${labels.code}" required></p>
-        <button>${labels.confirm}</button>
-        <button type=button data-cancel>${labels.cancel}</button>
+        <p>${byHand} <code>${secret}</code></p>
+        <p><input name=label placeholder="${namePh}"></p>
+        <p><input name=code inputmode=numeric autocomplete=${OTC} pattern="[0-9]{6}" maxlength=6 placeholder="${codePh}" required></p>
+        <button>${okLabel}</button>
+        <button type=button data-cancel>${cancel}</button>
       </form>`;
       setup.hidden = false;
       start.hidden = true;
@@ -85,7 +85,7 @@ initNode("cont.my.totp", async (el) => {
     try {
       await totp.enrol.verify.post({ code: form.elements.code.value.trim(), label: form.elements.label.value.trim() });
       close();
-      show(labels.done);
+      show(done);
       await load();
     } catch (e) { show(e?.message || String(e)); }
   });
@@ -97,7 +97,7 @@ initNode("cont.my.totp", async (el) => {
   list.addEventListener("click", async (event) => {
     const row = event.target.closest("[data-app]");
     if (!row || !event.target.closest("[data-delete]")) return;
-    if (!confirm(labels.delConfirm)) return;
+    if (!confirm(delConfirm)) return;
     show();
     try {
       await totp(row.dataset.app).delete();

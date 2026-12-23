@@ -129,13 +129,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
   if (vars.pending_id && await editable(vars.pending_id)) {
     const pid = Number(vars.pending_id);
-    await upsertMeta(app, pid, { status: "pending_review", authorId: ctx.user?.id ?? 0 });
+    await upsertMeta(app, pid, { status: "pending_review" });
     notice = await t`Marked #${pid} as Pending Review.`;
   }
   if (vars.toggle_sticky && await editable(vars.toggle_sticky)) {
     const pid = Number(vars.toggle_sticky);
     const sticky = await db.one`SELECT sticky FROM wp_page_meta WHERE page_id = ${pid}`;
-    await upsertMeta(app, pid, { sticky: !sticky, authorId: ctx.user?.id ?? 0 });
+    await upsertMeta(app, pid, { sticky: !sticky });
   }
   const preview = vars.preview_id ? await editable(vars.preview_id) : undefined;
   if (preview) {
@@ -189,7 +189,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const filter = String(ctx.req.query.status ?? "all");
   const catFilter = String(ctx.req.query.cat ?? "").trim();
   const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
-  const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
+  const pageNo = Math.max(1, Number(ctx.req.query.p) | 0);
   const PER_PAGE = 25;
 
   const counts = { all: 0, published: 0, draft: 0, pending: 0, sticky: 0 };
@@ -272,7 +272,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           </label>
           <label>${t`Author`}
             <select name=qe_author>
-              <option value="0">—</option>
+              <option value=0>—</option>
               ${userRows.map((u) => html`<option value="${u.id}"${Number(u.id) === authorId ? " selected" : ""}>${u.username}</option>`)}
             </select>
           </label>

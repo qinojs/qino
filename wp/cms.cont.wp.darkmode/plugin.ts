@@ -4,7 +4,7 @@ import { cmsCtx } from "@qino/qino/cms";
 import type { App } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
-const AUTO_SVG = html.raw(`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/></svg>`);
+const AUTO_SVG = html.raw(`<svg width=16 height=16 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/></svg>`);
 // Classic (not module) script: runs before the first paint, so a saved scheme does not flash.
 const BOOT_JS = `try{const m=localStorage.getItem("wp_color_scheme");if(m==="dark"||m==="light"||m==="light dark"){document.documentElement.style.colorScheme=m;document.documentElement.dataset.theme=m==="light dark"?"auto":m;}}catch{}`;
 

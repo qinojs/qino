@@ -79,7 +79,7 @@ const checkId = (id: unknown) => {
   if (typeof id !== "string" || !SNAPSHOT_ID.test(id)) throw new Error("invalid snapshot id");
   return id;
 };
-export const projectTag = (name: string) => `project:${name}`;
+const projectTag = (name: string) => `project:${name}`;
 
 /** Parse simple KEY=VALUE lines from `/etc/qino-hosting/backup.env`. */
 export function parseEnv(text: string): Record<string, string> {

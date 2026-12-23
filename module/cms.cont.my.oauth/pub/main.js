@@ -10,15 +10,15 @@ const oauth = api["auth.oauth"];
 initNode("cont.my.oauth", async (el) => {
   const list = el.querySelector("[data-links]");
   const msg = el.querySelector(".-msg");
-  const labels = {
-    connected: await t`Connected`,
-    lastUsed: await t`Last used`,
-    never: await t`Never used`,
-    del: await t`Disconnect`,
-    delConfirm: await t`Disconnect this account? You can connect it again at any time.`,
-    empty: await t`No provider connected yet.`,
-    error: await t`Error loading.`,
-  };
+  const [connected, lastUsed, never, del, delConfirm, empty, error] = await Promise.all([
+    t`Connected`,
+    t`Last used`,
+    t`Never used`,
+    t`Disconnect`,
+    t`Disconnect this account? You can connect it again at any time.`,
+    t`No provider connected yet.`,
+    t`Error loading.`,
+  ]);
 
   // Ask for the step-up here, before leaving the page (`oauth/start` is a route and could only show
   // an error page).
@@ -41,15 +41,15 @@ initNode("cont.my.oauth", async (el) => {
       list.innerHTML = rows.length
         ? html`${rows.map((row) => html`<div data-provider="${row.provider}" data-sub="${row.sub}">
             <p><strong>${row.provider}</strong>
-              <small>${labels.connected} <u2-time datetime=${row.created * 1000} type=date></u2-time> ·
+              <small>${connected} <u2-time datetime=${row.created * 1000} type=date></u2-time> ·
                 ${row.lastUsed
-                  ? html`${labels.lastUsed} <u2-time datetime=${row.lastUsed * 1000} type=date></u2-time>`
-                  : labels.never}</small></p>
-            <button type=button data-delete>${labels.del}</button>
+                  ? html`${lastUsed} <u2-time datetime=${row.lastUsed * 1000} type=date></u2-time>`
+                  : never}</small></p>
+            <button type=button data-delete>${del}</button>
           </div>`)}`
-        : html`${labels.empty}`;
+        : html`${empty}`;
     } catch (e) {
-      list.textContent = labels.error;
+      list.textContent = error;
       show(e?.message || String(e));
     }
   };
@@ -57,7 +57,7 @@ initNode("cont.my.oauth", async (el) => {
   list.addEventListener("click", async (event) => {
     const row = event.target.closest("[data-provider]");
     if (!row || !event.target.closest("[data-delete]")) return;
-    if (!confirm(labels.delConfirm)) return;
+    if (!confirm(delConfirm)) return;
     show();
     try {
       await oauth(row.dataset.provider)(row.dataset.sub).delete();

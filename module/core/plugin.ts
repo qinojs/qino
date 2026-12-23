@@ -159,7 +159,7 @@ export async function init(app: App, { signal }: { signal: AbortSignal }) {
         // only this map resolves them; `@qino/u2/` is used by backend and editor modules, not only via
         // `u2.assets()`.
         // Open: pages without u2 still get the entry and the wider csp.
-        const importMap = ctx.res.html.importMap;
+        const { importMap } = ctx.res.html;
         importMap.set("@qino/u2/", u2Root);
         importMap.set("@qino/item-cdn/", itemRoot);
 
@@ -172,10 +172,11 @@ export async function init(app: App, { signal }: { signal: AbortSignal }) {
         importMap.set(itemRoot, itemRoot);
         importMap.set(u2Root, u2Root);
         // What the map points to must be allowed by the csp.
-        ctx.res.csp["script-src"][itemRoot] = true;
-        ctx.res.csp["script-src"][u2Root] = true;
-        ctx.res.csp["style-src"][u2Root] = true;
-        ctx.res.csp["connect-src"][u2Root] = true;
+        const { csp } = ctx.res;
+        csp["script-src"][itemRoot] = true;
+        csp["script-src"][u2Root] = true;
+        csp["style-src"][u2Root] = true;
+        csp["connect-src"][u2Root] = true;
     }, { signal });
 
     // before any work, so no redirect or link is ever built from a forged host;

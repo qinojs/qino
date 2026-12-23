@@ -69,7 +69,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   // Without a position there is nothing to show — but an editor has to learn why.
   if (found === undefined || found === "unfound") {
     if (!await node.edit()) return html``;
-    return html.async`<div class="-empty">${
+    return html.async`<div class=-empty>${
       found === "unfound"
         ? t`This address was not found. Correct it, or set latitude and longitude in the options of this content.`
         : t`Set an address, or latitude and longitude, in the options of this content.`
@@ -95,7 +95,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   // learn the embedding page.
   //
   // t`` is async, so the title is awaited, and the markup is html.async.
-  const frame = html`<iframe src="${embed}" title="${title}" loading="lazy" referrerpolicy="no-referrer" allowfullscreen></iframe>`;
+  const frame = html`<iframe src="${embed}" title="${title}" loading=lazy referrerpolicy=no-referrer allowfullscreen></iframe>`;
 
   return html.async`
 <figure style="--map-height:${height}rem">

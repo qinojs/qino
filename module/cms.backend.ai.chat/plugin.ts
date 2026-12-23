@@ -32,14 +32,16 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const { db, t } = node.app;
   const url = await (await node.page()).url();
   allowMarkdown(); // answers render as markdown
-  const agents = await db.query`SELECT id, name, system FROM ai_agent ORDER BY id DESC`;
-  const live = (await candidates(node.app, "live", {})).length > 0; // talking needs a live model
-  const sessions = await db.query`SELECT s.id, s.agent_id, COALESCE(MAX(m.time), s.time) AS last_time,
+  const [agents, live, sessions] = await Promise.all([
+    db.query`SELECT id, name, system FROM ai_agent ORDER BY id DESC`,
+    candidates(node.app, "live", {}).then((models) => models.length > 0), // talking needs a live model
+    db.query`SELECT s.id, s.agent_id, COALESCE(MAX(m.time), s.time) AS last_time,
       (SELECT first.message FROM ai_session_message first
         WHERE first.session_id = s.id AND first.message LIKE ${'{"role":"user"%'} ORDER BY first.id LIMIT 1) AS first_message
-    FROM ai_session s LEFT JOIN ai_session_message m ON m.session_id = s.id
-    WHERE s.usr_id = ${ctx.userId} GROUP BY s.id, s.agent_id, s.time
-    ORDER BY COALESCE(MAX(m.time), s.time) DESC, s.id DESC`;
+      FROM ai_session s LEFT JOIN ai_session_message m ON m.session_id = s.id
+      WHERE s.usr_id = ${ctx.userId} GROUP BY s.id, s.agent_id, s.time
+      ORDER BY last_time DESC, s.id DESC`,
+  ]);
   return html.async`<div class=u2-flex>
     <div class="u2-card -agents" style="flex:0 1 30rem;">
       <div class=-head>${t`New session`}</div>

@@ -28,7 +28,7 @@ async function query(node: Node, vars: Record<string, unknown>) {
   // an unsorted search is ordered by how well it matched; a clicked column always wins
   const order = sort ? sql`${sql.id(sort)} ${sql.raw(dir)}` : sql`${sh.order}, hits DESC`;
   // one page at a time: the table grows with every campaign, and sorting it belongs in the database
-  const page = Math.max(1, Number(vars.page) || 1);
+  const page = Math.max(1, Number(vars.page) | 0);
   const [count, rows] = await Promise.all([
     db.one`SELECT count(*) FROM shorturl WHERE ${sh.where}`,
     db.query`SELECT * FROM shorturl WHERE ${sh.where} ORDER BY ${order}, code LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,

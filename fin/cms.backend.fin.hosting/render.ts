@@ -130,7 +130,7 @@ const nameCell = (pageUrl: string, d: Row) =>
 /** All domains with owner, registrar, host and what they are billed by; a new one. */
 async function overview(node: Node, url: URL): Promise<HtmlString> {
   const app = node.app, { t } = app;
-  const usr = url.searchParams.get("usr") ? Number(url.searchParams.get("usr")) : undefined;
+  const id = url.searchParams.get("usr"), usr = id ? Number(id) : undefined;
   const search = (url.searchParams.get("search") ?? "").trim().toLowerCase();
   const [pageUrl, all, subs, users] = await Promise.all([
     node.page().then((p) => p.url()), domains(app, usr), subscriptionsBy(app, usr), customers(app),

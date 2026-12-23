@@ -43,7 +43,7 @@ test("blog lists published posts and serves escaped Atom and RSS feeds", async (
     assertStringIncludes(document, "application/atom+xml");
     assertStringIncludes(document, "application/rss+xml");
     assertStringIncludes(document, `<link rel=alternate hreflang="en" href="${url}">`);
-    assertStringIncludes(document, `<link rel="canonical" href="${url}">`);
+    assertStringIncludes(document, `<link rel=canonical href="${url}">`);
     assertEquals(await app.db.one`SELECT text_id FROM page_text WHERE page_id = ${brief.id} AND name = '_description'`, undefined);
     await blog.title("en", "Notes & <em>more</em>");
     assertStringIncludes(await (await app.fetch(new Request(url))).text(), "Notes &amp; <em>more</em></h1>");
@@ -109,7 +109,7 @@ test("blog archive pages only load their visible posts", async () => {
     assertStringIncludes(second, "Post 0");
     assert(!/<h2><a[^>]*>Post 20<\/a>/.test(second));
     assertStringIncludes(second, 'rel=prev');
-    assertStringIncludes(second, `<link rel="canonical" href="${url}?cms_blog_page=2">`);
+    assertStringIncludes(second, `<link rel=canonical href="${url}?cms_blog_page=2">`);
     const deUrl = "https://qino.test/" + await page.urlSeo("de");
     assertStringIncludes(second, `<link rel=alternate hreflang="de" href="${deUrl}?cms_blog_page=2">`);
   } finally {
@@ -167,7 +167,7 @@ test("blog renders before the site's address is known, with the request's", asyn
     await post.title("en", "First post");
     const document = await (await app.fetch(new Request(`https://news.test/${await page.urlSeo("en")}`))).text();
     assertStringIncludes(document, "First post");
-    assertStringIncludes(document, `rel="canonical" href="https://news.test/`);
+    assertStringIncludes(document, `rel=canonical href="https://news.test/`);
   } finally {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await app.db.close();

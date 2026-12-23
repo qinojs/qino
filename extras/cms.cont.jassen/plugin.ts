@@ -10,8 +10,8 @@ import type { DeckId, GameMode } from "./decks.ts";
 const NAME = "cms.cont.jassen";
 const KEEPALIVE_MS = 25000;
 const ENCODER = new TextEncoder();
-const asMode = (v: unknown): GameMode | undefined =>
-  v === "jass" || v === "tschau" || v === "aloechlen" || v === "hoseabe" || v === "free" ? v : undefined;
+const MODES: GameMode[] = ["jass", "tschau", "aloechlen", "hoseabe", "free"];
+const asMode = (v: unknown) => MODES.find((mode) => mode === v);
 
 const settingsSchema = {
   properties: {
@@ -23,7 +23,7 @@ const settingsSchema = {
     },
     mode: {
       type: "string",
-      enum: ["jass", "tschau", "aloechlen", "hoseabe", "free"],
+      enum: MODES,
       default: "jass",
       description: "Default game mode: jass, tschau (Tschau Sepp), aloechlen (A-löchlen), hoseabe (Hose abe / 31), or free.",
     },

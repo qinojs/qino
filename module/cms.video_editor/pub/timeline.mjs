@@ -68,7 +68,7 @@ export class TimelineUI {
       <div class=-tl-scroll>
         <div class=-tl-ruler-row>
           <div class=-tl-corner>Tracks</div>
-          <canvas class=-tl-ruler height="26"></canvas>
+          <canvas class=-tl-ruler height=26></canvas>
         </div>
         <div class=-tl-tracks></div>
         <div class=-tl-iorange hidden></div>

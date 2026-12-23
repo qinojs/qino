@@ -7,7 +7,7 @@
 import { resolve4 } from "node:dns/promises";
 import { readFile } from "node:fs/promises";
 
-import { connect } from "./net.ts";
+import { connect, timedSignal } from "./net.ts";
 
 export const TYPES = { A: 1, NS: 2, CNAME: 5, SOA: 6, PTR: 12, MX: 15, TXT: 16, AAAA: 28, DS: 43, DNSKEY: 48, TLSA: 52, HTTPS: 65, CAA: 257 } as const;
 export type Type = keyof typeof TYPES;
@@ -138,8 +138,7 @@ async function exchange(
   signal?: AbortSignal,
 ): Promise<boolean> {
   // Aborting closes the socket, which also ends reads hanging on a silent server.
-  const deadline = AbortSignal.timeout(4000);
-  const limit = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  const limit = timedSignal(signal, 4000);
   let conn: Awaited<ReturnType<typeof connect>> | undefined;
   let connected = false;
   try {
@@ -181,8 +180,7 @@ async function exchange(
  */
 export async function resolve(servers: string | string[], questions: { name: string; type: Type }[], signal?: AbortSignal) {
   const answers = new Map<number, ReturnType<typeof parse>>();
-  const budget = AbortSignal.timeout(15000); // whole call, however many connections it takes
-  const limit = signal ? AbortSignal.any([signal, budget]) : budget;
+  const limit = timedSignal(signal, 15000); // whole call, however many connections it takes
   const open = () => questions.flatMap((question, at) => answers.has(at) ? [] : [{ ...question, at }]);
   // Three servers is plenty of redundancy; walking a ten-address NS set would only buy timeouts.
   for (const server of [servers].flat().slice(0, 3)) {

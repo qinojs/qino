@@ -177,7 +177,7 @@ function renderConfigCard(app: App, s: Status) {
           </select>
         </label>
         <label class=-f-remote>${t`Remote folder`}
-          <input name=path value="qino-backups" placeholder="qino-backups">
+          <input name=path value=qino-backups placeholder="qino-backups">
         </label>
         <div class=-f-oauth>
           <div class=-auth-flow>

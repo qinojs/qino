@@ -4,7 +4,9 @@ import { cms, cmsCtx } from "@qino/qino/cms";
 import { assert, assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
 import { resolveEmbed } from "../cms.cont.wp.oembed/plugin.ts";
+import { cms as menuBlock } from "../cms.cont.wp.menu/plugin.ts";
 import { ensureReusableBlock } from "../cms.cont.wp.reusable/plugin.ts";
+import { cms as postsBlock } from "../cms.backend.cms.wp_posts/plugin.ts";
 import { createJsonSnapshot } from "../cms.backend.system.wp_backup/plugin.ts";
 import { expand, matches, validate } from "../wp.acf/fields.ts";
 import { fromMeta, serialize, toMeta, unserialize } from "../wp.acf/meta.ts";
@@ -547,6 +549,11 @@ test("cms.backend.cms.wp_posts: lists a pinned, protected draft with its row act
     const out = String(await runAs(app, admin, "test", async () => String(await backend.html())));
     for (const text of ["Secret draft", "Pinned", "Protected", "Publish", "Quick Edit", "Pending Review"]) assertStringIncludes(out, text);
     assert(!out.includes("My account"), "starter utility pages stay out of Posts & Pages");
+    // pinning is no change of author
+    await upsertPageMeta(app, draft.id, { authorId: admin + 1 });
+    await runAs(app, admin, "test", async () => { await postsBlock.node.render(backend, { ctx: getCtx(), vars: { toggle_sticky: draft.id } }); });
+    const meta = await app.db.row`SELECT author_id, sticky FROM wp_page_meta WHERE page_id = ${draft.id}`;
+    assertEquals([Number(meta?.author_id), !!meta?.sticky], [admin + 1, false]);
   });
 });
 
@@ -665,6 +672,13 @@ test("wp.acf, wp.customizer, wp.comments & cms.cont.wp.blog: custom fields, pres
     assertStringIncludes(postHtml, "Agreed!");
     assertStringIncludes(postHtml, '"@type":"BlogPosting"');
 
+    // the author archive names who has posts here, no other user
+    const author = Number(await app.db.table("usr").insert({ username: "ada", given_name: "Ada", family_name: "Lovelace" }));
+    const archive = async () => (await app.fetch(new Request(`https://example.test/${await blog.urlSeo("en")}?wp_author=${author}`))).text();
+    assert(!(await archive()).includes("Ada Lovelace"));
+    await upsertPageMeta(app, post.id, { authorId: author });
+    assertStringIncludes(await archive(), "<h1>Ada Lovelace <small>(1)</small></h1>");
+
     // JSON Feed 1.1 from cms.cont.wp.blog
     const feedRes = await app.fetch(new Request(`https://example.test/${await blog.urlSeo("en")}?wp_feed=json&wp_blog=${blogBlock.id}`));
     assertEquals(feedRes.status, 200);
@@ -698,6 +712,14 @@ test("cms.cont.wp.reusable: native system/reusable node syncs across pages", asy
     const flex = await block.cont("main", "cms.cont.flexible");
     const [textNode] = [...(await flex.children()).values()];
     await (await textNode.text("main")).lang("en").set("<p>Version Two Promo</p>");
+
+    // twice on a page is shown twice; in itself it ends
+    const again = await (await p1.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.wp.reusable", settings: { slug: "promo" } });
+    const inner = await flex.createCont({ module: "cms.cont.wp.reusable", settings: { slug: "promo" } });
+    const twice = await (await app.fetch(new Request(`https://example.test/${await p1.urlSeo("en")}`))).text();
+    assertEquals(twice.split("Version Two Promo").length - 1, 2);
+    await flex.removeChild(inner);
+    await (await again.parent())?.removeChild(again);
 
     assertStringIncludes(await (await app.fetch(new Request(`https://example.test/${await p1.urlSeo("en")}`))).text(), "Version Two Promo");
     assertStringIncludes(await (await app.fetch(new Request(`https://example.test/${await p2.urlSeo("en")}`))).text(), "Version Two Promo");
@@ -1550,5 +1572,41 @@ test("wp.acf: admin WXR export checks inherited gallery access as a guest", asyn
       assert(!xml.includes("hidden.jpg"));
       assertEquals((unserialize(parseWxr(xml)[0].meta.images) as string[]).length, 1);
     });
+  });
+});
+
+test("cms.cont.wp.menu: a group at the top moves, and goes with what is below it", async () => {
+  await withWpApp(["cms.cont.wp.menu"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const admin = Number(await app.db.table("usr").insert({ username: "admin", active: true, superuser: true }));
+    const menu = await (await cms(app).node(1)).createCont({ module: "cms.cont.wp.menu" });
+    menu.settings.items(JSON.stringify([{ label: "A", children: [{ label: "A1" }, { label: "A2" }] }, { label: "B" }]));
+    await runAs(app, admin, "test", async () => {
+      const ctx = getCtx();
+      cmsCtx(ctx).editmode = 1;
+      const act = async (vars: Record<string, string>) => {
+        await menuBlock.node.render(menu, { ctx, vars });
+        return JSON.parse(String(menu.settings.items())).map((i: { label: string; children?: { label: string }[] }) => i.label + (i.children ?? []).map((c) => c.label));
+      };
+      assertEquals(await act({ menu_move: "down|0" }), ["B", "AA1,A2"]);
+      assertEquals(await act({ menu_move: "up|1:1" }), ["B", "AA2,A1"]);
+      assertEquals(await act({ menu_del: "1:0" }), ["B", "AA1"]);
+      assertEquals(await act({ menu_del: "1" }), ["B"]);
+    });
+  });
+});
+
+test("cms.cont.wp.taxonomy: any page number in the address answers", async () => {
+  await withWpApp(["wp.taxonomy", "cms.cont.wp.taxonomy"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const page = await (await cms(app).node(1)).createChild({ access: 1 });
+    await page.title("en", "Topics");
+    await (await page.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.wp.taxonomy", settings: { mode: "archive" } });
+    const url = `https://example.test/${await page.urlSeo("en")}`;
+    for (const n of ["1", "1.55", "Infinity", "1e30", "x"]) {
+      const res = await app.fetch(new Request(`${url}?wp_page=${n}`));
+      assertEquals([n, res.status], [n, 200]);
+      assertStringIncludes(await res.text(), "wp-taxonomy-archive");
+    }
   });
 });

@@ -85,7 +85,7 @@ function condition(db: Db, part: Part, terms: string[], term: string) {
 }
 
 /** Search one table; undefined when it has nothing searchable or no hit. */
-export async function searchTable(db: Db, table: string, input: string): Promise<TableSearch | undefined> {
+async function searchTable(db: Db, table: string, input: string): Promise<TableSearch | undefined> {
   const term = input.trim();
   const terms = words(term);
   if (!terms.length) return;

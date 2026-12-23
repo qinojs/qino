@@ -105,12 +105,10 @@ const withoutWoo = (html: string) => html
 /** Extract `<wp:postmeta>` value for a given meta key inside an `<item>` block. */
 function postMeta(block: string) {
   const pairs = [];
-  const re = /<wp:postmeta>([\s\S]*?)<\/wp:postmeta>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(block))) {
-    const raw = m[1].match(/<wp:meta_value>([\s\S]*?)<\/wp:meta_value>/i)?.[1] ?? "";
+  for (const [, entry] of block.matchAll(/<wp:postmeta>([\s\S]*?)<\/wp:postmeta>/gi)) {
+    const raw = entry.match(/<wp:meta_value>([\s\S]*?)<\/wp:meta_value>/i)?.[1] ?? "";
     const value = raw.startsWith("<![CDATA[") ? raw.slice(9, -3).replaceAll("]]]]><![CDATA[>", "]]>") : unhee(raw);
-    pairs.push([tagValue(m[1], "wp:meta_key"), value]);
+    pairs.push([tagValue(entry, "wp:meta_key"), value]);
   }
   return Object.fromEntries(pairs);
 }
@@ -192,10 +190,7 @@ export function cf7Fields(template: string): { fields: FormField[]; submit: stri
 /** Extract attachment items (`<wp:post_type>attachment</wp:post_type>`) from WXR XML. */
 function parseWxrAttachments(xml: string) {
   const out = new Map<number, { url: string; title: string; alt: string; caption: string; description: string }>();
-  const itemRe = /<item>([\s\S]*?)<\/item>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = itemRe.exec(xml))) {
-    const block = m[1];
+  for (const [, block] of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
     if (tagValue(block, "wp:post_type") !== "attachment") continue;
     const url = tagValue(block, "wp:attachment_url");
     const id = Number(tagValue(block, "wp:post_id")) || 0;
@@ -210,10 +205,7 @@ function parseWxrAttachments(xml: string) {
 
 function parseWxrAuthors(xml: string): Map<string, { id: number; name: string }> {
   const out = new Map<string, { id: number; name: string }>();
-  const re = /<wp:author>([\s\S]*?)<\/wp:author>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(xml))) {
-    const b = m[1];
+  for (const [, b] of xml.matchAll(/<wp:author>([\s\S]*?)<\/wp:author>/gi)) {
     const login = tagValue(b, "wp:author_login");
     if (!login) continue;
     const name = tagValue(b, "wp:author_display_name")
@@ -227,10 +219,7 @@ function parseWxrAuthors(xml: string): Map<string, { id: number; name: string }>
 /** Parse a WordPress WXR XML export into structured post/page items (including terms, sticky flag, and threaded comments). */
 export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrItem[] {
   const items: WxrItem[] = [];
-  const itemRe = /<item>([\s\S]*?)<\/item>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = itemRe.exec(xml))) {
-    const block = m[1];
+  for (const [, block] of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
     const type = tagValue(block, "wp:post_type") || "post";
     if (!types.has(type)) continue;
     const status = tagValue(block, "wp:status") || "draft";
@@ -238,21 +227,15 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
 
     const terms: WxrItem["terms"] = [];
     let lang = "", translations = "";
-    const catRe = /<category\s+domain="([^"]+)"\s+nicename="([^"]+)"[^>]*>([\s\S]*?)<\/category>/gi;
-    let cm: RegExpExecArray | null;
-    while ((cm = catRe.exec(block))) {
-      if (cm[1] === "language") lang = cm[2];
-      if (cm[1] === "post_translations") translations = cm[2];
-      if (bookkeeping.has(cm[1])) continue;
-      const domain = cm[1] === "post_tag" ? "tag" : cm[1];
-      terms.push({ taxonomy: domain, slug: cm[2], name: stripCdata(cm[3].trim()) });
+    for (const [, domain, slug, name] of block.matchAll(/<category\s+domain="([^"]+)"\s+nicename="([^"]+)"[^>]*>([\s\S]*?)<\/category>/gi)) {
+      if (domain === "language") lang = slug;
+      if (domain === "post_translations") translations = slug;
+      if (bookkeeping.has(domain)) continue;
+      terms.push({ taxonomy: domain === "post_tag" ? "tag" : domain, slug, name: stripCdata(name.trim()) });
     }
 
     const comments: WxrComment[] = [];
-    const comRe = /<wp:comment>([\s\S]*?)<\/wp:comment>/gi;
-    let cmt: RegExpExecArray | null;
-    while ((cmt = comRe.exec(block))) {
-      const cb = cmt[1];
+    for (const [, cb] of block.matchAll(/<wp:comment>([\s\S]*?)<\/wp:comment>/gi)) {
       const cType = tagValue(cb, "wp:comment_type");
       if (cType && cType !== "comment") continue; // skip pingbacks/trackbacks
       const body = tagValue(cb, "wp:comment_content");

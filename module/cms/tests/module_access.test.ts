@@ -38,7 +38,8 @@ async function setup(...modules: string[]) {
     await page.changeUser(editor, 3);
     return page;
   });
-  const call = (who: number, method: string, path: string, input: Record<string, unknown> = {}): Promise<any> => // deno-lint-ignore no-explicit-any
+  // deno-lint-ignore no-explicit-any
+  const call = (who: number, method: string, path: string, input: Record<string, unknown> = {}): Promise<any> =>
     runAs(app, who, "test", () => invoke(app.apiTree, method, `cms/${path}`, { input }));
   const access = (who: number, id: number) => runAs(app, who, "test", async () => (await cms(app).node(id)).access());
   return { app, page, editor, su, call, access, close: async () => { await app.db.close(); await fs.remove(dir, { recursive: true }); } };

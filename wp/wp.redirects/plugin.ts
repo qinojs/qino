@@ -1,10 +1,8 @@
 import { Access, Output, Redirect, s, unixTime } from "@qino/qino";
 
-import dbSchema from "./dbschema.json" with { type: "json" };
-
 import type { ApiTree, App, Ctx } from "@qino/qino";
 
-export { dbSchema };
+export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
 export const settingsSchema = {
   properties: {
@@ -48,8 +46,9 @@ async function loadRules(app: App) {
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
+  const db = app.db;
   // 1. Auto-301 redirect when a page's URL slug changes.
-  app.db.on("table:update-before", async (e: { table: { name: string }; id: unknown; data?: Record<string, unknown> }) => {
+  db.on("table:update-before", async (e: { table: { name: string }; id: unknown; data?: Record<string, unknown> }) => {
     if (e.table.name !== "page_url" || typeof e.data?.url !== "string") return;
     if (!await app.settings["wp.redirects"].autoRedirectOnSlugChange) return;
 
@@ -59,19 +58,19 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const lang = String(key.lang ?? e.data.lang ?? "");
     if (!Number.isSafeInteger(pageId) || pageId <= 0 || !lang) return;
 
-    const prev = await app.db.one`SELECT url FROM page_url WHERE page_id = ${pageId} AND lang = ${lang}`;
+    const prev = await db.one`SELECT url FROM page_url WHERE page_id = ${pageId} AND lang = ${lang}`;
     const oldUrl = String(prev ?? "").replace(/^\/+/, "");
     if (!oldUrl || oldUrl === newUrl) return;
 
-    const exists = await app.db.one`SELECT 1 FROM page_redirect WHERE request = ${oldUrl}`;
+    const exists = await db.one`SELECT 1 FROM page_redirect WHERE request = ${oldUrl}`;
     if (!exists) {
-      await app.db.exec`INSERT INTO page_redirect (request, redirect) VALUES (${oldUrl}, ${String(pageId)})`.catch(() => {});
+      await db.exec`INSERT INTO page_redirect (request, redirect) VALUES (${oldUrl}, ${String(pageId)})`.catch(() => {});
     }
   }, { signal });
 
   // Invalidate compiled redirect rule cache whenever wp_redirect_rule changes.
   for (const ev of ["table:insert-after", "table:update-after", "table:delete-after"] as const)
-    app.db.on(ev, (e) => { if (e.table.name === "wp_redirect_rule") compiledRulesCache.delete(app); }, { signal });
+    db.on(ev, (e) => { if (e.table.name === "wp_redirect_rule") compiledRulesCache.delete(app); }, { signal });
 
   // 2. Regex / Wildcard / 410 redirect rules evaluated on route (cached per App).
   app.on("route", async ({ ctx }) => {
@@ -83,7 +82,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       const match = path.match(rule.re);
       if (!match) continue;
 
-      app.db.exec`UPDATE wp_redirect_rule SET hits = hits + 1 WHERE id = ${rule.id}`.catch(() => {});
+      db.exec`UPDATE wp_redirect_rule SET hits = hits + 1 WHERE id = ${rule.id}`.catch(() => {});
 
       if (rule.status === 410) throw new Output("Gone", { status: 410 });
       // `$12` is the 12th capture, or the first and a 2; in one pass, so a captured `$1` stays text
@@ -107,15 +106,15 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       const set = app.settings["wp.redirects"];
       if (!await set.log404) return;
       const now = unixTime();
-      const existing = await app.db.one`SELECT id FROM wp_404_log WHERE path = ${path}`;
+      const existing = await db.one`SELECT id FROM wp_404_log WHERE path = ${path}`;
       if (existing) {
-        await app.db.exec`UPDATE wp_404_log SET hits = hits + 1, last_seen = ${now}, referer = ${referer} WHERE id = ${Number(existing)}`;
+        await db.exec`UPDATE wp_404_log SET hits = hits + 1, last_seen = ${now}, referer = ${referer} WHERE id = ${Number(existing)}`;
       } else {
-        await app.db.exec`INSERT INTO wp_404_log (path, referer, hits, first_seen, last_seen) VALUES (${path}, ${referer}, ${1}, ${now}, ${now})`;
+        await db.exec`INSERT INTO wp_404_log (path, referer, hits, first_seen, last_seen) VALUES (${path}, ${referer}, ${1}, ${now}, ${now})`;
         const max = Math.max(50, Number(await set.max404Entries) || 1000);
-        const count = Number(await app.db.one`SELECT count(*) FROM wp_404_log`) || 0;
+        const count = Number(await db.one`SELECT count(*) FROM wp_404_log`) || 0;
         if (count > max) {
-          await app.db.exec`DELETE FROM wp_404_log WHERE id IN (SELECT id FROM (SELECT id FROM wp_404_log ORDER BY last_seen ASC LIMIT ${count - max}) x)`.catch(() => {});
+          await db.exec`DELETE FROM wp_404_log WHERE id IN (SELECT id FROM (SELECT id FROM wp_404_log ORDER BY last_seen ASC LIMIT ${count - max}) x)`.catch(() => {});
         }
       }
     })().catch(() => {});

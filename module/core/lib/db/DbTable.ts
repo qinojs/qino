@@ -258,7 +258,7 @@ export class DbTable {
   async #deleteWhere(values: Record<string, any>) {
     const where = this.valuesToFragment(values);
     const rows = where.parts.length ? await this.select(where) : {};
-    for (const row of Object.values(rows)) await this.delete(row);
+    for (const k in rows) await this.delete(rows[k]);
   }
 
   toString(): string { return this.#name; }

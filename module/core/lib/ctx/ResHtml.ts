@@ -109,7 +109,7 @@ class InlineScripts extends Map<string, Record<string, string>> {
 const NAME = /^[a-zA-Z][\w-]*$/, WORD = /^[a-zA-Z]+$/;
 function attrs(o: Record<string, string>) {
   let out = "";
-  for (const k of Object.keys(o)) if (NAME.test(k)) out += ` ${k}${attrValue(o[k])}`;
+  for (const k in o) if (NAME.test(k)) out += ` ${k}${attrValue(o[k])}`;
   return out;
 }
 const attrValue = (v: string) => v === "" ? "" : WORD.test(v) ? `=${v}` : `="${hee(v)}"`;
@@ -117,5 +117,5 @@ const attrValue = (v: string) => v === "" ? "" : WORD.test(v) ? `=${v}` : `="${h
 /** JSON serialized safely for inlining into a <script> element (escapes `<` so `</script>` can't break out).
  *  Indented, to read it in the page source; compression takes back the whitespace. */
 function jsonScript(value: unknown) {
-  return JSON.stringify(value, null, 2).replace(/</g, "\\u003c");
+  return JSON.stringify(value, null, 2).replaceAll("<", "\\u003c");
 }

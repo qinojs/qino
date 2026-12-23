@@ -86,6 +86,6 @@ async function payPage(ctx: Ctx, id: number): Promise<Output> {
     return new Output("Not Found", { status: 404 });
   }
   ctx.res.headers.set("Cache-Control", "no-store");
-  if (watch) ctx.res.html.head += '<meta http-equiv="refresh" content="10">\n';
+  if (watch) ctx.res.html.head += '<meta http-equiv=refresh content=10>\n';
   return u2.page(ctx, await app.t.in("fin")`Payment`, html.raw(shown));
 }

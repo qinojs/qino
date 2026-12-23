@@ -33,6 +33,9 @@ test("one's own tasks, below others too, not those with open ones below; the ove
   assertEquals(out.includes("theirs"), false);
   assertEquals(/data-id=3>[^]*?<\/li>/.exec(out)![0].includes("<time"), false);
   assertStringIncludes(await render(7, [{ id: 4, usr_id: 8, title: "theirs", due: "" }]), "Nothing to do.");
+  // Date.parse skips what is in parentheses, so a due may hold any text there
+  const due = "2020-01-01 ( onclick=x )";
+  assertStringIncludes(await render(7, [{ id: 1, usr_id: 7, title: "a", due }]), `datetime="${due}"`);
 });
 
 test("the most urgent first: new, high priority, due", async () => {
@@ -67,6 +70,6 @@ test("a text with a description opens it, loaded then; only the box ticks off", 
 });
 
 test("the heading links where the url setting points", async () => {
-  assertStringIncludes(await render(7, [], { url: "9" }), `<h2><a href=/tasks>Tasks</a></h2>`);
+  assertStringIncludes(await render(7, [], { url: "9" }), `<h2><a href="/tasks">Tasks</a></h2>`);
   assertStringIncludes(await render(7), `<h2>Tasks</h2>`);
 });

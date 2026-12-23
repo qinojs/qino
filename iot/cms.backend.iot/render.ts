@@ -158,7 +158,7 @@ function runner(app: App, command: Command, actions: Action[]) {
   </form>`;
 }
 
-export function renderCommands(app: App, list: Command[], actions: Action[] = []): Promise<HtmlString> {
+function renderCommands(app: App, list: Command[], actions: Action[] = []): Promise<HtmlString> {
   const t = app.t;
   return html.async`<table class=u2-table>
     <thead><tr>

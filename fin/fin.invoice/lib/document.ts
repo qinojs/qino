@@ -279,7 +279,7 @@ async function footOf(app: App, sender: Record<string, any>, country: string | f
 
 /** Lines as one CSS string, for a page's margin box: escaped, and nothing that closes the style element. */
 const cssText = (lines: string[]) =>
-  lines.map((l) => `"${l.replace(/[\\"]/g, "\\$&").replace(/</g, "\\3c ")}"`).join(' "\\A" ') || '""';
+  lines.map((l) => `"${l.replace(/[\\"]/g, "\\$&").replaceAll("<", "\\3c ")}"`).join(' "\\A" ') || '""';
 
 /** `identity.organization` as a plain object. Settings are read leaf by leaf. */
 async function organization(app: App): Promise<Record<string, any>> {

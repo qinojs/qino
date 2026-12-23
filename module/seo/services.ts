@@ -201,7 +201,7 @@ const BUILTIN_SERVICES: readonly ServiceDef[] = [
     extract: (v) => v.includes("<") ? (htmlAttr(v, "data-code") || v) : v,
     validate: (v) => SAFE_ID.test(v),
     apply: (ctx, code) => {
-      ctx.res.html.head += `<script defer src="https://api.pirsch.io/pa.js" id="pianjs" data-code="${hee(code)}"></script>\n`;
+      ctx.res.html.head += `<script defer src="https://api.pirsch.io/pa.js" id=pianjs data-code="${hee(code)}"></script>\n`;
       allow(ctx, "script-src", "https://api.pirsch.io");
       allow(ctx, "connect-src", "https://api.pirsch.io");
     },

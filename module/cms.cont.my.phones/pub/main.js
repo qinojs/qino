@@ -14,19 +14,19 @@ initNode("cont.my.phones", async (el) => {
   const form = el.querySelector("[data-add]");
   const msg = el.querySelector(".-msg");
   const single = el.hasAttribute("data-single");
-  const labels = {
-    main: await t`Main number`,
-    makeMain: await t`Make main number`,
-    verified: await t`Verified`,
-    pending: await t`Enter the code sent by SMS`,
-    confirm: await t`Confirm`,
-    resend: await t`Send code again`,
-    del: await t`Delete`,
-    delConfirm: await t`Delete this phone number?`,
-    empty: await t`No phone numbers yet.`,
-    sent: await t`Verification code sent.`,
-    error: await t`Error loading.`,
-  };
+  const [mainLabel, makeMain, verifiedLabel, pendingLabel, okLabel, resend, del, delConfirm, empty, sent, error] = await Promise.all([
+    t`Main number`,
+    t`Make main number`,
+    t`Verified`,
+    t`Enter the code sent by SMS`,
+    t`Confirm`,
+    t`Send code again`,
+    t`Delete`,
+    t`Delete this phone number?`,
+    t`No phone numbers yet.`,
+    t`Verification code sent.`,
+    t`Error loading.`,
+  ]);
 
   const show = (value = "") => void (msg.value = value);
   const load = async () => {
@@ -38,23 +38,23 @@ initNode("cont.my.phones", async (el) => {
         const main = p.main || shown.length === 1;
         return html`<div data-phone="${p.address}">
           <p><strong>${p.address}</strong>
-            ${main ? html`<span class=u2-badge>${labels.main}</span>` : ""}
-            <small>${labels.verified} <u2-time datetime=${p.created * 1000} type=date></u2-time></small></p>
-          ${main ? "" : html`<button type=button data-main>${labels.makeMain}</button>`}
-          ${single ? "" : html`<button type=button data-delete>${labels.del}</button>`}
+            ${main ? html`<span class=u2-badge>${mainLabel}</span>` : ""}
+            <small>${verifiedLabel} <u2-time datetime=${p.created * 1000} type=date></u2-time></small></p>
+          ${main ? "" : html`<button type=button data-main>${makeMain}</button>`}
+          ${single ? "" : html`<button type=button data-delete>${del}</button>`}
         </div>`;
       };
       const claimed = (p) => html`<div data-pending="${p.address}">
         <p><strong>${p.address}</strong></p>
-        <label>${labels.pending} <input inputmode=numeric autocomplete=${OTC} pattern="[0-9]{6}" maxlength=6 data-code required></label>
-        <button type=button data-verify>${labels.confirm}</button>
-        <button type=button data-resend>${labels.resend}</button>
+        <label>${pendingLabel} <input inputmode=numeric autocomplete=${OTC} pattern="[0-9]{6}" maxlength=6 data-code required></label>
+        <button type=button data-verify>${okLabel}</button>
+        <button type=button data-resend>${resend}</button>
       </div>`;
       list.innerHTML = shown.length || pending.length
         ? html`${shown.map(verified)}${pending.map(claimed)}`
-        : html`${labels.empty}`;
+        : html`${empty}`;
     } catch (e) {
-      list.textContent = labels.error;
+      list.textContent = error;
       show(e?.message || String(e));
     }
   };
@@ -71,7 +71,7 @@ initNode("cont.my.phones", async (el) => {
     try {
       await sms.phones.post({ number: form.elements.number.value.trim() });
       form.reset();
-      show(labels.sent);
+      show(sent);
       await load();
     } catch (e) { show(e?.message || String(e)); }
   });
@@ -89,11 +89,11 @@ initNode("cont.my.phones", async (el) => {
         if (single) await replaceOthers(number);
       } else if (event.target.closest("[data-resend]")) {
         await sms.phones.post({ number });
-        show(labels.sent);
+        show(sent);
       } else if (event.target.closest("[data-main]")) {
         await sms.phone(row.dataset.phone).main.put();
       } else if (event.target.closest("[data-delete]")) {
-        if (!confirm(labels.delConfirm)) return;
+        if (!confirm(delConfirm)) return;
         await sms.phone(row.dataset.phone).delete();
       } else return;
       await load();

@@ -83,7 +83,7 @@ async function list(node: Node, url: URL) {
     q("status") ? sql`status = ${q("status")}` : null,
     q("provider") ? sql`provider = ${q("provider")}` : null,
   ].filter(term => term != null);
-  const page = Math.max(1, Number(q("page")) || 1);
+  const page = Math.max(1, Number(q("page")) | 0);
   const cond = sql.join(where, " AND ");
   const [rows, total] = await Promise.all([
     app.db.query`SELECT * FROM payment WHERE ${cond} ORDER BY id DESC LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,

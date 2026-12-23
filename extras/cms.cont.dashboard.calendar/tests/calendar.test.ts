@@ -57,7 +57,7 @@ test("the heading links to Google Calendar, unless iCal addresses or an own url 
     const node = { app, settings: new Proxy({}, { get: (_, key: string) => () => settings[key] }) };
     return String(await cms.node.render(node as never, { ctx } as never));
   };
-  assertStringIncludes(await render({}), "<a href=https://calendar.google.com/");
+  assertStringIncludes(await render({}), `<a href="https://calendar.google.com/"`);
   assertEquals((await render({ urls: "https://x/a.ics" })).includes("<a "), false);
-  assertStringIncludes(await render({ urls: "https://x/a.ics", url: "https://x/" }), "<a href=https://x/");
+  assertStringIncludes(await render({ urls: "https://x/a.ics", url: "https://x/" }), `<a href="https://x/"`);
 });

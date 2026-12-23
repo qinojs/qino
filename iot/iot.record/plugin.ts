@@ -88,7 +88,7 @@ async function read(app: App, request: Read) {
   const gap = sql`CASE WHEN value IS NULL OR previous_value IS NULL
     OR (${maxGap} > 0 AND time - previous_time > ${maxGap}) ${consumption ? sql`OR value < previous_value` : sql``}
     THEN 1 ELSE 0 END`;
-  const measured = consumption ? sql`CASE WHEN ${gap} = 0 THEN value - previous_value ELSE NULL END` : sql`value`;
+  const measured = consumption ? sql`CASE WHEN ${gap} = 0 THEN value - previous_value END` : sql`value`;
   const step = width ? Math.ceil((end - start) / width) : 1;
   const bucket = sql`time - (time - ${start}) % ${step}`;
   const ordered = sql`WITH observations AS (${input}), ordered AS (
@@ -96,7 +96,7 @@ async function read(app: App, request: Read) {
       FROM observations
     )`;
   const aggregate = consumption ? sql`SUM(value)`
-    : point.type === "state" ? sql`MAX(CASE WHEN position = 1 THEN value ELSE NULL END)` : sql`AVG(value)`;
+    : point.type === "state" ? sql`MAX(CASE WHEN position = 1 THEN value END)` : sql`AVG(value)`;
   const query = width ? sql`${ordered}, measured AS (
       SELECT time, ${measured} value, ${gap} gap FROM ordered WHERE time >= ${start}
     ), bucketed AS (

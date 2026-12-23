@@ -9,7 +9,7 @@ const DEC = new TextDecoder();
 
 /** Decode a JWT payload without checking the signature — fine here: it comes from the token
  *  endpoint over TLS (allowed by OIDC). */
-export function jwtPayload(token: string) {
+function jwtPayload(token: string) {
   try {
     return JSON.parse(DEC.decode(unb64url(token.split(".")[1] ?? "")));
   } catch {
@@ -50,7 +50,7 @@ export async function clientSecret(p: any, aud: string): Promise<string> {
 }
 
 /** Signature of a relayed state; auth.oauth.relay checks it the same way. */
-export const stateSig = (key: string, data: string) => createHmac("sha256", key).update(data).digest("base64url").slice(0, 22);
+const stateSig = (key: string, data: string) => createHmac("sha256", key).update(data).digest("base64url").slice(0, 22);
 
 export const ownCallback = (ctx: Ctx, name: string, path = "oauth/callback/") => ctx.req.url.origin + ctx.req.appUrl + path + encodeURIComponent(name);
 /** Where the provider sends the browser back. A set `redirect_uri` is a shared callback, e.g. auth.oauth.relay. */

@@ -1,11 +1,10 @@
 import { Access, s } from "@qino/qino";
 
-import dbSchema from "./dbschema.json" with { type: "json" };
 import { deliver, isSafeWebhookUrl } from "./mod.ts";
 
 import type { ApiTree, App, Ctx, Row } from "@qino/qino";
 
-export { dbSchema };
+export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
 const WATCHED_TABLES = new Set(["page", "form_entry", "usr", "shop_order"]);
 const SENSITIVE_KEY = /^(pw|password|password_hash|salt|token|secret|api_key|reset_token|totp_secret|session|hash)$/i;

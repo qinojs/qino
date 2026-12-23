@@ -109,13 +109,13 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
   const relHeaders = children.map((dbFile) => 
     html`<th style="writing-mode:sideways-lr; width:2rem" title="${dbFile.table.name+"."+dbFile.name}">${dbFile.table.name}`);
 
+  const u = ctx.req.url.toURL();
   const trs = await Promise.all(rows.map(async (row) => {
     const f = await fm.file(row.id, row);
     const [exists, used] = await Promise.all([
       f.exists(),
       children.some((_, i) => Number(row[`r${i}`])) || f.used(),
     ]);
-    const u = ctx.req.url.toURL();
     u.searchParams.set("id", String(row.id));
     const cells = children.map((_, i) => Number(row[`r${i}`]) ? html`<td title="${row[`r${i}`]}x">◼` : html.raw("<td>◻"));
     return html.async`<tr u2-href>

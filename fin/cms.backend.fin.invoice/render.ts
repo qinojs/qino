@@ -1,4 +1,4 @@
-import { hee, html, inlinePolicy, sanitizeHtml, sql, sqlSearch } from "@qino/qino";
+import { hee, html, inlinePolicy, mainContact, sanitizeHtml, sql, sqlSearch } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import {
   amounts, badge, direction, field, inputAmount, money, openInvoices, option, overdueInvoices, pager, refLink, rowLink,
@@ -47,8 +47,7 @@ const partyIcon = (app: App, partyUrl: (params?: Record<string, unknown>) => str
 
 /** Where an invoice is mailed: its party's email, else its user's, the main one first; empty without one. */
 export const emailOf = async (app: App, row: Row) => partyOf(row).email || (row.usr_id
-  ? String(await app.db.one`SELECT address FROM usr_contact WHERE usr_id = ${Number(row.usr_id)} AND type = 'email'
-    ORDER BY main DESC` ?? "")
+  ? String((await mainContact(app.db, Number(row.usr_id), "email"))?.address ?? "")
   : "");
 
 /** The users of these rows, by id. */
@@ -103,7 +102,7 @@ async function list(node: Node, url: URL) {
     q("type") ? sql`type = ${q("type")}` : null,
     q("overdue") ? sql`status = 'open' AND type IN ('invoice', 'reminder') AND due < ${today()}` : null,
   ].filter(term => term != null);
-  const page = Math.max(1, Number(q("page")) || 1);
+  const page = Math.max(1, Number(q("page")) | 0);
   const cond = sql.join(where, " AND ");
   const [rows, total] = await Promise.all([
     db.query`SELECT * FROM invoice WHERE ${cond} ORDER BY id DESC LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,
@@ -313,7 +312,7 @@ async function editor(node: Node, row: Row) {
           ${items.map((line, i) => lineRow(app, i, asGiven(line), shared))}${lineRow(app, items.length, {}, shared)}
       </table>
     </div>
-    <div>
+    <div class=u2-stack>
       <template data-line>${lineRow(app, "__i__", {}, shared)}</template>
       <button type=button data-add-line>${t`Add line`}</button>
       <label>${t`Notes`} ${inlineEditor(html`<textarea name=text rows=3>${row.text}</textarea>`)}</label>

@@ -1,4 +1,4 @@
-import { addContact, contactKey, contactOwner, contacts, contactTypes, html, pwHash, safeEqual, setMainContact } from "@qino/qino";
+import { addContact, contactKey, contactOwner, contacts, contactTypes, html, mainContact, pwHash, safeEqual, setMainContact } from "@qino/qino";
 import { backend, renderRowWidgets } from "@qino/qino/cms.backend";
 import * as u2 from "@qino/qino/u2";
 
@@ -20,9 +20,10 @@ function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString | string>
 async function renderOverview(node: Node, ctx: Ctx) {
   const app = node.app, { t, db } = app;
 
+  const { body } = ctx.req;
   let addMessage: HtmlString | string = "";
-  if (safeEqual(ctx.req.body?.csrfToken, ctx.csrfToken) && "add" in ctx.req.body) {
-    const email = String(ctx.req.body.email ?? "").trim();
+  if (safeEqual(body?.csrfToken, ctx.csrfToken) && "add" in body) {
+    const email = String(body.email ?? "").trim();
     // login compares LOWER(TRIM(email)), so two handles that differ only in case are one account
     const exists = email && await db.one`SELECT id FROM usr WHERE LOWER(TRIM(username)) = LOWER(${email})`;
     if (exists) {
@@ -31,9 +32,9 @@ async function renderOverview(node: Node, ctx: Ctx) {
       const usrId = await db.table("usr").insert({
         active: 1,
         username: email || null,
-        pw: ctx.req.body.pw ? await pwHash(String(ctx.req.body.pw)) : null,
-        given_name: String(ctx.req.body.given_name ?? ""),
-        family_name: String(ctx.req.body.family_name ?? ""),
+        pw: body.pw ? await pwHash(String(body.pw)) : null,
+        given_name: String(body.given_name ?? ""),
+        family_name: String(body.family_name ?? ""),
       });
       await adoptUsername(app, Number(usrId), email);
       const created = ctx.req.url.toURL(); // keeps cmspid and editmode, adds the new user
@@ -138,7 +139,7 @@ async function loginCard(app: App, id: unknown, page: Node): Promise<{ title: st
   if (!u) return "";
   const t = app.t;
   const [email, groups, url] = await Promise.all([
-    app.db.one`SELECT address FROM usr_contact WHERE usr_id = ${usrId} AND type = 'email' ORDER BY main DESC`,
+    mainContact(app.db, usrId, "email").then((c) => c?.address),
     app.db.col`SELECT grp.name FROM grp JOIN usr_grp ON grp.id = usr_grp.grp_id WHERE usr_grp.usr_id = ${usrId} ORDER BY grp.name`,
     page.url().then((pageUrl) => backend.toUrl(pageUrl, { id: usrId })),
   ]);

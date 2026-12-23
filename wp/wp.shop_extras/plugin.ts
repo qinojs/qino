@@ -3,13 +3,11 @@ import { listen, refOf } from "@qino/qino/cms.shop";
 import { print } from "@qino/qino/fin.invoice";
 import { send } from "@qino/qino/messaging.email";
 
-import dbSchema from "./dbschema.json" with { type: "json" };
-
 import type { ApiTree, App, Ctx } from "@qino/qino";
 import type { Order } from "@qino/qino/cms.shop";
 import type { Attachment } from "@qino/qino/messaging";
 
-export { dbSchema };
+export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
 export const settingsSchema = {
   properties: {

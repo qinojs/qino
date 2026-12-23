@@ -52,7 +52,7 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
   const available = sources(ctx.app, ctx.lang);
   const selected = selection(ctx, available);
   const t = node.app.t.in(manifest.name);
-  return html.async`<div class="u2-card" style="min-height:100%; flex:1 1 auto" data-sources="${JSON.stringify(available)}" data-selected="${JSON.stringify(selected)}">
+  return html.async`<div class=u2-card style="min-height:100%; flex:1 1 auto" data-sources="${JSON.stringify(available)}" data-selected="${JSON.stringify(selected)}">
     ${icons(ctx, available)}
     <div class=-head>${t`Calendar`}</div>
     <div>

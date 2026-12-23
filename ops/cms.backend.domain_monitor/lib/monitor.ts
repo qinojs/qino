@@ -105,7 +105,7 @@ export const domainKey = (domain: string): string => domain.split(".").reverse()
 
 const DEEP_AFTER = 24 * 60 * 60;
 
-export async function runCheck(app: App, row: DomainRow, opt: { reach?: { silent: number }; signal?: AbortSignal } = {}): Promise<void> {
+async function runCheck(app: App, row: DomainRow, opt: { reach?: { silent: number }; signal?: AbortSignal } = {}): Promise<void> {
   const signal = opt.signal;
   signal?.throwIfAborted();
   // Registry, MTA-STS and DKIM guessing only in deep runs; they change slowly.

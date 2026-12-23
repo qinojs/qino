@@ -3,78 +3,46 @@ import type { Node } from "@qino/qino/cms";
 export default async function (node: Node, vars: Record<string, unknown>): Promise<void> {
   if (await node.access() < 2) return;
 
-  const cols = Math.min(Math.max(1, Number(node.settings.cols()) || 1), 15);
-  let rows = Math.min(Math.max(1, Number(node.settings.rows()) || 1), 300);
+  // unset is 2, as render() shows it
+  const cols = Math.min(Math.max(1, Number(node.settings.cols()) || 2), 15);
+  const rows = Math.min(Math.max(1, Number(node.settings.rows()) || 2), 300);
 
   const { do: $do } = vars;
+  const reverse = node.settings.direction(); // bottom-up: the last row shown is row 0
   const row = Number(vars.row);
   const col = Number(vars.col);
 
-  if ($do === "rowRem") {
-    for (let i = 0; i < rows; i++) {
-      for (let j = 0; j < cols; j++) {
-        if (i > row) {
-          const text = await node.text(`${i}_${j}`);
-          for (const lang of node.app.languages.all) {
-            const value = await text.lang(lang).get();
-            await node.text(`${i - 1}_${j}`, lang, value);
-          }
-        }
-      }
+  /** Moves a cell's text in every language; `clear` empties the cell it leaves. */
+  const move = async (from: string, to: string, clear = false) => {
+    const text = await node.text(from);
+    for (const lang of node.app.languages.all) {
+      await node.text(to, lang, await text.lang(lang).get());
+      if (clear) await node.text(from, lang, "");
     }
+  };
+
+  if ($do === "rowRem") {
+    for (let r = (reverse ? rows - 1 - row : row) + 1; r < rows; r++)
+      for (let c = 0; c < cols; c++) await move(`${r}_${c}`, `${r - 1}_${c}`);
     node.settings.rows(rows - 1);
   }
 
   if ($do === "rowAddAfter") {
-    ++rows;
-    for (let i = 1; i < rows; i++) {
-      const r = rows - 1 - i;
-      for (let j = 0; j < cols; j++) {
-        if (r > row) {
-          const text = await node.text(`${r}_${j}`);
-          for (const lang of node.app.languages.all) {
-            const value = await text.lang(lang).get();
-            await node.text(`${r + 1}_${j}`, lang, value);
-            await node.text(`${r}_${j}`, lang, "");
-          }
-        }
-      }
-    }
-    node.settings.rows(rows);
+    const after = reverse ? rows - 2 - row : row;
+    for (let r = rows - 1; r > after; r--)
+      for (let c = 0; c < cols; c++) await move(`${r}_${c}`, `${r + 1}_${c}`, true);
+    node.settings.rows(rows + 1);
   }
 
   if ($do === "colRem") {
-    for (let i = 0; i < rows; i++) {
-      const r = rows - 1 - i;
-      for (let j = cols; j > 0; j--) {
-        const c = cols - j;
-        if (c > col) {
-          const text = await node.text(`${r}_${c}`);
-          for (const lang of node.app.languages.all) {
-            const value = await text.lang(lang).get();
-            await node.text(`${r}_${c - 1}`, lang, value);
-          }
-        }
-      }
-    }
+    for (let r = 0; r < rows; r++)
+      for (let c = col + 1; c < cols; c++) await move(`${r}_${c}`, `${r}_${c - 1}`);
     node.settings.cols(cols - 1);
   }
 
   if ($do === "colAddRight") {
-    for (let i = 0; i < rows; i++) {
-      const r = rows - 1 - i;
-      for (let c = cols - 1; c > 0; c--) {
-        if (c > col) {
-          for (const lang of node.app.languages.all) {
-            const textLang = await node.text(`${r}_${c}`, lang);
-            const value = await textLang.get();
-            await node.text(`${r}_${c + 1}`, lang, value);
-            await node.text(`${r}_${c}`, lang, "");
-          }
-        }
-      }
-    }
+    for (let r = 0; r < rows; r++)
+      for (let c = cols - 1; c > col; c--) await move(`${r}_${c}`, `${r}_${c + 1}`, true);
     node.settings.cols(cols + 1);
   }
-
 }

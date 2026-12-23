@@ -88,7 +88,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   // Archive mode: filter pages by ?wp_term=<slug> (or show all pages in taxonomy).
   const activeSlug = String(ctx.req.query.wp_term ?? "").trim();
   const activeTax = String(ctx.req.query.wp_tax ?? taxonomy).trim() || taxonomy;
-  const pageNo = Math.max(1, Number(ctx.req.query.wp_page) || 1);
+  const pageNo = Math.max(1, Number(ctx.req.query.wp_page) | 0);
   const offset = (pageNo - 1) * limit;
 
   const activeTerm = activeSlug

@@ -152,23 +152,31 @@ initNode("cont.my.tasks", (el, { signal }) => {
     // the task above, to go up to
     if (above) form.append(opener(parent, `↑ ${above.title}`, "-up"));
     const title = input("title", task.title);
+    const [
+      lTitle, lDesc, lDue, lTime, lOnce, lDaily, lWeekly, lMonthly, lYearly, lRepeat,
+      lNone, lLow, lMed, lHigh, lPrio, lEst, lResp, lNoOne, lTop, lBelow, lShared, lTasksBelow, lDone, lClose, lDel,
+    ] = await Promise.all([
+      t`Title`, t`Description`, t`Due`, t`Time`, t`Once`, t`Daily`, t`Weekly`, t`Monthly`, t`Yearly`, t`Repeat`,
+      t`None`, t`Low`, t`Medium`, t`High`, t`Priority`, t`Estimate`, t`Responsible`, t`No one`, t`At the top`, t`Below`,
+      t`Shared with`, t`Tasks below`, t`Done`, t`Close`, t`Delete`,
+    ]);
     title.required = true;
-    field(await t`Title`, title);
+    field(lTitle, title);
     const rte = document.createElement("u2-rte"), text = rte.appendChild(document.createElement("textarea"));
     text.name = "description";
     text.textContent = task.description;
-    field(await t`Description`, rte);
+    field(lDesc, rte);
     // a date, and a time if it is to be at one: in the zone it has, else the browser's
     const [date, time, zone] = dueParts(task.due);
-    field(await t`Due`, input("due", date, "date"));
-    field(await t`Time`, input("time", time, "time"));
-    const rules = [["", await t`Once`], ["FREQ=DAILY", await t`Daily`], ["FREQ=WEEKLY", await t`Weekly`],
-      ["FREQ=MONTHLY", await t`Monthly`], ["FREQ=YEARLY", await t`Yearly`]];
+    field(lDue, input("due", date, "date"));
+    field(lTime, input("time", time, "time"));
+    const rules = [["", lOnce], ["FREQ=DAILY", lDaily], ["FREQ=WEEKLY", lWeekly],
+      ["FREQ=MONTHLY", lMonthly], ["FREQ=YEARLY", lYearly]];
     if (!rules.some(([rule]) => rule === task.repeat)) rules.push([task.repeat, task.repeat]);
-    field(await t`Repeat`, select("repeat", rules, task.repeat));
+    field(lRepeat, select("repeat", rules, task.repeat));
     // three levels, one click each, marked as in the list; one set finer elsewhere stays as it is
-    const levels = [["0", await t`None`, await t`None`], ["33", "!", await t`Low`], ["67", "!!", await t`Medium`], ["100", "!!!", await t`High`]];
-    const priority = String(task.priority), choices = group(await t`Priority`);
+    const levels = [["0", lNone, lNone], ["33", "!", lLow], ["67", "!!", lMed], ["100", "!!!", lHigh]];
+    const priority = String(task.priority), choices = group(lPrio);
     if (!levels.some(([value]) => value === priority)) levels.push([priority, priority, priority]);
     for (const [value, mark, name] of levels) {
       const radio = Object.assign(document.createElement("input"), { type: "radio", name: "priority", value, defaultChecked: value === priority });
@@ -178,26 +186,26 @@ initNode("cont.my.tasks", (el, { signal }) => {
     // a few durations to pick; one set otherwise stays as it is
     const lasts = new Intl.DurationFormat(document.documentElement.lang || undefined, { style: "short" });
     const spans = [0, ...ESTIMATES, ...task.estimate && !ESTIMATES.includes(task.estimate) ? [task.estimate] : []];
-    field(await t`Estimate`, select("estimate", await Promise.all(spans.map(async (min) =>
-      [String(min), min ? lasts.format({ hours: Math.floor(min / 60), minutes: min % 60 }) : await t`None`])), String(task.estimate)));
-    field(await t`Responsible`, select("usr_id", [["0", await t`No one`], ...people.map((p) => [String(p.id), p.name])], String(task.usr_id)));
-    const places = [[top, await t`At the top`]];
+    field(lEst, select("estimate", spans.map((min) =>
+      [String(min), min ? lasts.format({ hours: Math.floor(min / 60), minutes: min % 60 }) : lNone]), String(task.estimate)));
+    field(lResp, select("usr_id", [["0", lNoOne], ...people.map((p) => [String(p.id), p.name])], String(task.usr_id)));
+    const places = [[top, lTop]];
     for (const other of el.querySelectorAll(".-tree [data-id]")) {
       if (other.dataset.id === id || item?.contains(other)) continue; // not below itself
       places.push([other.dataset.id, " ".repeat(ancestors(other) + 1) + other.querySelector(".-title").value]);
     }
     // where it is, even when that is not in the list: a select without it would move it
     if (!places.some(([value]) => value === parent)) places.push([parent, above?.title ?? parent]);
-    field(await t`Below`, select("parent_id", places, parent));
+    field(lBelow, select("parent_id", places, parent));
     const groups = el.querySelector("template.-groups").content.cloneNode(true);
     for (const box of groups.querySelectorAll("input")) box.defaultChecked = had.has(box.name);
-    if (groups.firstElementChild) group(await t`Shared with`, { name: "shared" }).append(groups);
+    if (groups.firstElementChild) group(lShared, { name: "shared" }).append(groups);
     // the tasks right below, open and done: ticked off here too, or opened
     if (openBelow.length || doneBelow.length) {
-      const below = group(await t`Tasks below`, { className: "-below" }), done = await t`Done`;
+      const below = group(lTasksBelow, { className: "-below" });
       for (const sub of [...openBelow, ...doneBelow]) {
         const box = Object.assign(document.createElement("input"), { type: "checkbox", value: sub.id, defaultChecked: !!sub.done });
-        box.setAttribute("aria-label", done);
+        box.setAttribute("aria-label", lDone);
         below.appendChild(Object.assign(document.createElement("div"), { className: sub.done ? "-done" : "" })).append(box, " ", opener(sub.id, sub.title));
       }
     }
@@ -257,8 +265,8 @@ initNode("cont.my.tasks", (el, { signal }) => {
       },
       buttons: [
         // the first one has the focus: closing, never deleting
-        { title: await t`Close`, type: "button", action() { this.element.close(); } },
-        { title: await t`Delete`, type: "button", action() { this.value = "delete"; this.element.close(); } },
+        { title: lClose, type: "button", action() { this.element.close(); } },
+        { title: lDel, type: "button", action() { this.value = "delete"; this.element.close(); } },
       ],
     });
     // after the dialog's own focus on its first button

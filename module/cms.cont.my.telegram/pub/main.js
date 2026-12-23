@@ -11,27 +11,27 @@ initNode("cont.my.telegram", async (el, { signal }) => {
   const state = el.querySelector("[data-state]");
   const msg = el.querySelector(".-msg");
 
-  const labels = {
-    connect: await t`Connect Telegram`,
-    hint: await t`Press “Start” in Telegram — this page notices it by itself.`,
-    connected: await t`Connected since`,
-    disconnect: await t`Disconnect`,
-    confirm: await t`Disconnect Telegram?`,
-    error: await t`Error loading.`,
-  };
+  const [connectLabel, hint, connected, disconnect, disconnectConfirm, error] = await Promise.all([
+    t`Connect Telegram`,
+    t`Press “Start” in Telegram — this page notices it by itself.`,
+    t`Connected since`,
+    t`Disconnect`,
+    t`Disconnect Telegram?`,
+    t`Error loading.`,
+  ]);
 
   let url = ""; // the deep link, once asked for
   let until = 0; // watch for the connection until then
 
   const draw = (chats) => {
     state.innerHTML = chats.length
-      ? html`${chats.map((c) => html`<p>${labels.connected} <u2-time datetime=${c.created * 1000} type=date></u2-time>
+      ? html`${chats.map((c) => html`<p>${connected} <u2-time datetime=${c.created * 1000} type=date></u2-time>
           ${c.username ? html` · @${c.username}` : ""}
-          <button type=button data-disconnect>${labels.disconnect}</button></p>`)}`
+          <button type=button data-disconnect>${disconnect}</button></p>`)}`
       : url
-      ? html`<p><a href="${url}" target=_blank rel=noopener data-open>${labels.connect}</a>
-          <small>${labels.hint}</small></p>`
-      : html`<p><button type=button data-connect>${labels.connect}</button></p>`;
+      ? html`<p><a href="${url}" target=_blank rel=noopener data-open>${connectLabel}</a>
+          <small>${hint}</small></p>`
+      : html`<p><button type=button data-connect>${connectLabel}</button></p>`;
   };
 
   /** Redraw from the server. */
@@ -41,7 +41,7 @@ initNode("cont.my.telegram", async (el, { signal }) => {
       draw(chats);
       return chats.length;
     } catch (e) {
-      state.textContent = labels.error;
+      state.textContent = error;
       msg.value = e?.message || String(e);
       return 0;
     }
@@ -59,7 +59,7 @@ initNode("cont.my.telegram", async (el, { signal }) => {
   el.addEventListener("click", async (e) => {
     const connect = e.target.closest("[data-connect]");
     if (!connect && !e.target.closest("[data-disconnect]")) return;
-    if (!connect && !confirm(labels.confirm)) return;
+    if (!connect && !confirm(disconnectConfirm)) return;
     msg.value = "";
     try {
       if (connect) {

@@ -234,9 +234,8 @@ export async function runSeoInsights(
     const hits = Number(row.hits ?? 0);
     const urls = Number(row.urls ?? 0);
     botHits += hits;
-    const prev = crawlerMap.get(crawler.name);
-    if (prev) { prev.hits += hits; prev.urls += urls; }
-    else crawlerMap.set(crawler.name, { name: crawler.name, category: crawler.category, hits, urls });
+    const prev = crawlerMap.getOrInsertComputed(crawler.name, () => ({ name: crawler.name, category: crawler.category, hits: 0, urls: 0 }));
+    prev.hits += hits; prev.urls += urls;
   }
   const crawlers = [...crawlerMap.values()]
     .sort((a, b) => (a.name === "Other bots" ? 1 : 0) - (b.name === "Other bots" ? 1 : 0) || b.hits - a.hits)
@@ -262,9 +261,8 @@ export async function runSeoInsights(
       const med = parsed.searchParams.get("utm_medium")?.trim() ?? "";
       const camp = parsed.searchParams.get("utm_campaign")?.trim() ?? "";
       const key = `${src}\0${med}\0${camp}`;
-      const prev = utmMap.get(key);
-      if (prev) { prev.visits += visits; prev.clients += clients; }
-      else utmMap.set(key, { source: src, medium: med, campaign: camp, visits, clients });
+      const prev = utmMap.getOrInsertComputed(key, () => ({ source: src, medium: med, campaign: camp, visits: 0, clients: 0 }));
+      prev.visits += visits; prev.clients += clients;
     }
   }
 
@@ -300,17 +298,14 @@ export async function runSeoInsights(
     externalVisits += visits;
     if (category === "ai") aiVisits += visits;
 
-    const prevHost = refHostMap.get(host);
-    if (prevHost) { prevHost.visits += visits; prevHost.clients += clients; }
-    else refHostMap.set(host, { host, category, visits, clients });
+    const prevHost = refHostMap.getOrInsertComputed(host, () => ({ host, category, visits: 0, clients: 0 }));
+    prevHost.visits += visits; prevHost.clients += clients;
 
     // Concrete external page backlink (skip bare search engines and scanner probes)
     if (category !== "search" && refUrl.origin !== "null" && refUrl.pathname && refUrl.pathname !== "/" && !isScannerNoise(refUrl.pathname)) {
       const cleanRef = refUrl.origin + refUrl.pathname;
       const bKey = `${cleanRef}\0${targetPath}`;
-      const prevB = backlinkMap.get(bKey);
-      if (prevB) prevB.visits += visits;
-      else backlinkMap.set(bKey, { referer: cleanRef, target: targetPath, host, visits });
+      backlinkMap.getOrInsertComputed(bKey, () => ({ referer: cleanRef, target: targetPath, host, visits: 0 })).visits += visits;
     }
 
     const lp = landingMap.getOrInsertComputed(targetPath, () => ({ visits: 0, clients: 0, sources: new Map() }));

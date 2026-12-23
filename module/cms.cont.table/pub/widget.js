@@ -25,11 +25,11 @@ const exportUrl = (id, format) => {
 export default async function (widget, { node, signal }) {
   const ref = api.cms.node(node.id);
   const settings = await ref.settings.get({}, { signal }) ?? {};
-  const cols = Math.max(1, Number(settings.cols) || 1);
+  const cols = Math.max(1, Number(settings.cols) || 2);
   const widths = Array.from({ length: cols }, (_, i) => i + 1);
 
   await widget.html`<div class=-table>
-    <label><input type=number setting=rows min=1 max=300 value="${Math.max(1, Number(settings.rows) || 1)}" style="width:5em">
+    <label><input type=number setting=rows min=1 max=300 value="${Math.max(1, Number(settings.rows) || 2)}" style="width:5em">
       ${t`Rows (max: 300)`}</label><br>
     <label><input type=number setting=cols class=-cols min=1 max=15 value="${cols}" style="width:5em">
       ${t`Columns (max: 15)`}</label><br>

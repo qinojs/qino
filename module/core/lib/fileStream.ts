@@ -30,7 +30,7 @@ export async function readUploadFile(file: File, opt: { maxSize?: number } = {})
 export async function fetchRemoteFile(opt: { url: string; maxSize: number }): Promise<UploadedFile> {
   const resp = await safeFetch(opt.url);
   if (!resp.ok) throw new Error(`Remote file import failed: HTTP ${resp.status}`);
-  const len = parseInt(resp.headers.get("content-length") ?? "0");
+  const len = Number(resp.headers.get("content-length"));
   if (len > opt.maxSize) throw new Error("Remote file too large");
   if (!resp.body) throw new Error("Remote file has no body");
   const file = await saveStream(resp.body, { prefix: "remote-", maxSize: opt.maxSize });

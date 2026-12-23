@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { Access, hee, html, s } from "@qino/qino";
 import { cms as getCms } from "@qino/qino/cms";
 
@@ -10,7 +11,8 @@ const settingsSchema = {
   },
 };
 
-const activeSlugs = new WeakMap<Ctx, Set<string>>();
+/** The blocks around the one being rendered: a block in itself would never end, one beside itself is fine. */
+const nesting = new AsyncLocalStorage<string[]>();
 
 function cleanSlug(raw: string): string {
   return raw.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
@@ -53,7 +55,7 @@ async function listBlocks(cm: CMS): Promise<{ id: number; slug: string; title: s
   const lib = await cm.nodeByPath(["system", "reusable"]);
   if (!lib) return [];
   const out: { id: number; slug: string; title: string; url: string }[] = [];
-  for (const [, child] of await lib.children()) {
+  for (const child of (await lib.children()).values()) {
     const slug = String(child.vs.name ?? "").trim();
     if (!slug) continue;
     const title = (await (await child.title()).string()) || slug;
@@ -63,7 +65,7 @@ async function listBlocks(cm: CMS): Promise<{ id: number; slug: string; title: s
   return out.sort((a, b) => a.title.localeCompare(b.title));
 }
 
-async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
+async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const { t } = node.app;
   const edit = await node.edit();
   let slug = cleanSlug(String(node.settings.slug() || ""));
@@ -83,23 +85,18 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   let blockUrl = "";
 
   if (slug) {
-    const seen = activeSlugs.getOrInsertComputed(ctx, () => new Set());
-    if (seen.has(slug)) {
+    const around = nesting.getStore() ?? [];
+    if (around.includes(slug)) {
       return edit ? html.async`<div class=wp-reusable><small>${t`Recursive reusable block reference skipped`}: <code>${slug}</code></small></div>` : html``;
     }
-    seen.add(slug);
-    try {
-      const blockPage = await node.cms.nodeByPath(["system", "reusable", slug]);
-      if (blockPage) {
-        if (edit) {
-          blockUrl = await blockPage.url();
-          blockUrl += (blockUrl.includes("?") ? "&" : "?") + "cms_editmode=1";
-        }
-        const flex = await blockPage.cont("main", "cms.cont.flexible");
-        content = await flex.html();
+    const blockPage = await node.cms.nodeByPath(["system", "reusable", slug]);
+    if (blockPage) {
+      if (edit) {
+        blockUrl = await blockPage.url();
+        blockUrl += (blockUrl.includes("?") ? "&" : "?") + "cms_editmode=1";
       }
-    } finally {
-      seen.delete(slug);
+      const flex = await blockPage.cont("main", "cms.cont.flexible");
+      content = await nesting.run([...around, slug], () => flex.html());
     }
   }
 

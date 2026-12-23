@@ -65,7 +65,7 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
   const app = node.app, t = shopT(app), lang = app.languages.def;
   const self = await (await node.page()).url();
   const q = (key: string) => url.searchParams.get(key) ?? "";
-  const main = await mainCurrency(app), page = Math.max(1, Number(q("page")) || 1);
+  const main = await mainCurrency(app), page = Math.max(1, Number(q("page")) | 0);
   // every product's category: for the filter, and only here
   const all = await app.db.col`SELECT id FROM shop_product`;
   const categories = new Map(await Promise.all(all.map(async (id) => [Number(id), await categoryOf(await node.cms.node(Number(id)))] as const)));
@@ -86,7 +86,7 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
   const pages = Math.ceil(Number(count) / PER_PAGE);
   const link = (params: Record<string, unknown>) => backend.toUrl(url.pathname + url.search, { search: q("search"), category: q("category"), ...params });
   const columns = await Promise.all(listColumns(app, main?.$id ?? "").map(async (c) => ({ ...c, label: await c.label })));
-  const options = await Promise.all([...named.values()].map(async (c) => [String(c.id), String(await c.title(lang) || c.id)] as const));
+  const options = await Promise.all(named.values().map(async (c) => [String(c.id), String(await c.title(lang) || c.id)] as const));
   options.sort((a, b) => a[1].localeCompare(b[1]));
   const targets = await creatable(app);
   return html.async`<div class=u2-card data-rows=shop_product data-vars="${JSON.stringify({ list: true })}">

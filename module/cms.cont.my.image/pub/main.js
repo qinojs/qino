@@ -11,7 +11,7 @@ initNode("cont.my.image", async (el) => {
   if (!upload) return;
   const msg = el.querySelector(".-msg");
   const figure = el.querySelector("[data-image]");
-  const labels = { saved: await t`Saved.`, error: await t`Error loading.` };
+  const [saved, error] = await Promise.all([t`Saved.`, t`Error loading.`]);
   const show = (value = "") => void (msg.value = value);
   const fail = (e) => show(e?.message || String(e));
   const image = (url) => {
@@ -21,7 +21,7 @@ initNode("cont.my.image", async (el) => {
 
   try {
     image((await userImage.get()).image);
-  } catch (e) { show(labels.error + " " + (e?.message || String(e))); }
+  } catch (e) { show(error + " " + (e?.message || String(e))); }
 
   upload.addEventListener("change", async () => {
     const file = upload.files[0];
@@ -29,7 +29,7 @@ initNode("cont.my.image", async (el) => {
     show();
     try {
       image((await userImage.put({ dataUrl: await dataUrl(file) })).image);
-      show(labels.saved);
+      show(saved);
     } catch (e) { fail(e); }
     upload.value = "";
   });

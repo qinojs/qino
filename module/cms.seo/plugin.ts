@@ -70,7 +70,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       Promise.all(langs.map(async (lang) => [lang, base + await n.urlSeo(lang)])).then(Object.fromEntries);
     // the page's own contents, not those of the pages below it: they come with their own page
     const conts = async (node: Node): Promise<Node[]> =>
-      (await Promise.all([...(await node.children({ type: "c" })).values()].map(async (c) => [c, ...await conts(c)]))).flat();
+      (await Promise.all((await node.children({ type: "c" })).values().map(async (c) => [c, ...await conts(c)]))).flat();
     const walk = async (node: Node) => {
       for (const page of (await node.children({ type: "p" })).values()) {
         if (!await page.isPublic() || !await page.isOnline()) continue;
@@ -114,7 +114,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // Background IndexNow ping when public, searchable CMS pages change.
   const pending = new Set<number>();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  signal.addEventListener("abort", () => { if (timer) clearTimeout(timer); });
+  signal.addEventListener("abort", () => clearTimeout(timer));
 
   const flushIndexNow = async () => {
     timer = undefined;

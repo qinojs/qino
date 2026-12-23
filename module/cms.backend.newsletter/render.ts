@@ -406,8 +406,11 @@ async function report(node: Node, ctx: Ctx, row: Row) {
   const scheduled = Number(row.pending) && !Number(row.reached);
   const stat = (label: Promise<string>, value: unknown, note: unknown = "") =>
     html.async`<div><b>${value}</b> ${label} ${note}</div>`;
-  const target = (code: string) => code === unsubscribeCode ? t`Unsubscribe`
-    : /^https?:/i.test(urls.get(code) ?? "") ? html`<a href="${urls.get(code)}" target=_blank rel=noreferrer>${urls.get(code)}</a>` : urls.get(code) ?? code;
+  const target = (code: string) => {
+    if (code === unsubscribeCode) return t`Unsubscribe`;
+    const u = urls.get(code);
+    return /^https?:/i.test(u ?? "") ? html`<a href="${u}" target=_blank rel=noreferrer>${u}</a>` : u ?? code;
+  };
   const at = (time: unknown, log: unknown) => {
     const href = log ? logUrl({ id: log }) : "";
     return href ? html`<a href="${href}">${u2.el.time(time, { narrow: true })}</a>` : u2.el.time(time, { narrow: true });
@@ -601,7 +604,7 @@ function members(app: App, id: number, search = "", limit = LIMIT) {
 export async function subscribe(app: App, grpId: number, input: string): Promise<{ added: number; known: string[]; invalid: string[] }> {
   const db = app.db;
   const result = { added: 0, known: [] as string[], invalid: [] as string[] };
-  for (const line of input.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
+  for (const line of input.split("\n").map((l) => l.trim()).filter(Boolean)) {
     let address = "";
     try {
       address = contactKey("email", line);

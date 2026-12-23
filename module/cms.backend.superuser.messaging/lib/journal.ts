@@ -67,18 +67,12 @@ async function read(app: App, limit?: number, usrId?: number) {
   }
   const messages = [...byId.values()];
   if (!messages.length) return messages;
-  const links = await app.db.query`
-    SELECT a.message_id, a.file_id, a.sort FROM message_attachment a
-    WHERE ${sql.in("a.message_id", messages.map((message) => message.id))}
-    ORDER BY a.message_id, a.sort, a.file_id`;
-  if (!links.length) return messages;
-  const files = new Map((await app.db.query`
-    SELECT id, name, mime, size FROM file WHERE ${sql.in("id", links.map((link) => link.file_id))}`
-  ).map((file) => [Number(file.id), file]));
-  for (const link of links) {
-    const file = files.get(Number(link.file_id));
-    if (!file) continue;
-    byId.get(Number(link.message_id))?.attachments.push({ file_id: link.file_id, name: file.name, mime: file.mime, size: file.size, sort: link.sort });
+  for (const a of await app.db.query`
+    SELECT a.message_id, a.file_id, a.sort, f.name, f.mime, f.size
+    FROM message_attachment a JOIN file f ON f.id = a.file_id
+    WHERE ${sql.in("a.message_id", messages.map((m) => m.id))}
+    ORDER BY a.message_id, a.sort, a.file_id`) {
+    byId.get(Number(a.message_id))?.attachments.push({ file_id: a.file_id, name: a.name, mime: a.mime, size: a.size, sort: a.sort });
   }
   return messages;
 }

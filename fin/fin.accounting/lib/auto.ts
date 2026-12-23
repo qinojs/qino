@@ -86,7 +86,8 @@ function split(items: Row[], taxIncluded: boolean, fallback: string) {
       const key = `${item.account || fallback}\0${codeOf(item)}`;
       shares.set(key, (shares.get(key) ?? 0) + amounts[i]);
     });
-    const sum = [...shares.values()].reduce((a, b) => a + b, 0);
+    let sum = 0;
+    for (const n of shares.values()) sum += n;
     const parts = [...shares].map(([key, share]) => {
       const [account, code] = key.split("\0");
       return { account, code, amount: round(sum ? share / sum * net : 0) };

@@ -13,14 +13,14 @@ const at = (v: unknown) => u2.el.time(v ? String(v).replace(" ", "T") + "Z" : ""
 export function render(node: Node): Promise<HtmlString> {
   const t = node.app.t;
   return html.async`<div class=u2-flex>
-    <div class="u2-card">
+    <div class=u2-card>
       <div class=-head>
         <span>${t`Instances`}</span>
         <button type=button data-refresh>${t`Refresh`}</button>
       </div>
       <u2-table cms-part=instances>${instances(node)}</u2-table>
     </div>
-    <div class="u2-card">
+    <div class=u2-card>
       <div class=-head><span>${t`Errors of all instances`}</span></div>
       <u2-table cms-part=errors>${errors(node)}</u2-table>
     </div>

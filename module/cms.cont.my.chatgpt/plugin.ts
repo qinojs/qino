@@ -11,10 +11,11 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
   if (!ctx.user) return html.async`<p>${t`Please sign in.`}</p>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
 
-  const root = ctx.req.appUrl + "ai-chatgpt";
-  const back = ctx.req.url.pathname + ctx.req.url.search;
-  const local = ctx.req.url.protocol === "http:" && ctx.req.url.hostname === "127.0.0.1";
-  const localUrl = ctx.req.url.toURL();
+  const { appUrl, url } = ctx.req;
+  const root = appUrl + "ai-chatgpt";
+  const back = url.pathname + url.search;
+  const local = url.protocol === "http:" && url.hostname === "127.0.0.1";
+  const localUrl = url.toURL();
   localUrl.hostname = "127.0.0.1";
   const list = await connections(node.app, ctx.userId);
   const start = `${root}/start?return_to=${encodeURIComponent(back)}`;
@@ -40,7 +41,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
   }
   return html.async`<div>
     ${local ? html.async`<a href="${start}">${t`Continue with ChatGPT`}</a>`
-      : ctx.req.url.protocol === "http:" && ctx.req.url.hostname === "localhost"
+      : url.protocol === "http:" && url.hostname === "localhost"
       ? html.async`<a href="${localUrl.href}">${t`Open this page on 127.0.0.1 to connect ChatGPT`}</a>`
       : html.async`<p>${t`Open Qino on http://127.0.0.1 to connect a ChatGPT plan.`}</p>`}
     ${rows.length ? html.async`<ul>${rows}</ul>` : html.async`<p>${t`No ChatGPT account connected.`}</p>`}

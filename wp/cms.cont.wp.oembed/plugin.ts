@@ -90,7 +90,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   }
 
   return html`<figure class="wp-oembed u2-width" style="--wp-embed-ratio:${ratio}">
-    <iframe src="${resolved.src}" title="${title}" loading=lazy referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    <iframe src="${resolved.src}" title="${title}" loading=lazy referrerpolicy=strict-origin-when-cross-origin allowfullscreen></iframe>
   </figure>`;
 }
 

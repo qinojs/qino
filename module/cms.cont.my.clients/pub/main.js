@@ -6,17 +6,17 @@ const t = tAll.in("cms.cont.my.clients");
 
 initNode("cont.my.clients", async (el) => {
   const node = api.cms.node(Number(cms.el.nid(el)));
-  const labels = {
-    other: await t`Log out this device?`,
-    self: await t`Log out here?`,
-    error: await t`Could not log out this device.`,
-  };
+  const [other, selfMsg, error] = await Promise.all([
+    t`Log out this device?`,
+    t`Log out here?`,
+    t`Could not log out this device.`,
+  ]);
 
   el.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-logout]");
     if (!btn) return;
     const self = btn.hasAttribute("data-self");
-    if (!confirm(self ? labels.self : labels.other)) return;
+    if (!confirm(self ? selfMsg : other)) return;
     btn.disabled = true;
     if (self) { // the own device logs itself out the normal way
       await api.core.logout.post();
@@ -26,6 +26,6 @@ initNode("cont.my.clients", async (el) => {
     const res = await node.api.post({ logout_client: btn.dataset.logout });
     if (res?.ok) return void btn.closest("tr")?.remove();
     btn.disabled = false;
-    alert(res?.message || labels.error);
+    alert(res?.message || error);
   });
 });

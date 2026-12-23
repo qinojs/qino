@@ -1,12 +1,11 @@
-import { Access, s } from "@qino/qino";
+import { Access, s, sql } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 
-import dbSchema from "./dbschema.json" with { type: "json" };
 import { assignTerm, ensureTerm, relatedPageIds, termsOfPage, unassignTerm } from "./mod.ts";
 
 import type { ApiTree, Ctx } from "@qino/qino";
 
-export { dbSchema };
+export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
 const readable = async ({ pageId }: Record<string, unknown>, ctx: Ctx) => (await cms(ctx.app).node(Number(pageId))).isReadable();
 
@@ -16,11 +15,9 @@ export const api: ApiTree = {
       description: "List terms with usage counts",
       access: Access.PUBLIC,
       input: s.object({ taxonomy: s.optional(s.string()) }),
-      execute: ({ taxonomy }: { taxonomy?: string }, ctx: Ctx) => taxonomy
-        ? ctx.app.db.query`SELECT t.*, (SELECT COUNT(*) FROM wp_term_node tn WHERE tn.term_id = t.id) AS count
-            FROM wp_term t WHERE t.taxonomy = ${taxonomy} ORDER BY t.sort, t.name`
-        : ctx.app.db.query`SELECT t.*, (SELECT COUNT(*) FROM wp_term_node tn WHERE tn.term_id = t.id) AS count
-            FROM wp_term t ORDER BY t.taxonomy, t.sort, t.name`,
+      execute: ({ taxonomy }: { taxonomy?: string }, ctx: Ctx) =>
+        ctx.app.db.query`SELECT t.*, (SELECT COUNT(*) FROM wp_term_node tn WHERE tn.term_id = t.id) AS count
+          FROM wp_term t ${taxonomy ? sql`WHERE t.taxonomy = ${taxonomy}` : sql``} ORDER BY t.taxonomy, t.sort, t.name`,
     },
     post: {
       description: "Create a taxonomy term",

@@ -35,6 +35,8 @@ test("the overview lists and filters payments and shows the providers with their
     const paid = String(await as("http://qino.test/backend/payments?status=paid", (ctx) => render(node, { ctx })));
     assertStringIncludes(paid, "Kasse");
     assert(!paid.includes("Order &lt;1&gt;"));
+    // an odd page shows the first one, SQL takes no fraction
+    assertStringIncludes(String(await as("http://qino.test/backend/payments?page=1.55", (ctx) => render(node, { ctx }))), "Kasse");
   });
 });
 

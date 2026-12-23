@@ -27,8 +27,8 @@ test("cms.backend: render collects visible child widgets", async () => {
   const child = {
     vs: { visible: 1 },
     access: () => 1,
-    url: () => Promise.resolve("/backend/settings"),
-    title: () => ({ string: () => "Settings" }),
+    url: async () => "/backend/settings",
+    title: async () => ({ string: () => "Settings" }),
     conts: () => [{
       module: { plugin: { backendDashboardWidget: () => "<table><tr><td>OK</table>" } },
     }],
@@ -45,8 +45,8 @@ test("cms.backend: render escapes child links and titles", async () => {
   const child = {
     vs: { visible: 1 },
     access: () => 1,
-    url: () => Promise.resolve(`/backend?q="><script>x</script>`),
-    title: () => ({ string: () => `Settings"><script>x</script>` }),
+    url: async () => `/backend?q="><script>x</script>`,
+    title: async () => ({ string: () => `Settings"><script>x</script>` }),
     conts: () => [{
       module: { plugin: { backendDashboardWidget: () => "OK" } },
     }],
@@ -62,8 +62,8 @@ test("cms.backend: render escapes child links and titles", async () => {
 test("cms.backend: row widgets come from modules whose backend page the viewer may see", async () => {
   const page = (url: string, access: boolean) => ({
     access: () => access,
-    url: () => Promise.resolve(url),
-    title: () => ({ string: () => url.slice(1) }),
+    url: async () => url,
+    title: async () => ({ string: () => url.slice(1) }),
   });
   const pages: Record<string, ReturnType<typeof page>> = { "x.invoices": page("/invoices", true), "x.secret": page("/secret", false) };
   const calls: unknown[] = [];

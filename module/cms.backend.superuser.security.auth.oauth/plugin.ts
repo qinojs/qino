@@ -182,7 +182,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   });
   url.searchParams.set("auth_oauth_edit", "new");
 
-  return html`<div class="u2-flex">
+  return html`<div class=u2-flex>
   <div class=u2-card>
     <div class=-head>Login providers (${rows.length})</div>
     <div style="overflow:auto; padding:0">

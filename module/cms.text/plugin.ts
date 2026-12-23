@@ -10,4 +10,3 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
 }
 
 export { api } from "./api.ts";
-

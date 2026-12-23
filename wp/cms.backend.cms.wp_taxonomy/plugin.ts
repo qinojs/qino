@@ -71,14 +71,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const taxFilter = String(ctx.req.query.tax ?? "all");
   const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
-  const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
+  const pageNo = Math.max(1, Number(ctx.req.query.p) | 0);
   const PER_PAGE = 30;
 
-  const filtered = all.filter((r) => {
-    if (taxFilter !== "all" && String(r.taxonomy) !== taxFilter) return false;
-    if (search && !`${r.name ?? ""} ${r.slug ?? ""} ${r.description ?? ""}`.toLowerCase().includes(search)) return false;
-    return true;
-  });
+  const filtered = all.filter((r) =>
+    (taxFilter === "all" || String(r.taxonomy) === taxFilter) &&
+    (!search || `${r.name ?? ""} ${r.slug ?? ""} ${r.description ?? ""}`.toLowerCase().includes(search))
+  );
   const ordered = orderHierarchical(filtered);
   const totalPages = Math.max(1, Math.ceil(ordered.length / PER_PAGE));
   const curPage = Math.min(pageNo, totalPages);
@@ -124,7 +123,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         </div>
         <label>${t`Parent`}
           <select name=edit_parent_id>
-            <option value="0">— ${t`None`} —</option>
+            <option value=0>— ${t`None`} —</option>
             ${sameTaxParents.map((p) => html`<option value="${p.id}"${Number(p.id) === pid ? " selected" : ""}>${p.name}</option>`)}
           </select>
         </label>
@@ -161,7 +160,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <label>${t`Slug`} <input name=slug placeholder="auto-generated"></label>
         <label>${t`Parent Category`}
           <select name=parent_id>
-            <option value="0">— ${t`None`} —</option>
+            <option value=0>— ${t`None`} —</option>
             ${categories.map((c) => html`<option value="${c.id}">${c.name}</option>`)}
           </select>
         </label>

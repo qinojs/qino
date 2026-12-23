@@ -11,7 +11,7 @@ const { name } = manifest;
 
 const copyBtn = (url: string) => html`<button type=button class=u2-unstyle data-copy-url="${url}" data-copied=Copied>Copy URL</button>`;
 
-const FILE_SVG = html.raw(`<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>`);
+const FILE_SVG = html.raw(`<svg width=36 height=36 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width="1.5" opacity="0.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>`);
 
 export async function install({ app }: { app: App }): Promise<void> {
   await backend.install(app, name, { en: "Media Library", de: "Mediathek" });

@@ -19,6 +19,7 @@ const LOCATIONS = ["post_type", "post", "post_status", "post_template", "post_ca
 const KINDS = { group: "Field Groups", ui_options_page: "Options Pages", post_type: "Post Types", taxonomy: "Taxonomies" };
 const key = prefix => prefix + "_" + crypto.randomUUID().replaceAll("-", "").slice(0, 13);
 const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+const confirm = async (msg) => (await import("@qino/u2/js/dialog/dialog.js")).confirm(msg);
 const panel = (title, ...content) => el("div", { className: "u2-card" }, el("div", { className: "-head" }, title), el("div", { className: "-body" }, ...content));
 const section = (title, ...content) => el("details", {}, el("summary", {}, title), ...content);
 
@@ -377,10 +378,7 @@ class Builder extends HTMLElement {
           if (!file.files.length) return file.click();
           try {
             const data = parseDefinitions((await Promise.all(Array.from(file.files, async f => JSON.parse(await f.text())))).flat());
-            if (data.some(item => items.some(old => old.key === item.key))) {
-              const { confirm } = await import("@qino/u2/js/dialog/dialog.js");
-              if (!await confirm("Replace definitions with matching keys?")) return;
-            }
+            if (data.some(item => items.some(old => old.key === item.key)) && !await confirm("Replace definitions with matching keys?")) return;
             send("json", JSON.stringify(data));
           } catch (error) { info.textContent = error.message; }
         });
@@ -407,7 +405,6 @@ class Builder extends HTMLElement {
       };
       for (const item of rows) {
         const remove = button("Delete", async () => {
-          const { confirm } = await import("@qino/u2/js/dialog/dialog.js");
           if (await confirm("Delete " + item.title + " and its values?")) send("remove", item.key);
         });
         const href = link({ group: item.key });
@@ -522,7 +519,6 @@ customElements.define("wp-acf-options", class extends HTMLElement {
         const pairs = rows.filter(({ option_name: name }) => name?.startsWith("_" + prefix)
           ? names.has(name.slice(1)) : name?.startsWith(prefix) && names.has("_" + name));
         if (!pairs.length) throw new Error("No ACF option pairs with prefix " + prefix);
-        const { confirm } = await import("@qino/u2/js/dialog/dialog.js");
         if (!await confirm("Replace matching fields on this options page?")) return;
         hidden.value = JSON.stringify(pairs);
         hidden.form.requestSubmit();

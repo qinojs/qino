@@ -98,7 +98,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const title = String(node.settings.title() || "") || await t`Calendar`;
   const urls = String(node.settings.urls() ?? "").split(",").map((u) => u.trim()).filter(Boolean);
   const url = String(node.settings.url() || (urls.length ? "" : "https://calendar.google.com/"));
-  const head = html`<header class=-head>${url ? html`<a href=${url} target=_blank rel=noopener>${title}</a>` : title}</header>`;
+  const head = html`<header class=-head>${url ? html`<a href="${url}" target=_blank rel=noopener>${title}</a>` : title}</header>`;
   // A private calendar: not for every visitor.
   if (!ctx.user?.superuser) return html.async`<article class=u2-card>${head}<p>${t`Only for administrators.`}</p></article>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
@@ -117,7 +117,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     if (found === null) return html.async`<article class=u2-card>${head}<p>${t`The calendar cannot be reached.`}</p></article>`;
     if (!found) {
       return html.async`<article class=u2-card>${head}<p>${t`Add the iCal address of a calendar in this tile's settings, or`}
-        <a href=${grantUrl(ctx, "google", [SCOPE])}>${t`connect a Google account`}</a>.</p></article>`;
+        <a href="${grantUrl(ctx, "google", [SCOPE])}">${t`connect a Google account`}</a>.</p></article>`;
     }
     items = found;
   }

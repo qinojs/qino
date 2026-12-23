@@ -9,28 +9,29 @@ initNode("cont.fin.my.invoices", async (el) => {
   const node = api.cms.node(Number(cms.el.nid(el)));
   const list = el.querySelector("[data-invoices]");
   const msg = el.querySelector(".-msg");
-  const labels = {
-    invoice: await t`Invoice`,
-    types: {
-      invoice: await t`Invoice`,
-      credit_note: await t`Credit note`,
-      proforma: await t`Pro forma invoice`,
-      reminder: await t`Reminder`,
-    },
-    date: await t`Date`,
-    due: await t`Due`,
-    total: await t`Total`,
-    open: await t`Open`,
-    status: await t`Status`,
-    overdue: await t`overdue`,
-    pdf: await t`PDF`,
-    pay: await t`Pay`,
-    none: await t`It cannot be paid online.`,
-    empty: await t`No invoices yet.`,
-    error: await t`Error loading.`,
-    // written off is ours to know: to the customer it is still open
-    statuses: { open: await t`open`, uncollectible: await t`open`, paid: await t`paid`, canceled: await t`canceled` },
-  };
+  const [invoice, creditNote, proforma, reminder, date, due, total, openLabel, status, overdue, pdf, payLabel, none, empty, error, sOpen, sPaid, sCanceled] = await Promise.all([
+    t`Invoice`,
+    t`Credit note`,
+    t`Pro forma invoice`,
+    t`Reminder`,
+    t`Date`,
+    t`Due`,
+    t`Total`,
+    t`Open`,
+    t`Status`,
+    t`overdue`,
+    t`PDF`,
+    t`Pay`,
+    t`It cannot be paid online.`,
+    t`No invoices yet.`,
+    t`Error loading.`,
+    t`open`,
+    t`paid`,
+    t`canceled`,
+  ]);
+  const types = { invoice, credit_note: creditNote, proforma, reminder };
+  // written off is ours to know: to the customer it is still open
+  const statuses = { open: sOpen, uncollectible: sOpen, paid: sPaid, canceled: sCanceled };
   const show = (value = "") => void (msg.value = value);
   const today = new Date().toLocaleDateString("sv-SE");
 
@@ -41,15 +42,15 @@ initNode("cont.fin.my.invoices", async (el) => {
     ["open", "uncollectible"].includes(i.status) && i.direction === "out" && i.type !== "credit_note" && rest(i) > 0;
 
   const row = (i) => html`<tr data-id="${i.id}">
-    <td>${labels.types[i.type] ?? labels.invoice} ${i.number}
+    <td>${types[i.type] ?? invoice} ${i.number}
     <td>${day(i.date)}
-    <td>${day(i.due)} ${payable(i) && i.due && i.due < today ? html`<span class=u2-badge>${labels.overdue}</span>` : ""}
+    <td>${day(i.due)} ${payable(i) && i.due && i.due < today ? html`<span class=u2-badge>${overdue}</span>` : ""}
     <td>${money(i.total, i.currency)}
     <td>${payable(i) ? money(rest(i), i.currency) : ""}
-    <td>${labels.statuses[i.status] ?? i.status}
+    <td>${statuses[i.status] ?? i.status}
     <td data-actions>
-      <button type=button data-pdf>${labels.pdf}</button>
-      ${payable(i) ? html`<button type=button data-pay>${labels.pay}</button>` : ""}`;
+      <button type=button data-pdf>${pdf}</button>
+      ${payable(i) ? html`<button type=button data-pay>${payLabel}</button>` : ""}`;
 
   const load = async () => {
     try {
@@ -57,18 +58,18 @@ initNode("cont.fin.my.invoices", async (el) => {
       list.innerHTML = rows.length
         ? html`<table class=u2-table>
           <thead><tr>
-            <th>${labels.invoice}
-            <th>${labels.date}
-            <th>${labels.due}
-            <th>${labels.total}
-            <th>${labels.open}
-            <th>${labels.status}
+            <th>${invoice}
+            <th>${date}
+            <th>${due}
+            <th>${total}
+            <th>${openLabel}
+            <th>${status}
             <th>
           <tbody>${rows.map(row)}
         </table>`
-        : html`${labels.empty}`;
+        : html`${empty}`;
     } catch (e) {
-      list.textContent = labels.error;
+      list.textContent = error;
       show(e?.message || String(e));
     }
   };
@@ -91,12 +92,12 @@ initNode("cont.fin.my.invoices", async (el) => {
         (tab ?? globalThis).location = url; // blocked: here
       } else if (event.target.closest("[data-pay]")) {
         const ways = await node.api.post({ methods: id });
-        if (!ways.length) return show(labels.none);
+        if (!ways.length) return show(none);
         if (ways.length === 1) return await pay(id, ways[0].method);
         // several ways: the user chooses
         event.target.closest("[data-actions]").innerHTML = html`<form data-way>
           <select name=method>${ways.map((w) => html`<option value="${w.method}">${w.label}`)}</select>
-          <button>${labels.pay}</button>
+          <button>${payLabel}</button>
         </form>`;
       }
     } catch (e) { show(e?.message || String(e)); }

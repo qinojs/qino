@@ -43,7 +43,7 @@ export function betaHoneypots(app: App, signal: AbortSignal): void {
     app.fire("suspicious", { ctx, weight: 30, reason: `honeypot: ${reason}` }).catch(() => {});
     // One deterministic follow-up link (and none on d/ itself), so distributed crawlers don't multiply URLs.
     const next = sub.startsWith("d/") ? "" : `<a href="${hee(`${ctx.req.appUrl}${trap}d/`)}">archive</a>`;
-    const body = `<!doctype html><html><head><meta name="robots" content="noindex,nofollow"></head><body>${next}</body></html>`;
+    const body = `<!doctype html><html><head><meta name=robots content="noindex,nofollow"></head><body>${next}</body></html>`;
     throw new Output(body, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
   }, { signal });
 
@@ -52,6 +52,6 @@ export function betaHoneypots(app: App, signal: AbortSignal): void {
     const url = ctx.req.appUrl + trap;
     ctx.res.html.head += `<!-- ${hee(url)}c/ -->\n`;
     ctx.res.html.inlineStyles.add(`a[href="${url}l/"]{display:none!important}`);
-    ctx.res.html.content += `<a href="${hee(url)}l/" rel="nofollow" aria-hidden="true" tabindex="-1" hidden></a>\n`;
+    ctx.res.html.content += `<a href="${hee(url)}l/" rel=nofollow aria-hidden=true tabindex=-1 hidden></a>\n`;
   }, { signal });
 }

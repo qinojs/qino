@@ -59,14 +59,13 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
   const all = [...open, ...done], head = root ? all.find((task) => task.id === root) : undefined, kept = new Set(under.map(Number));
   const shown = root ? head ? all.filter((task) => kept.has(task.id)) : [] : all;
   const ids = [...shown, ...head ? [head] : []].map((task) => task.id), others = [...new Set(shown.map((task) => task.usr_id))].filter((id) => id && id !== me);
-  const inIds = sql.join(ids.map((id) => sql`${id}`), ",");
   const [shared, names, groups, below] = await Promise.all([
-    ids.length ? db.col`SELECT DISTINCT task_id FROM task_access WHERE task_id IN (${inIds})` : [],
+    ids.length ? db.col`SELECT DISTINCT task_id FROM task_access WHERE ${sql.in("task_id", ids)}` : [],
     others.length ? db.query`SELECT id, username, given_name, family_name FROM usr WHERE ${sql.in("id", others)}` : [],
     db.query`SELECT id, name FROM grp WHERE id IN (SELECT grp_id FROM usr_grp WHERE usr_id = ${me}) ORDER BY name, id`,
     // how many tasks stand below each one, at any depth, and how many of them are done
     ids.length ? db.query<{ id: number; n: number; done: number }>`WITH RECURSIVE sub (above, id, done) AS (
-        SELECT parent_id, id, done FROM task WHERE parent_id IN (${inIds})
+        SELECT parent_id, id, done FROM task WHERE ${sql.in("parent_id", ids)}
         UNION ALL SELECT sub.above, task.id, task.done FROM task JOIN sub ON task.parent_id = sub.id
       ) SELECT above AS id, COUNT(*) AS n, SUM(CASE WHEN done > 0 THEN 1 ELSE 0 END) AS done FROM sub GROUP BY above` : [],
   ]);
@@ -111,7 +110,9 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
     return html`<input class="-due${state ? ` ${state}` : ""}"${why ? html` title="${why}"` : ""}${value} aria-label="${l.due}">`;
   };
   // `sharedAbove`: a task above is shared, and so this one with it
-  const items = (parent: number, above?: Task, sharedAbove = false): HtmlString[] => (children.get(parent) ?? []).map((task: Task) => html`<li data-id=${task.id} data-repeat="${task.repeat}"${task.done ? html` class=-done` : ""}>
+  const items = (parent: number, above?: Task, sharedAbove = false): HtmlString[] => (children.get(parent) ?? []).map((task) => {
+    const sharedHere = sharedIds.has(task.id);
+    return html`<li data-id=${task.id} data-repeat="${task.repeat}"${task.done ? html` class=-done` : ""}>
     <div class=-row>
       <span class=-check><input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id)}</span>
       ${mark(task)}
@@ -120,15 +121,16 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
         ${task.description ? html`<button type=button class="u2-unstyle -noted" data-act=note aria-expanded=false title="${gist(task.description)}" aria-label="${l.description}"><u2-ico icon=notes>≡</u2-ico></button>` : ""}
         ${task.estimate ? html`<button type=button class="u2-unstyle -estimate" data-act=edit data-field=estimate title="${l.estimate}"><small>${estimate(task.estimate)}</small></button>` : ""}
         ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who" data-act=edit data-field=usr_id title="${l.responsible}"><small>${task.usr_id ? who.get(task.usr_id) : l.nobody}</small></button>`}
-        ${sharedIds.has(task.id) || sharedAbove ? html`<button type=button class="u2-unstyle -shared${sharedIds.has(task.id) ? "" : " -through"}" data-act=edit data-field=shared title="${sharedIds.has(task.id) ? l.shared : l.through}" aria-label="${sharedIds.has(task.id) ? l.shared : l.through}"><u2-ico icon=group>👥</u2-ico></button>` : ""}
+        ${sharedHere || sharedAbove ? html`<button type=button class="u2-unstyle -shared${sharedHere ? "" : " -through"}" data-act=edit data-field=shared title="${sharedHere ? l.shared : l.through}" aria-label="${sharedHere ? l.shared : l.through}"><u2-ico icon=group>👥</u2-ico></button>` : ""}
         ${task.repeat ? html`<button type=button class="u2-unstyle -repeat" data-act=edit data-field=repeat title="${often[task.repeat] ?? task.repeat}" aria-label="${often[task.repeat] ?? task.repeat}"><u2-ico icon=repeat>↻</u2-ico></button>` : ""}
         ${due(task, above)}
         <button type=button data-act=add title="${l.add}" aria-label="${l.add}">+</button>
         <button type=button data-act=edit>${l.details}</button>
       </span>
     </div>
-    ${children.has(task.id) ? html`<ul>${items(task.id, task.due && !task.done ? task : above, sharedAbove || sharedIds.has(task.id))}</ul>` : ""}
-  </li>`);
+    ${children.has(task.id) ? html`<ul>${items(task.id, task.due && !task.done ? task : above, sharedAbove || sharedHere)}</ul>` : ""}
+  </li>`;
+  });
 
   return html.async`${head ? html`<h2 class=-head>${head.title} ${progress.get(head.id)}</h2>` : ""}
   ${shown.length ? html`<ul class=-tree>${items(top, head?.due && !head.done ? head : undefined, !!head && sharedIds.has(head.id))}</ul>` : html.async`<p>${t`Nothing to do.`}</p>`}

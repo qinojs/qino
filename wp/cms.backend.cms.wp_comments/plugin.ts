@@ -74,7 +74,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     node.page().then((p) => p.url()),
   ]);
   const countOf = (st: string) => Number(counts.get(st) ?? 0);
-  const totalAll = [...counts.values()].reduce((s, n) => s + Number(n), 0);
+  let total = 0;
+  for (const n of counts.values()) total += Number(n);
 
   // Resolve real page titles & URLs in parallel instead of showing raw "Page #12"
   const cm = node.cms;
@@ -87,7 +88,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }));
   const pageInfo = new Map(resolvedPages.filter((x) => x !== null));
   const tabs = ([
-    ["all", t`All`, totalAll],
+    ["all", t`All`, total],
     ["pending", t`Pending`, countOf("pending")],
     ["approved", t`Approved`, countOf("approved")],
     ["spam", t`Spam`, countOf("spam")],

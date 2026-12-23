@@ -1,12 +1,11 @@
 import { Access, s } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 
-import dbSchema from "./dbschema.json" with { type: "json" };
 import { STATUSES, submitComment } from "./mod.ts";
 
 import type { ApiTree, Ctx } from "@qino/qino";
 
-export { dbSchema };
+export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
 export const settingsSchema = {
   properties: {

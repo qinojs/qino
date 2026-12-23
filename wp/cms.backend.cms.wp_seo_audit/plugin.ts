@@ -54,7 +54,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const origin = originRaw.replace(/\/$/, "");
   const filter = String(ctx.req.query.level ?? "all");
   const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
-  const pageNo = Math.max(1, Number(ctx.req.query.p) || 1);
+  const pageNo = Math.max(1, Number(ctx.req.query.p) | 0);
   const PER_PAGE = 25;
 
   const counts = { good: 0, warn: 0, bad: 0, muted: 0 };

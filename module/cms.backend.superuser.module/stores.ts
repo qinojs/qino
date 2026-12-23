@@ -290,7 +290,7 @@ export async function renderOverview(node: Node): Promise<HtmlString> {
   const [l, cats] = await Promise.all([labels(app), catalogs(app)]);
   const label = labeller(app), mods = await moduleList(app, cats), rank = ranks(app), su = isSuperuser();
 
-  return html.async`<div class="u2-flex">
+  return html.async`<div class=u2-flex>
   <div class=u2-card>
     <div class=-head>${t`Module stores`}</div>
     <table class=u2-table>

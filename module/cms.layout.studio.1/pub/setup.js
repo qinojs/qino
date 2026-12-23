@@ -208,10 +208,10 @@ async function show(node, stored, page, ui) {
   const has = (key, value) => key in MANY ? words(now.design[key]).includes(value) : value === (key === "pair" ? pair() : now.design[key]);
   let turn = 0;
   const sync = () => {
-    for (const key of Object.keys(LABELS)) for (const input of box.querySelectorAll(`[name="${key}"]`))
+    for (const key in LABELS) for (const input of box.querySelectorAll(`[name="${key}"]`))
       input.checked = has(key, input.value);
     for (const [key, value] of Object.entries(now.brand)) $(`[name="${key}"]`).value = value;
-    for (const key of Object.keys(CHECKS)) $(`[name=${key}]`).checked = now.design[key] === "yes";
+    for (const key in CHECKS) $(`[name=${key}]`).checked = now.design[key] === "yes";
     $(".-check.-stick").hidden = ["side", "float"].includes(now.design.nav) || has("head", "blur"); // they always stay
     $("fieldset.-strength").disabled = !now.design.back; // without effect
     $("fieldset.-scale").disabled = !words(now.design.back).some(isPattern);
@@ -274,7 +274,7 @@ async function show(node, stored, page, ui) {
   };
   const take = (colors) => {
     Object.assign(now.brand, colors);
-    for (const key of Object.keys(colors)) touched.add(key);
+    for (const key in colors) touched.add(key);
     change(paint);
     sync();
   };

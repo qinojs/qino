@@ -1,7 +1,9 @@
 import { test } from "node:test";
-import { App, Ctx, fs, requestStorage } from "@qino/qino";
+import { App, Ctx, fs, requestStorage, runAs } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import { assertEquals } from "@qino/qino/tests";
+
+import api from "../nodeApi.ts";
 
 test("cms.cont.table: the title is the caption, the first row can head the columns", async () => {
   const dir = await fs.tempDir() + "/";
@@ -32,6 +34,38 @@ test("cms.cont.table: the title is the caption, the first row can head the colum
     assertEquals(headed.includes("<caption>Prices &amp; more</caption>"), true, headed);
     assertEquals(/<thead>\s*<tr>\s*<th scope=col style="width:40%">Name\s*<th scope=col>Price/.test(headed), true, headed);
     assertEquals(/<tbody>\s*<tr>\s*<td style="width:40%">Tea\s*<td>3.50/.test(headed), true, headed);
+  } finally {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await app.db.close();
+    await fs.remove(dir, { recursive: true });
+  }
+});
+
+test("cms.cont.table: rows go and come where they are shown, bottom-up too", async () => {
+  const dir = await fs.tempDir() + "/";
+  const app = new App({ db: "sqlite::memory:", dir });
+  app.stores.add(import.meta.resolve("../../store.json")).add("cms").add("cms.cont.table");
+  await app.init();
+  try {
+    const admin = Number(await app.db.table("usr").insert({ username: "admin", active: true, superuser: true }));
+    const page = await (await cms(app).node(1)).createChild({ access: 1, online_start: 0 });
+    await app.settings.core.url("http://qino.test/");
+    const lang = app.languages.def;
+    await runAs(app, admin, "test", async () => {
+      for (const direction of [false, true]) {
+        const table = await page.createCont({ module: "cms.cont.table", settings: { direction } }); // unset size: 2 × 2
+        const shown = async () => [...String(await table.htmlRaw()).matchAll(/<tr>\n((?: +<td.*\n)+)/g)]
+          .map(([, row]) => [...row.matchAll(/<td[^>]*>(.*)/g)].map(([, text]) => text).join("|"));
+        const act = async (vars: Record<string, unknown>) => { await api(table, vars); return shown(); };
+        for (const name of ["0_0", "0_1", "1_0", "1_1"]) await table.text(name, lang, name);
+        const [first, last] = await shown();
+        assertEquals(await act({ do: "rowAddAfter", row: 0 }), [first, "|", last]);
+        assertEquals(await act({ do: "rowRem", row: 0 }), ["|", last]);
+        const [left, right] = last.split("|");
+        assertEquals((await act({ do: "colAddRight", col: 0 }))[1], `${left}||${right}`);
+        assertEquals((await act({ do: "colRem", col: 0 }))[1], `|${right}`);
+      }
+    });
   } finally {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await app.db.close();

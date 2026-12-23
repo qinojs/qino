@@ -108,7 +108,7 @@ async function api(node: Node, vars: Record<string, unknown>) {
   }
   if (vars.do === "save") {
     const { logo } = vars, brand = Object(vars.brand), colors = app.settings.identity.brand;
-    for (const key of Object.keys(COLORS)) if (/^#[\da-f]{6}$/i.test(brand[key])) await colors[key](brand[key]);
+    for (const key in COLORS) if (/^#[\da-f]{6}$/i.test(brand[key])) await colors[key](brand[key]);
     if (logo !== undefined) await setLogo(app, logo);
     await layout.settings.design(design(Object(vars.design), FONTS));
     return { done: true };

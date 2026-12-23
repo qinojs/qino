@@ -1,3 +1,5 @@
+import { sql } from "@qino/qino";
+
 import type { App, Row } from "@qino/qino";
 
 /** Turn an arbitrary label into a URL-safe slug. */
@@ -7,7 +9,7 @@ export function slugify(input: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "term";
+    .replace(/^-|-$/g, "") || "term";
 }
 
 /** Create or return an existing term for (taxonomy, slug). */
@@ -43,12 +45,8 @@ export async function unassignTerm(app: App, pageId: number, termId: number): Pr
 
 /** List terms attached to a page (optionally filtered by taxonomy). */
 export function termsOfPage(app: App, pageId: number, taxonomy?: string): Promise<Row[]> {
-  if (taxonomy) {
-    return app.db.query`SELECT t.* FROM wp_term t JOIN wp_term_node tn ON tn.term_id = t.id
-      WHERE tn.page_id = ${pageId} AND t.taxonomy = ${taxonomy} ORDER BY t.sort, t.name`;
-  }
   return app.db.query`SELECT t.* FROM wp_term t JOIN wp_term_node tn ON tn.term_id = t.id
-    WHERE tn.page_id = ${pageId} ORDER BY t.taxonomy, t.sort, t.name`;
+    WHERE tn.page_id = ${pageId} ${taxonomy ? sql`AND t.taxonomy = ${taxonomy}` : sql``} ORDER BY t.taxonomy, t.sort, t.name`;
 }
 
 /** Find related page IDs ordered by number of shared terms. */
