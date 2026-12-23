@@ -30,6 +30,7 @@
     "cms.cont.image",
     "cms.cont.gallery.masonry",
     "cms.cont.video",
+    "cms.cont.video.embed",
     "cms.cont.nav",
     "cms.cont.table",
     "cms.cont.lang.choose",

@@ -12,6 +12,7 @@ import { migrateImage2 } from "./migrateImage2.ts";
 import { migrateNav } from "./migrateNav.ts";
 import { migrateTable1 } from "./migrateTable1.ts";
 import { unparkText } from "./migrateText.ts";
+import { migrateVideo } from "./migrateVideo.ts";
 import { renamedModules } from "./renamedModules.ts";
 
 import type { App } from "@qino/qino";
@@ -36,6 +37,7 @@ export async function install({ app }: { app: App }): Promise<void> {
   await migrateTable1(app); // still the legacy module name, so before the rename
   await migrateImage2(app); // same
   await migrateNav(app);
+  await migrateVideo(app);
   await migrateL1(app);
   await migrateRenamedModules(app);
   const coerced = await coerceSettings(app); // after the renames: the schema of the module that reads them

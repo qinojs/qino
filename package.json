@@ -56,6 +56,7 @@
     "./cms.cont.imprint": "./module/cms.cont.imprint/mod.ts",
     "./cms.cont.nav": "./module/cms.cont.nav/mod.ts",
     "./cms.cont.ts": "./module/cms.cont.ts/mod.ts",
+    "./cms.cont.video.embed": "./module/cms.cont.video.embed/mod.ts",
     "./cms.image": "./module/cms.image/mod.ts",
     "./cms.layout.studio.1": "./module/cms.layout.studio.1/mod.ts",
     "./cms.seo": "./module/cms.seo/mod.ts",

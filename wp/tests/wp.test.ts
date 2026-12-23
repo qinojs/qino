@@ -3,7 +3,6 @@ import { App, fs, getCtx, runAs, sql } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 import { assert, assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
-import { resolveEmbed } from "../cms.cont.wp.oembed/plugin.ts";
 import { cms as menuBlock } from "../cms.cont.wp.menu/plugin.ts";
 import { ensureReusableBlock } from "../cms.cont.wp.reusable/plugin.ts";
 import { cms as taxonomyPage } from "../cms.backend.cms.wp_taxonomy/plugin.ts";
@@ -81,7 +80,6 @@ test("wp store: starter.wp boots cleanly with all CMS modules", async () => {
     assert(names.includes("wp.webhooks"));
     assert(names.includes("wp.import"));
     assert(names.includes("wp.backend_ux"));
-    assert(names.includes("cms.cont.wp.oembed"));
     assert(names.includes("cms.cont.wp.breadcrumb"));
     assert(names.includes("cms.cont.wp.menu"));
     assert(names.includes("cms.cont.wp.reusable"));
@@ -470,15 +468,16 @@ test("wp.import: posts go to the posts page, the one page WordPress left empty",
   });
 });
 
-test("wp.import: embeds become embed blocks, [caption] a figure", async () => {
-  await withWpApp(["wp.import", "cms.cont.wp.oembed"], async (app) => {
+test("wp.import: videos become video blocks, other embeds links, [caption] a figure", async () => {
+  await withWpApp(["wp.import"], async (app) => {
     const video = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
     const content = `<p>Intro</p>
 <!-- wp:embed {"url":"${video}","type":"video","providerNameSlug":"youtube"} -->
 <figure class="wp-block-embed"><div class="wp-block-embed__wrapper">${video}</div></figure>
 <!-- /wp:embed -->
 [caption id="attachment_1" width="300"]<img src="a.jpg" alt="A"> A sunset[/caption]
-[embed]https://unknown.test/x[/embed]`;
+[embed]https://unknown.test/x[/embed]
+<p>https://vimeo.com/123456789</p>`;
     const wxr = `<rss><channel><item><title>Media</title><wp:post_id>1</wp:post_id><wp:post_type>page</wp:post_type>
       <wp:status>publish</wp:status><content:encoded><![CDATA[${content}]]></content:encoded></item></channel></rss>`;
     const { pageIds: [id] } = await importWxr(app, wxr, { lang: "en" });
@@ -492,6 +491,7 @@ test("wp.import: embeds become embed blocks, [caption] a figure", async () => {
       video,
       '<figure><img src="a.jpg" alt="A"><figcaption>A sunset</figcaption></figure>',
       '<p><a href="https://unknown.test/x">https://unknown.test/x</a></p>',
+      "https://vimeo.com/123456789",
     ]);
   });
 });
@@ -641,26 +641,6 @@ test("wp.import: posts show their WXR author and map author_id when userMapping 
     assertStringIncludes(text, "Jane Doe");
     assertEquals(Number(await app.db.one`SELECT author_id FROM wp_page_meta WHERE page_id = ${page.id}`), uid);
   });
-});
-
-test("cms.cont.wp.oembed: resolves YouTube, Vimeo, Spotify, SoundCloud, CodePen, TikTok", () => {
-  assertEquals(
-    resolveEmbed("https://www.youtube.com/watch?v=dQw4w9WgXcQ")?.src,
-    "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
-  );
-  assertEquals(
-    resolveEmbed("https://youtu.be/dQw4w9WgXcQ")?.src,
-    "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
-  );
-  assertEquals(
-    resolveEmbed("https://vimeo.com/123456789")?.src,
-    "https://player.vimeo.com/video/123456789?dnt=1",
-  );
-  assertEquals(
-    resolveEmbed("https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT")?.origin,
-    "https://open.spotify.com",
-  );
-  assertEquals(resolveEmbed("https://example.com/not-supported"), undefined);
 });
 
 test("wp.webhooks & wp_backup: HMAC signing and portable JSON snapshot", async () => {

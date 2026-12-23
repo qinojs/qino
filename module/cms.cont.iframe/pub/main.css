@@ -1,0 +1,8 @@
+[qcms-mod="cont.iframe"] > iframe {
+  display: block;
+  width: 100%;
+  min-height: var(--height);
+  aspect-ratio: var(--ratio);
+  frame-sizing: content-height; /* as high as its page, if that allows it (meta responsive-embedded-sizing) */
+  border: 0;
+}

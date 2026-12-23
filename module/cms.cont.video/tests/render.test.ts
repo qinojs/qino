@@ -19,9 +19,10 @@ test("cms.cont.video: the first video plays, the first image is the poster", asy
   assert(!out.includes("b.mp4"));
 });
 
-test("cms.cont.video: autoplay is always muted", async () => {
+test("cms.cont.video: autoplay and muted are set on their own", async () => {
   const out = await render(fake([file("video/webm", "a.webm")], { autoplay: true, controls: false, loop: true }));
-  assertStringIncludes(out, `<video src="a.webm" autoplay muted loop playsinline`);
+  assertStringIncludes(out, `<video src="a.webm" autoplay loop playsinline`);
+  assertStringIncludes(await render(fake([file("video/webm", "a.webm")], { autoplay: true, muted: true })), `controls autoplay muted playsinline`);
 });
 
 test("cms.cont.video: without an image the first frame is the poster, if ffmpeg can cut it", async () => {

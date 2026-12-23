@@ -1,0 +1,21 @@
+{
+  "name": "cms.cont.video.embed",
+  "description": "A YouTube or Vimeo video by its link, loaded only after a click.",
+  "dependencies": [
+    "cms"
+  ],
+  "files": [
+    "README.md",
+    "locale/de.json",
+    "locale/fr.json",
+    "locale/it.json",
+    "manifest.json",
+    "mod.ts",
+    "plugin.ts",
+    "pub/embed.js",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg",
+    "pub/widget.js"
+  ]
+}

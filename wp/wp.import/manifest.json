@@ -4,6 +4,7 @@
   "dependencies": [
     "core",
     "cms",
+    "cms.cont.video.embed",
     "wp.password",
     "wp.taxonomy",
     "wp.workflow"

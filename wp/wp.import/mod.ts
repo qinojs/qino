@@ -1,7 +1,7 @@
 import { hee, sql, unhee, unixTime } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
+import { videoEmbed } from "@qino/qino/cms.cont.video.embed";
 
-import { resolveEmbed } from "../cms.cont.wp.oembed/plugin.ts";
 import { expand, fieldTaxonomies, matchesBlock, valueFields } from "../wp.acf/fields.ts";
 import { fromMeta } from "../wp.acf/meta.ts";
 import { definitions, setPageFields } from "../wp.acf/mod.ts";
@@ -69,11 +69,11 @@ function cleanGutenbergHtml(html: string): string {
 export const captions = (html: string) => html.replace(/\[caption[^\]]*\]\s*((?:<a\b[^>]*>\s*)?<img\b[^>]*>(?:\s*<\/a>)?)([\s\S]*?)\[\/caption\]/g,
   (_, img, text) => `<figure>${img}${text.trim() ? `<figcaption>${text.trim()}</figcaption>` : ""}</figure>`);
 
-/** The first embed in it: a block (`wp:embed`, older `wp:core-embed/…`) or an `[embed]` shortcode. */
+/** The first embed in it: a block (`wp:embed`, older `wp:core-embed/…`), an `[embed]` shortcode or a video link on its own line. */
 function findEmbed(html: string): { index: number; length: number; url: string } | undefined {
-  const m = html.match(/<!--\s*wp:(embed|core-embed\/[\w-]+)\s*(\{[\s\S]*?\})?\s*-->[\s\S]*?<!--\s*\/wp:\1\s*-->|\[embed[^\]]*\]\s*(\S+?)\s*\[\/embed\]/);
+  const m = html.match(/<!--\s*wp:(embed|core-embed\/[\w-]+)\s*(\{[\s\S]*?\})?\s*-->[\s\S]*?<!--\s*\/wp:\1\s*-->|\[embed[^\]]*\]\s*(\S+?)\s*\[\/embed\]|^[ \t]*(?:<p>)?(https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|vimeo\.com)\/[^\s<]+)(?:<\/p>)?[ \t]*$/m);
   if (!m) return;
-  let url = m[3] ?? "";
+  let url = m[3] ?? unhee(m[4] ?? "");
   try { url ||= String(JSON.parse(m[2] ?? "{}").url ?? ""); }
   catch { /* no attributes */ }
   return { index: m.index!, length: m[0].length, url };
@@ -135,7 +135,7 @@ export function elementorHtml(json: string): string {
         case "image": if (s.image?.url) out.push(`<p><img src="${hee(s.image.url)}" alt="${hee(s.image.alt)}"></p>`); break;
         case "button": if (s.text) out.push(`<p><a class=btn href="${hee(s.link?.url || "#")}">${hee(s.text)}</a></p>`); break;
         case "divider": out.push("<hr>"); break;
-        case "video": { const url = s.youtube_url || s.vimeo_url; if (url) out.push(`<p><a href="${hee(url)}">${hee(url)}</a></p>`); break; }
+        case "video": { const url = s.youtube_url || s.vimeo_url; if (url) out.push(`[embed]${url}[/embed]`); break; }
       }
       walk(el?.elements);
     }
@@ -320,7 +320,6 @@ export async function importWxr(
   const parent = await cm.node(parentPageId);
   const targetLang = lang || app.languages.def;
   const hasComments = !!app.modules.get("wp.comments");
-  const embeds = !!app.modules.get("cms.cont.wp.oembed");
   // Contact Form 7 templates, by id and by hash (the shortcode names either)
   const forms = new Map<string, string>();
   if (app.modules.get("cms.cont.form")) {
@@ -489,19 +488,19 @@ export async function importWxr(
       // a WXR of our own export carries that title already
       const own = new RegExp(`^\\s*${RegExp.escape(`<h1>${hee(item.title)}</h1>`)}(\\s*<p><time [^>]*>[^<]*</time>(?: · [^<]*)?</p>)?`);
       const addText = async (raw: string): Promise<void> => {
-        // a Contact Form 7 shortcode becomes a form of its own, an embed (YouTube …) an embed block, between the texts around it
+        // a Contact Form 7 shortcode becomes a form of its own, a video (YouTube, Vimeo) a video block, between the texts around it
         const shortcode = forms.size ? raw.match(/\[contact-form-7\s[^\]]*?id="([^"]+)"[^\]]*\]/) : null;
         if (shortcode && forms.has(shortcode[1])) {
           await addText(raw.slice(0, shortcode.index));
           if (!original) await addForm(forms.get(shortcode[1])!);
           return addText(raw.slice(shortcode.index! + shortcode[0].length));
         }
-        const embed = embeds ? findEmbed(raw) : undefined;
+        const embed = findEmbed(raw);
         if (embed) {
           await addText(raw.slice(0, embed.index));
           if (original) { /* the original has it */ }
-          else if (resolveEmbed(embed.url)) {
-            const block = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.wp.oembed");
+          else if (videoEmbed(embed.url)) {
+            const block = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.video.embed");
             await block.settings.url(embed.url);
           }
           else if (/^https?:\/\//.test(embed.url)) await addText(`<p><a href="${hee(embed.url)}">${hee(embed.url)}</a></p>`);

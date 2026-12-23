@@ -5,8 +5,8 @@ import type { Node } from "@qino/qino/cms";
 const settingsSchema = {
   properties: {
     controls: { type: "boolean", default: true, description: "Shows the player's controls." },
-    autoplay: { type: "boolean", description: "Starts by itself, muted — browsers only autoplay without sound." },
-    muted: { type: "boolean", description: "Starts without sound." },
+    autoplay: { type: "boolean", description: "Starts by itself; browsers often block that unless `muted` is set." },
+    muted: { type: "boolean", description: "Plays without sound." },
     loop: { type: "boolean", description: "Starts again at the end." },
   },
 };
@@ -23,7 +23,7 @@ async function render(node: Node) {
   const flags = {
     controls: settings.controls() ?? true,
     autoplay: settings.autoplay(),
-    muted: settings.autoplay() || settings.muted(),
+    muted: settings.muted(),
     loop: settings.loop(),
   };
   const attrs = Object.entries(flags).filter(([, on]) => on).map(([k]) => " " + k).join("");

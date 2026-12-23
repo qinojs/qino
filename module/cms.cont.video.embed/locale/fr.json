@@ -1,0 +1,19 @@
+{
+  "Paste the link of a YouTube or Vimeo video in the settings of this content.": "Collez le lien d'une vidéo YouTube ou Vimeo dans les réglages de ce contenu.",
+  "Play video": "Lire la vidéo",
+  "Loads the video from {0}, which then receives data such as your IP address.": "Charge la vidéo depuis {0}, qui reçoit alors des données comme votre adresse IP.",
+  "Open on {0}": "Ouvrir sur {0}",
+  "Link of the video": "Lien de la vidéo",
+  "Format": "Format",
+  "Automatic": "Automatique",
+  "Playback": "Lecture",
+  "Load only after a click (privacy)": "Charger seulement après un clic (protection des données)",
+  "Start immediately": "Démarrer immédiatement",
+  "Without sound": "Sans le son",
+  "Browsers often block videos that start with sound. Visitors then have to press play themselves.": "Les navigateurs bloquent souvent les vidéos qui démarrent avec le son. Les visiteurs doivent alors lancer la lecture eux-mêmes.",
+  "Repeat": "Répéter",
+  "Show controls": "Afficher les commandes",
+  "YouTube or Vimeo, as copied from the browser.": "YouTube ou Vimeo, tel que copié depuis le navigateur.",
+  "This is not a link to a YouTube or Vimeo video.": "Ce n'est pas un lien vers une vidéo YouTube ou Vimeo.",
+  "{0}, starts at {1}": "{0}, commence à {1}"
+}
