@@ -80,11 +80,11 @@ test("cron reaches the scheduler only while the module is linked", () => {
 test("cron discovers manifest jobs, leases a due run, and stores its result", async () => {
   let runs = 0;
   const id = "test.jobs:refresh";
-  const cron = { refresh: { every: 1, run: () => { runs++; } } } satisfies Record<string, Job>;
+  const cron = { refresh: { every: 60, run: () => { runs++; } } } satisfies Record<string, Job>;
   const { app, db, ctrl } = await createTestApp(cron);
   const nextRunOf = async () => Number(await db.one`SELECT next_run FROM cron_job WHERE id = ${id}`);
   try {
-    assertEquals((await run(app)).ran, []); // seeded one second ahead, nothing due yet
+    assertEquals((await run(app)).ran, []); // seeded one interval ahead, nothing due yet
 
     const scheduled = await nextRunOf();
     assertEquals((await trigger(app, id)).ran, [id]);
@@ -124,7 +124,7 @@ test("cron records failures, retries, recovery, and timeouts", async () => {
   let behavior: "fail" | "timeout" | "succeed" = "fail";
   const cron = {
     unstable: {
-      every: 1,
+      every: 60,
       timeout: 1,
       run(_app: App, { signal }: { signal: AbortSignal }) {
         if (behavior === "fail") throw new Error("broken");

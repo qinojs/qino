@@ -1,7 +1,7 @@
 # ai.embed
 
 Vector search over rows of any table, in the application database with its native vector type:
-sqlite-vec (Deno needs `--allow-ffi`), MariaDB ≥ 11.7 or PostgreSQL with pgvector. MariaDB and
+sqlite-vec (Deno needs `--allow-ffi`), MariaDB ≥ 11.7 or PostgreSQL with pgvector ≥ 0.8. MariaDB and
 PostgreSQL search through an HNSW index, SQLite scans exactly.
 
 Whatever is embedded gets its own table `embedding_<name>`, declared by the module that embeds it,

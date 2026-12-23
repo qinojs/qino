@@ -53,6 +53,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
             type: "email",
             address: email,
             main: true,
+            created: unixTime(),
           });
           const grpName = String(node.settings.defaultGroup() || "").trim();
           if (grpName) {
