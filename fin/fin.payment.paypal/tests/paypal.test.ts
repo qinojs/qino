@@ -63,6 +63,8 @@ test("a webhook only names the order, which is asked", async () => {
     await withFetch(paypal(order), async () => {
       const { id } = await create(app, { method: "paypal", amount: 4726, currency: "CHF", return: "/" });
       order.status = "APPROVED";
+      const junk = await app.fetch(new Request("https://shop.test/payment/webhook/paypal", { method: "POST", body: "null", headers: { "content-type": "application/json" } }));
+      assertEquals(junk.status, 200); // anyone may post here
       const body = JSON.stringify({ event_type: "CHECKOUT.ORDER.APPROVED", resource: { id: "ord1", status: "COMPLETED" } });
       await app.fetch(new Request("https://shop.test/payment/webhook/paypal", { method: "POST", body, headers: { "content-type": "application/json" } }));
       assertEquals(await app.db.one`SELECT status FROM payment WHERE id = ${id}`, "paid"); // captured by asking

@@ -57,6 +57,8 @@ test("event management uses CMS categories, checks both permission levels and pa
       return event;
     });
     const period = { start: "2027-07-01", end: "2027-08-01", timeZone: "UTC" };
+    const goneContext = await context(editorId, "http://qino.test/?id=999999");
+    await requestStorage.run(goneContext, async () => assertStringIncludes(String(await render(panel, { ctx: goneContext })), "Not found."));
     const detailContext = await context(editorId, `http://qino.test/?id=${event.id}`);
     await requestStorage.run(detailContext, async () => {
       const html = String(await render(panel, { ctx: detailContext }));

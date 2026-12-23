@@ -117,8 +117,8 @@ export const paymentProvider: Provider = {
 
   // a webhook is only a hint: it names the order, which is then asked — no signature to trust
   async webhook(ctx) {
-    const event = JSON.parse(await ctx.req.raw.text().catch(() => "") || "{}");
-    const resource = event.resource ?? {};
+    const event = await ctx.req.raw.json().catch(() => null);
+    const resource = event?.resource ?? {};
     const order = String(resource.supplementary_data?.related_ids?.order_id ?? resource.id ?? "");
     if (!order) return [];
     const ids = await ctx.app.db.col`SELECT id FROM payment WHERE provider = 'paypal' AND external_id = ${order}`;

@@ -389,10 +389,11 @@ export class ModuleManager {
     if (!dir) return;
     const ns = mod.name === "core" ? "" : mod.name;
     try {
-      for (const e of await fs.list(dir + "locale/")) {
-        const m = e.name.match(/^([a-z]{2})\.json$/);
-        if (m) await this.#app.languages.import(m[1], ns, await fs.text(dir + "locale/" + e.name));
-      }
+      const files = (await fs.list(dir + "locale/"))
+        .map((e) => ({ name: e.name, lang: e.name.match(/^([a-z]{2})\.json$/)?.[1] }))
+        .filter((f): f is { name: string; lang: string } => !!f.lang);
+      const loaded = await Promise.all(files.map(async (f) => ({ lang: f.lang, json: await fs.text(dir + "locale/" + f.name) })));
+      for (const { lang, json } of loaded) await this.#app.languages.import(lang, ns, json);
     } catch (e) { /* module has no locale dir */
       if ((e as { code?: string }).code !== "ENOENT") console.error(`locale import failed for module "${mod.name}":`, e);
     }

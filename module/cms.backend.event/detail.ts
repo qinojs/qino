@@ -1,4 +1,4 @@
-import { AccessError, ApiError, html, sql, tableRef } from "@qino/qino";
+import { AccessError, html, sql, tableRef } from "@qino/qino";
 import { renderAccess } from "@qino/qino/cms.backend";
 import { get, list, zoneOf } from "@qino/qino/cms.event";
 import { formatDates } from "@qino/qino/cms.cont.event";
@@ -10,7 +10,7 @@ import type { Node } from "@qino/qino/cms";
 export default async function (panel: Node, id: number, picker: () => Promise<{ node: Node; title: string; write: boolean }[]>, ctx: Ctx) {
   const event = await panel.cms.node(id), access = await event.access();
   const row = event.exists() && await get(event);
-  if (!row) throw new ApiError(404, "Event not found");
+  if (!row) return html.async`<div class=u2-card><div>${panel.app.t`Not found.`}</div></div>`;
   // whatever module shows it; it moves between categories only from one
   const parent = await event.parent(), movable = parent?.vs.module === "cms.cont.event.category";
   if (access < 2 && !await event.isReadable()) throw new AccessError();

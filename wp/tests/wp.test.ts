@@ -23,6 +23,8 @@ import { sanitizeWebhookData } from "../wp.webhooks/plugin.ts";
 import { signPayload } from "../wp.webhooks/mod.ts";
 import { createPreviewToken, publicAuthorName, upsertPageMeta } from "../wp.workflow/mod.ts";
 
+import type { Ctx } from "@qino/qino";
+
 const CORE_MODS = [
   "cms",
   "cms.backend",
@@ -170,7 +172,7 @@ test("wp.register: the new account is reachable at its address", async () => {
     const node = await (await (await cms(app).node(1)).cont("main")).createCont({ module: "cms.cont.wp.register" });
     await app.settings.core.url("https://example.test/");
     const vars = { wp_register: "1", email: "New@example.test", password: "long enough 1" };
-    const out = await runAs(app, 1, "test", async () => String(await registerPage.node.render(node, { ctx: { user: null } as any, vars })));
+    const out = await runAs(app, 1, "test", async () => String(await registerPage.node.render(node, { ctx: { user: null } as unknown as Ctx, vars })));
     assertStringIncludes(out, "variant=success");
     const contact = await app.db.row`SELECT type, created FROM usr_contact WHERE address = ${"new@example.test"}`;
     assertEquals([contact?.type, Number(contact?.created) > 0], ["email", true]);

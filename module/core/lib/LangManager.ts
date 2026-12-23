@@ -187,17 +187,25 @@ export class LangManager {
     const entries = Object.entries<string>(typeof json === "string" ? JSON.parse(json) : json).filter(([, text]) => text);
     if (!entries.length) return;
     const db = this.#app.db;
-    const known = new Map<string, boolean>(); // by original: md5 only for what is missing, it runs on every boot
-    for (const { original, text } of await db.query`SELECT s.original, l.text FROM smalltext s
+    const known = new Map<string, string>(); // original -> "" if translated, else existing smalltext hash
+    for (const { original, hash, text } of await db.query`SELECT s.original, s.hash, l.text FROM smalltext s
       LEFT JOIN smalltext_lang l ON l.hash = s.hash AND l.namespace = s.namespace AND l.lang = ${lang} WHERE s.namespace = ${ns}`) {
-      known.set(original, !!text);
+      known.set(original, text ? "" : hash);
     }
-    const missing = entries.filter(([original]) => !known.get(original)).map(([original, text]) => ({ hash: md5(original), original, text }));
+    const missing = entries.filter(([original]) => known.get(original) !== "").map(([original, text]) => ({
+      hash: known.get(original) ?? md5(original), original, text,
+    }));
     if (!missing.length) return;
+    const newTexts = missing.filter(({ original }) => !known.has(original));
+    const CHUNK = 200; // stays below SQLite's 999 bind parameter limit across dialects
     await db.transaction(async () => {
-      for (const { hash, original, text } of missing) {
-        if (!known.has(original)) await db.table("smalltext").insert({ namespace: ns, hash, original });
-        await db.table("smalltext_lang").insert({ hash, namespace: ns, lang, text });
+      for (let i = 0; i < newTexts.length; i += CHUNK) {
+        const rows = newTexts.slice(i, i + CHUNK).map(({ hash, original }) => sql`(${ns}, ${hash}, ${original})`);
+        await db.exec`INSERT INTO smalltext (namespace, hash, original) VALUES ${sql.join(rows)}`;
+      }
+      for (let i = 0; i < missing.length; i += CHUNK) {
+        const rows = missing.slice(i, i + CHUNK).map(({ hash, text }) => sql`(${hash}, ${ns}, ${lang}, ${text})`);
+        await db.exec`INSERT INTO smalltext_lang (hash, namespace, lang, text) VALUES ${sql.join(rows)}`;
       }
     });
     this.clear(); // imported texts must be visible on the next lookup

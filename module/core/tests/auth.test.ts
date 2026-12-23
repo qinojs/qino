@@ -87,10 +87,11 @@ function linkFactors(app: App, authFactors: any[]) {
 }
 
 const totp = { name: "totp", label: "Authenticator app", stepUp: true, has: () => Promise.resolve(true) };
+const secretHash = pwHash("secret");
 
 test("login: a second factor asked for parks the login instead of opening a session", async () => {
   await withApp(async (app, ctx) => {
-    await app.db.table("usr").update(7, { pw: await pwHash("secret") });
+    await app.db.table("usr").update(7, { pw: await secretHash });
     await app.settings.core.loginTwoFactor(true);
     linkFactors(app, [totp]);
 
@@ -110,7 +111,7 @@ test("login: a second factor asked for parks the login instead of opening a sess
 
 test("login: whoever has no second factor is let in with one — a demand nobody can meet is no protection", async () => {
   await withApp(async (app, ctx) => {
-    await app.db.table("usr").update(7, { pw: await pwHash("secret") });
+    await app.db.table("usr").update(7, { pw: await secretHash });
     await app.settings.core.loginTwoFactor(true);
     linkFactors(app, [{ ...totp, has: () => Promise.resolve(false) }]);
 
@@ -121,7 +122,7 @@ test("login: whoever has no second factor is let in with one — a demand nobody
 
 test("login: an account is named by its username, else by one of its e-mail addresses", async () => {
   await withApp(async (app, ctx) => {
-    await app.db.table("usr").insert({ id: 8, username: "bob", active: true, pw: await pwHash("secret") });
+    await app.db.table("usr").insert({ id: 8, username: "bob", active: true, pw: await secretHash });
     await addContact(app.db, 8, "email", "Bob@Example.test");
     // a username that is someone else's address wins: nobody signs in as another
     await app.db.table("usr").insert({ id: 9, username: "bob@example.test", active: true, pw: await pwHash("other") });
@@ -136,7 +137,7 @@ test("login: an account is named by its username, else by one of its e-mail addr
 
 test("login: wrong passwords buy a growing wait that every factor shares", async () => {
   await withApp(async (app, ctx) => {
-    await app.db.table("usr").update(7, { pw: await pwHash("secret") });
+    await app.db.table("usr").update(7, { pw: await secretHash });
 
     for (let i = 0; i < 4; i++) assertEquals(await tryLogin(ctx, "ann@example.test", "wrong"), "password");
     // the fifth is not checked at all — and the right password has to sit out what the wrong ones earned
@@ -162,7 +163,7 @@ test("attempt: parallel guesses take turns, so the wait stops them as it would o
 
 test("login: a half login does not wipe the wait — a known password buys no fresh guesses", async () => {
   await withApp(async (app, ctx) => {
-    await app.db.table("usr").update(7, { pw: await pwHash("secret") });
+    await app.db.table("usr").update(7, { pw: await secretHash });
     await app.settings.core.loginTwoFactor(true);
     linkFactors(app, [totp]);
 
@@ -177,7 +178,7 @@ test("login: a half login does not wipe the wait — a known password buys no fr
 
 test("login: the pass a lapsed session makes costs the account nothing", async () => {
   await withApp(async (app, ctx) => {
-    await app.db.table("usr").update(7, { pw: await pwHash("secret") });
+    await app.db.table("usr").update(7, { pw: await secretHash });
     // what loginFromRequest does on every request of a client that is signed in nowhere
     for (let i = 0; i < 9; i++) assertEquals(await tryLogin(ctx, "ann@example.test"), "password");
     await beforeProof(app, 7); // nothing was typed, so nothing was guessed
@@ -187,7 +188,7 @@ test("login: the pass a lapsed session makes costs the account nothing", async (
 
 test("login: a proof that lands wipes the wait", async () => {
   await withApp(async (app, ctx) => {
-    await app.db.table("usr").update(7, { pw: await pwHash("secret") });
+    await app.db.table("usr").update(7, { pw: await secretHash });
     for (let i = 0; i < 3; i++) assertEquals(await tryLogin(ctx, "ann@example.test", "wrong"), "password");
     assertEquals(await tryLogin(ctx, "ann@example.test", "secret"), "");
     await beforeProof(app, 7); // whoever got in was not the one being kept out
@@ -267,7 +268,7 @@ const stored = async (app: App, ctx: Ctx) =>
 
 test("session: what the next request needs is stored when the call returns", async () => {
   await withApp(async (app, ctx) => {
-    await app.db.table("usr").update(7, { pw: await pwHash("secret") });
+    await app.db.table("usr").update(7, { pw: await secretHash });
     await app.settings.core.loginTwoFactor(true);
     linkFactors(app, [totp]);
 
