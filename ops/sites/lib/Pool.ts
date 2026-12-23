@@ -415,8 +415,10 @@ export class Pool {
   /** The files and a consistent copy of the database, while the site goes on. */
   async #clone(from: string, to: string, change: (db: Db) => Promise<unknown>) {
     if (await exists(from + DB)) {
-      await using db = new Db(`sqlite:${from}${DB}`);
-      await db.exec`VACUUM INTO ${to + DB}`;
+      const { DatabaseSync, backup } = await import("node:sqlite");
+      // online backup instead of VACUUM INTO: Deno 2.9.10 sets SQLITE_LIMIT_ATTACHED=0
+      const src = new DatabaseSync(from + DB, { readOnly: true });
+      try { await backup(src, to + DB); } finally { src.close(); }
       await using copy = new Db(`sqlite:${to}${DB}`);
       await change(copy);
     }
