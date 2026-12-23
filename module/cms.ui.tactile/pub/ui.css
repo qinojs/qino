@@ -312,7 +312,6 @@
     letter-spacing: .02em;
     font-variant-numeric: tabular-nums;
     padding-inline: .65em;
-    color: var(--on-color, light-dark(#fff, #111316));
   }
   & u2-alert {
     background: color-mix(in oklab, var(--color-bg), var(--led) 14%);

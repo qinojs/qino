@@ -270,7 +270,6 @@
     text-transform: uppercase;
     font-variant-numeric: tabular-nums;
     padding-inline: .55em;
-    color: var(--on-color, light-dark(#fff, #111111));
   }
   & u2-alert {
     background: var(--signal);

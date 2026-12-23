@@ -64,11 +64,6 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
   & a { color: var(--cms-link, var(--color)); text-decoration:none; }
   & a:hover { text-decoration:underline; }
   & button, & .btn { color: var(--cms-on-color, var(--color-bg)); }
-  /* a badge may have a color of its own; unset without --cms-flip. Doubled: u2 loads its sheet later */
-  & .u2-badge.u2-badge {
-    --on-color: oklch(from var(--color) clamp(0, (var(--cms-flip) - l) * 1000, 1) 0 0);
-    color: var(--on-color, var(--color-bg));
-  }
   & small { color: var(--gray); }
 
   & :is(input, textarea, select):not([type=range]):user-invalid { border-color: var(--red); }

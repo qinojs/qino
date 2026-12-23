@@ -101,7 +101,7 @@
   }
   & input:is([type=checkbox], [type=radio]) { border-color: #949494; background-color: #fff; accent-color: var(--wp-blue); }
   /* the count bubble of the admin menu */
-  & .u2-badge { border-radius: 9px; color: var(--on-color, #fff); font-size: 11px; font-weight: 600; }
+  & .u2-badge { border-radius: 9px; font-size: 11px; font-weight: 600; }
 
   & .qgSettingsEditor {
     & > ul { background: transparent; }
