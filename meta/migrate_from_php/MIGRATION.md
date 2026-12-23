@@ -236,8 +236,8 @@ unter demselben Namen, 20 nicht — ohne Modul rendert die Seite leer. Die alten
 in einem eigenen Store: [cms-legacy](../../cms-legacy/README.md).
 
 Der Store enthält inzwischen die für beide Testprojekte benötigten Layout-, Inhalts-, Slideshow-
-und Galerie-Module. `cms.cont.nav2` ist dabei nur ein Re-Export von `cms.cont.nav` — der Nachfolger
-hat exakt dieselben Einstellungsnamen. Die vollständige Liste und die Abgrenzung zu echten
+und Galerie-Module. Was einen Nachfolger mit denselben Daten hat (`cms.cont.nav2` → `cms.cont.nav`), steht
+stattdessen in [renamedModules.ts](renamedModules.ts). Die vollständige Liste und die Abgrenzung zu echten
 Umbenennungen stehen in [qino/cms-legacy/README.md](../../cms-legacy/README.md).
 
 Der Port ist klein, weil qinos `cms.layout.custom.9` dasselbe Muster hat — das Modul ist nur eine

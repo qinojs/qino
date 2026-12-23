@@ -20,7 +20,12 @@ export const renamedModules: Record<string, string> = {
   "cms.cont.text.cd": "cms.cont.text",
   "cms.cont.image2": "cms.cont.image", // same settings; migrateImage2 renames the language variants
   "cms.cont.search1": "cms.cont.search",
-  "cms.cont.nav3": "cms.cont.nav", // same setting names
+  "cms.cont.nav2": "cms.cont.nav", // same setting names; migrateNav takes over «all»
+  "cms.cont.nav3": "cms.cont.nav", // same
+  // legal pages start from qino's texts, up to date with the law and the site; PHP's stay in the
+  // database, unread: a site that had its own words carries them over by hand
+  "cms.cont.impressum2": "cms.cont.imprint",
+  "cms.cont.privacy_policy1": "cms.cont.privacy",
   "cms.cont.login2": "cms.cont.login.password",
   "cms.cont.login3": "cms.cont.login.password",
   "cms.cont.login4": "cms.cont.login.password",

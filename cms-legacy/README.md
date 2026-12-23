@@ -11,7 +11,6 @@ They are not part of a normal installation — a new site uses the current modul
 | `cms.layout.custom.6` | `cms.layout.custom.9` | own shell, layout markup stays site data |
 | `cms.layout.custom.7` | `cms.layout.custom.9` | own shell, layout markup stays site data |
 | `cms.layout.custom.8` | `cms.layout.custom.9` | re-exports custom.7 — same shell |
-| `cms.cont.nav2` | `cms.cont.nav` | re-exports it — same settings |
 | `cms.cont.section3` | — | own shell, section markup stays site data |
 | `cms.cont.accordion4` | — | ported accordion, native `<details>` |
 | `cms.cont.cols4` | — | ported column layout |
@@ -31,9 +30,7 @@ They are not part of a normal installation — a new site uses the current modul
 | `cms.cont.slideshow.schwups3` | — | ported slideshow, `<b1-slider>` without c1 |
 | `cms.cont.gallery.photoswipe1` | — | ported gallery shell with PhotoSwipe assets |
 | `cms.cont.images.cd` | — | ported linked image row |
-| `cms.cont.product_overview.cd` | — | ported product overview shell |
 | `cms.cont.quote.cd` | — | site-template wrapper for quotes |
-| `cms.cont.text_and_slider.cd` | — | ported text and image slider |
 | `cms.cont.cols2` | — | ported responsive column layout |
 | `cms.cont.spacer` | — | ported spacing element |
 | `cms.cont.c1_box` | — | ported box with a title bar |
@@ -41,11 +38,7 @@ They are not part of a normal installation — a new site uses the current modul
 | `cms.cont.parallax2` | — | ported parallax section shell |
 | `cms.cont.video.youtube2` | — | ported privacy-aware YouTube embed |
 | `cms.cont.overview.cd` | — | ported linked page overview |
-| `cms.cont.privacy_policy1` | — | ported generated privacy policy |
-| `cms.cont.impressum2` | — | ported generated imprint |
 | `cms.cont.cd.fullcalendar` | — | ported accessible event list |
-| `cms.cont.event2.category3` | — | ported event-category read view |
-| `cms.cont.event2.default` | — | ported event-detail read view; registration intentionally disabled |
 | `cms.cont.event2.fullcalendar4` | — | ported accessible calendar read view |
 | `cms.cont.event2.overview1` | — | ported upcoming/past event overview |
 | `cms.cont.navigation.horizontal` | — | ported active-branch navigation |
