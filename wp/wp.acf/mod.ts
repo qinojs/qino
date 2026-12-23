@@ -55,7 +55,7 @@ export async function importDefinitions(app: App, input: unknown) {
       const slug = item.key;
       const vals = { title: item.title, fields_json: JSON.stringify(item), updated: unixTime() };
       const id = await app.db.one`SELECT id FROM wp_field_group WHERE slug = ${slug}`;
-      if (id == null) await table.insert({ slug, ...vals });
+      if (id == null) await table.insert({ slug, options_json: "{}", ...vals }); // MySQL has no default for text columns
       else await table.update(Number(id), vals);
     }
   });

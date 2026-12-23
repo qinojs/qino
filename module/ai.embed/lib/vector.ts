@@ -35,7 +35,7 @@ async function width(db: Db, table: string) {
   return Number(/\((\d+)\)/.exec(String(type))?.[1] ?? 0);
 }
 
-const indexed = new WeakMap<Db, Set<string>>(); // pg indexes known to exist, per database
+const indexed = new WeakMap<Db, Map<string, Promise<unknown>>>(); // pg indexes made or in the making, per database
 
 /** Make room for `collection` in `table`: MariaDB widens the column, pg adds the collection's index. */
 export async function fit(db: Db, table: string, c: Collection): Promise<void> {
@@ -43,11 +43,10 @@ export async function fit(db: Db, table: string, c: Collection): Promise<void> {
     await db.exec`ALTER TABLE ${sql.id(table)} MODIFY embedding VECTOR(${sql.raw(String(c.dimensions))}) NOT NULL`;
   }
   if (db.dialect !== "postgres" || c.dimensions > 2000) return; // hnsw indexes up to 2000
-  const name = `${table}_collection_${c.id}`, known = indexed.getOrInsertComputed(db, () => new Set());
-  if (known.has(name)) return;
-  await db.exec`CREATE INDEX IF NOT EXISTS ${sql.id(name)} ON ${sql.id(table)}
-    USING hnsw ((embedding::vector(${sql.raw(String(c.dimensions))})) vector_l2_ops) WHERE collection_id = ${sql.raw(String(c.id))}`;
-  known.add(name);
+  const name = `${table}_collection_${c.id}`, known = indexed.getOrInsertComputed(db, () => new Map());
+  // shared: two at once collide in pg, IF NOT EXISTS or not
+  await known.getOrInsertComputed(name, () => db.exec`CREATE INDEX IF NOT EXISTS ${sql.id(name)} ON ${sql.id(table)}
+    USING hnsw ((embedding::vector(${sql.raw(String(c.dimensions))})) vector_l2_ops) WHERE collection_id = ${sql.raw(String(c.id))}`.catch((e) => { known.delete(name); throw e; }));
 }
 
 /** Drop what `fit` added for collection `id`. */
