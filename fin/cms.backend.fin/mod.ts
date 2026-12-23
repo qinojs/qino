@@ -87,7 +87,7 @@ export async function sources(app: App, id: string): Promise<HtmlString> {
 
 /** A small badge, in a color of the palette (`--red`) where it should stand out. */
 export const badge = (content: unknown, color = ""): Promise<HtmlString> =>
-  html.async`<small class=u2-badge${color ? html.raw(` style="background:var(${color})"`) : ""}>${content}</small>`;
+  html.async`<small class=u2-badge${color ? html.raw(` style="--color:var(${color})"`) : ""}>${content}</small>`;
 
 /** A dashboard widget's rows, the most pressing first: about ten in sight, the rest scrolls. Nothing for none. */
 export const widgetList = (rows: unknown[]): Promise<HtmlString> | string => rows.length

@@ -234,7 +234,7 @@ html.qgCMS {
     /* a 4px stripe in the text colour marks the link under the pointer (also in the submenu) */
     & .-item:is(:hover, :focus-visible) { box-shadow: inset 4px 0 0 0 currentColor; transition: box-shadow .1s linear; }
     /* the count bubble: blue in Modern */
-    & .u2-badge { background: var(--wp-blue); }
+    & .u2-badge { --color: var(--wp-blue); }
     & .-item:focus-visible { outline: 2px solid var(--wp-menu-hover); outline-offset: -2px; }
     /* the current item: blue, with the notch pointing at the page */
     & .-item.-active {

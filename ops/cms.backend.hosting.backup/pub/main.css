@@ -23,9 +23,9 @@
     overflow: auto;
   }
 
-  & .u2-badge.-ok { background: var(--green); }
-  & .u2-badge.-warn { background: var(--orange); }
-  & .u2-badge.-off { background: var(--gray); }
+  & .u2-badge.-ok { --color: var(--green); }
+  & .u2-badge.-warn { --color: var(--orange); }
+  & .u2-badge.-off { --color: var(--gray); }
 
   & td { vertical-align: middle; }
   & .-num {

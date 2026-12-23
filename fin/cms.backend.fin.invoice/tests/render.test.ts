@@ -234,7 +234,7 @@ test("the list shows overdue as status, the due date on hover, no column of its 
     await issue(app, fresh);
     const page = String(await as("http://qino.test/backend/invoices", (ctx) => render(node, { ctx })));
     assert(!page.includes("<th>Due") && !page.includes("<th>Paid") && page.includes("<th>#"));
-    assertStringIncludes(page, `<span title="Due 2020-01-31"><small class=u2-badge style="background:var(--red)">overdue</small></span>`);
+    assertStringIncludes(page, `<span title="Due 2020-01-31"><small class=u2-badge style="--color:var(--red)">overdue</small></span>`);
     assertEquals(page.match(/>overdue</g)?.length, 1); // the fresh one is open, not overdue
     // the party is text, cut by CSS where long, whole in its title — not a link of its own
     const party = await app.db.table("usr").insert({ active: 0, pw: "", superuser: 0, given_name: "", family_name: "", organization: "Lange Firma AG" });
@@ -323,7 +323,7 @@ test("the dashboard card lists the invoices to act on: open ones by due date, th
     const late = Number((await issue(app, await create(app, { currency: "CHF", party: { name: "Spät AG" }, lines: [{ name: "x", price: 100 }], due: "2020-01-01" })))?.id);
     const draft = Number(await create(app, { currency: "CHF", party: { name: "Entwurf AG" }, lines: [{ name: "y", price: 200 }] }));
     const out = String(await as("http://qino.test/", () => backendDashboardWidget(app, page)));
-    assertStringIncludes(out, '<small class=u2-badge style="background:var(--red)">2020-01-01</small>');
+    assertStringIncludes(out, '<small class=u2-badge style="--color:var(--red)">2020-01-01</small>');
     assert(out.indexOf(`?id=${late}"`) < out.indexOf(`?id=${draft}"`), "open before drafts");
     assertStringIncludes(out, "Entwurf AG");
   });

@@ -56,7 +56,7 @@ function instanceRow(app: App, r: Record<string, unknown>) {
     <td>${r.runtime}
     <td title="${modules.join(", ")}">${modules.length}
     <td>${r.errors}
-    <td>${at(r.last_seen)}${silent ? html.async` <span class=u2-badge style="background:var(--orange)">${app.t`silent`}</span>` : ""}
+    <td>${at(r.last_seen)}${silent ? html.async` <span class=u2-badge style="--color:var(--orange)">${app.t`silent`}</span>` : ""}
     <td>${at(r.first_seen)}
     <td><button type=button data-delete-instance="${r.id}" u2-confirm="${app.t`Forget this instance and its errors?`}">${app.t`Delete`}</button>`;
 }

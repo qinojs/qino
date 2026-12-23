@@ -94,7 +94,7 @@ function renderRow(app: App, site: Site, ai: boolean) {
   const t = app.t.in(NAME);
   const limit = (key: "mb" | "mails" | "ai", label: Promise<string>, value: unknown = site[key]) =>
     html.async`<input type=number name=${key} min=0 ${key === "ai" ? "step=any" : ""} value=${value} required aria-label="${label}">`;
-  const badge = (color: string, text: Promise<string>) => html.async`<small class=u2-badge style="background:${color}">${text}</small>`;
+  const badge = (color: string, text: Promise<string>) => html.async`<small class=u2-badge style="--color:${color}">${text}</small>`;
   const state = site.locked ? badge("var(--orange)", t`locked`)
     : site.state === "failed" ? badge("var(--red)", t`failed`)
     : !site.started ? badge("var(--gray)", t`new`)

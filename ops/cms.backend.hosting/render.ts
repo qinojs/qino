@@ -120,7 +120,7 @@ export function renderList(app: App, { server, projects }: List): Promise<HtmlSt
 /** Pending packages, whether a reboot is due, and the runtimes. Automatic updates install the packages anyway. */
 export function renderUpdates(app: App, { packages, reboot, runtimes }: Updates): Promise<HtmlString> {
   const t = app.t;
-  const badge = (color: string, text: unknown) => html.async`<small class=u2-badge style="background:${color}">${text}</small>`;
+  const badge = (color: string, text: unknown) => html.async`<small class=u2-badge style="--color:${color}">${text}</small>`;
   return html.async`<div class=u2-card>
     <div class=-head>
       <span>${t`Updates`}</span>
@@ -166,7 +166,7 @@ function renderRow(app: App, p: Project, self: boolean, preview: string) {
   // anything but loopback bypasses the proxy
   const listen = p.listen.map((s) => /^(127\.|\[::1\])/.test(s)
     ? html`<code>${s}</code>`
-    : html.async`<span class=u2-badge style="background:var(--red)" title="${t`Reachable without the proxy`}">${s}</span>`);
+    : html.async`<span class=u2-badge style="--color:var(--red)" title="${t`Reachable without the proxy`}">${s}</span>`);
   const button = (verb: string, label: Promise<string>, confirm?: Promise<string>) =>
     html.async`<button type=button data-verb=${verb} data-name="${p.name}" ${confirm ? html.async`u2-confirm="${confirm}"` : ""}>${label}</button>`;
   const running = p.state === "active" || p.state === "activating";
@@ -176,7 +176,7 @@ function renderRow(app: App, p: Project, self: boolean, preview: string) {
   return html.async`<tr>
     <td><b>${p.name}</b>
     <td>${p.program ?? "–"}
-    <td><small class=u2-badge style="background:${STATE_COLOR[p.state] ?? "var(--gray)"}">${p.sub}</small>
+    <td><small class=u2-badge style="--color:${STATE_COLOR[p.state] ?? "var(--gray)"}">${p.sub}</small>
     <td>${domains(app, p.domains, preview)}
     <td>${listen}
     <td class=-num>${bytes(p.memory)}
