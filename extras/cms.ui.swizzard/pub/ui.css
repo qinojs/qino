@@ -171,7 +171,6 @@ html.qgCMS {
     & svg path[fill="#282929"] { fill: #282929; }
     & svg path[fill="#d01f2b"] { fill: #d01f2b; }
     & svg path[fill="#ad1a24"] { fill: #ad1a24; }
-    & svg path[fill="#fffffe"] { fill: #fffffe; }
   }
 
   #toolbar {

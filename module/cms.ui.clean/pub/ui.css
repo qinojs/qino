@@ -147,7 +147,6 @@ html.qgCMS {
     & svg {
       height: 1.7rem;
       & path[fill="#282929"] { fill: #f1f5f9; }
-      & path[fill="#fffffe"] { fill: var(--rail); }
       & path[fill="#d01f2b"] { fill: var(--edge); }
       & path[fill="#ad1a24"] { fill: var(--color); }
     }

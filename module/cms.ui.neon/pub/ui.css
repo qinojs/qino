@@ -484,7 +484,6 @@ html.qgCMS {
       height: 1.65rem;
       filter: drop-shadow(0 0 8px rgb(from var(--pink) r g b / .65));
       & path[fill="#282929"] { fill: #ffffff; }
-      & path[fill="#fffffe"] { fill: #090414; }
       & path[fill="#d01f2b"] { fill: var(--pink); }
       & path[fill="#ad1a24"] { fill: var(--cyan); }
     }

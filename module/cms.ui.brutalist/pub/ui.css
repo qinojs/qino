@@ -437,11 +437,10 @@ html.qgCMS {
     & svg {
       height: 1.7rem;
       & path[fill="#282929"] { fill: var(--ink); }
-      & path[fill="#fffffe"] { fill: var(--paper); }
       & path[fill="#d01f2b"] { fill: var(--ink); }
       & path[fill="#ad1a24"] { fill: var(--vermilion); }
     }
-    &:hover { background: var(--signal); & svg path[fill="#fffffe"] { fill: var(--signal); } & svg path[fill="#282929"], & svg path[fill="#d01f2b"] { fill: var(--signal-ink); } }
+    &:hover { background: var(--signal); & svg path[fill="#282929"], & svg path[fill="#d01f2b"] { fill: var(--signal-ink); } }
   }
 
   #nav {

@@ -393,7 +393,6 @@ html.qgCMS {
     & svg {
       height: 1.65rem;
       & path[fill="#282929"] { fill: var(--color-text); }
-      & path[fill="#fffffe"] { fill: var(--sidebar-bg); }
       & path[fill="#d01f2b"] { fill: var(--forest-ink); }
       & path[fill="#ad1a24"] { fill: var(--terracotta); }
     }

@@ -184,7 +184,6 @@ html.qgCMS {
     & svg {
       height: 18px;
       & path[fill="#282929"], & path[fill="#d01f2b"], & path[fill="#ad1a24"] { fill: rgb(240 246 252 / .6); }
-      & path[fill="#fffffe"] { fill: var(--wp-menu); }
     }
     &:hover svg :is(path[fill="#282929"], path[fill="#d01f2b"], path[fill="#ad1a24"]) { fill: var(--wp-menu-hover); }
   }
