@@ -257,7 +257,6 @@ Vorschlag: `searchable` und den Teilbaum von `startPage` schon im SQL einschrän
 - [cms.cont.search](../../module/cms.cont.search/plugin.ts#L131): Die Brotkrümel erkennen die Startseite an der festen ID 1.
 - [cron-Backend](../../module/cms.backend.system.cron/pub/main.css#L10): `--color-dimmed` ist nirgends definiert, auch nicht in u2. Die Regel für `small` wirkt nicht.
 - Rund 1100 `t`-Texte haben in keiner `locale/de.json` eine Übersetzung (statisch gezählt, einige Fehltreffer). Kundschaft sieht davon z. B. [fin.my.invoices](../../fin/cms.cont.fin.my.invoices/pub/main.js#L26), [fin.my.subscriptions](../../fin/cms.cont.fin.my.subscriptions/pub/main.js#L21), [auth.webauthn](../../module/auth.webauthn/pub/stepup.js#L9), [Login](../../module/cms.cont.login.password/plugin.ts#L42), [oauth_server](../../module/oauth_server/lib/view.ts#L15), [Telegram](../../module/messaging.telegram/lib/webhook.ts#L54), [wp.comments](../../wp/cms.cont.wp.comments/plugin.ts#L34). Am meisten fehlt im Backend: `ai`, `iot`, `ai.agents`, `hosting.backup`.
-- [core/locale](../../module/core/locale/de.json) enthält rund 60 Texte, die im Repo niemand mehr benutzt (`APP-Path`, `Clear buckets`, `404 no referer` …). Der globale Namensraum ist Rückgriff für alle, Sites könnten sie also noch nutzen. Am 23.12.2026 geprüft: keine lokale Site nutzt einen davon, in 21 Sprachen zusammen rund 70 KB.
 
 ### 345. `wp`-Module: Redirects/Media/Shop/Workflow/SEO
 
