@@ -15,9 +15,4 @@ async function render(node: Node) {
 </section>`;
 }
 
-export const cms = {
-  node: {
-    render,
-    settingsSchema: sectionSettings,
-  },
-};
+export const cms = { node: { render, settingsSchema: sectionSettings } };

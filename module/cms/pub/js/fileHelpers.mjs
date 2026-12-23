@@ -1,9 +1,11 @@
 export async function qgfileUpload(file, name, options) {
   const fileName = file.name || 'file.' + file.type.replace(/.*\/([^ ;]+).*/, '$1');
-  if (isImage(file) && file.size > qgfileUpload.clientResizeSize) {
-    const img = await toImage(file);
+  // a gif may move, a canvas holds one picture
+  const img = isImage(file) && file.type !== 'image/gif' && file.size > qgfileUpload.clientResizeSize && await toImage(file);
+  if (img) {
     await scaleToArea(img, 3000 * 3000);
-    upload(await toBlob(img, file.type, 1));
+    const scaled = await toBlob(img, file.type, 1);
+    upload(scaled.size < file.size ? scaled : file);
   } else {
     upload(file);
   }
@@ -27,13 +29,14 @@ export function isImage(blob) {
   return blob.type ? blob.type.startsWith('image/') : /(jpg|jpeg|gif|png)$/i.test(blob.name);
 }
 
+/** `img` showing the blob; undefined if the browser can't read it (HEIC in Chrome). */
 export function toImage(blob, img = document.createElement('img')) {
   const url = URL.createObjectURL(blob);
   return new Promise(resolve => {
-    img.onload = () => {
+    img.onload = img.onerror = (e) => {
       URL.revokeObjectURL(url);
-      img.onload = null;
-      resolve(img);
+      img.onload = img.onerror = null;
+      resolve(e.type === 'load' ? img : undefined);
     };
     img.src = url;
   });

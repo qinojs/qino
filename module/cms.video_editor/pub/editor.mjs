@@ -399,8 +399,10 @@ async function boot(el) {
   // ── Save Project JSON ──────────────────────────────────────────────────────
   async function saveProject() {
     setStatus("Saving project…");
-    await veApi.project(fileId).put({ project: model.toJSON() });
-    model.markSaved();
+    try {
+      await veApi.project(fileId).put({ project: model.toJSON() });
+      model.markSaved();
+    } catch (e) { setStatus(`Not saved: ${e?.message || e}`); }
   }
 
   function savePosterFrame() {

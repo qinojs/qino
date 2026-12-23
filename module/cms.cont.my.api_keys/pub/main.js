@@ -9,6 +9,7 @@ const apiKeys = api["auth.api_keys"];
 
 initNode("cont.my.api_keys", async (el) => {
   const list  = el.querySelector("[data-list]");
+  if (!list) return; // signed out
   const form  = el.querySelector("[data-create]");
   const name  = el.querySelector("[data-name]");
   const token = el.querySelector("[data-token]");
@@ -34,8 +35,11 @@ initNode("cont.my.api_keys", async (el) => {
     const btn = e.target.closest("[data-del]");
     if (!btn) return;
     if (!confirm(del)) return;
-    const r = await apiKeys(btn.dataset.del).delete();
-    if (r.ok) btn.closest("[data-key]")?.remove();
+    msg.value = "";
+    try {
+      const r = await apiKeys(btn.dataset.del).delete();
+      if (r.ok) btn.closest("[data-key]")?.remove();
+    } catch (err) { msg.value = err.message; }
   });
 
   form.addEventListener("submit", async (e) => {

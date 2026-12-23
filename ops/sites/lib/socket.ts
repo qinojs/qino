@@ -23,19 +23,24 @@ async function line(sock: Socket, max = Infinity) {
   if (end > max) throw new Error("line too long"); // the newline may come with the last chunk
   async function* rest(): AsyncGenerator<Uint8Array> {
     if (end! + 1 < head.length) yield head.subarray(end! + 1);
-    for (let next; !(next = await chunks.next()).done;) yield next.value;
+    yield* chunks; // stopped early, it closes the socket
   }
   return { json: JSON.parse(DEC.decode(head.subarray(0, end))), rest: rest() };
 }
 
-/** Ask; rejects with the other side's error. `rest` is the stream of verbs that answer with one. */
+/** Ask; rejects with the other side's error. `rest` is the stream of verbs that answer with one; without it, `close`. */
 export async function open(path: string, verb: string, args: Record<string, unknown> = {}) {
   const sock = createConnection(path);
   sock.setTimeout(TIMEOUT, () => sock.destroy(new Error(`${path} timed out`)));
   sock.write(JSON.stringify({ ...args, verb }) + "\n");
-  const { json, rest } = await line(sock);
-  if (!json.ok) throw new Error(json.error);
-  return { data: json.data as unknown, rest };
+  try {
+    const { json, rest } = await line(sock);
+    if (!json.ok) throw new Error(json.error);
+    return { data: json.data as unknown, rest, close: () => sock.destroy() };
+  } catch (e) {
+    sock.destroy();
+    throw e;
+  }
 }
 
 /** Answer on a socket that its owner and group may open. */

@@ -1,7 +1,7 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
-import { renderPager, sitePages } from "../wp.workflow/mod.ts";
+import { paginate, renderTabs, sitePages } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString } from "@qino/qino";
@@ -37,8 +37,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const filter = ctx.req.query.show ?? "all";
   const search = (ctx.req.query.q ?? "").trim().toLowerCase();
-  const pageNo = Math.max(1, Number(ctx.req.query.p) | 0);
-  const PER_PAGE = 25;
   const pages = await sitePages(node.app, 500);
 
   const langCounts = new Map<string, number>(langs.map((l) => [l, 0]));
@@ -66,10 +64,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     matched.push(item);
   }
 
-  const totalPages = Math.max(1, Math.ceil(matched.length / PER_PAGE));
-  const curPage = Math.min(pageNo, totalPages);
+  const { visible: shown, pager } = paginate(matched, ctx.req.query.p);
   const visible = await Promise.all(
-    matched.slice((curPage - 1) * PER_PAGE, curPage * PER_PAGE).map(async (item) => ({
+    shown.map(async (item) => ({
       ...item,
       values: await Promise.all(item.values.map(async (v) => ({ ...v, url: v.val ? await item.p.url(v.lang) : "" }))),
     })),
@@ -94,12 +91,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const url = await (await node.page()).url();
   const link = (show: string, p?: number) => backend.toUrl(url, { show, ...search && { q: search }, ...p && { p } });
-  const tabs = ([
+  const tabs = renderTabs(filter, link, [
     ["all", "All", pages.length],
     ["missing", "Missing Translations", missingPages],
-  ] as const).map(([key, label, n]) =>
-    html`<a href="${link(key)}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
-  );
+  ]);
 
   const langHeaders = langs.map((l) => {
     const done = langCounts.get(l) ?? 0;
@@ -111,7 +106,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <div class=-head>${t`Page Translation Matrix`} (${pages.length} ${t`pages`} × ${langs.length} ${t`languages`})</div>
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     <div class=wp-toolbar>
-      <nav class=wp-tabs>${tabs}</nav>
+      ${tabs}
       <form method=get>${backend.toFields(url)}
         <input type=hidden name=show value="${filter}">
         <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search pages`}…">
@@ -122,7 +117,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <thead><tr><th>${t`Page`}${langHeaders}</tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    ${renderPager(curPage, totalPages, matched.length, (p) => link(filter, p), t)}
+    ${pager((p) => link(filter, p), t)}
   </div>`;
 }
 

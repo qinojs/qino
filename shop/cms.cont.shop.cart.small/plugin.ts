@@ -17,10 +17,10 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const lines = order ? await order.lines() : [];
   if (!lines.length) return html.async`<div class=-empty>${t`Your shopping cart is empty`}</div>`;
 
-  const currency = await order!.currencyRow();
+  const mode = String(node.settings.mode() ?? "short"), short = mode === "short"; // the count needs no prices
+  const currency = short ? undefined : await order!.currencyRow();
+  const total = short ? 0 : (await order!.totals()).total;
   const money = (v: number) => currency?.show(v) ?? v;
-  const mode = String(node.settings.mode() ?? "short");
-  const total = mode === "short" ? 0 : (await order!.totals()).total; // the count needs no prices
   const page = Number(node.settings.cart() || 0);
   const url = page ? await (await node.cms.node(page)).exists()?.url() ?? "" : "";
 

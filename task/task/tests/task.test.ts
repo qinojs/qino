@@ -59,7 +59,7 @@ test("a task moves under another of one's own, never below itself", () => withAp
 }));
 
 test("a due that is no date is refused", () => withApp(async (app) => {
-  for (const due of ["2026-02-30", "2026-12-24T25:00", "soon"]) assertEquals(await add(app, 7, { title: "a", due }), undefined);
+  for (const due of ["2026-02-30", "2026-12-24T25:00", "2026-12-24 (soon)", "soon"]) assertEquals(await add(app, 7, { title: "a", due }), undefined);
   for (const due of ["", "2026-02-28", "2026-12-24T09:00[Europe/Zurich]"]) assertEquals(typeof await add(app, 7, { title: "a", due }), "number");
 }));
 

@@ -1,4 +1,4 @@
-import { Access, s } from "@qino/qino";
+import { Access, ApiError, s } from "@qino/qino";
 
 import { deliver, isSafeWebhookUrl } from "./mod.ts";
 
@@ -74,7 +74,7 @@ export const api: ApiTree = {
       }),
       execute: async ({ name, url, events, secret }: { name: string; url: string; events?: string; secret?: string }, ctx: Ctx) => {
         const cleanUrl = url.trim();
-        if (!isSafeWebhookUrl(cleanUrl)) throw new Error("Webhook URL must start with http:// or https://");
+        if (!isSafeWebhookUrl(cleanUrl)) throw new ApiError(422, "Webhook URL must start with http:// or https://");
         const id = await ctx.app.db.table("wp_webhook").insert({
           name: name.trim() || "Webhook",
           url: cleanUrl,

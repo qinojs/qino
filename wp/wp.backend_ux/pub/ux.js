@@ -36,6 +36,7 @@ if (cfg) {
 
     const load = async (q) => {
       const items = await fetch(`${cfg.searchUrl}?q=${encodeURIComponent(q)}`).then((r) => r.json()).catch(() => []);
+      if (q !== input.value) return; // typed on meanwhile
       list.innerHTML = "";
       activeIdx = 0;
       for (const item of items) {

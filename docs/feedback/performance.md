@@ -23,9 +23,8 @@ Remaining server and frontend/browser performance improvements measured against 
 
 1. **Only populate `csrfToken` in `App.ts` when scripts are present**  
    [App.ts#L204-L208](../../module/core/lib/App.ts#L204-L208) reads `ctx.csrfToken` unconditionally, triggering an extra `UPDATE sess` for new visitors even on script-free pages (e.g. `cms.layout.fast`).
-2. **Parallelize `CMS.filter()` and `hreflang` URL generation**  
+2. **Parallelize `CMS.filter()`**  
    - [CMS.ts#L159-L169](../../module/cms/lib/CMS.ts#L159-L169): sequential `for ... await` over child nodes (`isReadable()`, `access()`, `title()`).
-   - [render.ts#L59-L60](../../module/cms/lib/render.ts#L59-L60): sequential `for (const l of langs) await speaker.url(l)` for `rel="alternate"` links.
 3. **Lazy session & lazy client on anonymous cookieless GETs**  
    [SessionManager.ts#L135-L142](../../module/core/lib/SessionManager.ts#L135-L142), [init.ts#L24-L33](../../module/core/lib/ctx/init.ts#L24-L33) — currently runs 2 blocking DB `INSERT`s (`client` + `sess`) for every first-time visitor or bot. Deferring until write/auth cuts **−50% cold p95 / +39% cold req/s** (adds complexity in `core`).
 4. **Access-log batching (with lazy `ctx.logId`)**  
@@ -39,7 +38,7 @@ Remaining server and frontend/browser performance improvements measured against 
 | --- | ---: | ---: | ---: | ---: |
 | 298. Browser-Seiten laden mehr JS als sie brauchen | **** | *** | 12 | ±0 |
 | 306. 3 DB-Queries pro anonymem Request nach Session-Ablauf | **** | *** | 12 | +20 |
-| 338. Prozessweite `Map`-Caches ohne Eviction & unbegrenzter NDJSON-Puffer | *** | ** | 12 | +50 |
+| 338. Prozessweite `Map`-Caches ohne Eviction | *** | ** | 12 | +50 |
 | 317. Ungecachte Disk-I/O & `magick identify` im Request-Pfad | *** | *** | 9 | +40 |
 | 341. Request-Pfad & N+1 in CMS/Core (`Node.html`, `dbfiles`, `dbtable`, `Intl`, DNS) | *** | *** | 9 | +50 |
 | 171. CMS-Baum macht N+1-Queries | **** | **** | 8 | +140 |
@@ -68,11 +67,10 @@ Ziel: so schnell laden, wie es technisch geht. Leitlinien:
 
 [login.ts#L39-L45](../../module/core/lib/auth/login.ts#L39-L45), [L64-L69](../../module/core/lib/auth/login.ts#L64-L69): Bleibt `client.usr_id` bei `save_login = false` gesetzt, prüft jeder anonyme Folgerequest erneut gegen die DB. Gleiche Stelle wie „Remember-Me" in [issues.md](issues.md).
 
-### 338. Prozessweite `Map`-Caches ohne Eviction & unbegrenzter NDJSON-Puffer
+### 338. Prozessweite `Map`-Caches ohne Eviction
 
 - Unbegrenzte `Map`-Caches ohne Eviction: [locale.currency/lib/rates.ts#L72-L86](../../module/locale.currency/lib/rates.ts#L72-L86) (`days`), [cms.cont.map.openstreet/lib/geocode.ts#L35](../../module/cms.cont.map.openstreet/lib/geocode.ts#L35) (`misses`), [cms.templateParser/mod.ts#L11-L23](../../module/cms.templateParser/mod.ts#L11-L23) (Remote-Templates), [cms.image/imageData.ts#L10](../../module/cms.image/imageData.ts#L10) (`read`-Map), [auth.oauth/lib/provider.ts#L20](../../module/auth.oauth/lib/provider.ts#L20) (`discoveryCache`, auch ohne TTL), [dashboard.calendar/plugin.ts#L34,L115](../../extras/cms.cont.dashboard.calendar/plugin.ts#L34) (`fetched`).
 - Dasselbe pro `App`: [DbTextManager.ts#L9](../../module/core/lib/DbTextManager.ts#L9), [DbFileManager.ts#L35](../../module/core/lib/DbFileManager.ts#L35) und [CMS.ts#L30-L32](../../module/cms/lib/CMS.ts#L30-L32) (`#nodes`, `#idsByUrl`) wachsen mit dem Inhalt der Site. Vorbilder: `DbTable.#rows` (`WeakRef`), `SessionManager.#cache` (`MAX_CACHED`).
-- [ops/cms.backend.hosting.backup/host/helper.ts#L634-L650](../../ops/cms.backend.hosting.backup/host/helper.ts#L634-L650): unbegrenzter `restic`-NDJSON-Puffer.
 
 ### 317. Ungecachte Disk-I/O & `magick identify` im Request-Pfad
 
@@ -106,6 +104,7 @@ Vorschlag: Teilbäume ebenenweise laden, Titel/Access gebündelt holen oder die 
 - Die [WordPress-Beitragsliste](../../wp/cms.backend.cms.wp_posts/plugin.ts#L192) prüft für jede geladene Seite `isPublic()`, zeigt aber nur 25.
 - [tableStatus](../../module/cms.backend.superuser.db/lib/tableStatus.ts#L37) zählt unter SQLite jede Tabelle der Übersicht mit `COUNT(*)` und `dbstat`, bei grossen Datenbanken beides ein voller Durchlauf.
 - Backend-Seiten stellen beim Rendern dieselbe Abfrage mehrfach, weil Seite und Teil je für sich laden. Gemessen: [forms()](../../module/cms.backend.cms.form/render.ts#L16) und [capabilities()](../../module/cms.backend.ai/render.ts#L27) je dreimal, [accessGroups()](../../module/cms.backend.cms.tree.access/plugin.ts#L17) zweimal, dort dazu eine Abfrage pro Seite. Kleine Tabellen, darum wenig dringend.
+- Die [Datenpunkt-Seite](../../iot/cms.backend.iot/datapoints.ts#L172) lädt alle Messwerte der letzten 24 Stunden und zeigt 20. Bei mehr als 100 000 fehlt die Tabelle ohne Meldung.
 - Der Shop fragt pro Produkt einer Liste [variants()](../../shop/cms.shop/lib/rows.ts#L93) einzeln ab ([cms.cont.shop.product](../../shop/cms.cont.shop.product/plugin.ts#L29)), auf öffentlichen Seiten.
 - [rowLink](../../fin/cms.backend.fin/mod.ts#L181) und `refLink` suchen für jede Tabellenzeile die Zielseite neu ([toModuleUrl](../../module/cms.backend/lib/backend.ts#L107) → [nodeByModule](../../module/cms/lib/CMS.ts#L77), ungecacht). Gemessen: 25 Zeilen ergeben in `fin.bank` und `fin.subscription` 25 gleiche Abfragen. Den Link einmal vor der Schleife holen, wo das Ziel fix ist.
 

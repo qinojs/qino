@@ -60,20 +60,37 @@ export function publicAuthorName(
   return raw.includes("@") ? raw.split("@")[0] || fallback : raw;
 }
 
-/** Shared backend pagination bar for WP admin tables. */
-export function renderPager(
-  curPage: number,
-  totalPages: number,
-  totalItems: number,
-  link: (page: number) => string,
-  t: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<string>,
-): Promise<HtmlString> | "" {
-  if (totalPages <= 1) return "";
-  return html.async`<div class="wp-toolbar wp-pager">
-    <small>${t`Page`} ${curPage} / ${totalPages} (${totalItems})</small>
+type T = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<string>;
+
+/** Shared filter tabs of the WP admin tables: `[key, label, count]` each. */
+export const renderTabs = (active: string, link: (key: string) => string, tabs: [string, unknown, number][]): Promise<HtmlString> =>
+  html.async`<nav class=wp-tabs>${tabs.map(([key, label, n]) =>
+    html.async`<a href="${link(key)}" class="${active === key ? "-active" : ""}">${label} <small>(${n})</small></a>`)}</nav>`;
+
+/** Shared dialog of the WP admin tables; `button` stands next to Cancel. */
+export const renderDialog = (id: string, title: unknown, body: unknown, button: unknown, t: T): Promise<HtmlString> =>
+  html.async`<dialog id="${id}" closedby=any aria-labelledby="${id}-t" style="width:min(36rem, 92vw)">
+    <header>
+      <strong id="${id}-t">${title}</strong>
+      <button type=button class=u2-unstyle command=close commandfor="${id}" aria-label="${t`Close`}">×</button>
+    </header>
+    ${body}
+    <footer style="justify-content:flex-end">
+      <button type=button class=u2-unstyle command=close commandfor="${id}">${t`Cancel`}</button>
+      ${button}
+    </footer>
+  </dialog>`;
+
+/** The rows of one page of a WP admin table, and the pagination bar for it. */
+export function paginate<Item>(items: Item[], page: unknown, perPage = 25) {
+  const totalPages = Math.max(1, Math.ceil(items.length / perPage));
+  const curPage = Math.min(Math.max(1, Number(page) | 0), totalPages);
+  const pager = (link: (page: number) => string, t: T): Promise<HtmlString> | "" => totalPages <= 1 ? "" : html.async`<div class="wp-toolbar wp-pager">
+    <small>${t`Page`} ${curPage} / ${totalPages} (${items.length})</small>
     <div class=u2-flex style="--u2-Gap:.4rem; align-items:center">
       ${curPage > 1 ? html.async`<a href="${link(curPage - 1)}">← ${t`Previous`}</a>` : ""}
       ${curPage < totalPages ? html.async`<a href="${link(curPage + 1)}">${t`Next`} →</a>` : ""}
     </div>
   </div>`;
+  return { visible: items.slice((curPage - 1) * perPage, curPage * perPage), pager };
 }

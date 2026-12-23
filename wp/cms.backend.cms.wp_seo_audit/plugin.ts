@@ -2,7 +2,7 @@ import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import { text as seoText } from "@qino/qino/cms.seo";
 
-import { renderPager, sitePages } from "../wp.workflow/mod.ts";
+import { paginate, renderDialog, renderTabs, sitePages } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString } from "@qino/qino";
@@ -54,8 +54,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const origin = originRaw.replace(/\/$/, "");
   const filter = ctx.req.query.level ?? "all";
   const search = (ctx.req.query.q ?? "").trim().toLowerCase();
-  const pageNo = Math.max(1, Number(ctx.req.query.p) | 0);
-  const PER_PAGE = 25;
 
   const counts = { good: 0, warn: 0, bad: 0, muted: 0 };
   const audited = await Promise.all(pages.map(async (p) => {
@@ -84,10 +82,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     matched.push(item);
   }
 
-  const totalPages = Math.max(1, Math.ceil(matched.length / PER_PAGE));
-  const curPage = Math.min(pageNo, totalPages);
+  const { visible: shown, pager } = paginate(matched, ctx.req.query.p);
   const visible = await Promise.all(
-    matched.slice((curPage - 1) * PER_PAGE, curPage * PER_PAGE).map(async (item) => ({ ...item, url: await item.p.url() })),
+    shown.map(async (item) => ({ ...item, url: await item.p.url() })),
   );
 
   const LEVEL_COLOR: Record<string, string> = { good: "var(--green)", warn: "var(--orange)", bad: "var(--red)", muted: "var(--gray)" };
@@ -107,12 +104,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <td style="white-space:nowrap"><button type=button command=show-modal commandfor="${dlgId}">${t`Edit SEO`}</button>
     </tr>`);
 
-    dialogs.push(html.async`<dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(36rem, 92vw)">
-      <header>
-        <strong id="${dlgId}-t">${t`SEO Metadata`} · ${title}</strong>
-        <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
-      </header>
-      <div>
+    dialogs.push(renderDialog(dlgId, html.async`${t`SEO Metadata`} · ${title}`, html.async`<div>
         <div class=wp-serp style="margin-bottom:.85rem">
           <div class=-url>${origin}/${seoUrl}</div>
           <div class=-title>${title}</div>
@@ -129,24 +121,17 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
             <input type=checkbox name=seo_searchable value=1${searchable ? " checked" : ""}> ${t`Allow search indexing`}
           </label>
         </form>
-      </div>
-      <footer style="justify-content:flex-end">
-        <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
-        <button form="${dlgId}-f" name=save_seo value="${p.id}">${t`Save SEO`}</button>
-      </footer>
-    </dialog>`);
+      </div>`, html.async`<button form="${dlgId}-f" name=save_seo value="${p.id}">${t`Save SEO`}</button>`, t));
   }
 
   const url = await (await node.page()).url();
   const link = (level: string, p?: number) => backend.toUrl(url, { level, ...search && { q: search }, ...p && { p } });
-  const tabs = ([
+  const tabs = renderTabs(filter, link, [
     ["all", "All", counts.good + counts.warn + counts.bad + counts.muted],
     ["issues", "Needs Work", counts.warn + counts.bad],
     ["good", "Good", counts.good],
     ["muted", "noindex", counts.muted],
-  ] as const).map(([key, label, n]) =>
-    html`<a href="${link(key)}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
-  );
+  ]);
 
   return html.async`<div class=u2-card>
     <div class=-head>${t`SEO Audit & Google SERP Preview`}
@@ -158,7 +143,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </div>
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     <div class=wp-toolbar>
-      <nav class=wp-tabs>${tabs}</nav>
+      ${tabs}
       <form method=get>${backend.toFields(url)}
         <input type=hidden name=level value="${filter}">
         <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search pages`}…">
@@ -169,7 +154,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <thead><tr><th>Score<th>${t`SERP Preview`}<th>${t`Recommendations`}<th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    ${renderPager(curPage, totalPages, matched.length, (p) => link(filter, p), t)}
+    ${pager((p) => link(filter, p), t)}
     ${dialogs}
   </div>`;
 }

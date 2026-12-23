@@ -75,7 +75,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // 2. Regex / Wildcard / 410 redirect rules evaluated on route (cached per App).
   app.on("route", async ({ ctx }) => {
     const path = ctx.req.appPath;
-    if (!path || path.startsWith("api/") || path.startsWith("backend")) return;
+    if (!path || /^(api|backend)(\/|$)/.test(path)) return;
 
     const rules = await getActiveRules(app);
     for (const rule of rules) {

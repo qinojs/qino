@@ -169,7 +169,7 @@ const drop = async e => {
     return;
   }
   const res = await api.cms.node(pid).files.post({ file: fileUrl });
-  if (!/(jpg|jpeg|gif|png)$/i.test(fileUrl)) return;
+  if (!/(jpg|jpeg|gif|png|webp|avif|svg)$/i.test(fileUrl)) return;
   const img = document.createElement('img');
   img.src = res.url+'/'+res.name;
   const r = getSelection().getRangeAt(0);

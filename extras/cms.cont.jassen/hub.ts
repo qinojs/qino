@@ -255,8 +255,8 @@ export class JassHub {
     }[] = [];
 
     for (const table of this.#tables.values()) {
-      if (table.nodeId !== nodeId) continue;
-      if (coords && table.location) {
+      // Without client coordinates we never expose location-pinned tables
+      if (table.nodeId === nodeId && coords && table.location) {
         const dist = distanceMeters(coords.lat, coords.lon, table.location.lat, table.location.lon);
         if (dist <= radius) {
           results.push({
@@ -268,9 +268,6 @@ export class JassHub {
             distance: dist,
           });
         }
-      } else if (!coords && table.location) {
-        // Without client coordinates we never expose location-pinned tables
-        continue;
       }
     }
 
@@ -350,6 +347,7 @@ export class JassHub {
     const idx = table.players.findIndex((p) => p.id === playerId);
     if (idx < 0) return { ok: true };
     table.players.splice(idx, 1);
+    if (idx < table.turn) table.turn--;
     if (table.turn >= table.players.length) table.turn = 0;
     const hasHumans = table.players.some((p) => !p.isBot);
     if (!hasHumans) {
@@ -391,8 +389,9 @@ export class JassHub {
   removeBots(code: string, playerId: string) {
     const table = this.#get(code);
     seatIndex(table, playerId);
+    const current = table.players[table.turn];
     table.players = table.players.filter((p) => !p.isBot);
-    if (table.turn >= table.players.length) table.turn = 0;
+    table.turn = Math.max(0, table.players.indexOf(current));
     return this.#emit(table, playerId);
   }
 

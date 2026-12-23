@@ -118,6 +118,7 @@ test("auth.oauth: allowed_domains rejects a foreign e-mail but spares an existin
   const p = { ...PROVIDER, allowed_domains: "example.com" };
   assertEquals(await resolveUser(ctxWith(fakeDb({ usr: 3 })), p, github({ email: "kim@other.com" })), 0);
   assertEquals(await resolveUser(ctxWith(fakeDb({ link: 7 })), p, github({ email: "" })), 7); // Apple stops sending one
+  assertEquals(await resolveUser(ctxWith(fakeDb({ usr: 3 })), { ...p, allowed_domains: "Other.com" }, github({ email: "kim@other.com" })), 3);
 });
 
 test("auth.oauth: identity reads the id of both provider kinds", () => {

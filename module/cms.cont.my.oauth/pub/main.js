@@ -9,6 +9,7 @@ const oauth = api["auth.oauth"];
 
 initNode("cont.my.oauth", async (el) => {
   const list = el.querySelector("[data-links]");
+  if (!list) return; // signed out
   const msg = el.querySelector(".-msg");
   const [connected, lastUsed, never, del, delConfirm, empty, error] = await Promise.all([
     t`Connected`,

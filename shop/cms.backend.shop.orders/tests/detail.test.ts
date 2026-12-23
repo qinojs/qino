@@ -10,7 +10,7 @@ test("an order's articles lead to the product in the backend and online, as far 
   await withShop(["cms.backend", "cms.backend.shop", "cms.backend.shop.orders", "cms.backend.shop.products"], async (app) => {
     await app.db.table("page").insert({ id: 11, name: "Old cup", access: 1, online_start: 1, online_end: 2 });
     await app.db.table("shop_product").insert({ id: 11, price: 100 });
-    await app.db.table("shop_order").insert({ id: 1, status: "ordered", currency: "CHF", total: 300, ordered: 1 });
+    await app.db.table("shop_order").insert({ id: 1, status: "ordered", currency: "CHF", total: 300, ordered: 1, bill: JSON.stringify({ name: "Acme", organization: "Acme", givenName: "Ann", familyName: "Lee" }) });
     for (const [product_id, name] of [[10, "Cup"], [11, "Offline"], [999, "Gone"]] as const) {
       await app.db.table("shop_order_line").insert({ order_id: 1, product_id, name, quantity: 1, price: 100 });
     }
@@ -23,6 +23,7 @@ test("an order's articles lead to the product in the backend and online, as far 
       assertStringIncludes(out, link(10, "Cup"));
       assertStringIncludes(out, link(11, "Offline"));
       assertStringIncludes(out, "<td>Gone<div");
+      assertStringIncludes(out, "Acme<br>Ann Lee<br>"); // the company once, and who it is for
       assert(out.split("icon=open_in_new").length === 2); // only the one that is online
     });
   });

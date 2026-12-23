@@ -158,7 +158,7 @@ async function fileTile(f: Field, app: App, shown: string, [w, h]: number[], lin
 const digits = (f: Field) => Number(f.column.length.split(",")[1] ?? 2);
 function decimal(f: Field, v: unknown) {
   if (v == null || v === "") return "";
-  return Number(v).toFixed(digits(f)).replace(/\B(?=(\d{3})+(?!\d))/g, "'");
+  return Number(v).toFixed(digits(f)).replace(/(?<!\.\d*)\B(?=(\d{3})+(?!\d))/g, "'");
 }
 /** `size` as `30x20`, else the defaults. */
 const size = (f: Field, w: number, h: number) => {

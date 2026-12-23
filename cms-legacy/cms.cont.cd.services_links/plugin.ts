@@ -9,8 +9,4 @@ async function render(node: Node, data: { ctx: Ctx }) {
   return await siteTemplate(node, data) ?? "";
 }
 
-export const cms = {
-  node: {
-    render,
-  },
-};
+export const cms = { node: { render } };

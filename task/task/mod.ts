@@ -70,8 +70,8 @@ function stored(due: string): string | undefined {
   try {
     if (due.includes("[")) return Temporal.ZonedDateTime.from(due).toString({ smallestUnit: "minute" });
     if (!due) return due;
-    Temporal.PlainDate.from(due.slice(0, 10)); // throws for a day there is not
-    return Number.isNaN(Date.parse(due)) ? undefined : due;
+    Temporal.PlainDateTime.from(due.replace(/z$/i, "")); // throws for a day there is not
+    return due;
   } catch {
     return;
   }

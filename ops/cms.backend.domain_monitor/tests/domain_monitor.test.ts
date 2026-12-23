@@ -202,6 +202,7 @@ test("cms.backend.domain_monitor: SPF and DMARC are read by value, not by presen
   assertEquals(spf(["v=spf1 +all"]).error, "+all accepts every sender");
   assertEquals(spf(["v=spf1 -all", "v=spf1 ~all"]).error, "multiple SPF records");
   assertEquals(spf(["v=spf1 ip4:192.0.2.1"]).error, "no all mechanism");
+  assertEquals(spf(["v=spf1 redirect=_spf.example.com"]).error, "", "another record has the policy");
   assertEquals(spf(["some other txt record"]).record, "");
 
   assertEquals(dmarc(["v=DMARC1; p=reject; rua=mailto:a@b.c"]).policy, "reject");

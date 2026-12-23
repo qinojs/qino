@@ -23,6 +23,10 @@ test("stock blocks what is not there and is taken off when ordered; none is not 
       assertEquals(await line.solve("set quantity"), true); // the way out it offers: what is left
       assertEquals(Number(line.quantity), 2);
       assertEquals(Object.keys(await line.solutions()), []);
+      const other = await order.add(product, { variant: await product.variant(variant), data: { color: "red" } });
+      assertEquals(Object.keys(await line.errors()), ["out of stock"], "both lines take from the same stock");
+      await order.remove(other);
+      assertEquals(Object.keys(await line.errors()), []);
       await order.setParty("bill", { name: "Anna", address: { addressCountry: "CH" } });
       assertEquals((await order.place()).ok, true);
       assertEquals(Number((await product.variant(variant))!.$get("stock")), 0);

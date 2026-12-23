@@ -3,7 +3,7 @@ import { backend } from "@qino/qino/cms.backend";
 
 import { setPagePassword } from "../wp.password/mod.ts";
 import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
-import { createPreviewToken, renderPager, sitePages, upsertPageMeta as upsertMeta } from "../wp.workflow/mod.ts";
+import { createPreviewToken, paginate, renderDialog, renderTabs, sitePages, upsertPageMeta as upsertMeta } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString, Row } from "@qino/qino";
@@ -185,8 +185,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const filter = ctx.req.query.status ?? "all";
   const catFilter = (ctx.req.query.cat ?? "").trim();
   const search = (ctx.req.query.q ?? "").trim().toLowerCase();
-  const pageNo = Math.max(1, Number(ctx.req.query.p) | 0);
-  const PER_PAGE = 25;
 
   const counts = { all: 0, published: 0, draft: 0, pending: 0, sticky: 0 };
   const candidates = allPages.filter((p) => !p.vs.name || p.vs.searchable);
@@ -211,9 +209,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const titles = await Promise.all(matched.map((m) => m.p.showTitle().then((t) => t.plain() || String(m.p.vs.name || `#${m.p.id}`))));
     pageSlice = matched.filter((_, i) => titles[i].toLowerCase().includes(search));
   }
-  const totalPages = Math.max(1, Math.ceil(pageSlice.length / PER_PAGE));
-  const curPage = Math.min(pageNo, totalPages);
-  const visibleRows = pageSlice.slice((curPage - 1) * PER_PAGE, curPage * PER_PAGE);
+  const { visible: visibleRows, pager } = paginate(pageSlice, ctx.req.query.p);
 
   const resolvedRows = await Promise.all(visibleRows.map(async (row) => {
     const [titleObj, url] = await Promise.all([row.p.showTitle(), row.p.url()]);
@@ -251,12 +247,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <td><small class=u2-badge style="--color:var(--${status === "published" ? "green" : status === "pending" ? "orange" : "gray"})">${statusLabel}</small>
     </tr>`);
 
-    dialogs.push(html.async`<dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(36rem, 92vw)">
-      <header>
-        <strong id="${dlgId}-t">${t`Quick Edit`} · ${title}</strong>
-        <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
-      </header>
-      <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
+    dialogs.push(renderDialog(dlgId, html.async`${t`Quick Edit`} · ${title}`, html.async`<form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
         <label>${t`Title`} <input name=qe_title value="${title}" required autofocus></label>
         <div class=u2-grid style="--u2-Gap:.75rem">
           <label>${t`Status`}
@@ -282,32 +273,25 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <label style="display:inline-flex;align-items:center;gap:.4rem"><input type=checkbox name=qe_sticky value=1${sticky ? " checked" : ""}> ${t`Pin to top`}</label>
           ${isProtected ? html.async`<label style="display:inline-flex;align-items:center;gap:.4rem"><input type=checkbox name=qe_remove_password value=1> ${t`Remove password`}</label>` : ""}
         </div>
-      </form>
-      <footer style="justify-content:flex-end">
-        <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
-        <button form="${dlgId}-f" name=quick_edit value="${p.id}">${t`Update`}</button>
-      </footer>
-    </dialog>`);
+      </form>`, html.async`<button form="${dlgId}-f" name=quick_edit value="${p.id}">${t`Update`}</button>`, t));
   }
 
   const url = await (await node.page()).url();
   const qs = (status: string, p?: number) => backend.toUrl(url, { status, ...catFilter && { cat: catFilter }, ...search && { q: search }, ...p && { p } });
-  const tabs = ([
+  const tabs = renderTabs(filter, qs, [
     ["all", t`All`, counts.all],
     ["published", t`Published`, counts.published],
     ["draft", t`Draft`, counts.draft],
     ["pending", t`Pending`, counts.pending],
     ["sticky", t`Pinned`, counts.sticky],
-  ] as const).map(([key, label, n]) =>
-    html.async`<a href="${qs(key)}" class="${filter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
-  );
+  ]);
 
   return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -main">
       <div class=-head>${t`All Posts & Pages`}</div>
       ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
       <div class=wp-toolbar>
-        <nav class=wp-tabs>${tabs}</nav>
+        ${tabs}
         <form method=get>${backend.toFields(url)}
           <input type=hidden name=status value="${filter}">
           ${allCategories.length ? html.async`<select name=cat aria-label="${t`Category`}">
@@ -338,7 +322,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         </tr></thead>
         <tbody>${items}</tbody>
       </table>
-      ${renderPager(curPage, totalPages, pageSlice.length, (p) => qs(filter, p), t)}
+      ${pager((p) => qs(filter, p), t)}
       ${dialogs}
     </div>
 
@@ -365,4 +349,4 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${Number(total)}</b> ${app.t`pages`}, <b>${Number(pending)}</b> ${app.t`in review`}</div>`;
 }
 
-export const cms = { node: { access: 1, render, js: ["pub/main.js"] } };
+export const cms = { node: { access: 1, render, js: ["../wp.workflow/pub/selectAll.js"] } };

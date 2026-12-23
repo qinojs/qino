@@ -68,7 +68,8 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
     if (filters.cat && !terms.some((t) => t.taxonomy === "category" && t.slug === filters.cat)) return null;
     if (filters.tag && !terms.some((t) => t.taxonomy === "tag" && t.slug === filters.tag)) return null;
     if (filters.author && authorId !== filters.author) return null;
-    if (filters.year && created) {
+    if (filters.year) {
+      if (!created) return null;
       const d = new Date(created * 1000);
       if (d.getUTCFullYear() !== filters.year) return null;
       if (filters.month && d.getUTCMonth() + 1 !== filters.month) return null;
@@ -123,7 +124,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const parentId = Number(page.vs.basis ?? 0);
     if (!parentId || !(await getBlogParentIds(app)).has(parentId)) return;
 
-    const origin = (await app.url().catch(() => ctx.req.url.origin + "/")).replace(/\/$/, "");
+    const root = await app.url().catch(() => ctx.req.url.origin + ctx.req.appUrl);
     const [titleObj, desc, seoUrl, img] = await Promise.all([
       page.showTitle(),
       seoText(page, "_description"),
@@ -133,11 +134,11 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const post: Record<string, unknown> = {
       "@type": "BlogPosting",
       headline: titleObj.plain() || page.vs.name || `#${page.id}`,
-      url: origin + ctx.req.appUrl + seoUrl,
+      url: root + seoUrl,
     };
     if (desc) post.description = desc;
     if (Number(page.vs.online_start) > 0) post.datePublished = new Date(Number(page.vs.online_start) * 1000).toISOString();
-    if (img) post.image = origin + await img.url();
+    if (img) post.image = new URL(await img.url(), root).href;
     jsonLd(ctx, post);
   }, { signal });
 
@@ -150,14 +151,14 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const node = await cmsOf(app).node(blogId);
     if (!node.exists() || node.vs.module !== "cms.cont.wp.blog" || !await node.isReadable()) return;
     const page = await node.page();
-    const origin = (await app.url().catch(() => ctx.req.url.origin + "/")).replace(/\/$/, "");
+    const root = await app.url().catch(() => ctx.req.url.origin + ctx.req.appUrl);
     const title = (await page.showTitle()).plain() || "Blog";
     const { posts } = await collectPosts(node, true, {});
 
     if (format === "json") {
       const items = await Promise.all(posts.slice(0, 30).map(async (p) => ({
         id: String(p.node.id),
-        url: origin + ctx.req.appUrl + await p.node.urlSeo(ctx.lang),
+        url: root + await p.node.urlSeo(ctx.lang),
         title: p.title,
         summary: p.excerpt,
         date_published: p.created ? new Date(p.created * 1000).toISOString() : undefined,
@@ -167,7 +168,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       throw new Output(JSON.stringify({
         version: "https://jsonfeed.org/version/1.1",
         title,
-        home_page_url: origin + ctx.req.appUrl + await page.urlSeo(ctx.lang),
+        home_page_url: root + await page.urlSeo(ctx.lang),
         items,
       }, null, 2), {
         headers: { "Content-Type": "application/feed+json; charset=utf-8" },
@@ -175,10 +176,10 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     }
 
     const rssItems = await Promise.all(posts.slice(0, 30).map(async (p) => {
-      const link = origin + ctx.req.appUrl + await p.node.urlSeo(ctx.lang);
+      const link = root + await p.node.urlSeo(ctx.lang);
       return `<item><title>${hee(p.title)}</title><link>${hee(link)}</link><guid>${hee(link)}</guid>${p.excerpt ? `<description>${hee(p.excerpt)}</description>` : ""}${p.created ? `<pubDate>${new Date(p.created * 1000).toUTCString()}</pubDate>` : ""}</item>`;
     }));
-    const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${hee(title)}</title><link>${hee(origin + "/")}</link>${rssItems.join("")}</channel></rss>`;
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${hee(title)}</title><link>${hee(root)}</link>${rssItems.join("")}</channel></rss>`;
     throw new Output(xml, {
       headers: { "Content-Type": "application/rss+xml; charset=utf-8" },
     });

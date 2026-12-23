@@ -17,7 +17,7 @@ initNode("cont.shop.buy", (form) => {
     if (errors.length) alert(`${form.dataset.errors}:\n\n${errors.join("\n")}`);
     // the order stands, only the payment did not start: ask, then try again, else on to the end
     let started = res;
-    while (started.paymentFailed && confirm(form.dataset.paymentFailed)) started = await pay(res.order, done);
+    while (started.paymentFailed && confirm(form.dataset.paymentFailed)) started = await pay(res.order, done).catch(() => started);
     if (started.redirect) location.href = started.redirect;
     else if (res.ok) location.href = done;
     else cms.reloadNode(cms.el.nid(form));

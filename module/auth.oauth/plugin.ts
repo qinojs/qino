@@ -67,7 +67,7 @@ export async function resolveUser(ctx: Ctx, p: any, id: ReturnType<typeof identi
   const db = ctx.app.db;
   const here = identified(ctx);
   // Refuse e-mails outside the allowed domains — but without an e-mail (Apple) keep existing links.
-  const domains = String(p.allowed_domains ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const domains = String(p.allowed_domains ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
   if (id.email && domains.length && !domains.includes(id.email.split("@")[1] ?? "")) return 0;
 
   if (id.sub) {

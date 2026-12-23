@@ -13,11 +13,14 @@ const cmCol  = editorEl.getAttribute('col')-1;
 
 function saveFile(content){
   btn.style.backgroundColor = '#fea';
+  btn.title = '';
   api.fileEditor.save.put({ file, content, exp, sig }).then(asw => {
-    if (asw) {
-      btn.style.backgroundColor = '';
-      btn.style.display = 'none';
-    }
+    if (!asw) throw new Error('Not saved: no access');
+    btn.style.backgroundColor = '';
+    btn.style.display = 'none';
+  }).catch(err => {
+    btn.style.backgroundColor = '#faa';
+    btn.title = err.message;
   });
 }
 

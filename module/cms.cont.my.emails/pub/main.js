@@ -11,6 +11,7 @@ const OTC = Object.assign(document.createElement("input"), { autocomplete: "one-
 
 initNode("cont.my.emails", async (el) => {
   const list = el.querySelector("[data-emails]");
+  if (!list) return; // signed out
   const form = el.querySelector("[data-add]");
   const msg = el.querySelector(".-msg");
   const single = el.hasAttribute("data-single");

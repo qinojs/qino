@@ -1,15 +1,14 @@
 import { html } from "@qino/qino";
 import { cmsCtx } from "@qino/qino/cms";
 
+import { startNode } from "../lib/startNode.ts";
+
 import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const active = cmsCtx(ctx).mainNode;
-  const startId = Number(await node.settings.startPage);
-  let start = startId ? await node.cms.node(startId) : await node.page();
-  const startLevel = Number(await node.settings.startLevel);
-  if (startLevel) start = await active.parent(startLevel) ?? start;
+  const start = await startNode(node, active);
   const invert = !!await node.settings.invertVisible;
   const maxLevel = Math.max(0, Number(await node.settings.level) || 0);
 

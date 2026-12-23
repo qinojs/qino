@@ -57,7 +57,9 @@ export default async function (widget, { node, signal }) {
     const add = form.querySelector('.-add');
     add.value && ref.redirects.post({ url: add.value });
   });
-  widget.on('input', '.-add', (inp) =>
-    api.cms['request-used'].get({ url: inp.value }).then(({ used }) => inp.style.borderColor = used ? 'red' : 'green'));
+  widget.on('input', '.-add', async (inp) => {
+    const url = inp.value, { used } = await api.cms['request-used'].get({ url });
+    if (url === inp.value) inp.style.borderColor = used ? 'red' : 'green'; // else typed on meanwhile
+  });
   widget.on('click', '.-delete', (td) => ref.redirects.delete({ url: td.closest('tr').getAttribute('itemid') }));
 }

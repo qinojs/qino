@@ -8,6 +8,7 @@ import { day, money } from "../../fin/pub/money.js";
 initNode("cont.fin.my.subscriptions", async (el) => {
   const node = api.cms.node(Number(cms.el.nid(el)));
   const list = el.querySelector("[data-subscriptions]");
+  if (!list) return; // signed out
   const msg = el.querySelector(".-msg");
   const [what, price, renews, ends, month, year, cancel, cancelConfirm, empty, error] = await Promise.all([
     t`Subscription`,

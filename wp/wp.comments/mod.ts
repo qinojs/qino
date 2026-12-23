@@ -1,4 +1,4 @@
-import { unixTime } from "@qino/qino";
+import { ApiError, unixTime } from "@qino/qino";
 
 import type { App } from "@qino/qino";
 
@@ -12,7 +12,7 @@ export async function submitComment(
 ): Promise<{ id: number; status: string }> {
   const cleanName = input.authorName.trim().slice(0, 120);
   const cleanBody = input.body.trim().slice(0, 4000);
-  if (!cleanName || !cleanBody) throw new Error("Author name and comment body are required.");
+  if (!cleanName || !cleanBody) throw new ApiError(422, "Author name and comment body are required.");
 
   const set = app.settings["wp.comments"];
   const maxLinks = Number(await set.maxLinks) || 0;

@@ -28,7 +28,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
   const t = node.app.t.in("cms.cont.wp.breadcrumb");
   const homeLabel = await t`Home`;
-  const origin = (await node.app.url().catch(() => ctx.req.url.origin + "/")).replace(/\/$/, "");
+  const root = await node.app.url().catch(() => ctx.req.url.origin + ctx.req.appUrl);
   const items = await Promise.all(crumbs.map(async (n, idx) => {
     const raw = (await n.showTitle()).plain();
     const title = n.id === 1
@@ -37,7 +37,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     return {
       title,
       url: await n.url(),
-      absUrl: origin + ctx.req.appUrl + await n.urlSeo(ctx.lang),
+      absUrl: root + await n.urlSeo(ctx.lang),
       current: idx === crumbs.length - 1 && n.id === page.id,
     };
   }));
@@ -54,7 +54,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     });
   }
 
-  return html`<u2-breadcrumb class="wp-breadcrumb u2-width" aria-label="Breadcrumb" style="--u2-breadcrumb-separator:'${sep.replaceAll("'", "\\'")}'">
+  return html`<u2-breadcrumb class="wp-breadcrumb u2-width" aria-label="Breadcrumb" style="--u2-breadcrumb-separator:'${sep.replace(/[\\']/g, "\\$&")}'">
     ${items.map((item) =>
       item.current
         ? html`<span aria-current=page>${item.title}</span>`

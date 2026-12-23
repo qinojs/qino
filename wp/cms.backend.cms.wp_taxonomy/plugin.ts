@@ -2,7 +2,7 @@ import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
 import { ensureTerm, slugify } from "../wp.taxonomy/mod.ts";
-import { renderPager } from "../wp.workflow/mod.ts";
+import { paginate, renderDialog, renderTabs } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString, Row } from "@qino/qino";
@@ -71,17 +71,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const taxFilter = ctx.req.query.tax ?? "all";
   const search = (ctx.req.query.q ?? "").trim().toLowerCase();
-  const pageNo = Math.max(1, Number(ctx.req.query.p) | 0);
-  const PER_PAGE = 30;
 
   const filtered = all.filter((r) =>
     (taxFilter === "all" || String(r.taxonomy) === taxFilter) &&
     (!search || `${r.name ?? ""} ${r.slug ?? ""} ${r.description ?? ""}`.toLowerCase().includes(search))
   );
   const ordered = orderHierarchical(filtered);
-  const totalPages = Math.max(1, Math.ceil(ordered.length / PER_PAGE));
-  const curPage = Math.min(pageNo, totalPages);
-  const visible = ordered.slice((curPage - 1) * PER_PAGE, curPage * PER_PAGE);
+  const { visible, pager } = paginate(ordered, ctx.req.query.p, 30);
 
   const blogNode = await node.cms.nodeByModule("cms.cont.wp.blog").catch(() => undefined);
   const blogUrl = blogNode ? await (await blogNode.page()).url() : "";
@@ -91,13 +87,11 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   const url = await (await node.page()).url();
   const link = (tax: string, p?: number) => backend.toUrl(url, { tax, ...search && { q: search }, ...p && { p } });
-  const tabs = ([
+  const tabs = renderTabs(taxFilter, link, [
     ["all", "All", all.length],
     ["category", "Categories", categories.length],
     ["tag", "Tags", tagCount],
-  ] as const).map(([key, label, n]) =>
-    html`<a href="${link(key)}" class="${taxFilter === key ? "-active" : ""}">${label} <small>(${n})</small></a>`
-  );
+  ]);
 
   const dialogs: ReturnType<typeof html.async>[] = [];
   const rows = visible.map(({ term, depth }) => {
@@ -111,12 +105,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       ? html`<a href="${backend.toUrl(blogUrl, { [filterParam]: term.slug })}" target=_blank>${countNum}</a>`
       : html`${countNum}`;
 
-    dialogs.push(html.async`<dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(36rem, 92vw)">
-      <header>
-        <strong id="${dlgId}-t">${t`Edit`} · ${term.name}</strong>
-        <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
-      </header>
-      <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
+    dialogs.push(renderDialog(dlgId, html.async`${t`Edit`} · ${term.name}`, html.async`<form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
         <div class=u2-grid style="--u2-Gap:.75rem">
           <label>${t`Name`} <input name=edit_name value="${term.name}" required autofocus></label>
           <label>${t`Slug`} <input name=edit_slug value="${term.slug}" required></label>
@@ -128,12 +117,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           </select>
         </label>
         <label>${t`Description`} <textarea name=edit_description rows=3>${term.description}</textarea></label>
-      </form>
-      <footer style="justify-content:flex-end">
-        <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
-        <button form="${dlgId}-f" name=update_term value="${tid}">${t`Update`}</button>
-      </footer>
-    </dialog>`);
+      </form>`, html.async`<button form="${dlgId}-f" name=update_term value="${tid}">${t`Update`}</button>`, t));
 
     return html.async`<tr>
       <td>
@@ -172,7 +156,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <div class="u2-card -main">
       <div class=-head>${t`Categories & Tags`}</div>
       <div class=wp-toolbar>
-        <nav class=wp-tabs>${tabs}</nav>
+        ${tabs}
         <form method=get>${backend.toFields(url)}
           <input type=hidden name=tax value="${taxFilter}">
           <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search terms`}…">
@@ -183,7 +167,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <thead><tr><th>${t`Name`}<th>${t`Taxonomy`}<th>${t`Description`}<th>${t`Slug`}<th>${t`Count`}</tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      ${renderPager(curPage, totalPages, ordered.length, (p) => link(taxFilter, p), t)}
+      ${pager((p) => link(taxFilter, p), t)}
       ${dialogs}
     </div>
   </div>`;

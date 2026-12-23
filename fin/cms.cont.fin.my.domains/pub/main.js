@@ -7,6 +7,7 @@ import { day, money } from "../../fin/pub/money.js";
 
 initNode("cont.fin.my.domains", async (el) => {
   const list = el.querySelector("[data-domains]");
+  if (!list) return; // signed out
   const [domain, billed, renews, alias, month, year, empty, error] = await Promise.all([
     t`Domain`,
     t`Billed by`,

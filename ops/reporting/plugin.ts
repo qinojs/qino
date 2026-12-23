@@ -78,6 +78,7 @@ export async function send(app: App, { signal }: { signal: AbortSignal }): Promi
     signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
   });
   if (!res.ok) throw new Error(`reporting server answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  await res.body?.cancel();
   await set.sent(last);
   await set.sentAt(unixTime());
 }

@@ -7,6 +7,7 @@ import { money } from "../../fin/pub/money.js";
 
 initNode("cont.fin.my.credit", async (el) => {
   const box = el.querySelector("[data-credit]");
+  if (!box) return; // signed out
   const msg = el.querySelector(".-msg");
   const [balance, empty, error] = await Promise.all([t`Credit`, t`No credit.`, t`Error loading.`]);
   try {

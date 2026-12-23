@@ -21,7 +21,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 
   app.on("route", async ({ ctx }) => {
     const path = ctx.req.appPath;
-    if (path.startsWith("api/") || path.startsWith("backend") || path.startsWith("dbFile/")) return;
+    if (path.startsWith("api/") || path.startsWith("dbFile/")) return;
 
     const protectedIds = await getProtectedPageIds(app);
     if (!protectedIds.size) return;

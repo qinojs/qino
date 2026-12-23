@@ -24,7 +24,10 @@ export const levelBadges = (rows) => [1, 2, 3]
 
 /** Search field plus the table it refills. `load` returns the rendered rows. */
 export const searchable = (widget, load) =>
-  widget.on('input', '.-search', async (inp) => widget.querySelector('.-rows').innerHTML = await load(inp.value));
+  widget.on('input', '.-search', async (inp) => {
+    const search = inp.value, rows = await load(search);
+    if (search === inp.value) widget.querySelector('.-rows').innerHTML = rows; // else typed on meanwhile
+  });
 
 /** One radio per level up to `max`; higher levels stay empty cells. */
 export const radios = (name, access, max = 3, label = '') => HEAD().map((head, v) => v > max ? html`<td>` :

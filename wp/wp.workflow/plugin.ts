@@ -1,4 +1,4 @@
-import { Access, requestStorage, s, unixTime } from "@qino/qino";
+import { Access, ApiError, requestStorage, s, unixTime } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 
 import { createPreviewToken, upsertPageMeta } from "./mod.ts";
@@ -74,17 +74,18 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   }, { signal });
 }
 
+const canEdit = async ({ pageId }: Record<string, unknown>, ctx: Ctx) => await (await cms(ctx.app).node(Number(pageId))).access() >= 2;
+
 export const api: ApiTree = {
   preview: {
     post: {
       description: "Create a shareable preview token for a page",
       access: Access.USER,
       input: s.object({ pageId: s.number(), ttlHours: s.optional(s.number()) }),
+      guard: canEdit,
       execute: async ({ pageId, ttlHours }: { pageId: number; ttlHours?: number }, ctx: Ctx) => {
-        const node = await cms(ctx.app).node(pageId);
-        if (await node.access() < 2) return { ok: false, error: "Forbidden" };
         const res = await createPreviewToken(ctx.app, pageId, { ttlHours, usrId: ctx.user?.id ?? 0 });
-        const url = await node.url();
+        const url = await (await cms(ctx.app).node(pageId)).url();
         return { ok: true, ...res, url: `${url}${url.includes("?") ? "&" : "?"}wp_preview=${res.token}` };
       },
     },
@@ -97,7 +98,7 @@ export const api: ApiTree = {
           const row = await ctx.app.db.row`SELECT page_id, created_by FROM wp_preview_token WHERE token = ${token}`;
           if (!row) return { ok: true };
           const node = await cms(ctx.app).node(Number(row.page_id));
-          if (Number(row.created_by) !== ctx.user?.id && await node.access() < 2) return { ok: false, error: "Forbidden" };
+          if (Number(row.created_by) !== ctx.user?.id && await node.access() < 2) throw new ApiError(403, "Forbidden");
           await ctx.app.db.exec`DELETE FROM wp_preview_token WHERE token = ${token}`;
           return { ok: true };
         },
@@ -124,9 +125,8 @@ export const api: ApiTree = {
           author_id: s.optional(s.number()),
           sticky: s.optional(s.boolean()),
         }),
+        guard: canEdit,
         execute: async ({ pageId, status: nextStatus, author_id, sticky: nextSticky }: { pageId: number; status?: string; author_id?: number; sticky?: boolean }, ctx: Ctx) => {
-          const node = await cms(ctx.app).node(pageId);
-          if (await node.access() < 2) return { ok: false, error: "Forbidden" };
           const vals = await upsertPageMeta(ctx.app, pageId, {
             status: nextStatus && VALID_STATUS.has(nextStatus) ? nextStatus : undefined,
             authorId: author_id,
@@ -142,7 +142,7 @@ export const api: ApiTree = {
       description: "Acquire or refresh an edit lock on a page",
       access: Access.USER,
       input: s.object({ pageId: s.number(), takeover: s.optional(s.boolean()) }),
-      guard: async ({ pageId }, ctx) => await (await cms(ctx.app).node(Number(pageId))).access() >= 2,
+      guard: canEdit,
       execute: async ({ pageId, takeover }: { pageId: number; takeover?: boolean }, ctx: Ctx) => {
         const usrId = ctx.user?.id ?? 0;
         const now = unixTime();
@@ -160,7 +160,7 @@ export const api: ApiTree = {
       description: "Release an edit lock held by the current user",
       access: Access.USER,
       input: s.object({ pageId: s.number() }),
-      guard: async ({ pageId }, ctx) => await (await cms(ctx.app).node(Number(pageId))).access() >= 2,
+      guard: canEdit,
       execute: async ({ pageId }: { pageId: number }, ctx: Ctx) => {
         await ctx.app.db.exec`DELETE FROM wp_edit_lock WHERE page_id = ${pageId} AND usr_id = ${ctx.user?.id ?? 0}`;
         return { ok: true };

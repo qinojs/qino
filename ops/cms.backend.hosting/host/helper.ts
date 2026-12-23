@@ -303,8 +303,8 @@ async function create(host: Host, args: Args) {
     await publish(unitFile, fill(await readFile(`${tpl}unit.service`, "utf8"), vars));
     undo(() => rm(unitFile, { force: true }).then(() => run("systemctl", ["daemon-reload"])));
     await run("systemctl", ["daemon-reload"]);
+    undo(() => run("systemctl", ["disable", "--now", `${name}.service`])); // first: it may be enabled and yet not start
     await run("systemctl", ["enable", "--now", `${name}.service`]);
-    undo(() => run("systemctl", ["disable", "--now", `${name}.service`]));
     await publish(site, fill(await readFile(`${tpl}site.caddy`, "utf8"), vars));
     undo(() => rm(site, { force: true }).then(() => run("systemctl", ["reload", "caddy"])));
     await run("caddy", ["validate", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]);

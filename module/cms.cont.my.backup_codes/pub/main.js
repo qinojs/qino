@@ -9,6 +9,7 @@ const codes = api["auth.backup_codes"];
 
 initNode("cont.my.backup_codes", async (el) => {
   const state = el.querySelector("[data-state]");
+  if (!state) return; // signed out
   const shown = el.querySelector("[data-codes]");
   const button = el.querySelector("[data-generate]");
   const msg = el.querySelector(".-msg");

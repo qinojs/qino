@@ -7,7 +7,10 @@ import { shopT } from "./shop.ts";
 
 import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
-import type { Line, Order } from "./rows.ts";
+import type { Line, Order, Party } from "./rows.ts";
+
+/** A party as an address, a line each. A company is also its `name`: the person is named too, nothing twice. */
+export const partyLines = (p?: Party): string[] => p ? [...new Set([p.organization, p.name, [p.givenName, p.familyName].filter(Boolean).join(" ")]), p.address?.streetAddress, [p.address?.postalCode, p.address?.addressLocality].filter(Boolean).join(" "), p.address?.addressCountry, p.email, p.telephone].filter(Boolean).map(String) : [];
 
 /** A line's description for output: its inline HTML sanitized, a line per row. */
 export const descriptionHtml = (text: string): HtmlString =>

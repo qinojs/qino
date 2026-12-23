@@ -421,7 +421,7 @@ export async function verifyLive(app: App, base: string) {
     return { path: p, status: r.status, ok: r.ok };
   }));
 
-  const robotsBlocked = /User-agent:\s*\*\s*\n(?:[^\n]*\n)*?Disallow:\s*\/\s*(?:\n|$)/i.test(robotsRes.text);
+  const robotsBlocked = /User-agent:\s*\*\s*\n(?:[^\n]+\n)*?Disallow:\s*\/\s*(?:\n|$)/i.test(robotsRes.text);
 
   return {
     base,

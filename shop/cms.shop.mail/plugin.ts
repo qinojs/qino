@@ -1,5 +1,5 @@
 import { App, hee, s } from "@qino/qino";
-import { descriptionHtml, listen, shopT } from "@qino/qino/cms.shop";
+import { descriptionHtml, listen, partyLines, shopT } from "@qino/qino/cms.shop";
 import { send } from "@qino/qino/messaging.email";
 
 import type { EventDecls } from "@qino/qino";
@@ -20,7 +20,7 @@ Object.assign(App.events, {
   },
 } satisfies EventDecls);
 
-const party = (p?: Party) => p ? [p.name, p.address?.streetAddress, [p.address?.postalCode, p.address?.addressLocality].filter(Boolean).join(" "), p.address?.addressCountry, p.email, p.telephone].filter(Boolean).map(hee).join("<br>") : "";
+const party = (p?: Party) => partyLines(p).map(hee).join("<br>");
 
 /** The order as mail html — inline, mail clients know no stylesheets. */
 async function body(app: App, order: Order): Promise<string> {

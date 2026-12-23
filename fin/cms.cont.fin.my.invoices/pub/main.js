@@ -8,6 +8,7 @@ import { day, money } from "../../fin/pub/money.js";
 initNode("cont.fin.my.invoices", async (el) => {
   const node = api.cms.node(Number(cms.el.nid(el)));
   const list = el.querySelector("[data-invoices]");
+  if (!list) return; // signed out
   const msg = el.querySelector(".-msg");
   const [invoice, creditNote, proforma, reminder, date, due, total, openLabel, status, overdue, pdf, payLabel, none, empty, error, sOpen, sPaid, sCanceled] = await Promise.all([
     t`Invoice`,

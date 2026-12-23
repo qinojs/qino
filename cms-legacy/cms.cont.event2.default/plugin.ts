@@ -18,13 +18,13 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const facts: HtmlString[] = [];
 
   if (dates.length) {
-    const date = new Intl.DateTimeFormat(ctx.lang, { dateStyle: "long", timeStyle: "short" });
+    const moment = new Intl.DateTimeFormat(ctx.lang, { dateStyle: "long", timeStyle: "short" });
     const day = new Intl.DateTimeFormat(ctx.lang, { dateStyle: "long" });
     const value = dates.map((row) => {
       const start = eventDate(row.start_date);
       const end = eventDate(row.end_date);
       if (Number.isNaN(+start)) return "";
-      const from = (row.all_day ? day : date).format(start);
+      const date = row.all_day ? day : moment, from = date.format(start);
       return !Number.isNaN(+end) && +end !== +start ? `${from} – ${date.format(end)}` : from;
     }).filter(Boolean).join("<br>");
     facts.push(html`<dt>${labels.dates}</dt><dd>${html.raw(value)}</dd>`);

@@ -5,7 +5,7 @@ import { cms } from "@qino/qino/cms";
 import { assertEquals, assertRejects } from "@qino/qino/tests";
 
 import { Field, Query } from "../lib/query.ts";
-import { choices } from "../lib/types.ts";
+import { choices, show } from "../lib/types.ts";
 import { cms as dbtable, route } from "../plugin.ts";
 
 import type { Node } from "@qino/qino/cms";
@@ -63,6 +63,11 @@ test("cms.cont.dbtable: fields along references, bounded by a fixed field, searc
   } finally {
     await close();
   }
+});
+
+test("cms.cont.dbtable: a decimal groups its thousands, not its decimals", async () => {
+  const f = Object.assign(new Field(), { column: { type: "decimal", length: "12,4" } });
+  assertEquals(await show(f, "1234567.1234", {} as App, false), "1'234'567.1234");
 });
 
 test("cms.cont.dbtable: columns of one row pointing here, chosen by ref_where", async () => {

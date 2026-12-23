@@ -33,10 +33,13 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   on("shop:line-check", async ({ line, errors, solutions }: { line: Line; errors: Record<string, string>; solutions: Record<string, Solution> }) => {
     const row = await holder(line);
     if (!kept(row)) return;
-    const stock = Number(row.stock);
-    if (stock < 1 || stock >= line.quantity) return;
-    errors["out of stock"] = `${await t`Units left in stock`}: ${stock}`;
-    solutions["set quantity"] = { label: await t`Adjust quantity`, solve: () => line.setQuantity(stock) };
+    // several lines may take from one stock: the same product with other data
+    let left = Number(row.stock);
+    if (left < 1) return;
+    for (const other of await (await line.order())?.lines() ?? []) if (other.$id !== line.$id && await holder(other) === row) left -= other.quantity;
+    if (left >= line.quantity) return;
+    errors["out of stock"] = `${await t`Units left in stock`}: ${row.stock}`;
+    if (left > 0) solutions["set quantity"] = { label: await t`Adjust quantity`, solve: () => line.setQuantity(left) };
   });
 
   on("shop:ordered", async ({ order }: { order: Order }) => {

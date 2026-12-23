@@ -47,7 +47,8 @@ export function spf(txt: string[]) {
   // Two records are not "twice as safe" — receivers must treat it as permerror and ignore both.
   if (records.length > 1) return { record: records[0], policy: "", error: "multiple SPF records" };
   if (!records.length) return { record: "", policy: "", error: "" };
-  const policy = records[0].match(/([-+~?]all)(\s|$)/i)?.[1].toLowerCase() ?? "";
+  const policy = records[0].match(/([-+~?]all)(\s|$)/i)?.[1].toLowerCase()
+    ?? (/\sredirect=/i.test(records[0]) ? "redirect" : ""); // the policy is the other record's
   const error = policy === "+all" ? "+all accepts every sender" : !policy ? "no all mechanism" : "";
   return { record: records[0], policy, error };
 }

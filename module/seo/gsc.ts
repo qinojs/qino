@@ -201,8 +201,8 @@ export async function syncSearchConsole(
   const days = Math.max(1, Math.min(365, Number(options.days ?? await gsc?.days ?? 28) || 28));
   const fetcher = options.fetcher ?? fetch;
   // Search Console data lags ~2 days
-  const curRange = { startDate: isoDateDaysAgo(days + 2), endDate: isoDateDaysAgo(2) };
-  const prevRange = { startDate: isoDateDaysAgo(days * 2 + 2), endDate: isoDateDaysAgo(days + 3) };
+  const curRange = { startDate: isoDateDaysAgo(days + 1), endDate: isoDateDaysAgo(2) };
+  const prevRange = { startDate: isoDateDaysAgo(days * 2 + 1), endDate: isoDateDaysAgo(days + 2) };
 
   const [curPages, prevPages, pageQueries, dailyRows, deviceRows, countryRows, sitemaps] = await Promise.all([
     queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["page"], rowLimit: 5000 }, true),

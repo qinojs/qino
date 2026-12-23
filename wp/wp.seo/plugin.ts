@@ -21,6 +21,9 @@ export const settingsSchema = {
 const searchPageIds = new WeakMap<App, number>();
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
+  for (const ev of ["table:insert-after", "table:update-after", "table:delete-after"] as const)
+    app.db.on(ev, (e) => { if (e.table.name === "page") searchPageIds.delete(app); }, { signal });
+
   // Custom robots.txt rules appended via seo:robots hook.
   app.on("seo:robots", async ({ lines }) => {
     const extra = String(await app.settings["wp.seo"].robotsExtra ?? "").trim();
@@ -38,8 +41,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (!page.exists() || !page.vs.searchable) return;
 
     const doc = ctx.res.html;
-    const origin = (await app.url().catch(() => ctx.req.url.origin + "/")).replace(/\/$/, "");
-    const pageUrl = origin + ctx.req.appUrl + await c.requestedNode.urlSeo(ctx.lang);
+    const root = await app.url().catch(() => ctx.req.url.origin + ctx.req.appUrl);
+    const pageUrl = root + await c.requestedNode.urlSeo(ctx.lang);
 
     // Self-referencing canonical unless a module (e.g. blog pagination) already emitted one.
     if (!/rel=["']?canonical["']?/i.test(doc.head)) {
@@ -73,7 +76,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (langs.length > 1) {
       const defLang = String(await seoSet.xDefaultLang ?? "").trim() || langs[0];
       if (langs.includes(defLang) && !doc.head.includes('hreflang="x-default"')) {
-        const defUrl = origin + ctx.req.appUrl + await c.requestedNode.urlSeo(defLang);
+        const defUrl = root + await c.requestedNode.urlSeo(defLang);
         doc.head += `<link rel="alternate" hreflang="x-default" href="${hee(defUrl)}">\n`;
       }
     }
@@ -83,13 +86,13 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (orgName && !doc.head.includes('"@type":"Organization"')) {
       const email = String(emailRaw ?? "").trim();
       const phone = String(phoneRaw ?? "").trim();
-      const org: Record<string, unknown> = { "@type": "Organization", name: orgName, url: origin + "/" };
+      const org: Record<string, unknown> = { "@type": "Organization", name: orgName, url: root };
       if (email) org.email = email;
       if (phone) org.telephone = phone;
-      if (logoFile) org.logo = origin + await logoFile.url();
+      if (logoFile) org.logo = new URL(await logoFile.url(), root).href;
       jsonLd(ctx, org);
 
-      const website: Record<string, unknown> = { "@type": "WebSite", name: siteName || orgName, url: origin + "/" };
+      const website: Record<string, unknown> = { "@type": "WebSite", name: siteName || orgName, url: root };
       let searchId = searchPageIds.get(app);
       if (searchId === undefined) {
         const searchNode = await cms(app).nodeByModule("cms.cont.search").catch(() => undefined);
@@ -99,7 +102,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       if (searchId) {
         const searchPage = await cms(app).node(searchId);
         if (searchPage.exists()) {
-          const searchUrl = origin + ctx.req.appUrl + await searchPage.urlSeo(ctx.lang);
+          const searchUrl = root + await searchPage.urlSeo(ctx.lang);
           website.potentialAction = {
             "@type": "SearchAction",
             target: `${searchUrl}?cms_search={search_term_string}`,

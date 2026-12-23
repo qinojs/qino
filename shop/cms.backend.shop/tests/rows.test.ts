@@ -27,6 +27,7 @@ test("a table of rows: added, changed by its other columns only, removed, none b
       assert(String(await renderRows(node, rates)).includes('value="9.5"'));
       await saveRows(node, [rates], { table: rates.table, row: id, values: { country: "DE", price: "12" } }); // a key stays
       assertEquals(await db.row`SELECT country, price FROM shop_shipping_rate`, { country: "CH", price: 1200 });
+      assertEquals((await saveRows(node, [rates], { table: rates.table, row: id, values: { price: "x" } }))?.ok, false); // no number
       assertEquals((await saveRows(node, [rates], { table: rates.table, row: "nope:a:1", values: { price: "1" } }))?.ok, false);
       assertEquals((await saveRows(node, [rates], { table: rates.table, remove: id }))?.ok, true);
       assertEquals(await db.one`SELECT COUNT(*) FROM shop_shipping_rate`, 0);

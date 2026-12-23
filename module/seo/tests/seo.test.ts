@@ -76,6 +76,7 @@ test("seo appends custom robots rules and serves llms.txt", async () => {
     await app.settings.seo.robots("User-agent: GPTBot\nDisallow: /");
     const robots = await (await app.fetch(new Request("https://qino.test/site/robots.txt"))).text();
     assertStringIncludes(robots, "User-agent: GPTBot\nDisallow: /");
+    assertEquals((await verifyLive(app, "https://qino.test/site/")).robotsBlocked, false, "one crawler, not all");
 
     const missingLlms = await app.fetch(new Request("https://qino.test/site/llms.txt"));
     assertEquals(missingLlms.status, 404);
@@ -347,6 +348,7 @@ test("seo syncs Google Search Console properties and aggregates page stats", asy
     assertEquals(props.length, 2);
     assertEquals(props[0].siteUrl, "https://qino.test/");
 
+    const ranges = new Set<number>();
     const synced = await syncSearchConsole(app, {
       bearer: "fake-token",
       property: "sc-domain:qino.test",
@@ -358,7 +360,8 @@ test("seo syncs Google Search Console properties and aggregates page stats", asy
             sitemap: [{ path: "https://qino.test/site/sitemap.xml", lastDownloaded: "2026-12-17T00:00:00Z", warnings: "0", errors: "0", contents: [{ submitted: "12" }] }],
           }));
         }
-        const body = JSON.parse(String(init?.body ?? "{}")) as { dimensions?: string[]; startDate?: string };
+        const body = JSON.parse(String(init?.body ?? "{}")) as { dimensions?: string[]; startDate: string; endDate: string };
+        ranges.add((Date.parse(body.endDate) - Date.parse(body.startDate)) / 86_400_000 + 1); // both days count
         const dims = (body.dimensions ?? []).join(",");
         if (dims === "page") {
           return new Response(JSON.stringify({
@@ -388,6 +391,7 @@ test("seo syncs Google Search Console properties and aggregates page stats", asy
         return new Response(JSON.stringify({ rows: [] }));
       }) as typeof fetch,
     });
+    assertEquals([...ranges], [28], "both periods are as long");
     assertEquals(synced, { synced: 3, property: "sc-domain:qino.test", days: 28 });
 
     const stats = await pageStats(app);

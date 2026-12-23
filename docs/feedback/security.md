@@ -41,7 +41,6 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | G6y | `wp.password`: Seitenpasswort lässt sich über die Knoten-API umgehen | hoch, wo genutzt | anonym |
 | G6z | `cms.backend.system.wp_backup`: Ausschlussliste kennt neuere Tabellen mit Codes nicht | niedrig | Superuser (Export) |
 | G6x | `wp.workflow`: `pending_review`-Seiten für eingeloggte Nicht-Editoren lesbar | mittel | eingeloggte User |
-| G6r | `wp.shop_extras`: Bewertungen geben die Benutzer-ID heraus | niedrig | anonym |
 | G7a | `cms.frontend`: `api.feedback` offen für jeden `Access.USER` ohne Edit-Recht & Rate-Limit | mittel | eingeloggte User |
 | G7g | `cms.versions`: `publish-node` erlaubt beliebigen Editoren unbegrenzte permanente SQL-Views | mittel | Editor einer einzelnen Seite |
 
@@ -236,9 +235,6 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 ### G6q. `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log`
 - [wp.consent/plugin.ts](../../wp/wp.consent/plugin.ts#L47-L66): Öffentlicher POST-Endpunkt (`Access.PUBLIC`) ohne Rate-Limit oder Zeilen-Cap; bei aktivem `logConsent` kann jeder anonyme Client die Tabelle mit 2-KB-Zeilen fluten (analog zu M5).
 
-### G6r. `wp.shop_extras`: Bewertungen geben die Benutzer-ID heraus
-
-[plugin.ts#L81-L83](../../wp/wp.shop_extras/plugin.ts#L81-L83): `GET reviews/:productId` ist öffentlich und liefert die Zeilen per `SELECT *`, mit `usr_id` und `approved`. Damit lässt sich ein frei gewählter Anzeigename einem Konto zuordnen, auch über mehrere Bewertungen. Nur die angezeigten Spalten auswählen.
 
 ### G6x. `wp.workflow`: `pending_review`-Seiten für eingeloggte Nicht-Editoren lesbar
 - [wp.workflow/plugin.ts](../../wp/wp.workflow/plugin.ts#L62-L65): `node:access` prüft `e.access === 1 && !e.user` — anonyme Besucher werden gesperrt, aber eingeloggte Benutzer mit Leserecht (`access === 1`) sehen `pending_review`-Seiten.

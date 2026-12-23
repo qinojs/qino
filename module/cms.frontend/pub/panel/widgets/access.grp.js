@@ -1,5 +1,5 @@
 /* Which groups may see or edit this node, and whether that is inherited from a parent. */
-import { html } from '@qino/pub/html.js';
+import { html, unhee } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '../../js/t.js';
 
@@ -25,7 +25,7 @@ export default async function (widget, { node, signal }) {
   await widget.html`<div class=-access>
     <label><input type=checkbox class=-inherit ${first.inheritsFrom ? 'checked' : ''}> ${t`Group permissions inherited`}</label>
     ${first.inheritsFrom
-      ? html.async`<div class=-from>${t`Inherited from`} ${first.inheritsFrom.title}</div>`
+      ? html.async`<div class=-from>${t`Inherited from`} ${unhee(first.inheritsFrom.title)}</div>`
       : html.async`${partial(first) ? html.async`<input type=search class=-search placeholder="${t`Search`}" aria-label="${t`Search`}">` : ''}
         <div class=-rows>${list(first)}</div>`}
   </div>`;

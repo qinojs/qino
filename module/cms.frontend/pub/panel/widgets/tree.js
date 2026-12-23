@@ -1,5 +1,6 @@
 /* The page tree with its legend. The tree engine itself lives in tree.js; this mounts it. */
 import { api } from '@qino/pub/api.js';
+import { unhee } from '@qino/pub/html.js';
 import { t } from '../../js/t.js';
 
 export default async function (widget, { node, dialogs, signal }) {
@@ -13,13 +14,14 @@ export default async function (widget, { node, dialogs, signal }) {
   ]);
 
   widget.head = t`Structure`;
+  const addLabel = (title) => t`New subpage of "${unhee(title)}"`; // titles are html
 
   await widget.html`<div class=-standalone style="flex:1; margin-bottom:2em">
     <header class="u2-flex -Between">
       <h3>${t`Structure`}</h3>
       <input id=page-add type=text style="width:50%"
-             placeholder="${t`New subpage of "${vs.title}"`} "
-             aria-label="${t`New subpage of "${vs.title}"`}"
+             placeholder="${addLabel(vs.title)}"
+             aria-label="${addLabel(vs.title)}"
              title="${t`The new page will be created as a subpage of the selected page. Press Enter to create the page`}">
     </header>
     <div id=tree></div>
@@ -52,9 +54,7 @@ export default async function (widget, { node, dialogs, signal }) {
     if (e.key === 'Escape') { i.value = ''; i.blur(); }
   });
   // the new page becomes a child of whatever is selected, so the placeholder follows the selection
-  cms.Tree.onActivate = (n) => {
-    const label = inp.placeholder.replace(/"([^"]*)"/, `"${n.data.title}"`);
-    inp.placeholder = label;
-    inp.ariaLabel = label.trim();
+  cms.Tree.onActivate = async (n) => {
+    inp.placeholder = inp.ariaLabel = await addLabel(n.data.title);
   };
 }

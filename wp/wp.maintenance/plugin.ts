@@ -9,7 +9,7 @@ export const settingsSchema = {
     title: { type: "string", default: "Maintenance", description: "Heading shown on the maintenance page." },
     message: { type: "string", default: "We are performing scheduled maintenance and will be back shortly.", description: "Message shown to visitors." },
     retryAfter: { type: "integer", default: 3600, minimum: 60, description: "Retry-After header value in seconds." },
-    allowPaths: { type: "string", default: "backend,login,system/", description: "Comma-separated path prefixes that remain reachable while maintenance is active." },
+    allowPaths: { type: "string", default: "backend,login,system/,dbFile/", description: "Comma-separated path prefixes that remain reachable while maintenance is active." },
   },
 };
 
@@ -19,7 +19,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (ctx.user || path.startsWith("api/")) return;
     const set = app.settings["wp.maintenance"];
     if (!await set.enabled) return;
-    const allow = String(await set.allowPaths ?? "backend,login,system/")
+    const allow = String(await set.allowPaths ?? "backend,login,system/,dbFile/")
       .split(",")
       .map((p) => p.trim().replace(/^\/+/, ""))
       .filter(Boolean);

@@ -24,6 +24,7 @@ import { signPayload } from "../wp.webhooks/mod.ts";
 import { createPreviewToken, publicAuthorName, upsertPageMeta } from "../wp.workflow/mod.ts";
 
 import type { Ctx } from "@qino/qino";
+import type { Order } from "@qino/qino/cms.shop";
 
 const CORE_MODS = [
   "cms",
@@ -256,6 +257,7 @@ test("wp.maintenance: returns 503 with Retry-After when enabled", async () => {
     const [lang] = app.languages.all;
     assertEquals(await status(`${lang}/system/login`) === 503, false);
     assertEquals(await status(`${lang}/about`), 503);
+    assertEquals(await status("dbFile/1/logo.png") === 503, false, "its images too");
   });
 });
 
@@ -1654,6 +1656,62 @@ test("cms.cont.wp.menu: a group at the top moves, and goes with what is below it
       assertEquals(await act({ menu_del: "1" }), ["B"]);
     });
   });
+});
+
+test("wp.seo: below a path, addresses name the folder once; a search page added later is announced", async () => {
+  await withWpApp(["wp.seo"], async (app) => {
+    await app.settings.core.url("https://example.test/app/");
+    await app.settings.identity.name("Example Corp");
+    const page = await (await cms(app).node(1)).createChild({ access: 1, searchable: true });
+    await page.title("en", "About Us");
+    const url = `https://example.test/app/${await page.urlSeo("en")}`;
+    const load = async () => await (await app.handle(new Request(url), "/app/")).text();
+    const html = await load();
+    assertStringIncludes(html, `rel="canonical" href="${url}"`);
+    assertStringIncludes(html, '"url":"https://example.test/app/"');
+    assert(!html.includes("SearchAction"));
+    await app.modules.install(new URL("../../module/cms.cont.search/plugin.ts", import.meta.url).href, "cms.cont.search");
+    await (await page.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.search" });
+    assertStringIncludes(await load(), "SearchAction");
+  });
+});
+
+test("wp.taxonomy: names in any script get a slug of their own", async () => {
+  await withWpApp(["wp.taxonomy"], async (app) => {
+    const ids = [];
+    for (const name of ["Новости", "Спорт", "新闻", "Käse & Brot"]) ids.push(await ensureTerm(app, "category", name));
+    assertEquals(new Set(ids).size, 4);
+    assertEquals(await app.db.col`SELECT slug FROM wp_term ORDER BY id`, ["новости", "спорт", "新闻", "kase-brot"]);
+  });
+});
+
+test("wp.shop_extras: a canceled order takes only the groups no other paid order gives", async () => {
+  await withWpApp(["wp.shop_extras"], async (app) => {
+    const { db } = app;
+    const usr_id = Number(await db.table("usr").insert({ username: "ann", active: true }));
+    const [both, one] = [Number(await db.table("grp").insert({ name: "both" })), Number(await db.table("grp").insert({ name: "one" }))];
+    for (const id of [10, 11]) {
+      await db.table("page").insert({ id, name: "P" + id, access: 1 });
+      await db.table("shop_product").insert({ id, price: 100 });
+      await db.table("wp_product_group").insert({ product_id: id, grp_id: both });
+    }
+    await db.table("wp_product_group").insert({ product_id: 11, grp_id: one });
+    const buy = async (product_id: number) => {
+      const id = await db.table("shop_order").insert({ usr_id, status: "ordered" });
+      await db.table("shop_order_line").insert({ order_id: id, product_id, quantity: 1 });
+      const order = (await db.table("shop_order").get<Order>(id))!;
+      return order.setStatus("paid");
+    };
+    const grps = async () => (await db.col`SELECT grp_id FROM usr_grp WHERE usr_id = ${usr_id} ORDER BY grp_id`).map(Number);
+    const [first, second] = [await buy(10), await buy(11)];
+    await db.flush();
+    assertEquals(await grps(), [both, one]);
+    await second.cancel();
+    assertEquals(await grps(), [both]);
+    await db.flush();
+    await first.cancel();
+    assertEquals(await grps(), []);
+  }, ["cms.shop"]);
 });
 
 test("cms.cont.wp.taxonomy: any page number in the address answers", async () => {

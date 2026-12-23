@@ -1,6 +1,6 @@
 import { html, sql, sqlSearch } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { orderTable, productUrl, refOf, shopT } from "@qino/qino/cms.shop";
+import { orderTable, partyLines, productUrl, refOf, shopT } from "@qino/qino/cms.shop";
 
 import manifest from "./manifest.json" with { type: "json" };
 
@@ -21,7 +21,7 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 
 const option = (value: string, label: unknown, current: string) =>
   html.async`<option value="${value}" ${value === current ? "selected" : ""}>${label}`;
-const party = (p?: Party) => p ? [p.organization, p.name !== p.organization ? p.name : "", p.address?.streetAddress, [p.address?.postalCode, p.address?.addressLocality].filter(Boolean).join(" "), p.address?.addressCountry, p.email, p.telephone].filter(Boolean).map((v) => html`${v}<br>`) : "";
+const party = (p?: Party) => partyLines(p).map((v) => html`${v}<br>`);
 const labels = async (app: App): Promise<Record<string, string>> =>
   ({ ordered: await shopT(app)`Ordered`, paid: await shopT(app)`Paid`, canceled: await shopT(app)`Canceled` });
 const date = (time: unknown) => Number(time) ? new Date(Number(time) * 1000).toISOString().slice(0, 16).replace("T", " ") : "";
@@ -126,7 +126,7 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
   const status = String(vars.status ?? "") as Status;
   if (!STATUSES.includes(status)) return null;
   const order = await node.app.db.table("shop_order").get<Order>(vars.order);
-  if (!order || order.status === "cart") return { ok: false };
+  if (!order || order.status === "cart" || order.status === "canceled") return { ok: false }; // canceling gave stock and coupon back
   await order.setStatus(status);
   return { ok: true };
 }

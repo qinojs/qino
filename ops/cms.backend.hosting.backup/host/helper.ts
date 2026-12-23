@@ -637,19 +637,18 @@ async function backupOne(host: Host, name: string, env: NodeJS.ProcessEnv, index
       const child = spawn("restic", resticArgs(env, args), { env });
       let out = "", err = "", partial = "";
       child.stdout.on("data", (chunk) => {
-        const text = String(chunk);
-        out += text;
-        partial += text;
+        partial += chunk;
         const lines = partial.split("\n");
         partial = lines.pop() ?? "";
         for (const line of lines) {
           const p = parseBackupProgress(line);
-          if (p && running) running = { ...running, percent: p.percent, bytesDone: p.bytesDone, totalBytes: p.totalBytes };
+          if (!p) out += line + "\n";
+          else if (running) running = { ...running, percent: p.percent, bytesDone: p.bytesDone, totalBytes: p.totalBytes };
         }
       });
       child.stderr.on("data", (chunk) => err += chunk);
       child.on("error", reject);
-      child.on("close", (code) => code === 0 ? resolve(out) : reject(new Error(err.trim() || `restic backup exited ${code}`)));
+      child.on("close", (code) => code === 0 ? resolve(out + partial) : reject(new Error(err.trim() || `restic backup exited ${code}`)));
     });
     return { name, ...parseBackupSummary(stdout), databases: dumped.count, dumpErrors: dumped.errors };
   } finally {
@@ -675,7 +674,8 @@ async function runBackupJob(host: Host, cfg: Awaited<ReturnType<typeof loadConfi
     let pruned = "";
     if (prune && results.length) {
       running = begin("", "prune", names.length, names.length, 100);
-      pruned = (await resticExclusive(cfg.env, pruneArgs(cfg.retention))).stdout.trim();
+      pruned = await resticExclusive(cfg.env, pruneArgs(cfg.retention))
+        .then((r) => r.stdout.trim(), (e) => (errors.push({ name: "prune", error: errText(e) }), ""));
     }
     lastRun = { finished: Date.now(), results, errors };
     return { results, errors, pruned };

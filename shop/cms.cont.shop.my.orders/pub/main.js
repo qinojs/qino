@@ -5,7 +5,7 @@ initNode("cont.shop.my.orders", (el) => el.addEventListener("click", async (e) =
   const button = e.target.closest(".-pay");
   if (!button) return;
   button.disabled = true;
-  const res = await pay(button.dataset.order);
-  if (res.redirect) location.href = res.redirect;
+  const res = await pay(button.dataset.order).catch(console.error);
+  if (res?.redirect) location.href = res.redirect;
   else button.disabled = false;
 }));

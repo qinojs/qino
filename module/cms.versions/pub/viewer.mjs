@@ -159,8 +159,10 @@ viewer.on('before-load',function(e){
   more.style.transform = `translateY(${top}px)`;
   find(more, '.-txt').innerHTML = 'please wait...';
   api['cms.versions'].log(e.vers).get().then(data => {
-    const date = new Date(data.time * 1000);
     const details = find(more, '.-txt');
+    details.innerHTML = '';
+    if (!data) return; // nothing of this change is the user's to see
+    const date = new Date(data.time * 1000);
     details.innerHTML = data.messages.join('');
     const text = (className, value) => {
       const row = document.createElement('div');

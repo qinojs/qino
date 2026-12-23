@@ -3,7 +3,7 @@ import { backend } from "@qino/qino/cms.backend";
 import { el } from "@qino/qino/u2";
 
 import { STATUSES } from "../wp.comments/mod.ts";
-import { publicAuthorName } from "../wp.workflow/mod.ts";
+import { publicAuthorName, renderDialog, renderTabs } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString } from "@qino/qino";
@@ -87,38 +87,26 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     return [pid, { title: String(titleObj.plain() || p.vs.name || `#${pid}`), url }] as const;
   }));
   const pageInfo = new Map(resolvedPages.filter((x) => x !== null));
-  const tabs = ([
+  const tabs = renderTabs(filter, (status) => backend.toUrl(url, { status }), [
     ["all", t`All`, total],
     ["pending", t`Pending`, countOf("pending")],
     ["approved", t`Approved`, countOf("approved")],
     ["spam", t`Spam`, countOf("spam")],
     ["trash", t`Trash`, countOf("trash")],
-  ] as const).map(([st, label, n]) =>
-    html.async`<a href="${backend.toUrl(url, { status: st })}" class="${filter === st ? "-active" : ""}">${label} <small>(${n})</small></a>`
-  );
+  ]);
 
   const dialogs: ReturnType<typeof html.async>[] = [];
   const trs = rows.map((c) => {
     const info = pageInfo.get(Number(c.page_id));
     const dlgId = `wp-reply-${c.id}`;
-    dialogs.push(html.async`<dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(36rem, 92vw)">
-      <header>
-        <strong id="${dlgId}-t">${t`Reply to`} ${c.author_name}</strong>
-        <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
-      </header>
-      <div>
+    dialogs.push(renderDialog(dlgId, html.async`${t`Reply to`} ${c.author_name}`, html.async`<div>
         <blockquote style="margin:0 0 .85rem;padding:.5rem .75rem;border-inline-start:.2rem solid var(--color,currentColor);background:var(--color-area,color-mix(in srgb,currentColor 6%,transparent));border-radius:0 var(--radius,.25rem) var(--radius,.25rem) 0">
           ${c.body}
         </blockquote>
         <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
           <label>${t`Your Reply`} <textarea name=reply_body rows=4 required autofocus placeholder="${t`Write a reply`}…"></textarea></label>
         </form>
-      </div>
-      <footer style="justify-content:flex-end">
-        <button type=button class=u2-unstyle command=close commandfor="${dlgId}">${t`Cancel`}</button>
-        <button form="${dlgId}-f" name=reply_to value="${c.id}">${c.status === "pending" ? t`Approve & Reply` : t`Send Reply`}</button>
-      </footer>
-    </dialog>`);
+      </div>`, html.async`<button form="${dlgId}-f" name=reply_to value="${c.id}">${c.status === "pending" ? t`Approve & Reply` : t`Send Reply`}</button>`, t));
 
     return html.async`<tr>
       <td class=wp-check-col><input type=checkbox name=cids value="${c.id}" form=wp-comment-bulk aria-label="Select comment #${c.id}">
@@ -143,7 +131,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <div class=-head>${t`Comments Moderation`}</div>
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     <div class=wp-toolbar>
-      <nav class=wp-tabs>${tabs}</nav>
+      ${tabs}
       <form id=wp-comment-bulk method=post class=u2-flex style="--u2-Gap:.4rem; align-items:center">${node.cms.formFields(node)}
         <select name=bulk_action aria-label="${t`Bulk actions`}">
           <option value="">${t`Bulk actions`}</option>
@@ -177,4 +165,4 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   return html.async`<div class=-body><b>${Number(pending)}</b> ${app.t`pending`}, <b>${Number(approved)}</b> ${app.t`approved`}</div>`;
 }
 
-export const cms = { node: { access: 1, render, js: ["pub/main.js"] } };
+export const cms = { node: { access: 1, render, js: ["../wp.workflow/pub/selectAll.js"] } };

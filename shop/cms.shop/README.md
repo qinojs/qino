@@ -64,7 +64,7 @@ A shop module changes nothing in cms.shop, it adds:
 | What a buying form asks | `shop:product-fields` | options |
 
 Helpers for them: `listen`, `listOf` (a list setting), `grpsOf` (core's groups), `orderTable` (an order as html),
-`methodStep` (a checkout step that chooses a method), `descriptionHtml` (a line's description, sanitized for output).
+`methodStep` (a checkout step that chooses a method), `descriptionHtml` (a line's description, sanitized for output), `partyLines` (a party as address lines).
 
 ## Delivery and payment
 

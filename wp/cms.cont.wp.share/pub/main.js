@@ -1,6 +1,6 @@
 document.addEventListener("click", async (e) => {
   const btn = e.target.closest(".wp-share > .-copy");
-  if (!btn) return;
+  if (!btn || btn.textContent === "✓") return;
   try {
     await navigator.clipboard.writeText(btn.dataset.url || location.href);
     const prev = btn.textContent;

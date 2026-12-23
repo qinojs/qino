@@ -1,4 +1,4 @@
-import { Access, s } from "@qino/qino";
+import { Access, identified, s } from "@qino/qino";
 
 import { generate, left, spend } from "./mod.ts";
 
@@ -35,7 +35,7 @@ export const api: ApiTree = {
       description: "Spend one backup code to prove the current user is present",
       access: Access.IDENTIFIED, // also the second factor of a login under way
       input: s.object({ code: s.string() }),
-      execute: async ({ code }: Params, ctx: Ctx) => ({ ok: await spend(ctx, String(code)), left: await left(ctx.app, ctx.userId) }),
+      execute: async ({ code }: Params, ctx: Ctx) => ({ ok: await spend(ctx, String(code)), left: await left(ctx.app, identified(ctx)) }),
     },
   },
 };

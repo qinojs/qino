@@ -1,9 +1,9 @@
-import { Access, fs, s, unixTime } from "@qino/qino";
+import { Access, ApiError, fs, s, sql, unixTime } from "@qino/qino";
 import { listen, refOf } from "@qino/qino/cms.shop";
 import { print } from "@qino/qino/fin.invoice";
 import { send } from "@qino/qino/messaging.email";
 
-import type { ApiTree, App, Ctx } from "@qino/qino";
+import type { ApiTree, App, Ctx, Sql } from "@qino/qino";
 import type { Order } from "@qino/qino/cms.shop";
 import type { Attachment } from "@qino/qino/messaging";
 
@@ -32,15 +32,14 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   on("shop:status", async ({ order }: { order: Order }) => {
     const usrId = Number(order.usr_id);
     if (!usrId || (order.status !== "paid" && order.status !== "canceled")) return;
-    const lines = await order.lines();
-    for (const line of lines) {
-      const productId = Number(line.product_id);
-      if (!productId) continue;
-      for (const gid of await app.db.col`SELECT grp_id FROM wp_product_group WHERE product_id = ${productId}`) {
-        const grpId = Number(gid);
-        if (order.status === "paid") await app.db.table("usr_grp").ensure({ usr_id: usrId, grp_id: grpId });
-        else await app.db.table("usr_grp").delete({ usr_id: usrId, grp_id: grpId });
-      }
+    // the groups the user's paid orders lead to, this one or any other
+    const grpsOf = (orders: Sql) => app.db.col`SELECT DISTINCT g.grp_id FROM wp_product_group g JOIN shop_order_line l ON l.product_id = g.product_id
+      JOIN shop_order o ON o.id = l.order_id WHERE ${orders}`;
+    const grps = await grpsOf(sql`o.id = ${order.$id}`), table = app.db.table("usr_grp");
+    if (order.status === "paid") for (const grp_id of grps) await table.ensure({ usr_id: usrId, grp_id });
+    else if (grps.length) {
+      const kept = new Set(await grpsOf(sql`o.usr_id = ${usrId} AND o.status = ${"paid"} AND o.id <> ${order.$id}`));
+      for (const grp_id of grps) if (!kept.has(grp_id)) await table.delete({ usr_id: usrId, grp_id });
     }
   });
 
@@ -53,12 +52,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 
     const low: string[] = [];
     for (const line of await order.lines()) {
-      const pid = Number(line.product_id);
-      if (!pid) continue;
-      const stock = await app.db.one`SELECT stock FROM shop_product WHERE id = ${pid}`.catch(() => null);
-      if (stock != null && Number(stock) <= threshold) {
-        low.push(`${line.name} (#${pid}): ${stock} left`);
-      }
+      const { stock } = (await line.variant() ?? await line.product() ?? {}) as { stock?: number | null }; // kept by cms.shop.stock
+      if (stock != null && Number(stock) <= threshold) low.push(`${line.name} (#${line.product_id}): ${stock} left`);
     }
     if (low.length) {
       await send(app, { email: receivers }, {
@@ -78,7 +73,7 @@ export const api: ApiTree = {
         description: "List approved reviews and average rating for a product",
         access: Access.PUBLIC,
         execute: async ({ productId }: { productId: number }, ctx: Ctx) => {
-          const rows = await ctx.app.db.query`SELECT * FROM wp_product_review WHERE product_id = ${productId} AND approved = ${true} ORDER BY id DESC`;
+          const rows = await ctx.app.db.query`SELECT id, author_name, rating, comment, created FROM wp_product_review WHERE product_id = ${productId} AND approved = ${true} ORDER BY id DESC`;
           const avg = rows.length ? rows.reduce((sum, r) => sum + Number(r.rating), 0) / rows.length : 0;
           return { count: rows.length, average: Math.round(avg * 10) / 10, reviews: rows };
         },
@@ -93,7 +88,7 @@ export const api: ApiTree = {
         }),
         execute: async ({ productId, author_name, rating, comment }: { productId: number; author_name: string; rating: number; comment?: string }, ctx: Ctx) => {
           const cleanAuthor = author_name.trim().slice(0, 120);
-          if (!cleanAuthor) throw new Error("Author name is required.");
+          if (!cleanAuthor) throw new ApiError(422, "Author name is required.");
           const id = await ctx.app.db.table("wp_product_review").insert({
             product_id: productId,
             usr_id: ctx.user?.id ?? 0,

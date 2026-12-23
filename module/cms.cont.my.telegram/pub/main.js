@@ -9,6 +9,7 @@ const telegram = api["messaging.telegram"];
 
 initNode("cont.my.telegram", async (el, { signal }) => {
   const state = el.querySelector("[data-state]");
+  if (!state) return; // signed out
   const msg = el.querySelector(".-msg");
 
   const [connectLabel, hint, connected, disconnect, disconnectConfirm, error] = await Promise.all([

@@ -1,6 +1,6 @@
 document.addEventListener("click", async (e) => {
   const btn = e.target.closest(".wp-code > .-bar > .-copy");
-  if (!btn) return;
+  if (!btn || btn.textContent === "Copied") return;
   const code = btn.closest(".wp-code")?.querySelector("u2-code, code")?.textContent ?? "";
   try {
     await navigator.clipboard.writeText(code.trim());

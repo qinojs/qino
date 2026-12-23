@@ -11,6 +11,7 @@ const OTC = Object.assign(document.createElement("input"), { autocomplete: "one-
 
 initNode("cont.my.totp", async (el) => {
   const list = el.querySelector("[data-apps]");
+  if (!list) return; // signed out
   const setup = el.querySelector("[data-setup]");
   const start = el.querySelector("[data-start]");
   const msg = el.querySelector(".-msg");

@@ -1,36 +1,19 @@
-import { hee, html } from "@qino/qino";
-
-import { siteTemplate } from "../lib/siteTemplate.ts";
-import manifest from "./manifest.json" with { type: "json" };
+import { cms as shell } from "../lib/customLayout.ts";
 
 import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
-const { name } = manifest;
+export { settingsSchema } from "../lib/customLayout.ts";
 
-// One font per site, not per page: app settings, not node settings.
-export const settingsSchema = {
-  properties: {
-    "font-css-file": { type: "string", description: "URL or path to an additional CSS file included before the custom layout." },
-  },
-};
-
-async function render(node: Node, data: { ctx: Ctx }) {
-  const resHtml = data.ctx.res.html;
-  const dataUrl = node.module!.dataUrl;
+function render(node: Node, data: { ctx: Ctx }) {
+  const { styles } = data.ctx.res.html;
+  const { dataUrl } = node.module!;
 
   // The PHP module included these two unconditionally.
-  resHtml.styles.add(dataUrl + "pub/base.css");
-  resHtml.styles.add(dataUrl + "pub/custom.css");
+  styles.add(dataUrl + "pub/base.css");
+  styles.add(dataUrl + "pub/custom.css");
 
-  const fontCss = String(await node.app.settings[name]["font-css-file"] ?? "");
-  if (fontCss) resHtml.head += `<link rel=stylesheet href="${hee(fontCss.replace(/\|/g, "%7C"))}">\n`;
-
-  return await siteTemplate(node, data) ?? html.async`<div id=container><main>${node.cont("main")}</main></div>`;
+  return shell.node.render(node, data);
 }
 
-export const cms = {
-  node: {
-    render,
-  },
-};
+export const cms = { node: { render } };
