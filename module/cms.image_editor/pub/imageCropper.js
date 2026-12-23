@@ -148,7 +148,7 @@ export class ImageCropper extends EventTarget {
         if (dir || createNew) {
           const distance = Math.hypot(observer.diff.x, observer.diff.y);
           const speed = observer.diff.time / distance; // milliseconds per pixel
-          if (speed > 6) { diffY = diffY / 5; diffX = diffX / 5; }
+          if (speed > 6) { diffY /= 5; diffX /= 5; }
           if (dir.includes('e') || createNew) {
             this.width = width + diffX;
             if (lockRatio && !e.shiftKey) this.height = this.width / lockRatio;

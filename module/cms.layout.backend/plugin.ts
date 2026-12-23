@@ -19,7 +19,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
 
   const app = node.app;
   const resHtml = ctx.res.html;
-  
+
   resHtml.class.add("qgCMS");
   resHtml.scripts.add(ctx.req.moduleUrl + "cms/pub/js/cms.js");
 
@@ -78,7 +78,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
       const active = await page.in(child);
       const subs = [...(await child.children({ access: 1, visible: true })).values()];
       const sub = active && subs.length ? html`<ul>${await nav(subs, level + 1)}</ul>` : "";
-      const mod = level === 1 ? app.modules.get(String((await child.conts())[0]?.vs?.module ?? "")) : undefined;
+      const mod = level === 1 ? app.modules.get(String((await child.conts())[0]?.vs.module ?? "")) : undefined;
       const use = moduleIcon(mod);
       const icon = use ? html`<svg width=24 height=24 aria-hidden=true style="flex-shrink:0; height:1.5em; vertical-align:-23.8%">${use}</svg> ` : "";
       const subIcon = subs.length
@@ -141,7 +141,7 @@ async function render(node: Node, {ctx}: { ctx: Ctx }) {
 /** The user's image where user.image is installed and one is set, else the username. */
 async function avatar(ctx: Ctx) {
   if (!ctx.user) return "Guest";
-  const src = ctx.app.modules.linked("user.image") && await imageUrl(ctx.app, ctx.userId!, 80); // 2.5rem, retina
+  const src = ctx.app.modules.linked("user.image") && await imageUrl(ctx.app, ctx.userId, 80); // 2.5rem, retina
   const name = ctx.user.username;
   return src ? html`<img class=-avatar src="${src}" alt="${name}" title="${name}">` : name;
 }

@@ -11,5 +11,5 @@ const ZPUB = { private: 0x04b2430c, public: 0x04b24746 };
 export function address(key: string, index: number): string {
   const account = HDKey.fromExtendedKey(key.trim(), key.trim().startsWith("zpub") ? ZPUB : undefined);
   const child = account.deriveChild(0).deriveChild(index);
-  return p2wpkh(child.publicKey!).address!;
+  return p2wpkh(child.publicKey!).address;
 }

@@ -49,7 +49,7 @@ which collects chunks into an array — same cap, same peak.
 | [App.ts:111](../module/core/lib/App.ts#L111) `cache/core/file/` | every distinct file × transform-option combination | only the manual health-check cleanup |
 | [ModuleManager.ts:102-104](../module/core/lib/ModuleManager.ts#L102-L104) `cache/<mod>/`, `tmp/<mod>/` | per module, module's own discipline | `tmp/` via the same cleanup |
 | [DbFileManager.ts](../module/core/lib/DbFileManager.ts) — stored files | uploads; rows orphaned when their owner is deleted | `cleanup["unused dbFiles"]` |
-| [plugin.ts:167](../module/cms/plugin.ts#L167) — ZIP export | a temp dir of symlinks per download | on process exit; killed on client abort |
+| [plugin.ts:167](../module/cms/plugin.ts#L166) — ZIP export | a temp dir of symlinks per download | on process exit; killed on client abort |
 | [FileTransformer.ts:163](../module/core/lib/transform/FileTransformer.ts#L163) — `filetransform_*` | one temp dir per running transform | `finally` in the same function |
 | [instanceMarker.ts:13](../module/cms.backend.system/lib/instanceMarker.ts#L13) | one file per instance, rewritten every 30 s | stale markers on read |
 

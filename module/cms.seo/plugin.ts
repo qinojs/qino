@@ -9,6 +9,15 @@ import type { Node } from "@qino/qino/cms";
 
 const INDEXNOW_DEBOUNCE_MS = 5_000;
 
+/** The public, searchable pages below `node`; non-public or offline subtrees are skipped. */
+async function* publicPages(node: Node): AsyncGenerator<Node> {
+  for (const page of (await node.children({ type: "p" })).values()) {
+    if (!await page.isPublic() || !await page.isOnline()) continue;
+    if (page.vs.searchable) yield page;
+    yield* publicPages(page);
+  }
+}
+
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // Tags for shared links, canonical URL, hreflang alternates and noindex on non-searchable pages.
   cms(app).on("page:render-after", async ({ ctx }) => {
@@ -58,7 +67,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       html.scripts.add(ctx.req.moduleUrl + "cms.seo/pub/init.mjs");
   }, { signal });
 
-  // Public pages for the sitemap; non-public or offline subtrees are skipped.
+  // Public pages for the sitemap.
   // lastmod: latest change of the page or its contents.
   app.on("seo:sitemap", async ({ ctx, base, urls }) => {
     const changed = new Map<number, number>();
@@ -71,20 +80,13 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     // the page's own contents, not those of the pages below it: they come with their own page
     const conts = async (node: Node): Promise<Node[]> =>
       (await Promise.all((await node.children({ type: "c" })).values().map(async (c) => [c, ...await conts(c)]))).flat();
-    const walk = async (node: Node) => {
-      for (const page of (await node.children({ type: "p" })).values()) {
-        if (!await page.isPublic() || !await page.isOnline()) continue;
-        if (page.vs.searchable) {
-          const file = await page.cms.image(page, { use: "share" });
-          urls.push({ url: await addresses(page), lastmod: changed.get(page.id), image: file && ctx.req.url.origin + await file.url() });
-          for (const cont of await conts(page)) {
-            if (await hasOwnUrl(cont) && await cont.isPublic() && await cont.isOnline()) urls.push({ url: await addresses(cont), lastmod: changed.get(page.id) });
-          }
-        }
-        await walk(page);
+    for await (const page of publicPages(await cms(app).node(1))) {
+      const file = await page.cms.image(page, { use: "share" });
+      urls.push({ url: await addresses(page), lastmod: changed.get(page.id), image: file && ctx.req.url.origin + await file.url() });
+      for (const cont of await conts(page)) {
+        if (await hasOwnUrl(cont) && await cont.isPublic() && await cont.isOnline()) urls.push({ url: await addresses(cont), lastmod: changed.get(page.id) });
       }
-    };
-    await walk(await cms(app).node(1));
+    }
   }, { signal });
 
   // Append public CMS pages to /llms.txt when the site opted in and hasn't written a manual "## Pages" section.
@@ -92,22 +94,15 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (!lines.length || lines.some((l: string) => /^##\s+Pages\b/m.test(l))) return;
     const lang = ctx.lang || app.languages.def;
     const entries: string[] = [];
-    const walk = async (node: Node) => {
-      for (const page of (await node.children({ type: "p" })).values()) {
-        if (!await page.isPublic() || !await page.isOnline()) continue;
-        if (page.vs.searchable) {
-          const [title, desc, url] = await Promise.all([
-            text(page, "_title").then((v) => v || page.title(lang)),
-            text(page, "_description"),
-            page.urlSeo(lang),
-          ]);
-          const label = title || url || "/";
-          entries.push(`- [${label}](${base}${url})${desc ? `: ${desc}` : ""}`);
-        }
-        await walk(page);
-      }
-    };
-    await walk(await cms(app).node(1));
+    for await (const page of publicPages(await cms(app).node(1))) {
+      const [title, desc, url] = await Promise.all([
+        text(page, "_title").then((v) => v || page.title(lang)),
+        text(page, "_description"),
+        page.urlSeo(lang),
+      ]);
+      const label = title || url || "/";
+      entries.push(`- [${label}](${base}${url})${desc ? `: ${desc}` : ""}`);
+    }
     if (entries.length) lines.push("## Pages\n" + entries.join("\n"));
   }, { signal });
 

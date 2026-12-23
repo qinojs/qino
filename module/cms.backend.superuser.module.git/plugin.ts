@@ -53,7 +53,7 @@ async function author() {
   const parts = [user?.given_name, user?.family_name].filter(Boolean).join(" ");
   const email = await user?.contact("email") ?? ""; // an address, not the login handle
   const name = parts || String(user?.username ?? "") || email;
-  if (!name && !email) return [];
+  if (!name) return [];
   return ["-c", `user.name=${name}`, "-c", `user.email=${email}`];
 }
 

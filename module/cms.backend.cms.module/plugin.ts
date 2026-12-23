@@ -50,10 +50,10 @@ const stdWords = async (t: T) => {
 };
 
 export const ctxSettingsSchema = {
-  properties: { 
+  properties: {
     filter: { properties: {
       type: { type: "string", description: "Selected type filter of the module overview."
-    }} 
+    }}
   }},
 };
 

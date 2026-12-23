@@ -51,6 +51,21 @@ function extractPairAttr(v: string, keyAttr: string, defaultSrc: string): string
   return src && src !== defaultSrc ? `${key}|${src}` : key;
 }
 
+function googleTag(ctx: Ctx, id: string) {
+  ctx.res.html.head += `<script async src="https://www.googletagmanager.com/gtag/js?id=${hee(id)}"></script>\n`;
+  inlineJs(ctx, `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config",${JSON.stringify(id)});`);
+}
+
+/** The script of a "key|src" value, src only where it is not the default. */
+function pairScript(ctx: Ctx, value: string, keyAttr: string, defaultSrc: string) {
+  const [key, customSrc] = splitPipe(value);
+  const src = customSrc || defaultSrc;
+  const origin = parseOrigin(src)!;
+  ctx.res.html.head += `<script defer ${keyAttr}="${hee(key)}" src="${hee(src)}"></script>\n`;
+  allow(ctx, "script-src", origin);
+  allow(ctx, "connect-src", origin);
+}
+
 const BUILTIN_SERVICES: readonly ServiceDef[] = [
   // Analytics
   {
@@ -63,8 +78,7 @@ const BUILTIN_SERVICES: readonly ServiceDef[] = [
     extract: (v) => v.match(/\b(G-[A-Z0-9]{4,20})\b/i)?.[1]?.toUpperCase() ?? v,
     validate: (v) => /^G-[A-Z0-9]{4,20}$/i.test(v),
     apply: (ctx, id) => {
-      ctx.res.html.head += `<script async src="https://www.googletagmanager.com/gtag/js?id=${hee(id)}"></script>\n`;
-      inlineJs(ctx, `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config",${JSON.stringify(id)});`);
+      googleTag(ctx, id);
       allow(ctx, "script-src", "https://www.googletagmanager.com");
       allow(ctx, "connect-src", "https://www.google-analytics.com", "https://*.google-analytics.com", "https://*.analytics.google.com", "https://www.googletagmanager.com");
       allow(ctx, "img-src", "https://www.google-analytics.com", "https://www.googletagmanager.com");
@@ -126,14 +140,7 @@ const BUILTIN_SERVICES: readonly ServiceDef[] = [
       const [domain, src] = splitPipe(v);
       return DOMAIN.test(domain) && (!src || !!parseOrigin(src));
     },
-    apply: (ctx, value) => {
-      const [domain, customSrc] = splitPipe(value);
-      const src = customSrc || "https://plausible.io/js/script.js";
-      const origin = parseOrigin(src)!;
-      ctx.res.html.head += `<script defer data-domain="${hee(domain)}" src="${hee(src)}"></script>\n`;
-      allow(ctx, "script-src", origin);
-      allow(ctx, "connect-src", origin);
-    },
+    apply: (ctx, value) => pairScript(ctx, value, "data-domain", "https://plausible.io/js/script.js"),
   },
   {
     id: "umami",
@@ -148,14 +155,7 @@ const BUILTIN_SERVICES: readonly ServiceDef[] = [
       const [id, src] = splitPipe(v);
       return SAFE_ID.test(id) && (!src || !!parseOrigin(src));
     },
-    apply: (ctx, value) => {
-      const [id, customSrc] = splitPipe(value);
-      const src = customSrc || "https://cloud.umami.is/script.js";
-      const origin = parseOrigin(src)!;
-      ctx.res.html.head += `<script defer data-website-id="${hee(id)}" src="${hee(src)}"></script>\n`;
-      allow(ctx, "script-src", origin);
-      allow(ctx, "connect-src", origin);
-    },
+    apply: (ctx, value) => pairScript(ctx, value, "data-website-id", "https://cloud.umami.is/script.js"),
   },
   {
     id: "fathom",
@@ -313,8 +313,7 @@ const BUILTIN_SERVICES: readonly ServiceDef[] = [
     extract: (v) => v.match(/\b(AW-\d{6,16})\b/i)?.[1]?.toUpperCase() ?? v,
     validate: (v) => /^AW-\d{6,16}$/i.test(v),
     apply: (ctx, id) => {
-      ctx.res.html.head += `<script async src="https://www.googletagmanager.com/gtag/js?id=${hee(id)}"></script>\n`;
-      inlineJs(ctx, `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config",${JSON.stringify(id)});`);
+      googleTag(ctx, id);
       allow(ctx, "script-src", "https://www.googletagmanager.com", "https://googleads.g.doubleclick.net");
       allow(ctx, "connect-src", "https://www.googletagmanager.com", "https://www.google.com", "https://googleads.g.doubleclick.net");
       allow(ctx, "img-src", "https://www.google.com", "https://googleads.g.doubleclick.net");

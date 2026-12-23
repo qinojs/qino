@@ -129,7 +129,7 @@ const types: Record<string, Type> = {
     async edit(f, v, app) {
       const file = Number(v) ? await app.dbFiles.file(Number(v)) : undefined;
       if (!file || !await file.exists()) return fileTile(f, app, "", [72, 48]);
-      const ext = String(file.name).match(/\.(\w{1,5})$/)?.[1] ?? "";
+      const ext = file.name.match(/\.(\w{1,5})$/)?.[1] ?? "";
       const doc = `<u2-ico icon=description>📄</u2-ico>${ext ? `<span class=-ext>${hee(ext)}</span>` : ""}`;
       return fileTile(f, app, doc, [72, 48], await types.file.read(f, v, app));
     },

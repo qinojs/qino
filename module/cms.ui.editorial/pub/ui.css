@@ -136,7 +136,7 @@
 
   /* archival paper inputs */
   & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select) {
-    background-color: light-dark(#ffffff, #161411);
+    background-color: light-dark(#fff, #161411);
     color: var(--color-text);
     border: 1px solid var(--color-line);
     border-radius: var(--control-radius);
@@ -156,7 +156,7 @@
     background-size: 1em;
   }
   & input:is([type=checkbox], [type=radio]) {
-    background-color: light-dark(#ffffff, #161411);
+    background-color: light-dark(#fff, #161411);
     border-color: var(--color-line-strong);
     &:checked { border-color: var(--forest); }
     &:checked::before { background-color: var(--forest); color: var(--btn-ink); }

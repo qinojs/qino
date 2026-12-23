@@ -97,8 +97,8 @@ async function chat(job: Job): Promise<Response> {
   return answer({ ...base, object: "chat.completion", model, choices: [{ index: 0, message, finish_reason: finish }], usage: await tokens(job.meter) });
 }
 
-/** The stream opens with the first text, so what fails before still answers with its status. */
 const ENC = new TextEncoder();
+/** The stream opens with the first text, so what fails before still answers with its status. */
 async function stream(job: Job, base: Record<string, unknown>): Promise<Response> {
   const gone = new AbortController(), started = Promise.withResolvers<void>();
   let out!: ReadableStreamDefaultController<Uint8Array>;

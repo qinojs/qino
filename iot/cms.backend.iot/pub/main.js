@@ -19,11 +19,8 @@ initNode("backend.iot", (el) => {
   filter?.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const url = new URL(location), data = new FormData(filter);
-      for (const key of ["q"]) {
-        const value = data.get(key);
-        value ? url.searchParams.set(key, String(value)) : url.searchParams.delete(key);
-      }
+      const url = new URL(location), q = new FormData(filter).get("q");
+      q ? url.searchParams.set("q", q) : url.searchParams.delete("q");
       history.replaceState(null, "", url);
       refresh().catch((error) => alert(error?.message || String(error)));
     }, 250);

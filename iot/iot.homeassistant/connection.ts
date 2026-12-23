@@ -268,7 +268,7 @@ function inputOf(fields: Record<string, Field>) {
     .flatMap(([key, field]) => field.fields ? Object.entries(field.fields) : [[key, field] as const]);
   const properties = Object.fromEntries(flat.map(([key, field]) => {
     const [kind = "", options] = Object.entries(field.selector ?? {})[0] ?? [];
-    const { min, max, step, multiple, options: values = [] } = (options ?? {}) as Record<string, unknown>;
+    const { min, max, step, multiple, options: values = [] } = options ?? {};
     const one = kind === "boolean" ? { type: "boolean" }
       : kind === "number" || kind === "color_temp" ? {
         type: "number", minimum: min, maximum: max, multipleOf: typeof step === "number" ? step : undefined,

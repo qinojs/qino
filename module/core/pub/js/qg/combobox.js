@@ -20,7 +20,7 @@ export function Combobox(input){
   input.addEventListener("keydown", this);
   input.addEventListener("blur", this);
   this.input = input;
-};
+}
 Combobox.prototype = {
   showDialog(){
     if (dialog.parentNode !== doc.body) doc.body.append(dialog);

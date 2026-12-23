@@ -160,7 +160,6 @@ export async function init(app: App, { signal }: { signal: AbortSignal }) {
         }
     }, { signal });
 
-
     // the languages are read at the start, so a new one shows here: its addresses
     for (const lang of app.languages.all) {
         if (await app.db.one`SELECT 1 FROM page_url WHERE lang = ${lang} LIMIT 1`) continue;

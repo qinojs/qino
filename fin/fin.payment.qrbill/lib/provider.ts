@@ -82,7 +82,7 @@ async function billOf(app: App, payment: Row) {
       country: country || "CH",
     },
     // a preview has no reference yet: the one its id would get
-    reference: String(payment.external_id ?? (isQrIban(account) ? qrr(Number(payment.id)) : scor(Number(payment.id)))),
+    reference: String(payment.external_id ?? await referenceOf(app, Number(payment.id))),
     message: payment.description ? String(payment.description) : undefined,
     debtor: debtorOf(payment, country || "CH"),
   };

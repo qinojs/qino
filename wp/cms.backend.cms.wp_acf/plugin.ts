@@ -28,7 +28,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
   const search = app.modules.get("cms.frontend.search") ? html` data-user-search="${node.id}"` : "";
   const library = ctx.user?.superuser && app.modules.get("wp.media") ? html` data-media-library` : "";
   let notice = html``;
-  let active = String(ctx.req.query.group ?? "");
+  let active = ctx.req.query.group ?? "";
   try {
     if (typeof vars.json === "string") {
       const saved = await importDefinitions(app, vars.json);

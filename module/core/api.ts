@@ -27,6 +27,37 @@ function ctxSettingsRoot(ctx: Ctx, path?: string[]) {
   return ctx.settings[$item].sub(path ?? []);
 }
 
+/** The routes to read, set and delete the settings below `root`. */
+const settingsRoutes = (what: string, access: typeof Access.USER, root: typeof appSettingsRoot): ApiTree => ({
+  ":path*": {
+    paramSchema: pathParam,
+    get: {
+      description: `Read ${what} at path`,
+      access,
+      query: s.object({ schema: s.optional(s.boolean()).describe("If true, return the JSON schema instead of the value") }),
+      execute: ({ path, schema }: any, ctx: Ctx) => schema ? root(ctx, path).schema ?? {} : itemReadDeep(root(ctx, path)),
+    },
+    put: {
+      description: `Set ${what} at path`,
+      access,
+      input: s.object({ value: s.any().describe("Value to set (any JSON type)") }),
+      execute: async ({ path, value }: any, ctx: Ctx) => {
+        await root(ctx, path).set(value);
+        return { ok: true };
+      },
+    },
+    delete: {
+      description: `Delete ${what} at path`,
+      access,
+      execute: async ({ path }: any, ctx: Ctx) => {
+        if (!path?.length) throw new ConflictError(`Cannot delete ${what} root`);
+        await root(ctx, path).remove();
+        return { ok: true };
+      },
+    },
+  },
+});
+
 export const api: ApiTree = {
 
   t: {
@@ -111,58 +142,8 @@ export const api: ApiTree = {
     },
   },
 
-  settings: {
-    ":path*": {
-      paramSchema: pathParam,
-      get: { description: "Read app settings at path", access: Access.SUPERUSER, query: s.object({ schema: s.optional(s.boolean()).describe("If true, return the JSON schema instead of the value") }), execute: ({ path, schema }: any, ctx: Ctx) => schema ? appSettingsRoot(ctx, path).schema ?? {} : itemReadDeep(appSettingsRoot(ctx, path)) },
-      put: {
-        description: "Set app settings at path",
-        access: Access.SUPERUSER,
-        input: s.object({ value: s.any().describe("Value to set (any JSON type)") }),
-        execute: async ({ path, value }: any, ctx: Ctx) => {
-          await appSettingsRoot(ctx, path).set(value);
-          return { ok: true };
-        },
-      },
-      delete: {
-        description: "Delete app settings at path",
-        access: Access.SUPERUSER,
-        execute: async ({ path }: any, ctx: Ctx) => {
-          if (!path?.length) throw new ConflictError("Cannot delete app settings root");
-          await appSettingsRoot(ctx, path).remove();
-          return { ok: true };
-        },
-      },
-    },
-  },
+  settings: settingsRoutes("app settings", Access.SUPERUSER, appSettingsRoot),
 
-  "ctx-settings": {
-    ":path*": {
-      paramSchema: pathParam,
-      get: {
-        description: "Read user/session settings at path",
-        access: Access.USER,
-        query: s.object({ schema: s.optional(s.boolean()).describe("If true, return the JSON schema instead of the value") }),
-        execute: ({ path, schema }: any, ctx: Ctx) => schema ? ctxSettingsRoot(ctx, path).schema ?? {} : itemReadDeep(ctxSettingsRoot(ctx, path)) },
-      put: {
-        description: "Set user/session settings at path",
-        access: Access.USER,
-        input: s.object({ value: s.any().describe("Value to set (any JSON type)") }),
-        execute: async ({ path, value }: any, ctx: Ctx) => {
-          await ctxSettingsRoot(ctx, path).set(value);
-          return { ok: true };
-        },
-      },
-      delete: {
-        description: "Delete user/session settings at path",
-        access: Access.USER,
-        execute: async ({ path }: any, ctx: Ctx) => {
-          if (!path?.length) throw new ConflictError("Cannot delete user/session settings root");
-          await ctxSettingsRoot(ctx, path).remove();
-          return { ok: true };
-        },
-      },
-    },
-  },
+  "ctx-settings": settingsRoutes("user/session settings", Access.USER, ctxSettingsRoot),
 
 };

@@ -260,7 +260,7 @@
     overflow: hidden;
     b, em { position: absolute; border-radius: 2px; }
     b { inset: 6px 8px auto auto; inline-size: 45%; block-size: 4px; background: var(--color); }
-    em { inset: 18px 8px 8px 8px; background: color-mix(in oklab, var(--gray), transparent 65%); }
+    em { inset: 18px 8px 8px; background: color-mix(in oklab, var(--gray), transparent 65%); }
     &.-center { b { inset-inline: 25%; inline-size: 50%; inset-block-start: 10px; } em { inset-block-start: 20px; } }
     &.-side { b { inset: 0 auto 0 0; inline-size: 26%; block-size: auto; border-radius: 0; } em { inset: 8px 8px 8px 34%; } }
     &.-float { b { inset: 5px 12px auto; inline-size: auto; block-size: 8px; border-radius: 8px; } em { inset: 0; z-index: -1; } isolation: isolate; }
@@ -292,8 +292,7 @@
     input { inline-size: 100%; }
     span { color: var(--gray); }
   }
-  .-check { display: flex; align-items: center; gap: .7em; }
-  .-check { margin-block-start: 1em; cursor: pointer; }
+  .-check { display: flex; align-items: center; gap: .7em; margin-block-start: 1em; cursor: pointer; }
   .-own {
     display: grid;
     gap: .6em;

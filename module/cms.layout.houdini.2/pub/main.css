@@ -39,8 +39,7 @@
       > div { max-inline-size: 32ch; min-inline-size: 0; font-size: .85em; overflow-wrap: anywhere; }
     }
     .-bar { min-block-size: 2.75rem; }
-    #head-nav { margin-inline-end: auto; }
-    .-open { margin-inline-end: auto; }
+    #head-nav, .-open { margin-inline-end: auto; }
   }
 
   #content > [qcms-mod="cont.flexible"] > [qcms-mod="cont.section"] {

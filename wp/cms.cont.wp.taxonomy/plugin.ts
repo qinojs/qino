@@ -52,7 +52,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   if (mode === "cloud") {
-    const activeSlug = String(ctx.req.query.wp_term ?? "").trim();
+    const activeSlug = (ctx.req.query.wp_term ?? "").trim();
     const showAll = ctx.req.query.wp_all_terms === "1";
     const rows = await db.query`SELECT t.slug, t.name, COUNT(tn.page_id) AS count
       FROM wp_term t JOIN wp_term_node tn ON tn.term_id = t.id
@@ -86,8 +86,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   // Archive mode: filter pages by ?wp_term=<slug> (or show all pages in taxonomy).
-  const activeSlug = String(ctx.req.query.wp_term ?? "").trim();
-  const activeTax = String(ctx.req.query.wp_tax ?? taxonomy).trim() || taxonomy;
+  const activeSlug = (ctx.req.query.wp_term ?? "").trim();
+  const activeTax = (ctx.req.query.wp_tax ?? taxonomy).trim() || taxonomy;
   const pageNo = Math.max(1, Number(ctx.req.query.wp_page) | 0);
   const offset = (pageNo - 1) * limit;
 

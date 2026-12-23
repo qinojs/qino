@@ -61,7 +61,6 @@
   --color-text: #f5ecff;
   --color-area: #150c27;
   --color-line: #3c1e66;
-  --color-line-bright: #7d3bd1;
   --gray: #9c86bd;
   --link: var(--cyan);
   --accent: var(--pink);
@@ -89,7 +88,7 @@
   & a { color: var(--link); text-underline-offset: .2em; }
   & a:hover { color: var(--cyan-hot); text-shadow: 0 0 10px rgb(from var(--cyan) r g b / .8); }
   & svg:has(> use) { fill: currentColor; }
-  & :is(h1, h2, h3) { font-weight: 700; letter-spacing: -.01em; color: #ffffff; text-shadow: 0 0 12px rgb(from var(--pink) r g b / .45); }
+  & :is(h1, h2, h3) { font-weight: 700; letter-spacing: -.01em; color: #fff; text-shadow: 0 0 12px rgb(from var(--pink) r g b / .45); }
   & :is(code, pre, u2-code, kbd, u2-time, u2-bytes) { font-family: var(--font-mono); }
   & :not(pre) > code {
     font-size: .88em;
@@ -140,7 +139,7 @@
     padding-inline: 1.1em;
     border: 1.5px solid var(--pink-hot);
     background: rgb(from var(--pink) r g b / .2);
-    color: #ffffff;
+    color: #fff;
     font-family: var(--font-mono);
     font-size: .88em;
     font-weight: 700;
@@ -151,12 +150,12 @@
     transition: background-color .14s, color .14s, box-shadow .14s, border-color .14s;
     &:not(:disabled):hover {
       background: var(--pink);
-      border-color: #ffffff;
+      border-color: #fff;
       color: #06030d;
       text-shadow: none;
       box-shadow: var(--glow-pink-lg);
     }
-    &:not(:disabled):active { background: var(--cyan); border-color: #ffffff; color: #06030d; box-shadow: var(--glow-cyan); }
+    &:not(:disabled):active { background: var(--cyan); border-color: #fff; color: #06030d; box-shadow: var(--glow-cyan); }
     &:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   }
 
@@ -173,7 +172,7 @@
     color: var(--cyan-hot);
     text-shadow: 0 0 8px rgb(from var(--cyan) r g b / .7);
     box-shadow: 0 0 10px rgb(from var(--cyan) r g b / .35), inset 0 0 10px rgb(from var(--cyan) r g b / .15);
-    &:hover { background: var(--cyan); border-color: #ffffff; color: #06030d; text-shadow: none; box-shadow: var(--glow-cyan); }
+    &:hover { background: var(--cyan); border-color: #fff; color: #06030d; text-shadow: none; box-shadow: var(--glow-cyan); }
   }
 
   /* void inputs that ignite cyan on focus */
@@ -258,7 +257,7 @@
       &:is([aria-pressed="true"], .active, :disabled:not([aria-pressed="false"])) {
         background: rgb(from var(--pink) r g b / .22);
         border-color: var(--pink-hot);
-        color: #ffffff;
+        color: #fff;
         font-weight: 700;
         text-shadow: 0 0 8px var(--pink);
         box-shadow: 0 0 12px rgb(from var(--pink) r g b / .55), inset 0 0 8px rgb(from var(--pink) r g b / .3);
@@ -373,7 +372,7 @@
       align-items: center;
       gap: .6em;
       background: linear-gradient(to right var(--in-oklab), rgb(from var(--pink) r g b / .16), rgb(from var(--cyan) r g b / .06));
-      color: #ffffff;
+      color: #fff;
       text-shadow: 0 0 10px rgb(from var(--pink) r g b / .6);
       border-block-end: 1px solid rgb(from var(--cyan) r g b / .3);
       margin-bottom: 0;
@@ -401,9 +400,9 @@
       }
       &:hover {
         background: rgb(from var(--pink) r g b / .22);
-        color: #ffffff;
+        color: #fff;
         text-decoration: none;
-        &::after { background: var(--pink); border-color: #ffffff; color: #06030d; box-shadow: var(--glow-pink); text-shadow: none; }
+        &::after { background: var(--pink); border-color: #fff; color: #06030d; box-shadow: var(--glow-pink); text-shadow: none; }
       }
     }
   }
@@ -441,7 +440,7 @@
   border-radius: calc(var(--rem) * .35);
   border: 1.5px solid var(--pink-hot);
   background: #0c0418;
-  color: #ffffff;
+  color: #fff;
   font-family: neon-mono, ui-monospace, monospace;
   font-size: calc(var(--rem) * .86);
   font-weight: 700;
@@ -483,7 +482,7 @@ html.qgCMS {
     & svg {
       height: 1.65rem;
       filter: drop-shadow(0 0 8px rgb(from var(--pink) r g b / .65));
-      & path[fill="#282929"] { fill: #ffffff; }
+      & path[fill="#282929"] { fill: #fff; }
       & path[fill="#d01f2b"] { fill: var(--pink); }
       & path[fill="#ad1a24"] { fill: var(--cyan); }
     }
@@ -524,7 +523,7 @@ html.qgCMS {
     & .-item.-active {
       background: rgb(from var(--pink) r g b / .18);
       border-color: var(--pink-hot);
-      color: #ffffff;
+      color: #fff;
       font-weight: 700;
       text-shadow: 0 0 10px var(--pink);
       box-shadow: var(--glow-pink), inset 0 0 14px rgb(from var(--pink) r g b / .28);
@@ -560,7 +559,7 @@ html.qgCMS {
       & a:hover { color: var(--cyan); text-shadow: 0 0 8px var(--cyan); text-decoration: none; }
       & > [aria-current] {
         font-family: var(--font-mono);
-        color: #ffffff;
+        color: #fff;
         font-size: 1.06rem;
         font-weight: 700;
         text-transform: uppercase;
@@ -597,7 +596,7 @@ html.qgCMS {
       padding: .24rem .75rem;
       border-radius: var(--control-radius);
       background: rgb(from var(--pink) r g b / .18);
-      color: #ffffff;
+      color: #fff;
       border: 1px solid var(--pink-hot);
       text-shadow: 0 0 8px var(--pink);
       box-shadow: 0 0 12px rgb(from var(--pink) r g b / .5);
@@ -734,7 +733,7 @@ html.qgCMS {
         box-shadow: var(--glow-pink);
         & > summary {
           background: rgb(from var(--pink) r g b / .18);
-          color: #ffffff;
+          color: #fff;
           text-shadow: 0 0 8px var(--pink);
           border-bottom: 1px solid rgb(from var(--pink) r g b / .45);
           &::after { color: var(--pink-hot); }
@@ -759,7 +758,7 @@ html.qgCMS {
         &:hover {
           background: var(--pink);
           color: #06030d;
-          border-color: #ffffff;
+          border-color: #fff;
           box-shadow: var(--glow-pink-lg);
         }
       }
@@ -782,7 +781,7 @@ html.qgCMS {
     }
     & .-title { color: var(--color-text); }
     & .-title:hover { font-weight: inherit; color: var(--cyan); text-decoration: none; }
-    & [aria-selected="true"] > .-title { color: #ffffff; font-weight: 700; text-shadow: 0 0 8px var(--pink); }
+    & [aria-selected="true"] > .-title { color: #fff; font-weight: 700; text-shadow: 0 0 8px var(--pink); }
     & [aria-selected="true"] > .-title::after { content: ""; }
   }
 

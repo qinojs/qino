@@ -154,7 +154,7 @@ export async function init(app: App, { signal }: { signal: AbortSignal }) {
         const moduleUrl = ctx.req.moduleUrl;
         // a pending login asks for the next factor on any page, not only the login page
         if (pendingLogin(ctx)) ctx.res.html.scripts.add(moduleUrl + "core/pub/js/finishLogin.mjs");
-        
+
         // Must be here, not in the u2 module: in a checkout browser files keep their bare specifiers and
         // only this map resolves them; `@qino/u2/` is used by backend and editor modules, not only via
         // `u2.assets()`.

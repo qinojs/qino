@@ -6,7 +6,6 @@ import type { ApiTree, Branch, Method, Params } from "./types.ts";
 
 export type ApiProxy ={ [key: string]: ApiProxy } & ((...args: unknown[]) => ApiProxy) & { [K in Method]: (params?: Params) => Promise<unknown> };
 
-
 export function apiClient(tree: ApiTree) {
   function buildProxy(node: Branch, pathSoFar: string[]): ApiProxy {
     return new Proxy(function () {} as unknown as ApiProxy, {

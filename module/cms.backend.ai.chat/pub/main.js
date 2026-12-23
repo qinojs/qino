@@ -107,7 +107,7 @@ initNode("backend.ai.chat", (el, { signal }) => {
     pinned = true, top = 0;
     ask.hidden = false;
     hangUp(); // the talk was with the session before
-    for (const button of el.querySelectorAll("[data-session]")) button.setAttribute("aria-current", String(+button.dataset.session === id));
+    for (const button of el.querySelectorAll("[data-session]")) button.setAttribute("aria-current", +button.dataset.session === id);
     return show();
   };
   if (session) open(session).catch(() => { sessionStorage.removeItem(KEY); ask.hidden = true; }); // gone or not ours

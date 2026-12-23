@@ -72,11 +72,9 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const langs = app.languages.all;
     if (langs.length > 1) {
       const defLang = String(await seoSet.xDefaultLang ?? "").trim() || langs[0];
-      if (langs.includes(defLang)) {
+      if (langs.includes(defLang) && !doc.head.includes('hreflang="x-default"')) {
         const defUrl = origin + ctx.req.appUrl + await c.requestedNode.urlSeo(defLang);
-        if (!doc.head.includes('hreflang="x-default"')) {
-          doc.head += `<link rel="alternate" hreflang="x-default" href="${hee(defUrl)}">\n`;
-        }
+        doc.head += `<link rel="alternate" hreflang="x-default" href="${hee(defUrl)}">\n`;
       }
     }
 

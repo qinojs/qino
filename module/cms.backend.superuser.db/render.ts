@@ -12,7 +12,6 @@ type ViewKey = "tables" | "diff" | "modules" | "conflicts";
 
 export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const app = node.app;
-
   const { db, t } = app;
   const modules = app.modules.all();
   const view = (ctx.req.query.view ?? "tables") as ViewKey;

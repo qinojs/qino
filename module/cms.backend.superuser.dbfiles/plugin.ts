@@ -106,7 +106,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
     WHERE f.size > ${0}${cond}
     ORDER BY ${orderBy} LIMIT 1000`;
 
-  const relHeaders = children.map((dbFile) => 
+  const relHeaders = children.map((dbFile) =>
     html`<th style="writing-mode:sideways-lr; width:2rem" title="${dbFile.table.name+"."+dbFile.name}">${dbFile.table.name}`);
 
   const u = ctx.req.url.toURL();

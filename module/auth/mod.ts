@@ -41,7 +41,7 @@ export async function drop(app: App, usrId: number, type: string, id?: number): 
  * stored data.
  */
 export function via(from: Ctx | string): Record<string, number> {
-  if (typeof from !== "string") return (from.sess.data.core.via() ?? {}) as Record<string, number>;
+  if (typeof from !== "string") return from.sess.data.core.via() ?? {};
   try {
     return JSON.parse(from)?.core?.via ?? {};
   } catch {

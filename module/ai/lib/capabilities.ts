@@ -19,7 +19,7 @@ export function parseStructured<T>(text: string, schema: StructuredInput<T>["sch
   try { value = JSON.parse(text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, "$1")); }
   catch { throw new AiError(`Not JSON: ${text.slice(0, 100)}`); }
   if (!standard(schema)) return value;
-  const result = (schema as StandardSchema<T>)["~standard"].validate(value);
+  const result = schema["~standard"].validate(value);
   if (result.issues) throw new AiError(`Invalid answer: ${result.issues.map((i) => i.message).join(", ")}`);
   return result.value;
 }

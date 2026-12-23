@@ -232,7 +232,7 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
   const radius = Math.min(Math.max(Number(set.radius() ?? 2000), 100), 50000);
   const showCounts = set.showCounts() !== false;
   const savedName = String(ctx.sess.data[NAME].name() ?? "");
-  const joinCode = String(ctx.req.query.jass ?? "").trim().toUpperCase().slice(0, 6);
+  const joinCode = (ctx.req.query.jass ?? "").trim().toUpperCase().slice(0, 6);
 
   const deckOptions = DECK_IDS.map((id) =>
     html`<option value=${id} ${id === deck ? "selected" : ""}>${DECKS[id].name}</option>`
@@ -294,8 +294,8 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
     <section class=-stage hidden aria-label="${t`Card table`}">
       <div class=-topbar>
         <div class=-info>
-          <button type=button class=-table-code title="${t`Copy invite link`}"><span class=-code-val></span><svg class=-ico viewBox="0 0 24 24" aria-hidden=true><rect x=9 y=9 width=13 height=13 rx=2/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
-          <button type=button class=-pin title="${t`Share location so friends nearby can join`}"><svg class=-ico viewBox="0 0 24 24" aria-hidden=true><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx=12 cy=11 r=2.5/></svg><span class=-pin-label>${t`Nearby`}</span></button>
+          <button type=button class=-table-code title="${t`Copy invite link`}"><span class=-code-val></span><svg class=-ico viewBox="0 0 24 24" aria-hidden=true><rect x=9 y=9 width=13 height=13 rx=2 /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          <button type=button class=-pin title="${t`Share location so friends nearby can join`}"><svg class=-ico viewBox="0 0 24 24" aria-hidden=true><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx=12 cy=11 r=2.5 /></svg><span class=-pin-label>${t`Nearby`}</span></button>
           <button type=button class=-trump-btn hidden>${t`Trump`}</button>
         </div>
         <div class=-tools>

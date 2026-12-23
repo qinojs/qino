@@ -178,10 +178,7 @@ function removeUnusedElements(el) {
     }
   }
   // remove Ps inside LIs, todo:better solution?
-  if (el.tagName === 'P' && el.parentNode.tagName === 'LI') {
-    unwrap(el);
-    return;
-  }
+  if (el.tagName === 'P' && el.parentNode.tagName === 'LI') unwrap(el);
 }
 const NOT_INLINE = {block:1,table:1,flex:1,grid:1,'list-item':1,'table-cell':1};
 const BLOCK_LIKE_TAGS = {DIV:1,P:1,UL:1,OL:1,TABLE:1,HR:1,H1:1,H2:1,H3:1,H4:1,H5:1,H6:1,NAV:1,MAIN:1,SECTION:1,ARTICLE:1,HEADER:1,FOOTER:1}
@@ -247,6 +244,6 @@ if (n.style.position === 'absolute') n.style.position = '';
 
 function replaceNode(el, newEl){
   el.replaceWith(newEl);
-  newEl.appendChild(el);
+  newEl.append(el);
   unwrap(el);
 }

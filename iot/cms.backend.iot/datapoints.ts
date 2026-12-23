@@ -55,7 +55,6 @@ export function datapointForm(app: App, point: Partial<Datapoint>, providers?: P
   </form>`;
 }
 
-/** The datapoints; settings, measurements and new datapoints in dialogs. */
 const { uniqueColor, ageColor } = backend;
 
 /** A dialog to store a value by hand, e.g. a meter reading. */
@@ -104,6 +103,7 @@ const shown = (point: Datapoint, value: number | null) => value === null ? "—"
   ? Object.entries(point.mapping).find(([, code]) => code === value)?.[0] ?? String(value)
   : `${format(value)}${point.unit ? ` ${point.unit}` : ""}`;
 
+/** The datapoints; settings, measurements and new datapoints in dialogs. */
 export async function measurements(
   node: Node, { vars = {} }: { vars?: Record<string, unknown> } = {},
 ): Promise<HtmlString> {

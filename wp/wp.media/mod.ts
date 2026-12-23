@@ -28,7 +28,7 @@ export async function upsertFileMeta(
   fileId: number,
   patch: { alt?: string; caption?: string; title?: string; description?: string; copyright?: string; folder?: string },
 ): Promise<Record<string, string>> {
-  const vals = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined).map(([k, v]) => [k, v!.trim()]));
+  const vals = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined).map(([k, v]) => [k, v.trim()]));
   await app.db.table("wp_file_meta").ensure({ ...vals, file_id: fileId, updated: unixTime() });
   return vals;
 }

@@ -41,12 +41,13 @@ Kein vollständiger Audit: `cms-legacy`, iot-Adapter, `social.*` und Client-JS w
 | G6y | `wp.password`: Seitenpasswort lässt sich über die Knoten-API umgehen | hoch, wo genutzt | anonym |
 | G6z | `cms.backend.system.wp_backup`: Ausschlussliste kennt neuere Tabellen mit Codes nicht | niedrig | Superuser (Export) |
 | G6x | `wp.workflow`: `pending_review`-Seiten für eingeloggte Nicht-Editoren lesbar | mittel | eingeloggte User |
+| G6r | `wp.shop_extras`: Bewertungen geben die Benutzer-ID heraus | niedrig | anonym |
 | G7a | `cms.frontend`: `api.feedback` offen für jeden `Access.USER` ohne Edit-Recht & Rate-Limit | mittel | eingeloggte User |
 | G7g | `cms.versions`: `publish-node` erlaubt beliebigen Editoren unbegrenzte permanente SQL-Views | mittel | Editor einer einzelnen Seite |
 
 ### S3. Passwort-Reset beendet API-Keys und OAuth-Tokens nicht, Passwort-Änderung gar nichts
 
-Der Reset meldet Sessions und Remember-me-Geräte ab ([cms.cont.password_reset/plugin.ts](../../module/cms.cont.password_reset/plugin.ts#L16)), aber API-Keys und OAuth-Tokens (Refresh 30 Tage) bleiben gültig. Passwort ändern im Konto ([core/api.ts](../../module/core/api.ts#L74)) oder durch einen Admin ([cms.backend.users/nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L72)) beendet gar nichts.
+Der Reset meldet Sessions und Remember-me-Geräte ab ([cms.cont.password_reset/plugin.ts](../../module/cms.cont.password_reset/plugin.ts#L16)), aber API-Keys und OAuth-Tokens (Refresh 30 Tage) bleiben gültig. Passwort ändern im Konto ([core/api.ts](../../module/core/api.ts#L105)) oder durch einen Admin ([cms.backend.users/nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L72)) beendet gar nichts.
 
 Vorschlag: `logoutEverywhere(app, usrId, { keep?: Ctx, credentials?: boolean })` in [login.ts](../../module/core/lib/auth/login.ts) neben `logout()`. Beendet Sessions und Remember-me (ausser `keep`) und feuert `auth:logout` `{ usrId, credentials }`; bei `credentials` löschen `auth.api_keys` und `oauth_server` ihre Keys/Tokens. Das Passwort setzt weiterhin der Aufrufer (der Rehash beim Login darf nicht abmelden). Reset und Admin rufen mit `credentials: true`, die Konto-Änderung mit `keep: ctx`.
 
@@ -235,6 +236,10 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 ### G6q. `wp.consent`: `api.record.post` schreibt unbegrenzt anonym in `wp_consent_log`
 - [wp.consent/plugin.ts](../../wp/wp.consent/plugin.ts#L47-L66): Öffentlicher POST-Endpunkt (`Access.PUBLIC`) ohne Rate-Limit oder Zeilen-Cap; bei aktivem `logConsent` kann jeder anonyme Client die Tabelle mit 2-KB-Zeilen fluten (analog zu M5).
 
+### G6r. `wp.shop_extras`: Bewertungen geben die Benutzer-ID heraus
+
+[plugin.ts#L81-L83](../../wp/wp.shop_extras/plugin.ts#L81-L83): `GET reviews/:productId` ist öffentlich und liefert die Zeilen per `SELECT *`, mit `usr_id` und `approved`. Damit lässt sich ein frei gewählter Anzeigename einem Konto zuordnen, auch über mehrere Bewertungen. Nur die angezeigten Spalten auswählen.
+
 ### G6x. `wp.workflow`: `pending_review`-Seiten für eingeloggte Nicht-Editoren lesbar
 - [wp.workflow/plugin.ts](../../wp/wp.workflow/plugin.ts#L62-L65): `node:access` prüft `e.access === 1 && !e.user` — anonyme Besucher werden gesperrt, aber eingeloggte Benutzer mit Leserecht (`access === 1`) sehen `pending_review`-Seiten.
 
@@ -299,7 +304,7 @@ Vorschlag: Streaming-Multipart-Parser, der Dateien direkt in Tempfiles schreibt.
 ### Weitere Einzel-Funde (Sanitizer, Zugriff, OOM)
 
 - **Chunked `res.arrayBuffer()` ohne Streaming-Limit vor Grössenprüfung:** [ai.web/readers/fetch.ts#L28-L31](../../module/ai.web/readers/fetch.ts#L28-L31), [uncdn/plugin.ts#L66-L67](../../module/uncdn/plugin.ts#L66-L67).
-- **Sanitizer / Style-Injection / Zugriffsprüfungen:** [cms.cont.image/plugin.ts#L35-L39](../../module/cms.cont.image/plugin.ts#L35-L39) (`cssLen`), [cms.cont.login.password/plugin.ts#L60-L61](../../module/cms.cont.login.password/plugin.ts#L60-L61) / [cms.cont.trash/plugin.ts#L14-L21](../../module/cms.cont.trash/plugin.ts#L14-L21) (`isReadable`/Denylist), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (Alias-Owner-Wechsel umgeht Abo-Check), [cms.cont.wp.reviews/plugin.ts#L13-L25](../../wp/cms.cont.wp.reviews/plugin.ts#L13-L25) (anonyme Produkt-Bewertungen ohne Honeypot, Rate-Limit oder `suspicious`-Meldung — unbegrenztes Schreiben in `wp_product_review`, anders als `wp.comments`), [wp.workflow/plugin.ts#L119-L135](../../wp/wp.workflow/plugin.ts#L119-L135) (Level-2-Editor kann `author_id` umsetzen und `pending_review` selbst freigeben), [cms.cont.not_found/plugin.ts#L72](../../module/cms.cont.not_found/plugin.ts#L72) & [cms.backend.cms.redirects/render.ts#L66](../../module/cms.backend.cms.redirects/render.ts#L66) (Redirect-Zielprüfung per Denylist statt `https?`-Allowlist), [cms/plugin.ts#L94-L103](../../module/cms/plugin.ts#L94-L103) (`cmsPageFile`-Upload spoolt vor Auth-/Origin-Check, kein CSRF-Token, 500 bei unbekanntem `replace`-Slot), [oauth_server/lib/view.ts#L10-L29](../../module/oauth_server/lib/view.ts#L10-L29) (`loginPage` ohne `X-Frame-Options: DENY`).
+- **Sanitizer / Style-Injection / Zugriffsprüfungen:** [cms.cont.image/plugin.ts#L35-L39](../../module/cms.cont.image/plugin.ts#L35-L39) (`cssLen`), [cms.cont.login.password/plugin.ts#L60-L61](../../module/cms.cont.login.password/plugin.ts#L60-L61) / [cms.cont.trash/plugin.ts#L14-L21](../../module/cms.cont.trash/plugin.ts#L14-L21) (`isReadable`/Denylist), [fin.hosting/mod.ts#L103-L133](../../fin/fin.hosting/mod.ts#L103-L133) (Alias-Owner-Wechsel umgeht Abo-Check), [cms.cont.wp.reviews/plugin.ts#L13-L25](../../wp/cms.cont.wp.reviews/plugin.ts#L13-L25) (anonyme Produkt-Bewertungen ohne Honeypot, Rate-Limit oder `suspicious`-Meldung — unbegrenztes Schreiben in `wp_product_review`, anders als `wp.comments`), [wp.workflow/plugin.ts#L119-L135](../../wp/wp.workflow/plugin.ts#L119-L135) (Level-2-Editor kann `author_id` umsetzen und `pending_review` selbst freigeben), [cms.cont.not_found/plugin.ts#L71](../../module/cms.cont.not_found/plugin.ts#L71) & [cms.backend.cms.redirects/render.ts#L66](../../module/cms.backend.cms.redirects/render.ts#L66) (Redirect-Zielprüfung per Denylist statt `https?`-Allowlist), [cms/plugin.ts#L94-L103](../../module/cms/plugin.ts#L94-L103) (`cmsPageFile`-Upload spoolt vor Auth-/Origin-Check, kein CSRF-Token, 500 bei unbekanntem `replace`-Slot), [oauth_server/lib/view.ts#L10-L29](../../module/oauth_server/lib/view.ts#L10-L29) (`loginPage` ohne `X-Frame-Options: DENY`).
 
 ---
 
@@ -309,7 +314,7 @@ Vorschlag: Streaming-Multipart-Parser, der Dateien direkt in Tempfiles schreibt.
 
 `GET /api/core/settings/core` liefert einem Superuser (und damit jedem Superuser-Key, MCP eingeschlossen) auch `core._secret` ([core/plugin.ts](../../module/core/plugin.ts#L61)), aus dem sich Geraete-Hashes und alle Signaturen ableiten (`keyed`, `grant.sign`). Heute ist `_secret` das einzige `_`-Setting.
 
-Vorschlag: ein gemeinsamer Helfer fuer die drei Settings-Routen — App ([core/api.ts](../../module/core/api.ts#L117)), ctx ([core/api.ts](../../module/core/api.ts#L139)), Node ([cms/api.ts](../../module/cms/api.ts#L616)): Lesen und Schema lassen `_`-Keys aus, `PUT`/`DELETE` auf einen Pfad mit `_`-Segment werden abgelehnt. Ein Objekt-`PUT` auf die Ebene darueber darf `_`-Keys nicht mitueberschreiben (pruefen, ob `set()` fehlende Keys loescht). Der Settings-Editor schreibt pro Blatt und laeuft unveraendert weiter.
+Vorschlag: ein gemeinsamer Helfer fuer die drei Settings-Routen — App und ctx ([core/api.ts](../../module/core/api.ts#L31)), Node ([cms/api.ts](../../module/cms/api.ts#L616)): Lesen und Schema lassen `_`-Keys aus, `PUT`/`DELETE` auf einen Pfad mit `_`-Segment werden abgelehnt. Ein Objekt-`PUT` auf die Ebene darueber darf `_`-Keys nicht mitueberschreiben (pruefen, ob `set()` fehlende Keys loescht). Der Settings-Editor schreibt pro Blatt und laeuft unveraendert weiter.
 
 Grenze: das schliesst den strukturierten Weg (API, Editor, MCP), nicht den Superuser selbst — `cms.backend.superuser.db`, `.db.query`, `.db.search` und `.state` lesen die Datenbank roh, und jede Backend-Seite ist per `GET /api/cms/node/<id>/html` auch mit einem Key renderbar.
 

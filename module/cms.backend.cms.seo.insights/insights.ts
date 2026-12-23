@@ -137,8 +137,6 @@ export function isScannerNoise(path: string): boolean {
   return SCANNER_404.test(path);
 }
 
-const parseUrlSafe = (raw: string): URL | undefined => URL.parse(raw) ?? undefined;
-
 function cleanHost(host: string): string {
   return host.toLowerCase().replace(/^www\./, "");
 }
@@ -176,7 +174,7 @@ export async function runSeoInsights(
   let ownHost = options.host ?? "";
   if (!ownHost) {
     const coreUrl = String(await app.settings.core.url ?? "").trim();
-    ownHost = parseUrlSafe(coreUrl)?.hostname ?? "";
+    ownHost = URL.parse(coreUrl)?.hostname ?? "";
   }
 
   // 1. Aggregated user-agent query (crawlers vs humans) + previous period count
@@ -247,7 +245,7 @@ export async function runSeoInsights(
   const utmMap = new Map<string, UtmStat>();
   for (const row of urlRows) {
     if (classifyCrawler(String(row.ua ?? ""))) continue;
-    const parsed = parseUrlSafe(String(row.target ?? ""));
+    const parsed = URL.parse(String(row.target ?? ""));
     if (!parsed) continue;
     ownHost ||= parsed.hostname;
     if (isIgnored(normalizePath(parsed.pathname))) continue;
@@ -269,7 +267,7 @@ export async function runSeoInsights(
   let prevPageViews = 0;
   for (const row of prevRows) {
     if (classifyCrawler(String(row.ua ?? ""))) continue;
-    const parsed = parseUrlSafe(String(row.target ?? ""));
+    const parsed = URL.parse(String(row.target ?? ""));
     if (!parsed || isIgnored(normalizePath(parsed.pathname))) continue;
     prevPageViews += Number(row.visits ?? 0);
   }
@@ -283,8 +281,8 @@ export async function runSeoInsights(
 
   for (const row of refRows) {
     if (classifyCrawler(String(row.ua ?? ""))) continue;
-    const refUrl = parseUrlSafe(String(row.referer ?? ""));
-    const targetUrl = parseUrlSafe(String(row.target ?? ""));
+    const refUrl = URL.parse(String(row.referer ?? ""));
+    const targetUrl = URL.parse(String(row.target ?? ""));
     if (!refUrl?.hostname || !targetUrl) continue; // about: and the like
     const targetPath = normalizePath(targetUrl.pathname);
     if (isIgnored(targetPath)) continue;
@@ -381,7 +379,7 @@ export async function runSeoInsights(
       entry.hits += hits;
       if (isBot) entry.botHits += hits; else entry.humanHits += hits;
       if (lastSeen > entry.lastSeen) entry.lastSeen = lastSeen;
-      const refUrl = parseUrlSafe(ref);
+      const refUrl = URL.parse(ref);
       if (refUrl) {
         const bucket = isOwnHost(refUrl.hostname, ownHost) ? entry.internalRefs : entry.externalRefs;
         bucket.set(ref, (bucket.get(ref) ?? 0) + hits);
@@ -408,7 +406,7 @@ export async function runSeoInsights(
     notFound.splice(25);
 
     for (const r of errRows) {
-      const reqUrl = parseUrlSafe(String(r.request ?? "").trim());
+      const reqUrl = URL.parse(String(r.request ?? "").trim());
       const path = reqUrl ? normalizePath(reqUrl.pathname) : (String(r.file ?? "").trim() || "/");
       pageErrors.push({
         path,

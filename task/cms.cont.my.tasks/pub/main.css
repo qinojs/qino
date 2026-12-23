@@ -80,9 +80,6 @@
     font: inherit;
     font-weight: 700;
   }
-  .-due {
-    font-variant-numeric: tabular-nums;
-  }
   .-check {
     position: relative;
     display: flex;
@@ -114,9 +111,8 @@
     border-color: transparent;
     background: none;
     font-size: .85em;
-  }
-  /* monospace: empty (TT.MM.JJJJ) and filled the same width in every browser and font (see QUIRKS.md) */
-  .-due {
+    font-variant-numeric: tabular-nums;
+    /* monospace: empty (TT.MM.JJJJ) and filled the same width in every browser and font (see QUIRKS.md) */
     font-family: ui-monospace, monospace;
   }
   /* a date that can't hold, in colour only: past, or after the task above */

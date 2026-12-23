@@ -158,7 +158,7 @@ async function dnsExtras(host: string, root: string, nsIps: string[], signal?: A
 
   return {
     // TTLs only from the source: a resolver returns the remaining cache time, which is shorter.
-    ttl: wanted.map(([label], i) => zone[i]?.ttl != null ? `${label}=${zone[i]!.ttl}` : "").filter(Boolean).join("\n"),
+    ttl: wanted.map(([label], i) => zone[i]?.ttl != null ? `${label}=${zone[i].ttl}` : "").filter(Boolean).join("\n"),
     cname: cname?.values.join("\n") ?? "",
     https: https?.values.join("\n") ?? "",
     ds: ds?.values.join("\n") ?? "",

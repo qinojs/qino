@@ -3,7 +3,7 @@
 const scrollSync = {
   config : {},
   _elementConfig(el){
-    const client = clientDim(el);
+    const client = clientDim();
     const selector = scrollSync.getSelector(el);
     const config = {
       // pixel: {
@@ -30,7 +30,7 @@ const scrollSync = {
       // if (pixel) { left = pixel.x; top  = pixel.y; }
       const percent = object[selector].percent;
       if (percent) {
-        const client = clientDim(el);
+        const client = clientDim();
         left = (el.scrollWidth  - client.width)  * percent.x;
         top  = (el.scrollHeight - client.height) * percent.y;
       }

@@ -35,11 +35,11 @@
   }
 
   &.-active i {
-    background-color: var(--cms-color, #0099ff);
+    background-color: var(--cms-color, #09f);
     transform:translateX(60%);
   }
 
-  :host(.-dev) & div { outline:2px solid #ff4444; outline-offset:calc(var(--rem) * .1); }
+  :host(.-dev) & div { outline:2px solid #f44; outline-offset:calc(var(--rem) * .1); }
 
   @media (max-width:64rem) {
     width:calc(var(--rem) * 2.625);

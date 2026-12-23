@@ -8,12 +8,11 @@ export const api: ApiTree = {
     get: {
       description: "List the clients that currently hold tokens for the signed-in user",
       access: Access.USER,
-      execute: (_: unknown, ctx: Ctx) => {
-        return ctx.app.db.query`SELECT t.client_id, c.name, MIN(t.created) AS since, MAX(t.expires) AS until
+      execute: (_: unknown, ctx: Ctx) =>
+        ctx.app.db.query`SELECT t.client_id, c.name, MIN(t.created) AS since, MAX(t.expires) AS until
           FROM oauth_token t LEFT JOIN oauth_client c ON c.id = t.client_id
           WHERE t.usr_id = ${ctx.userId} AND t.kind <> ${"code"}
-          GROUP BY t.client_id, c.name ORDER BY since DESC`;
-      },
+          GROUP BY t.client_id, c.name ORDER BY since DESC`,
     },
   },
   grant: {

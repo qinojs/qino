@@ -89,7 +89,6 @@ export class ResHtml {
   }
 }
 
-
 /** Inline css blocks. `</style` is escaped, so it can't end the element. */
 class InlineStyles extends Set<string> {
   override add(css: string): this {

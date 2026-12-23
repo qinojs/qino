@@ -19,7 +19,7 @@ const isParam = (seg: string) => seg.startsWith(":");
 
 export function routeParams(r: Route): [string, StandardSchema | undefined, string][] {
   return r.segments.flatMap((seg, i) =>
-    isParam(seg) ? [[paramName(seg), r.nodes[i]?.paramSchema, seg] as [string, StandardSchema | undefined, string]] : []
+    isParam(seg) ? [[paramName(seg), r.nodes[i]?.paramSchema, seg]] : []
   );
 }
 

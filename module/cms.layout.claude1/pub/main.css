@@ -45,8 +45,7 @@
   cursor: pointer;
   color: var(--color-dark);
 }
-#burger .-close { display: none; }
-#navtoggle:checked ~ #burger .-menu { display: none; }
+#burger .-close, #navtoggle:checked ~ #burger .-menu { display: none; }
 #navtoggle:checked ~ #burger .-close { display: inline; }
 
 /* Nav (cms.cont.nav markup) ------------------------------------------- */

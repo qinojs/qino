@@ -72,7 +72,7 @@ function handleMutation(items: MenuItem[], vars: Record<string, unknown>): boole
     const parentIdx = vars.item_parent !== undefined && vars.item_parent !== "" ? Number(vars.item_parent) : -1;
     if (parentIdx >= 0 && items[parentIdx]) {
       items[parentIdx].children ??= [];
-      items[parentIdx].children!.push(next);
+      items[parentIdx].children.push(next);
     } else {
       items.push(next);
     }
@@ -82,7 +82,7 @@ function handleMutation(items: MenuItem[], vars: Record<string, unknown>): boole
   if (typeof vars.menu_del === "string") {
     const [p, c] = vars.menu_del.split(":").map(Number);
     if (c >= 0 && items[p]?.children) {
-      items[p].children!.splice(c, 1);
+      items[p].children.splice(c, 1);
       return true;
     }
     if (items[p]) {

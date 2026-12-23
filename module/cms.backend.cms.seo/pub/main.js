@@ -248,16 +248,9 @@ initNode("backend.cms.seo", (el) => {
           const sel = document.createElement("select");
           sel.style.marginTop = ".4rem";
           sel.style.width = "100%";
-          const head = document.createElement("option");
-          head.value = "";
-          head.textContent = `${props.length} properties loaded — choose…`;
-          sel.append(head);
+          sel.append(new Option(`${props.length} properties loaded — choose…`, ""));
           for (const p of props) {
-            const opt = document.createElement("option");
-            opt.value = p.siteUrl;
-            opt.textContent = `${p.siteUrl} (${p.permissionLevel})`;
-            if (p.siteUrl === form.elements.property.value) opt.selected = true;
-            sel.append(opt);
+            sel.append(new Option(`${p.siteUrl} (${p.permissionLevel})`, p.siteUrl, false, p.siteUrl === form.elements.property.value));
           }
           sel.addEventListener("change", () => {
             if (!sel.value) return;

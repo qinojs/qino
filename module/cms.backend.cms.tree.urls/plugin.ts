@@ -41,14 +41,12 @@ function list(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown> }) {
     const title = access > 0
       ? html.async`<span style="flex:1">${pageTitle(page, ctx.lang)}</span><a style="vertical-align:middle" href="${page.url()}" title=open><u2-ico icon=open_in_new>↗</u2-ico></a>`
       : html.async`<span style="flex:1; color:#bbb">(${t`no access`})</span>`;
-    const custom = new Set(access >= 2
-      ? await node.app.db.col<string>`SELECT lang FROM page_url WHERE page_id = ${page.id} AND custom = ${true}`
-      : []);
+    const own = access >= 2 ? await page.urls() : undefined;
     const urls = langs.map((lang) => {
       const url = access > 0 ? page.urlSeo(lang) : "---";
       return html.async`<td>${access < 2 ? url : html.async`<div data-pid="${page.id}" data-lang="${lang}">
           <input name=url value="${url}" aria-label="${lang}">
-          <input type=checkbox name=auto title="${t`Automatic`}"${custom.has(lang) ? "" : " checked"}>
+          <input type=checkbox name=auto title="${t`Automatic`}"${own?.get(lang)?.custom ? "" : " checked"}>
           <output></output>
         </div>`}`;
     });

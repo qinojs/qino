@@ -35,7 +35,7 @@ export class Db extends Emitter<DbEvents> {
     this.#driver = DbDriver.from(conn);
     // Dialect (quoting + placeholders) comes from item.js.
     this.#dialect = { mysql: mysqlDialect, sqlite: sqliteDialect, postgres: pgDialect }[this.#driver.dialect];
-    
+
     // Every write through a table invalidates the matching row object.
     const invalidate = ({ table, id }: { table: DbTable; id: unknown }, deleted = false) => {
       table.invalidate(id, deleted);

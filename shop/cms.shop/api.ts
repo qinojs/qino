@@ -130,7 +130,7 @@ export const api: ApiTree = {
           execute: async ({ id, quantity }: { id: string; quantity: number }) => {
             const [order, found] = await own(id);
             if (!found) return { error: "not in your cart" };
-            quantity > 0 ? await found.setQuantity(quantity) : await order!.remove(found);
+            quantity > 0 ? await found.setQuantity(quantity) : await order.remove(found);
             return { quantity: quantity > 0 ? found.quantity : 0, cart: await summary(order) };
           },
         },
@@ -140,7 +140,7 @@ export const api: ApiTree = {
           execute: async ({ id }: { id: string }) => {
             const [order, found] = await own(id);
             if (!found) return { error: "not in your cart" };
-            await order!.remove(found);
+            await order.remove(found);
             return { cart: await summary(order) };
           },
         },

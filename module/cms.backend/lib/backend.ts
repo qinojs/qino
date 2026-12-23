@@ -153,9 +153,9 @@ export async function breadcrumb(host: Node, nodeId: number): Promise<HtmlString
   const node = await host.cms.node(nodeId);
   const nodes = [...(await node.path()).values()].filter((n) => n.id !== 1); // drop system root
   // the containing page is the deepest type='p' node; contents hang below it → show it in bold
-  const pageIdx = nodes.findLastIndex((n) => n.vs?.type === "p");
+  const pageIdx = nodes.findLastIndex((n) => n.vs.type === "p");
   const crumbs = await Promise.all(nodes.map(async (n, i) => {
-    const title = (await (await n.title()).string()).trim() || String(n.vs?.module ?? "").replace(/^cms\.\w+\./, "") || `#${n.id}`;
+    const title = (await (await n.title()).string()).trim() || String(n.vs.module ?? "").replace(/^cms\.\w+\./, "") || `#${n.id}`;
     const url = await n.url().catch(() => ""); // no url (e.g. detached)
     return html`<a href="${url}">${i === pageIdx ? html`<b>${title}</b>` : title}</a>`;
   }));

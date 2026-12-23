@@ -76,7 +76,7 @@ export class Ctx {
   get csrfToken(): string {
     const token = this.sess.data.core.csrfToken;
     if (!token()) token(uid(11));
-    return token()!;
+    return token();
   }
 
   urlToLocalPath(url: string): string | null {

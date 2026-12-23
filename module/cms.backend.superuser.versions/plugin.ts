@@ -21,7 +21,7 @@ async function render(node: Node) {
   // ── per-table history storage ────────────────────────────────────────────
   const [rows, spaces, thinnable] = await Promise.all([
     Promise.all(Object.keys(versedTables(db)).map(async (tbl) => {
-      const versTable = await getVersTable(db, tbl);
+      const versTable = getVersTable(db, tbl);
       if (!versTable) return null;
       const [c, status] = await Promise.all([
         db.row`SELECT COUNT(CASE WHEN _vers_log > 0 THEN 1 END) AS e, COUNT(DISTINCT CASE WHEN _vers_log > 0 THEN _vers_log END) AS l, COUNT(DISTINCT _vers_space) AS s FROM ${sql.id(versTable)}`,

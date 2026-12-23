@@ -36,7 +36,7 @@ export async function cmsTreeInit(json) {
   function makeNode(n) {
     const el = newNode();
     el.data = { ...n, id: String(n.id), ptype: n.type };
-    el.dataset.id = String(n.id);
+    el.dataset.id = n.id;
     if (n.myaccess >= 2) el.draggable = true;
     renderNode(el);
     if (n.children?.length) {

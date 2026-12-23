@@ -155,7 +155,7 @@ export class Node {
         if (access === 3) return 3; // already ADMIN, no need to check groups
 
         const grpAccess = await this.#accessGroupLevel(await user.grps());
-        
+
         // return the higher of the two
         return Math.max(access, grpAccess);
     }
@@ -677,7 +677,7 @@ export class Node {
 
         const parent = await this.parent();
         if (parent) parent.#clearTreeCache();
-        
+
         return page;
     }
 

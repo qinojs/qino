@@ -364,7 +364,7 @@ html.qgCMS {
       & > div {
         grid-template-rows: 1fr auto;
         min-height: 125px;
-        padding: 8px 6px 8px 6px;
+        padding: 8px 6px;
         background: var(--sw-dark);
         color: #fff;
         box-shadow: 0 1px 3px rgb(0 0 0 / .25);

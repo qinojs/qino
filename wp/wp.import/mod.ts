@@ -390,7 +390,7 @@ export async function importWxr(
   const bySlug = new Map<string, number>();
   const terms = new Map<string, number>();
   if (taxonomies.size) {
-    for (const [, kind, block] of xml.split("<item>", 1)[0].matchAll(/<wp:(category|tag|term)>([\s\S]*?)<\/wp:\1>/g)) {
+    for (const [, kind, block] of channel.matchAll(/<wp:(category|tag|term)>([\s\S]*?)<\/wp:\1>/g)) {
       const id = Number(tagValue(block, "wp:term_id"));
       const tax = kind === "term" ? slugify(tagValue(block, "wp:term_taxonomy")) : kind;
       if (!taxonomies.has(tax) || !id) continue;
@@ -475,7 +475,7 @@ export async function importWxr(
       await flex.settings.__inited(true); // the flexible would add a starter of its own
       const parents = [{ node: flex, name: "" }];
       // the original's text blocks, in order; a translation fills them first
-      const texts = textsOf.get(page) ?? textsOf.set(page, []).get(page)!;
+      const texts = textsOf.getOrInsertComputed(page, () => []);
       let next = 0;
       // the title on top, as WordPress themes show it; posts with their date and author
       const date = item.type === "post" && item.pubDate ? new Date(item.pubDate * 1000) : undefined;

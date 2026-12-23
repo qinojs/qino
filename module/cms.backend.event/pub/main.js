@@ -80,8 +80,8 @@ initNode("backend.event", (el) => {
     }
     const data = values(form), snapshot = JSON.stringify(data);
     if (form.matches("[data-event-texts]")) return change(form, { texts: { ...data, id: Number(data.id) } }, snapshot);
-    else if (form.matches("[data-event-move]")) return change(form, { move: { event: Number(data.event), category: Number(data.category) } }, snapshot);
-    else return change(form, { create: { parent: Number(data.parent), title: data.title } });
+    if (form.matches("[data-event-move]")) return change(form, { move: { event: Number(data.event), category: Number(data.category) } }, snapshot);
+    return change(form, { create: { parent: Number(data.parent), title: data.title } });
   };
   el.addEventListener("input", (event) => {
     const form = event.target.form;

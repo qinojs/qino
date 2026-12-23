@@ -22,7 +22,6 @@ function possibleClasses() {
   const ret = {}, reg = /^\.[^ ]+$/;
   function test(sel) {
     sel = sel.trim();
-    if (!sel.includes('.')) return;
     if (!/\.[A-Z]/.test(sel)) return;
     if (reg.test(sel)) {
       const name = sel.replace(/^(.*\.)([^: ]*)(.*)$/, '$2');

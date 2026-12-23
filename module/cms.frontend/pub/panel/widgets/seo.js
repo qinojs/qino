@@ -29,7 +29,7 @@ export default async function (widget, { node, signal }) {
   const check = (d) => {
     const invalid = !/^.{60,156}$/.test(d.value);
     d.classList.toggle('-invalid', invalid);
-    d.setAttribute('aria-invalid', String(invalid));
+    d.setAttribute('aria-invalid', invalid);
   };
   widget.on('input', '.-desc', (d) => { check(d); widget.badge = d.value.trim() ? '' : '!'; });
   check(widget.querySelector('.-desc'));

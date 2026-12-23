@@ -107,8 +107,8 @@ function caretCoords(ta) {
   div.textContent = ta.value.slice(0, ta.selectionStart);
   const span = document.createElement("span");
   span.textContent = ".";
-  div.appendChild(span);
-  document.body.appendChild(div);
+  div.append(span);
+  document.body.append(div);
   const left = span.offsetLeft, top = span.offsetTop;
   div.remove();
   const rect = ta.getBoundingClientRect();

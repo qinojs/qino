@@ -9,7 +9,7 @@ import type { Node } from "@qino/qino/cms";
 async function clearVersTables(db: Db, space?: number) {
   const where = space !== undefined ? sql` WHERE _vers_space = ${space}` : sql``;
   for (const t in versedTables(db)) {
-    const versTable = await getVersTable(db, t);
+    const versTable = getVersTable(db, t);
     if (versTable) await db.exec`DELETE FROM ${sql.id(versTable)}${where}`;
   }
 }

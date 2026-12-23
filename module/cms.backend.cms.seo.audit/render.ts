@@ -53,7 +53,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
   const base = ctx.req.url.origin + ctx.req.appUrl;
 
   const langs = app.languages.all;
-  const reqLang = String(ctx.req.query.lang ?? "").trim();
+  const reqLang = (ctx.req.query.lang ?? "").trim();
   const auditLang = langs.includes(reqLang) ? reqLang : ctx.lang;
 
   const [report, treeSeo, seoNode, coreUrl] = await Promise.all([

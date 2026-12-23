@@ -82,14 +82,12 @@ const contentsJson = (node: Node) => fns.treeToJson({
   node,
   type: "c",
   entry: async (n) => ({
-    id: Number(n.id),
-    module: String(n.vs?.module ?? ""),
-    name: n.vs?.name ?? undefined,
+    id: n.id,
+    module: String(n.vs.module ?? ""),
+    name: n.vs.name ?? undefined,
     title: String(await n.showTitle()).trim() || undefined,
   }),
 });
-// Reads are sanitized like output (the stored text is raw). cmspid:// links stay unresolved, so
-// they survive editing.
 /** `lang`, else the request's. A translation in a language the app doesn't know would be kept, but never
  *  shown: refused, so the caller learns it. */
 const knownLang = (ctx: Ctx, lang = ctx.lang) => {
@@ -97,6 +95,8 @@ const knownLang = (ctx: Ctx, lang = ctx.lang) => {
   return lang;
 };
 
+// Reads are sanitized like output (the stored text is raw). cmspid:// links stay unresolved, so
+// they survive editing.
 const textsJson = async (node: Node, lang?: string) => {
   const texts = (await node.texts()).entries();
   if (!lang) return Object.fromEntries(texts.map(([name, text]) => [name, text.id]));
@@ -184,7 +184,7 @@ const node = {
         self: true,
         type: "p",
         entry: async (n) => ({
-          id: Number(n.id),
+          id: n.id,
           title: String(await n.showTitle()).trim() || "-",
         }),
       }))[0],

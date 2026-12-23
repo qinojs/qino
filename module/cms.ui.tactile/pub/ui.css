@@ -90,7 +90,7 @@
   --btn-bot: var(--pill-bot, light-dark(#14161a, #b2dc1c));
   --btn-top-hover: var(--pill-hi, light-dark(#393f4a, #e0ff6b));
   --btn-bot-hover: var(--cms-chosen, light-dark(#1b1e24, #bfe629));
-  --btn-ink: var(--cms-on-color, light-dark(#ffffff, #141b04));
+  --btn-ink: var(--cms-on-color, light-dark(#fff, #141b04));
 
   --font-1: tactile-inter, system-ui, -apple-system, sans-serif;
   --font-mono: tactile-mono, ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -185,7 +185,7 @@
     border-color: var(--color-line);
     box-shadow: var(--shadow-pill);
     &:hover {
-      background: linear-gradient(to bottom var(--in-oklab), light-dark(#ffffff, #282e38), var(--color-bg));
+      background: linear-gradient(to bottom var(--in-oklab), light-dark(#fff, #282e38), var(--color-bg));
       border-color: var(--color-line-strong);
       box-shadow: var(--shadow-card);
     }
@@ -201,7 +201,7 @@
     transition: border-color .14s, box-shadow .14s, background-color .14s;
     &:hover { border-color: var(--color-line-strong); background-color: light-dark(#fafbfd, #13171d); }
     &:focus {
-      background-color: light-dark(#ffffff, #161b22);
+      background-color: light-dark(#fff, #161b22);
       border-color: var(--color);
       box-shadow: inset 0 1px 2px light-dark(rgb(15 23 42 / .06), rgb(0 0 0 / .45)), 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
       outline: 0;
@@ -272,7 +272,7 @@
         box-shadow: var(--shadow-inset);
       }
       &:is([aria-pressed="true"], .active, :disabled:not([aria-pressed="false"])) {
-        background: linear-gradient(to bottom var(--in-oklab), light-dark(#ffffff, #282e38), var(--color-bg));
+        background: linear-gradient(to bottom var(--in-oklab), light-dark(#fff, #282e38), var(--color-bg));
         border-color: var(--color-line);
         color: var(--color-text);
         font-weight: 600;
@@ -288,7 +288,7 @@
       padding-block: .22em;
       padding-inline: .75em;
       font-variant-numeric: tabular-nums;
-      &:focus { background-color: light-dark(#ffffff, #1b2028); }
+      &:focus { background-color: light-dark(#fff, #1b2028); }
     }
   }
 
@@ -359,7 +359,7 @@
 
   /* elevated hardware instrument cards */
   & .u2-card {
-    background: linear-gradient(to bottom var(--in-oklab), light-dark(#ffffff, #21262f), var(--color-bg));
+    background: linear-gradient(to bottom var(--in-oklab), light-dark(#fff, #21262f), var(--color-bg));
     border: 1px solid var(--color-line);
     border-radius: var(--radius);
     box-shadow: var(--shadow-card);
@@ -499,8 +499,7 @@ html.qgCMS {
     box-shadow: inset -1px 0 0 var(--bevel), 0 1px 0 light-dark(rgb(255 255 255 / .8), rgb(255 255 255 / .03));
     & svg {
       height: 1.65rem;
-      & path[fill="#282929"] { fill: var(--color-text); }
-      & path[fill="#d01f2b"] { fill: var(--color-text); }
+      & path[fill="#282929"], & path[fill="#d01f2b"] { fill: var(--color-text); }
       & path[fill="#ad1a24"] { fill: var(--accent); }
     }
   }
@@ -533,7 +532,7 @@ html.qgCMS {
     & .-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     /* elevated specular pill for the active route, with subtle lime LED dot */
     & .-item.-active {
-      background: linear-gradient(to bottom var(--in-oklab), light-dark(#ffffff, #252b35), light-dark(#f6f8fa, #1c2129));
+      background: linear-gradient(to bottom var(--in-oklab), light-dark(#fff, #252b35), light-dark(#f6f8fa, #1c2129));
       border-color: var(--color-line);
       color: var(--color-text);
       font-weight: 650;
@@ -707,7 +706,7 @@ html.qgCMS {
         padding: 1.05em .72em;
       }
     }
-    & > .-sidebar > .-item.-open > .-title { background: rgb(255 255 255 / .1); color: #ffffff; }
+    & > .-sidebar > .-item.-open > .-title { background: rgb(255 255 255 / .1); color: #fff; }
     & > .-sidebar > .-item > .-content {
       color-scheme: light dark;
       color: var(--color-text);

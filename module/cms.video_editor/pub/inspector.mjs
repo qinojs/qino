@@ -82,7 +82,7 @@ export class InspectorUI {
     if (clip.kind === "video" || clip.kind === "audio") {
       timing.append(this.#range("Speed", clip.speed, 0.25, 4, 0.05, "×", (v) => {
         up({ speed: v });
-        durInput.value = String(round2(clip.duration)); // keep Duration input in sync while dragging Speed
+        durInput.value = round2(clip.duration); // keep Duration input in sync while dragging Speed
       }));
     }
     this.#root.append(timing);
@@ -284,16 +284,8 @@ export class InspectorUI {
 
   #select(label, options, value, onChange, allowCustom = false) {
     const sel = document.createElement("select");
-    if (allowCustom) {
-      const opt = document.createElement("option");
-      opt.value = ""; opt.textContent = "Custom";
-      sel.append(opt);
-    }
-    for (const [v, text] of options) {
-      const opt = document.createElement("option");
-      opt.value = v; opt.textContent = text;
-      sel.append(opt);
-    }
+    if (allowCustom) sel.append(new Option("Custom", ""));
+    for (const [v, text] of options) sel.append(new Option(text, v));
     sel.value = value;
     sel.onchange = () => onChange(sel.value);
     return this.#row(label, sel);

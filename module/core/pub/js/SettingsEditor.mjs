@@ -135,7 +135,7 @@ class SettingsEditorElement extends HTMLElement {
     if (!id) return;
     if (button.matches(".toggle")) {
       const expand = !this.#opened.has(id);
-      button.setAttribute("aria-expanded", String(expand));
+      button.setAttribute("aria-expanded", expand);
       if (expand) {
         this.#opened.add(id);
         const sub = await renderItems(this.#item.sub(JSON.parse(id)), this.#opened);

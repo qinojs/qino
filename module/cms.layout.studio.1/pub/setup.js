@@ -429,7 +429,7 @@ async function show(node, stored, page, ui) {
     requestAnimationFrame(() => list.querySelector(":checked")?.parentNode.scrollIntoView({ block: "center" }));
   });
 
-  const { signal, abort } = (() => { const c = new AbortController(); return { signal: c.signal, abort: () => c.abort() }; })();
+  const closing = new AbortController(), { signal } = closing;
   const on = (type, fn) => box.addEventListener(type, (e) => Promise.resolve(fn(e)).catch((err) => ui.alert(err.message)), { signal });
   on("input", ({ target }) => {
     if (target.name === "find") return find();
@@ -581,7 +581,7 @@ async function show(node, stored, page, ui) {
   // ── Beside the page, not over it
   const close = () => {
     clearTimeout(timer);
-    abort();
+    closing.abort();
     seen.disconnect();
     bar.remove();
     bar = undefined;

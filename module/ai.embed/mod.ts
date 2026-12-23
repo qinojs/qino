@@ -18,7 +18,6 @@ type Input = string | { image: string; hash?: string };
 type Hit = { name: string; key: Key; chunk: number; content: string; score: number };
 type Options = { collection?: number };
 
-
 /** The table `embedding_<name>` and its key columns. */
 function tableOf(db: Db, name: string) {
   const found = embeddings(db).find((e) => e.name === name);

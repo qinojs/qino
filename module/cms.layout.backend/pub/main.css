@@ -136,6 +136,6 @@ html {
   #nav:is(:hover, :focus-within) > ul {
     transform: translateY(0);
   }
-  #content { padding:2.5rem 0 0 0; }
+  #content { padding:2.5rem 0 0; }
 
 }

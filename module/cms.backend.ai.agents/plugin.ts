@@ -101,6 +101,14 @@ const agentLink = (url: string, id: unknown) => html`<a href="${backend.toUrl(ur
 const sessionLink = (url: string, id: unknown) => html`<a href="${backend.toUrl(url, { session: id })}">${id}</a>`;
 /** What the model has in its context, by key (memories `5`, the user's `u5`, tools by name), each in its color. */
 const keys = (known: Iterable<string>) => [...known].map((key) => html`${colored(key)} `);
+const answerers = ({ t }: App, models: Record<string, unknown>[]) => html.async`<thead><tr>
+      <th>${t`Models that answered`}
+      <th>${t`Answers`}
+      <th>${t`Last`}
+    <tbody>${models.length ? models.map((r) => html`<tr>
+      <td>${by(r)}
+      <td>${count(r.answers)}
+      <td>${time(r.last_time)}`) : html.async`<tr><td colspan=3>${t`No answers yet`}`}</tbody>`;
 const pageUrl = async (node: Node) => (await node.page()).url();
 
 export async function install({ app }: { app: App }): Promise<void> {
@@ -292,16 +300,7 @@ export async function agent(node: Node, { vars = {} }: { vars?: Vars } = {}): Pr
         <td>${count(a.memories)}
     </table>
   </div>
-  <table class=u2-table style="width:auto">
-    <thead><tr>
-      <th>${t`Models that answered`}
-      <th>${t`Answers`}
-      <th>${t`Last`}
-    <tbody>${models.length ? models.map((r) => html`<tr>
-      <td>${by(r)}
-      <td>${count(r.answers)}
-      <td>${time(r.last_time)}`) : html.async`<tr><td colspan=3>${t`No answers yet`}`}</tbody>
-  </table>
+  <table class=u2-table style="width:auto">${answerers(node.app, models)}</table>
   <table class=u2-table style="width:auto">
     <thead><tr>
       <th>${t`Who talked with it`}
@@ -366,16 +365,7 @@ export async function session(node: Node, { vars = {} }: { vars?: Vars } = {}): 
         <td>${time(s.last_time)}${unixTime() - Number(s.last_time) < ACTIVE ? html` <small class=u2-badge>active</small>` : ""}
     </table>
   </div>
-  <table class=u2-table>
-    <thead><tr>
-      <th>${t`Models that answered`}
-      <th>${t`Answers`}
-      <th>${t`Last`}
-    <tbody>${models.length ? models.map((r) => html`<tr>
-      <td>${by(r)}
-      <td>${count(r.answers)}
-      <td>${time(r.last_time)}`) : html.async`<tr><td colspan=3>${t`No answers yet`}`}</tbody>
-  </table>
+  <table class=u2-table>${answerers(node.app, models)}</table>
   <div data-tools><table class="u2-table -Sticky">
     <thead><tr>
       <th>${t`Tools`}
@@ -392,7 +382,7 @@ export async function session(node: Node, { vars = {} }: { vars?: Vars } = {}): 
 /** One session's conversation, everything it kept: the user on the right, the agent on the left, its
  *  tool calls as buttons which open them with their results. With `after` (a message id) only the messages since;
  *  `data-running` while an answer is on its way. */
-export async function conversation(node: Node, { vars = {} }: { vars?: Record<string, any> } = {}): Promise<HtmlString> {
+export async function conversation(node: Node, { vars = {} }: { vars?: Vars } = {}): Promise<HtmlString> {
   const rows = await node.app.db.query`SELECT m.id, m.time, m.message, am.name AS model, p.name AS provider
     FROM ai_session_message m ${answeredBy}
     WHERE m.session_id = ${Number(vars.session)} AND m.id > ${Number(vars.after) || 0} ORDER BY m.id`;

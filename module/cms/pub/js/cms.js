@@ -75,7 +75,7 @@ function saveTxt(el) {
   if (!el?.hasAttribute?.('cmstxt')) return;
   if (!el.isContentEditable && el.form === undefined) return;
   cleanUpEl(el);
-  api.cms.txt(parseInt(el.getAttribute('cmstxt'))).put({ value: isFormEl(el) ? el.value : el.innerHTML, lang: el.getAttribute('cmslang') });
+  api.cms.txt(parseInt(el.getAttribute('cmstxt'))).put({ value: el[txtProp(el)], lang: el.getAttribute('cmslang') });
 }
 // querySelectorAll across the document and all open shadow roots
 const queryAllDeep = (selector, root = document) => [...root.querySelectorAll(selector),

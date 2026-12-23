@@ -5,7 +5,6 @@ import { getCmsVers, tableEntriesCopyTo } from "@qino/qino/cms.versions";
 
 import type { App, Ctx } from "@qino/qino";
 
-
 const ALLOWED_META = new Set(["name", "vpos", "hpos"]);
 
 /** True if the file is referenced by a page the current user may edit. */

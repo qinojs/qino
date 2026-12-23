@@ -58,9 +58,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const url = await (await node.page()).url();
-  const q = String(ctx.req.query.q ?? "").trim().toLowerCase();
-  const type = String(ctx.req.query.type ?? "").trim().toLowerCase();
-  const folder = String(ctx.req.query.folder ?? "").trim().toLowerCase();
+  const q = (ctx.req.query.q ?? "").trim().toLowerCase();
+  const type = (ctx.req.query.type ?? "").trim().toLowerCase();
+  const folder = (ctx.req.query.folder ?? "").trim().toLowerCase();
   const view = ctx.req.query.view === "list" ? "list" : "grid";
   const unusedOnly = ctx.req.query.unused === "1";
   const showEmpty = ctx.req.query.empty === "1";

@@ -1,5 +1,17 @@
 /** High-DPI procedural card renderer for Swiss, French and German decks. */
 
+const FRENCH = {
+  stock: "#ffffff",
+  back: "#1e3a5f",
+  suits: [
+    { id: "hearts", name: "Herz", color: "#c81e1e" },
+    { id: "diamonds", name: "Karo", color: "#c81e1e" },
+    { id: "spades", name: "Pik", color: "#18181b" },
+    { id: "clubs", name: "Kreuz", color: "#18181b" },
+  ],
+  titles: { J: "BUBE", Q: "DAME", K: "KÖNIG", A: "ASS" },
+};
+
 export const DECK_META = {
   swiss36: {
     name: "Schweizer Jasskarten (36)",
@@ -16,32 +28,16 @@ export const DECK_META = {
   },
   french36: {
     name: "Französische Jasskarten (36)",
-    stock: "#ffffff",
-    back: "#1e3a5f",
-    suits: [
-      { id: "hearts", name: "Herz", color: "#c81e1e" },
-      { id: "diamonds", name: "Karo", color: "#c81e1e" },
-      { id: "spades", name: "Pik", color: "#18181b" },
-      { id: "clubs", name: "Kreuz", color: "#18181b" },
-    ],
+    ...FRENCH,
     ranks: { "6": "6", "7": "7", "8": "8", "9": "9", "10": "10", J: "J", Q: "Q", K: "K", A: "A" },
-    titles: { J: "BUBE", Q: "DAME", K: "KÖNIG", A: "ASS" },
   },
   french52: {
     name: "Französisches Blatt (52)",
-    stock: "#ffffff",
-    back: "#1e3a5f",
-    suits: [
-      { id: "hearts", name: "Herz", color: "#c81e1e" },
-      { id: "diamonds", name: "Karo", color: "#c81e1e" },
-      { id: "spades", name: "Pik", color: "#18181b" },
-      { id: "clubs", name: "Kreuz", color: "#18181b" },
-    ],
+    ...FRENCH,
     ranks: {
       "2": "2", "3": "3", "4": "4", "5": "5", "6": "6", "7": "7",
       "8": "8", "9": "9", "10": "10", J: "J", Q: "Q", K: "K", A: "A",
     },
-    titles: { J: "BUBE", Q: "DAME", K: "KÖNIG", A: "ASS" },
   },
   german32: {
     name: "Deutsches Blatt / Skat (32)",
@@ -107,7 +103,7 @@ function loadSvgBlobImage(svgText) {
 }
 
 function requestFrenchCard(svgId, cacheKey) {
-  if (!frenchDefs || frenchCardImgs.has(svgId) || frenchCardLoading.has(svgId)) return null;
+  if (!frenchDefs || frenchCardImgs.has(svgId) || frenchCardLoading.has(svgId)) return;
   frenchCardLoading.add(svgId);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 169.075 244.640">${frenchDefs}<use xlink:href="#${svgId}" x="0" y="0"/></svg>`;
   loadSvgBlobImage(svg).then((img) => {
@@ -118,7 +114,6 @@ function requestFrenchCard(svgId, cacheKey) {
   }).catch(() => {
     frenchCardLoading.delete(svgId);
   });
-  return null;
 }
 
 /** Lazily load external SVG artwork for Swiss or French decks, calling `onReady` when redraw is needed. */
@@ -163,9 +158,30 @@ function trimCache() {
   }
 }
 
+function remember(key, canvas) {
+  trimCache();
+  cache.set(key, canvas);
+  return canvas;
+}
+
 function roundRectPath(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
+}
+
+/** Draw a card of the French artwork; false while it still loads. */
+function drawFrench(ctx, svgId, key, width, height, r) {
+  const img = frenchCardImgs.get(svgId);
+  if (!img) {
+    requestFrenchCard(svgId, key);
+    return false;
+  }
+  roundRectPath(ctx, 0.5, 0.5, width - 1, height - 1, r);
+  ctx.save();
+  ctx.clip();
+  ctx.drawImage(img, 0, 0, width, height);
+  ctx.restore();
+  return true;
 }
 
 /** Draw any Swiss, French or German suit emblem centered at (cx, cy) with radius r. */
@@ -480,19 +496,7 @@ export function getCardCanvas(deckId, card, width, height, dpr = 1) {
     const fSuit = FRENCH_SUITS[card.suit];
     const fRank = FRENCH_RANKS[card.rank] ?? card.rank;
     if (fSuit) {
-      const svgId = `${fSuit}_${fRank}`;
-      const img = frenchCardImgs.get(svgId);
-      if (img) {
-        roundRectPath(ctx, 0.5, 0.5, width - 1, height - 1, r);
-        ctx.save();
-        ctx.clip();
-        ctx.drawImage(img, 0, 0, width, height);
-        ctx.restore();
-        trimCache();
-        cache.set(key, canvas);
-        return canvas;
-      }
-      requestFrenchCard(svgId, key);
+      if (drawFrench(ctx, `${fSuit}_${fRank}`, key, width, height, r)) return remember(key, canvas);
     }
   }
 
@@ -639,9 +643,7 @@ export function getCardCanvas(deckId, card, width, height, dpr = 1) {
     }
   }
 
-  trimCache();
-  cache.set(key, canvas);
-  return canvas;
+  return remember(key, canvas);
 }
 
 /** Returns an offscreen canvas with the rendered card back, cached by size & deck. */
@@ -661,18 +663,7 @@ export function getCardBackCanvas(deckId, width, height, dpr = 1) {
 
   const r = Math.min(width, height) * 0.09;
   if ((deckId === "french36" || deckId === "french52") && frenchDefs) {
-    const img = frenchCardImgs.get("back");
-    if (img) {
-      roundRectPath(ctx, 0.5, 0.5, width - 1, height - 1, r);
-      ctx.save();
-      ctx.clip();
-      ctx.drawImage(img, 0, 0, width, height);
-      ctx.restore();
-      trimCache();
-      cache.set(key, canvas);
-      return canvas;
-    }
-    requestFrenchCard("back", key);
+    if (drawFrench(ctx, "back", key, width, height, r)) return remember(key, canvas);
   }
 
   roundRectPath(ctx, 0.5, 0.5, width - 1, height - 1, r);
@@ -721,7 +712,5 @@ export function getCardBackCanvas(deckId, width, height, dpr = 1) {
     ctx.fill();
   }
 
-  trimCache();
-  cache.set(key, canvas);
-  return canvas;
+  return remember(key, canvas);
 }

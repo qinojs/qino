@@ -48,7 +48,7 @@ export async function document(
     const abroad = !!country(party) && !!country(sender) && country(party) !== country(sender);
     // a country written out in capitals on the last line, in the document's language (UPU)
     const regions = new Intl.DisplayNames([lang], { type: "region" });
-    const land = (code: string) => (regions.of(code.toUpperCase()) ?? code).toUpperCase();
+    const land = (code: string) => (regions.of(code) ?? code).toUpperCase();
     const foot = await footOf(app, sender, abroad && land(country(sender)));
     const vat = (o: Record<string, any>) => o.vatID ? html.async`\n${t`VAT ID`} ${o.vatID}` : "";
     // a reminder lists what is overdue, and asks for that and its own lines

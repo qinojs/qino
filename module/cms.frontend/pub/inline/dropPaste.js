@@ -34,8 +34,7 @@ const dbFileId = url => url.includes(location.host) && url.match(/dbFile\/(\d+)\
 
 const txtIds = {};
 cms.txtIdToPid = async function(tid) {
-  if (txtIds[tid]) return txtIds[tid];
-  return txtIds[tid] = await api.cms['node-id-from-txt-id'].get({ id: parseInt(tid) }).then(r => r.id);
+  return txtIds[tid] ??= await api.cms['node-id-from-txt-id'].get({ id: parseInt(tid) }).then(r => r.id);
 };
 function cleanElement(el, tid) {
   if (el.tagName === 'IMG') {

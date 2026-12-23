@@ -186,9 +186,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     if (tr.taxonomy === "category") catsByPage.getOrInsertComputed(pid, () => new Set()).add(String(tr.slug));
   }
 
-  const filter = String(ctx.req.query.status ?? "all");
-  const catFilter = String(ctx.req.query.cat ?? "").trim();
-  const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
+  const filter = ctx.req.query.status ?? "all";
+  const catFilter = (ctx.req.query.cat ?? "").trim();
+  const search = (ctx.req.query.q ?? "").trim().toLowerCase();
   const pageNo = Math.max(1, Number(ctx.req.query.p) | 0);
   const PER_PAGE = 25;
 
@@ -196,8 +196,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const candidates = allPages.filter((p) => !p.vs.name || p.vs.searchable);
   const publics = await Promise.all(candidates.map((p) => p.isPublic()));
   const matched: { p: Node; meta?: Row; sticky: boolean; status: "published" | "draft" | "pending" }[] = [];
-  for (let i = 0; i < candidates.length; i++) {
-    const p = candidates[i], meta = metas.get(p.id), sticky = !!meta?.sticky;
+  for (const [i, p] of candidates.entries()) {
+    const meta = metas.get(p.id), sticky = !!meta?.sticky;
     const status = meta?.status === "pending_review" ? "pending" : publics[i] ? "published" : "draft";
     counts.all++;
     counts[status]++;

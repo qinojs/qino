@@ -42,7 +42,7 @@ async function api(node: Node, vars: any): Promise<any> {
     const dir = app.modules.get(name)?.dir;
     if (!dir) { skipped.push(name); continue; } // url-based module, not on disk
     const localeDir = dir + "locale/";
-    for (const [lang, map] of Object.entries(byLang as Record<string, Record<string, string>>)) {
+    for (const [lang, map] of Object.entries(byLang)) {
       const file = localeDir + lang + ".json";
       const change = await diffFile(name, lang, file, map);
       if (!change) continue; // up to date

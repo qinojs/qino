@@ -22,7 +22,7 @@
   --shadow-blur: 3px;
   --shadow-color: light-dark(rgb(15 23 42 / .1), rgb(0 0 0 / .45));
   /* layered neutral surfaces: no pitch-black dark mode, no baby-blue areas */
-  --color-bg: light-dark(#ffffff, #151b23);
+  --color-bg: light-dark(#fff, #151b23);
   --color-text: light-dark(#111827, #e6edf5);
   --color-area: light-dark(#f1f4f8, #1c2430);
   --color-line: light-dark(#cfd7e3, #2d3748);

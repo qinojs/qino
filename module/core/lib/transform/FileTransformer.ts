@@ -33,7 +33,7 @@ import type { OcrEngine, Phase, TransformerDef, TransformContext, TransformOptio
 const PHASE_ORDER: Phase[] = ['decode', 'geometry', 'encode'];
 
 /** Built-in transformers (array order = registration order within a phase) */
-export const builtinTransformers: TransformerDef[] =
+const builtinTransformers: TransformerDef[] =
   [gifGuard, pdfDecode, svgDecode, transcript, videoDecode, audioDecode, markdown, ocr, imageResize, imageEncode, svgOptimize, pngquant];
 
 /** Framework-agnostic transform pipeline: per-instance transformers, OCR engines, cache dir and timeout. */

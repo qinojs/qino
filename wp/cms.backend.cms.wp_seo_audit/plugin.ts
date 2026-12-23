@@ -52,8 +52,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     sitePages(node.app, 500),
   ]);
   const origin = originRaw.replace(/\/$/, "");
-  const filter = String(ctx.req.query.level ?? "all");
-  const search = String(ctx.req.query.q ?? "").trim().toLowerCase();
+  const filter = ctx.req.query.level ?? "all";
+  const search = (ctx.req.query.q ?? "").trim().toLowerCase();
   const pageNo = Math.max(1, Number(ctx.req.query.p) | 0);
   const PER_PAGE = 25;
 

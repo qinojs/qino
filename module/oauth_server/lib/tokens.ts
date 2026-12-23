@@ -50,5 +50,5 @@ export async function consume(app: App, kind: Kind, token: string) {
 }
 
 /** Drop everything a client can no longer redeem. */
-export const sweep = (app: App): Promise<unknown> =>
+const sweep = (app: App): Promise<unknown> =>
   app.db.exec`DELETE FROM oauth_token WHERE expires < ${unixTime()}`.catch(() => {});

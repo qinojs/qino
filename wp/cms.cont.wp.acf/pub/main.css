@@ -1,6 +1,3 @@
-.wp-acf {
-  margin-block: 1rem;
-}
 .wp-acf .-list {
   display: grid;
   grid-template-columns: fit-content(33%) minmax(0, 1fr);
@@ -15,6 +12,7 @@
   margin: 0;
 }
 .wp-acf {
+  margin-block: 1rem;
   container-type: inline-size;
   & ol > li + li { margin-block-start: 0.75em; }
   & ol > li > strong { display: block; }

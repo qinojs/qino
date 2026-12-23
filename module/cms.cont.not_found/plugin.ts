@@ -14,7 +14,6 @@ const INITIAL = {
 };
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-
   // Extract words from request URI for fulltext search
   const words = (ctx.req.appPath.match(/\p{L}+/gu) ?? []).join(" ");
 

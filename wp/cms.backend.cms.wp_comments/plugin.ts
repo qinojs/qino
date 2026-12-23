@@ -65,7 +65,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
   }
 
-  const filter = String(ctx.req.query.status ?? "all");
+  const filter = ctx.req.query.status ?? "all";
   const [rows, counts, url] = await Promise.all([
     filter === "all"
       ? db.query`SELECT * FROM wp_comment ORDER BY created DESC, id DESC LIMIT 100`

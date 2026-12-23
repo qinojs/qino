@@ -244,7 +244,7 @@ function headersCell(row: DomainRow) {
   const missing = missingHeaders(row);
   const hsts = row.hsts ?? 0;
   const title = [
-    hsts ? `HSTS ${Math.round(hsts / 86400)} days${row.hsts_flags ? ` (${row.hsts_flags})` : ""}` : "no HSTS",
+    hsts ? `HSTS ${Math.round(hsts / DAY)} days${row.hsts_flags ? ` (${row.hsts_flags})` : ""}` : "no HSTS",
     missing.length ? "missing: " + missing.join(", ") : "all present",
   ].join(" · ");
   return html`${dot(row.hsts == null ? "gray" : !hsts || missing.length ? "orange" : "green", title)}${missing.length ? html` <small>${missing.length}</small>` : ""}`;
@@ -274,7 +274,7 @@ function dmarcCell(row: DomainRow) {
   const pct = row.dmarc_pct ?? 100;
   const title = `p=${policy}${row.dmarc_sub ? `, sp=${row.dmarc_sub}` : ""}, pct=${pct}${row.dmarc_rua ? ", reports on" : ", no reports"}`;
   // p=none only watches, and a pct below 100 exempts the rest of the mail from whatever it says.
-  const level = policy === "none" ? "orange" : pct < 100 ? "orange" : "green";
+  const level = policy === "none" || pct < 100 ? "orange" : "green";
   return html`${dot(level, title)} <small>${policy}</small>`;
 }
 
@@ -411,7 +411,7 @@ async function renderDetail(node: Node, ctx: Ctx, domain: string) {
           fact("Response time", row.response_time != null ? `${row.response_time} ms` : "–"),
           fact("Final URL", row.final_url ?? "–"),
           fact("HTTPS redirect", state(row.redirect_https, "redirects to HTTPS")),
-          fact("HSTS", row.hsts ? `${Math.round(row.hsts / 86400)} days${row.hsts_flags ? ` · ${row.hsts_flags}` : ""}` : "–"),
+          fact("HSTS", row.hsts ? `${Math.round(row.hsts / DAY)} days${row.hsts_flags ? ` · ${row.hsts_flags}` : ""}` : "–"),
           fact("Missing headers", row.headers_missing || "none"),
           fact("HTTP/3", row.alt_svc || "–"),
           fact("Unknown paths", state(row.soft_404, "answer with a 4xx status")),
@@ -435,7 +435,7 @@ async function renderDetail(node: Node, ctx: Ctx, domain: string) {
           fact("DNSSEC", state(row.dnssec, "signed and delegated")),
           fact("DS", records(row.dns_ds)),
           fact("SOA", row.soa_primary ? `${row.soa_primary} · serial ${row.soa_serial ?? "?"}` : "–"),
-          fact("SOA expire", row.soa_expire ? `${Math.round(row.soa_expire / 86400)} days` : "–"),
+          fact("SOA expire", row.soa_expire ? `${Math.round(row.soa_expire / DAY)} days` : "–"),
           fact("Negative TTL", row.soa_minimum != null ? `${row.soa_minimum} s` : "–"),
           fact("Record TTL", records(row.dns_ttl)),
           fact("A", records(row.dns_a)),

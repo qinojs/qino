@@ -110,9 +110,37 @@ function makeCode(existing: Map<string, Table>): string {
   return String(Date.now()).slice(-6);
 }
 
+function newSeat(id: string, name: string, isBot = false): Seat {
+  return { id, name, hand: [], tricks: 0, points: 0, lives: 3, isBot, lastSeen: Date.now() };
+}
+
+function pushBot({ players }: Table) {
+  players.push(newSeat(`bot_${crypto.randomUUID().slice(0, 8)}`, `Bot ${players.filter((p) => p.isBot).length + 1}`, true));
+}
+
+/** The player's seat; throws unless they sit at the table. */
+function seatIndex(table: Table, playerId: string): number {
+  const index = table.players.findIndex((p) => p.id === playerId);
+  if (index < 0) throw new ApiError(403, "Not seated at this table");
+  return index;
+}
+
 function jitter(seed: number) {
   const n = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
   return n - Math.floor(n);
+}
+
+/** A card laid straight on the pile. */
+const laid = (card: Card, seat: Seat): PileCard => ({ card, playerId: seat.id, playerName: seat.name, x: 0, y: 0, rot: 0 });
+
+/** A card as tossed on the pile: a bit off center and turned. */
+function thrown(card: Card, seat: Seat, seed: number): PileCard {
+  return {
+    ...laid(card, seat),
+    x: (jitter(seed) - 0.5) * 0.22,
+    y: (jitter(seed + 1) - 0.5) * 0.16,
+    rot: (jitter(seed + 2) - 0.5) * 0.32,
+  };
 }
 
 function aloechlenRank(order: string[], id: string, total: number): string {
@@ -191,13 +219,15 @@ export class JassHub {
     return table;
   }
 
-  #emit(table: Table) {
+  /** Tell all listeners; returns the player's own view. */
+  #emit(table: Table, playerId: string) {
     table.version++;
     table.updated = Date.now();
-    for (const [playerId, listeners] of table.listeners) {
-      const view = tableView(table, playerId);
+    for (const [id, listeners] of table.listeners) {
+      const view = tableView(table, id);
       for (const fn of listeners) fn(view);
     }
+    return tableView(table, playerId);
   }
 
   subscribe(code: string, playerId: string, fn: Listener): () => void {
@@ -278,16 +308,7 @@ export class JassHub {
       prevFinishOrder: [],
       knockerId: null,
       location: coords ? { ...coords, updated: now } : null,
-      players: [{
-        id: player.id,
-        name: cleanName(player.name, "Spieler 1"),
-        hand: [],
-        tricks: 0,
-        points: 0,
-        lives: 3,
-        isBot: false,
-        lastSeen: now,
-      }],
+      players: [newSeat(player.id, cleanName(player.name, "Spieler 1"))],
       drawPile: [],
       pile: [],
       lastTrick: null,
@@ -313,34 +334,15 @@ export class JassHub {
       // Replace a bot seat first if the table has bots, otherwise append up to MAX_PLAYERS.
       const botIndex = table.players.findIndex((p) => p.isBot);
       if (botIndex >= 0 && table.round === 0) {
-        table.players[botIndex] = {
-          id: player.id,
-          name: cleanName(player.name, `Spieler ${botIndex + 1}`),
-          hand: [],
-          tricks: 0,
-          points: 0,
-          lives: 3,
-          isBot: false,
-          lastSeen: now,
-        };
+        table.players[botIndex] = newSeat(player.id, cleanName(player.name, `Spieler ${botIndex + 1}`));
       } else {
         if (table.players.length >= MAX_PLAYERS) throw new ApiError(409, "Table is full");
-        table.players.push({
-          id: player.id,
-          name: cleanName(player.name, `Spieler ${table.players.length + 1}`),
-          hand: [],
-          tricks: 0,
-          points: 0,
-          lives: 3,
-          isBot: false,
-          lastSeen: now,
-        });
+        table.players.push(newSeat(player.id, cleanName(player.name, `Spieler ${table.players.length + 1}`)));
       }
     }
     const coords = validCoords(opts.lat, opts.lon);
     if (coords && !table.location) table.location = { ...coords, updated: now };
-    this.#emit(table);
-    return tableView(table, player.id);
+    return this.#emit(table, player.id);
   }
 
   leave(code: string, playerId: string) {
@@ -354,7 +356,7 @@ export class JassHub {
       this.#tables.delete(table.code);
       return { ok: true };
     }
-    this.#emit(table);
+    this.#emit(table, playerId);
     return { ok: true };
   }
 
@@ -364,69 +366,42 @@ export class JassHub {
 
   rename(code: string, playerId: string, name: string) {
     const table = this.#get(code);
-    const seat = table.players.find((p) => p.id === playerId);
-    if (!seat) throw new ApiError(403, "Not seated at this table");
+    const seat = table.players[seatIndex(table, playerId)];
     seat.name = cleanName(name, seat.name);
-    this.#emit(table);
-    return tableView(table, playerId);
+    return this.#emit(table, playerId);
   }
 
   shareLocation(code: string, playerId: string, lat: number, lon: number) {
     const table = this.#get(code);
-    if (!table.players.some((p) => p.id === playerId)) throw new ApiError(403, "Not seated at this table");
+    seatIndex(table, playerId);
     const coords = validCoords(lat, lon);
     if (!coords) throw new ApiError(400, "Invalid coordinates");
     table.location = { ...coords, updated: Date.now() };
-    this.#emit(table);
-    return tableView(table, playerId);
+    return this.#emit(table, playerId);
   }
 
   addBot(code: string, playerId: string) {
     const table = this.#get(code);
-    if (!table.players.some((p) => p.id === playerId)) throw new ApiError(403, "Not seated at this table");
+    seatIndex(table, playerId);
     if (table.players.length >= MAX_PLAYERS) throw new ApiError(409, "Table is full");
-    const botNum = table.players.filter((p) => p.isBot).length + 1;
-    table.players.push({
-      id: `bot_${crypto.randomUUID().slice(0, 8)}`,
-      name: `Bot ${botNum}`,
-      hand: [],
-      tricks: 0,
-      points: 0,
-      lives: 3,
-      isBot: true,
-      lastSeen: Date.now(),
-    });
-    this.#emit(table);
-    return tableView(table, playerId);
+    pushBot(table);
+    return this.#emit(table, playerId);
   }
 
   removeBots(code: string, playerId: string) {
     const table = this.#get(code);
-    if (!table.players.some((p) => p.id === playerId)) throw new ApiError(403, "Not seated at this table");
+    seatIndex(table, playerId);
     table.players = table.players.filter((p) => !p.isBot);
     if (table.turn >= table.players.length) table.turn = 0;
-    this.#emit(table);
-    return tableView(table, playerId);
+    return this.#emit(table, playerId);
   }
 
   /** Fill up seats with bots (4 in Jass/A-löchlen, 3 in Tschau Sepp/Hose abe, 2 in free mode) and deal immediately. */
   quickStart(code: string, playerId: string) {
     const table = this.#get(code);
-    if (!table.players.some((p) => p.id === playerId)) throw new ApiError(403, "Not seated at this table");
+    seatIndex(table, playerId);
     const target = table.mode === "jass" || table.mode === "aloechlen" ? 4 : table.mode === "free" ? 2 : 3;
-    while (table.players.length < target) {
-      const botNum = table.players.filter((p) => p.isBot).length + 1;
-      table.players.push({
-        id: `bot_${crypto.randomUUID().slice(0, 8)}`,
-        name: `Bot ${botNum}`,
-        hand: [],
-        tricks: 0,
-        points: 0,
-        lives: 3,
-        isBot: true,
-        lastSeen: Date.now(),
-      });
-    }
+    while (table.players.length < target) pushBot(table);
     return this.deal(code, playerId);
   }
 
@@ -436,7 +411,7 @@ export class JassHub {
     opts: { deck?: DeckId; mode?: GameMode; trump?: Trump; dealCount?: number; name?: string },
   ) {
     const table = this.#get(code);
-    if (!table.players.some((p) => p.id === playerId)) throw new ApiError(403, "Not seated at this table");
+    seatIndex(table, playerId);
     if (opts.deck !== undefined) {
       if (!isDeckId(opts.deck)) throw new ApiError(400, "Unknown deck");
       table.deck = opts.deck;
@@ -458,14 +433,12 @@ export class JassHub {
         table.trump = opts.trump;
       }
     }
-    this.#emit(table);
-    return tableView(table, playerId);
+    return this.#emit(table, playerId);
   }
 
   deal(code: string, playerId: string, opts: { dealCount?: number; trump?: Trump } = {}) {
     const table = this.#get(code);
-    if (!table.players.some((p) => p.id === playerId)) throw new ApiError(403, "Not seated at this table");
-    if (!table.players.length) throw new ApiError(400, "No players at table");
+    seatIndex(table, playerId);
 
     const cards = shuffle(buildDeck(table.deck));
     const count = table.players.length;
@@ -504,8 +477,7 @@ export class JassHub {
       }
       table.turn = start;
       this.#advanceBots(table);
-      this.#emit(table);
-      return tableView(table, playerId);
+      return this.#emit(table, playerId);
     }
 
     const requested = opts.dealCount ? Math.round(Number(opts.dealCount)) : table.dealCount;
@@ -548,8 +520,7 @@ export class JassHub {
     }
 
     this.#advanceBots(table);
-    this.#emit(table);
-    return tableView(table, playerId);
+    return this.#emit(table, playerId);
   }
 
   #swapRankCards(winner: Seat, loser: Seat, count: number, deckId: DeckId) {
@@ -581,15 +552,7 @@ export class JassHub {
   }
 
   #applyTschauPlay(table: Table, seatIdx: number, seat: Seat, card: Card, wishSuit?: string) {
-    const seed = table.version + table.pile.length * 7 + seatIdx * 13;
-    table.pile.push({
-      card,
-      playerId: seat.id,
-      playerName: seat.name,
-      x: (jitter(seed) - 0.5) * 0.22,
-      y: (jitter(seed + 1) - 0.5) * 0.16,
-      rot: (jitter(seed + 2) - 0.5) * 0.32,
-    });
+    table.pile.push(thrown(card, seat, table.version + table.pile.length * 7 + seatIdx * 13));
 
     table.wishSuit = "";
     let step = 1;
@@ -628,8 +591,7 @@ export class JassHub {
 
   play(code: string, playerId: string, cardId: string, opts: { wishSuit?: string } = {}) {
     const table = this.#get(code);
-    const seatIdx = table.players.findIndex((p) => p.id === playerId);
-    if (seatIdx < 0) throw new ApiError(403, "Not seated at this table");
+    const seatIdx = seatIndex(table, playerId);
     const seat = table.players[seatIdx];
 
     // If a previous Jass trick is still sitting complete on the table, collect it first automatically.
@@ -653,8 +615,7 @@ export class JassHub {
       seat.hand.splice(cardIdx, 1);
       this.#applyTschauPlay(table, seatIdx, seat, candidate, opts.wishSuit);
       if (!table.winnerId) this.#advanceBots(table);
-      this.#emit(table);
-      return tableView(table, playerId);
+      return this.#emit(table, playerId);
     }
 
     if (table.mode === "aloechlen") {
@@ -666,20 +627,11 @@ export class JassHub {
       }
       this.#applyAloechlenPlay(table, seatIdx, seat, candidate);
       if (!table.winnerId) this.#advanceBots(table);
-      this.#emit(table);
-      return tableView(table, playerId);
+      return this.#emit(table, playerId);
     }
 
     const [card] = seat.hand.splice(cardIdx, 1);
-    const seed = table.version + table.pile.length * 7 + seatIdx * 13;
-    table.pile.push({
-      card,
-      playerId: seat.id,
-      playerName: seat.name,
-      x: (jitter(seed) - 0.5) * 0.22,
-      y: (jitter(seed + 1) - 0.5) * 0.16,
-      rot: (jitter(seed + 2) - 0.5) * 0.32,
-    });
+    table.pile.push(thrown(card, seat, table.version + table.pile.length * 7 + seatIdx * 13));
 
     if (table.mode === "jass" && table.pile.length >= table.players.length) {
       table.trickComplete = true;
@@ -688,8 +640,7 @@ export class JassHub {
       this.#advanceBots(table);
     }
 
-    this.#emit(table);
-    return tableView(table, playerId);
+    return this.#emit(table, playerId);
   }
 
   #nextActiveSeat(table: Table, fromIdx: number, pred: (s: Seat) => boolean): number {
@@ -794,10 +745,20 @@ export class JassHub {
       : `${losers.join(", ")} verliert Leben (${minScore} P.)`;
   }
 
+  /** On to the next one still in; where that is the one who knocked, the round ends and it is false. */
+  #nextHoseTurn(table: Table, seatIdx: number): boolean {
+    const nextIdx = this.#nextActiveSeat(table, seatIdx, (p) => p.lives >= 0);
+    if (table.knockerId && table.players[nextIdx]?.id === table.knockerId) {
+      this.#finishHoseRound(table);
+      return false;
+    }
+    table.turn = nextIdx;
+    return true;
+  }
+
   pass(code: string, playerId: string) {
     const table = this.#get(code);
-    const seatIdx = table.players.findIndex((p) => p.id === playerId);
-    if (seatIdx < 0) throw new ApiError(403, "Not seated at this table");
+    const seatIdx = seatIndex(table, playerId);
     const seat = table.players[seatIdx];
     if (table.winnerId) throw new ApiError(400, "Runde beendet — bitte neu geben");
     if (table.players[table.turn]?.id !== seat.id) throw new ApiError(400, "Du bist nicht dran");
@@ -806,8 +767,7 @@ export class JassHub {
       if (!table.pile.length) throw new ApiError(400, "Du musst anspielen");
       this.#applyAloechlenPass(table, seatIdx, seat);
       if (!table.winnerId) this.#advanceBots(table);
-      this.#emit(table);
-      return tableView(table, playerId);
+      return this.#emit(table, playerId);
     }
 
     if (table.mode === "hoseabe") {
@@ -816,15 +776,8 @@ export class JassHub {
         table.knockerId = seat.id;
         table.banner = `${seat.name} klopft — letzte Runde!`;
       }
-      const nextIdx = this.#nextActiveSeat(table, seatIdx, (p) => p.lives >= 0);
-      if (table.players[nextIdx]?.id === table.knockerId) {
-        this.#finishHoseRound(table);
-      } else {
-        table.turn = nextIdx;
-        this.#advanceBots(table);
-      }
-      this.#emit(table);
-      return tableView(table, playerId);
+      if (this.#nextHoseTurn(table, seatIdx)) this.#advanceBots(table);
+      return this.#emit(table, playerId);
     }
 
     throw new ApiError(400, "Passen ist in diesem Modus nicht aktiv");
@@ -833,8 +786,7 @@ export class JassHub {
   swap(code: string, playerId: string, cardId: string, tableIndex: number) {
     const table = this.#get(code);
     if (table.mode !== "hoseabe") throw new ApiError(400, "Tauschen nur bei Hose abe");
-    const seatIdx = table.players.findIndex((p) => p.id === playerId);
-    if (seatIdx < 0) throw new ApiError(403, "Not seated at this table");
+    const seatIdx = seatIndex(table, playerId);
     const seat = table.players[seatIdx];
     if (table.winnerId) throw new ApiError(400, "Runde beendet — bitte neu geben");
     if (seat.lives < 0) throw new ApiError(400, "Du bist ausgeschieden");
@@ -843,7 +795,7 @@ export class JassHub {
     if (tableIndex === -1) {
       const oldHand = seat.hand;
       seat.hand = sortHand(table.pile.map((e) => e.card), table.deck);
-      table.pile = oldHand.map((card) => ({ card, playerId: seat.id, playerName: seat.name, x: 0, y: 0, rot: 0 }));
+      table.pile = oldHand.map((card) => laid(card, seat));
       table.banner = `${seat.name} tauscht alle 3`;
     } else {
       if (tableIndex < 0 || tableIndex >= table.pile.length) throw new ApiError(400, "Invalid table card");
@@ -853,29 +805,19 @@ export class JassHub {
       const given = seat.hand[handIdx];
       seat.hand[handIdx] = picked;
       seat.hand = sortHand(seat.hand, table.deck);
-      table.pile[tableIndex] = { card: given, playerId: seat.id, playerName: seat.name, x: 0, y: 0, rot: 0 };
+      table.pile[tableIndex] = laid(given, seat);
       table.banner = `${seat.name} tauscht`;
     }
 
     if (hoseScore(seat.hand) >= 31) {
       this.#finishHoseRound(table, seat.id);
-    } else {
-      const nextIdx = this.#nextActiveSeat(table, seatIdx, (p) => p.lives >= 0);
-      if (table.knockerId && table.players[nextIdx]?.id === table.knockerId) {
-        this.#finishHoseRound(table);
-      } else {
-        table.turn = nextIdx;
-        this.#advanceBots(table);
-      }
-    }
-    this.#emit(table);
-    return tableView(table, playerId);
+    } else if (this.#nextHoseTurn(table, seatIdx)) this.#advanceBots(table);
+    return this.#emit(table, playerId);
   }
 
   draw(code: string, playerId: string) {
     const table = this.#get(code);
-    const seatIdx = table.players.findIndex((p) => p.id === playerId);
-    if (seatIdx < 0) throw new ApiError(403, "Not seated at this table");
+    const seatIdx = seatIndex(table, playerId);
     const seat = table.players[seatIdx];
 
     if (table.mode === "tschau") {
@@ -893,21 +835,18 @@ export class JassHub {
       table.banner = drawn.length > 1 ? `${seat.name} zieht ${drawn.length}` : "";
       table.turn = this.#stepTurn(table, seatIdx, 1);
       this.#advanceBots(table);
-      this.#emit(table);
-      return tableView(table, playerId);
+      return this.#emit(table, playerId);
     }
 
     const card = this.#drawOne(table);
     if (!card) throw new ApiError(400, "Draw pile is empty");
     seat.hand = sortHand([...seat.hand, card], table.deck);
-    this.#emit(table);
-    return tableView(table, playerId);
+    return this.#emit(table, playerId);
   }
 
   takePile(code: string, playerId: string) {
     const table = this.#get(code);
-    const seat = table.players.find((p) => p.id === playerId);
-    if (!seat) throw new ApiError(403, "Not seated at this table");
+    const seat = table.players[seatIndex(table, playerId)];
     if (!table.pile.length) return tableView(table, playerId);
 
     if (table.mode === "jass") {
@@ -917,17 +856,15 @@ export class JassHub {
       seat.hand = sortHand([...seat.hand, ...table.pile.map((p) => p.card)], table.deck);
       table.pile = [];
     }
-    this.#emit(table);
-    return tableView(table, playerId);
+    return this.#emit(table, playerId);
   }
 
   clearPile(code: string, playerId: string) {
     const table = this.#get(code);
-    if (!table.players.some((p) => p.id === playerId)) throw new ApiError(403, "Not seated at this table");
+    seatIndex(table, playerId);
     table.pile = [];
     table.trickComplete = false;
-    this.#emit(table);
-    return tableView(table, playerId);
+    return this.#emit(table, playerId);
   }
 
   #collectTrick(table: Table) {
@@ -993,7 +930,7 @@ export class JassHub {
           const given = current.hand[bestMove.handIdx];
           current.hand[bestMove.handIdx] = table.pile[bestMove.tableIdx].card;
           current.hand = sortHand(current.hand, table.deck);
-          table.pile[bestMove.tableIdx] = { card: given, playerId: current.id, playerName: current.name, x: 0, y: 0, rot: 0 };
+          table.pile[bestMove.tableIdx] = laid(given, current);
           table.banner = `${current.name} tauscht`;
           if (hoseScore(current.hand) >= 31) {
             this.#finishHoseRound(table, current.id);
@@ -1007,15 +944,10 @@ export class JassHub {
           const given = current.hand[0];
           current.hand[0] = table.pile[0].card;
           current.hand = sortHand(current.hand, table.deck);
-          table.pile[0] = { card: given, playerId: current.id, playerName: current.name, x: 0, y: 0, rot: 0 };
+          table.pile[0] = laid(given, current);
           table.banner = `${current.name} tauscht`;
         }
-        const nextIdx = this.#nextActiveSeat(table, seatIdx, (p) => p.lives >= 0);
-        if (table.knockerId && table.players[nextIdx]?.id === table.knockerId) {
-          this.#finishHoseRound(table);
-          break;
-        }
-        table.turn = nextIdx;
+        if (!this.#nextHoseTurn(table, seatIdx)) break;
       }
       return;
     }
@@ -1066,15 +998,7 @@ export class JassHub {
       const chosen = sameSuit[0] ?? current.hand[0];
       const idx = current.hand.indexOf(chosen);
       current.hand.splice(idx, 1);
-      const seed = table.version + table.pile.length * 11 + guard * 5;
-      table.pile.push({
-        card: chosen,
-        playerId: current.id,
-        playerName: current.name,
-        x: (jitter(seed) - 0.5) * 0.22,
-        y: (jitter(seed + 1) - 0.5) * 0.16,
-        rot: (jitter(seed + 2) - 0.5) * 0.32,
-      });
+      table.pile.push(thrown(chosen, current, table.version + table.pile.length * 11 + guard * 5));
       if (table.mode === "jass" && table.pile.length >= table.players.length) {
         table.trickComplete = true;
         break;

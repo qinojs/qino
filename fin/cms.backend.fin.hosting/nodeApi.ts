@@ -3,7 +3,6 @@ import { backend } from "@qino/qino/cms.backend";
 import { KINDS, link, prune, remove, removeSource, save, saveSource, sync, unlink } from "@qino/qino/fin.hosting";
 
 import type { Node } from "@qino/qino/cms";
-import type { Kind } from "@qino/qino/fin.hosting";
 
 /** Node access is the permission — whoever may open this page may keep the domains. A refusal of
  *  fin.hosting (no domain, an alias of an alias, held) comes back as the message. */
@@ -50,7 +49,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     }
     if (vars.link) {
       const v = vars.link as Record<string, string>;
-      await link(app, v.id, Number(v.subscription), KINDS.find((k) => k === v.kind) as Kind | undefined);
+      await link(app, v.id, Number(v.subscription), KINDS.find((k) => k === v.kind));
       return { ok: true };
     }
     if (vars.unlink) {

@@ -28,7 +28,7 @@
 }
 
 :root, :host, qino-cms {
-  --cms-color: light-dark(#111111, #ffe600);
+  --cms-color: light-dark(#111, #ffe600);
   --cms-background: light-dark(#f4f1ea, #121212);
 }
 
@@ -37,15 +37,15 @@
   color-scheme: light dark;
 
   /* core palette & u2 tokens */
-  --ink: light-dark(#111111, #f4f1ea);
-  --paper: light-dark(#ffffff, #1b1b1b);
+  --ink: light-dark(#111, #f4f1ea);
+  --paper: light-dark(#fff, #1b1b1b);
   --signal: var(--cms-chosen, #ffe600);
-  --signal-ink: var(--cms-on-color, #111111);
+  --signal-ink: var(--cms-on-color, #111);
   --signal-lit: var(--cms-lit, #ffe600); /* as text on black */
   --vermilion: #ff3b1d;
   --grid-line: light-dark(rgb(17 17 17 / .055), rgb(244 241 234 / .055));
-  --drop: light-dark(#111111, #4a4842);
-  --drop-accent: light-dark(#111111, var(--signal));
+  --drop: light-dark(#111, #4a4842);
+  --drop-accent: light-dark(#111, var(--signal));
 
   --color-bg: var(--paper);
   --color-text: var(--ink);
@@ -136,7 +136,7 @@
     transition: background-color .1s, color .1s, box-shadow .1s;
     &:not(:disabled):hover {
       background: var(--ink);
-      color: light-dark(var(--signal-lit), #111111);
+      color: light-dark(var(--signal-lit), #111);
       box-shadow: var(--shadow-sm-hover);
     }
     &:not(:disabled):active { box-shadow: 0 0 0 var(--drop); }
@@ -395,7 +395,7 @@
   padding: calc(var(--rem) * .48) calc(var(--rem) * 1.15);
   bottom: calc(var(--rem) * 1.2);
   border-radius: 0;
-  border: 2px solid #111111;
+  border: 2px solid #111;
   background: var(--signal);
   color: var(--signal-ink);
   font-family: brutalist-mono, ui-monospace, monospace;
@@ -403,9 +403,9 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .04em;
-  box-shadow: 4px 4px 0 #111111;
-  &[data-type=warning] { background: #ff9900; color: #111111; }
-  &[data-type=error] { background: #ff3b1d; color: #ffffff; }
+  box-shadow: 4px 4px 0 #111;
+  &[data-type=warning] { background: #f90; color: #111; }
+  &[data-type=error] { background: #ff3b1d; color: #fff; }
   &.-new { transform: none; }
 }
 
@@ -436,8 +436,7 @@ html.qgCMS {
     border-block-end: 2px solid var(--ink);
     & svg {
       height: 1.7rem;
-      & path[fill="#282929"] { fill: var(--ink); }
-      & path[fill="#d01f2b"] { fill: var(--ink); }
+      & path[fill="#282929"], & path[fill="#d01f2b"] { fill: var(--ink); }
       & path[fill="#ad1a24"] { fill: var(--vermilion); }
     }
     &:hover { background: var(--signal); & svg path[fill="#282929"], & svg path[fill="#d01f2b"] { fill: var(--signal-ink); } }
@@ -603,7 +602,7 @@ html.qgCMS {
       color-scheme: dark;
       color: #f4f1ea;
       accent-color: var(--signal);
-      background: #111111;
+      background: #111;
       border-inline-start: 2px solid var(--ink);
       box-shadow: none;
     }
@@ -721,12 +720,12 @@ html.qgCMS {
   .qgCMS_editmode_switch {
     & div {
       border-radius: 0;
-      background: #111111;
+      background: #111;
       border: 2px solid #f4f1ea;
-      box-shadow: 2px 2px 0 #000000;
+      box-shadow: 2px 2px 0 #000;
     }
     & i { border-radius: 0; background: #f4f1ea; }
-    &.-active div { background: var(--signal); border-color: #111111; }
+    &.-active div { background: var(--signal); border-color: #111; }
     &.-active i { background: var(--signal-ink); }
   }
 
@@ -734,7 +733,7 @@ html.qgCMS {
   #qgCmsContPosMenu {
     border-radius: 0;
     padding: calc(var(--rem) * .28) calc(var(--rem) * .55);
-    color: var(--cms-on-color, light-dark(#ffe600, #111111));
+    color: var(--cms-on-color, light-dark(#ffe600, #111));
     border: 2px solid var(--ink);
     box-shadow: 3px 3px 0 var(--drop);
   }

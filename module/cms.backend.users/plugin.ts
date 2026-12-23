@@ -175,7 +175,6 @@ export const cms = {
   },
 };
 
-
 /** A username that is a mail address becomes the verified main address (the admin vouches for it).
  *  Otherwise it's just a login name. */
 export async function adoptUsername(app: App, usrId: number, username: string): Promise<void> {

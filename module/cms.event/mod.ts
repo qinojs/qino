@@ -47,7 +47,6 @@ const CHECKS: Record<string, (value: string) => string> = {
   status: (v) => STATUSES.includes(v) ? v : fail(`Invalid event status, one of: ${STATUSES.filter(Boolean).join(", ")}`),
 };
 
-
 /** The status as iCalendar has it (RFC 5545): a cancelled event is off, a postponed one tentative. */
 export const icalStatus = (status: unknown) => status === "cancelled" ? "CANCELLED" as const : status === "postponed" ? "TENTATIVE" as const : undefined;
 

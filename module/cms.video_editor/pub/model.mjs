@@ -8,7 +8,7 @@ const NESTED_CLIP_PROPS = new Set(["transform", "crop", "color", "chroma", "text
 const TRANSFORM_PROPS = ["x", "y", "scale", "rotation", "opacity"];
 
 /** Track kind that hosts a clip kind. */
-export const TRACK_KIND = { video: "video", image: "video", audio: "audio", text: "text" };
+const TRACK_KIND = { video: "video", image: "video", audio: "audio", text: "text" };
 
 let seq = 1;
 export const uid = (prefix = "id") => `${prefix}_${Date.now().toString(36)}_${(seq++).toString(36)}`;
@@ -19,7 +19,7 @@ export function fmtTime(sec) {
 }
 
 /** Clips with a time-based source (trim/speed limited by the source length). */
-export const isTimed = (clip) => clip.kind === "video" || clip.kind === "audio";
+const isTimed = (clip) => clip.kind === "video" || clip.kind === "audio";
 /** True if `b` starts right where `a` ends. */
 export const isAdjacent = (a, b) => !!a && Math.abs(a.start + a.duration - b.start) < CUT_EPS;
 
@@ -54,7 +54,7 @@ export const DEFAULT_TRANSFORM = () => ({ x: 0, y: 0, scale: 1, rotation: 0, opa
 export const DEFAULT_CROP = () => ({ top: 0, right: 0, bottom: 0, left: 0 });
 export const DEFAULT_COLOR = () => ({ exposure: 0, shadows: 0, highlights: 0, brightness: 100, contrast: 100, saturation: 100, hue: 0, temperature: 0, tint: 0, sharpen: 0, blur: 0, vignette: 0 });
 export const DEFAULT_CHROMA = () => ({ enabled: false, color: "#00b140", similarity: 0.32, smoothness: 0.12 });
-export const DEFAULT_TEXT = () => ({
+const DEFAULT_TEXT = () => ({
   content: "Title",
   font: "system-ui, sans-serif",
   size: 64,
@@ -159,7 +159,7 @@ function buildClip(trackKind, clipData) {
   };
 }
 
-export function createEmptyProject(settings = {}) {
+function createEmptyProject(settings = {}) {
   return {
     version: 1,
     settings: {

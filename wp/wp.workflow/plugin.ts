@@ -83,7 +83,7 @@ export const api: ApiTree = {
       execute: async ({ pageId, ttlHours }: { pageId: number; ttlHours?: number }, ctx: Ctx) => {
         const node = await cms(ctx.app).node(pageId);
         if (await node.access() < 2) return { ok: false, error: "Forbidden" };
-        const res = await createPreviewToken(ctx.app, pageId, { ttlHours: ttlHours ?? 72, usrId: ctx.user?.id ?? 0 });
+        const res = await createPreviewToken(ctx.app, pageId, { ttlHours, usrId: ctx.user?.id ?? 0 });
         const url = await node.url();
         return { ok: true, ...res, url: `${url}${url.includes("?") ? "&" : "?"}wp_preview=${res.token}` };
       },

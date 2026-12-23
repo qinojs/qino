@@ -20,14 +20,14 @@ export async function nodeToJson(node: Node, type = "*"): Promise<any> {
         numChildren: children.size,
         url,
         myaccess:    access,
-        visible:     Number(node.vs?.visible ?? 0),
+        visible:     Number(node.vs.visible ?? 0),
         online:      online ? 1 : 0,
         public:      isPublic ? 1 : 0,
         type:        node.vs.type,
         module:      node.vs.module,
         name:        String(node.vs.name ?? ""),
         // what PATCH accepts, it also returns: null = inherited, 0 = always
-        searchable:  Number(node.vs?.searchable ?? 0),
+        searchable:  Number(node.vs.searchable ?? 0),
         onlineStart: node.vs.online_start === null ? null : Number(node.vs.online_start),
         onlineEnd:   node.vs.online_end === null ? null : Number(node.vs.online_end),
         basis:       String(node.vs.basis ?? ""),
@@ -124,7 +124,7 @@ async function nodeRemoveTx(node: any): Promise<{ parent_id: number }> {
         });
         const bough = await node.bough();
         for (const child of bough.values()) {
-            if (child.vs?.access !== null) await child.set("access", 0);
+            if (child.vs.access !== null) await child.set("access", 0);
             await ctx.app.db.exec`DELETE FROM page_access_usr WHERE page_id = ${child.id} AND access < 2`;
             await ctx.app.db.exec`DELETE FROM page_access_grp WHERE page_id = ${child.id} AND access < 2`;
         }
@@ -269,7 +269,7 @@ export async function searchNodes(search: string): Promise<any[]> {
         const sub = (await Promise.all([parent, gp].filter((n): n is Node => !!n).map(async (n) => (await n.showTitle()).plain())))
             .filter((t, i) => i === 0 || t).map((t) => `<i style="font-size:10px;display:block">${hee(t)}</i>`).join("");
         res.push({
-            html: `<b>${hee(title)}</b> (${page.vs?.type === "c" ? "Content" : "Page"} ${page.id})${sub}`,
+            html: `<b>${hee(title)}</b> (${page.vs.type === "c" ? "Content" : "Page"} ${page.id})${sub}`,
             text: `${title} (${page.id})`,
             value: page.id,
         });

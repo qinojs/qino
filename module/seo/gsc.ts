@@ -4,11 +4,30 @@ import type { App, Ctx } from "@qino/qino";
 
 const oauthGrant = () => import("@qino/qino/auth.oauth.grant");
 
-export const GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
+const GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
 const GSC_API = "https://www.googleapis.com/webmasters/v3";
 const INSPECT_API = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
 
 export type QueryStat = { q: string; clicks: number; impressions: number; ctr: number; position: number };
+
+type Counts = { clicks: number; impressions: number };
+/** Totals by key; `posSum`: the positions, weighted by impressions. */
+export type Tallies = Map<string, Counts & { posSum: number }>;
+
+/** Add to the totals of `key`. */
+export function tally(map: Tallies, key: string, { clicks, impressions }: Counts, position: number): void {
+  const sum = map.getOrInsertComputed(key, () => ({ clicks: 0, impressions: 0, posSum: 0 }));
+  sum.clicks += clicks; sum.impressions += impressions; sum.posSum += position * (impressions || 1);
+}
+
+const byClicks = (a: Counts, b: Counts) => b.clicks - a.clicks || b.impressions - a.impressions;
+
+/** Totals by query as a list, most clicks first. */
+export const ranked = (map: Tallies, limit: number): QueryStat[] =>
+  [...map]
+    .map(([q, v]) => ({ q, clicks: v.clicks, impressions: v.impressions, ctr: v.impressions ? v.clicks / v.impressions : 0, position: v.posSum / (v.impressions || 1) }))
+    .sort(byClicks)
+    .slice(0, limit);
 
 export type PageStat = {
   url: string;
@@ -51,6 +70,9 @@ export type UrlInspection = {
 };
 
 type GscRow = { keys?: string[]; clicks?: number; impressions?: number; ctr?: number; position?: number };
+
+const counts = (r: GscRow): Counts => ({ clicks: Math.round(Number(r.clicks ?? 0)), impressions: Math.round(Number(r.impressions ?? 0)) });
+const urlOf = (r: GscRow) => r.keys?.[0]?.trim().slice(0, 255);
 
 /** Normalizes a full URL or relative path to a comparable pathname (leading slash, no trailing slash except "/"). */
 export function normalizeStatsPath(raw: string): string {
@@ -195,51 +217,47 @@ export async function syncSearchConsole(
   const now = unixTime();
 
   // Map previous period by truncated URL
-  const prevMap = new Map<string, { clicks: number; impressions: number }>();
+  const prevMap = new Map<string, Counts>();
   let totalPrevClicks = 0, totalPrevImpressions = 0;
   for (const r of prevPages) {
-    const url = r.keys?.[0]?.trim().slice(0, 255);
+    const url = urlOf(r);
     if (!url) continue;
-    const c = Math.round(Number(r.clicks ?? 0)), imp = Math.round(Number(r.impressions ?? 0));
-    totalPrevClicks += c;
-    totalPrevImpressions += imp;
+    const { clicks, impressions } = counts(r);
+    totalPrevClicks += clicks;
+    totalPrevImpressions += impressions;
     const prev = prevMap.getOrInsertComputed(url, () => ({ clicks: 0, impressions: 0 }));
-    prev.clicks += c; prev.impressions += imp;
+    prev.clicks += clicks; prev.impressions += impressions;
   }
 
   // Group top queries per page AND globally
   const queriesByPage = new Map<string, QueryStat[]>();
-  const globalQueries = new Map<string, { clicks: number; impressions: number; posSum: number }>();
+  const globalQueries: Tallies = new Map();
   for (const r of pageQueries) {
-    const url = r.keys?.[0]?.trim().slice(0, 255);
+    const url = urlOf(r);
     const q = r.keys?.[1]?.trim();
     if (!url || !q) continue;
-    const clicks = Math.round(Number(r.clicks ?? 0));
-    const impressions = Math.round(Number(r.impressions ?? 0));
+    const { clicks, impressions } = counts(r);
     const position = Number(r.position ?? 0);
     const ctr = Number(r.ctr ?? 0);
 
     const list = queriesByPage.getOrInsertComputed(url, () => []);
     if (list.length < 15) list.push({ q, clicks, impressions, ctr, position });
 
-    const g = globalQueries.getOrInsertComputed(q, () => ({ clicks: 0, impressions: 0, posSum: 0 }));
-    g.clicks += clicks; g.impressions += impressions; g.posSum += position * (impressions || 1);
+    tally(globalQueries, q, { clicks, impressions }, position);
   }
 
   // Deduplicate current page rows by truncated PK (255 chars)
-  const dedup = new Map<string, { clicks: number; impressions: number; posSum: number }>();
+  const dedup: Tallies = new Map();
   let totalClicks = 0, totalImpressions = 0, totalPosSum = 0;
   for (const r of curPages) {
-    const url = r.keys?.[0]?.trim().slice(0, 255);
+    const url = urlOf(r);
     if (!url) continue;
-    const clicks = Math.round(Number(r.clicks ?? 0));
-    const impressions = Math.round(Number(r.impressions ?? 0));
+    const { clicks, impressions } = counts(r);
     const pos = Number(r.position ?? 0);
     totalClicks += clicks;
     totalImpressions += impressions;
     totalPosSum += pos * (impressions || 1);
-    const prev = dedup.getOrInsertComputed(url, () => ({ clicks: 0, impressions: 0, posSum: 0 }));
-    prev.clicks += clicks; prev.impressions += impressions; prev.posSum += pos * (impressions || 1);
+    tally(dedup, url, { clicks, impressions }, pos);
   }
 
   const statsTable = app.db.table("seo_page_stats");
@@ -248,7 +266,7 @@ export async function syncSearchConsole(
     for (const [url, v] of dedup) {
       const prev = prevMap.get(url);
       const topPageQueries = (queriesByPage.get(url) ?? [])
-        .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+        .sort(byClicks)
         .slice(0, 5);
       await statsTable.insert({
         source: "google",
@@ -275,23 +293,12 @@ export async function syncSearchConsole(
     days,
     updated: now,
     daily: dailyRows
-      .map((r) => ({ date: String(r.keys?.[0] ?? ""), clicks: Math.round(Number(r.clicks ?? 0)), impressions: Math.round(Number(r.impressions ?? 0)) }))
+      .map((r) => ({ date: String(r.keys?.[0] ?? ""), ...counts(r) }))
       .filter((d) => d.date)
       .sort((a, b) => a.date.localeCompare(b.date)),
-    topQueries: [...globalQueries.entries()]
-      .map(([q, v]) => ({ q, clicks: v.clicks, impressions: v.impressions, ctr: v.impressions ? v.clicks / v.impressions : 0, position: v.posSum / (v.impressions || 1) }))
-      .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
-      .slice(0, 20),
-    devices: deviceRows.map((r) => ({
-      device: String(r.keys?.[0] ?? ""),
-      clicks: Math.round(Number(r.clicks ?? 0)),
-      impressions: Math.round(Number(r.impressions ?? 0)),
-    })),
-    countries: countryRows.map((r) => ({
-      country: String(r.keys?.[0] ?? "").toUpperCase(),
-      clicks: Math.round(Number(r.clicks ?? 0)),
-      impressions: Math.round(Number(r.impressions ?? 0)),
-    })),
+    topQueries: ranked(globalQueries, 20),
+    devices: deviceRows.map((r) => ({ device: String(r.keys?.[0] ?? ""), ...counts(r) })),
+    countries: countryRows.map((r) => ({ country: String(r.keys?.[0] ?? "").toUpperCase(), ...counts(r) })),
     sitemaps,
   };
 
@@ -334,19 +341,7 @@ export async function gscInspectUrl(
   });
   if (!res.ok) throw await apiError(res, "Google URL Inspection failed");
 
-  const data = await res.json() as {
-    inspectionResult?: {
-      indexStatusResult?: {
-        verdict?: string;
-        coverageState?: string;
-        lastCrawlTime?: string;
-        googleCanonical?: string;
-        userCanonical?: string;
-        crawledAs?: string;
-        indexingState?: string;
-      };
-    };
-  };
+  const data = await res.json() as { inspectionResult?: { indexStatusResult?: Partial<UrlInspection> } };
   const r = data.inspectionResult?.indexStatusResult ?? {};
   return {
     url: inspectionUrl,
@@ -361,21 +356,9 @@ export async function gscInspectUrl(
 }
 
 function mergeQueries(a: QueryStat[], b: QueryStat[], limit = 5): QueryStat[] {
-  const map = new Map<string, { clicks: number; impressions: number; posSum: number }>();
-  for (const item of [...a, ...b]) {
-    const prev = map.get(item.q);
-    if (prev) {
-      prev.clicks += item.clicks;
-      prev.impressions += item.impressions;
-      prev.posSum += item.position * (item.impressions || 1);
-    } else {
-      map.set(item.q, { clicks: item.clicks, impressions: item.impressions, posSum: item.position * (item.impressions || 1) });
-    }
-  }
-  return [...map.entries()]
-    .map(([q, v]) => ({ q, clicks: v.clicks, impressions: v.impressions, ctr: v.impressions ? v.clicks / v.impressions : 0, position: v.posSum / (v.impressions || 1) }))
-    .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
-    .slice(0, limit);
+  const map: Tallies = new Map();
+  for (const item of [...a, ...b]) tally(map, item.q, item, item.position);
+  return ranked(map, limit);
 }
 
 /** Reads synced page stats keyed by normalized pathname. Pass `source` (`"google"`, `"bing"`, …) or omit for all combined. */
@@ -444,12 +427,12 @@ export async function rankingSummary(app: App, source?: string): Promise<GscSumm
 
   let clicks = 0, impressions = 0, prevClicks = 0, prevImpressions = 0, posSum = 0, updated = 0, backlinks = 0;
   let topQueries: QueryStat[] = [];
-  const dailyMap = new Map<string, { clicks: number; impressions: number }>();
-  const devMap = new Map<string, { clicks: number; impressions: number }>();
-  const ctryMap = new Map<string, { clicks: number; impressions: number }>();
+  const dailyMap = new Map<string, Counts>();
+  const devMap = new Map<string, Counts>();
+  const ctryMap = new Map<string, Counts>();
   const sitemaps: GscSummary["sitemaps"] = [];
 
-  const addCount = (map: Map<string, { clicks: number; impressions: number }>, key: string, c: number, imp: number) => {
+  const addCount = (map: Map<string, Counts>, key: string, c: number, imp: number) => {
     const p = map.get(key);
     p ? (p.clicks += c, p.impressions += imp) : map.set(key, { clicks: c, impressions: imp });
   };

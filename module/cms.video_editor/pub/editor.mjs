@@ -21,7 +21,6 @@ const TEXT_TEMPLATES = [
 ];
 
 const TRANSITION_CARDS = TRANSITIONS.filter((t) => t.type !== "none");
-const EFFECT_CARDS = COLOR_PRESETS;
 
 const root = document.getElementById("ve-root");
 if (root) boot(root);
@@ -55,7 +54,7 @@ async function boot(el) {
     playback,
     onDropMedia: (mediaId, trackId, start) => addMediaToTimeline(mediaId, trackId, start),
     onDropEffect: (clipId, fxKey) => {
-      const fx = EFFECT_CARDS[fxKey];
+      const fx = COLOR_PRESETS[fxKey];
       if (fx) model.updateClip(clipId, { color: fx.color });
     },
   });
@@ -111,7 +110,7 @@ async function boot(el) {
   }
 
   const fxGrid = el.querySelector("[data-grid=effects]");
-  for (const [key, fx] of Object.entries(EFFECT_CARDS)) {
+  for (const [key, fx] of Object.entries(COLOR_PRESETS)) {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "-asset-card";
@@ -363,7 +362,7 @@ async function boot(el) {
   });
 
   const zoomSlider = el.querySelector("[data-act=zoom]");
-  const syncZoomSlider = () => { zoomSlider.value = String(Math.round(timeline.pxPerSec)); };
+  const syncZoomSlider = () => { zoomSlider.value = Math.round(timeline.pxPerSec); };
   zoomSlider.oninput = () => timeline.setZoom(Number(zoomSlider.value));
   el.querySelector("[data-act=snap]").onchange = (e) => timeline.setSnap(e.target.checked);
   el.querySelector("[data-act=preview-scale]").onchange = (e) => {

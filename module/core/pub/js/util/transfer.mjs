@@ -3,9 +3,7 @@
 export function dataTransferToUrl(dt) {
   const getData = type => dt.getData(type);
   const fileurl1 = getData("application/x-moz-file-promise-url");
-  const html     = getData("text/html") || "";
-  const matches  = html.match(/.*<img src="([^"]*)".*/);
-  const fileurl2 = matches && matches[1];
+  const fileurl2 = getData("text/html")?.match(/.*<img src="([^"]*)".*/)?.[1];
   const mozUrl = getData("text/x-moz-url");
   const fileurl3 = (getData("url") || mozUrl?.split("\n")[0] || "").trim();
   const fileurl = fileurl1 || fileurl2 || fileurl3;

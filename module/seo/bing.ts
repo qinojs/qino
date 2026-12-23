@@ -1,7 +1,9 @@
 import { errMsg, unixTime } from "@qino/qino";
 
+import { ranked, tally } from "./gsc.ts";
+
 import type { App } from "@qino/qino";
-import type { GscSummary, QueryStat, UrlInspection } from "./gsc.ts";
+import type { GscSummary, QueryStat, Tallies, UrlInspection } from "./gsc.ts";
 
 export const BING_KEY_HOST = "ssl.bing.com";
 const BING_API = "https://ssl.bing.com/webmaster/api.svc/json";
@@ -17,7 +19,7 @@ type BingPageRow = {
 };
 
 /** Parses Bing's WCF date format `/Date(1700000000000-0800)/` into `YYYY-MM-DD`. */
-export function parseBingDate(raw: string): string {
+function parseBingDate(raw: string): string {
   const ms = raw.match(/\/Date\((-?\d+)/)?.[1];
   if (!ms) return raw.slice(0, 10);
   return new Date(Number(ms)).toISOString().slice(0, 10);
@@ -52,20 +54,17 @@ async function bingConfig(app: App, options: BingOptions) {
   return { apiKey: String(rawKey ?? "").trim(), siteUrl: String(rawUrl ?? "").trim() };
 }
 
+const counts = (r: BingPageRow) => ({ clicks: Math.round(Number(r.Clicks ?? 0)), impressions: Math.round(Number(r.Impressions ?? 0)) });
+const positionOf = (r: BingPageRow) => Number(r.AvgImpressionPosition || r.AvgClickPosition || 0);
+
 function aggregateQueries(rows: BingPageRow[], limit: number): QueryStat[] {
-  const map = new Map<string, { clicks: number; impressions: number; posSum: number }>();
+  const map: Tallies = new Map();
   for (const r of rows) {
     const q = r.Query?.trim();
     if (!q) continue;
-    const clicks = Math.round(Number(r.Clicks ?? 0)), impressions = Math.round(Number(r.Impressions ?? 0));
-    const weighted = Number(r.AvgImpressionPosition || r.AvgClickPosition || 0) * (impressions || 1);
-    const prev = map.getOrInsertComputed(q, () => ({ clicks: 0, impressions: 0, posSum: 0 }));
-    prev.clicks += clicks; prev.impressions += impressions; prev.posSum += weighted;
+    tally(map, q, counts(r), positionOf(r));
   }
-  return [...map.entries()]
-    .map(([q, v]) => ({ q, clicks: v.clicks, impressions: v.impressions, ctr: v.impressions ? v.clicks / v.impressions : 0, position: v.posSum / (v.impressions || 1) }))
-    .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
-    .slice(0, limit);
+  return ranked(map, limit);
 }
 
 /** Syncs Bing Webmaster page stats, queries, daily traffic, feeds (sitemaps) & backlinks into `seo_page_stats` (source = "bing"). */
@@ -93,19 +92,16 @@ export async function syncBingWebmaster(
   const now = unixTime();
 
   // Aggregate page rows by URL (Bing returns daily entries per URL)
-  const pages = new Map<string, { clicks: number; impressions: number; posSum: number }>();
+  const pages: Tallies = new Map();
   let totalClicks = 0, totalImpressions = 0, totalPosSum = 0;
   for (const r of pageRows) {
     const url = r.Url?.trim().slice(0, 255);
     if (!url) continue;
-    const clicks = Math.round(Number(r.Clicks ?? 0));
-    const impressions = Math.round(Number(r.Impressions ?? 0));
-    const weighted = Number(r.AvgImpressionPosition || r.AvgClickPosition || 0) * (impressions || 1);
+    const { clicks, impressions } = counts(r), position = positionOf(r);
     totalClicks += clicks;
     totalImpressions += impressions;
-    totalPosSum += weighted;
-    const prev = pages.getOrInsertComputed(url, () => ({ clicks: 0, impressions: 0, posSum: 0 }));
-    prev.clicks += clicks; prev.impressions += impressions; prev.posSum += weighted;
+    totalPosSum += position * (impressions || 1);
+    tally(pages, url, { clicks, impressions }, position);
   }
 
   // Optional per-page top queries for top 15 pages (keeps API calls fast & bounded)
@@ -142,7 +138,7 @@ export async function syncBingWebmaster(
 
   // Daily series (last 28 points)
   const daily = trafficRows
-    .map((r) => ({ date: parseBingDate(String(r.Date ?? "")), clicks: Math.round(Number(r.Clicks ?? 0)), impressions: Math.round(Number(r.Impressions ?? 0)) }))
+    .map((r) => ({ date: parseBingDate(String(r.Date ?? "")), ...counts(r) }))
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date))
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-28);

@@ -29,20 +29,18 @@ export class TimelineUI {
   #tracksWrap;
   #onDropMedia;
   #onDropEffect;
-  #onPickCutTransition;
   #renderRaf = 0;
   #dragging = false;
   #waveCache = new Map(); // cacheKey -> rendered waveform canvas
   #lastRulerKey = "";
 
-  constructor(container, { model, pool, playback, onDropMedia, onDropEffect, onPickCutTransition }) {
+  constructor(container, { model, pool, playback, onDropMedia, onDropEffect }) {
     this.#root = container;
     this.#model = model;
     this.#pool = pool;
     this.#playback = playback;
     this.#onDropMedia = onDropMedia;
     this.#onDropEffect = onDropEffect;
-    this.#onPickCutTransition = onPickCutTransition;
     this.#buildShell();
     this.#bindEvents();
     this.render();
@@ -231,7 +229,6 @@ export class TimelineUI {
       e.stopPropagation();
       if (!active) this.#model.setCutTransition(clipB.id, "fade", 0.6);
       else this.#model.selectClip(clipB.id);
-      this.#onPickCutTransition?.(clipB.id);
     });
 
     badge.addEventListener("dragover", (e) => {
@@ -368,9 +365,7 @@ export class TimelineUI {
       e.stopPropagation();
       this.#model.selectClip(clip.id);
       if (track.locked) return;
-      const isLeft = e.target === hL;
-      const isRight = e.target === hR;
-      this.#startClipDrag(e, clip, track, isLeft ? "left" : isRight ? "right" : "move");
+      this.#startClipDrag(e, clip, track, e.target === hL ? "left" : e.target === hR ? "right" : "move");
     });
 
     return el;

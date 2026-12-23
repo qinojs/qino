@@ -5,6 +5,8 @@ const TYPES = { textarea: "textarea", wysiwyg: "textarea", number: "number", ran
   password: "password", date_picker: "date", date_time_picker: "datetime-local",
   time_picker: "time", color_picker: "color", oembed: "url" };
 
+const pageData = () => JSON.parse(document.getElementById("qino-data")?.textContent || "{}");
+
 function picker(f, label, data, multiple, userSearch) {
   const { type, name, max } = f;
   const relationship = type === "relationship";
@@ -22,7 +24,7 @@ function picker(f, label, data, multiple, userSearch) {
     el("div", { className: "u2-stack" }, count, selected)));
   else field.append(selected, search, results);
   const titles = new Map();
-  const config = JSON.parse(document.getElementById("qino-data")?.textContent || "{}");
+  const config = pageData();
   const root = config.qino?.appUrl ?? "/";
   const thumbnail = (id, alt) => el("img", { loading: "lazy", src: root + "dbFile/" + id + "/w-120/", width: 90, alt });
   const set = ids => {
@@ -209,7 +211,7 @@ function taxonomyField(f, label, data) {
         : control(label, data, f.name, multiple ? options : { "": "—", ...options }, { multiple, required: !!+f.required });
       if (type === "select" && !+f.allow_null) field.lastChild.options[0].disabled = true;
       container.replaceChildren(field);
-      const config = JSON.parse(document.getElementById("qino-data")?.textContent || "{}");
+      const config = pageData();
       if (Number(f.save_terms) && config.wpAcf && !config.wpAcf.createTerms) {
         for (const input of field.querySelectorAll("input, select, button")) input.disabled = true;
       }
@@ -398,7 +400,7 @@ export class AcfFields extends HTMLElement {
   connectedCallback() {
     if (this.childElementCount) return;
     const group = JSON.parse(this.dataset.group);
-    const config = JSON.parse(document.getElementById("qino-data")?.textContent || "{}").wpAcf;
+    const config = pageData().wpAcf;
     const userSearch = config?.users ? config.pageId : Number(this.closest("[data-user-search]")?.dataset.userSearch);
     const values = this.values = JSON.parse(this.dataset.values || "{}");
     const hidden = el("input", { type: "hidden", name: this.getAttribute("name") || "acf" });

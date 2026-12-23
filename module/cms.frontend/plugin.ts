@@ -127,7 +127,7 @@ async function moduleFiles(ctx: Ctx, pid: number) {
     const paths = await Array.fromAsync(walkDir(root));
     const stats = await Promise.all(paths.map((p) => fs.stat(p, { ttl: 0 }))); // may be edited by hand
     return paths.flatMap((path, i) => stats[i]?.isFile
-      ? [{ path, name: path.slice(root.length), mtime: Number(stats[i]!.mtime ?? 0), editor: editorUrl(path) }] : []);
+      ? [{ path, name: path.slice(root.length), mtime: Number(stats[i].mtime ?? 0), editor: editorUrl(path) }] : []);
   };
   const [data, app] = await Promise.all(ROOTS.map(filesIn));
   // the module's app settings, if it has any — shown below the files
@@ -184,14 +184,14 @@ export const api: ApiTree = {
       get: {
         description: "Files of the node module's two roots, plus the module's app settings name.",
         access: Access.SUPERUSER,
-        execute: ({ pid }: PidInput, ctx: Ctx) => moduleFiles(ctx, Number(pid)),
+        execute: ({ pid }: PidInput, ctx: Ctx) => moduleFiles(ctx, pid),
       },
       post: {
         description: "Create an empty file in one of the roots.",
         access: Access.SUPERUSER,
         input: s.object({ in: s.string(), path: s.string() }),
         execute: async ({ pid, in: scope, path }: FileInput, ctx: Ctx) => {
-          const file = inRoot(await moduleRoot(ctx, Number(pid), scope), path);
+          const file = inRoot(await moduleRoot(ctx, pid, scope), path);
           await fs.mkdir(dirname(file)).catch(() => {});
           await fs.write(file, "");
           ctx.app.assetRev = Math.max(unixTime(), ctx.app.assetRev + 1);
@@ -203,7 +203,7 @@ export const api: ApiTree = {
         access: Access.SUPERUSER,
         input: s.object({ in: s.string(), path: s.string() }),
         execute: async ({ pid, in: scope, path }: FileInput, ctx: Ctx) => {
-          await fs.remove(inRoot(await moduleRoot(ctx, Number(pid), scope), path)).catch(() => {});
+          await fs.remove(inRoot(await moduleRoot(ctx, pid, scope), path)).catch(() => {});
           return { ok: true };
         },
       },
@@ -214,7 +214,7 @@ export const api: ApiTree = {
       get: {
         description: "Backend pages that edit a node: title and url each.",
         access: Access.USER,
-        execute: ({ pid }: PidInput, ctx: Ctx) => backendEdits(ctx, Number(pid)),
+        execute: ({ pid }: PidInput, ctx: Ctx) => backendEdits(ctx, pid),
       },
     },
   },
@@ -223,7 +223,7 @@ export const api: ApiTree = {
       get: {
         description: "Widget module urls for the settings of a node, in display order.",
         access: Access.USER,
-        execute: ({ pid }: PidInput, ctx: Ctx) => settingsWidgets(ctx, Number(pid)),
+        execute: ({ pid }: PidInput, ctx: Ctx) => settingsWidgets(ctx, pid),
       },
     },
   },

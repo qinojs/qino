@@ -140,8 +140,7 @@
       border-color: color-mix(in srgb, var(--color-line), transparent 80%);
       svg { inline-size: 1.2em; block-size: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.5; }
     }
-    .-menuHead { display: none; }
-    .-action:empty { display: none; }
+    .-menuHead, .-action:empty { display: none; }
     .-action a:not(.btn) { color: inherit; }
     .-languages {
       max-inline-size: 100%;

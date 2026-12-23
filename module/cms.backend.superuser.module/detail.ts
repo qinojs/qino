@@ -148,7 +148,7 @@ async function renderModule(node: Node, modName: string) {
         <th>${t`Key`}
         <th>${t`Type`}
         <th>${t`Title`}
-      <tbody>${Object.entries((mod.settingsSchema.properties ?? {}) as Record<string, Record<string, unknown>>).map(([k, v]) =>
+      <tbody>${Object.entries(mod.settingsSchema.properties as Record<string, Record<string, unknown>>).map(([k, v]) =>
         html`<tr>
           <td><code>${k}</code>
           <td><code>${v?.type}</code>

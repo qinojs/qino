@@ -130,7 +130,7 @@ export async function migrateL1(app: App): Promise<void> {
       const f = fields[now[i]] = field(set, s.path, now[i], !!old.detailLink);
       // an expression names columns too (`CONCAT(firstname,' ',lastname)`)
       for (const k of ["ref_label", "ref_where"]) {
-        if (typeof f[k] === "string") f[k] = renamedColumns.reduce((e, [, o, c]) => e.replace(new RegExp(`\\b${o}\\b`, "g"), c), f[k] as string);
+        if (typeof f[k] === "string") f[k] = renamedColumns.reduce((e, [, o, c]) => e.replace(new RegExp(`\\b${o}\\b`, "g"), c), f[k]);
       }
       if (filter?.fields[before[i]] && filter.fields[before[i]].disable !== "1") f.filter = true;
     });

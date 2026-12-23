@@ -30,11 +30,11 @@ export default class Placer {
     if (!run) {
       this.following = null;
       clearInterval(this.followInterval);
-      removeEventListener('resize',this.positionize,{passive:true});
-      document.removeEventListener('mousemove',this.positionize,{passive:true});
-      document.removeEventListener('mouseup',this.positionize,{passive:true});
-      document.removeEventListener('input',this.positionize,{passive:true, capture:true});
-      document.removeEventListener('scroll',this.positionize,{passive:true, capture:true});
+      removeEventListener('resize',this.positionize);
+      document.removeEventListener('mousemove',this.positionize);
+      document.removeEventListener('mouseup',this.positionize);
+      document.removeEventListener('input',this.positionize,true);
+      document.removeEventListener('scroll',this.positionize,true);
     } else {
       this.toElement(this.following);
     }
@@ -67,9 +67,8 @@ export default class Placer {
     const position = getComputedStyle(this.el).getPropertyValue('position');
     if (position !== 'fixed') {
       //if (position !== 'absolute') this.el.style.position = 'absolute';
-      let root = Placer.offsetParent(this.el);
+      const root = Placer.offsetParent(this.el);
       if (root) {
-        root ||= document.documentElement;
         viewport = root.getBoundingClientRect();
         rect = {
           top:    rect.top    - viewport.top,

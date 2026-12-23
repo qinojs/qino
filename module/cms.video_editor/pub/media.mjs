@@ -230,11 +230,7 @@ export class MediaPool extends EventTarget {
       this.#clipVideos.set(clipId, entry.video);
       return entry.video;
     }
-    const v = document.createElement("video");
-    v.crossOrigin = "anonymous";
-    v.muted = true;
-    v.playsInline = true;
-    v.preload = "auto";
+    const v = createVideo();
     v.src = entry.url;
     this.#clipVideos.set(clipId, v);
     return v;
@@ -363,13 +359,12 @@ function loadImage(url) {
   });
 }
 
+const createVideo = () =>
+  Object.assign(document.createElement("video"), { crossOrigin: "anonymous", muted: true, playsInline: true, preload: "auto" });
+
 function loadVideoElement(url) {
   return new Promise((resolve, reject) => {
-    const v = document.createElement("video");
-    v.crossOrigin = "anonymous";
-    v.muted = true;
-    v.playsInline = true;
-    v.preload = "auto";
+    const v = createVideo();
     v.onloadeddata = () => resolve(v);
     v.onerror = reject;
     v.src = url;
@@ -378,8 +373,7 @@ function loadVideoElement(url) {
 
 function seekVideo(v, ts) {
   return new Promise((resolve) => {
-    const done = () => { v.removeEventListener("seeked", done); resolve(); };
-    v.addEventListener("seeked", done, { once: true });
+    v.addEventListener("seeked", resolve, { once: true });
     v.currentTime = ts;
   });
 }

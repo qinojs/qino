@@ -550,7 +550,7 @@ export class CardTableCanvas {
       } else {
         const text = state.trickComplete
           ? "Stich fertig — tippen zum Nehmen"
-          : `${top.playerName}`;
+          : top.playerName;
         ctx.save();
         ctx.font = "600 11px system-ui, sans-serif";
         const tw = ctx.measureText(text).width + 16;

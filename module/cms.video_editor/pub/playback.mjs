@@ -40,12 +40,7 @@ export class PlaybackEngine extends EventTarget {
     const next = Math.max(-4, Math.min(4, r || 1));
     if (next === this.#rate) return;
     this.#rate = next;
-    if (this.#playing) {
-      this.#anchorPerf = performance.now();
-      this.#anchorTime = this.#time;
-      this.#stopAudio();
-      if (this.#rate > 0) this.#startAudio(this.#time);
-    }
+    if (this.#playing) this.#restart();
     this.dispatchEvent(new CustomEvent("rate", { detail: this.#rate }));
   }
 
@@ -61,12 +56,7 @@ export class PlaybackEngine extends EventTarget {
   seek(t) {
     const dur = Math.max(0, this.#model.duration);
     this.#time = Math.max(0, Math.min(dur || 0, t));
-    if (this.#playing) {
-      this.#stopAudio();
-      this.#anchorPerf = performance.now();
-      this.#anchorTime = this.#time;
-      if (this.#rate > 0) this.#startAudio(this.#time);
-    }
+    if (this.#playing) this.#restart();
     this.#syncVideos(this.#time, this.#playing);
     this.render();
     this.dispatchEvent(new CustomEvent("time", { detail: this.#time }));
@@ -80,12 +70,17 @@ export class PlaybackEngine extends EventTarget {
 
   resync() {
     if (!this.#playing) { this.render(); return; }
+    this.#restart();
+    this.#syncVideos(this.#time, true);
+    this.render();
+  }
+
+  /** Clock and sound go on from the current time; backwards there is no sound. */
+  #restart() {
     this.#anchorPerf = performance.now();
     this.#anchorTime = this.#time;
     this.#stopAudio();
     if (this.#rate > 0) this.#startAudio(this.#time);
-    this.#syncVideos(this.#time, true);
-    this.render();
   }
 
   toggle() {
@@ -103,10 +98,8 @@ export class PlaybackEngine extends EventTarget {
     if (this.#rate < 0 && this.#time <= startBound + 0.02) this.#time = endBound;
 
     this.#playing = true;
-    this.#anchorPerf = performance.now();
-    this.#anchorTime = this.#time;
     this.#pool.audioCtx.resume?.().catch(() => {});
-    if (this.#rate > 0) this.#startAudio(this.#time);
+    this.#restart();
     this.#syncVideos(this.#time, true);
     this.dispatchEvent(new CustomEvent("state", { detail: true }));
     cancelAnimationFrame(this.#raf);

@@ -110,34 +110,20 @@ initNode("cont.jassen", (box, { signal }) => {
     return res;
   };
 
+  /** A move at the current table; a failure is shown as toast. */
+  const act = (op, vars) => state && run({ op, code: state.code, ...vars }).catch((e) => toast(e?.message || String(e)));
+
   const tableCanvas = new CardTableCanvas(canvasEl, {
     showCounts,
     onPlay: (cardId) => {
-      if (!state) return;
-      if (state.mode === "tschau" && state.pendingDraw === 0 && cardId.endsWith(":J")) {
-        openSuitDialog("Farbe wünschen", (suitId) => {
-          run({ op: "play", code: state.code, cardId, wishSuit: suitId }).catch((e) => toast(e?.message || String(e)));
-        });
-        return;
-      }
-      run({ op: "play", code: state.code, cardId }).catch((e) => toast(e?.message || String(e)));
+      if (state?.mode === "tschau" && state.pendingDraw === 0 && cardId.endsWith(":J")) {
+        openSuitDialog("Farbe wünschen", (wishSuit) => act("play", { cardId, wishSuit }));
+      } else act("play", { cardId });
     },
-    onDraw: () => {
-      if (!state) return;
-      run({ op: "draw", code: state.code }).catch((e) => toast(e?.message || String(e)));
-    },
-    onTake: () => {
-      if (!state) return;
-      run({ op: "takePile", code: state.code }).catch((e) => toast(e?.message || String(e)));
-    },
-    onPass: () => {
-      if (!state) return;
-      run({ op: "pass", code: state.code }).catch((e) => toast(e?.message || String(e)));
-    },
-    onSwap: (cardId, tableIndex) => {
-      if (!state) return;
-      run({ op: "swap", code: state.code, cardId, tableIndex }).catch((e) => toast(e?.message || String(e)));
-    },
+    onDraw: () => act("draw"),
+    onTake: () => act("takePile"),
+    onPass: () => act("pass"),
+    onSwap: (cardId, tableIndex) => act("swap", { cardId, tableIndex }),
   });
 
   function openSuitDialog(title, onPick, includeJassModes = false) {
@@ -275,6 +261,13 @@ initNode("cont.jassen", (box, { signal }) => {
     tableCanvas.setState(next);
   }
 
+  function openTable(code) {
+    openStream(code);
+    const url = new URL(location.href);
+    url.searchParams.set("jass", code);
+    history.replaceState(history.state, "", url);
+  }
+
   async function enterTable(code) {
     setStatus("");
     lobby.hidden = true;
@@ -284,10 +277,7 @@ initNode("cont.jassen", (box, { signal }) => {
       const coords = await silentPosition();
       const res = await run({ op: "join", code, ...coords });
       if (res?.table) {
-        openStream(res.table.code);
-        const url = new URL(location.href);
-        url.searchParams.set("jass", res.table.code);
-        history.replaceState(history.state, "", url);
+        openTable(res.table.code);
       }
     } catch (e) {
       await exitFullscreen();
@@ -312,10 +302,7 @@ initNode("cont.jassen", (box, { signal }) => {
         ...coords,
       });
       if (res?.table) {
-        openStream(res.table.code);
-        const url = new URL(location.href);
-        url.searchParams.set("jass", res.table.code);
-        history.replaceState(history.state, "", url);
+        openTable(res.table.code);
         toast(`Tisch ${res.table.code} bereit`);
       }
     } catch (e) {
@@ -467,21 +454,9 @@ initNode("cont.jassen", (box, { signal }) => {
   pinBtn.addEventListener("click", sharePin);
   overlayPinBtn.addEventListener("click", sharePin);
 
-  quickStartBtn.addEventListener("click", () => {
-    if (!state) return;
-    run({ op: "quickStart", code: state.code }).catch((e) => toast(e?.message || String(e)));
-  });
-
-  overlayDealBtn.addEventListener("click", () => {
-    if (!state) return;
-    run({ op: "deal", code: state.code }).catch((e) => toast(e?.message || String(e)));
-  });
-
-  trumpBtn.addEventListener("click", () => {
-    openSuitDialog("Trumpf wählen", (id) => {
-      run({ op: "configure", code: state.code, trump: id }).catch((e) => toast(e?.message || String(e)));
-    }, true);
-  });
+  quickStartBtn.addEventListener("click", () => act("quickStart"));
+  overlayDealBtn.addEventListener("click", () => act("deal"));
+  trumpBtn.addEventListener("click", () => openSuitDialog("Trumpf wählen", (trump) => act("configure", { trump }), true));
 
   fsBtn.addEventListener("click", () => toggleFullscreen());
 

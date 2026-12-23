@@ -27,8 +27,8 @@ export default function (pid) {
           els().forEach(el => el.remove());
           close();
         }
-      },{ title: t`Keep in place`, action: close 
+      },{ title: t`Keep in place`, action: close
       },{ title: t`Close` }]
     );
   });
-};
+}

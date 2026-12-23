@@ -9,7 +9,6 @@
     "dbschema.json",
     "manifest.json",
     "plugin.ts",
-    "pub/consent.css",
     "pub/consent.js"
   ]
 }

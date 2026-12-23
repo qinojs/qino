@@ -484,11 +484,11 @@ class Builder extends HTMLElement {
         const n = rows.filter(item => active == null || (item.active !== false) === active).length;
         const tab = button(label + " (" + n + ")", () => {
           status = active;
-          for (const child of filters.children) child.ariaPressed = String(child === tab);
+          for (const child of filters.children) child.ariaPressed = child === tab;
           filter();
         });
         tab.className = "u2-unstyle";
-        tab.ariaPressed = String(active == null);
+        tab.ariaPressed = active == null;
         filters.append(tab);
       }
       this.append(filters, el("div", { className: "wp-toolbar" }, flex(el("label", {}, all, " Select all"), action, apply), count),

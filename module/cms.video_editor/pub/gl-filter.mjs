@@ -193,7 +193,7 @@ void main() {
   }
 }`;
 
-export const GPU_TRANSITION_MODES = {
+const GPU_TRANSITION_MODES = {
   "zoom-blur": 0,
   "whip-left": 1,
   "whip-right": 2,

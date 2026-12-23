@@ -3,7 +3,7 @@
 let running = 0;
 const waiting: (() => void)[] = [];
 
-export let maxProcesses: number = navigator.hardwareConcurrency || 4;
+let maxProcesses: number = navigator.hardwareConcurrency || 4;
 
 export function setMaxProcesses(n: number): void { maxProcesses = Math.max(1, n); }
 

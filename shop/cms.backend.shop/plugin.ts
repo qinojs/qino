@@ -80,7 +80,7 @@ function render(node: Node): Promise<HtmlString> {
 
 export const cms = { node: { access: 1, render } };
 /** For the backend dashboard: the figures, and the latest placed orders that are not canceled. */
-async function backendDashboardWidget(app: App, page: Node): Promise<HtmlString> {
+export async function backendDashboardWidget(app: App, page: Node): Promise<HtmlString> {
   const t = shopT(app);
   const [url, orders] = await Promise.all([
     page.cms.nodeByModule("cms.backend.shop.orders").then((n) => n ? n.url() : ""),
@@ -97,5 +97,3 @@ async function backendDashboardWidget(app: App, page: Node): Promise<HtmlString>
       <td>${status[o.status]}`)}
   </table>` : ""}`;
 }
-
-export { backendDashboardWidget };

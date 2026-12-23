@@ -147,8 +147,7 @@ const CSS = `
     }
     &.-Mode-side {
         .-views > div { position:relative; opacity:1 !important; }
-        .-diffs    { display:none; }
-        .-fade     { display:none; }
+        .-diffs, .-fade { display:none; }
         .-splitter { display:inline-block; height:2em; border-left:2px solid #000; }
         .-i1 { border-left:1px solid #000; }
         .-i2 { border-right:1px solid #000; }
