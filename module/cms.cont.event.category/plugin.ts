@@ -29,20 +29,19 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const rows = await overview(node.db, sql`SELECT p.* FROM (SELECT p.*, (${next}) AS next_start FROM page p JOIN cms_event ev ON ev.id = p.id
       WHERE p.basis = ${node.id}) p WHERE p.next_start IS NOT NULL
     ORDER BY p.next_start, p.id LIMIT ${PER_PAGE + 1} OFFSET ${(page - 1) * PER_PAGE}`, sql`p.next_start, p.id`, { from });
-  const events = [];
-  for (const { row, event, dates, count } of rows.slice(0, PER_PAGE)) {
+  const events = (await Promise.all(rows.slice(0, PER_PAGE).map(async ({ row, event, dates, count }) => {
     const item = await node.cms.node(Number(row.id), row);
-    if (!await item.isReadable()) continue;
+    if (!await item.isReadable()) return;
     const image = await item.cms.image(item);
-    events.push(html.async`<li><article>
+    return html.async`<li><article>
       ${image ? cms_image(image, { alt: (await item.showTitle()).plain(), width: 600, if: 1 }) : ""}
       <h3><a href="${item.url()}">${item.showTitle()}</a></h3>
       ${event.status ? html.async`<p><strong>${statusText(node.app, event.status)}</strong></p>` : ""}
       <ul>${formatDates(dates, ctx.lang, await zoneOf(node.app, event)).map((date) => html`<li>${date}</li>`)}</ul>
       ${event.address_locality ? html`<p>${event.address_locality}</p>` : ""}
       ${count > dates.length ? html.async`<p><a href="${item.url()}">${t`All dates`} (${count})</a></p>` : ""}
-    </article></li>`);
-  }
+    </article></li>`;
+  }))).filter((e) => e !== undefined);
   const link = (page: number) => {
     const url = ctx.req.url.toURL();
     url.searchParams.set(param, String(page));

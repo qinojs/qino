@@ -4,32 +4,4 @@
   & .-nav-item.-active { font-weight: bold; text-decoration: underline; }
 
   & .-no-schema-row { opacity: .5; }
-
-  & .-field-chip,
-    & .-table-chip {
-    position: relative;
-    display: inline-block;
-    margin: 1px .1875rem 1px 0;
-    padding: 0 .25rem;
-    border: 1px solid color-mix(in srgb, currentColor, transparent 75%);
-    border-radius: .1875rem;
-    background: color-mix(in srgb, currentColor, transparent 94%);
-    line-height: 1.5;
-  }
-  & .-field-chip.-shared,
-    & .-table-chip.-shared { border-color: var(--blue); }
-  & .-field-chip.-shared:hover::after,
-    & .-table-chip.-shared:hover::after {
-    content: attr(data-modules);
-    position: absolute;
-    z-index: 2;
-    left: 0;
-    bottom: calc(100% + .1875rem);
-    padding: .125rem .375rem;
-    border-radius: .1875rem;
-    background: var(--color-text);
-    color: var(--color-bg);
-    font: 12px/1.4 system-ui, sans-serif;
-    white-space: nowrap;
-  }
 }

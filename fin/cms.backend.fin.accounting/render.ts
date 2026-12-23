@@ -49,7 +49,7 @@ async function closing(app: App): Promise<HtmlString> {
     ]);
     return Number(booked) - sign * Number(open);
   };
-  const [unixFrom, unixUntil] = [from, addDays(until, 1)].map((day) => Date.parse(day) / 1000);
+  const [unixFrom, unixUntil] = [from, addDays(until, 1)].map((day) => Math.max(0, Date.parse(day) / 1000)); // year 1 does not fit the column
   const [drafts, foreign, missing, unassigned, bare, unbooked, receivables, payables] = await Promise.all([
     count(db.one`SELECT COUNT(*) FROM invoice WHERE status = 'draft' AND (date IS NULL OR date <= ${until})`),
     // booked only in the book's currency: the others are missing from the books

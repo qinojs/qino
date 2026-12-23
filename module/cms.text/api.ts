@@ -32,10 +32,12 @@ class CmsTextService {
   async get(textId: number) {
     if (!await this.textAccess(textId)) return false;
     const policy = policyOf(this.#app);
-    return Promise.all(this.#app.languages.all.map(async (lang) => {
-      const text = await this.#app.db.one`SELECT text FROM text_lang WHERE text_id = ${textId} AND lang = ${lang}`;
+    const rows = await this.#app.db.query`SELECT lang, text FROM text_lang WHERE text_id = ${textId}`;
+    const texts = new Map(rows.map((row) => [row.lang, row.text]));
+    return this.#app.languages.all.map((lang) => {
+      const text = texts.get(lang);
       return { lang, text: !text ? false : sanitizeHtml(String(text), policy) };
-    }));
+    });
   }
 
   async translate(textId: number, targetLang: string, sourceLang: string) {

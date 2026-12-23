@@ -101,19 +101,18 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ORDER BY tn.page_id DESC LIMIT ${limit + 1} OFFSET ${offset}`;
 
   const hasNext = pageIds.length > limit;
-  const articles = [];
-  for (const pid of pageIds.slice(0, limit)) {
+  const articles = (await Promise.all(pageIds.slice(0, limit).map(async (pid) => {
     const p = await node.cms.node(Number(pid));
-    if (!p.exists() || !await p.isReadable()) continue;
+    if (!p.exists() || !await p.isReadable()) return;
     const [titleObj, url, excerpt] = await Promise.all([p.showTitle(), p.url(), seoText(p, "_description")]);
     const title = titleObj.plain() || `#${p.id}`;
     const created = Number(p.vs.online_start) || 0;
-    articles.push(html`<article class=-card>
+    return html`<article class=-card>
       <h3><a href="${url}">${title}</a></h3>
       ${created ? html`<div class=-meta>${el.time(created, { narrow: true })}</div>` : ""}
       ${excerpt ? html`<p class=-excerpt>${excerpt}</p>` : ""}
-    </article>`);
-  }
+    </article>`;
+  }))).filter((a) => a !== undefined);
 
   const pageHref = (n: number) => {
     const u = ctx.req.url.toURL();

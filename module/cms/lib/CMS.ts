@@ -284,20 +284,16 @@ export class CMS extends Emitter<CmsEvents> {
   }
 
   async parentFile(node: Node, name: string): Promise<DbFile | undefined> {
-    let currentNode: Node | undefined = node;
-    while (currentNode) {
-      const dbFile = await currentNode.hasFile(name);
-      if (dbFile) return dbFile;
-      currentNode = await currentNode.parent();
+    for (let n: Node | undefined = node; n; n = await n.parent()) {
+      const file = await n.hasFile(name);
+      if (file) return file;
     }
   }
 
   async parentText(node: Node, name: string): Promise<DbText | undefined> {
-    let currentNode: Node | undefined = node;
-    while (currentNode) {
-      const text = (await currentNode.texts()).get(name);
+    for (let n: Node | undefined = node; n; n = await n.parent()) {
+      const text = (await n.texts()).get(name);
       if (text) return text;
-      currentNode = await currentNode.parent();
     }
   }
 

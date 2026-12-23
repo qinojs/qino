@@ -540,13 +540,10 @@ export class JassHub {
 
   #drawOne(table: Table): Card | null {
     if (!table.drawPile.length) {
-      if (table.pile.length > 1) {
-        const top = table.pile.pop()!;
-        table.drawPile = shuffle(table.pile.map((e) => e.card));
-        table.pile = [top];
-      } else {
-        return null;
-      }
+      if (table.pile.length < 2) return null;
+      const top = table.pile.pop()!;
+      table.drawPile = shuffle(table.pile.map((e) => e.card));
+      table.pile = [top];
     }
     return table.drawPile.pop() ?? null;
   }

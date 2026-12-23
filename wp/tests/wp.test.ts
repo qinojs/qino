@@ -6,6 +6,7 @@ import { assert, assertEquals, assertRejects, assertStringIncludes } from "@qino
 import { resolveEmbed } from "../cms.cont.wp.oembed/plugin.ts";
 import { cms as menuBlock } from "../cms.cont.wp.menu/plugin.ts";
 import { ensureReusableBlock } from "../cms.cont.wp.reusable/plugin.ts";
+import { cms as taxonomyPage } from "../cms.backend.cms.wp_taxonomy/plugin.ts";
 import { cms as postsBlock } from "../cms.backend.cms.wp_posts/plugin.ts";
 import { createJsonSnapshot } from "../cms.backend.system.wp_backup/plugin.ts";
 import { expand, matches, validate } from "../wp.acf/fields.ts";
@@ -13,7 +14,7 @@ import { fromMeta, serialize, toMeta, unserialize } from "../wp.acf/meta.ts";
 import { definitions, getPageFields, importDefinitions, setPageFields } from "../wp.acf/mod.ts";
 import { exportAcfWxr } from "../wp.import/acf.ts";
 import { cf7Fields, exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
-import { upsertFileMeta } from "../wp.media/mod.ts";
+import { listFiles, upsertFileMeta } from "../wp.media/mod.ts";
 import { setPagePassword } from "../wp.password/mod.ts";
 import { submitComment } from "../wp.comments/mod.ts";
 import { assignTerm, ensureTerm, relatedPageIds, termsOfPage } from "../wp.taxonomy/mod.ts";
@@ -125,6 +126,44 @@ test("wp.seo: canonical, OpenGraph, Organization JSON-LD, robots.txt, and custom
   });
 });
 
+test("wp.seo: the announced search address is the one the search block reads", async () => {
+  await withWpApp(["wp.seo"], async (app) => {
+    await app.modules.install(new URL("../../module/cms.cont.search/plugin.ts", import.meta.url).href, "cms.cont.search");
+    await app.settings.identity.name("Example Corp");
+    const root = await cms(app).node(1);
+    const page = await root.createChild({ access: 1, searchable: true });
+    await page.title("en", "Search");
+    await (await page.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.search" });
+    const html = await (await app.fetch(new Request(`https://example.test/${await page.urlSeo("en")}`))).text();
+    assertStringIncludes(html, "?cms_search={search_term_string}");
+    assertStringIncludes(html, `name="cms_search"`);
+  });
+});
+
+test("wp.media: a file is unused only when no table links to it", async () => {
+  await withWpApp(["wp.media"], async (app) => {
+    const file = async (name: string) => (await app.dbFiles.add(new File(["x" + name], name))).id;
+    const [logo, loose] = [await file("logo.png"), await file("loose.png")];
+    await app.db.table("identity_file").insert({ name: "logo", file_id: logo });
+    await upsertFileMeta(app, loose, { alt: "Loose" }); // its metadata does not use it
+    assertEquals((await listFiles(app, { unused: true })).map((f) => Number(f.id)), [loose]);
+    assertEquals((await listFiles(app)).map((f) => Number(f.uses)), [0, 1]);
+  });
+});
+
+test("wp_taxonomy: terms that are each other's parent stay listed", async () => {
+  await withWpApp(["cms.backend.cms.wp_taxonomy"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const a = await ensureTerm(app, "category", "Alpha");
+    const b = await ensureTerm(app, "category", "Beta", { parentId: a });
+    await app.db.table("wp_term").update(a, { parent_id: b });
+    const node = await cms(app).nodeByModule("cms.backend.cms.wp_taxonomy");
+    const html = await runAs(app, 1, "test", async () => String(await taxonomyPage.node.render(node!, { ctx: getCtx() })));
+    assertStringIncludes(html, `name=delete_term value="${a}"`);
+    assertStringIncludes(html, `name=delete_term value="${b}"`);
+  });
+});
+
 test("wp.redirects: auto-301 on slug change, wildcard rule, and 404 log", async () => {
   await withWpApp(["wp.redirects"], async (app) => {
     const root = await cms(app).node(1);
@@ -196,6 +235,12 @@ test("wp.maintenance: returns 503 with Retry-After when enabled", async () => {
     assertEquals(res.status, 503);
     assertEquals(res.headers.get("retry-after"), "120");
     assertStringIncludes(await res.text(), "Maintenance");
+
+    // the login page stays reachable, its address starts with the language
+    const status = async (path: string) => (await app.fetch(new Request(`https://example.test/${path}`))).status;
+    const [lang] = app.languages.all;
+    assertEquals(await status(`${lang}/system/login`) === 503, false);
+    assertEquals(await status(`${lang}/about`), 503);
   });
 });
 

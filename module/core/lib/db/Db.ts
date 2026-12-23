@@ -6,6 +6,7 @@ import { snapshotDirty } from "./DbRow.ts";
 import { sql, isTemplate, render, resolveSql, mysqlDialect, sqliteDialect, pgDialect } from "../../deps.ts";
 import { DbDriver } from "./DbDriver.ts";
 import { Emitter } from "../Emitter.ts";
+import { errMsg } from "../util.ts";
 import { dbEvents } from "./DbEvents.ts";
 
 import type { Sql } from "../../deps.ts";
@@ -120,7 +121,7 @@ export class Db extends Emitter<DbEvents> {
     try { //console.log(text);
       return await p;
     } catch (e) {
-      console.error("db: " + (e instanceof Error ? e.message : e) + "\n" + text.replace(/\s+/g, " "), e);
+      console.error("db: " + errMsg(e) + "\n" + text.replace(/\s+/g, " "), e);
       throw e;
     }
   }

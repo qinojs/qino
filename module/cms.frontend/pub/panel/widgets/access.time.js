@@ -36,5 +36,5 @@ export default async function (widget, { node, signal }) {
   widget.on('click', '.-always', (b) => set(b, '0'));
   widget.on('click', '.-inherit', (b) => set(b, ''));
   widget.on('click', '.-now', (b) => set(b, String(Math.ceil(Date.now() / 1000))));
-  widget.on('focusout', 'input', (i) => set(i, toTs(i.value))); // blur does not bubble
+  widget.on('focusout', 'input', (i) => i.value && set(i, toTs(i.value))); // blur does not bubble
 }

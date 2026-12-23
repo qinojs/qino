@@ -60,14 +60,8 @@ addItem(t`Delete`, 'delete', {
   async onclick() {
     const n = cms.Tree.getNodeById(this.lastPid);
     if (!await cms.dialogs.confirm(t`Really delete page "${n.data.title}"?`)) return;
-    api.cms.node(n.data.id).delete().then(ret => {
-      if (ret.parent_id && n.data.id==nodeId) {
-        location.href = "?cmspid="+ret.parent_id;
-        return;
-      }
-      const s = cms.Tree.neighbor(n);
-      n.remove();
-      cms.Tree.activate(s);
+    api.cms.node(n.data.id).delete().then(ret => { // the tree itself follows the route
+      if (ret.parent_id && n.data.id==nodeId) location.href = "?cmspid="+ret.parent_id;
     });
   }
 });

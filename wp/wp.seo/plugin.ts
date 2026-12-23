@@ -102,7 +102,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
           const searchUrl = origin + ctx.req.appUrl + await searchPage.urlSeo(ctx.lang);
           website.potentialAction = {
             "@type": "SearchAction",
-            target: `${searchUrl}?q={search_term_string}`,
+            target: `${searchUrl}?cms_search={search_term_string}`,
             "query-input": "required name=search_term_string",
           };
         }

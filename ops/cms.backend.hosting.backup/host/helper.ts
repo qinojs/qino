@@ -372,7 +372,7 @@ let lastRun: LastRun | null = null;
 const lsCache = new Map<string, Entry[]>();
 
 async function getTools() {
-  if (cachedTools && cachedTools.restic && cachedTools.rclone && cachedTools.sqlite3) return cachedTools;
+  if (cachedTools?.restic && cachedTools.rclone && cachedTools.sqlite3) return cachedTools;
   const [restic, rclone, sqlite3] = await Promise.all([
     toolVersion("restic", "version"),
     toolVersion("rclone", "version"),

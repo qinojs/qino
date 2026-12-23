@@ -24,15 +24,15 @@ function orderHierarchical(terms: Row[]): { term: Row; depth: number }[] {
     const pid = Number(t.parent_id) || 0;
     return pid && ids.has(pid) && pid !== Number(t.id) ? pid : 0;
   });
-  const out: { term: Row; depth: number }[] = [];
-  const visit = (parentId: number, depth: number) => {
-    for (const t of byParent.get(parentId) ?? []) {
-      out.push({ term: t, depth });
-      if (depth < 5) visit(Number(t.id), depth + 1);
-    }
+  const out = new Map<Row, number>();
+  const add = (t: Row, depth: number) => {
+    if (out.has(t)) return;
+    out.set(t, depth);
+    for (const child of byParent.get(Number(t.id)) ?? []) add(child, depth + 1);
   };
-  visit(0, 0);
-  return out;
+  for (const t of byParent.get(0) ?? []) add(t, 0);
+  for (const t of terms) add(t, 0); // parents in a circle: listed all the same, or nobody could undo it
+  return [...out].map(([term, depth]) => ({ term, depth }));
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {

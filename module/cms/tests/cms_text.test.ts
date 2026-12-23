@@ -1,7 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
 import { invoke, requestStorage } from "@qino/qino";
-import { assertEquals, testContext, fakeRender } from "@qino/qino/tests";
+import { assertEquals, testContext } from "@qino/qino/tests";
 import { api } from "@qino/qino/cms.text";
 
 import { cmsInstances } from "../lib/CMS.ts";
@@ -69,13 +69,7 @@ test("cms.text: missing and empty texts are returned as untranslated", async () 
     api: { cms: { "node-id-from-txt-id": { get: () => Promise.resolve({ id: 1 }) } } },
     cms: { node: () => ({ access: () => 3 }) },
     db: {
-      one: (...a: any[]) => {
-        const [, params] = fakeRender(a[0], a.slice(1));
-        const lang = params[1];
-        if (lang === "de") return "Hallo";
-        if (lang === "en") return "";
-        return;
-      },
+      query: () => Promise.resolve([{ lang: "de", text: "Hallo" }, { lang: "en", text: "" }]),
     },
   });
 

@@ -209,8 +209,8 @@ const checkMedia = root => {
     if (el.classList.contains('externMedia')) continue;
     for (const attr of ['src','href']) {
       if (!el.hasAttribute(attr)) continue;
-      const uri = new URL(el[attr]);
-      if (!uri.host || location.host === uri.host) continue; // data:/blob: or own host: nothing to copy
+      const uri = URL.parse(el[attr]);
+      if (!uri?.host || location.host === uri.host) continue; // data:/blob: or own host: nothing to copy
       const ext = uri.pathname.replace(/.*\./,'');
       if (!ext) continue;
       if (el.tagName === 'IMG' || ['pdf','doc','xls','jpg','png','gif'].includes(ext)) {

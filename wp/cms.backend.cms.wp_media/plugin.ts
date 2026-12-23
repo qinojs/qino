@@ -1,7 +1,7 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
-import { listFiles, upsertFileMeta } from "../wp.media/mod.ts";
+import { fileUses, listFiles, upsertFileMeta } from "../wp.media/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString } from "@qino/qino";
@@ -51,7 +51,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
   if (vars.delete_media && vars.file_id) {
     const fileId = Number(vars.file_id);
-    if (!await db.one`SELECT 1 FROM page_file WHERE file_id = ${fileId} LIMIT 1`) {
+    if (await db.one`SELECT 1 FROM file f WHERE f.id = ${fileId} AND ${fileUses(app)} = 0`) {
       await (await app.dbFiles.file(fileId)).remove();
       notice = `Deleted unused file #${fileId}.`;
     }
@@ -68,7 +68,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const [files, total, unusedCount, folderRows] = await Promise.all([
     listFiles(app, { q, type, folder, unused: unusedOnly, empty: showEmpty, limit: 200 }),
     db.one`SELECT COUNT(*) FROM file WHERE size > 0`,
-    db.one`SELECT COUNT(*) FROM file f WHERE size > 0 AND NOT EXISTS (SELECT 1 FROM page_file pf WHERE pf.file_id = f.id)`,
+    db.one`SELECT COUNT(*) FROM file f WHERE size > 0 AND ${fileUses(app)} = 0`,
     db.col`SELECT DISTINCT folder FROM wp_file_meta WHERE folder != ${""} ORDER BY folder`,
   ]);
   const folders = folderRows.map(String);

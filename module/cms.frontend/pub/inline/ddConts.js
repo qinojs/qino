@@ -70,24 +70,14 @@ function elementDistance(el,x,y) {
       distance = Math.sqrt(distanceX*distanceX + distanceY*distanceY);
     }
   }
-  return {
-    distance,
-    distanceX,
-    distanceY,
-    isInside,
-  };
+  return { distance, isInside };
 }
 function elementDistances(e, els) {
   const items = [];
   for (const element of els) {
-    const distances = elementDistance(element, e.clientX, e.clientY);
-    let distance = distances.distance;
-    if (distances.isInside) distance /= 50; // inside is 50x better (nearer)!
-    items.push({
-      element,
-      distances,
-      distance,
-    });
+    let { distance, isInside } = elementDistance(element, e.clientX, e.clientY);
+    if (isInside) distance /= 50; // inside is 50x better (nearer)!
+    items.push({ element, distance });
   }
   return items.sort((a, b) => a.distance - b.distance);
 }
@@ -98,20 +88,18 @@ function getNearestElement2(e, els, notInside) {
 /* testen: https://gemini.google.com/app/d742aa7e9c82dddd?hl=de */
 function getBeforeElement(e, el) {
   let min=null, winner;
-  if (el.children.length) {
-    for (let i=0,child; (child=el.children[i++]);) {
-      if (child === active || child === ghost) continue;
-      const pos = child.getBoundingClientRect();
-      const x = pos.left+(pos.width/2);
-      const y = pos.top+(pos.height/2);
-      const diffX = (e.clientX-x)*1;
-      const diffY = (e.clientY-y)*6;
-      const diff = Math.sqrt(diffX*diffX + diffY*diffY);
-      if (min === null || diff < min) {
-        min = diff;
-        winner = child;
-        if (/*diffX>110||*/ diffY > 0) winner = winner.nextElementSibling;
-      }
+  for (const child of el.children) {
+    if (child === active || child === ghost) continue;
+    const pos = child.getBoundingClientRect();
+    const x = pos.left+(pos.width/2);
+    const y = pos.top+(pos.height/2);
+    const diffX = (e.clientX-x)*1;
+    const diffY = (e.clientY-y)*6;
+    const diff = Math.sqrt(diffX*diffX + diffY*diffY);
+    if (min === null || diff < min) {
+      min = diff;
+      winner = child;
+      if (/*diffX>110||*/ diffY > 0) winner = winner.nextElementSibling;
     }
   }
   while (winner && (winner===active || winner===ghost)) {

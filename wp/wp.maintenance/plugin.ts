@@ -23,7 +23,9 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       .split(",")
       .map((p) => p.trim().replace(/^\/+/, ""))
       .filter(Boolean);
-    if (allow.some((prefix) => path.startsWith(prefix))) return;
+    // pages have their language in front: en/system/login
+    const bare = app.languages.all.includes(path.split("/", 1)[0]) ? path.slice(path.indexOf("/") + 1) : path;
+    if (allow.some((prefix) => path.startsWith(prefix) || bare.startsWith(prefix))) return;
 
     const [title, message, retryAfter] = await Promise.all([set.title, set.message, set.retryAfter]);
     ctx.res.headers.set("Retry-After", String(Number(retryAfter) || 3600));

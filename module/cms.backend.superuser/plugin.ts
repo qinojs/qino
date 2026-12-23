@@ -17,7 +17,7 @@ const LINES: [module: string, label: (app: App) => Promise<string>, count: (app:
   ["cms.backend.superuser.messaging", (app) => app.t`new messages`, (app, since) => app.db.one`SELECT COUNT(*) FROM message
     WHERE direction = ${"in"} AND time >= ${since} AND (spam IS NULL OR spam < ${0.5})`],
   ["cms.backend.superuser.error_report", (app) => app.t`new errors`, (app, since) => app.db.one`SELECT COUNT(*) FROM m_error_report
-    WHERE prio = ${"error"} AND time >= ${since}`],
+    WHERE prio = ${"error"} AND time >= ${new Date(since * 1000).toISOString().slice(0, 19).replace("T", " ")}`], // a date column
   ["cms.backend.superuser.requests", (app) => app.t`clients`, (app, since) => app.db.one`SELECT COUNT(*) FROM (SELECT client_id FROM log
     WHERE time >= ${since} AND client_id IS NOT NULL GROUP BY client_id HAVING COUNT(*) > 1) c`], // more than one request: no bots passing by
   ["cms.backend.superuser.security.tickets", (app) => app.t`outstanding tickets`, (app) => app.db.one`SELECT COUNT(*) FROM ticket
