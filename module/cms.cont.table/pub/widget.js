@@ -9,10 +9,12 @@ import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
 
 export const lazy = true;
 export const css = `
-.-table .-widths { display:flex; margin-top:calc(var(--rem) * .8); }
-.-table .-widths > div { flex:1; text-align:center; }
-.-table .-widths input { width:93%; text-align:center; }
-.-table .-export { display:block; margin-top:calc(var(--rem) * .8); }
+qcms-widget > .-table {
+  .-widths { display:flex; margin-top:calc(var(--rem) * .8); }
+  .-widths > div { flex:1; text-align:center; }
+  .-widths input { width:93%; text-align:center; }
+  .-export { display:block; margin-top:calc(var(--rem) * .8); }
+}
 `;
 
 const exportUrl = (id, format) => {

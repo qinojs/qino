@@ -5,8 +5,10 @@ import { api } from '@qino/pub/api.js';
 import { t } from '@qino/pub/t.js';
 
 export const css = listCss + `
-.-items .-unwrap { width:100%; margin-top:calc(var(--rem) * .5); }
-.-items .-unwrap-note { margin:calc(var(--rem) * 1) calc(var(--rem) * .25) 0; color:#999; }
+qcms-widget > .-items {
+  .-unwrap { width:100%; margin-top:calc(var(--rem) * .5); }
+  .-unwrap-note { margin:calc(var(--rem) * 1) calc(var(--rem) * .25) 0; color:#999; }
+}
 `;
 
 /** The node the container sits in — the page shows the nesting, so the dom knows it. */

@@ -9,7 +9,7 @@ const t = translate.in("cms.cont.iframe");
 
 export const lazy = true;
 export const css = `
-.-iframe {
+qcms-widget > .-iframe {
   display:grid; gap:calc(var(--rem) * 1.2);
   & [setting=url] { display:block; width:100%; box-sizing:border-box; }
   & .-sizes { display:flex; flex-wrap:wrap; gap:calc(var(--rem) * 1.2); }

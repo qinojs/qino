@@ -10,7 +10,7 @@ import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
 const t = all.in('cms.cont.dbtable');
 
 export const css = `
-.-dbtable {
+qcms-widget > .-dbtable {
   details { margin-block:.6em; }
   summary { cursor:pointer; font-weight:bold; }
   label { display:block; margin-block:.3em; }

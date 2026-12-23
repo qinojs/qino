@@ -11,7 +11,7 @@ const t = translate.in("cms.cont.video.embed");
 
 export const lazy = true;
 export const css = `
-.-videoEmbed {
+qcms-widget > .-videoEmbed {
   display:grid; gap:calc(var(--rem) * 1.2);
   & input[type=url] { display:block; width:100%; box-sizing:border-box; }
   & fieldset { margin:0; }

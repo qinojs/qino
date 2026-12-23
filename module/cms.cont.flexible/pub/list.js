@@ -8,7 +8,7 @@ import { api } from '@qino/pub/api.js';
 import { t } from '@qino/pub/t.js';
 
 export const css = `
-.-items {
+qcms-widget > .-items {
   .-list { display:flex; flex-direction:column; gap:.2em; }
 
   .-row {

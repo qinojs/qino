@@ -4,7 +4,7 @@ import { api } from '@qino/pub/api.js';
 import { t } from '@qino/pub/t.js';
 
 export const lazy = true;
-export const css = `.-layoutFiles a { display:block; }`;
+export const css = `qcms-widget > .-layoutFiles a { display:block; }`;
 
 export default async function (widget, { node, signal }) {
   const files = await api.cms.node(node.id).api.post({ do: 'getFileEditorLinks' }, { signal }) ?? [];

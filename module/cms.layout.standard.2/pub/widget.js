@@ -6,7 +6,7 @@ import { t } from '@qino/pub/t.js';
 import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
 
 export const lazy = true;
-export const css = `.-layoutFiles a { display:block; }`;
+export const css = `qcms-widget > .-layoutFiles a { display:block; }`;
 
 export default async function (widget, { node, signal }) {
   // the global layout page: its u2 release and files; nothing for who may not write it

@@ -8,10 +8,12 @@ const t = tAll.in('cms.cont.form');
 import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
 
 export const css = `
-.-form td { padding:.3em .6em .3em 0; vertical-align:top; }
-.-form .-input { min-height:1.9em; padding:.4em; border:1px solid var(--color-text); outline:none; }
-.-form .-input:focus { border-color:var(--cms-color); }
-.-form label { display:block; }
+qcms-widget > .-form {
+  td { padding:.3em .6em .3em 0; vertical-align:top; }
+  .-input { min-height:1.9em; padding:.4em; border:1px solid var(--color-text); outline:none; }
+  .-input:focus { border-color:var(--cms-color); }
+  label { display:block; }
+}
 `;
 
 export default async function (widget, { node, signal }) {

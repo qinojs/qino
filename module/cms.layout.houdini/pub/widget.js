@@ -5,14 +5,16 @@ import { t } from '@qino/pub/t.js';
 import { DESIGN_MARKER, FIELDS, safeValue, themeCss } from './theme.js';
 
 export const css = `
-  .-houdiniEditor label, .-houdiniEditor .-field { display: grid; gap: .25em; margin-block: .75em; }
-  .-houdiniEditor .-field > label { margin: 0; }
-  .-houdiniEditor input { inline-size: 100%; min-inline-size: 0; }
-  .-houdiniEditor .-value { display: flex; align-items: center; gap: .5em; }
-  .-houdiniEditor input[type=color] { inline-size: 3em; block-size: 2.75em; flex: none; padding: .2em; }
-  .-houdiniEditor .-files a { display: block; }
-  .-houdiniEditor .-actions { display: flex; flex-wrap: wrap; gap: .75em; }
-  .-houdiniEditor .-swatch { display: inline-block; inline-size: 1em; block-size: 1em; border: 1px solid currentColor; vertical-align: middle; }
+  qcms-widget > .-houdiniEditor {
+    label, .-field { display: grid; gap: .25em; margin-block: .75em; }
+    .-field > label { margin: 0; }
+    input { inline-size: 100%; min-inline-size: 0; }
+    .-value { display: flex; align-items: center; gap: .5em; }
+    input[type=color] { inline-size: 3em; block-size: 2.75em; flex: none; padding: .2em; }
+    .-files a { display: block; }
+    .-actions { display: flex; flex-wrap: wrap; gap: .75em; }
+    .-swatch { display: inline-block; inline-size: 1em; block-size: 1em; border: 1px solid currentColor; vertical-align: middle; }
+  }
 `;
 
 export default async function (widget, { node, signal }) {

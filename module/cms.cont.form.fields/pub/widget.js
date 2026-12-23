@@ -9,7 +9,7 @@ const t = tAll.in('cms.cont.form');
 import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
 
 export const css = `
-.-fields {
+qcms-widget > .-fields {
   .-list { display:flex; flex-direction:column; gap:.2em; }
 
   .-field { border:1px solid var(--color-area); }
