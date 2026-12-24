@@ -1,6 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
 import { errMsg, html, sql } from "@qino/qino";
-import * as u2 from "@qino/qino/u2";
 import { backend } from "@qino/qino/cms.backend";
 import { crawl, ENGINES, pages, read, READERS, search } from "@qino/qino/ai.web";
 
@@ -12,7 +11,7 @@ import type { Node } from "@qino/qino/cms";
 type Vars = Record<string, any>;
 
 const { name } = manifest;
-const { uniqueColor, ageColor } = backend;
+const { colored, time } = backend;
 const LIMIT = 100;
 /** Where each key is made. */
 const CONSOLES: Record<string, string> = {
@@ -22,8 +21,6 @@ const CONSOLES: Record<string, string> = {
   "api.firecrawl.dev": "https://www.firecrawl.dev/app/api-keys",
 };
 
-const colored = (value: unknown) => html`<span style="color:${uniqueColor(value)}">${value}</span>`;
-const time = (value: unknown) => value ? html`<span style="color:${ageColor(value)}; white-space:nowrap">${u2.el.time(value, { narrow: true })}</span>` : "–";
 /** The services with a key: the search engines, then the readers. */
 const services = () => [
   ...Object.keys(ENGINES).map((key) => ({ key, use: "search" })),

@@ -47,7 +47,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   on("shop:ordered", async ({ order }: { order: Order }) => {
     const threshold = Number(await app.settings["wp.shop_extras"].lowStockThreshold) || 0;
     if (threshold <= 0) return;
-    const receivers = String(await app.settings["cms.shop.mail"]?.receivers ?? "").split(/[\s,;]+/).filter(Boolean);
+    const receivers = String(await app.settings["cms.shop.mail"].receivers ?? "").split(/[\s,;]+/).filter(Boolean);
     if (!receivers.length) return;
 
     const low: string[] = [];

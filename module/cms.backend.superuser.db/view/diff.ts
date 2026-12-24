@@ -6,7 +6,7 @@ import type { HtmlString, Db, App } from "@qino/qino";
 
 export async function renderDiff(app: App, db: Db): Promise<HtmlString> {
   const t = app.t;
-  const mergedSchema = db.schema?.properties ?? {};
+  const mergedSchema = db.schema.properties;
   const tables = db.tables;
 
   // --- diff table vs schema ---
@@ -52,7 +52,7 @@ export async function renderDiff(app: App, db: Db): Promise<HtmlString> {
 
   // --- schema from db ---
   const fromDb = await schemaFromDb((text: string) => db.query`${sql.raw(text)}`);
-  const current = db.schema ?? { properties: {} };
+  const current = db.schema;
   const diffs = schemaDiff(fromDb, current);
 
   const missingTables = Object.fromEntries(

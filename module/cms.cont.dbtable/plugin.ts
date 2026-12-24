@@ -306,10 +306,11 @@ async function widgetApi(node: Node, vars: Record<string, unknown>) {
       let table = q.table;
       const parts = path.split(".");
       for (const ref of parts.slice(0, -1)) table = stepTo(app, table, ref, tables) ?? "";
-      const column = (await columns(app, table)).find((c) => c.name === parts.at(-1));
+      const col = parts.at(-1)!;
+      const column = (await columns(app, table)).find((c) => c.name === col);
       if (!column) return { error: "unknown column" };
-      let name = parts.at(-1)!;
-      for (let i = 2; name in fields; i++) name = `${parts.at(-1)}_${i}`;
+      let name = col;
+      for (let i = 2; name in fields; i++) name = `${col}_${i}`;
       const own = parts.length === 1, type = typeOf(column);
       await fields[name]({
         ...parts.length > 1 || name !== path ? { path } : {}, type,
@@ -319,7 +320,7 @@ async function widgetApi(node: Node, vars: Record<string, unknown>) {
       const order = String(node.settings.field_order() ?? "");
       await node.settings.field_order(order ? `${order},${name}` : name);
       // the label is a text like any other, so it can be translated later
-      await node.text(name + "_title", getCtx().lang, parts.at(-1));
+      await node.text(name + "_title", getCtx().lang, col);
       return { name };
     }
     case "remove": {

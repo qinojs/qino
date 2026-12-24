@@ -32,7 +32,7 @@ export async function runSiteAudit(app: App, base: string, lang: string): Promis
     app.settings.seo.titlePrefix,
     app.settings.seo.titleSuffix,
     app.settings.seo.structuredData,
-    app.settings.identity?.name,
+    app.settings.identity.name,
   ]);
 
   const affixLen = String(titlePrefix ?? "").length + String(titleSuffix ?? "").length;

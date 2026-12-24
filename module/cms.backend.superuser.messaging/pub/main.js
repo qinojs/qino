@@ -1,9 +1,9 @@
-import { api } from "@qino/pub/api.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.superuser.messaging", (el) => {
   const nid = Number(cms.el.nid(el));
-  const node = api.cms.node(nid);
+  const { node, alert } = nodePanel(el);
   const filter = el.querySelector("[data-filter]");
   let timer;
   filter?.addEventListener("input", () => {
@@ -29,7 +29,6 @@ initNode("backend.superuser.messaging", (el) => {
     const button = form.querySelector("[data-reply]");
     busy = true;
     button.disabled = true;
-    const alert = async (m) => (await import("@qino/u2/js/dialog/dialog.js")).alert(m);
     try {
       const response = await node.api.post({
         reply: {

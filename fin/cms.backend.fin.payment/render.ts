@@ -29,7 +29,7 @@ async function overview(node: Node, url: URL) {
     db.col<string>`SELECT DISTINCT provider FROM payment ORDER BY provider`,
   ]);
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Payments`}</div>
     <form method=get action="${self}">${backend.toFields(self)}
       <input type=search name=search value="${q("search")}" placeholder="${t`Id, ref, description, external id`}">
@@ -47,11 +47,11 @@ async function overview(node: Node, url: URL) {
     </form>
     <div style="overflow:auto; max-height:70vh; padding:0">${list(node, url)}</div>
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Providers`}</div>
     ${providerTable(node.app)}
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Record a payment`}</div>
     <form class=u2-stack data-record>
       <u2-fields>
@@ -104,11 +104,11 @@ async function list(node: Node, url: URL) {
       <th>${t`Description`}
     <tbody>${rows.map((row) => html.async`<tr u2-href>
       <td><a href="${backend.toUrl(pageUrl, { id: row.id })}">${row.id}</a>
-      <td style="white-space:nowrap">${u2.el.time(row.created, { narrow: true })}
+      <td>${u2.el.time(row.created, { narrow: true })}
       <td>${direction(row.direction, row.direction === "in" ? t`in` : t`out`)}
       <td>${row.provider}${row.method ? html`<small>.${row.method}</small>` : ""}
-      <td style="text-align:end; white-space:nowrap">${money(row.amount, row.currency)}
-      <td style="text-align:end; white-space:nowrap">${paidOf(row)}
+      <td style="text-align:end">${money(row.amount, row.currency)}
+      <td style="text-align:end">${paidOf(row)}
       <td>${status(app, row.status)}
       <td>${refLink(node, row.ref)}
       <td>${row.description}`)}
@@ -172,7 +172,7 @@ async function detail(node: Node, id: number) {
     app.modules.linked("fin.bank") ? app.db.query`SELECT * FROM bank_tx WHERE payment_id = ${id} ORDER BY date, id` : [],
   ]);
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head><a href="${pageUrl}">${t`Payments`}</a> › #${id}</div>
     <table class=u2-table>
       ${field(t`Status`, status(app, row.status))}
@@ -204,11 +204,11 @@ async function detail(node: Node, id: number) {
       </form>` : ""}
     </div>
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`The provider's own state`}</div>
     <pre style="overflow:auto">${data || "—"}</pre>
   </div>
-  ${lines.length ? html.async`<div class=u2-card style="flex:0 1 auto">
+  ${lines.length ? html.async`<div class=u2-card>
     <div class=-head>${t`Bank lines`}</div>
     <table class=u2-table>${lines.map((line) => html.async`<tr>
       <td>${rowLink(node, "cms.backend.fin.bank", line.id)}

@@ -21,7 +21,7 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 function render(node: Node): Promise<HtmlString> {
   const t = node.app.t;
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Now`}</div>
     ${figures(node.app)}
   </div>

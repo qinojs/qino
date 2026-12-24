@@ -123,7 +123,7 @@ async function renderDetail(node: Node, id: number) {
     </div>
   </div>
 
-  <div class="u2-card -members" style="flex:0 1 auto">
+  <div class="u2-card -members">
     <div class=-head>${t`Members`} (${members.length})</div>
     <table class=u2-table style="width:auto">
       ${memberRows}

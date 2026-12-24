@@ -8,6 +8,7 @@ import type { App, HtmlString, Row, Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const date = (value: unknown) => value ? String(value).slice(0, 10) : "";
+const ended = (s: Row) => s.end_date && String(s.next) >= date(s.end_date);
 
 const selected = (yes: boolean) => yes ? " selected" : "";
 
@@ -51,12 +52,11 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
     mainCurrency(app),
   ]);
   const names = new Map(users.map((u) => [Number(u.id), nameOf(u)]));
-  const ended = (s: Row) => s.end_date && String(s.next) >= date(s.end_date);
   const due = all.filter((s) => renews(s, until));
   const userSelect = (name: string) => html`<select name=${name} required><option value="">—${users.map((u) =>
     html`<option value="${u.id}"${selected(Number(u.id) === usrFilter)}>${nameOf(u)}`)}</select>`;
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Subscriptions`}</div>
     ${all.length ? html.async`<div style="overflow:auto; max-height:70vh; padding:0">
       <table class=u2-table style="white-space:nowrap">
@@ -82,7 +82,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
               u2-confirm="${t`Delete it? It was never billed.`}">${t`Delete`}</button>`}`)}
       </table></div>` : html.async`<p>${t`No subscriptions yet`}`}
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Next billing run`} <small>${t`until`} ${until}</small></div>
     ${due.length ? html.async`<table class=u2-table style="white-space:nowrap">${due.map((s) => html`<tr>
       <td>${names.get(Number(s.usr_id))}
@@ -92,7 +92,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
     <p><small>${t`One invoice per customer, as a draft to look at — or issued, as the settings say.`}</small>
     <settings-editor source="/api/core/settings/fin.subscription"></settings-editor>
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`New subscription`}</div>
     <form class=u2-stack data-subscribe>
       <u2-fields>
@@ -109,7 +109,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
       </div>
     </form>
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Plans`}</div>
     ${catalog.length ? html.async`<table class=u2-table style="white-space:nowrap">${catalog.map((p) => html.async`<tr u2-href>
       <td><a href="${backend.toUrl(pageUrl, { plan: p.id })}">${p.name}</a>
@@ -139,7 +139,7 @@ async function planDetail(node: Node, id: number): Promise<HtmlString> {
   if (!p) return html.async`<div class=u2-card><div>${t`No plan`} ${id}</div></div>`;
   const used = Number(await app.db.one`SELECT COUNT(*) FROM subscription WHERE plan_id = ${id}`);
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head><a href="${pageUrl}">${t`Subscriptions`}</a> › ${p.name}</div>
     <form class=u2-stack data-plan="${id}">
       <u2-fields>
@@ -169,7 +169,7 @@ async function detail(node: Node, id: number): Promise<HtmlString> {
   const [billed, catalog] = await Promise.all([periods(app, id), plans(app)]);
   const locked = billed.length ? " disabled" : "";
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head><a href="${pageUrl}">${t`Subscriptions`}</a> › ${s.label} ${s.detail}</div>
     ${s.ref ? html.async`<p>${t`For`} ${refLink(node, s.ref)}` : ""}
     <form class=u2-stack data-update="${id}">
@@ -192,7 +192,7 @@ async function detail(node: Node, id: number): Promise<HtmlString> {
     <p><small>${t`Changes apply from the next period. Empty fields take the plan's; empty until: it runs on.`}
       ${billed.length ? t`The start stays: periods are billed already.` : ""}</small>
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Billed`} <small>${t`next`} ${s.next}</small></div>
     ${billed.length ? html.async`<div style="overflow:auto; max-height:70vh; padding:0">
       <table class=u2-table style="white-space:nowrap">${billed.map((p) => html.async`<tr>
@@ -208,7 +208,6 @@ export async function userSubscriptions(app: App, id: unknown, page: Node): Prom
   const subs = await subscriptions(app, Number(id));
   if (!subs.length) return "";
   const pageUrl = await page.url();
-  const ended = (s: Row) => s.end_date && String(s.next) >= date(s.end_date);
   return html.async`<table class=u2-table style="white-space:nowrap">${subs.map((s) => html.async`<tr u2-href>
     <td><a href="${backend.toUrl(pageUrl, { id: s.id })}">${s.label}</a>
     <td style="text-align:end">${money(s.amount, s.currencyCode)}

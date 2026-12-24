@@ -35,13 +35,14 @@ export const tickets: Record<string, TicketKind> = {
       const node = await cmsOf(app).node(nodeId);
       if (!node.exists() || node.vs.module !== "cms.cont.newsletter" || await group(node) !== grpId)
         throw new ApiError(404, "Newsletter subscription unavailable");
-      await app.db.transaction(async () => {
-        let usrId = await contactOwner(app.db, "email", address);
+      const db = app.db;
+      await db.transaction(async () => {
+        let usrId = await contactOwner(db, "email", address);
         if (!usrId) {
-          usrId = Number(await app.db.table("usr").insert({ active: false, pw: "" }));
-          await addContact(app.db, usrId, "email", address);
-        } else await contactError(app.db, "email", address); // the confirmation link arrived: not bounced
-        await app.db.table("usr_grp").ensure({ usr_id: usrId, grp_id: grpId });
+          usrId = Number(await db.table("usr").insert({ active: false, pw: "" }));
+          await addContact(db, usrId, "email", address);
+        } else await contactError(db, "email", address); // the confirmation link arrived: not bounced
+        await db.table("usr_grp").ensure({ usr_id: usrId, grp_id: grpId });
       });
     },
   },

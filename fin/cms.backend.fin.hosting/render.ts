@@ -109,7 +109,7 @@ async function sourcesCard(app: App): Promise<HtmlString> {
   const t = app.t;
   const list = await sources(app), types = sourceTypes(app);
   const names = Object.keys(types);
-  return html.async`<div class=u2-card style="flex:0 1 auto">
+  return html.async`<div class=u2-card>
     <div class=-head>${t`Sources`}</div>
     ${list.length ? html.async`<table class=u2-table>${list.map((s) => html.async`<tr>
       <td>${s.name}
@@ -170,7 +170,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
         <td>${billing(app, d, subs.get(String(d.name)) ?? [])}`)}
     </table></div>` : html.async`<p>${t`No domains yet`}`}
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`New domain`}</div>
     <form class=u2-stack data-save>
       <u2-fields>
@@ -216,7 +216,7 @@ async function detail(node: Node, name: string): Promise<HtmlString> {
   const held = (await Promise.all(why.map((w) => reasons[w]))).join(" ");
   const kinds = d.alias_of ? ["domain" as const] : KINDS;
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head><a href="${pageUrl}">${t`Domains`}</a> › ${d.name}</div>
     <form data-save="${d.name}">
       <u2-fields>
@@ -237,7 +237,7 @@ async function detail(node: Node, name: string): Promise<HtmlString> {
       ? html.async`<p><small>${t`It cannot be removed:`} ${held}</small>`
       : html.async`<button data-remove="${d.name}" u2-confirm="${t`Remove this domain?`}">${t`Remove`}</button>`}
   </div>
-  <div class=u2-card style="flex:0 1 auto" data-domain="${d.name}">
+  <div class=u2-card data-domain="${d.name}">
     <div class=-head>${t`Billed by`}</div>
     ${subs.length ? html.async`<table class=u2-table style="white-space:nowrap">${subs.map((s) => html.async`<tr>
       <td>${kindWord(app, kindOf(s))}

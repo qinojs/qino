@@ -18,16 +18,16 @@ Remaining server and frontend/browser performance improvements measured against 
    [Node.ts#L203-L213](../../module/cms/lib/Node.ts#L203-L213) — saves ~0.4–1.5 KB of HTML per page (verify no frontend CSS/JS selects on these attributes first).
 7. **Broad `html:has(...)` rules in `cms.layout.studio.1`**  
    [main.css#L22-L62](../../module/cms.layout.studio.1/pub/main.css#L22-L62) nests 20+ `&:has([data-…])` rules directly under `html:has(> body #container.studio)`, triggering document-wide `:has()` style invalidation on DOM mutations. Setting the attributes (or variables) directly on `#container.studio` or `html` avoids all of them.
+8. **`syncTxt()` scans the entire DOM (`querySelectorAll('*')`) on every keystroke**  
+   [cms.js#L81-L89](../../module/cms/pub/js/cms.js#L81-L89) calls `queryAllDeep()` on every `input` event in a `[cmstxt]` field, traversing every element in `document` (and recursively in shadow roots) just to find open shadow roots. Limiting the shadow-root lookup to `qino-cms` (or caching shadow hosts) avoids the full-DOM walk per keystroke.
 
 ## Server (Live Rendering)
 
 1. **Only populate `csrfToken` in `App.ts` when scripts are present**  
    [App.ts#L204-L208](../../module/core/lib/App.ts#L204-L208) reads `ctx.csrfToken` unconditionally, triggering an extra `UPDATE sess` for new visitors even on script-free pages (e.g. `cms.layout.fast`).
-2. **Parallelize `CMS.filter()`**  
-   - [CMS.ts#L159-L169](../../module/cms/lib/CMS.ts#L159-L169): sequential `for ... await` over child nodes (`isReadable()`, `access()`, `title()`).
-3. **Lazy session & lazy client on anonymous cookieless GETs**  
+2. **Lazy session & lazy client on anonymous cookieless GETs**  
    [SessionManager.ts#L135-L142](../../module/core/lib/SessionManager.ts#L135-L142), [init.ts#L24-L33](../../module/core/lib/ctx/init.ts#L24-L33) — currently runs 2 blocking DB `INSERT`s (`client` + `sess`) for every first-time visitor or bot. Deferring until write/auth cuts **−50% cold p95 / +39% cold req/s** (adds complexity in `core`).
-4. **Access-log batching (with lazy `ctx.logId`)**  
+3. **Access-log batching (with lazy `ctx.logId`)**  
    [init.ts#L57-L101](../../module/core/lib/ctx/init.ts#L57-L101) — each request runs a background `INSERT INTO log`, contending on the SQLite write lock. Batching yields **+38% warm throughput / −45% concurrent p95** on SQLite (higher complexity in `core`).
 
 ---
@@ -102,7 +102,7 @@ Vorschlag: Teilbäume ebenenweise laden, Titel/Access gebündelt holen oder die 
 - [userCard](../../module/cms.backend.superuser.messaging/plugin.ts#L354) lädt bei jedem Aufruf alle Benutzer in ein `<select>`, ebenso [contacts](../../module/cms.backend.superuser.messaging.email/render.ts#L237).
 - Die [WordPress-Beitragsliste](../../wp/cms.backend.cms.wp_posts/plugin.ts#L192) prüft für jede geladene Seite `isPublic()`, zeigt aber nur 25.
 - [tableStatus](../../module/cms.backend.superuser.db/lib/tableStatus.ts#L37) zählt unter SQLite jede Tabelle der Übersicht mit `COUNT(*)` und `dbstat`, bei grossen Datenbanken beides ein voller Durchlauf.
-- Backend-Seiten stellen beim Rendern dieselbe Abfrage mehrfach, weil Seite und Teil je für sich laden. Gemessen: [forms()](../../module/cms.backend.cms.form/render.ts#L16) und [capabilities()](../../module/cms.backend.ai/render.ts#L27) je dreimal, [accessGroups()](../../module/cms.backend.cms.tree.access/plugin.ts#L17) zweimal, dort dazu eine Abfrage pro Seite. Kleine Tabellen, darum wenig dringend.
+- Backend-Seiten stellen beim Rendern dieselbe Abfrage mehrfach, weil Seite und Teil je für sich laden. Gemessen: [capabilities()](../../module/cms.backend.ai/render.ts#L27) und [plans()](../../fin/fin.subscription/mod.ts#L12) je dreimal, [accessGroups()](../../module/cms.backend.cms.tree.access/plugin.ts#L17) zweimal, dort dazu eine Abfrage pro Seite. Kleine Tabellen, darum wenig dringend.
 - Die [Datenpunkt-Seite](../../iot/cms.backend.iot/datapoints.ts#L172) lädt alle Messwerte der letzten 24 Stunden und zeigt 20. Bei mehr als 100 000 fehlt die Tabelle ohne Meldung.
 - Der Shop fragt pro Produkt einer Liste [variants()](../../shop/cms.shop/lib/rows.ts#L93) einzeln ab ([cms.cont.shop.product](../../shop/cms.cont.shop.product/plugin.ts#L29)), auf öffentlichen Seiten.
 - [rowLink](../../fin/cms.backend.fin/mod.ts#L181) und `refLink` suchen für jede Tabellenzeile die Zielseite neu ([toModuleUrl](../../module/cms.backend/lib/backend.ts#L107) → [nodeByModule](../../module/cms/lib/CMS.ts#L77), ungecacht). Gemessen: 25 Zeilen ergeben in `fin.bank` und `fin.subscription` 25 gleiche Abfragen. Den Link einmal vor der Schleife holen, wo das Ziel fix ist.
@@ -118,3 +118,11 @@ Vorschlag: eigene Tabelle für den Text (Schlüssel `file_id` oder `md5` noch zu
 ### `db.one()` / `db.row()` ohne `LIMIT 1` auf nicht-eindeutigen Spalten
 
 [Db.ts#L137-L147](../../module/core/lib/db/Db.ts#L137-L147) ruft `query()[0]` auf — ohne `LIMIT 1` holt die DB alle passenden Zeilen und verwirft den Rest. Betroffen u. a. [fin.subscription/mod.ts#L45,L159](../../fin/fin.subscription/mod.ts#L45), [fin.hosting/mod.ts#L117,L302,L306](../../fin/fin.hosting/mod.ts#L117), [fin.invoice/mod.ts#L275,L326](../../fin/fin.invoice/mod.ts#L275), [fin.payment/mod.ts#L105](../../fin/fin.payment/mod.ts#L105), [user.image/plugin.ts#L12](../../module/user.image/plugin.ts#L12), [sites/lib/limits.ts#L42](../../ops/sites/lib/limits.ts#L42), [cms.shop.invoice/plugin.ts#L9](../../shop/cms.shop.invoice/plugin.ts#L9).
+
+### Weitere Request-Pfad- & Backend-Funde
+
+- **`seo`: `readSeoMap()` liest Settings ungecacht im Request-Pfad**: [seo/plugin.ts#L162-L171,L234-L235,L363-L389](../../module/seo/plugin.ts#L162-L171) ruft `branch.read()` bei jedem HTML-Render (`meta`, `services`) und bei jedem Request mit Punkt im `appPath` (`files`) auf.
+- **Ungecachte `fs.isFile()`-Aufrufe im Request-Pfad**: [cms.cont.html/codeFiles.ts#L25-L26](../../module/cms.cont.html/codeFiles.ts#L25-L26), [cms.cont.ts/codeFiles.ts#L25-L26](../../module/cms.cont.ts/codeFiles.ts#L25-L26), [cms.cont.ts/plugin.ts#L34](../../module/cms.cont.ts/plugin.ts#L34), [cms.layout.custom.9/plugin.ts#L32](../../module/cms.layout.custom.9/plugin.ts#L32).
+- **`svgDecode.ratio()` liest die ganze SVG-Datei in den Speicher**: [svgDecode.ts#L16](../../module/core/lib/transform/transformers/svgDecode.ts#L16) ruft `fs.text(path)` nur für `.slice(0, 4000)` auf; die ersten 4 KB per `fs.stream(path, { start: 0, end: 4095 })` reichen.
+- **`c1/scrollSync.mjs`: Leak & globaler Scroll-Listener bei Import**: [scrollSync.mjs#L49,L69](../../module/core/pub/js/c1/scrollSync.mjs#L49) hängt Fenster ohne Deduplizierung/Cleanup an `c1ScrollSyncTargetWindows` und führt `getSelector()` bei jedem Scroll-Event aus.
+- **Sequenzielle / unnötige Arbeit in Backends & `my.tasks`**: [cms.backend.cms.module/plugin.ts#L216-L229](../../module/cms.backend.cms.module/plugin.ts#L216-L229) (bis zu 500 sequenzielle Awaits), [cms.backend.fin.subscription/render.ts#L158](../../fin/cms.backend.fin.subscription/render.ts#L158) (lädt alle Abos für eine Detailansicht), [cms.backend.fin.invoice/render.ts#L127](../../fin/cms.backend.fin.invoice/render.ts#L127) (`partyName(row)`/`JSON.parse` zweimal pro Zeile), [cms.cont.my.tasks/plugin.ts#L80-L83,L93-L95](../../task/cms.cont.my.tasks/plugin.ts#L80-L83) (16 sequenzielle `await t`), [ops/cms.backend.sites/plugin.ts#L20](../../ops/cms.backend.sites/plugin.ts#L20) (async `route`-Listener alloziert bei jedem Request ein Promise), [wp_seo_audit/plugin.ts#L60-L72](../../wp/cms.backend.cms.wp_seo_audit/plugin.ts#L60-L72) & [wp_translations/plugin.ts#L46-L54](../../wp/cms.backend.cms.wp_translations/plugin.ts#L46-L54) (Metadaten-Scan über 500 Seiten vor Paginierung auf 25).

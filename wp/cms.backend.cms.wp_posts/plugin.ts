@@ -233,7 +233,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <td style="width:1.75rem"><input type=checkbox name=ids value="${p.id}" form=wp-bulk-form aria-label="${t`Select`} ${title}">
       <td>
         ${sticky ? html.async`<small class=u2-badge>${t`Pinned`}</small> ` : ""}${isProtected ? html.async`<small class=u2-badge style="--color:var(--gray)">${t`Protected`}</small> ` : ""}<b><a href="${backend.toUrl(url, { cms_editmode: 1 })}">${title}</a></b>
-        <form method=post class=wp-row-actions>${node.cms.formFields(node)}
+        <form method=post class=wp-row-actions>${cm.formFields(node)}
           <a href="${backend.toUrl(url, { cms_editmode: 1 })}">${t`Edit`}</a>
           <button type=button class=u2-unstyle command=show-modal commandfor="${dlgId}">${t`Quick Edit`}</button>
           <a href="${url}" target=_blank>${t`View`}</a>
@@ -247,7 +247,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <td><small class=u2-badge style="--color:var(--${status === "published" ? "green" : status === "pending" ? "orange" : "gray"})">${statusLabel}</small>
     </tr>`);
 
-    dialogs.push(renderDialog(dlgId, html.async`${t`Quick Edit`} · ${title}`, html.async`<form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
+    dialogs.push(renderDialog(dlgId, html.async`${t`Quick Edit`} · ${title}`, html.async`<form id="${dlgId}-f" method=post class=wp-form>${cm.formFields(node)}
         <label>${t`Title`} <input name=qe_title value="${title}" required autofocus></label>
         <div class=u2-grid style="--u2-Gap:.75rem">
           <label>${t`Status`}
@@ -302,7 +302,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <button>${t`Filter`}</button>
         </form>
       </div>
-      <form id=wp-bulk-form method=post class=wp-toolbar style="padding-top:0">${node.cms.formFields(node)}
+      <form id=wp-bulk-form method=post class=wp-toolbar style="padding-top:0">${cm.formFields(node)}
         <div class=u2-flex style="--u2-Gap:.4rem; align-items:center">
           <select name=bulk_action aria-label="${t`Bulk actions`}">
             <option value="">${t`Bulk actions`}</option>
@@ -328,7 +328,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
     <div class="u2-card -side">
       <div class=-head>${t`Quick Draft`}</div>
-      <form method=post class=wp-form>${node.cms.formFields(node)}
+      <form method=post class=wp-form>${cm.formFields(node)}
         <label>${t`Title`} <input name=title required placeholder="${t`What's on your mind?`}"></label>
         <label>${t`Category`} <input name=category placeholder="${t`News`}"></label>
         <label>${t`Content`} <textarea name=body rows=5 placeholder="${t`Write a quick note…`}"></textarea></label>

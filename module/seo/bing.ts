@@ -49,7 +49,7 @@ type BingOptions = { apiKey?: string; siteUrl?: string; fetcher?: typeof fetch }
 async function bingConfig(app: App, options: BingOptions) {
   const [rawKey, rawUrl] = await Promise.all([
     options.apiKey ?? app.settings.core.keys[BING_KEY_HOST],
-    options.siteUrl ?? app.settings.seo.bing?.siteUrl,
+    options.siteUrl ?? app.settings.seo.bing.siteUrl,
   ]);
   return { apiKey: String(rawKey ?? "").trim(), siteUrl: String(rawUrl ?? "").trim() };
 }
@@ -85,7 +85,7 @@ export async function syncBingWebmaster(
     bingGet<BingPageRow[]>(fetcher, "GetRankAndTrafficStats", apiKey, { siteUrl }),
     bingGet<{ Url?: string; LastCrawled?: string; UrlCount?: number; Status?: string }[]>(fetcher, "GetFeeds", apiKey, { siteUrl }),
     bingGet<BingLinkCounts>(fetcher, "GetLinkCounts", apiKey, { siteUrl }),
-  ]).catch(async (e) => { await bing?.lastError(errMsg(e)); throw e; });
+  ]).catch(async (e) => { await bing.lastError(errMsg(e)); throw e; });
   const arr = <T>(v: T[] | undefined) => Array.isArray(v) ? v : [];
   const pageRows = arr(p), queryRows = arr(q), trafficRows = arr(t), feedRows = arr(f);
 
@@ -169,7 +169,7 @@ export async function syncBingWebmaster(
     ...(backlinks ? { backlinks } : {}),
   };
 
-  await Promise.all([bing?.lastSync(now), bing?.lastError(""), bing?.summary(JSON.stringify(summary))]);
+  await Promise.all([bing.lastSync(now), bing.lastError(""), bing.summary(JSON.stringify(summary))]);
   return { synced: pages.size, siteUrl };
 }
 

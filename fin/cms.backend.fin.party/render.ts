@@ -71,7 +71,7 @@ async function overview(node: Node, url: URL) {
   const creditBy = credits && Map.groupBy(credits, (c) => Number(c.usr_id));
   const owed = (id: unknown, dir: string) => amounts(openBy.get(`${id}:${dir}`) ?? []);
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Customers & suppliers`}</div>
     <form action="${pageUrl}">${backend.toFields(pageUrl)}
       <input type=search name=search value="${q("search")}" placeholder="${t`Name, place, id`}">
@@ -106,7 +106,7 @@ async function overview(node: Node, url: URL) {
       ${pager(pageUrl, url, { page, shown: rows.length, total, per: PER_PAGE, span: credits ? 8 : 7 })}
     </table></div>` : html.async`<p>${t`No one with invoices yet`}`}
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`New supplier or customer`}</div>
     <form class=u2-stack data-create>
       <u2-fields>
@@ -133,7 +133,7 @@ async function detail(node: Node, id: number): Promise<HtmlString> {
   const input = (label: string | Promise<string>, name: string, attrs = "") =>
     html.async`${label} <input name=${name} value="${u[name]}"${html.raw(attrs)}>`;
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head><a href="${pageUrl}">${t`Customers & suppliers`}</a> › ${nameOf(u)} <small>#${id}</small></div>
     <form class=u2-stack data-save="${id}">
       <u2-fields>
@@ -187,7 +187,7 @@ async function credit(node: Node, id: number): Promise<HtmlString> {
     app.db.query`SELECT currency, SUM(amount) AS amount FROM payment_credit
       WHERE usr_id = ${id} GROUP BY currency ORDER BY currency`,
   ]);
-  return html.async`<div class=u2-card style="flex:0 1 auto">
+  return html.async`<div class=u2-card>
     <div class=-head>${t`Credit`} ${amounts(balances)}</div>
     ${rows.length ? html.async`<div style="overflow:auto; max-height:70vh; padding:0">
       <table class=u2-table style="white-space:nowrap">${rows.map((m) => html.async`<tr>

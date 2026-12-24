@@ -42,7 +42,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 
     const ident = app.settings.identity;
     const [siteName, backendUrl, postsUrl, taxUrl, acfUrl, mediaUrl, commentsUrl, seoUrl, customizerUrl, pendingComments, isPublic, metaStatus] = await Promise.all([
-      ident?.name.then((v) => v || ident?.organization?.name),
+      ident.name.then((v) => v || ident.organization.name),
       urlOf("cms.backend"),
       urlOf("cms.backend.cms.wp_posts"),
       urlOf("cms.backend.cms.wp_taxonomy"),

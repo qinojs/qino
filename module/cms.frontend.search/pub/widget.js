@@ -4,7 +4,6 @@ import { ctx } from '@qino/pub/qino.js';
 import { t } from '@qino/pub/t.js';
 
 export const css = `
-.-search form > span { min-width:0; }
 .-search input { width:100%; box-sizing:border-box; }
 .-search table { width:100%; table-layout:fixed; }
 .-search td { overflow-wrap:anywhere; }
@@ -25,7 +24,7 @@ export default async function (widget, { node, signal }) {
   widget.head = t`Search`;
   await widget.html`<div class="-standalone -search">
     <form role=search style="margin-bottom:1em">
-      <input type=search name=search aria-label="${t`Search`}" placeholder="${t`Title, text, URL, ID or module name`}" style="width:100%">
+      <input type=search name=search aria-label="${t`Search`}" placeholder="${t`Title, text, URL, ID or module name`}">
     </form>
     <div aria-live=polite></div>
   </div>`;

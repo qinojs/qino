@@ -1,10 +1,9 @@
-import { api } from "@qino/pub/api.js";
-import { alert } from "@qino/u2/js/dialog/dialog.js";
-import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
+import { initNode } from "@qino/m/cms/pub/js/cms.js";
 
 // The UI choice applies on the next page load: reload, so it shows right away.
 initNode("backend.cms", (el) => {
-  const node = api.cms.node(Number(cms.el.nid(el)));
+  const { node, alert } = nodePanel(el);
   const save = async (data) => {
     try {
       await node.api.post(data);

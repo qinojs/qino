@@ -46,9 +46,9 @@ initNode("backend.ai", (el) => {
   filter?.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const url = new URL(location);
+      const url = new URL(location), data = new FormData(filter);
       for (const k of ["q", "provider", "capability", "sort", "all"]) {
-        const v = new FormData(filter).get(k);
+        const v = data.get(k);
         v ? url.searchParams.set(k, String(v)) : url.searchParams.delete(k);
       }
       history.replaceState(null, "", url);

@@ -70,7 +70,7 @@ export async function batch(app: App, capability: string, { owner, items }: { ow
         const call = await bind(app, candidate, { input: 0, output: 0 });
         const handle = await api.batch(call, { capability, items: chunk });
         await app.db.table("ai_batch").insert({
-          owner, capability, model_provider_id: candidate.id, handle: String(handle), items: JSON.stringify(chunk.map((i) => i.id)), usr_id: usr, time: unixTime(),
+          owner, capability, model_provider_id: candidate.id, handle, items: JSON.stringify(chunk.map((i) => i.id)), usr_id: usr, time: unixTime(),
         });
         rest = rest.slice(chunk.length);
       }

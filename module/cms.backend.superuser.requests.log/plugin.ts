@@ -11,7 +11,7 @@ import type { Sql, Ctx, App, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
-const { uniqueColor, ageColor } = backend;
+const { uniqueColor, ageColor, colored } = backend;
 
 export async function install({ app }: { app: App }): Promise<void> {
   await backend.install(app, name, { en: "Log", de: "Log" });
@@ -28,7 +28,7 @@ const dumpData = (raw: unknown) => {
 // tables holding a reference to a log row (stamped by core on every write)
 function logRefColumns(db: App["db"]): { table: string; col: string }[] {
   const out = [];
-  const tables = (db.schema?.properties ?? {}) as Record<string, { additionalProperties?: { properties?: Record<string, unknown> } }>;
+  const tables = db.schema.properties as Record<string, { additionalProperties?: { properties?: Record<string, unknown> } }>;
   for (const [table, def] of Object.entries(tables)) {
     const cols = def?.additionalProperties?.properties ?? {};
     for (const col of ["log_id", "log_id_ch"]) if (cols[col]) out.push({ table, col });
@@ -142,7 +142,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
     const own = String(row.client_id) === String(ctx.clientId);
     const client = own
       ? html`<small class=u2-badge>${row.client_id}</small>`
-      : html`<span style="color:${uniqueColor(row.client_id)}">${row.client_id}</span>`;
+      : colored(row.client_id);
     const info = uaInfo(row.user_agent ?? "");
     // referer is red only when it comes from another host (compare origins, not paths)
     const foreignRef = !!row.referer && URL.parse(row.referer)?.host !== ownHost;

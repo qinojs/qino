@@ -61,11 +61,8 @@ async function authorizeMutation(req: Req, opts: ApiFetchOptions, data: RequestD
 
 // Compare host:port, not scheme — behind a TLS proxy the app sees http, the Origin says https.
 export function isTrustedOrigin(req: Req): boolean {
-  return hostOf(req.header("origin") ?? req.header("referer")) === req.url.host;
-}
-
-function hostOf(value?: string) {
-  return value ? URL.parse(value)?.host ?? null : null;
+  const src = req.header("origin") ?? req.header("referer");
+  return !!src && URL.parse(src)?.host === req.url.host;
 }
 
 function hasValidCsrfToken(req: Req) {

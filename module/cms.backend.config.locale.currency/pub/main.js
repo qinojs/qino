@@ -1,9 +1,9 @@
-import { api } from "@qino/pub/api.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.config.locale.currency", (el) => {
   const nid = Number(cms.el.nid(el));
-  const node = api.cms.node(nid);
+  const { node, alert } = nodePanel(el);
 
   el.addEventListener("change", (e) => {
     const every = e.target.closest("select.-every");
@@ -31,7 +31,6 @@ initNode("backend.config.locale.currency", (el) => {
     const res = await node.api.post({ now: 1 }).catch(() => null);
     button.disabled = false;
     if (res?.error) {
-      const { alert } = await import("@qino/u2/js/dialog/dialog.js");
       await alert(res.error);
       return;
     }

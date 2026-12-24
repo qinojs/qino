@@ -20,9 +20,9 @@ export const audioDecode: TransformerDef = {
   name: 'audio-decode',
   phase: 'decode',
   props: [],
-  handles: (ctx) =>
-    AUDIO_MIMES.has(ctx.mime) &&
-    (ctx.options.w !== undefined || ctx.options.h !== undefined || (ctx.options.fmt !== undefined && ctx.options.fmt !== 'md' && ctx.options.fmt !== 'json') || ctx.options.q !== undefined) &&
+  handles: ({ mime, options: o }) =>
+    AUDIO_MIMES.has(mime) &&
+    (o.w !== undefined || o.h !== undefined || (o.fmt !== undefined && o.fmt !== 'md' && o.fmt !== 'json') || o.q !== undefined) &&
     ffmpeg.available(),
   transform: async (ctx) => {
     const out = nodePath.join(ctx.tmpDir, 'audio-cover.png');

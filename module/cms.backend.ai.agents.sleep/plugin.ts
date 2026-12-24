@@ -1,6 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
 import { errMsg, html, sql } from "@qino/qino";
-import * as u2 from "@qino/qino/u2";
 import { backend } from "@qino/qino/cms.backend";
 import { apply, sleep } from "@qino/qino/ai.agent.sleep";
 
@@ -12,12 +11,10 @@ import type { Node } from "@qino/qino/cms";
 type Vars = Record<string, any>;
 
 const { name } = manifest;
-const { uniqueColor, ageColor } = backend;
+const { colored, time } = backend;
 const SHORT = 80; // characters of a role in a table
 const SLEEPS = 50; // shown, the latest first
 
-const colored = (value: unknown) => html`<span style="color:${uniqueColor(value)}">${value}</span>`;
-const time = (value: unknown) => value ? html`<span style="color:${ageColor(value)}; white-space:nowrap">${u2.el.time(value, { narrow: true })}</span>` : "–";
 const short = (text: string) => text.length > SHORT ? text.slice(0, SHORT) + " …" : text;
 const pageUrl = async (node: Node) => (await node.page()).url();
 const json = (value: unknown) => value ? JSON.parse(String(value)) : undefined;

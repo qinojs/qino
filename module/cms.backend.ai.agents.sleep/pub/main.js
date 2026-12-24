@@ -1,12 +1,12 @@
-import { api } from "@qino/pub/api.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import { t } from "@qino/pub/t.js";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 // Let an agent sleep now, carry out a sleep's plan; the tables follow along every few seconds.
 initNode("backend.ai.agents.sleep", (el) => {
   const nid = Number(cms.el.nid(el));
-  const post = (data) => api.cms.node(nid).api.post(data).catch((err) => ({ message: err.message }));
-  const alert = async (message) => (await import("@qino/u2/js/dialog/dialog.js")).alert(message);
+  const { node, alert } = nodePanel(el);
+  const post = (data) => node.api.post(data).catch((err) => ({ message: err.message }));
   const sleep = new URL(location.href).searchParams.get("sleep");
   const vars = sleep ? { sleep } : {};
   const refresh = () => Promise.all([...el.querySelectorAll("[cms-part]")].map((part) => cms.reloadPart(nid, part.getAttribute("cms-part"), vars)));

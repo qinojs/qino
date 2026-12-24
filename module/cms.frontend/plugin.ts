@@ -230,7 +230,8 @@ export const api: ApiTree = {
 };
 
 export function init(app: App, { signal }: { signal: AbortSignal }) {
-  cms(app).on("page:render-after", ({ ctx }) => {
+  const cm = cms(app);
+  cm.on("page:render-after", ({ ctx }) => {
     if (ctx.req.query.cms_noFrontend) return;
     return (async () => {
       if (await app.settings.cms.frontend !== name) return;
@@ -250,14 +251,13 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
       qino.cms.uiModule = await uiModule(app); // root.js adopts its ui.css into the shadow root
       qino.cms.shortcuts = await settings[name]?.shortcuts ?? true;
 
-      if ((await cms(app).nodeByPath(["system", "not-found"]))?.id !== node.id) {
+      if ((await cm.nodeByPath(["system", "not-found"]))?.id !== node.id) {
         const lastKey = inBackend ? "last_backend_page" : "last_frontend_page";
         const otherKey = inBackend ? "last_frontend_page" : "last_backend_page";
         const url = ctx.req.url;
         settings.cms[lastKey](url.pathname.slice(ctx.req.appUrl.length) + url.search);
         // never been there: the home page, resp. the backend's start page
-        const start = inBackend ? "" : await cms(app).nodeByPath(["backend"]).then((n) => n && "?cmspid=" + n.id);
-        qino.cms.beUrl = settings.cms[otherKey]() || start;
+        qino.cms.beUrl = settings.cms[otherKey]() || (inBackend ? "" : await cm.nodeByPath(["backend"]).then((n) => n && "?cmspid=" + n.id));
         const t = app.t.in("cms");
         qino.cms.beText = await (inBackend ? t`To the website` : t`To the backend`);
         html.scripts.add(moduleUrl + name + "/pub/js/init.js");

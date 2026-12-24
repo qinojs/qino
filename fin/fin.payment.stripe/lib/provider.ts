@@ -117,6 +117,6 @@ export const paymentProvider: Provider = {
     if (!parts.some(([key, value]) => key === "v1" && safeEqual(value, expected))) return [];
     const object = JSON.parse(body)?.data?.object ?? {};
     const id = String(object.metadata?.payment ?? object.client_reference_id ?? "");
-    return id && /^\d+$/.test(id) ? [Number(id)] : [];
+    return /^\d+$/.test(id) ? [Number(id)] : [];
   },
 };

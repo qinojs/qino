@@ -5,7 +5,6 @@ import { tryCommand } from "./tryCommand.ts";
 import { limited } from './limit.ts';
 
 const dec = new TextDecoder();
-let _checked = false;
 let _available: boolean | null = null;
 let _avifSupported: boolean | null = null;
 
@@ -16,43 +15,34 @@ let _identifyArgs = ['identify'];
 
 export async function available(): Promise<boolean> {
   if (_available !== null) return _available;
-  return checkMagick().then(() => true).catch(() => false);
+  return checkMagick().then(() => true, () => false);
 }
 
 async function checkMagick() {
-  if (_checked) return;
+  if (_available) return;
 
-  if (await tryCommand('magick', ['-version'])) {
-    _convertCmd  = 'magick';
-    _identifyCmd = 'magick';
-    _identifyArgs = ['identify'];
-  } else if (await tryCommand('convert', ['-version'])) {
+  if (!await tryCommand('magick', ['-version'])) {
+    if (!await tryCommand('convert', ['-version'])) {
+      _available = false;
+      throw new Error('ImageMagick not found. Solution: sudo apt install imagemagick');
+    }
     _convertCmd  = 'convert';
     _identifyCmd = 'identify';
     _identifyArgs = [];
-  } else {
-    _available = false;
-    throw new Error('ImageMagick not found. Solution: sudo apt install imagemagick');
   }
 
   _available = true;
-  _checked = true;
 }
 
 export async function avifSupported(): Promise<boolean> {
   if (_avifSupported !== null) return _avifSupported;
   await checkMagick().catch(() => { _avifSupported = false; });
   if (_avifSupported !== null) return _avifSupported;
-  try {
-    const { stdout } = await sys.command(_convertCmd, {
-      args: ['-list', 'format'],
-      stdout: 'piped',
-      stderr: 'piped',
-    });
-    _avifSupported = dec.decode(stdout).toUpperCase().includes('AVIF');
-  } catch {
-    _avifSupported = false;
-  }
+  _avifSupported = await sys.command(_convertCmd, {
+    args: ['-list', 'format'],
+    stdout: 'piped',
+    stderr: 'piped',
+  }).then(({ stdout }) => dec.decode(stdout).toUpperCase().includes('AVIF'), () => false);
   return _avifSupported;
 }
 
@@ -108,7 +98,6 @@ export async function identify(input: string, format: string, signal?: AbortSign
 }
 
 export function resetCache(): void {
-  _checked = false;
   _available = null;
   _avifSupported = null;
   _convertCmd = 'magick';

@@ -8,7 +8,7 @@ export function render(node: Node): Promise<HtmlString> {
   const t = node.app.t;
   const year = new Date().getFullYear() - 1;
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Export for the fiduciary`}</div>
     <form data-export>
       <input type=date name=from value="${year}-01-01" required> –

@@ -1,5 +1,6 @@
 import { html, unixTime } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
+import * as u2 from "@qino/qino/u2";
 
 import type { App, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -145,6 +146,13 @@ export function ageColor(time: unknown, now = unixTime()): string {
     ? `color-mix(in oklch, var(--orange) ${pct(min / 2)}%, var(--green))`
     : `color-mix(in oklch, currentColor ${pct((min - 2) / 8)}%, var(--orange))`;
 }
+
+/** A value in its own color, the same everywhere, to find it again at a glance. */
+export const colored = (value: unknown): HtmlString => html`<span style="color:${uniqueColor(value)}">${value}</span>`;
+
+/** A unix time in its freshness color, "–" without one. */
+export const time = (value: unknown): HtmlString | string =>
+  value ? html`<span style="color:${ageColor(value)}; white-space:nowrap">${u2.el.time(value, { narrow: true })}</span>` : "–";
 
 // Linked breadcrumb from the tree root down to a node (a page or a content
 // within it). Contents usually have no title, so fall back to their (shortened)

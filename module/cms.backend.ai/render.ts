@@ -417,7 +417,7 @@ async function tryCard(app: App) {
   ]);
   // quality stands for intelligence and for the scores named like a capability (image, speak)
   const criteria = ["quality", "cost", "speed", ...metrics.map(String).filter((m) => m !== INTELLIGENCE && !caps.includes(m))];
-  return html.async`<div class="u2-card -try" style="flex:0 1 auto">
+  return html.async`<div class="u2-card -try">
     <div class=-head>${t`Try`}</div>
     <form class=u2-stack>
       <select name=capability>${options(ACTIONS.map((a) => ({ value: a, label: a })), "text")}</select>

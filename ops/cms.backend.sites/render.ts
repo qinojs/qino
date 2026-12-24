@@ -38,7 +38,7 @@ async function mailMissing(app: App) {
 /** A link per code, ready to be sent: it opens the form with the code filled in. */
 async function invitations(app: App) {
   const t = app.t.in(NAME), page = await (await cms(app).nodeByModule(SIGNUP))?.page();
-  const codes = String(await app.settings[SIGNUP]?.invites ?? "").split(/[\s,]+/).filter(Boolean);
+  const codes = String(await app.settings[SIGNUP].invites ?? "").split(/[\s,]+/).filter(Boolean);
   if (!page || !codes.length) return "";
   const base = new URL(await page.urlSeo(app.languages.def) || `?cmspid=${page.id}`, await app.url());
   return html.async`<div><strong>${t`Invitation links`}</strong>${codes.map((code) => {

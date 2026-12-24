@@ -1,10 +1,9 @@
-import { api } from "@qino/pub/api.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.system", (el) => {
-  const alert = async (text) => (await import("@qino/u2/js/dialog/dialog.js")).alert(text);
   const nid = cms.el.nid(el);
-  const node = api.cms.node(nid);
+  const { node, alert } = nodePanel(el);
 
   const load = async (part) => {
     part.ariaBusy = "true";

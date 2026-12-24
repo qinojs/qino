@@ -1,9 +1,8 @@
-import { api } from "@qino/pub/api.js";
-import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
+import { initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.superuser.versions", (el) => {
-  const nid = cms.el.nid(el);
-  const alert = async (t) => (await import("@qino/u2/js/dialog/dialog.js")).alert(t);
+  const { node, alert } = nodePanel(el);
 
   el.addEventListener("click", async (e) => {
     const thin = e.target.closest("button.-thin");
@@ -12,14 +11,14 @@ initNode("backend.superuser.versions", (el) => {
 
     if (thin) {
       thin.disabled = true;
-      const res = await api.cms.node(nid).api.post({ thin: 1 });
+      const res = await node.api.post({ thin: 1 });
       await alert((res?.deleted ?? 0) + " entries deleted");
       location.reload();
     } else if (delSpace) {
-      await api.cms.node(nid).api.post({ deleteSpace: delSpace.dataset.space });
+      await node.api.post({ deleteSpace: delSpace.dataset.space });
       location.reload();
     } else if (purge) {
-      await api.cms.node(nid).api.post({ purge: 1 });
+      await node.api.post({ purge: 1 });
       location.reload();
     }
   });

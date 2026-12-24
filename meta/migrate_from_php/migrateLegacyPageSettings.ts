@@ -30,8 +30,7 @@ export async function migrateLegacyPageSettings(app: App): Promise<void> {
         if (!pageId) continue;
 
         const currentSettings = await app.db.one`SELECT settings FROM page WHERE id = ${pageId}`;
-        if (currentSettings === undefined) continue;
-        if (currentSettings) continue;
+        if (currentSettings === undefined || currentSettings) continue;
 
         const old = await settingTree(app, Number(row.id));
         if (!Object.keys(old).length) continue; // nothing to carry over — leave the row alone

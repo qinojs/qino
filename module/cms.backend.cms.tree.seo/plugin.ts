@@ -21,8 +21,8 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 async function renderTree(node: Node, { ctx }: { ctx: Ctx }) {
   const { t } = node.app;
   const [prefix, suffix] = await Promise.all([
-    node.app.settings.seo?.titlePrefix,
-    node.app.settings.seo?.titleSuffix,
+    node.app.settings.seo.titlePrefix,
+    node.app.settings.seo.titleSuffix,
   ]);
   return html.async`<div class=u2-card data-prefix="${prefix}" data-suffix="${suffix}">
   <div class=-head>${t`SEO`} (${ctx.lang})</div>

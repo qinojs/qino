@@ -14,7 +14,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
   const t = node.app.t;
   const socket = String(await node.app.settings[manifest.name].socket);
   const { verb, name, id, path, paths } = vars;
-  if (verb === "backup") return call(socket, "backup", { ...(name ? { name } : {}), async: true });
+  if (verb === "backup") return call(socket, "backup", { name, async: true });
   if (verb === "check") return { message: ((await call(socket, "check", {}, LONG)) as { log: string }).log || "OK" };
   if (verb === "authStart") return call(socket, "authStart", { type: vars.type }, 30_000);
   if (verb === "authFinish") return call(socket, "authFinish", { callbackUrl: vars.callbackUrl }, 60_000);
@@ -25,7 +25,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     const res = await call(socket, "restore", { id, name, paths }, LONG) as { name: string; paths: string[]; safety: string };
     return { message: `${await t`Restored`} ${res.name}. ${await t`Previous state archived at:`}\n${res.safety}` };
   }
-  if (verb === "forget") return { message: ((await call(socket, "forget", id ? { id } : {}, LONG)) as { log: string }).log || "OK" };
+  if (verb === "forget") return { message: ((await call(socket, "forget", { id }, LONG)) as { log: string }).log || "OK" };
   if (verb === "assign") return call(socket, "assign", { database: vars.database, name });
   if (verb === "schedule") return call(socket, "schedule", { name, daily: vars.daily });
   if (verb === "configure") {

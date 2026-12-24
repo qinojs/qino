@@ -65,7 +65,7 @@ async function overview(node: Node, url: URL) {
   const self = await (await node.page()).url();
   const q = (key: string) => url.searchParams.get(key) ?? "";
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Invoices`}</div>
     <form method=get action="${self}" data-filter>${backend.toFields(self)}
       <input type=search name=search value="${q("search")}" placeholder="${t`Number, party, ref`}">
@@ -82,7 +82,7 @@ async function overview(node: Node, url: URL) {
     </form>
     <div style="overflow:auto; max-height:70vh; padding:0" data-list>${list(node, url)}</div>
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`New invoice`}</div>
     ${newForm(node.app)}
   </div>
@@ -128,8 +128,8 @@ async function list(node: Node, url: URL) {
         ${row.internal_note ? html`<u2-ico icon=sticky_note_2 title="${row.internal_note}">🗒</u2-ico>` : ""}
       <td>${direction(row.direction, row.direction === "out" ? t`issued` : t`received`)}
       <td><span class=-party title="${partyName(row)}">${partyName(row)}</span>${row.usr_id ? partyIcon(app, partyUrl, row.usr_id) : ""}
-      <td style="white-space:nowrap">${row.date}
-      <td style="text-align:end; white-space:nowrap">${money(row.total, row.currency)}
+      <td>${row.date}
+      <td style="text-align:end">${money(row.total, row.currency)}
       <td>${overdue(row)
       ? html.async`<span title="${t`Due`} ${row.due}">${badge(t`overdue`, "--red")}</span>`
       : html.async`<span title="${row.due ? html.async`${t`Due`} ${row.due}` : ""}">${docStatus(app, row)}</span>`}
@@ -392,7 +392,7 @@ async function detail(node: Node, id: number) {
   // a received invoice shows its original instead
   const preview = row.direction === "in" ? "" : document(app, id).catch((e) => `<p>${hee(e.message)}</p>`);
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>
       <a href="${pageUrl}">${t`Invoices`}</a> › ${typeName(app, row.type)} ${row.number || `#${id}`}
     </div>
@@ -465,7 +465,7 @@ async function detail(node: Node, id: number) {
       <button>${t`Send by email`}</button>
     </form>` : ""}
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Party`}</div>
     <address style="white-space:pre-line">${[
       party.legalName || party.name,
@@ -478,7 +478,7 @@ async function detail(node: Node, id: number) {
       party.email,
     ].filter(Boolean).join("\n")}</address>
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Lines`}</div>
     <div style="overflow:auto; max-height:70vh; padding:0"><table class=u2-table>
       <thead><tr>
@@ -496,7 +496,7 @@ async function detail(node: Node, id: number) {
         <td style="text-align:end">${money(line.amount, row.currency)}`)}
     </table></div>
   </div>
-  ${listed.length ? html.async`<div class=u2-card style="flex:0 1 auto">
+  ${listed.length ? html.async`<div class=u2-card>
     <div class=-head>${t`Reminded invoices`}</div>
     <table class=u2-table>${listed.map((l) => html.async`<tr u2-href>
       <td><a href="${backend.toUrl(pageUrl, { id: l.id })}">${l.number || `#${l.id}`}</a>
@@ -504,7 +504,7 @@ async function detail(node: Node, id: number) {
       <td style="text-align:end">${money(l.open, row.currency)}
       <td>${l.level}.`)}</table>
   </div>` : ""}
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Payments`} <small>ref ${refOf(id)}</small></div>
     ${payments.length ? html.async`<table class=u2-table>${payments.map((p) => html.async`<tr>
       <td>${rowLink(node, "cms.backend.fin.payment", p.id)}

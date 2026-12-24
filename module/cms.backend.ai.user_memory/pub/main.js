@@ -1,11 +1,11 @@
-import { api } from "@qino/pub/api.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 // Remove a memory that was sorted wrong; try how decide() sorts one (on the overview).
 initNode("backend.ai.user_memory", (el) => {
   const nid = Number(cms.el.nid(el));
-  const post = (data) => api.cms.node(nid).api.post(data).catch((err) => ({ message: err.message }));
-  const alert = async (message) => (await import("@qino/u2/js/dialog/dialog.js")).alert(message);
+  const { node, alert } = nodePanel(el);
+  const post = (data) => node.api.post(data).catch((err) => ({ message: err.message }));
 
   el.addEventListener("click", async (e) => {
     const button = e.target.closest("[data-remove]");

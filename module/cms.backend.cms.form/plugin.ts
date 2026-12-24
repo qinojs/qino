@@ -35,6 +35,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <div>${t`This site has no form yet.`}</div>
     </div>`;
   }
+  vars.form ||= all[0].id;
   const [self, active] = await Promise.all([node.page().then((p) => p.url()), formOfVars(app, vars)]);
 
   return html.async`<div class=u2-flex>

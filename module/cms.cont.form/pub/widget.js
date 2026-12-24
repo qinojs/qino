@@ -2,14 +2,13 @@
 import { html, unhee } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t as tAll } from '@qino/pub/t.js';
+import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
 
 const t = tAll.in('cms.cont.form');
 
-import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
-
 export const css = `
 qcms-widget > .-form {
-  td { padding:.3em .6em .3em 0; vertical-align:top; }
+  td { padding:.3em .6em .3em 0; }
   .-input { min-height:1.9em; padding:.4em; border:1px solid var(--color-text); outline:none; }
   .-input:focus { border-color:var(--cms-color); }
   label { display:block; }

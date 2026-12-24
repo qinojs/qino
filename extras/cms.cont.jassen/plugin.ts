@@ -5,7 +5,7 @@ import { hub } from "./hub.ts";
 
 import type { ApiTree, Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
-import type { DeckId, GameMode } from "./decks.ts";
+import type { GameMode } from "./decks.ts";
 
 const NAME = "cms.cont.jassen";
 const KEEPALIVE_MS = 25000;
@@ -227,8 +227,8 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
   const t = node.app.t.in(NAME);
   const set = node.settings;
   const rawDeck = set.deck();
-  const deck: DeckId = isDeckId(rawDeck) ? rawDeck : "swiss36";
-  const mode: GameMode = asMode(set.mode()) ?? "jass";
+  const deck = isDeckId(rawDeck) ? rawDeck : "swiss36";
+  const mode = asMode(set.mode()) ?? "jass";
   const radius = Math.min(Math.max(Number(set.radius() ?? 2000), 100), 50000);
   const showCounts = set.showCounts() !== false;
   const savedName = String(ctx.sess.data[NAME].name() ?? "");

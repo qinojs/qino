@@ -14,7 +14,7 @@ function lengthSql(db: Db, field: string) {
 /** Count values that violate portable, data-level parts of the merged JSON schema. */
 export async function validateTable(db: Db, tableName: string) {
   const table = db.tables[tableName];
-  if (!table || !(tableName in (db.schema?.properties ?? {}))) throw new Error("table is not covered by the schema");
+  if (!table || !(tableName in db.schema.properties)) throw new Error("table is not covered by the schema");
   const rowSchema = table.schema.additionalProperties ?? {};
   const required = new Set<string>(rowSchema.required ?? []);
   const issues = [];

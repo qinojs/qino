@@ -1,10 +1,10 @@
-import { api } from "@qino/pub/api.js";
-import { alert } from "@qino/u2/js/dialog/dialog.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import { t } from "@qino/pub/t.js";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.superuser.dbfiles", (el) => {
   const nid = Number(cms.el.nid(el));
+  const { node, alert } = nodePanel(el);
 
   // live search/order → reload only the list part
   const filterForm = el.querySelector("[data-filter]");
@@ -17,7 +17,7 @@ initNode("backend.superuser.dbfiles", (el) => {
     const del = e.target.closest("[data-delete]");
     if (del) {
       e.stopPropagation();
-      await api.cms.node(nid).api.post({ delete: del.dataset.delete });
+      await node.api.post({ delete: del.dataset.delete });
       del.closest("tr").remove();
       return;
     }
@@ -28,7 +28,7 @@ initNode("backend.superuser.dbfiles", (el) => {
     const extract = e.target.closest("[data-extract]");
     if (extract) {
       extract.disabled = true;
-      const r = await api.cms.node(nid).api.post({ id: extract.dataset.extract, extract_text: 1 });
+      const r = await node.api.post({ id: extract.dataset.extract, extract_text: 1 });
       extract.disabled = false;
       if (r?.error) return alert(r.error); // a tool broke or timed out
       if (!r?.text) return alert(t`No text could be extracted from this file.`); // nothing here to index
@@ -45,6 +45,6 @@ initNode("backend.superuser.dbfiles", (el) => {
     if (!set) return;
     const val = set.type === "checkbox" ? (set.checked ? 1 : 0) : set.value;
     const id = set.closest("[data-file-id]").dataset.fileId;
-    api.cms.node(nid).api.post({ id, [set.dataset.set]: val });
+    node.api.post({ id, [set.dataset.set]: val });
   });
 });

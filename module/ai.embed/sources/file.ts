@@ -58,7 +58,6 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 export const cron = {
   files: {
     every: "hour",
-    run: async (app: App) => {
-      if (await app.settings["ai.embed"].files) await indexFiles(app); }
-    },
+    run: async (app: App) => { if (await app.settings["ai.embed"].files) await indexFiles(app); },
+  },
 } satisfies Jobs;

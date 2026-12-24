@@ -49,9 +49,9 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   // Fetch brand settings, layout page and main content concurrently.
   const [layout, name, accent, bg, main] = await Promise.all([
     node.cms.layoutPage(node.module!.name),
-    Promise.resolve(brand?.name).catch(() => ""),
-    Promise.resolve(brand?.brand?.primaryColor).catch(() => ""),
-    Promise.resolve(brand?.brand?.backgroundColor).catch(() => ""),
+    Promise.resolve(brand.name).catch(() => ""),
+    Promise.resolve(brand.brand.primaryColor).catch(() => ""),
+    Promise.resolve(brand.brand.backgroundColor).catch(() => ""),
     node.cont("main").then((c) => c.html()),
   ]);
 

@@ -26,7 +26,7 @@ export function renderTables(app: App, db: any, modules: Map<string, any>, table
 async function tableOverview(app: App, db: any) {
   const t = app.t;
   const tables = sortTableNames(Object.keys(db.tables)).map((name) => db.tables[name]);
-  const schemaProps = db.schema?.properties ?? {};
+  const schemaProps = db.schema.properties;
 
   const u = getCtx().req.url.toURL();
   u.searchParams.set("view", "tables");

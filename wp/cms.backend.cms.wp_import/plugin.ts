@@ -60,7 +60,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       ${missingPages.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF links to WordPress IDs missing from the import`} · ${missingPages.join(", ")}</u2-alert>` : ""}
       ${missingMedia.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF media references to attachments that were not imported`} · ${missingMedia.join(", ")}</u2-alert>` : ""}
       ${missingUsers.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF user references without an active Qino account mapping`} · ${missingUsers.join(", ")}</u2-alert>` : ""}
-      <form method=post class=wp-form>${node.cms.formFields(node)}
+      <form method=post class=wp-form>${cm.formFields(node)}
         <div class=u2-grid style="--u2-Gap:.75rem">
           <label>${t`Import under page`}
             <select name=parent_id>

@@ -53,7 +53,7 @@ function fields(t: App["t"]): Record<string, Field[]> {
 }
 
 /** A module's settings as a form, each with what it means. */
-async function form(app: App, module: string, head: unknown, list: Field[]): Promise<HtmlString> {
+function form(app: App, module: string, head: unknown, list: Field[]): Promise<HtmlString> {
   const values = app.settings[module];
   const input = async (f: Field) => {
     const value = await values[f.key];
@@ -65,7 +65,7 @@ async function form(app: App, module: string, head: unknown, list: Field[]): Pro
       : f.type === "list" ? html` pattern="[0-9., ]*"` : "";
     return html`<input name=${f.key} value="${value}"${attrs}${f.required ? " required" : ""}>`;
   };
-  return html.async`<form class=u2-card data-settings=${module} style="flex:0 1 auto">
+  return html.async`<form class=u2-card data-settings=${module}>
     <div class=-head>${head}</div>
     <table class=u2-table>${list.map((f) => html.async`<tr><th>${f.label}
       <td>${input(f)}<br><small>${f.help}</small>`)}</table>

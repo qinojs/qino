@@ -109,7 +109,7 @@ async function read(app: App, request: Read) {
       ORDER BY time LIMIT ${limit + 1}`
     : sql`${range} ORDER BY time LIMIT ${limit + 1}`;
   type Row = { time: number; value: number | null; min?: number | null; max?: number | null; count?: number; gap?: number };
-  const rows = await app.db.query<Row>` ${query}`;
+  const rows = await app.db.query<Row>`${query}`;
   if (rows.length > limit)
     throw new ApiError(413, "History exceeds the sample limit; narrow the period or request bounded chart data");
   request.data = rows.map((row) => ({

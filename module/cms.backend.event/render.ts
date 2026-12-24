@@ -96,7 +96,7 @@ export default async function render(node: Node, { ctx, vars = {}, listOnly = fa
     </nav>`;
   if (listOnly) return list;
   const targets = categories.filter((item) => item.write && item.node.vs.module === CATEGORY);
-  return html.async`<div class="u2-card cms-events" style="flex:0 1 auto">
+  return html.async`<div class="u2-card cms-events">
     <div class=-head>${t`Events`}</div>
     <form data-event-filter method=get action="${self}">${backend.toFields(self)}
       <input type=search name=search value="${search}" aria-label="${t`Title`}" placeholder="${t`Title`}">

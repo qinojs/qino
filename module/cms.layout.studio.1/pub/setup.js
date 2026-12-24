@@ -502,7 +502,7 @@ async function show(node, stored, page, ui) {
         touched.clear();
         paint();
         for (const [name] of fontVars(now.design, fonts)) root.style.removeProperty(name); // the page's own are back
-        if (now.logo !== undefined) [...page.querySelectorAll(".-brand")].forEach((el, i) => {
+        if (now.logo !== undefined) page.querySelectorAll(".-brand").forEach((el, i) => {
           el.querySelector("img")?.remove();
           if (before.images[i]) el.prepend(before.images[i]);
         });

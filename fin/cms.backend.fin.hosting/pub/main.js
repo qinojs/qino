@@ -20,7 +20,8 @@ initNode("backend.fin.hosting", (el) => {
   });
 
   el.addEventListener("click", (e) => {
-    if (e.target.closest("[data-sync]")) return execute(e.target.closest("[data-sync]"), { sync: true });
+    const sync = e.target.closest("[data-sync]");
+    if (sync) return execute(sync, { sync: true });
     const fold = e.target.closest("[data-aliases]");
     if (fold) {
       for (const row of el.querySelectorAll(`[data-alias-of="${CSS.escape(fold.dataset.aliases)}"]`)) row.hidden = !row.hidden;
@@ -30,7 +31,8 @@ initNode("backend.fin.hosting", (el) => {
     if (edit) return editSource(edit);
     const source = e.target.closest("[data-remove-source]");
     if (source) return execute(source, { removeSource: source.dataset.removeSource });
-    if (e.target.closest("[data-prune]")) return execute(e.target.closest("[data-prune]"), { prune: true });
+    const prune = e.target.closest("[data-prune]");
+    if (prune) return execute(prune, { prune: true });
     const button = e.target.closest("[data-remove], [data-unlink]");
     if (!button) return;
     if (button.dataset.remove) execute(button, { remove: button.dataset.remove });

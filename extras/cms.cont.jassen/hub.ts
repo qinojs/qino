@@ -100,7 +100,7 @@ function validCoords(lat: unknown, lon: unknown): { lat: number; lon: number } |
 }
 
 function makeCode(existing: Map<string, Table>): string {
-  const bytes = new Uint8Array(6);
+  const bytes = new Uint8Array(4);
   for (let attempt = 0; attempt < 32; attempt++) {
     crypto.getRandomValues(bytes);
     let code = "";
@@ -281,7 +281,7 @@ export class JassHub {
   ) {
     this.#prune();
     const code = makeCode(this.#tables);
-    const deck: DeckId = isDeckId(opts.deck) ? opts.deck : "swiss36";
+    const deck = isDeckId(opts.deck) ? opts.deck : "swiss36";
     const mode = opts.mode ?? "jass";
     const coords = validCoords(opts.lat, opts.lon);
     const now = Date.now();

@@ -2,10 +2,9 @@
 import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t as tAll } from '@qino/pub/t.js';
+import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
 
 const t = tAll.in('cms.cont.table');
-
-import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
 
 export const lazy = true;
 export const css = `

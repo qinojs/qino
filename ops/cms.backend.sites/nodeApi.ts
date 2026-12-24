@@ -9,7 +9,7 @@ export default async function api({ app }: Node, vars: Record<string, unknown>):
   const { verb, name, to, locked, mb, mails, ai } = vars;
   if (verb === "copy") return ask(app, "copy", { name, to });
   if (verb === "set") {
-    await ask(app, "set", { name, ...(locked !== undefined && { locked }), ...(mb !== undefined && { mb }), ...(mails !== undefined && { mails }), ...(ai !== undefined && { ai }) });
+    await ask(app, "set", { name, locked, mb, mails, ai });
     return { ok: true };
   }
   if (verb !== "remove" && verb !== "pack" && verb !== "enter") return false;

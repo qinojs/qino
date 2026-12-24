@@ -23,9 +23,9 @@ export const videoDecode: TransformerDef = {
   name: 'video-decode',
   phase: 'decode',
   props: ['frame'],
-  handles: (ctx) =>
-    VIDEO_MIMES.has(ctx.mime) &&
-    (ctx.options.w !== undefined || ctx.options.h !== undefined || ctx.options.frame !== undefined || (ctx.options.fmt !== undefined && ctx.options.fmt !== 'md' && ctx.options.fmt !== 'json') || ctx.options.q !== undefined) &&
+  handles: ({ mime, options: o }) =>
+    VIDEO_MIMES.has(mime) &&
+    (o.w !== undefined || o.h !== undefined || o.frame !== undefined || (o.fmt !== undefined && o.fmt !== 'md' && o.fmt !== 'json') || o.q !== undefined) &&
     ffmpeg.available(),
   transform: async (ctx) => {
     const frame = toFrameIndex(ctx.options.frame); // FFmpeg is 0-based

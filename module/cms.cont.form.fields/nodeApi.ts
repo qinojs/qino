@@ -12,11 +12,12 @@ export default async function (node: Node, vars: any): Promise<any> {
   if (await node.access() < 2) return false; // writing a field is editing the form
 
   if (vars.add) {
+    const t = node.app.t.in("cms.cont.form");
     const label = String(vars.add).trim();
-    if (!label) return { error: await node.app.t.in("cms.cont.form")`A field needs a label.` };
+    if (!label) return { error: await t`A field needs a label.` };
     const name = fieldName(label);
     // `in`, not a read: reading an item.js object would create the field.
-    if (name in node.settings.fields) return { error: await node.app.t.in("cms.cont.form")`A field with this name already exists.` };
+    if (name in node.settings.fields) return { error: await t`A field with this name already exists.` };
     node.settings.fields[name]({});
     // The label is a text like any other, so it can be translated later.
     await node.text(name + "_title", getCtx().lang, label);

@@ -23,8 +23,8 @@ if (cfg) {
     dlg.setAttribute("closedby", "any");
     dlg.setAttribute("aria-label", L.jump || "Quick Jump");
     dlg.innerHTML = `<div><input type=search><ul></ul></div>`;
-    dlg.querySelector("input").placeholder = `${L.jumpTo || "Jump to backend, page, or user…"} (↑↓ Enter · Esc)`;
     const input = dlg.querySelector("input");
+    input.placeholder = `${L.jumpTo || "Jump to backend, page, or user…"} (↑↓ Enter · Esc)`;
     const list = dlg.querySelector("ul");
     let activeIdx = 0;
 

@@ -114,8 +114,8 @@ export default async function api(node: Node, vars: Record<string, unknown>, ctx
 
   if (vars.generateLlms) {
     const [rawName, rawDesc] = await Promise.all([
-      app.settings.identity?.name,
-      app.settings.identity?.description,
+      app.settings.identity.name,
+      app.settings.identity.description,
     ]);
     const siteName = String(rawName ?? "").trim() || ctx.req.url.host;
     const siteDesc = String(rawDesc ?? "").trim();

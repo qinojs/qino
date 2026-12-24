@@ -1,6 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
 import { errMsg, html, sql, unixTime } from "@qino/qino";
-import * as u2 from "@qino/qino/u2";
 import { backend } from "@qino/qino/cms.backend";
 import { IN_MIND, personal } from "@qino/qino/ai.user_memory";
 import { sqlScore, strength } from "@qino/qino/score";
@@ -13,12 +12,9 @@ import type { Node } from "@qino/qino/cms";
 type Vars = Record<string, any>;
 
 const { name } = manifest;
-const { uniqueColor, ageColor } = backend;
+const { colored, time } = backend;
 const LIMIT = 200;
 
-/** In its own color, the same everywhere, to find it again at a glance. */
-const colored = (value: unknown) => html`<span style="color:${uniqueColor(value)}">${value}</span>`;
-const time = (value: unknown) => value ? html`<span style="color:${ageColor(value)}; white-space:nowrap">${u2.el.time(value, { narrow: true })}</span>` : "–";
 const count = (value: unknown) => Number(value) || "–";
 const pageUrl = async (node: Node) => (await node.page()).url();
 /** The link to a user's page: their id and name. */

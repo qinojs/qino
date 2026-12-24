@@ -177,19 +177,20 @@ async function evidenced(app: App, session: number, { missed = [], confirmed = [
 
 /** All thoughts in: the merger weighs them against the memories. Without a single one the sleep failed. */
 async function merge(app: App, sleep: number) {
-  const agent = Number(await app.db.one`SELECT agent_id FROM ai_agent_sleep WHERE id = ${sleep}`);
-  const system = String(await app.db.one`SELECT system FROM ai_agent WHERE id = ${agent}` ?? "");
+  const db = app.db;
+  const agent = Number(await db.one`SELECT agent_id FROM ai_agent_sleep WHERE id = ${sleep}`);
+  const system = String(await db.one`SELECT system FROM ai_agent WHERE id = ${agent}` ?? "");
   const thoughts = new Map<string, Thoughts[]>();
   let error = "";
-  for (const { item, output } of await app.db.query`SELECT item, output FROM ai_agent_sleep_thought WHERE sleep_id = ${sleep} ORDER BY item`) {
+  for (const { item, output } of await db.query`SELECT item, output FROM ai_agent_sleep_thought WHERE sleep_id = ${sleep} ORDER BY item`) {
     const value = JSON.parse(String(output)), session = String(item).split(":")[2];
     if (value.error) error = value.error;
     else thoughts.getOrInsertComputed(session, () => []).push(value);
   }
-  if (!thoughts.size) return void await app.db.table("ai_agent_sleep").update(sleep, { stage: "failed", error: `No thinker answered: ${error}` });
+  if (!thoughts.size) return void await db.table("ai_agent_sleep").update(sleep, { stage: "failed", error: `No thinker answered: ${error}` });
   const thinkers = Math.max(0, ...[...thoughts.values()].map((t) => t.length));
   const text = [...thoughts].map(([session, list]) => `## Session ${session}\n${list.map((t, n) => `### Thinker ${n + 1}\n${JSON.stringify(t)}`).join("\n")}`).join("\n\n");
-  await app.db.table("ai_agent_sleep").update(sleep, { stage: "merge" });
+  await db.table("ai_agent_sleep").update(sleep, { stage: "merge" });
   const merger = String(await settings(app).merger) || undefined;
   await batch(app, "structured", {
     owner: OWNER,
@@ -200,14 +201,15 @@ async function merge(app: App, sleep: number) {
 /** Carry out a sleep's plan: new memories are kept as said in their session (as its user, so personal ones
  *  become theirs: ai.user_memory), merged ones keep the first id and the others' strength. */
 export async function apply(app: App, sleep: number): Promise<void> {
-  const row = await app.db.row`SELECT agent_id, plan, stage FROM ai_agent_sleep WHERE id = ${sleep}`;
+  const db = app.db;
+  const row = await db.row`SELECT agent_id, plan, stage FROM ai_agent_sleep WHERE id = ${sleep}`;
   if (row?.stage !== "planned") return;
   const agent = new Agent(app, Number(row.agent_id)), plan = JSON.parse(String(row.plan)) as Plan;
-  const own = new Set((await app.db.col`SELECT id FROM ai_agent_memory WHERE agent_id = ${agent.id}`).map(Number));
+  const own = new Set((await db.col`SELECT id FROM ai_agent_memory WHERE agent_id = ${agent.id}`).map(Number));
   const mine = (list: number[] = []) => [...new Set(list)].filter((id) => own.has(id));
-  const users = await app.db.indexCol`SELECT id, usr_id FROM ai_session WHERE agent_id = ${agent.id} AND
+  const users = await db.indexCol`SELECT id, usr_id FROM ai_session WHERE agent_id = ${agent.id} AND
     ${sql.in("id", [0, ...(plan.add ?? []).map((a) => a.session)])}`;
-  const score = async (id: number) => Number(await app.db.one`SELECT score FROM score_ai_agent_memory_use WHERE memory_id = ${id}`) || 0;
+  const score = async (id: number) => Number(await db.one`SELECT score FROM score_ai_agent_memory_use WHERE memory_id = ${id}`) || 0;
   for (const { content, session } of plan.add ?? []) {
     const usr = Number(users.get(String(session)));
     if (usr) await runAs(app, usr, OWNER, () => agent.remember(content)).catch((e) => console.error("[ai.agent.sleep] add:", errMsg(e)));
@@ -218,15 +220,15 @@ export async function apply(app: App, sleep: number): Promise<void> {
     let gained = 0;
     for (const id of rest) {
       const s = await score(id);
-      if (s) gained += strength(app.db, SCORE, s);
+      if (s) gained += strength(db, SCORE, s);
       await agent.forget(id);
       own.delete(id);
     }
     await agent.remember(content, keep);
-    if (gained > 0) await hit(app.db, SCORE, { memory_id: keep }, gained);
+    if (gained > 0) await hit(db, SCORE, { memory_id: keep }, gained);
   }
-  for (const id of mine(plan.strengthen)) await hit(app.db, SCORE, { memory_id: id });
-  for (const id of mine(plan.weaken)) await weaken(app.db, SCORE, { memory_id: id }, 0.5);
+  for (const id of mine(plan.strengthen)) await hit(db, SCORE, { memory_id: id });
+  for (const id of mine(plan.weaken)) await weaken(db, SCORE, { memory_id: id }, 0.5);
   for (const id of mine(plan.forget)) await agent.forget(id);
-  await app.db.table("ai_agent_sleep").update(sleep, { stage: "applied" });
+  await db.table("ai_agent_sleep").update(sleep, { stage: "applied" });
 }

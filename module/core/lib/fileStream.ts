@@ -62,9 +62,8 @@ export async function readDataUrl(uri: string, opt: { maxSize: number }): Promis
   return { name: baseName(name), type, size: file.size, tmpPath: file.path, md5: file.md5 };
 }
 
-async function saveStream(stream: ReadableStream<Uint8Array>, opt: { maxSize?: number; prefix?: string; dir?: string } = {}) {
-  const { prefix, dir } = opt;
-  const path = await fs.tempFile({ prefix, dir });
+async function saveStream(stream: ReadableStream<Uint8Array>, opt: { maxSize?: number; prefix?: string } = {}) {
+  const path = await fs.tempFile({ prefix: opt.prefix });
   const hash = nodeCrypto.createHash("md5");
   let size = 0;
   const count = new TransformStream<Uint8Array, Uint8Array>({

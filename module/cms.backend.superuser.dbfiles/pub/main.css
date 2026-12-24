@@ -3,7 +3,7 @@
   align-items: start;
 
   & .-sidebar { flex: 0 0 auto; overflow: auto; }
-  & .-main { flex: 1 1 auto; overflow: auto; max-height: 80vh; }
+  & .-main { overflow: auto; }
   & .-main > table { padding: 0; }
   & .-thumb { width: 4.6875rem; }
   & .-preview-img {

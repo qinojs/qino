@@ -280,7 +280,7 @@ export async function browser(node: Node, { vars = {} }: { vars?: Record<string,
   const { id, name, path } = vars;
   if (!id || !name) return "";
   const t = node.app.t;
-  const ls = await call(await socketOf(node.app), "ls", { id, name, path: path || undefined })
+  const ls = await call(await socketOf(node.app), "ls", { id, name, path })
     .then((res) => res as { root: string; path: string; databases: string; entries: Entry[] }, (e) => new Error(errMsg(e)));
   if (ls instanceof Error) {
     return html.async`<div class=-head>

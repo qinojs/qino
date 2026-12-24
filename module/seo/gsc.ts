@@ -112,9 +112,9 @@ export async function gscAccounts(app: App, usrId: number) {
 
 async function gscBearer(app: App, usrId?: number, account?: string): Promise<string | undefined> {
   if (!hasOAuthGrant(app)) return;
-  const uid = usrId ?? Number(await app.settings.seo.gsc?.usrId ?? 0);
+  const uid = usrId ?? Number(await app.settings.seo.gsc.usrId ?? 0);
   if (!uid) return;
-  const acc = account ?? (String(await app.settings.seo.gsc?.account ?? "").trim() || undefined);
+  const acc = account ?? (String(await app.settings.seo.gsc.account ?? "").trim() || undefined);
   const { token } = await oauthGrant();
   return token(app, uid, "google", [GSC_SCOPE], acc);
 }
@@ -189,16 +189,16 @@ export async function syncSearchConsole(
   options: { bearer?: string; property?: string; days?: number; fetcher?: typeof fetch } = {},
 ): Promise<{ synced: number; property: string; days: number }> {
   const gsc = app.settings.seo.gsc;
-  const property = (options.property ?? String(await gsc?.property ?? "")).trim();
+  const property = (options.property ?? String(await gsc.property ?? "")).trim();
   if (!property) throw new Error("No Search Console property selected.");
 
   const bearer = options.bearer ?? await gscBearer(app);
   if (!bearer) {
-    await gsc?.lastError("Google Search Console token missing or expired — please reconnect.");
+    await gsc.lastError("Google Search Console token missing or expired — please reconnect.");
     throw new Error("Google Search Console is not connected.");
   }
 
-  const days = Math.max(1, Math.min(365, Number(options.days ?? await gsc?.days ?? 28) || 28));
+  const days = Math.max(1, Math.min(365, Number(options.days ?? await gsc.days ?? 28) || 28));
   const fetcher = options.fetcher ?? fetch;
   // Search Console data lags ~2 days
   const curRange = { startDate: isoDateDaysAgo(days + 1), endDate: isoDateDaysAgo(2) };
@@ -212,7 +212,7 @@ export async function syncSearchConsole(
     queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["device"], rowLimit: 10 }),
     queryGsc(fetcher, bearer, property, { ...curRange, dimensions: ["country"], rowLimit: 10 }),
     fetchSitemaps(fetcher, bearer, property),
-  ]).catch(async (e) => { await gsc?.lastError(errMsg(e)); throw e; });
+  ]).catch(async (e) => { await gsc.lastError(errMsg(e)); throw e; });
 
   const now = unixTime();
 
@@ -303,9 +303,9 @@ export async function syncSearchConsole(
   };
 
   await Promise.all([
-    gsc?.lastSync(now),
-    gsc?.lastError(""),
-    gsc?.summary(JSON.stringify(summary)),
+    gsc.lastSync(now),
+    gsc.lastError(""),
+    gsc.summary(JSON.stringify(summary)),
   ]);
   return { synced: dedup.size, property, days };
 }
@@ -319,7 +319,7 @@ function parseJson<T>(raw: unknown): T | undefined {
 
 /** Reads the cached site-wide Search Console summary (trends, top queries, devices, countries, sitemaps). */
 export async function gscSummary(app: App): Promise<GscSummary | undefined> {
-  return parseJson<GscSummary>(await app.settings.seo.gsc?.summary);
+  return parseJson<GscSummary>(await app.settings.seo.gsc.summary);
 }
 
 /** Live-inspects a single URL's Google indexing status via the URL Inspection API. */
@@ -328,7 +328,7 @@ export async function gscInspectUrl(
   inspectionUrl: string,
   options: { bearer?: string; property?: string; fetcher?: typeof fetch } = {},
 ): Promise<UrlInspection> {
-  const property = (options.property ?? String(await app.settings.seo.gsc?.property ?? "")).trim();
+  const property = (options.property ?? String(await app.settings.seo.gsc.property ?? "")).trim();
   if (!property) throw new Error("No Search Console property selected.");
   const bearer = options.bearer ?? await gscBearer(app);
   if (!bearer) throw new Error("Google Search Console is not connected.");
@@ -400,10 +400,10 @@ export async function pageStats(app: App, source?: string): Promise<Map<string, 
 /** Lists configured/synced ranking sources (e.g. `["google", "bing"]`). */
 export async function rankingSources(app: App): Promise<{ id: string; label: string; property: string; synced: boolean }[]> {
   const [gProp, gSum, bUrl, bSum] = await Promise.all([
-    app.settings.seo.gsc?.property,
-    app.settings.seo.gsc?.summary,
-    app.settings.seo.bing?.siteUrl,
-    app.settings.seo.bing?.summary,
+    app.settings.seo.gsc.property,
+    app.settings.seo.gsc.summary,
+    app.settings.seo.bing.siteUrl,
+    app.settings.seo.bing.summary,
   ]);
   const out: { id: string; label: string; property: string; synced: boolean }[] = [];
   const gp = String(gProp ?? "").trim(), bp = String(bUrl ?? "").trim();
@@ -415,11 +415,11 @@ export async function rankingSources(app: App): Promise<{ id: string; label: str
 /** Reads a single source's summary (`"google"` or `"bing"`) or aggregates all available sources (`"all"` / omitted). */
 export async function rankingSummary(app: App, source?: string): Promise<GscSummary | undefined> {
   if (source === "google") return gscSummary(app);
-  if (source === "bing") return parseJson<GscSummary>(await app.settings.seo.bing?.summary);
+  if (source === "bing") return parseJson<GscSummary>(await app.settings.seo.bing.summary);
 
   const [gRaw, bRaw] = await Promise.all([
-    app.settings.seo.gsc?.summary,
-    app.settings.seo.bing?.summary,
+    app.settings.seo.gsc.summary,
+    app.settings.seo.bing.summary,
   ]);
   const list = [parseJson<GscSummary>(gRaw), parseJson<GscSummary>(bRaw)].filter((x): x is GscSummary => !!x);
   if (!list.length) return;

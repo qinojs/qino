@@ -79,7 +79,7 @@ async function closing(app: App): Promise<HtmlString> {
   const diff = (amount: number, differ: unknown, match: unknown) => amount
     ? html.async`<li>${badge("!", "--orange")} ${differ} ${money(Math.abs(amount), currency)}`
     : html.async`<li>${badge("✓", "--green")} ${match}`;
-  return html.async`<div class=u2-card style="flex:0 1 auto">
+  return html.async`<div class=u2-card>
     <div class=-head>${t`Close the year`} ${closed ? html.async`<small>${t`closed until`} ${closed}</small>` : ""}</div>
     <div>
       <ul>
@@ -121,7 +121,7 @@ async function vat(app: App, from: string, to: string, currency: string): Promis
     <td>${figure}
     <th>${label}
     ${amounts.map((a) => html`<td style="text-align:end">${money(a, currency)}`)}`;
-  return html.async`<div class=u2-card style="flex:0 1 auto">
+  return html.async`<div class=u2-card>
     <div class=-head>${t`VAT return`} <small>${from} – ${to}</small></div>
     <table class=u2-table style="white-space:nowrap">
       ${row("200", t`Total turnover`, r.turnover)}
@@ -156,16 +156,16 @@ async function overview(node: Node, url: URL) {
       ${currency ? "" : html.async` ${badge(t`No book currency: nothing is booked.`, "--orange")}`}
     </form>
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Balance sheet`} <small>${t`at`} ${to}</small></div>
     ${statement(app, accounts, ["asset"], ["liability", "equity"], currency)}
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Result`} <small>${from} – ${to}</small></div>
     ${statement(app, flows, ["expense"], ["income"], currency)}
   </div>
   ${app.modules.linked("fin.accounting.ch") ? vat(app, from, to, currency) : ""}
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Journal`}</div>
     <form method=get action="${self}">${backend.toFields(self)}
       <input type=hidden name=from value="${from}"><input type=hidden name=to value="${to}">
@@ -178,11 +178,11 @@ async function overview(node: Node, url: URL) {
     </form>
     <div style="overflow:auto; max-height:70vh; padding:0">${journal(node, url, from, to)}</div>
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Book by hand`}</div>
     ${entryForm(app, accounts)}
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Chart of accounts`}</div>
     <div style="overflow:auto; max-height:70vh; padding:0"><table class=u2-table>
       ${accounts.map((a) => html`<tr><td>${a.number}<td>${a.name}<td><small>${a.type}</small>`)}
@@ -312,7 +312,7 @@ async function detail(node: Node, id: number) {
   }));
   const link = (other: unknown) => html`<a href="${backend.toUrl(pageUrl, { id: other })}">#${other}</a>`;
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head><a href="${pageUrl}">${t`Journal`}</a> › #${id}</div>
     <table class=u2-table>
       <tr><th>${t`Date`}<td>${entry.date}

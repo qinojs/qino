@@ -15,14 +15,15 @@ class SettingItem extends Item<SettingItem> {
     await this.parent?.read();
 
     // autovivif: create if they don't exist in db
+    const db = this.root.db;
     if (this.parent && !this.data?.id) {
       const parentId = this.parent.data?.id ?? 0;
-      const id = await this.root.db.table("qg_setting").insert({ basis: parentId, offset: this.key, value: null });
-      if (id) this.data = await this.root.db.table("qg_setting").selectByID(id);
+      const id = await db.table("qg_setting").insert({ basis: parentId, offset: this.key, value: null });
+      if (id) this.data = await db.table("qg_setting").selectByID(id);
     }
 
     const id = this.data?.id ?? 0;
-    const rows = await this.root.db.query`SELECT * FROM qg_setting WHERE basis = ${id} ORDER BY ${sql.id("offset")}`;
+    const rows = await db.query`SELECT * FROM qg_setting WHERE basis = ${id} ORDER BY ${sql.id("offset")}`;
     for (const data of rows) {
       const sub = this.item(data.offset);
       sub.data = data;

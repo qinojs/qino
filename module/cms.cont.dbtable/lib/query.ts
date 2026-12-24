@@ -152,7 +152,7 @@ export class Query {
         joins.set(key, j);
         return j;
       }
-      const column = up?.columns.find((c) => c.name === path.at(-1));
+      const column = up?.columns.find((c) => c.name === last);
       const parent = up && column ? parentOf(app, up.table, column.name, tables) : undefined;
       if (!up || !parent) return;
       const columns_ = await columns(app, parent), alias = aliasOf(parent);

@@ -123,7 +123,7 @@ function buildSchema(app: App): Promise<Table[]> {
 
 // AI context from the documented JSON schema — types, primary keys, foreign keys (x-qg-parent), descriptions and ~row counts.
 async function schemaText(app: App) {
-  const props = app.db.schema?.properties ?? {};
+  const props = app.db.schema.properties;
   const counts = await rowCounts(app);
   return Object.entries(props as Record<string, any>)
     .filter(([table]) => !table.startsWith("_"))

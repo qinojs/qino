@@ -190,7 +190,7 @@ export async function models(app: App, user: number): Promise<string[]> {
   const res = await fetch(RESOURCE + "/models", { headers: { authorization: `Bearer ${account.access_token}` }, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new AiError(`ChatGPT model catalog failed (HTTP ${res.status})`, res.status);
   const catalog = await res.json();
-  const names: string[] = Array.isArray(catalog.models) ? catalog.models.filter((m: { visibility?: string }) => m.visibility === "list")
+  const names = Array.isArray(catalog.models) ? catalog.models.filter((m: { visibility?: string }) => m.visibility === "list")
     .map((m: { slug?: unknown }) => m.slug).filter((slug: unknown): slug is string => typeof slug === "string") : [];
   await syncModels(app, names);
   return names;

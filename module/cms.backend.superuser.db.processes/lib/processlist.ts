@@ -3,7 +3,7 @@ import { sql } from "@qino/qino";
 import type { Db } from "@qino/qino";
 
 /** One running server process/connection, normalized across dialects. `id` is what `kill()` takes. */
-export interface Process {
+export type Process = {
   id: string;
   key: string; // per-statement identity: pooled connections reuse `id`, so `id` alone can't track a query
   user: string;

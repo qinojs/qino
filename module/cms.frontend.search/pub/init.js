@@ -21,7 +21,7 @@ item.firstElementChild.append(widget(new URL('./widget.js', import.meta.url).hre
 sidebar.querySelector('.-sensor').before(item);
 
 // The panel delegates sidebar clicks and persists the selection for every itemid.
-if (cms.panel.sidebar.value === NAME) {
+if (open) {
   item.classList.add('-open');
   panel.classList.add('-open');
 }

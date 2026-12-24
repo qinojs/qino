@@ -26,10 +26,10 @@ export const cron = {
     at: { hour: 4 },
     jitter: 2 * 60 * 60,
     run: async (app: App) => {
-      if (String(await app.settings.seo.gsc?.property ?? "").trim()) {
+      if (String(await app.settings.seo.gsc.property ?? "").trim()) {
         await syncSearchConsole(app).catch(() => {});
       }
-      if (String(await app.settings.seo.bing?.siteUrl ?? "").trim()) {
+      if (String(await app.settings.seo.bing.siteUrl ?? "").trim()) {
         await syncBingWebmaster(app).catch(() => {});
       }
     },
@@ -281,7 +281,7 @@ async function serve(ctx: Ctx, type: string, build: (ctx: Ctx, base: string) => 
 }
 
 /** Builds the complete robots.txt body (also usable for backend previews). */
-export async function buildRobots(ctx: Ctx): Promise<string> {
+export function buildRobots(ctx: Ctx): Promise<string> {
   return robots(ctx, ctx.req.url.origin + ctx.req.appUrl);
 }
 
@@ -317,21 +317,20 @@ async function sitemap(ctx: Ctx, base: string) {
 /** Builds WebSite + Organization JSON-LD graph from `identity` settings and `rel=me` links. */
 async function buildSiteJsonLd(ctx: Ctx, links: { rel: string; href: string }[]): Promise<Record<string, unknown> | undefined> {
   const id = ctx.app.settings.identity;
-  if (!id) return;
   const [name, alternateName, description, url, orgName, legalName, email, telephone] = await Promise.all([
     id.name,
     id.alternateName,
     id.description,
     id.url,
-    id.organization?.name,
-    id.organization?.legalName,
-    id.contact?.email,
-    id.contact?.telephone,
+    id.organization.name,
+    id.organization.legalName,
+    id.contact.email,
+    id.contact.telephone,
   ]);
   const siteName = String(name ?? "").trim();
   if (!siteName) return;
   const rawUrl = String(url ?? "").trim();
-  const siteUrl = rawUrl ? (rawUrl.endsWith("/") ? rawUrl : rawUrl + "/") : (ctx.req.url.origin + ctx.req.appUrl);
+  const siteUrl = rawUrl ? (rawUrl.endsWith("/") ? rawUrl : rawUrl + "/") : ctx.req.url.origin + ctx.req.appUrl;
   const sameAs = links.filter((l) => l.rel === "me" && /^https?:\/\//i.test(l.href)).map((l) => l.href);
 
   const website: Record<string, unknown> = { "@type": "WebSite", "@id": `${siteUrl}#website`, name: siteName, url: siteUrl };

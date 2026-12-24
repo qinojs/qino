@@ -495,9 +495,7 @@ export function getCardCanvas(deckId, card, width, height, dpr = 1) {
   if ((deckId === "french36" || deckId === "french52") && frenchDefs) {
     const fSuit = FRENCH_SUITS[card.suit];
     const fRank = FRENCH_RANKS[card.rank] ?? card.rank;
-    if (fSuit) {
-      if (drawFrench(ctx, `${fSuit}_${fRank}`, key, width, height, r)) return remember(key, canvas);
-    }
+    if (fSuit && drawFrench(ctx, `${fSuit}_${fRank}`, key, width, height, r)) return remember(key, canvas);
   }
 
   // Card stock background
@@ -662,9 +660,7 @@ export function getCardBackCanvas(deckId, width, height, dpr = 1) {
   ctx.scale(dpr, dpr);
 
   const r = Math.min(width, height) * 0.09;
-  if ((deckId === "french36" || deckId === "french52") && frenchDefs) {
-    if (drawFrench(ctx, "back", key, width, height, r)) return remember(key, canvas);
-  }
+  if ((deckId === "french36" || deckId === "french52") && frenchDefs && drawFrench(ctx, "back", key, width, height, r)) return remember(key, canvas);
 
   roundRectPath(ctx, 0.5, 0.5, width - 1, height - 1, r);
   ctx.fillStyle = "#ffffff";

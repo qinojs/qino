@@ -75,7 +75,7 @@ async function general(node: Node, ctx: Ctx): Promise<HtmlString> {
   ]);
   const here = String(rawHere ?? ""), collator = new Intl.Collator(ctx.lang), name = (id: string) => country.name(id, ctx.lang);
   const ids = allIds.sort((a, b) => collator.compare(name(a), name(b)));
-  return html.async`<div class=u2-card data-settings style="flex:0 1 auto">
+  return html.async`<div class=u2-card data-settings>
   <div class=-head>${t`Shop`}</div>
   <table class=u2-table>
     <tr><th>${t`Where the shop stands`}
@@ -118,7 +118,7 @@ async function methodsCard(node: Node): Promise<HtmlString> {
   const main = await mainCurrency(app);
   const offer = { amount: 10000, currency: main?.$id ?? "", country: String(await set.country ?? "") };
   const payments = (await methods(app, offer)).map((m) => ({ name: m.method, label: m.label }));
-  return html.async`<div class=u2-card data-settings style="flex:0 1 auto">
+  return html.async`<div class=u2-card data-settings>
   ${offered(node, "payments", payments)}
   ${offered(node, "shippings", await shippingMethods(app))}
 </div>`;

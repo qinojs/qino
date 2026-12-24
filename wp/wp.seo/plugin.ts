@@ -52,10 +52,10 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     // Complete OpenGraph & Twitter Card tags (reuses Qino's real identity schema).
     const ident = app.settings.identity, seoSet = app.settings["wp.seo"];
     const [portalName, orgNameRaw, emailRaw, phoneRaw, logoFile, twSiteRaw, twCreatorRaw] = await Promise.all([
-      ident?.name,
-      ident?.organization?.name,
-      ident?.contact?.email,
-      ident?.contact?.telephone,
+      ident.name,
+      ident.organization.name,
+      ident.contact.email,
+      ident.contact.telephone,
       identity.file(app, "logo").catch(() => undefined),
       seoSet.twitterSite,
       seoSet.twitterCreator,

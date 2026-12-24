@@ -52,7 +52,7 @@ export class LangManager {
     const urlLang = ctx.req.query.lang;
     if (urlLang) ctx.langUsr = urlLang;
     else {
-      const match = ctx.req.appPath?.match(/^([a-z]{2})([\/?]|$)/);
+      const match = ctx.req.appPath.match(/^([a-z]{2})([/?]|$)/);
       if (match) ctx.langUsr = match[1];
     }
 

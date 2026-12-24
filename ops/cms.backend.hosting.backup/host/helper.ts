@@ -374,8 +374,8 @@ const lsCache = new Map<string, Entry[]>();
 async function getTools() {
   if (cachedTools?.restic && cachedTools.rclone && cachedTools.sqlite3) return cachedTools;
   const [restic, rclone, sqlite3] = await Promise.all([
-    toolVersion("restic", "version"),
-    toolVersion("rclone", "version"),
+    toolVersion("restic"),
+    toolVersion("rclone"),
     toolVersion("sqlite3", "--version"),
   ]);
   return (cachedTools = { restic, rclone, sqlite3 });
@@ -929,7 +929,7 @@ async function configure(host: Host, args: Args) {
 
 /** Extract the local auth URL printed by `rclone authorize --auth-no-open-browser`. */
 export function parseRcloneAuthUrl(text: string): string | null {
-  return text.match(/http:\/\/127\.0\.0\.1:53682\/auth\?[^\s]+/)?.[0] ?? null;
+  return text.match(/http:\/\/127\.0\.0\.1:53682\/auth\?\S+/)?.[0] ?? null;
 }
 
 /** Extract the OAuth token JSON printed by `rclone authorize` between `--->` and `<---`. */

@@ -122,12 +122,10 @@ async function nodeRemoveTx(node: any): Promise<{ parent_id: number }> {
             time:   String(unixTime()),
             by:     String(ctx.user?.username ?? ""),
         });
-        const bough = await node.bough();
-        for (const child of bough.values()) {
-            if (child.vs.access !== null) await child.set("access", 0);
-            await ctx.app.db.exec`DELETE FROM page_access_usr WHERE page_id = ${child.id} AND access < 2`;
-            await ctx.app.db.exec`DELETE FROM page_access_grp WHERE page_id = ${child.id} AND access < 2`;
-        }
+        const bough = await node.bough(), ids = [...bough.keys()], db = ctx.app.db;
+        for (const child of bough.values()) if (child.vs.access !== null) await child.set("access", 0);
+        await db.exec`DELETE FROM page_access_usr WHERE ${sql.in("page_id", ids)} AND access < 2`;
+        await db.exec`DELETE FROM page_access_grp WHERE ${sql.in("page_id", ids)} AND access < 2`;
     }
     return { parent_id: Number(parent) };
 }

@@ -19,12 +19,9 @@ export const imageResize: TransformerDef = {
     (!!ctx.options.w || !!ctx.options.h) &&
     magick.available(),
   transform: async (ctx) => {
-    const targetW = Math.min(ctx.options.w ?? 0, 9000);
-    const targetH = Math.min(ctx.options.h ?? 0, 9000);
-    const vpos = ctx.options.vpos ?? 20;
-    const hpos = ctx.options.hpos ?? 50;
-    const zoom = ctx.options.zoom ?? 0;
-    const max = ctx.options.max;
+    const { w: rawW = 0, h: rawH = 0, vpos = 20, hpos = 50, zoom = 0, max } = ctx.options;
+    const targetW = Math.min(rawW, 9000);
+    const targetH = Math.min(rawH, 9000);
 
     const dims = await magick.identify(ctx.currentPath, '%wx%h', ctx.signal);
     const [origW, origH] = dims.split('x').map(Number);

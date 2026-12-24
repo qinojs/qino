@@ -16,7 +16,7 @@ export default async function (widget, { node, dialogs, signal }) {
   widget.head = t`Structure`;
   const addLabel = (title) => t`New subpage of "${unhee(title)}"`; // titles are html
 
-  await widget.html`<div class=-standalone style="flex:1; margin-bottom:2em">
+  await widget.html`<div class=-standalone style="margin-bottom:2em">
     <header class="u2-flex -Between">
       <h3>${t`Structure`}</h3>
       <input id=page-add type=text style="width:50%"

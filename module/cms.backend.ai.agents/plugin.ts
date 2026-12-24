@@ -1,6 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
 import { getCtx, html, sql, toTools, unixTime, walk } from "@qino/qino";
-import * as u2 from "@qino/qino/u2";
 import { candidates } from "@qino/qino/ai";
 import { backend } from "@qino/qino/cms.backend";
 import { allowMarkdown } from "@qino/qino/cms.backend.ai";
@@ -15,7 +14,7 @@ import type { Node } from "@qino/qino/cms";
 type Vars = Record<string, any>;
 
 const { name } = manifest;
-const { uniqueColor, ageColor } = backend;
+const { uniqueColor, colored, time } = backend;
 const SESSIONS = 100; // shown, the latest first
 const SHORT = 80; // characters of a role or a message in a table
 const ACTIVE = 60; // seconds since its last message, a session counts as active
@@ -78,8 +77,6 @@ const COUNTS = sql`COUNT(m.id) AS messages, ${tally(role("user"))} AS questions,
   ${tally(sql`m.message LIKE ${'%"toolCalls":[{%'}`)} AS calls, ${tally(role("error"))} AS errors,
   MAX(m.id) AS last, MIN(m.time) AS first_time, MAX(m.time) AS last_time`;
 
-/** In its own color, the same everywhere, to find it again at a glance. */
-const colored = (value: unknown) => html`<span style="color:${uniqueColor(value)}">${value}</span>`;
 /** The model at its provider that gave a message's answer: joined to `ai_session_message m`. */
 const answeredBy = sql`
   LEFT JOIN ai_model_provider mp ON mp.id = m.model_provider_id
@@ -88,7 +85,6 @@ const answeredBy = sql`
 /** Who answered: the model, and the provider it answered through. */
 const by = ({ model, provider }: { model?: unknown; provider?: unknown }) =>
   html`${colored(model)}${provider ? html` <small>@ ${colored(provider)}</small>` : ""}`;
-const time = (value: unknown) => value ? html`<span style="color:${ageColor(value)}; white-space:nowrap">${u2.el.time(value, { narrow: true })}</span>` : "–";
 const short = (text: string) => text.length > SHORT ? text.slice(0, SHORT) + " …" : text;
 const count = (value: unknown, danger = false) => Number(value) ? html`<span style="${danger ? "color:var(--red)" : ""}">${Number(value)}</span>` : "–";
 /** A stored `prefer`, "–" when empty: then the agent's or ai's own. */

@@ -15,7 +15,7 @@ export async function render(node: Node): Promise<HtmlString> {
     app.db.query`SELECT * FROM invoice WHERE direction = 'in' AND status = 'draft' ORDER BY id DESC LIMIT 100`,
   ]);
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Read invoices`}</div>
     <form data-read>
       <input type=file name=files accept="application/pdf,image/*" multiple required>
@@ -24,7 +24,7 @@ export async function render(node: Node): Promise<HtmlString> {
     <p><small>${t`PDF or photo. A language model reads it into a draft, the file becomes its receipt.`}
       ${t`Check every draft before issuing it: the model may be wrong.`}</small>
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`To check`}</div>
     ${drafts.length ? html.async`<div style="overflow:auto; max-height:70vh; padding:0"><table class=u2-table>
       <thead><tr>

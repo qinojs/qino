@@ -1,21 +1,20 @@
-import { api } from "@qino/pub/api.js";
-import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
+import { initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.superuser.security.tickets", (el) => {
-  const node = api.cms.node(Number(cms.el.nid(el)));
+  const { node, alert } = nodePanel(el);
   let busy = false;
 
   const execute = async (button, data) => {
     if (busy) return;
     busy = true;
     button.disabled = true;
-    const dialog = await import("@qino/u2/js/dialog/dialog.js");
     try {
       const response = await node.api.post(data);
-      await dialog.alert(response?.message || "");
+      await alert(response?.message || "");
       location.reload();
     } catch (e) {
-      await dialog.alert(e?.message || String(e));
+      await alert(e?.message || String(e));
     } finally {
       busy = false;
       button.disabled = false;

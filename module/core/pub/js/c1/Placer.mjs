@@ -132,11 +132,8 @@ export default class Placer {
     }
   }
   static offsetParent(el){
-    let parent = el.offsetParent;
-    if (parent === document.body) {
-      const position = getComputedStyle(parent).getPropertyValue('position');
-      if (position === 'static') parent = null;
-    }
+    const parent = el.offsetParent;
+    if (parent === document.body && getComputedStyle(parent).getPropertyValue('position') === 'static') return null;
     return parent;
   }
 }

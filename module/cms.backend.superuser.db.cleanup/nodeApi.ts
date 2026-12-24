@@ -68,7 +68,7 @@ export async function nodeApi(node: Node, vars: Record<string, unknown>) {
       const failed = [];
       const skipped = [];
       for (const table of Object.keys(db.tables).sort()) {
-        if (!(table in (db.schema?.properties ?? {}))) continue;
+        if (!(table in db.schema.properties)) continue;
         const status = await tableStatus(db, table);
         if (isLarge(status)) { skipped.push(table); continue; }
         const issues = await validateTable(db, table);

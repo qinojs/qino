@@ -44,12 +44,12 @@ function toEvent(props: [string, Record<string, string>, string][], zone: string
   const start = time(dtstart[2], dtstart[1], zone);
   const dtend = one("DTEND");
   const end = dtend ? time(dtend[2], dtend[1], zone) : start.length === 10 ? nextDay(start) : start;
-  const rid = one("RECURRENCE-ID");
+  const rid = one("RECURRENCE-ID"), loc = one("LOCATION");
   return {
     uid: one("UID")?.[2] ?? "",
     title: unescape(one("SUMMARY")?.[2] ?? ""),
     start, end,
-    location: one("LOCATION") && unescape(one("LOCATION")![2]),
+    location: loc && unescape(loc[2]),
     status: one("STATUS")?.[2],
     rrule: one("RRULE")?.[2],
     exdate: props.filter(([n]) => n === "EXDATE").flatMap(([, p, v]) => v.split(",").map((x) => time(x, p, zone))),

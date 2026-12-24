@@ -262,7 +262,7 @@ async function take(app: App, field: "registrar" | "host", source: Source): Prom
   } catch (e) {
     return { name: source.name, found: 0, added: 0, gone: 0, error: errMsg(e) };
   }
-  const seen = new Set<string>(), aliases = new Map<string, string>(), failed: string[] = [];
+  const db = app.db, seen = new Set<string>(), aliases = new Map<string, string>(), failed: string[] = [];
   let added = 0;
   const put = async (name: string, values: Values) => {
     const fresh = !await get(app, name);
@@ -275,17 +275,17 @@ async function take(app: App, field: "registrar" | "host", source: Source): Prom
     seen.add(name);
     // what a host serves is no alias
     await put(name, field === "registrar" ? { registrar: source.name } : { host: source.name, aliasOf: null });
-    if (entry.expires !== undefined) await app.db.exec`UPDATE fin_hosting_domain SET expires = ${entry.expires} WHERE name = ${name}`;
+    if (entry.expires !== undefined) await db.exec`UPDATE fin_hosting_domain SET expires = ${entry.expires} WHERE name = ${name}`;
     for (const a of entry.aliases ?? []) { const k = normalize(a); if (k) aliases.set(k, name); }
   }
   for (const [alias, main] of aliases) await put(alias, { aliasOf: main, host: null });
   const time = unixTime();
-  const gone = (await app.db.col`SELECT name FROM fin_hosting_domain WHERE ${sql.id(field)} = ${source.name}`)
+  const gone = (await db.col`SELECT name FROM fin_hosting_domain WHERE ${sql.id(field)} = ${source.name}`)
     .map(String).filter((n) => !seen.has(n));
-  for (const name of gone) await app.db.exec`UPDATE fin_hosting_domain SET ${sql.id(field)} = ${null}, changed = ${time} WHERE name = ${name}`;
+  if (gone.length) await db.exec`UPDATE fin_hosting_domain SET ${sql.id(field)} = ${null}, changed = ${time} WHERE ${sql.in("name", gone)}`;
   if (field === "host") {
     // the host knows its domains' aliases: one it no longer lists is none
-    for (const d of await app.db.query`SELECT name, alias_of FROM fin_hosting_domain WHERE alias_of IS NOT NULL`) {
+    for (const d of await db.query`SELECT name, alias_of FROM fin_hosting_domain WHERE alias_of IS NOT NULL`) {
       if (seen.has(String(d.alias_of)) && aliases.get(String(d.name)) !== d.alias_of) await save(app, String(d.name), { aliasOf: null });
     }
   }

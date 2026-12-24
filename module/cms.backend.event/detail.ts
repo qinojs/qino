@@ -36,7 +36,7 @@ export default async function (panel: Node, id: number, picker: () => Promise<{ 
   const dates = write ? [] : await list(event);
   u2.assets(ctx, ["el/rte/rte.css", "el/fields/fields.css", "el/fields/fields.js"]);
   return html.async`<div class="u2-flex cms-event-detail" style="align-items:flex-start" data-event-detail="${event.id}">
-    <section class=u2-card data-event-content style="flex:0 1 auto">
+    <section class=u2-card data-event-content>
       <div class=-head><a href="${back.href}">${t`Events`}</a> › <span data-event-title data-lang="${lang}">${event.showTitle(lang)}</span></div>
       <div><a href="${event.url()}" target=_blank>${t`Open page`}</a></div>
       ${langs.map((lang) => html`<form id="event-${id}-${lang}" data-event-texts hidden>

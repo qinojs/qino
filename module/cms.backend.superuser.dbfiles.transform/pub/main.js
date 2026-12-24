@@ -1,12 +1,12 @@
-import { api } from "@qino/pub/api.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.superuser.dbfiles.transform", (el) => {
-  const alert = async (text) => (await import("@qino/u2/js/dialog/dialog.js")).alert(text);
   const nid = cms.el.nid(el);
+  const { node, alert } = nodePanel(el);
 
   async function postVars(vars) {
-    const html = await api.cms.node(nid).html.post({ vars });
+    const html = await node.html.post({ vars });
     const inner = new DOMParser().parseFromString(html, "text/html").querySelector("[qcms-id]")?.innerHTML ?? html;
     try { return JSON.parse(inner); } catch { return { error: inner }; }
   }

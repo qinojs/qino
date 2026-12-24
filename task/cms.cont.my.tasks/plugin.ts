@@ -36,7 +36,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
   const t = node.app.t.in(NAME);
   if (!ctx.userId) return html.async`<div class=u2-width><p>${t`Please sign in to see your tasks.`}</p></div>`;
   u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css", "el/rte/rte.css", "class/unstyle/unstyle.css"]);
-  const root = Number(node.settings.task() ?? 0) || 0;
+  const root = Number(node.settings.task()) || 0;
   // the list a part of its own: shown anew, a dialog over it stays
   return html.async`<div class=u2-width${vars?.done === true ? html` data-done` : ""}${root ? html` data-root=${root}` : ""}>
   <div cms-part=list>${list(node, { ctx, vars })}</div>
@@ -49,7 +49,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
   if (!ctx.userId) return html``;
   ctx.res.headers.set("Cache-Control", "private, no-store");
   const { db } = node.app, me = ctx.userId;
-  const showDone = vars?.done === true, root = Number(node.settings.task() ?? 0) || 0;
+  const showDone = vars?.done === true, root = Number(node.settings.task()) || 0;
   const [open, done, under] = await Promise.all([
     tasks(node.app, me), showDone ? tasks(node.app, me, { done: true }) : [],
     root ? db.col`WITH RECURSIVE sub(id) AS (SELECT id FROM task WHERE parent_id = ${root}
@@ -84,8 +84,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
     add: await t`Add a task below`, overdue: await t`Overdue`, late: await t`Due after the task above`, responsible: await t`Responsible`, estimate: await t`Estimate`, description: await t`Description`, details: await t`Details`, nobody: await t`No one responsible`,
   };
   // how a priority shows: as many marks as its level, named on hover
-  const levels = [await t`Low`, await t`Medium`, await t`High`];
-  const priority = await Promise.all(levels.map((name) => t`Priority: ${name}`));
+  const priority = await Promise.all([t`Low`, t`Medium`, t`High`].map((name) => t`Priority: ${name}`));
   const mark = (task: Task) => {
     const marks = level(task.priority);
     return marks ? html`<button type=button class="u2-unstyle -priority" data-act=edit data-field=priority title="${priority[marks - 1]}" aria-label="${priority[marks - 1]}">${"!".repeat(marks)}</button>` : "";

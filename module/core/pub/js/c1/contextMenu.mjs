@@ -34,10 +34,8 @@ class MenuItem {
 }
 function closest(e, selector) {
   for (const target of e.composedPath?.() || [e.target]) {
-    if (target?.closest) {
-      const match = target.closest(selector);
-      if (match) return match;
-    }
+    const match = target?.closest?.(selector);
+    if (match) return match;
   }
 }
 // the document-wide menu, created on first use

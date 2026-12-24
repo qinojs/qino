@@ -11,7 +11,7 @@ import type { App, Ctx, HtmlString, Row } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
-const { uniqueColor, ageColor } = backend;
+const { uniqueColor, ageColor, colored } = backend;
 
 // Only the newest log rows are scanned (primary key range), so the list stays fast on huge logs.
 const WINDOW = 20000;
@@ -70,8 +70,8 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
     const own = String(row.client_id) === String(ctx.clientId);
     trs.push(html`<tr u2-href>
     <td><a href="${href(row.client_id)}" style="color:${uniqueColor(row.client_id)}">${row.client_id}</a>${own ? html` <small class=u2-badge>${await t`me`}</small>` : ""}
-    <td style="white-space:nowrap" title="${row.user_agent}"><span style="color:${uniqueColor(info.browser)}">${info.browser}</span> <span style="color:${uniqueColor(row.user_agent)}">${info.version}</span> <small>${info.os}${info.mobile ? " 📱" : ""}</small>${info.bot ? html` <small class=u2-badge>bot</small>` : ""}
-    <td style="white-space:nowrap"><span style="color:${uniqueColor(row.ip)}">${row.ip}</span>${badges(row.ip)}
+    <td style="white-space:nowrap" title="${row.user_agent}">${colored(info.browser)} <span style="color:${uniqueColor(row.user_agent)}">${info.version}</span> <small>${info.os}${info.mobile ? " 📱" : ""}</small>${info.bot ? html` <small class=u2-badge>bot</small>` : ""}
+    <td style="white-space:nowrap">${colored(row.ip)}${badges(row.ip)}
     <td>${row.usr_id ? html`<span style="color:${uniqueColor(row.usr_id)}">${userName(row)}</span>` : ""}
     <td style="text-align:right">${row.users || ""}
     <td style="text-align:right">${row.requests}
@@ -190,7 +190,7 @@ async function renderDetail(node: Node, id: number) {
         <table class=u2-table>
             <tr>
               <th>${t`Browser`}
-              <td><span style="color:${uniqueColor(info.browser)}">${info.browser}</span> ${info.version} ${info.bot ? html`<small class=u2-badge>bot</small>` : ""}
+              <td>${colored(info.browser)} ${info.version} ${info.bot ? html`<small class=u2-badge>bot</small>` : ""}
                   <br><small>${last?.user_agent}</small>
             <tr><th>${t`System`}<td>${info.os || "?"} · ${info.mobile ? mobileLabel : desktopLabel}
             <tr><th>${t`IP`}<td><span style="color:${uniqueColor(last?.ip)}">${ipLink(last?.ip)}</span>${badges(last?.ip)}${host ? html`<br><small>${host}</small>` : ""}
@@ -278,7 +278,7 @@ export async function backendDashboardWidget(app: App, page?: Node): Promise<Htm
     const info = uaInfo(row.user_agent ?? "");
     return html`<tr u2-href>
     <td><a href="${href(row.client_id)}" style="color:${uniqueColor(row.client_id)}">${row.client_id}</a>
-    <td style="white-space:nowrap">${info.bot ? "bot" : html`<span style="color:${uniqueColor(info.browser)}">${info.browser}</span>`} ${row.usr_id ? html`<small style="color:${uniqueColor(row.usr_id)}">${link("user", row.usr_id, userName(row))}</small>` : ""}
+    <td style="white-space:nowrap">${info.bot ? "bot" : colored(info.browser)} ${row.usr_id ? html`<small style="color:${uniqueColor(row.usr_id)}">${link("user", row.usr_id, userName(row))}</small>` : ""}
     <td style="white-space:nowrap"><small style="color:${uniqueColor(row.ip)}">${link("ip", row.ip)}</small>${badges(row.ip)}
     <td style="text-align:right">${link("client", row.client_id, row.requests)}
     <td style="white-space:nowrap; color:${ageColor(row.time)}">${u2.el.time(row.time, { narrow: true })}`;

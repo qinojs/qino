@@ -1,11 +1,9 @@
-import { api } from "@qino/pub/api.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import { t } from "@qino/pub/t.js";
-import { alert } from "@qino/u2/js/dialog/dialog.js";
-import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
+import { initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.config.webapp", (el) => {
-  const nid = Number(cms.el.nid(el));
-  const node = api.cms.node(nid);
+  const { node, alert } = nodePanel(el);
   const timers = new WeakMap();
   const clock = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 

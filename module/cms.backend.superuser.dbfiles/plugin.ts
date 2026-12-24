@@ -206,7 +206,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <small>${t`Warning: only files older than 7 days.`}</small>
     </div>
   </div>
-  <div class="u2-card -main" style="max-height:90vh; flex:0 1 auto;">
+  <div class="u2-card -main" style="max-height:90vh">
     <table class="u2-table -Sticky" cms-part=list>${list(node, { ctx, vars: {} })}</table>
   </div>
 </div>`;

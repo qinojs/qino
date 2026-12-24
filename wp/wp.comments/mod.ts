@@ -33,7 +33,7 @@ export async function submitComment(
 
   if (status !== "spam" && await set.notifyOnComment) {
     (async () => {
-      const to = String(await app.settings.identity?.contact?.email ?? "").trim();
+      const to = String(await app.settings.identity.contact.email ?? "").trim();
       if (!to) return;
       const mailer = await import("@qino/qino/messaging.email").catch(() => null);
       if (!mailer?.send) return;

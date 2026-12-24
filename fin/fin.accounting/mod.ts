@@ -50,11 +50,12 @@ export async function book(app: App, entry: {
   if (!lines.every((line) => Number.isSafeInteger(line.amount))) fail("amounts are integers in minor units");
   if (lines.reduce((sum, line) => sum + line.amount, 0) !== 0) fail("the lines do not add up to zero");
   const numbers = [...new Set(lines.map((line) => line.account))];
-  const ids = await app.db.indexCol<number>`SELECT number, id FROM accounting_account WHERE ${sql.in("number", numbers)}`;
+  const db = app.db;
+  const ids = await db.indexCol<number>`SELECT number, id FROM accounting_account WHERE ${sql.in("number", numbers)}`;
   const missing = numbers.filter((n) => !ids.has(n));
   if (missing.length) fail(`no account ${missing.join(", ")}`);
-  return app.db.transaction(async () => {
-    const id = Number(await app.db.table("accounting_entry").insert({
+  return db.transaction(async () => {
+    const id = Number(await db.table("accounting_entry").insert({
       date: entry.date,
       text: entry.text.slice(0, 191),
       currency,
@@ -63,7 +64,7 @@ export async function book(app: App, entry: {
       created: unixTime(),
     }));
     for (const line of lines) {
-      await app.db.table("accounting_entry_line").insert({
+      await db.table("accounting_entry_line").insert({
         entry_id: id,
         account_id: ids.get(line.account),
         amount: line.amount,
@@ -71,7 +72,7 @@ export async function book(app: App, entry: {
       });
     }
     for (const file of entry.files ?? []) {
-      await app.db.table("accounting_entry_file").insert({ entry_id: id, file_id: file.id });
+      await db.table("accounting_entry_file").insert({ entry_id: id, file_id: file.id });
     }
     return id;
   });
@@ -83,14 +84,15 @@ export async function reverse(
   id: number,
   { date, text }: { date?: string; text?: string } = {},
 ): Promise<number> {
-  const entry = await app.db.row`SELECT * FROM accounting_entry WHERE id = ${id}`;
+  const db = app.db;
+  const entry = await db.row`SELECT * FROM accounting_entry WHERE id = ${id}`;
   if (!entry) fail(`no entry ${id}`);
-  const lines = await app.db.query`
+  const lines = await db.query`
     SELECT a.number, l.amount, l.tax_code FROM accounting_entry_line l
     JOIN accounting_account a ON a.id = l.account_id WHERE l.entry_id = ${id}`;
   // one transaction: an entry that takes another back is always marked so
-  return app.db.transaction(async () => {
-    if (await app.db.one`SELECT id FROM accounting_entry WHERE reverses = ${id}`) fail("already reversed");
+  return db.transaction(async () => {
+    if (await db.one`SELECT id FROM accounting_entry WHERE reverses = ${id}`) fail("already reversed");
     const back = await book(app, {
       date: date ?? today(),
       text: text ?? `Reversal: ${entry.text}`,
@@ -101,7 +103,7 @@ export async function reverse(
         taxCode: l.tax_code || undefined,
       })),
     });
-    await app.db.exec`UPDATE accounting_entry SET reverses = ${id} WHERE id = ${back}`;
+    await db.exec`UPDATE accounting_entry SET reverses = ${id} WHERE id = ${back}`;
     return back;
   });
 }

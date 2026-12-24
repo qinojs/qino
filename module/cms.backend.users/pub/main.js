@@ -1,9 +1,9 @@
-import { api } from "@qino/pub/api.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.users", (el) => {
   const nid = Number(cms.el.nid(el));
-  const node = api.cms.node(nid);
+  const { node, alert } = nodePanel(el);
   const itemId = (target) => target.closest("[itemid]")?.getAttribute("itemid");
 
   // overview: live search / group filter → reload list part
@@ -30,7 +30,7 @@ initNode("backend.users", (el) => {
   // the user id comes from the detail root's itemid
   const contactResult = (id) => (response) => {
     if (response?.ok) return cms.reloadPart(nid, "contacts", { id });
-    if (response?.message) return import("@qino/u2/js/dialog/dialog.js").then((d) => d.alert(response.message));
+    if (response?.message) return alert(response.message);
   };
 
   el.addEventListener("submit", (e) => {

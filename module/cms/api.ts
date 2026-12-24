@@ -747,10 +747,9 @@ export const api = {
       input: s.object({ id: s.number() }),
       execute: async ({ id }: any, ctx: Ctx) => {
         const db = ctx.app.db;
-        const pid = await db.one`SELECT page_id FROM page_text WHERE text_id = ${id}`;
+        const pid = await db.one`SELECT page_id FROM page_text WHERE text_id = ${id}`
+          || await db.one`SELECT id FROM page WHERE title_id = ${id}`;
         if (pid) return { id: pid };
-        const pid2 = await db.one`SELECT id FROM page WHERE title_id = ${id}`;
-        if (pid2) return { id: pid2 };
         throw new NotFoundError(`no page for text_id ${id}`);
       },
     },
@@ -767,22 +766,13 @@ export const api = {
           const db = ctx.app.db;
           const lang_ = knownLang(ctx, lang);
           const row = await db.row`SELECT name, page_id FROM page_text WHERE text_id = ${id}`;
-          if (row) {
-            const n = await cms(ctx.app).node(row.page_id);
-            if (!n.exists()) throw new NotFoundError();
-            if (await n.access() < 2) throw new AccessError();
-            const changed = await n.text(row.name, lang_, value);
-            return { changed: !!changed, kind: "text" };
-          }
-          const pid = await db.one`SELECT id FROM page WHERE title_id = ${id}`;
-          if (pid) {
-            const n = await cms(ctx.app).node(Number(pid));
-            if (!n.exists()) throw new NotFoundError();
-            if (await n.access() < 2) throw new AccessError();
-            const changed = await n.title(lang_, value);
-            return { changed: !!changed, kind: "title" };
-          }
-          throw new NotFoundError(`no node for text_id ${id}`);
+          const pid = row ? row.page_id : await db.one`SELECT id FROM page WHERE title_id = ${id}`;
+          if (!pid) throw new NotFoundError(`no node for text_id ${id}`);
+          const n = await cms(ctx.app).node(Number(pid));
+          if (!n.exists()) throw new NotFoundError();
+          if (await n.access() < 2) throw new AccessError();
+          const changed = await (row ? n.text(row.name, lang_, value) : n.title(lang_, value));
+          return { changed: !!changed, kind: row ? "text" : "title" };
         },
       },
     },
@@ -796,7 +786,7 @@ export const api = {
 
 // Normalize and validate a custom URL path (page_url.url). Only for manual urls, not generated ones.
 function cleanCustomUrl(raw: string) {
-  const url = raw.trim().replace(/^\/+|\/+$/g, ""); // strip slashes (also neutralizes //protocol-relative)
+  const url = fns.cleanRequest(raw); // strip slashes (also neutralizes //protocol-relative)
   const invalid = /[\x00-\x1f\x7f]/.test(url) // control chars: header/log injection
     || /^[a-z][a-z0-9+.-]*:/i.test(url)             // absolute scheme (javascript:, http:, ...)
     || url.length > 255;                             // page_url.url column width

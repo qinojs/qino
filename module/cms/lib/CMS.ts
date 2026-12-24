@@ -155,19 +155,19 @@ export class CMS extends Emitter<CmsEvents> {
     filter = Object.assign({}, ...parts.filter((part) => part && typeof part === "object"));
     const type = filter.type ?? "p";
     const modules = filter.module && (Array.isArray(filter.module) ? filter.module : [filter.module]);
-    const ret = new Map<number, Node>();
-    for (const [id, c] of pages) {
+    const kept = await Promise.all([...pages].map(async ([id, c]) => {
       const vs = c.vs;
-      if (type && type !== "*" && vs.type !== type) continue;
-      if (filter.visible !== undefined && !!vs.visible !== !!filter.visible) continue;
-      if (modules && !modules.includes(vs.module)) continue;
-      if (filter.access !== undefined && (await c.access()) < filter.access) continue;
-      if (navi && (!vs.visible || !(await c.isReadable()) || !(await (await c.title()).string() || await c.edit()))) continue;
-      if (access && !(await c.access())) continue;
-      if (readable && !(await c.isReadable())) continue;
-      ret.set(id, c);
-    }
-    return ret;
+      if (type && type !== "*" && vs.type !== type) return;
+      if (filter.visible !== undefined && !!vs.visible !== !!filter.visible) return;
+      if (modules && !modules.includes(vs.module)) return;
+      if (navi && !vs.visible) return;
+      if (filter.access !== undefined && (await c.access()) < filter.access) return;
+      if (access && !(await c.access())) return;
+      if ((navi || readable) && !(await c.isReadable())) return;
+      if (navi && !(await (await c.title()).string() || await c.edit())) return;
+      return [id, c] as const;
+    }));
+    return new Map(kept.filter((e) => e != null));
   }
 
   /** Hidden fields addressing `node`, for a JS-free `<form method=post>`. */

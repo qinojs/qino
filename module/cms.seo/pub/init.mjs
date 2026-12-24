@@ -37,7 +37,7 @@ async function render(part, id) {
   };
   const remove = part.querySelector('.-remove');
   if (remove) remove.onclick = async () => {
-    if (await cms.dialogs.confirm(await t`Really delete this file?`)) ref.file('share').delete().then(reload);
+    if (await cms.dialogs.confirm(t`Really delete this file?`)) ref.file('share').delete().then(reload);
   };
 }
 

@@ -92,7 +92,7 @@ export async function cleanOrphans(db: Db, tableName: string, fieldName: string)
 
 /** Where database and schema drifted apart: leftovers, and columns wider than the schema needs. */
 export function schemaExtras(db: Db) {
-  const schema = db.schema?.properties ?? {};
+  const schema = db.schema.properties;
   const issues = [];
   for (const [table, dbTable] of Object.entries(db.tables)) {
     if (!(table in schema)) { issues.push({ table, status: "no-schema-table" }); continue; }
@@ -110,14 +110,14 @@ export function schemaExtras(db: Db) {
 }
 
 export async function dropExtraTable(db: Db, tableName: string): Promise<void> {
-  if (!db.tables[tableName] || tableName in (db.schema?.properties ?? {})) throw new Error("table is no longer outside the schema");
+  if (!db.tables[tableName] || tableName in db.schema.properties) throw new Error("table is no longer outside the schema");
   await db.exec`DROP TABLE ${sql.id(tableName)}`;
   await db.loadTables();
 }
 
 export async function dropExtraField(db: Db, tableName: string, fieldName: string): Promise<void> {
   const table = db.tables[tableName];
-  const fields = db.schema?.properties?.[tableName]?.additionalProperties?.properties ?? {};
+  const fields = db.schema.properties[tableName]?.additionalProperties?.properties ?? {};
   if (!table?.field(fieldName) || fieldName in fields) throw new Error("field is no longer outside the schema");
   await db.exec`ALTER TABLE ${sql.id(tableName)} DROP COLUMN ${sql.id(fieldName)}`;
   await table.reloadFields();

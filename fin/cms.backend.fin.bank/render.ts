@@ -23,7 +23,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
       GROUP BY a.id, a.name, a.number, a.currency, a.created ORDER BY a.name`,
   ]);
   return html.async`<div class=u2-flex>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Accounts`}</div>
     ${accounts.length ? html.async`<table class=u2-table>
       <thead><tr>
@@ -38,7 +38,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
         <td style="text-align:end; white-space:nowrap">${money(a.amount, a.currency)}`)}
     </table>` : html.async`<p>${t`No account yet — it is created by its first statement.`}`}
   </div>
-  <div class=u2-card style="flex:0 1 auto">
+  <div class=u2-card>
     <div class=-head>${t`Read a statement`}</div>
     ${app.modules.linked("fin.bank.camt")
       ? html.async`<form data-camt>
@@ -74,7 +74,7 @@ async function ebics(app: App) {
   const t = app.t;
   const { status } = await import("@qino/qino/cron");
   const job = (await status(app)).find((j) => j.id === "fin.bank.ebics:download");
-  return html.async`<div class=u2-card style="flex:0 1 auto">
+  return html.async`<div class=u2-card>
     <div class=-head>${t`Automatic reconciliation (EBICS)`}</div>
     <settings-editor source="/api/core/settings/fin.bank.ebics"></settings-editor>
     <form data-ebics>

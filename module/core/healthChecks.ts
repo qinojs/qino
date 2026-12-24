@@ -294,7 +294,7 @@ export async function healthChecks(app: App) {
 /** Corrupt tables as `table: message`, cheap enough for a health check. MySQL: tables the server
  *  cannot open lose their engine in information_schema and carry the error as comment. SQLite:
  *  `quick_check` reports per database, so the key is the database. Postgres has no cheap check. */
-async function corruptTables(db: App["db"]): Promise<Record<string, string>> {
+async function corruptTables(db: Db): Promise<Record<string, string>> {
   if (db.dialect === "mysql") {
     const rows = await db.query`SELECT TABLE_NAME AS name, TABLE_COMMENT AS msg FROM information_schema.TABLES
       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND ENGINE IS NULL`;

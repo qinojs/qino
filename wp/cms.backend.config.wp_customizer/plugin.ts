@@ -26,8 +26,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   let saved = false;
 
   const syncBrand = async (p: string, a: string, b: string) => {
-    const brand = app.settings.identity?.brand;
-    if (brand) await Promise.all([brand.primaryColor(p), brand.accentColor(a), brand.backgroundColor(b)]).catch(() => {});
+    const brand = app.settings.identity.brand;
+    await Promise.all([brand.primaryColor(p), brand.accentColor(a), brand.backgroundColor(b)]).catch(() => {});
   };
 
   if (typeof vars.apply_preset === "string" && PRESETS[vars.apply_preset]) {
@@ -81,7 +81,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <div class="u2-card -side">
       <div class=-head>${t`Site Customizer`}</div>
       ${saved ? html.async`<u2-alert open variant=success>${t`Theme updated and synced to site identity.`}</u2-alert>` : ""}
-      <form method=post class=wp-form>${node.cms.formFields(node)}
+      <form method=post class=wp-form>${cm.formFields(node)}
         <input type=hidden name=preset value="${activePreset}">
         <div class=wp-field>
           <span>${t`Style Presets (1-click)`}</span>

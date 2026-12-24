@@ -28,9 +28,7 @@ const form = {
       const form = el.form;
       const radios = document.getElementsByName(el.name);
       for (let i = 0, radio; (radio = radios[i++]);) {
-        if (form !== radio.form) continue;
-        if (!radio.checked) continue;
-        return radio.value;
+        if (form === radio.form && radio.checked) return radio.value;
       }
       return;
     }

@@ -267,13 +267,13 @@ export async function install({ app }: { app: App }): Promise<void> {
       zip: "postalCode", city: "addressLocality", country: "addressCountry", phone: "telephone", email: "email",
     };
     const required = await setting(db, ["cms.cont.shp3.order.addresses2", "required"]);
-    if (required && app.modules.linked().some((m) => m.name === "cms.cont.shop.address")) {
+    if (required && app.modules.linked("cms.cont.shop.address")) {
       for (const [name, row] of await children(db, required.id)) {
         const [kind, field] = name.split("_");
         if (FIELDS[field] && (kind === "bill" || kind === "ship")) await app.settings["cms.cont.shop.address"].required[kind][FIELDS[field]](row.value === "1");
       }
     }
-    if (app.modules.linked().some((m) => m.name === "cms.shop.mail")) {
+    if (app.modules.linked("cms.shop.mail")) {
       const receivers = await setting(db, ["shp3.messages2", "on order", "receivers"]);
       const client = await setting(db, ["shp3.messages2", "on order", "to client"]);
       if (receivers) await app.settings["cms.shop.mail"].receivers(receivers.value.split(/[\s,;]+/).filter(Boolean).join(", "));

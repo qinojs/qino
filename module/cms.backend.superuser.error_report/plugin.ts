@@ -293,7 +293,7 @@ async function renderEntryList(node: Node, ctx: Ctx, get: Record<string, string>
     ${backend.link(row.referer)}<br>
     <small>${row.browser}</small>
     <br><span style="color:${backend.uniqueColor(row.ip)}">${logLink(row.ip, "ip")}</span>
-    <br><span style="color:${backend.uniqueColor(row.username)}">${row.username}</span>
+    <br>${backend.colored(row.username)}
   <td>${fileCell}
   <td>${bt.length ? html`<table>${btTrs}</table>` : ""}`);
   }

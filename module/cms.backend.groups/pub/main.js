@@ -1,13 +1,11 @@
-import { api } from "@qino/pub/api.js";
+import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import { t } from "@qino/pub/t.js";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.groups", (el) => {
   const nid = Number(cms.el.nid(el));
-  const node = api.cms.node(nid);
+  const { node, alert } = nodePanel(el);
   const itemId = (target) => target.closest("[itemid]")?.getAttribute("itemid");
-  let alertFn;
-  const alert = async (text) => (alertFn ??= (await import("@qino/u2/js/dialog/dialog.js")).alert)(text);
 
   const onMemberResult = async (r, onOk) => {
     if (r?.error) return alert(r.error);

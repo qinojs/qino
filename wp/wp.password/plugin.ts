@@ -82,7 +82,7 @@ export const api: ApiTree = {
       description: "Check whether a page is password protected",
       access: Access.SUPERUSER,
       execute: async ({ pageId }: { pageId: number }, ctx: Ctx) => {
-        const row = await ctx.app.db.row`SELECT hint, updated FROM wp_page_password WHERE page_id = ${pageId}`;
+        const row = await ctx.app.db.row`SELECT hint FROM wp_page_password WHERE page_id = ${pageId}`;
         return { protected: !!row, hint: row?.hint ?? "" };
       },
     },
