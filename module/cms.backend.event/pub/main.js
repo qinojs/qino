@@ -16,7 +16,7 @@ initNode("backend.event", (el) => {
   }
   if (el.querySelector("[data-event-texts]")) {
     import("@qino/u2/el/rte/rte.js");
-    import("@qino/u2/js/rte/blocks.js");
+    import("@qino/u2/js/rte/blocks.js").catch(() => {}); // the inline editing of the cms may have brought its own
   }
   const filter = el.querySelector("[data-event-filter]");
   let filterTimer, filterValue = filter && JSON.stringify(Object.fromEntries(new FormData(filter)));

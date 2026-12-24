@@ -147,6 +147,7 @@ export async function saveRows(node: Node, specs: Rows[], vars: Record<string, u
     await table.update(String(vars.row), values);
     return { ok: true };
   }
+  if (table.primaries.some((f) => f.name in values && (values[f.name] ?? "") === "")) return { ok: false }; // no key, no row
   // what was left empty takes the column's default
   await table.ensure({ ...Object.fromEntries(Object.entries(values).filter(([, v]) => v != null)), ...spec.where });
   return { ok: true };

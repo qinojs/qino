@@ -30,12 +30,13 @@ const LONG = 1000;
 async function said(app: App, agent: number, id: number, vector: number[], known: Set<string>) {
   const lines = new Map<string, string>();
   const mine = sql`e.agent_id = ${agent} AND e.message_id IN (SELECT id FROM ai_session_message WHERE session_id = ${id})`;
-  const hits = await search(app, { ai_session_message: mine }, vector, { limit: MOST * 3 });
+  const hits = (await search(app, { ai_session_message: mine }, vector, { limit: MOST * 3 }))
+    .filter((h) => h.score >= CLOSE && h.content.length >= SHORT && !known.has(`#${h.key.message_id}`));
+  if (!hits.length) return [];
   const roles = new Map((await app.db.query`SELECT id, message FROM ai_session_message WHERE ${sql.in("id", hits.map((h) => h.key.message_id))}`)
     .map((m) => [`#${m.id}`, JSON.parse(String(m.message)).role]));
-  for (const { key, content, score } of hits) {
+  for (const { key, content } of hits) {
     const ref = `#${key.message_id}`;
-    if (score < CLOSE || content.length < SHORT || known.has(ref)) continue;
     lines.getOrInsertComputed(ref, () => `[${ref} ${roles.get(ref)}] ${content.length > LONG ? content.slice(0, LONG) + "…" : content}`);
   }
   return [...lines].slice(0, MOST);

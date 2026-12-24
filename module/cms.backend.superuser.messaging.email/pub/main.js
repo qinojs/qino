@@ -1,7 +1,8 @@
 import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import "@qino/u2/el/rte/rte.js";
-import "@qino/u2/js/rte/blocks.js";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
+
+import("@qino/u2/js/rte/blocks.js").catch(() => {}); // the inline editing of the cms may have brought its own
 
 initNode("backend.superuser.messaging.email", (el) => {
   const panel = nodePanel(el, ["sending", "inbound", "send", "contacts", "journal"]);

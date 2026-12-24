@@ -1,4 +1,5 @@
 import { api } from "@qino/pub/api.js";
+import { cms } from "@qino/m/cms/pub/js/cms.js";
 
 /**
  * Backend panel action: post to the node api, re-render the named cms-parts, show the result in a

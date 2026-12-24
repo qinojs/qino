@@ -47,7 +47,8 @@ function possibleClasses() {
   return ret;
 }
 
-/* Headings: this CMS offers all six. */
+/* Headings: this CMS offers all six, whatever the page's own editor loaded before. */
+editor.delete('blocks');
 editor.add(blockStyles([
   { name: 'paragraph', label: 'Paragraph', selector: 'p', tag: 'p' },
   ...[1,2,3,4,5,6].map(n => ({ name: 'h'+n, label: 'Heading '+n, selector: 'h'+n, tag: 'h'+n })),
@@ -83,6 +84,7 @@ const ownTab = href => {
   try { return new URL(href, location.href).host !== location.host; } catch { return false; }
 };
 
+editor.delete('link');
 editor.add(linkEditor({
   fields: ['href'],
   // Own pages open in the same tab, everything else in a new one.

@@ -7,7 +7,7 @@ const dialogs = () => import("@qino/u2/js/dialog/dialog.js");
 // u2 elements only export their class: defined here, else the page's u2 (its layout's version) would take it
 const editor = () => Promise.all([import("@qino/u2/el/rte/rte.js").then(({ default: U2Rte }) => {
   customElements.get("u2-rte") || customElements.define("u2-rte", U2Rte);
-}), import("@qino/u2/js/rte/link.js")]);
+}), import("@qino/u2/js/rte/link.js").catch(() => {})]); // the inline editing of the cms may have brought its own
 
 /** What the details form holds of a task, by the task's own names; the due is put together of date and time. */
 const FIELDS = ["title", "description", "repeat", "priority", "estimate", "usr_id", "parent_id"];
