@@ -1,13 +1,13 @@
 import "@qino/u2/el/calendar/calendar.js";
 import { api } from "@qino/pub/api.js";
-import { t as translate } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 
 import { colors } from "./sources.js";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
-const t = translate.in("cms.backend.calendar");
+const t = tAll.in("cms.backend.calendar");
 
-initNode("backend.calendar", (el) => {
+initNode("backend.calendar", (el, { signal }) => {
   const calendar = el.querySelector("u2-calendar"), status = el.querySelector("[role=status]");
   const node = api.cms.node(Number(cms.el.nid(el)));
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -107,7 +107,7 @@ initNode("backend.calendar", (el) => {
     }
     load(event.detail);
   });
-  addEventListener("hashchange", () => month() && el.isConnected && calendar.getAttribute("date").slice(0, 7) !== month() && show());
+  addEventListener("hashchange", () => month() && calendar.getAttribute("date").slice(0, 7) !== month() && show(), { signal });
   show();
   if (calendar.range) load(calendar.range);
 });

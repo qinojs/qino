@@ -53,7 +53,7 @@ export async function channels(node: Node): Promise<HtmlString> {
     <u2-fields>
       ${t`New channel`} <input name=channel required>
     </u2-fields>
-    <div><button data-channel-add>${t`Add`}</button></div>
+    <div><button>${t`Add`}</button></div>
   </form>`;
 }
 

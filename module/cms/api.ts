@@ -170,9 +170,11 @@ const node = {
   },
 
   restore: {
-    description: "Restore node from trash to original location",
-    ...nodeWrite,
-    execute: ({ node }: { node: Node }) => fns.nodeRestore(node),
+    post: {
+      description: "Restore node from trash to original location",
+      ...nodeWrite,
+      execute: ({ node }: { node: Node }) => fns.nodeRestore(node),
+    },
   },
 
   sitemap: {
@@ -701,7 +703,7 @@ export const api = {
     get: {
       description: "Search nodes by title",
       access: Access.USER,
-      input: s.object({ q: s.string().describe("Search query") }),
+      query: s.object({ q: s.string().describe("Search query") }),
       execute: ({ q }: any) => fns.searchNodes(q),
     },
   },
@@ -710,7 +712,7 @@ export const api = {
     get: {
       description: "Search files",
       access: Access.USER,
-      input: s.object({ q: s.string().describe("Search query") }),
+      query: s.object({ q: s.string().describe("Search query") }),
       execute: ({ q }: any) => fns.searchFiles(q),
     },
   },
@@ -735,7 +737,7 @@ export const api = {
     get: {
       description: "Check if a URL path is taken by a page or a redirect",
       access: Access.USER,
-      input: s.object({ url: s.string() }),
+      query: s.object({ url: s.string() }),
       execute: ({ url }: any) => fns.requestUsed(url).then((used) => ({ used })),
     },
   },
@@ -744,7 +746,7 @@ export const api = {
     get: {
       description: "Get node ID from a text ID (title or text field)",
       access: Access.USER,
-      input: s.object({ id: s.number() }),
+      query: s.object({ id: s.number() }),
       execute: async ({ id }: any, ctx: Ctx) => {
         const db = ctx.app.db;
         const pid = await db.one`SELECT page_id FROM page_text WHERE text_id = ${id}`

@@ -23,7 +23,7 @@ export function editorView(fileId: number, fileName: string): string {
   resHtml.scripts.add(ctx.req.moduleUrl + "cms.video_editor/pub/editor.mjs");
   resHtml.title = `${fileName || "Video"} | Video Editor`;
 
-  return String(html`<div id=ve-root class=ve-app data-file-id="${fileId}" data-file-name="${fileName}">
+  return String(html`<div id=ve-root class=ve-app data-file-id="${fileId}">
   <header class=ve-topbar>
     <div class=-brand>
       <span class=-logo>${ico('<rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10,8.5 16,12 10,15.5" fill="currentColor" stroke="none"/>')}</span>

@@ -1,9 +1,9 @@
 import { dom } from '@qino/pub/c1.js';
 import { api } from '@qino/pub/api.js';
 import { hee } from '@qino/pub/html.js';
-import { t as tGlobal } from '@qino/pub/t.js';
+import { t as tAll } from '@qino/pub/t.js';
 
-const t = tGlobal.in('cms.filebrowser.ai');
+const t = tAll.in('cms.filebrowser.ai');
 
 // scoped query helper
 const find = (el, sel) => el.querySelector(':scope '+sel);

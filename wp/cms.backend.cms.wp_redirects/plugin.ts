@@ -80,7 +80,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
       <form method=post class=wp-form>${node.cms.formFields(node)}
         <label>${t`Pattern`} <input name=pattern required placeholder="old/*"></label>
         <label>${t`Target`} <input name=target placeholder="new/$1"></label>
-        <label>${t`Status`} <select name=status><option value=301>301 Permanent</option><option value=302>302 Temporary</option><option value=307>307 Temporary</option><option value=410>410 Gone</option></select></label>
+        <label>${t`Status`} <select name=status><option value=301>301 Permanent</option><option value=302>302 Temporary</option><option value=307>307 Temporary</option><option value=308>308 Permanent</option><option value=410>410 Gone</option></select></label>
         <label style="display:flex;gap:.4rem;align-items:center"><input type=checkbox name=is_regex value=1> ${t`Regular Expression`}</label>
         <div class=u2-flex style="--u2-Gap:.5rem; align-items:center"><button name=add_rule value=1>${t`Add Rule`}</button></div>
       </form>

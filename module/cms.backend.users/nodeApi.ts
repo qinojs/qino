@@ -19,10 +19,6 @@ export default async function (node: Node, vars:any): Promise<any> {
     return usr && (!usr.superuser || isSuperuser) ? usr : undefined;
   };
 
-  if ("email_used" in vars) {
-    return db.one`SELECT id FROM usr WHERE LOWER(TRIM(username)) = LOWER(${String(vars.email_used ?? "").trim()})`;
-  }
-
   if ("login_as" in vars) {
     const allowLoginAs = !!(node.settings.allow_login_as()) || isSuperuser;
     if (!allowLoginAs) return false;

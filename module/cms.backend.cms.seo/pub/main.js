@@ -1,7 +1,9 @@
 import { api } from "@qino/pub/api.js";
-import { t } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 import { alert, confirm } from "@qino/u2/js/dialog/dialog.js";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
+
+const t = tAll.in("cms.backend.cms.seo");
 
 const WELL_KNOWN_NAMES = new Set([
   "security.txt",

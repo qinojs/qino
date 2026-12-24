@@ -14,7 +14,7 @@ export const api: ApiTree = {
     get: {
       description: "List terms with usage counts",
       access: Access.PUBLIC,
-      input: s.object({ taxonomy: s.optional(s.string()) }),
+      query: s.object({ taxonomy: s.optional(s.string()) }),
       execute: ({ taxonomy }: { taxonomy?: string }, ctx: Ctx) =>
         ctx.app.db.query`SELECT t.*, (SELECT COUNT(*) FROM wp_term_node tn WHERE tn.term_id = t.id) AS count
           FROM wp_term t ${taxonomy ? sql`WHERE t.taxonomy = ${taxonomy}` : sql``} ORDER BY t.taxonomy, t.sort, t.name`,

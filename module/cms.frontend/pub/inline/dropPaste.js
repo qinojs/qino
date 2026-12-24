@@ -15,7 +15,7 @@ const docEl = document.documentElement;
 const setRange = range => {
   const sel = getSelection();
   sel.removeAllRanges();
-  sel.addRange(range);
+  if (range) sel.addRange(range); // none at a point without text
 };
 
 const selectNode = el => {

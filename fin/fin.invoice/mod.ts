@@ -134,8 +134,10 @@ async function formatOf(app: App, type: Type) {
  */
 export async function issue(app: App, id: number): Promise<Row | undefined> {
   return app.db.transaction(async () => {
-    const invoice = await get(app, id);
-    if (invoice?.status !== "draft") throw new Error("fin.invoice: only drafts can be issued");
+    // claimed first: issued twice at once, the second would draw a number too and leave a gap
+    const claimed = await app.db.exec`UPDATE invoice SET changed = ${unixTime()} WHERE id = ${id} AND status = 'draft'`;
+    const invoice = claimed.affectedRows ? await get(app, id) : undefined;
+    if (!invoice) throw new Error("fin.invoice: only drafts can be issued");
     const credit = invoice.type === "credit_note";
     if (credit && Number(invoice.total) >= 0) {
       throw new Error("fin.invoice: a credit note gives back — its total is below zero");

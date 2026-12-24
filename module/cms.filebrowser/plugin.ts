@@ -79,6 +79,7 @@ async function search(s_: string, ctx: Ctx) {
   const res: Record<string, any> = {}, cm = cms(ctx.app);
 
   for (const vs of rows) {
+    if (!res[vs.md5] && Object.keys(res).length === 100) continue; // only more pages of those found
     const dbFile = await ctx.app.dbFiles.file(Number(vs.id), vs);
     if (!await dbFile.exists() || !await dbFile.access()) continue;
 
@@ -96,5 +97,5 @@ async function search(s_: string, ctx: Ctx) {
     }
   }
 
-  return Object.values(res).slice(0, 100);
+  return Object.values(res);
 }

@@ -1,6 +1,6 @@
-import { t as T } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 
-const t = T.in("cms.layout.studio.1");
+const t = tAll.in("cms.layout.studio.1");
 
 /** The panel covers the page, the setup bar leaves it visible. So here is only its button. */
 export default async function (widget, { node }) {

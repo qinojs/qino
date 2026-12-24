@@ -6,6 +6,12 @@
 // Only what the page knows about itself; imports nothing. The rest has its own modules:
 // ./api.js, ./t.js, ./settings.js.
 
+// The page's data — app url, csrf token —, where nothing read it yet: a frontend page loads no c1.js,
+// which does so on the cms's pages. Without the token, every call that writes would be refused.
+// An element with id="qino" is a global too: it holds the name, not the data.
+const el = document.querySelector('#qino-data');
+if ((!globalThis.qino || globalThis.qino instanceof Element) && el?.textContent) try { globalThis.qino = JSON.parse(el.textContent)?.qino; } catch { /* not json */ }
+
 const appUrl = globalThis.qino?.appUrl ?? "/";
 
 export const ctx = {

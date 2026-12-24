@@ -195,6 +195,7 @@ export async function bill(
   app: App,
   { until, signal }: { until?: string; signal?: AbortSignal } = {},
 ): Promise<number[]> {
+  if (until && !DATE.test(until)) throw new Error("fin.subscription: dates are YYYY-MM-DD"); // else the periods below never end
   const settings = app.settings["fin.subscription"];
   const last = until ?? await horizon(app);
   const groups = new Map<string, { usrId: number; currency: string; periods: Row[] }>();

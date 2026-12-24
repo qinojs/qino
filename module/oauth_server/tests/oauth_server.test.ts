@@ -4,10 +4,11 @@ import { b64url, Db, Output, unixTime } from "@qino/qino";
 import { assert, assertEquals, assertStringIncludes, fakeT, testContext } from "@qino/qino/tests";
 
 import dbSchema from "../dbschema.json" with { type: "json" };
+import { api } from "../api.ts";
 import { authorize, metadata, register, resourceMetadata, token } from "../mod.ts";
 import { consume, mint, verify } from "../lib/tokens.ts";
 
-import type { Ctx } from "@qino/qino";
+import type { ApiNode, Ctx } from "@qino/qino";
 
 const REDIRECT = "https://client.test/callback";
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
@@ -245,6 +246,15 @@ test("oauth_server: expired tokens never verify", async () => {
   const app = { db } as never;
   const access = await mint(app, { kind: "access", clientId: "1", usrId: 1, ttl: -1 });
   assertEquals(await verify(app, "access", access), undefined);
+});
+
+test("oauth_server: grants list only clients whose tokens still work", async () => {
+  const db = await makeDb();
+  const grants = async () => (await (api.grants as ApiNode).get!.execute({}, await makeCtx(db, { path: "", userId: 1 })) as { name: string }[]).map((g) => g.name);
+  await mint({ db } as never, { kind: "access", clientId: "1", usrId: 1, ttl: 600 });
+  assertEquals(await grants(), ["Demo Client"]);
+  await db.exec`UPDATE oauth_token SET expires = ${unixTime() - 1}`;
+  assertEquals(await grants(), []);
 });
 
 test("oauth_server: of two parallel redemptions of one refresh token, only one gets it", async () => {

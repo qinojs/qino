@@ -83,7 +83,7 @@ const showEditor = async el => {
     const field = e.target.closest('.-language').querySelector(':scope >[cmstxt]');
     const history = await api['cms.text'].text(tid).history.get({ lang: field.getAttribute('cmslang') });
     const parts = history.map((row, i) => {
-      const date = new Date(row.log_time*1000).toLocaleString(false, {dateStyle: 'short', timeStyle: 'short'});
+      const date = new Date(row.log_time*1000).toLocaleString([], {dateStyle: 'short', timeStyle: 'short'});
       return html.async`
             <div style="padding:1rem; min-width:15rem; border-right:1px solid">
                 <div style="display:flex; align-items:end; margin-bottom:.5rem">

@@ -1,9 +1,11 @@
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 import { api } from "@qino/pub/api.js";
-import { t } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 import { html } from "@qino/pub/html.js";
 
 import { day, money } from "../../fin/pub/money.js";
+
+const t = tAll.in("fin");
 
 initNode("cont.fin.my.subscriptions", async (el) => {
   const node = api.cms.node(Number(cms.el.nid(el)));

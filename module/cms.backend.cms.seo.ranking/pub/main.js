@@ -1,6 +1,8 @@
 import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
-import { t } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
+
+const t = tAll.in("cms.backend.cms.seo.ranking");
 
 initNode("backend.cms.seo.ranking", (el) => {
   const nid = Number(cms.el.nid(el));

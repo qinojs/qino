@@ -20,16 +20,17 @@ export const dbSchema = {
   },
 };
 
-const canWrite = ({ file }: any, ctx: Ctx) => isWritable(ctx, Number(file));
+const canWrite = ({ file }: any, ctx: Ctx) => isWritable(ctx, file);
 
 export const api: ApiTree = {
   meta: {
     ":file": {
+      paramSchema: s.number(),
       get: {
         description: "Read editable image meta (name, hpos, vpos).",
         access: Access.USER,
         guard: canWrite,
-        execute: ({ file }: any, ctx: any) => getMeta(ctx, Number(file)),
+        execute: ({ file }: any, ctx: any) => getMeta(ctx, file),
       },
       put: {
         description: "Update image meta (name, hpos, vpos).",
@@ -40,28 +41,30 @@ export const api: ApiTree = {
           hpos: s.optional(s.number()),
           vpos: s.optional(s.number()),
         }),
-        execute: ({ file, name, hpos, vpos }: any, ctx: any) => setMeta(ctx, Number(file), { name, hpos, vpos }),
+        execute: ({ file, name, hpos, vpos }: any, ctx: any) => setMeta(ctx, file, { name, hpos, vpos }),
       },
     },
   },
   history: {
     ":file": {
+      paramSchema: s.number(),
       get: {
         description: "Version history of an image as an HTML table.",
         access: Access.USER,
         guard: canWrite,
-        execute: ({ file }: any, ctx: any) => getHistory(ctx, Number(file)),
+        execute: ({ file }: any, ctx: any) => getHistory(ctx, file),
       },
     },
   },
   restore: {
     ":file": {
+      paramSchema: s.number(),
       post: {
         description: "Restore a previous version of an image.",
         access: Access.USER,
         guard: canWrite,
         input: s.object({ log: s.number() }),
-        execute: ({ file, log }: any, ctx: any) => restore(ctx, Number(file), Number(log)),
+        execute: ({ file, log }: any, ctx: any) => restore(ctx, file, Number(log)),
       },
     },
   },

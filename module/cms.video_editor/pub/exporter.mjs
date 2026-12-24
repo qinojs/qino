@@ -214,8 +214,8 @@ async function mixAudioOffline(project, pool, startTime, endTime) {
     }
 
     src.connect(gain).connect(offline.destination);
-    // AudioBufferSourceNode.start duration is in real-time output seconds (not multiplied by playbackRate)
-    src.start(outStart, srcOffset, playDur);
+    // the duration of start() counts seconds of the source, not of the output
+    src.start(outStart, srcOffset, playDur * speed);
   }
   return offline.startRendering();
 }

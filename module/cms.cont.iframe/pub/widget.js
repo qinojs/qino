@@ -1,11 +1,11 @@
 /* Panel widget: the address, or the embed code a provider offers, and the size. */
 import { html } from "@qino/pub/html.js";
 import { api } from "@qino/pub/api.js";
-import { t as translate } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 
 import { bindSettings } from "@qino/m/cms/pub/js/cms.js";
 
-const t = translate.in("cms.cont.iframe");
+const t = tAll.in("cms.cont.iframe");
 
 export const lazy = true;
 export const css = `

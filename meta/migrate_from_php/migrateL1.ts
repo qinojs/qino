@@ -89,7 +89,7 @@ export async function migrateL1(app: App): Promise<void> {
     const walk = async (t: string, def: any, prefix: string[]) => {
       if (!def?.sub || typeof def.sub !== "object") return;
       const cols = await columnsOf(t);
-      for (const [f, vs] of Object.entries(def.sub) as [string, any][]) {
+      for (const [f, vs] of Object.entries<any>(def.sub)) {
         if (!used(vs)) continue;
         const r = renamed(t, f), current = r && !(r in def.sub) ? r : f;
         shown.push({ old: f, now: current, path: [...prefix, current], own: !prefix.length, col: cols.get(current) });

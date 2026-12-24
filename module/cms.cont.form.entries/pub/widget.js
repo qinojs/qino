@@ -46,7 +46,7 @@ export default async function (widget, { node, signal }) {
     const { form, allowed } = await ref.api.post({ status: candidate || true });
     const ok = !form ? !candidate : allowed ||
       await api.cms.node(form).settings.listing_nodes[node.id].put({ value: true }).then(() => true, () => false);
-    denied.textContent = ok ? '' : !form ? t`This is not a form.` : t`You may not edit this form, so its entries cannot be shown here.`;
+    denied.textContent = ok ? '' : await (!form ? t`This is not a form.` : t`You may not edit this form, so its entries cannot be shown here.`);
     return ok;
   };
 

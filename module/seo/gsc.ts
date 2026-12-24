@@ -338,6 +338,7 @@ export async function gscInspectUrl(
     method: "POST",
     headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
     body: JSON.stringify({ inspectionUrl, siteUrl: property }),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) throw await apiError(res, "Google URL Inspection failed");
 

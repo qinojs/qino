@@ -214,6 +214,7 @@ export async function bingSubmitSitemap(
     method: "POST",
     headers: { "content-type": "application/json; charset=utf-8" },
     body: JSON.stringify({ siteUrl, feedUrl }),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) {
     const data = await res.json().catch(() => null) as { Message?: string } | null;

@@ -29,7 +29,7 @@ function chip(kind: "table" | "field", name: string, mods: string[], definedByLa
   const cls = `-${kind}-chip`;
   if (mods.length < 2) return html`<span class="${cls}">${name}</span>`;
   const title = `${definedByLabel}: ${mods.toSorted().join(", ")}`;
-  return html`<span class="${cls} -shared" data-modules="${title}" title="${title}">${name}</span>`;
+  return html`<span class="${cls} -shared" title="${title}">${name}</span>`;
 }
 
 export async function renderModules(app: App, modules: Map<string, any>): Promise<HtmlString> {

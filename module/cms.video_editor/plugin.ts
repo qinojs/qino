@@ -23,16 +23,17 @@ export const dbSchema = {
   },
 };
 
-const canWrite = ({ file }: any, ctx: Ctx) => isWritable(ctx, Number(file));
+const canWrite = ({ file }: any, ctx: Ctx) => isWritable(ctx, file);
 
 export const api: ApiTree = {
   project: {
     ":file": {
+      paramSchema: s.number(),
       get: {
         description: "Read editable video info and saved timeline project JSON.",
         access: Access.USER,
         guard: canWrite,
-        execute: ({ file }: any, ctx: Ctx) => getProject(ctx, Number(file)),
+        execute: ({ file }: any, ctx: Ctx) => getProject(ctx, file),
       },
       put: {
         description: "Save timeline project JSON and optional video name.",
@@ -43,38 +44,41 @@ export const api: ApiTree = {
           project: s.optional(s.any()),
         }),
         execute: ({ file, name: fileName, project }: any, ctx: Ctx) =>
-          setProject(ctx, Number(file), { name: fileName, project }),
+          setProject(ctx, file, { name: fileName, project }),
       },
     },
   },
   media: {
     ":file": {
+      paramSchema: s.number(),
       get: {
         description: "List media files attached to the video's CMS page.",
         access: Access.USER,
         guard: canWrite,
-        execute: ({ file }: any, ctx: Ctx) => getPageMedia(ctx, Number(file)),
+        execute: ({ file }: any, ctx: Ctx) => getPageMedia(ctx, file),
       },
     },
   },
   history: {
     ":file": {
+      paramSchema: s.number(),
       get: {
         description: "Version history of a video file.",
         access: Access.USER,
         guard: canWrite,
-        execute: ({ file }: any, ctx: Ctx) => getHistory(ctx, Number(file)),
+        execute: ({ file }: any, ctx: Ctx) => getHistory(ctx, file),
       },
     },
   },
   restore: {
     ":file": {
+      paramSchema: s.number(),
       post: {
         description: "Restore a previous version of a video file.",
         access: Access.USER,
         guard: canWrite,
         input: s.object({ log: s.number() }),
-        execute: ({ file, log }: any, ctx: Ctx) => restore(ctx, Number(file), Number(log)),
+        execute: ({ file, log }: any, ctx: Ctx) => restore(ctx, file, Number(log)),
       },
     },
   },

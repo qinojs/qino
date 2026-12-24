@@ -26,10 +26,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const limit = Math.max(1, Number(node.settings.limit()) || 12);
   const edit = await node.edit();
 
-  const termHref = (slug: string) => {
-    const base = archiveUrl || ctx.req.url.pathname;
-    return `${base}${base.includes("?") ? "&" : "?"}wp_term=${encodeURIComponent(slug)}&wp_tax=${encodeURIComponent(taxonomy)}`;
-  };
+  const activeSlug = (ctx.req.query.wp_term ?? "").trim();
+  const base = archiveUrl || ctx.req.url.pathname;
+  const query = base + (base.includes("?") ? "&" : "?");
+  const termHref = (slug: string) => `${query}wp_term=${encodeURIComponent(slug)}&wp_tax=${encodeURIComponent(taxonomy)}`;
 
   if (mode === "page-terms") {
     if (edit && vars.wp_add_term && typeof vars.term_name === "string" && vars.term_name.trim()) {
@@ -52,14 +52,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   if (mode === "cloud") {
-    const activeSlug = (ctx.req.query.wp_term ?? "").trim();
     const showAll = ctx.req.query.wp_all_terms === "1";
     const rows = await db.query`SELECT t.slug, t.name, COUNT(tn.page_id) AS count
       FROM wp_term t JOIN wp_term_node tn ON tn.term_id = t.id
       WHERE t.taxonomy = ${taxonomy}
       GROUP BY t.id, t.slug, t.name ORDER BY count DESC, t.name`;
     const shown = showAll ? rows : rows.slice(0, 24);
-    const base = archiveUrl || ctx.req.url.pathname;
     return html.async`<nav class="wp-taxonomy-cloud u2-width" aria-label="${t`Topics`}">
       <ul>
         <li><a class="-chip${!activeSlug ? " -active" : ""}" href="${base}">${t`All`}</a>
@@ -67,7 +65,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           const slug = String(r.slug);
           return html`<li><a class="-chip${activeSlug === slug ? " -active" : ""}" href="${termHref(slug)}">${r.name} <small>${r.count}</small></a>`;
         })}
-        ${!showAll && rows.length > 24 ? html.async`<li><a class="-chip -more" href="${base}${base.includes("?") ? "&" : "?"}wp_all_terms=1">+${rows.length - 24} ${t`more`}</a>` : ""}
+        ${!showAll && rows.length > 24 ? html.async`<li><a class="-chip -more" href="${query}wp_all_terms=1">+${rows.length - 24} ${t`more`}</a>` : ""}
       </ul>
     </nav>`;
   }
@@ -86,7 +84,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   // Archive mode: filter pages by ?wp_term=<slug> (or show all pages in taxonomy).
-  const activeSlug = (ctx.req.query.wp_term ?? "").trim();
   const activeTax = (ctx.req.query.wp_tax ?? taxonomy).trim() || taxonomy;
   const pageNo = Math.max(1, Number(ctx.req.query.wp_page) | 0);
   const offset = (pageNo - 1) * limit;

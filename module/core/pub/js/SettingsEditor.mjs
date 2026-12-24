@@ -75,7 +75,10 @@ class SettingsEditorElement extends HTMLElement {
   constructor() {
     super();
     let timer;
-    this.addEventListener("change", (event) => this.#saveInput(event.target));
+    this.addEventListener("change", ({ target }) => {
+      clearTimeout(timer);
+      this.#saveInput(target);
+    });
     this.addEventListener("input", ({ target }) => {
       clearTimeout(timer);
       timer = setTimeout(() => this.#saveInput(target), 400);

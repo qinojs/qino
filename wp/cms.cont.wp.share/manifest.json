@@ -3,7 +3,8 @@
   "description": "Zero-tracking social share buttons (Web Share, Bluesky, Mastodon, LinkedIn, X, WhatsApp, Email, Copy Link).",
   "dependencies": [
     "core",
-    "cms"
+    "cms",
+    "u2"
   ],
   "files": [
     "manifest.json",

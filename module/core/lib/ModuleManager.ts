@@ -291,7 +291,7 @@ export class ModuleManager {
     await this.#app.db.table("module").delete(name);
     // cache/ and tmp/ go, data/ stays: derived files are cheap to lose, and a remote module's
     // mirror must not linger for a name that may return as another module
-    if (mod) await fs.remove(mod.cache, { recursive: true }).catch(() => {});
+    if (mod) for (const dir of [mod.cache, mod.tmp]) await fs.remove(dir, { recursive: true }).catch(() => {});
     this.#installed.delete(name);
     this.#failed.delete(name);
     this.#modules.delete(name);

@@ -1,7 +1,7 @@
 import { html, unixTime } from "@qino/qino";
 import { backend, renderDashboard } from "@qino/qino/cms.backend";
 
-import { amounts, badge, finTexts, inFin, money, openInvoices, overdueInvoices, overdueList, rowLink, widgetList } from "./mod.ts";
+import { amounts, badge, field, finTexts, inFin, money, openInvoices, overdueInvoices, overdueList, rowLink, widgetList } from "./mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, HtmlString } from "@qino/qino";
@@ -34,15 +34,14 @@ async function figures(app: App) {
   const t = app.t;
   const month = unixTime() - 30 * 86400;
   const rows: Promise<HtmlString>[] = [];
-  const row = (label: Promise<string> | string, value: unknown) => html.async`<tr><th>${label}<td>${value}`;
   if (app.modules.linked("fin.invoice")) {
     const [overdue, receivables, payables] = await Promise.all([
       overdueInvoices(app), openInvoices(app, "out"), openInvoices(app, "in"),
     ]);
     rows.push(
-      row(t`Receivables open`, amounts(receivables)),
-      row(t`Overdue`, overdue ? badge(overdue, "--red") : "0"),
-      row(t`Payables open`, amounts(payables)),
+      field(t`Receivables open`, amounts(receivables)),
+      field(t`Overdue`, overdue ? badge(overdue, "--red") : "0"),
+      field(t`Payables open`, amounts(payables)),
     );
   }
   if (app.modules.linked("fin.payment")) {
@@ -54,13 +53,13 @@ async function figures(app: App) {
       moved("in"), moved("out"),
     ]);
     rows.push(
-      row(t`In, 30 days`, amounts(movedIn)),
-      row(t`Out, 30 days`, amounts(movedOut)),
-      row(t`Payments waiting`, waiting),
+      field(t`In, 30 days`, amounts(movedIn)),
+      field(t`Out, 30 days`, amounts(movedOut)),
+      field(t`Payments waiting`, waiting),
     );
   }
   if (app.modules.linked("fin.bank")) {
-    rows.push(row(t`Bank lines unassigned`, app.db.one`SELECT COUNT(*) FROM bank_tx WHERE payment_id IS NULL`.then(Number)));
+    rows.push(field(t`Bank lines unassigned`, app.db.one`SELECT COUNT(*) FROM bank_tx WHERE payment_id IS NULL`.then(Number)));
   }
   return html.async`<table class=u2-table>${rows}</table>`;
 }

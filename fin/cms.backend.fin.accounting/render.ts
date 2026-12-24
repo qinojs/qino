@@ -304,8 +304,8 @@ async function detail(node: Node, id: number) {
     db.one`SELECT id FROM accounting_entry WHERE reverses = ${id}`,
   ]);
   const links = await Promise.all(files.map(async (fileId) => {
-    const file = await dbFiles.file(Number(fileId));
-    return html`<a href="${await file.url({ grant: "session" })}" target=_blank>${file.name}</a>`;
+    const file = await dbFiles.file(Number(fileId)).catch(() => undefined);
+    return file ? html`<a href="${await file.url({ grant: "session" })}" target=_blank>${file.name}</a>` : `#${fileId}`;
   }));
   const link = (other: unknown) => html`<a href="${backend.toUrl(pageUrl, { id: other })}">#${other}</a>`;
   return html.async`<div class=u2-flex>

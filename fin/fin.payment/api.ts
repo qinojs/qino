@@ -19,7 +19,7 @@ export const api: ApiTree = {
       description: "Payments, newest first",
       access: Access.SUPERUSER,
       query: s.object({
-        status: s.optional(s.string().describe("pending, processing, paid, failed, canceled, expired, refunded")),
+        status: s.optional(s.enum(["pending", "processing", "paid", "failed", "canceled", "expired", "refunded"])),
         ref: s.optional(s.string().describe("What it is for: fin.invoice:7")),
         ...OF_USER,
         offset: s.optional(s.number()),
@@ -40,7 +40,7 @@ export const api: ApiTree = {
       description: "Record what moved without a provider flow — cash, a transfer by hand; the id comes back",
       access: Access.SUPERUSER,
       input: s.object({
-        direction: s.string().describe("in or out"),
+        direction: s.enum(["in", "out"]),
         provider: s.string().describe("Where it came from: cash, bank …"),
         method: s.optional(s.string()),
         amount: s.number().describe("Minor units"),
@@ -50,10 +50,7 @@ export const api: ApiTree = {
         description: s.optional(s.string()),
         usrId: s.optional(s.number()),
       }),
-      execute: (values: Params, ctx: Ctx) => {
-        const direction = values.direction === "out" ? "out" : "in";
-        return record(ctx.app, { ...values, direction } as Parameters<typeof record>[1]);
-      },
+      execute: (values: Params, ctx: Ctx) => record(ctx.app, values as Parameters<typeof record>[1]),
     },
   },
 

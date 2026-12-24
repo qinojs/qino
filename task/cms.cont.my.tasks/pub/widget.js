@@ -1,10 +1,10 @@
 /* Panel widget: which task the block shows the tasks below of, or a new one for it. */
 import { html } from "@qino/pub/html.js";
 import { api } from "@qino/pub/api.js";
-import { t as translate } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 import { cms } from "@qino/m/cms/pub/js/cms.js";
 
-const t = translate.in("cms.cont.my.tasks");
+const t = tAll.in("cms.cont.my.tasks");
 
 export const lazy = true;
 export const css = `.-myTasks {

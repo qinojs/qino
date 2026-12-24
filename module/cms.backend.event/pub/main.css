@@ -15,10 +15,6 @@
     text-align: start;
     vertical-align: top;
 }
-.cms-event-detail [data-date-table] input:not([type=checkbox]) {
-    inline-size: auto;
-}
-
 .cms-event-detail [data-event-translations] td > :is(input, u2-rte) {
     inline-size: 100%;
     min-inline-size: 14rem;

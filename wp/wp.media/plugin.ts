@@ -11,7 +11,7 @@ export const api: ApiTree = {
     get: {
       description: "Search and filter media files by type, folder, and query",
       access: Access.SUPERUSER,
-      input: s.object({
+      query: s.object({
         type: s.optional(s.string()),
         folder: s.optional(s.string()),
         q: s.optional(s.string()),

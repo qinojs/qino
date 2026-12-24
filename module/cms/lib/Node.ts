@@ -35,12 +35,11 @@ export class Node {
 
     #title: DbText | null = null;
     #texts: Promise<Map<string, DbText>> | null = null;
-    #files: Promise<Map<string, DbFile>> | null = null;
-    #filesAll: Map<string, DbFile> | null = null;
+    #files: Promise<{ files: Map<string, DbFile>; all: Map<string, DbFile> }> | null = null;
     #urls: Promise<Map<string, Record<string, string>>> | null = null;
 
     #children: Promise<Map<number, Node>> | null = null;
-    #conts: Node[] | null = null;
+    #conts: Promise<Node[]> | null = null;
     #parent?: Node;
 
     constructor(cms: CMS, id = 0, vs?: Record<string, string | number>) {
@@ -86,9 +85,13 @@ export class Node {
     exists(): this | undefined { return this.#is ? this : undefined; }
 
     /* Cache invalidation */
-    #clearTreeCache() { this.#children = this.#conts = null; }
+    #clearTreeCache() {
+        const clear = () => { this.#children = this.#conts = null; };
+        clear();
+        this.db.afterCommit(clear); // read inside a transaction, it lacks what parallel ones add
+    }
     /** Public: a `file` row replaced in place leaves page_file untouched (see cms/plugin.ts). */
-    clearFileCache(): void { this.#files = this.#filesAll = null; }
+    clearFileCache(): void { this.#files = null; }
     #clearUrlCache() { this.#urls = null; }
 
     async set(data: string | Record<string, any>, value?: any): Promise<void> {
@@ -314,8 +317,9 @@ export class Node {
         return this.#children;
     }
 
-    async conts(): Promise<Node[]> {
-        return this.#conts ??= [...(await this.children({ type: "c" })).values()];
+    conts(): Promise<Node[]> {
+        return this.#conts ??= this.children({ type: "c" }).then((map) => [...map.values()])
+            .catch((e) => { this.#conts = null; throw e; });
     }
 
     async parent(level?: number): Promise<Node | undefined> {
@@ -393,6 +397,10 @@ export class Node {
                 const created = await this.app.dbTexts.generate();
                 await this.db.table("page_text").insert({ name, page_id: String(this), text_id: created.id });
                 return created;
+            }).catch(async (e) => { // a parallel request was first
+                const id = await this.db.one`SELECT text_id FROM ${sql.id(tableRef("page_text"))} WHERE page_id = ${this.id} AND name = ${name}`;
+                if (!id) throw e;
+                return this.app.dbTexts.text(Number(id));
             });
             texts.set(name, text);
         }
@@ -424,10 +432,10 @@ export class Node {
     }
 
     /* Files */
-    files(): Promise<Map<string, DbFile>> {
+    // Both lists from one promise: a parallel addFile() may clear the cache meanwhile.
+    #filesLoad() {
         return this.#files ??= (async () => {
-            const all = this.#filesAll = new Map();
-            const files = new Map<string, DbFile>();
+            const files = new Map<string, DbFile>(), all = new Map<string, DbFile>();
             const rows = await this.db.query`
                     SELECT f.*, pf.name as pf_name
                     FROM ${sql.id(tableRef("page_file"))} pf
@@ -440,18 +448,15 @@ export class Node {
                 all.set(vs.pf_name, dbFiles[i]);
                 if (exist[i]) files.set(vs.pf_name, dbFiles[i]);
             });
-            return files;
+            return { files, all };
         })().catch((e) => { this.#files = null; throw e; });
     }
 
-    async filesAndPlaceholders(): Promise<Map<string, DbFile>> {
-        await this.files();
-        return this.#filesAll!;
-    }
+    async files(): Promise<Map<string, DbFile>> { return (await this.#filesLoad()).files; }
+    async filesAndPlaceholders(): Promise<Map<string, DbFile>> { return (await this.#filesLoad()).all; }
 
     async file(name: string): Promise<DbFile> {
-        await this.files();
-        return this.#filesAll!.get(name) ?? this.addFile(undefined, name);
+        return (await this.filesAndPlaceholders()).get(name) ?? this.addFile(undefined, name);
     }
 
     async addFile(file?: DbFile | string, name?: string): Promise<DbFile> {
@@ -474,8 +479,7 @@ export class Node {
         return this.db.transaction(() => this.#deleteFile(name));
     }
     async #deleteFile(name: string) {
-        await this.files();
-        const dbFile = this.#filesAll!.get(name);
+        const dbFile = (await this.filesAndPlaceholders()).get(name);
         if (!dbFile) return false;
         await this.db.table("page_file").delete({ page_id: String(this), name });
         if (!await dbFile.used()) await dbFile.remove();

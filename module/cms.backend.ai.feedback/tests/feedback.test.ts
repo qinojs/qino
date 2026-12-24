@@ -20,7 +20,7 @@ test("cms.backend.ai.feedback: reports by what they are about, to deal with; the
     await table.insert({ time: unixTime(), usr_id: 7, model: "n", kind: "description", about: "iot_get", content: "which provider?" });
     await table.insert({ time: unixTime(), usr_id: 7, kind: "config", about: "", content: "no credit left" });
     for (const [message, at] of [
-      [{ role: "assistant", content: "", toolCalls: [{ id: "1", name: "iot_get", args: {} }, { id: "2", name: "cms_get", args: {} }] }, 1],
+      [{ role: "assistant", content: "", toolCalls: [{ id: "1", name: "call_tool", args: { name: "iot_get", args: {} } }, { id: "2", name: "cms_get", args: {} }] }, 1],
       [{ role: "tool", id: "1", content: '{"error":"No such provider"}' }, 2],
       [{ role: "tool", id: "2", content: "[]" }, 3],
     ] as const) await app.db.table("ai_session_message").insert({ session_id: session.id, time: at, message: JSON.stringify(message) });

@@ -55,7 +55,7 @@ const types: Record<string, Type> = {
     toDb: empty,
   },
   decimal: {
-    read: (f, v) => decimal(f, v),
+    read: decimal,
     edit: (f, v) => input(f, v == null || v === "" ? "" : Number(v).toFixed(digits(f)), " type=number step=any"),
     toDb: empty,
   },

@@ -43,16 +43,16 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (!ctx) return;
     const pageId = async () => (await e.node.page()).id;
 
-    // 1. Shareable preview link grant for private drafts.
-    const token = ctx.req.query.wp_preview;
-    if (token && e.access < 1 && await app.db.one`SELECT 1 FROM wp_preview_token WHERE token = ${token} AND page_id = ${await pageId()} AND expires_at > ${unixTime()}`) {
-      e.access = 1;
-    }
-
-    // 2. Pending review pages remain hidden from public visitors even if page.access was toggled (cached per App).
+    // 1. Pending review pages remain hidden from public visitors even if page.access was toggled (cached per App).
     if (e.access === 1 && !e.user) {
       const pending = await getPendingPageIds(app);
       if (pending.size && pending.has(await pageId())) e.access = 0;
+    }
+
+    // 2. Shareable preview link grant for private drafts and pages in review.
+    const token = ctx.req.query.wp_preview;
+    if (token && e.access < 1 && await app.db.one`SELECT 1 FROM wp_preview_token WHERE token = ${token} AND page_id = ${await pageId()} AND expires_at > ${unixTime()}`) {
+      e.access = 1;
     }
 
     // 3. Optional author ownership ("own posts only" for level-2 editors).

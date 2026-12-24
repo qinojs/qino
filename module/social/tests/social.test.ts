@@ -3,7 +3,7 @@ import { assertEquals } from "@std/assert";
 import { Db } from "@qino/qino";
 
 import dbSchema from "../dbschema.json" with { type: "json" };
-import { ingest, outbox, posts, ProviderError, publish, targets } from "../mod.ts";
+import { ingest, outbox, posts, ProviderError, publish, sync, targets } from "../mod.ts";
 
 import type { App } from "@qino/qino";
 import type { Provider } from "../mod.ts";
@@ -26,6 +26,16 @@ test("social target discovery isolates providers", async () => {
     { name: "broken", targets: () => Promise.reject(new Error("Broken")), publish: () => Promise.reject() },
   ]);
   assertEquals(await targets(app), [{ provider: "good", id: "a", label: "A" }]);
+});
+
+test("social sync asks only providers that can sync for their targets", async () => {
+  let asked = 0;
+  const publish = () => Promise.reject();
+  const app = await testApp([
+    { name: "push", targets: () => (asked++, Promise.resolve([])), publish },
+    { name: "pull", targets: () => Promise.resolve([{ id: "a", label: "A" }]), publish, sync: (_app, target) => Promise.resolve([{ target, id: "1", text: "Hi" }]) },
+  ]);
+  assertEquals([await sync(app), asked], [1, 0]);
 });
 
 test("social publishes one row per target and records when it was sent", async () => {

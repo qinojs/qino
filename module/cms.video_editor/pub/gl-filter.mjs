@@ -309,9 +309,7 @@ export class GlProcessor {
     // is always applied identically before WebGL2 upload (Firefox's texImage2D(video) ignores rotation!).
     let uploadSrc = src;
     if (src.tagName === "VIDEO") {
-      if (!this.#videoStage) {
-        this.#videoStage = typeof document !== "undefined" ? document.createElement("canvas") : new OffscreenCanvas(sw, sh);
-      }
+      this.#videoStage ||= typeof document !== "undefined" ? document.createElement("canvas") : new OffscreenCanvas(sw, sh);
       if (this.#videoStage.width !== sw || this.#videoStage.height !== sh) {
         this.#videoStage.width = sw;
         this.#videoStage.height = sh;

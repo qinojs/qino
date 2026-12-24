@@ -3,11 +3,11 @@
    nodes showing the table otherwise: only some `flags`, without the `list` options. */
 import { html, unhee } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
-import { t as all } from '@qino/pub/t.js';
+import { t as tAll } from '@qino/pub/t.js';
 
 import { bindSettings } from '@qino/m/cms/pub/js/cms.js';
 
-const t = all.in('cms.cont.dbtable');
+const t = tAll.in('cms.cont.dbtable');
 
 export const css = `
 qcms-widget > .-dbtable {

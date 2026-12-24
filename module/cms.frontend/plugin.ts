@@ -211,6 +211,7 @@ export const api: ApiTree = {
   },
   edits: {
     ":pid": {
+      paramSchema: s.number(),
       get: {
         description: "Backend pages that edit a node: title and url each.",
         access: Access.USER,
@@ -220,6 +221,7 @@ export const api: ApiTree = {
   },
   widgets: {
     ":pid": {
+      paramSchema: s.number(),
       get: {
         description: "Widget module urls for the settings of a node, in display order.",
         access: Access.USER,

@@ -155,7 +155,7 @@ Vorschlag: bedingtes Insert (`INSERT … SELECT … WHERE SUM + amount >= 0`) od
 
 *Aus dem Code.*
 
-Das Gruppen-Panel lässt Mitglieder nur von Superusern und Gruppenmitgliedern verwalten ([nodeApi.ts](../../module/cms.backend.groups/nodeApi.ts#L7)); `set_grp` im Benutzer-Panel prüft das nicht ([nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L86)) und nimmt auch sich selbst in jede Gruppe auf. Praktisch gering, weil dasselbe Panel die Passwörter von Nicht-Superusern setzt. Aber die Regel gilt nur an einer von zwei Stellen.
+Das Gruppen-Panel lässt Mitglieder nur von Superusern und Gruppenmitgliedern verwalten ([nodeApi.ts](../../module/cms.backend.groups/nodeApi.ts#L7)); `set_grp` im Benutzer-Panel prüft das nicht ([nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L76)) und nimmt auch sich selbst in jede Gruppe auf. Praktisch gering, weil dasselbe Panel die Passwörter von Nicht-Superusern setzt. Aber die Regel gilt nur an einer von zwei Stellen.
 
 Vorschlag: dieselbe Prüfung, oder die Regel als überflüssig streichen.
 

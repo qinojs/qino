@@ -3,7 +3,8 @@
   "description": "The signed-in user's tasks most in need of attention, the due first: tick them off. Plain markup, no styles.",
   "dependencies": [
     "cms",
-    "task"
+    "task",
+    "u2"
   ],
   "files": [
     "locale/de.json",

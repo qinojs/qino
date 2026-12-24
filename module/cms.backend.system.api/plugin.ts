@@ -1,7 +1,7 @@
-import { html, getCtx, toInput, toJsonSchema, VERBS, RESERVED, toolName, toTools, Access } from "@qino/qino";
+import { html, getCtx, toInput, toJsonSchema, toTools, walk, Access } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
-import type { Ctx, StandardSchema, Method, ApiNode, Verb, App } from "@qino/qino";
+import type { Ctx, StandardSchema, Method, Verb, App } from "@qino/qino";
 
 export async function install({ app }: { app: App }): Promise<void> {
   await backend.install(app, "cms.backend.system.api", { en: "API", de: "API" });
@@ -34,31 +34,17 @@ function accessLevel(action: Verb, ctx: Ctx): Route["accessLevel"] {
   return access(ctx) ? "user" : "none";
 }
 
-function* walk(node: ApiNode, ctx: Ctx, segments: string[] = [], nodes: ApiNode[] = []): Generator<Route> {
-  for (const [key, value] of Object.entries(node)) {
-    if (RESERVED.has(key) || value == null || typeof value !== "object") continue;
-    const child = value as ApiNode;
-    const segs = [...segments, key];
-    const childNodes = [...nodes, child];
-    for (const verb of VERBS) {
-      const action = child[verb];
-      if (action && typeof action.execute === "function") {
-        yield {
-          method: verb,
-          path: "/" + segs.join("/"),
-          name: toolName(verb, segs),
-          description: action.description ?? "",
-          input: action.input,
-          query: action.query,
-          output: action.output,
-          pathParams: segs.flatMap((s, i) => s.startsWith(":") ? [{ name: s.slice(1), schema: childNodes[i]?.paramSchema }] : []),
-          accessLevel: accessLevel(action, ctx),
-        };
-      }
-    }
-    yield* walk(child, ctx, segs, childNodes);
-  }
-}
+const routesOf = (ctx: Ctx): Route[] => [...walk(ctx.app.apiTree)].map(({ method, segments, nodes, verb, name }) => ({
+  method,
+  path: "/" + segments.join("/"),
+  name,
+  description: verb.description ?? "",
+  input: verb.input,
+  query: verb.query,
+  output: verb.output,
+  pathParams: segments.flatMap((s, i) => s.startsWith(":") ? [{ name: s.slice(1), schema: nodes[i]?.paramSchema }] : []),
+  accessLevel: accessLevel(verb, ctx),
+}));
 
 function schemaToFormFields(s: StandardSchema | undefined) {
   if (!s || s.kind !== "object" || !s.shape) return "";
@@ -146,9 +132,8 @@ function render() {
   const ctx = getCtx();
   const appUrl = ctx.req.appUrl;
 
-  const apiTree = ctx.app.apiTree;
-  const routes = [...walk(apiTree, ctx)];
-  const tools = toTools(apiTree);
+  const routes = routesOf(ctx);
+  const tools = toTools(ctx.app.apiTree);
   const toolJsonByName = new Map(tools.map((t) => [t.name, JSON.stringify({ name: t.name, description: t.description, parameters: t.parameters }, null, 2)]));
 
   const routesJson = JSON.stringify(

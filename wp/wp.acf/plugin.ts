@@ -116,7 +116,7 @@ export const api: ApiTree = {
       get: {
         description: "Read custom field values for a page and group",
         access: Access.USER,
-        input: s.object({ group: s.string() }),
+        query: s.object({ group: s.string() }),
         guard: canEdit,
         execute: ({ pageId, group }: { pageId: number; group: string }, ctx: Ctx) => getPageFields(ctx.app, pageId, group),
       },

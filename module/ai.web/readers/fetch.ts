@@ -15,7 +15,7 @@ const DEC = new TextDecoder();
 function titleOf(html: string) {
   let title = "", within = false;
   new Parser({
-    onopentag: (name) => within = name === "title",
+    onopentag: (name) => within = !title && name === "title",
     ontext: (text) => within && (title += text),
     onclosetag: () => within = false,
   }, { decodeEntities: true }).end(html);

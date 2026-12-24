@@ -31,7 +31,7 @@ export const api: ApiTree = {
     get: {
       description: "Read the channels this browser is subscribed to",
       access: Access.PUBLIC,
-      input: s.object({ endpoint: s.string() }),
+      query: s.object({ endpoint: s.string() }),
       execute: async ({ endpoint }: any, ctx: Ctx) => {
         const db = ctx.app.db;
         const channels = await db.col`SELECT c.name FROM webpush_subscription_channel sc

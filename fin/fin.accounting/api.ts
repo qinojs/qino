@@ -23,7 +23,7 @@ export const api: ApiTree = {
       input: s.object({
         number: s.string(),
         name: s.string(),
-        type: s.string().describe("asset, liability, equity, income, expense"),
+        type: s.enum(["asset", "liability", "equity", "income", "expense"]),
       }),
       execute: ({ number, name, type }: Params, ctx: Ctx) =>
         account(ctx.app, String(number), { name: String(name), type: type as AccountType }),

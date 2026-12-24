@@ -22,7 +22,7 @@ async function widget(app: App): Promise<HtmlString> {
   const { from, to } = await businessYear(app);
   const rows = await balances(app, { from, to });
   const booked = rows.filter((r) => r.type === "income" || r.type === "expense");
-  const result = -booked.reduce((sum, r) => sum + Number(r.balance), 0);
+  const result = booked.reduce((sum, r) => sum - Number(r.balance), 0);
   const currency = await mainCurrency(app) ?? "";
   return html.async`<div>
     <b>${currency ? money(result, currency) : "—"}</b> ${result >= 0 ? app.t`profit` : app.t`loss`}

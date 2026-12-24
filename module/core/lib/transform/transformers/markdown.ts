@@ -34,11 +34,9 @@ export const markdown: TransformerDef = {
   phase: 'decode',
   props: ['fmt'],
   handles: async (ctx) => ctx.options.fmt === 'md' && (
-    ctx.mime === TRANSCRIPT_MIME
-      ? true
-      : ctx.mime === 'application/pdf'
+    ctx.mime === TRANSCRIPT_MIME || (ctx.mime === 'application/pdf'
       ? await pdftotext.available() || (!!await ctx.transformer.ocrEngine(ctx) && await magick.available())
-      : ctx.mime in PANDOC_FORMATS && await pandoc.available()
+      : ctx.mime in PANDOC_FORMATS && await pandoc.available())
   ),
   transform: async (ctx) => {
     const out = nodePath.join(ctx.tmpDir, 'out.md');

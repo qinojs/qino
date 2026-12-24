@@ -17,8 +17,8 @@ export const calendar: Source = {
     const rows = await ctx.app.db.query`
       SELECT r.id, r.product_id, r.begins, r.ends, l.order_id FROM shop_rental r
       LEFT JOIN shop_order_line l ON l.id = r.line_id
-      WHERE r.begins < ${Temporal.Instant.from(period.end).epochMilliseconds / 1000}
-        AND r.ends > ${Temporal.Instant.from(period.start).epochMilliseconds / 1000}
+      WHERE r.begins < ${Math.ceil(Temporal.Instant.from(period.end).epochMilliseconds / 1000)}
+        AND r.ends > ${Math.floor(Temporal.Instant.from(period.start).epochMilliseconds / 1000)}
         AND ${all ? sql`${true}` : sql`r.usr_id = ${ctx.userId}`}
       ORDER BY r.begins, r.id`;
     const products = new Map<number, { title: string; url: string }>();

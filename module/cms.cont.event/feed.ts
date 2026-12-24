@@ -48,7 +48,7 @@ export async function answer(ctx: Ctx, node: Node, events: () => Promise<Node[]>
   const now = Temporal.Now.instant(), zone = await zoneOf(node.app, await get(node));
   const nodes = await events();
   const items = (await Promise.all(nodes.map((n) => entries(n, ctx)))).flat()
-    .filter((entry) => nodes.length === 1 || Temporal.Instant.compare(instant(entry.end, zone), now) >= 0);
+    .filter((entry) => nodes[0] === node || Temporal.Instant.compare(instant(entry.end, zone), now) >= 0);
   const name = (await node.showTitle()).plain() || "events";
   throw new Output(ics(items, { host: ctx.req.url.host, organizer: await organizer(node) }), {
     headers: [["Content-Type", "text/calendar; charset=utf-8"], header.contentDisposition("attachment", `${name}.ics`)],

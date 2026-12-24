@@ -71,7 +71,10 @@ const esc = (s: string) => s.replace(/[!%_]/g, "!$&");
 
 function condition(db: Db, part: Part, terms: string[], term: string) {
   const ids = part.fields.map(sql.id);
-  if (part.mode === "exact") return sql.join(ids.map((id) => sql`${id} = ${term}`), " OR ");
+  if (part.mode === "exact") {
+    const cast = sql.raw(db.dialect === "postgres" ? "::bigint" : ""); // else the term has to fit a smallint column
+    return sql.join(ids.map((id) => sql`${id} = ${term}${cast}`), " OR ");
+  }
   if (part.mode === "fulltext") {
     // Boolean mode: every word required, each as a prefix. Operators would be syntax, so they go.
     const query = terms.map((word) => word.replace(/[-+><()~*"@]/g, "")).filter((word) => word.length >= MIN_TOKEN).map((word) => `+${word}*`).join(" ");

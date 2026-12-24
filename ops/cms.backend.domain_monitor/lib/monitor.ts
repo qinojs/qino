@@ -184,7 +184,9 @@ async function runCheck(app: App, row: DomainRow, opt: { reach?: { silent: numbe
   };
   // Changes since the last stored result (compared with the result, not the row, which has 1/0
   // instead of booleans).
-  const changes = diffResults(await lastResult(app, row.domain), result);
+  const last = await lastResult(app, row.domain);
+  const known = { ...last, ...result }; // what a shallow run skipped has not changed
+  const changes = diffResults(last, known);
   await app.db.transaction(async () => {
     // Update hooks add metadata such as log_id_ch; keep it out of the measured result.
     await table(app).update(row.domain, {
@@ -194,7 +196,7 @@ async function runCheck(app: App, row: DomainRow, opt: { reach?: { silent: numbe
     await app.db.table("monitor_domain_check").insert({
       domain: row.domain,
       checked_at: checkedAt,
-      result: JSON.stringify(result),
+      result: JSON.stringify(known),
     });
   });
 }

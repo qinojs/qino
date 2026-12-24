@@ -17,7 +17,7 @@ export class ReqBody {
   get value(): any { return this.#value; }
 
   #files?: Record<string, Promise<UploadedFile> | undefined>;
-  /** tmp files written so far — removed in Ctx.cleanup() */
+  /** tmp files written so far — removed in Req.cleanup() */
   tmpPaths: string[] = [];
   #rawFiles?: Record<string, File>;
   #spooled?: Map<string, Promise<UploadedFile>>;

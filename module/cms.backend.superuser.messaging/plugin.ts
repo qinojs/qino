@@ -504,7 +504,7 @@ export async function backendDashboardWidget(app: App, page?: Node): Promise<Htm
     app.db.row`
       SELECT COUNT(*) AS n,
         SUM(CASE WHEN direction = ${"in"} THEN 1 ELSE 0 END) AS incoming,
-        (SELECT COUNT(*) FROM message_delivery WHERE error IS NOT NULL AND sent >= ${since}) AS errors
+        (SELECT COUNT(*) FROM message_delivery d JOIN message e ON e.id = d.message_id WHERE d.error IS NOT NULL AND e.time >= ${since}) AS errors
       FROM message WHERE time >= ${since}`.catch(() => undefined),
     app.db.query`
       SELECT m.id, m.channel, m.direction, m.grp_id, m.title, m.text, m.format, m.time, g.name AS grp_name,

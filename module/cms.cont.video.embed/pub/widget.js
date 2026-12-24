@@ -1,13 +1,13 @@
 /* Panel widget: the link and what was found in it, the format, how it plays. */
 import { html } from "@qino/pub/html.js";
 import { api } from "@qino/pub/api.js";
-import { t as translate } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 
 import { bindSettings } from "@qino/m/cms/pub/js/cms.js";
 
 import { RATIOS, videoEmbed } from "./embed.js";
 
-const t = translate.in("cms.cont.video.embed");
+const t = tAll.in("cms.cont.video.embed");
 
 export const lazy = true;
 export const css = `

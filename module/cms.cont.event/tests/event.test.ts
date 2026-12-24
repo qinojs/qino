@@ -5,6 +5,7 @@ import { cms as tree, cmsCtx } from "@qino/qino/cms";
 import { get, list, set } from "@qino/qino/cms.event";
 import { assertEquals, assertRejects, assertStringIncludes, testContext } from "@qino/qino/tests";
 
+import { answer } from "../feed.ts";
 import api from "../nodeApi.ts";
 import { cms } from "../plugin.ts";
 
@@ -62,6 +63,14 @@ test("event content is an event: renders its texts, details and dates, checks wh
       assertEquals((await api(other, { set: { time_zone: "" } }) as { timeZone: string }).timeZone, "Europe/Zurich");
       assertEquals((await list(event)).length, 2);
     });
+    // a past date stays in the event's own feed, a list leaves it out, even with this one event in it
+    const past = await requestStorage.run(admin, () => api(event, { save: { start: "2020-01-01", end: "2020-01-02" } })) as { id: number };
+    for (const [node, kept] of [[event, true], [root, false]] as const) {
+      const ics = await testContext({ app, url: `http://qino.test/?cms_event_ics=${node.id}`, set: { app } });
+      const out = await requestStorage.run(ics, () => answer(ics, node, () => Promise.resolve([event])).then(() => undefined, (e: Output) => e));
+      assertEquals(String(out?.body).includes("DTSTART;VALUE=DATE:20200101"), kept);
+    }
+    await requestStorage.run(admin, () => api(event, { remove: past.id }));
     await requestStorage.run(viewer, async () => {
       await assertRejects(() => api(event, { get: true }), AccessError);
       await assertRejects(() => api(hidden, { set: { performer: "Hidden" } }), AccessError);

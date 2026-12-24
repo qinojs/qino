@@ -95,9 +95,9 @@ async function lines(node: Node, url: URL, pageUrl: string) {
   const app = node.app;
   const t = app.t;
   const q = (key: string) => url.searchParams.get(key) ?? "";
-  const sh = sqlSearch(q("search") || q("id"), ["party_name", "reference", "text"], { exact: ["id"] });
+  const id = backend.id(url);
   const where = [
-    sh.where,
+    id ? sql`id = ${id}` : sqlSearch(q("search"), ["party_name", "reference", "text"], { exact: ["id"] }).where,
     q("account") ? sql`account_id = ${Number(q("account"))}` : null,
     q("state") === "open" ? sql`payment_id IS NULL` : q("state") === "assigned" ? sql`payment_id IS NOT NULL` : null,
   ].filter(term => term != null);

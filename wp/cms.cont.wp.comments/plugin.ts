@@ -38,7 +38,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   if (vars.wp_comment_delete && ctx.user) {
     const cid = Number(vars.wp_comment_delete);
-    await db.table("wp_comment").deleteWhere(edit ? { id: cid, page_id: page.id } : { id: cid, page_id: page.id, usr_id: ctx.user.id });
+    await db.table("wp_comment").deleteWhere({ id: cid, page_id: page.id, ...!edit && { usr_id: ctx.user.id } });
   }
 
   const approve = edit && Number(vars.wp_comment_approve);

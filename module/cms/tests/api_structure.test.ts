@@ -29,6 +29,7 @@ test("cms: api tree exposes expected core tools", () => {
     "node_title_put",
     "node_patch",
     "node_copy_post",
+    "node_restore_post",
     "node_access_users_put",
     "node_api_post",
   ]) {

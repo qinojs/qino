@@ -42,11 +42,12 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 }
 
 /** Linked modules shipping a `pub/sw.js` — the file in the manifest is the whole declaration. */
-const hasWorkerPart = (mod: Module) => mod.manifest.files?.includes("pub/sw.js");
-const partNames = (app: App) => app.modules.linked().filter(hasWorkerPart).map((mod) => mod.name);
+const parts = new WeakMap<readonly Module[], string[]>(); // by linked(), a new array after each (un)link
+const partNames = (app: App) => parts.getOrInsertComputed(app.modules.linked(), (mods) =>
+  mods.filter((mod) => mod.manifest.files?.includes("pub/sw.js")).map((mod) => mod.name));
 
 // runs on every rendered page
 function register(ctx: Ctx) {
-  if (!ctx.app.modules.linked().some(hasWorkerPart)) return;
+  if (!partNames(ctx.app).length) return;
   ctx.res.html.scripts.add(ctx.req.moduleUrl + "serviceworker/pub/register.js");
 }

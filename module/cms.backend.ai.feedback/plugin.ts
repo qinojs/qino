@@ -1,5 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { errMsg, html, sql } from "@qino/qino";
+import { called as calledTool } from "@qino/qino/ai.agent";
 import { backend } from "@qino/qino/cms.backend";
 
 import manifest from "./manifest.json" with { type: "json" };
@@ -98,7 +99,7 @@ export async function failed(node: Node): Promise<HtmlString> {
   for (const row of rows) {
     const m = JSON.parse(String(row.message)), key = (id: unknown) => `${row.session_id} ${id}`;
     if (m.role !== "tool") {
-      for (const call of m.toolCalls ?? []) {
+      for (const call of (m.toolCalls ?? []).map(calledTool)) {
         called.set(key(call.id), call.name);
         const tool = tools.getOrInsertComputed(call.name, () => ({ calls: 0, failed: 0 }));
         tool.calls++;

@@ -53,7 +53,7 @@ export async function saveVirtual(app: App, input: Partial<Virtual>): Promise<nu
   const { provider: id, name, source_provider, source_entity, command: linked, value } = row;
   if (!Number.isSafeInteger(id) || typeof name !== "string" || !name.trim() || name.length > 191
     || !Number.isSafeInteger(source_provider) || typeof source_entity !== "string" || source_entity.length > 191
-    || !source_provider !== !source_entity || !Number.isSafeInteger(linked) || !value || typeof value !== "object")
+    || !source_provider !== !source_entity || !Number.isSafeInteger(linked) || !value || typeof value !== "object" || Array.isArray(value))
     throw new ApiError(400, "Invalid virtual entity provider, name, source, command or value schema");
   if ((await provider(app, id!)).adapter !== "virtual") throw new ApiError(400, "Select a virtual provider");
   if (source_provider && (await provider(app, source_provider)).adapter === "virtual")

@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertRejects } from "@std/assert";
 import { lines, remove } from "@qino/qino/fin.invoice";
 import { setTransport } from "@qino/qino/messaging.email";
 
@@ -19,6 +19,7 @@ test("what renews is billed in advance, one invoice per customer, and stops when
     await add("Later", 100, "2027-06-01");
 
     assertEquals(await bill(app, { until: "2027-03-31", signal: AbortSignal.abort() }), []); // aborted: none yet
+    await assertRejects(() => bill(app, { until: "soon" }), Error, "YYYY-MM-DD");
     const [id] = await bill(app, { until: "2027-03-31" });
     assertEquals((await bill(app, { until: "2027-03-31" })).length, 0); // billed once
     const items = await lines(app, id);

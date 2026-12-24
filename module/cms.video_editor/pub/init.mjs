@@ -106,7 +106,7 @@ const editColumn = (tr) => {
 
   const link = tr.querySelector("a[href*='dbFile/'], video[src*='dbFile/'], img[src*='dbFile/']");
   const href = link?.getAttribute("href") || link?.getAttribute("src") || "";
-  const idMatch = href.match(DBFILE) || tr.getAttribute("itemid")?.match(/(\d+)/);
+  const idMatch = href.match(DBFILE);
   const nameText = tr.textContent || "";
   if (!idMatch || (!VIDEO_EXT.test(href) && !VIDEO_EXT.test(nameText)) || td.firstElementChild) return;
 

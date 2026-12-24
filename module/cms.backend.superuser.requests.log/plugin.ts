@@ -295,7 +295,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
         LEFT JOIN log_ip ip         ON log.ip_id         = ip.id
         LEFT JOIN log_user_agent ua ON log.user_agent_id = ua.id
      WHERE log.id = ${id}`;
-  if (!log) return html`<div>${await t`Not found`}</div>`;
+  if (!log) return html`<div>${await t`Not found.`}</div>`;
   const badges = await ipBadges(node.app);
 
   const sess = log.sess_id ? await db.row`SELECT * FROM sess WHERE id = ${log.sess_id}` : null;

@@ -162,7 +162,7 @@ export function titled<T extends Msg>(message: string | T): T {
 
 /** All channels of linked modules. */
 export function channels(app: App): Channel[] {
-  return app.modules.linked().filter((mod) => mod.plugin.messagingChannel).map((mod) => mod.plugin.messagingChannel as Channel);
+  return app.modules.linked().map((mod) => mod.plugin.messagingChannel as Channel).filter(Boolean);
 }
 
 export function channel(app: App, name: string): Channel | undefined {

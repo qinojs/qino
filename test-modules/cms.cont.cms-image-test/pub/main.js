@@ -149,9 +149,9 @@ function updateControls(form) {
   for (const input of form.querySelectorAll("[data-c2t-auto]")) {
     const name = input.dataset.c2tAuto;
     const slider = form.querySelector(`[data-c2t-param="${name}"]`);
-    const out = input.closest("label")?.querySelector("output");
-    if (slider) slider.disabled = input.checked;
-    if (out) out.value = out.textContent = input.checked ? "auto" : "";
+    if (!slider) continue;
+    slider.disabled = input.checked;
+    if (input.checked) slider.closest("label").querySelector("output").value = "auto";
   }
 }
 

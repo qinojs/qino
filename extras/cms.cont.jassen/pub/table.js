@@ -157,7 +157,7 @@ export class CardTableCanvas {
   }
 
   #schedule() {
-    if (!this.#raf) this.#raf = requestAnimationFrame((t) => this.#frame(t));
+    this.#raf ||= requestAnimationFrame((t) => this.#frame(t));
   }
 
   #buildFelt() {
@@ -449,7 +449,7 @@ export class CardTableCanvas {
     }
 
     // Highlight center drop zone while dragging a card upward
-    if (this.#drag && this.#drag.moved && this.#drag.y < this.#height * 0.64) {
+    if (this.#drag?.moved && this.#drag.y < this.#height * 0.64) {
       ctx.save();
       ctx.strokeStyle = "rgba(250, 204, 21, 0.6)";
       ctx.fillStyle = "rgba(250, 204, 21, 0.08)";
@@ -812,7 +812,7 @@ export class CardTableCanvas {
 
     this.#canvas.addEventListener("pointermove", (e) => {
       const { x, y } = this.#point(e);
-      if (this.#drag && this.#drag.pointerId === e.pointerId) {
+      if (this.#drag?.pointerId === e.pointerId) {
         if (Math.hypot(x - this.#drag.startX, y - this.#drag.startY) > 8) this.#drag.moved = true;
         this.#drag.x = x + this.#drag.offsetX;
         this.#drag.y = y + this.#drag.offsetY;

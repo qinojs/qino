@@ -1,10 +1,10 @@
 import { html } from "@qino/pub/html.js";
 import { api } from "@qino/pub/api.js";
-import { t as translate } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 import "@qino/u2/el/fields/fields.js";
 import { confirm } from "@qino/u2/js/dialog/dialog.js";
 
-const t = translate.in("cms.cont.event");
+const t = tAll.in("cms.cont.event");
 
 export const lazy = true;
 

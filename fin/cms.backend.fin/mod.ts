@@ -16,7 +16,7 @@ export function money(amount: unknown, currency: unknown): string {
   if (FORMATS.size > 100) FORMATS.clear(); // lang comes from requests: bounded
   const format = FORMATS.getOrInsertComputed(`${lang}\0${code}`,
     () => new Intl.NumberFormat(lang, { style: "currency", currency: code }));
-  return format.format(fromMinor(Number(amount), code));
+  return format.format(fromMinor(Number(amount), code) + 0); // a negated zero (-0) is written without a sign
 }
 
 const nowrap = (text: string) => html`<span style="white-space:nowrap">${text}</span>`;

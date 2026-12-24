@@ -55,7 +55,7 @@ export async function fetchJson(name: string, url: string,
 
 /** Every provider declared by a linked module. */
 function providers(app: App) {
-  return app.modules.linked().filter((mod) => mod.plugin.socialProvider).map((mod) => mod.plugin.socialProvider as Provider);
+  return app.modules.linked().map((mod) => mod.plugin.socialProvider as Provider).filter(Boolean);
 }
 
 function provider(app: App, name: string) {
@@ -63,8 +63,8 @@ function provider(app: App, name: string) {
 }
 
 /** Every target the connected providers currently offer. */
-export async function targets(app: App): Promise<Target[]> {
-  return (await Promise.all(providers(app).map(async (provider) => {
+export async function targets(app: App, from: Provider[] = providers(app)): Promise<Target[]> {
+  return (await Promise.all(from.map(async (provider) => {
     try { return (await provider.targets(app)).map((target) => ({ ...target, provider: provider.name })); }
     catch (e) {
       console.warn(`social.${provider.name}: targets failed —`, errMsg(e));
@@ -114,7 +114,7 @@ export async function ingest(app: App, providerName: string, remote: Post[]): Pr
 
 /** Pull all or selected connected targets. Providers without pull sync simply have no `sync`. */
 export async function sync(app: App, selected?: Target | Target[]): Promise<number> {
-  const list = selected ? [selected].flat() : await targets(app);
+  const list = selected ? [selected].flat() : await targets(app, providers(app).filter((p) => p.sync));
   let added = 0;
   for (const target of list) {
     const p = provider(app, target.provider);

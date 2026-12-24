@@ -12,7 +12,7 @@
           "folder": { "type": "string", "maxLength": 120, "default": "", "x-index": true },
           "updated": { "type": "integer", "default": 0 }
         },
-        "required": ["file_id", "alt", "title", "copyright", "folder", "updated"]
+        "required": ["file_id", "title", "copyright", "folder", "updated"]
       }
     }
   }

@@ -207,7 +207,7 @@ const BINARIES: Binary[] = [
 
 async function runInstall(platform: Platform, bin: Binary) {
   const cmd = bin.install[platform];
-  if (!cmd) return `No install command for platform "${platform}"`;
+  if (!cmd) return { error: `No install command for platform "${platform}"` };
   const [prog, ...args] = cmd.split(" ");
   if (prog === "apt") args.unshift("-y");
   try {
@@ -219,12 +219,11 @@ async function runInstall(platform: Platform, bin: Binary) {
     const out = DECODER.decode(stdout).trim();
     const err = DECODER.decode(stderr).trim()
       .split("\n").filter(l => !l.startsWith("WARNING:")).join("\n").trim();
-    const success = code === 0 || code === 100;
-    if (!success) return `Error (exit ${code}):\n${err || out}`;
+    if (code) return { error: `Exit ${code}:\n${err || out}` };
     FileTransformer.resetCapabilityCache();
-    return (out || err).split("\n").findLast(Boolean) ?? "Done.";
+    return { output: (out || err).split("\n").findLast(Boolean) ?? "Done." };
   } catch (e) {
-    return `Failed to run "${cmd}": ${errMsg(e)}`;
+    return { error: `Failed to run "${cmd}": ${errMsg(e)}` };
   }
 }
 
@@ -341,7 +340,7 @@ async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown
     const bin = BINARIES.find(b => b.id === vars.install_binary);
     if (!bin) return JSON.stringify({ error: "Unknown binary" });
     const platform = await detectPlatform();
-    return JSON.stringify({ output: await runInstall(platform, bin) });
+    return JSON.stringify(await runInstall(platform, bin));
   }
 
   if (vars.clear_cache) {

@@ -54,11 +54,11 @@ initNode("backend.superuser.db.processes", (el, { signal }) => {
   live?.addEventListener("change", () => live.checked ? start() : stop());
   if (live?.checked) start();
 
-  // kill: sleeping connections have no running query → drop the whole connection (hard)
+  // kill: sleeping (MySQL) or idle (Postgres) connections have no running query → drop the whole connection (hard)
   el.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-kill]");
     if (!btn) return;
-    const hard = btn.closest("tr")?.dataset.command === "Sleep" ? 1 : 0;
+    const hard = /^(Sleep|idle)/.test(btn.closest("tr")?.dataset.command) ? 1 : 0;
     btn.disabled = true;
     await node.api.post({ kill: btn.dataset.kill, hard });
     refresh();

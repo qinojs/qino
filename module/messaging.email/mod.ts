@@ -3,7 +3,7 @@ import {
   attachmentFile, ChannelError, contactRecipients, delivered, redeemCode, requestCode, send as dispatch, titled, unsubscribeHeaders,
 } from "@qino/qino/messaging";
 
-import { addressOf, formatAddress } from "./lib/address.ts";
+import { addressOf } from "./lib/address.ts";
 import { defaults } from "./lib/settings.ts";
 import { createMessage, transport } from "./lib/transport.ts";
 
@@ -50,7 +50,7 @@ async function deliver(app: App, rows: Row[], msg: Msg & { replyTo?: string }, {
   if (!config.address) throw new ChannelError("Email has no system address. Set messaging.email.address.");
   const debug = config.debugTo ? addressOf(config.debugTo) : null;
   const detour = debug ? `redirected to debug address ${debug.address}` : undefined;
-  const from = formatAddress({ address: config.address, name: config.name });
+  const from = { address: config.address, name: config.name || undefined };
   const domain = config.address.split("@").pop();
   let sent = 0;
   for (const row of rows) {
@@ -66,7 +66,7 @@ async function deliver(app: App, rows: Row[], msg: Msg & { replyTo?: string }, {
     const failure = await transmit(mailer, {
       messageId,
       from,
-      to: formatAddress(debug ?? { address, name: nameOf(row) }),
+      to: debug ?? { address, name: nameOf(row) },
       replyTo: msg.replyTo || config.replyTo || undefined,
       subject: debug ? `Debug! ${msg.title}` : msg.title,
       content: html ? { html, text } : { text },

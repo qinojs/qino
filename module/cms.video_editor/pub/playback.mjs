@@ -335,8 +335,8 @@ export class PlaybackEngine extends EventTarget {
         }
 
         src.connect(gain).connect(master);
-        // AudioBufferSourceNode.start duration is in real-time output seconds (not multiplied by playbackRate)
-        src.start(startAt, srcOffset, playDur);
+        // the duration of start() counts seconds of the source, not of the output
+        src.start(startAt, srcOffset, playDur * speed);
         this.#audioNodes.push(src);
       }
     }

@@ -48,9 +48,9 @@ export const api: ApiTree = {
       description: "Invoices, newest first, drafts too",
       access: Access.SUPERUSER,
       query: s.object({
-        status: s.optional(s.string().describe("draft, open, paid, credited, uncollectible, canceled")),
-        type: s.optional(s.string().describe("invoice, credit_note, proforma, reminder")),
-        direction: s.optional(s.string().describe("out: issued, in: received")),
+        status: s.optional(s.enum(["draft", "open", "paid", "credited", "uncollectible", "canceled"])),
+        type: s.optional(s.enum(["invoice", "credit_note", "proforma", "reminder"])),
+        direction: s.optional(s.enum(["out", "in"]).describe("out: issued, in: received")),
         ...OF_USER,
         offset: s.optional(s.number()),
       }),
@@ -72,14 +72,10 @@ export const api: ApiTree = {
       access: Access.SUPERUSER,
       input: s.object({
         ...VALUES,
-        direction: s.optional(s.string().describe("out (default): we issue it, in: we received it")),
-        type: s.optional(s.string().describe("invoice (default), or proforma: a pro forma invoice")),
+        direction: s.optional(s.enum(["out", "in"]).describe("out (default): we issue it, in: we received it")),
+        type: s.optional(s.enum(["invoice", "proforma"]).describe("invoice (default), or proforma: a pro forma invoice")),
       }),
-      execute: (values: Params, ctx: Ctx) => {
-        const direction = values.direction === "in" ? "in" : "out";
-        const type = values.type === "proforma" ? "proforma" : "invoice";
-        return create(ctx.app, { ...values, direction, type } as Parameters<typeof create>[1]);
-      },
+      execute: (values: Params, ctx: Ctx) => create(ctx.app, values as Parameters<typeof create>[1]),
     },
   },
 

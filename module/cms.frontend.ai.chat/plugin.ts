@@ -46,7 +46,7 @@ export const api: ApiTree = {
       description: "What changed on a page since a change: the nodes, each with its parent (none when deleted), " +
         "and the last change.",
       access: Access.USER,
-      input: s.object({ page: s.number(), after: s.optional(s.number()) }),
+      query: s.object({ page: s.number(), after: s.optional(s.number()) }),
       execute: ({ page, after }: { page: number; after?: number }, ctx: Ctx) => changed(ctx, page, after),
     },
   },

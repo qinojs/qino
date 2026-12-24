@@ -1,13 +1,13 @@
 // The setup bar: choices beside the real page, which shows each one at once. Nothing is stored before "Apply".
 import { api } from "@qino/pub/api.js";
 import { html } from "@qino/pub/html.js";
-import { t as T } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 
 import { alike, dominant, isDark, palettes, toOklch } from "./colors.js";
 import { backVars, isPattern } from "./backs.js";
 import { add, chance, CHOICES, COLORS, family, fontVars, HUES, MANY, PAIRS, samples, words } from "./design.js";
 
-const t = T.in("cms.layout.studio.1");
+const t = tAll.in("cms.layout.studio.1");
 
 const TITLES = {
   nav: t`Position`, scheme: t`Light or dark`, contrast: t`Contrast`, width: t`Content width`, head: t`Header`, foot: t`Footer`, brand: t`Logo and name`,

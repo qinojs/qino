@@ -88,6 +88,7 @@ export const api: ApiTree = {
     },
     node: {
         ":node": {
+            paramSchema: s.number(),
             get: {
                 description: "Read version log for a node and its contents.",
                 access: Access.USER,
@@ -97,6 +98,7 @@ export const api: ApiTree = {
     },
     log: {
         ":log": {
+            paramSchema: s.number(),
             get: {
                 description: "Read details of a version log entry.",
                 access: Access.USER,

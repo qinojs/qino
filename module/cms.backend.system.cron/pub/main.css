@@ -7,7 +7,6 @@
   & .-jobs td { vertical-align: top; }
   /* inactive = the declaring module is no longer linked; the row stays for diagnostics */
   & tr[data-inactive] { opacity: .5; }
-  & .-jobs small { color: var(--color-dimmed); }
   & .-state { white-space: nowrap; }
   & .-error { color: var(--red); max-width: 28rem; white-space: pre-wrap; }
 }

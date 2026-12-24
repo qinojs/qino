@@ -134,7 +134,7 @@ export const api: ApiTree = {
       description: "Quick-jump search across backend pages, CMS pages, and users for the Cmd+K command palette",
       access: Access.USER,
       guard: backendUser,
-      input: s.object({ q: s.optional(s.string()) }),
+      query: s.object({ q: s.optional(s.string()) }),
       execute: async ({ q: rawQ }: { q?: string }, ctx: Ctx) => {
         const q = (rawQ ?? "").trim().toLowerCase();
         const cm = cms(ctx.app);

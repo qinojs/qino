@@ -1,10 +1,10 @@
 import { api } from "@qino/pub/api.js";
-import { t as translate } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 import { SelectorObserver } from "@qino/u2/js/SelectorObserver/SelectorObserver.js";
 
 import { colors } from "./sources.js";
 
-const t = translate.in("cms.backend.calendar");
+const t = tAll.in("cms.backend.calendar");
 
 new SelectorObserver({ on: async (el) => {
   const status = el.querySelector("[role=status]"), list = el.querySelector("ol");

@@ -4,6 +4,7 @@
   "dependencies": [
     "core",
     "cms",
+    "seo",
     "wp.shop_extras"
   ],
   "files": [

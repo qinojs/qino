@@ -31,7 +31,7 @@ initNode("backend.superuser.dbfiles", (el) => {
       const r = await node.api.post({ id: extract.dataset.extract, extract_text: 1 });
       extract.disabled = false;
       if (r?.error) return alert(r.error); // a tool broke or timed out
-      if (!r?.text) return alert(t`No text could be extracted from this file.`); // nothing here to index
+      if (!r?.text) return alert(await t`No text could be extracted from this file.`); // nothing here to index
       cms.reloadNode(nid, { id: extract.dataset.extract }); // the api request has no ?id=, so pass it
       return;
     }

@@ -71,6 +71,7 @@ export async function notifyIndexNow(
     method: "POST",
     headers: { "Content-Type": "application/json; charset=utf-8" },
     body: JSON.stringify({ host: first.host, key, keyLocation, urlList: clean }),
+    signal: AbortSignal.timeout(30_000),
   });
   return { ok: res.ok, status: res.status, count: clean.length };
 }

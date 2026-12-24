@@ -1,4 +1,4 @@
-import { Access, s } from "@qino/qino";
+import { Access, s, unixTime } from "@qino/qino";
 
 import type { ApiTree, Params, Ctx } from "@qino/qino";
 
@@ -11,7 +11,7 @@ export const api: ApiTree = {
       execute: (_: unknown, ctx: Ctx) =>
         ctx.app.db.query`SELECT t.client_id, c.name, MIN(t.created) AS since, MAX(t.expires) AS until
           FROM oauth_token t LEFT JOIN oauth_client c ON c.id = t.client_id
-          WHERE t.usr_id = ${ctx.userId} AND t.kind <> ${"code"}
+          WHERE t.usr_id = ${ctx.userId} AND t.kind <> ${"code"} AND t.expires >= ${unixTime()}
           GROUP BY t.client_id, c.name ORDER BY since DESC`,
     },
   },

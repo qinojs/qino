@@ -1,6 +1,8 @@
 import { finPanel } from "../../cms.backend.fin/pub/panel.js";
-import { t } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
+
+const t = tAll.in("fin");
 
 initNode("backend.fin.invoice", (el) => {
   const { node, execute, fields, files, filter } = finPanel(el);

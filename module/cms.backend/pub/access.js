@@ -1,9 +1,9 @@
 import { api } from "@qino/pub/api.js";
 import { html } from "@qino/pub/html.js";
-import { t as translate } from "@qino/pub/t.js";
+import { t as tAll } from "@qino/pub/t.js";
 import { SelectorObserver } from "@qino/u2/js/SelectorObserver/SelectorObserver.js";
 
-const t = translate.in("cms.backend");
+const t = tAll.in("cms.backend");
 const local = (seconds) => {
   const date = new Date(seconds * 1000);
   return new Date((seconds - date.getTimezoneOffset() * 60) * 1000).toISOString().slice(0, 19);
@@ -42,7 +42,7 @@ new SelectorObserver({ on: async (el) => {
       <div data-group-search hidden><search><input type=search data-search aria-label="${t`Search groups`}" placeholder="${t`Search groups`}"></search></div>
       <div data-grants tabindex=0 style="padding:0;overflow:auto;max-block-size:24rem" ${access === null ? "hidden" : ""}></div>`
         : html.async`<p>${access === null ? t`Inherited` : vs.public ? t`Public access` : t`Restricted access`}</p>`}
-      <div><details data-schedule ${vs.onlineStart || vs.onlineEnd ? "open" : ""}>
+      <div><details ${vs.onlineStart || vs.onlineEnd ? "open" : ""}>
         <summary>${t`Publication period`}</summary>
         <table class="u2-table -NoSideGaps" style="padding:0"><tbody>
           ${[["onlineStart", t`Visible from`], ["onlineEnd", t`Visible until`]].map(([field, label]) => html.async`<tr>

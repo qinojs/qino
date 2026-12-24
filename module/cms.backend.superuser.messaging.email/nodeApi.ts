@@ -24,7 +24,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     }
     if (vars.inboundTest) {
       await receive(app, { probe: true });
-      return { ok: true, message: await t`Connected.` };
+      return { ok: true, message: await t`Connected` };
     }
     if (vars.contactAdd) {
       const { usr, address } = vars.contactAdd as { usr: string; address: string };

@@ -3,7 +3,8 @@
   "description": "Backend UI to manage categories, tags, and custom taxonomies.",
   "dependencies": [
     "cms.backend",
-    "wp.taxonomy"
+    "wp.taxonomy",
+    "wp.workflow"
   ],
   "files": [
     "locale/de.json",

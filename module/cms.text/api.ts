@@ -209,7 +209,7 @@ export const api: ApiTree = {
         get: {
           description: "Read text history for a language",
           access: Access.USER,
-          input: s.object({ lang: s.string().describe("Language code, e.g. \"de\"") }),
+          query: s.object({ lang: s.string().describe("Language code, e.g. \"de\"") }),
           execute: ({ text, lang }: Params, ctx: Ctx) => service(ctx).history(Number(text), String(lang)),
         },
       },
