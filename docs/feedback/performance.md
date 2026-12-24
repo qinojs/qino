@@ -6,8 +6,8 @@ Remaining server and frontend/browser performance improvements measured against 
 
 1. **Enable bfcache via `Cache-Control: no-cache` on public GETs (`!ctx.user`)**  
    [App.ts#L214](../../module/core/lib/App.ts#L214) currently sets `no-cache, no-store` on all HTML responses, which disables Chrome bfcache. Switching unauthenticated GET responses to `no-cache` enables `pageshow.persisted === true` (**0 ms** back/forward navigation).
-2. **Do not load `cms/pub/js/cms.js` for anonymous visitors**  
-   [standard.2](../../module/cms.layout.standard.2/plugin.ts#L32), [houdini](../../module/cms.layout.houdini/plugin.ts#L44), [claude1](../../module/cms.layout.claude1/plugin.ts#L32) and [system](../../module/cms.layout.system/plugin.ts#L12) add it unconditionally, even though `cms.frontend` already loads it in edit mode. Removing it saves **−16 KB, −5 requests, 0 ms JS** (and drops `<script type=importmap>` + `<script id=qino-data>` when no other scripts are present). Pages with interactive modules still need it: #298.
+2. **`cms/pub/js/cms.js` still reaches most anonymous visitors**  
+   Only [system](../../module/cms.layout.system/plugin.ts#L12) still adds it as a layout, but scripts import it for `initNode`: [houdini](../../module/cms.layout.houdini/pub/main.js#L1), [studio.1](../../module/cms.layout.studio.1/pub/main.js#L1) and [lang.choose](../../module/cms.cont.lang.choose/pub/main.js#L2), which is in the starter. Measured on `claude1` without such a script: 1 instead of 6 own JS files, 2.3 instead of 16 KB. The rest is #298.
 3. **Drop `u2/auto.js` in finished layouts**  
    Loaded by [standard.2](../../module/cms.layout.standard.2/plugin.ts#L28), [standard.1](../../module/cms.layout.standard.1/plugin.ts#L20), [deck.1](../../module/cms.layout.deck.1/plugin.ts#L20), [houdini](../../module/cms.layout.houdini/plugin.ts#L27), [claude1](../../module/cms.layout.claude1/plugin.ts#L23) and [system](../../module/cms.layout.system/plugin.ts#L11). Its cost, unbundled CSS and expensive CSS rules are tracked in [u2](../../../../u2/docs/feedback/performance.md).
 4. **`backdrop-filter: blur` in layouts**  

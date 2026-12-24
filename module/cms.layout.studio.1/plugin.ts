@@ -47,8 +47,7 @@ export const templatePlaceholders: Record<string, TemplatePlaceholder<Node>> = {
 };
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  const { styles, inlineStyles, scripts, link } = ctx.res.html;
-  scripts.add(ctx.req.moduleUrl + "cms/pub/js/cms.js");
+  const { styles, inlineStyles, link } = ctx.res.html;
   u2.pin(ctx, U2_VERSION);
   u2.assets(ctx, U2_ASSETS);
   // their media keeps them from blocking the first paint; norm and base are layered, so order is no matter

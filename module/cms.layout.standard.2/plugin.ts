@@ -29,7 +29,6 @@ const U2_ASSETS = [
 ];
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  ctx.res.html.scripts.add(ctx.req.moduleUrl + "cms/pub/js/cms.js");
   if (await node.edit()) await codeFiles(node).create();
 
   const version = u2Version(await node.cms.layoutPage(node.module!.name));
