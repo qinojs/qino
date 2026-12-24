@@ -10,7 +10,7 @@ initNode("backend.superuser.security.auth.api_keys", (el) => {
     user.disabled = button.disabled = true;
     msg.value = "";
     try {
-      if (fn) await fn();
+      await fn?.();
       await cms.reloadPart(nid, "list", { usr_id: user.value });
     } catch (err) { msg.value = err.message; }
     finally {

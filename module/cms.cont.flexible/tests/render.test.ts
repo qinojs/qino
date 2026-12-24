@@ -1,5 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
+import { html } from "@qino/qino";
 import { assertEquals } from "@qino/qino/tests";
 
 import { cms } from "../plugin.ts";
@@ -27,11 +28,11 @@ test("cms.cont.flexible: render concatenates child html", async () => {
   const node = {
     app: appWith(""),
     conts: () => [
-      { html: () => "<p>A</p>" },
-      { html: () => "<p>B</p>" },
+      { html: () => html`<p>A</p>` },
+      { html: () => html`<p>B</p>` },
     ],
   };
-  assertEquals(await cms.node.render(node as any), "<div><p>A</p><p>B</p></div>");
+  assertEquals(String(await cms.node.render(node as any)), "<div><p>A</p><p>B</p></div>");
 });
 
 test("cms.cont.flexible: render initializes default child when empty", async () => {
@@ -41,14 +42,14 @@ test("cms.cont.flexible: render initializes default child when empty", async () 
   const node = {
     app: appWith("cms.cont.text"),
     settings,
-    conts: () => initialized ? [{ html: () => "<p>Init</p>" }] : [],
+    conts: () => initialized ? [{ html: () => html`<p>Init</p>` }] : [],
     cont: (_name: string, module: string) => {
       calls.push(module);
       initialized = true;
     },
   };
   // a render var cannot choose the module, only the site setting does
-  assertEquals(await (cms.node.render as any)(node, { vars: { "init-child-module": "cms.backend.superuser.db" } }), "<div><p>Init</p></div>");
+  assertEquals(String(await (cms.node.render as any)(node, { vars: { "init-child-module": "cms.backend.superuser.db" } })), "<div><p>Init</p></div>");
   assertEquals(calls, ["cms.cont.text"]);
   assertEquals(settings.__inited(), true); // remembered, so the next render does not start over
   assertEquals(settings["default module"](), "cms.cont.text"); // the panel's picker starts there
@@ -62,6 +63,6 @@ test("cms.cont.flexible: an emptied container stays empty", async () => {
     conts: () => [],
     cont: (_name: string, module: string) => void calls.push(module),
   };
-  assertEquals(await cms.node.render(node as any), "<div></div>");
+  assertEquals(String(await cms.node.render(node as any)), "<div></div>");
   assertEquals(calls, []);
 });

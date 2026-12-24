@@ -30,7 +30,7 @@ function logRefColumns(db: App["db"]): { table: string; col: string }[] {
   const out = [];
   const tables = db.schema.properties as Record<string, { additionalProperties?: { properties?: Record<string, unknown> } }>;
   for (const [table, def] of Object.entries(tables)) {
-    const cols = def?.additionalProperties?.properties ?? {};
+    const cols = def.additionalProperties?.properties ?? {};
     for (const col of ["log_id", "log_id_ch"]) if (cols[col]) out.push({ table, col });
   }
   return out;

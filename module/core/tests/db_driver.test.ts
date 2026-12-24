@@ -1,11 +1,14 @@
 import { test } from "node:test";
 import { assertEquals, assertThrows } from "./deps.ts";
-import { DbDriver, pgTypes } from "../lib/db/DbDriver.ts";
+import { drivers } from "../lib/db/drivers.ts";
+import { pgTypes } from "../lib/db/PostgresDriver.ts";
 import { Db } from "../lib/db/Db.ts";
 import { fs } from "../lib/fs.ts";
 
+import type { DbDriver } from "../lib/db/DbDriver.ts";
+
 test("PostgreSQL driver exposes its dialect and escapes identifiers", async () => {
-  const driver = DbDriver.from("postgresql://qino:secret@localhost/qino");
+  const driver = drivers.from("postgresql://qino:secret@localhost/qino");
   assertEquals(driver.dialect, "postgres");
   assertEquals(driver.quoteId('a"b'), '"a""b"');
   await driver.close();
@@ -22,14 +25,14 @@ test("PostgreSQL dates come as text, like on the other backends; other types par
 });
 
 test("MySQL driver exposes its dialect and escapes identifiers", async () => {
-  const driver = DbDriver.from("mysql://qino:secret@localhost/qino");
+  const driver = drivers.from("mysql://qino:secret@localhost/qino");
   assertEquals(driver.dialect, "mysql");
   assertEquals(driver.quoteId("a`b"), "`a``b`");
   await driver.close();
 });
 
 test("DB driver rejects unsupported connection strings", () => {
-  assertThrows(() => DbDriver.from("mysql:host=localhost;dbname=qino"));
+  assertThrows(() => drivers.from("mysql:host=localhost;dbname=qino"));
 });
 
 test("a schema boolean survives a dialect without a boolean type", async () => {
@@ -66,7 +69,7 @@ test("a schema boolean survives a dialect without a boolean type", async () => {
 });
 
 test("SQLite keeps concurrent access out of an open transaction", async () => {
-  const driver = DbDriver.from("sqlite:");
+  const driver = drivers.from("sqlite:");
   await driver.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
 
   // Transaction inserts then rolls back; it awaits inside, so an outside write
@@ -90,7 +93,7 @@ test("SQLite keeps concurrent access out of an open transaction", async () => {
 
 test("SQLite: a transaction awaiting an outside read does not block", async () => {
   const dir = await fs.tempDir();
-  const driver = DbDriver.from(`sqlite:${dir}/app.sqlite`);
+  const driver = drivers.from(`sqlite:${dir}/app.sqlite`);
   try {
     await driver.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
     const read = () => driver.query("SELECT v FROM t");
@@ -146,7 +149,7 @@ test("afterCommit defers side effects to the outermost commit", async () => {
 });
 
 test("a write escaping its transaction does not run on the finished one", async () => {
-  const driver = DbDriver.from("sqlite:");
+  const driver = drivers.from("sqlite:");
   await driver.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
 
   // Node settings save via a debounced setTimeout: the ALS context of the transaction is
@@ -173,9 +176,9 @@ test("close() is idempotent, so `await using` can close what a test already clos
 });
 
 test("A transaction on a pool takes its connection after transaction:before", async () => {
-  const from = DbDriver.from, order: string[] = [];
+  const from = drivers.from, order: string[] = [];
   const transaction = (fn: () => unknown) => (order.push("connection"), fn());
-  DbDriver.from = () => ({ dialect: "mysql", oneConnection: false, transaction }) as unknown as DbDriver;
+  drivers.from = () => ({ dialect: "mysql", oneConnection: false, transaction }) as unknown as DbDriver;
   try {
     const db = new Db("mysql://x");
     let ready!: () => void;
@@ -187,12 +190,12 @@ test("A transaction on a pool takes its connection after transaction:before", as
     ready();
     await done;
     assertEquals(order, ["connection", "connection"]); // nested: joins, without waiting again
-  } finally { DbDriver.from = from; }
+  } finally { drivers.from = from; }
 });
 
 test("SQLite creates the directory of its file", async () => {
   const dir = await fs.tempDir();
-  const driver = DbDriver.from(`sqlite:${dir}/data/new/app.sqlite`);
+  const driver = drivers.from(`sqlite:${dir}/data/new/app.sqlite`);
   try {
     assertEquals(await fs.isFile(`${dir}/data/new/app.sqlite`, { ttl: 0 }), true);
   } finally {
@@ -202,7 +205,7 @@ test("SQLite creates the directory of its file", async () => {
 });
 
 test("SQLite: a timeout never lends the open transaction to another caller", async () => {
-  const driver = DbDriver.from("sqlite:");
+  const driver = drivers.from("sqlite:");
   await driver.exec("CREATE TABLE t (v TEXT)");
   const started = Promise.withResolvers<void>(), resume = Promise.withResolvers<void>();
   const original = globalThis.setTimeout;

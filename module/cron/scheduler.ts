@@ -204,9 +204,9 @@ export function status(app: App): ReturnType<Scheduler["status"]> { return of(ap
 /** Jobs declared by linked modules, sorted by id. */
 function collect(app: App, timeZone: string) {
   const ret = [];
-  for (const mod of app.modules.linked().toSorted((a, b) => a.name.localeCompare(b.name))) {
-    const declared = mod.plugin.cron as Jobs | undefined;
-    if (declared == null) continue;
+  const mods = app.modules.linked().filter((mod) => mod.plugin.cron != null);
+  for (const mod of mods.sort((a, b) => a.name.localeCompare(b.name))) {
+    const declared = mod.plugin.cron as Jobs;
     if (typeof declared !== "object" || Array.isArray(declared)) throw new Error(`Module "${mod.name}": cron must be an object`);
     for (const name of Object.keys(declared).sort()) {
       if (!/^[\w.-]+$/.test(name)) throw new Error(`Module "${mod.name}": invalid cron job name "${name}"`);

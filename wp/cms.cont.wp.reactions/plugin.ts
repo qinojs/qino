@@ -29,7 +29,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   if (typeof vars.wp_react === "string" && KINDS.some((k) => k.key === vars.wp_react)) {
     const kind = vars.wp_react;
     const sessKey = `${page.id}_${kind}`;
-    const already = !!ctx.sess?.data.wpReact[sessKey]();
+    const already = !!ctx.sess.data.wpReact[sessKey]();
     if (already) {
       await db.exec`UPDATE wp_reaction SET count = CASE WHEN count > 0 THEN count - 1 ELSE 0 END WHERE page_id = ${page.id} AND kind = ${kind}`;
     } else {
@@ -37,7 +37,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       if (exists) await db.exec`UPDATE wp_reaction SET count = count + 1 WHERE page_id = ${page.id} AND kind = ${kind}`;
       else await db.exec`INSERT INTO wp_reaction (page_id, kind, count) VALUES (${page.id}, ${kind}, ${1})`;
     }
-    ctx.sess?.data.wpReact[sessKey](!already);
+    ctx.sess.data.wpReact[sessKey](!already);
   }
 
   const [map, labels] = await Promise.all([
@@ -47,7 +47,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   return html`<form method=post class="wp-reactions u2-width">${node.cms.formFields(node)}
     ${KINDS.map((k, i) => {
-      const reacted = !!ctx.sess?.data.wpReact[`${page.id}_${k.key}`]();
+      const reacted = !!ctx.sess.data.wpReact[`${page.id}_${k.key}`]();
       return html`<button name=wp_react value="${k.key}"${reacted ? html` aria-pressed=true` : ""}>${html.raw(k.svg)}<span>${labels[i]}</span><span class=-count>${map.get(k.key) ?? 0}</span></button>`;
     })}
   </form>`;

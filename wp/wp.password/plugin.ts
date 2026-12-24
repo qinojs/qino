@@ -33,7 +33,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (!protectedIds.has(page.id)) return;
 
     // Editors/admins and already-unlocked sessions bypass the visitor password gate.
-    if (ctx.sess?.data.wpPassword[String(page.id)]() || await page.access() >= 2) return;
+    if (ctx.sess.data.wpPassword[String(page.id)]() || await page.access() >= 2) return;
 
     const lock = await app.db.row`SELECT password_hash, hint FROM wp_page_password WHERE page_id = ${page.id}`;
     if (!lock) return;

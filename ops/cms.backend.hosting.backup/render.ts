@@ -17,7 +17,7 @@ const socketOf = async (app: App) => String(await app.settings[manifest.name].so
 
 /** Stream a file the api dumped (`?download=<token>`), otherwise render the backup panel. */
 export async function render(node: Node): Promise<HtmlString> {
-  const token = getCtx()?.req.query.download;
+  const token = getCtx().req.query.download;
   if (token) {
     const f = await call(await socketOf(node.app), "download", { token }) as { file: string; name: string; size: number; isDir: boolean };
     const stream = createReadStream(f.file);

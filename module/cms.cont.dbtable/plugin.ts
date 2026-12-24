@@ -371,7 +371,7 @@ async function handleRoute(app: App, ctx: Ctx, name: string, id: number) {
   }
 
   if (ctx.req.method !== "POST") return;
-  if (!isTrustedOrigin(ctx.req) || !safeEqual(ctx.req.headers.get("x-csrf-token") ?? "", ctx.csrfToken)) throw new Output("csrf", { status: 403 });
+  if (!isTrustedOrigin(ctx.req) || !safeEqual(ctx.req.header("x-csrf-token"), ctx.csrfToken)) throw new Output("csrf", { status: 403 });
   const q = await Query.of(node, { id: query.id });
   const f = q?.fields.get(String(query.field)), file = await ctx.req.files.file;
   // only a row the list reaches

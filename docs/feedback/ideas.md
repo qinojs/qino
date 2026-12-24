@@ -134,6 +134,8 @@ Health-Checks werden im Backend-Panel gerendert ([qino/module/cms.backend.system
 
 Vorschlag: `/api/core/health` oder ein Core-/System-Endpoint mit minimalem Status und optional detaillierten Checks fuer Superuser.
 
+Dazu gehört auch eine Meldung von sich aus: Schlägt ein Check an, erfährt es niemand, der nicht ins Backend schaut. `projects/zuschlagen.ch/module/tender/healthChecks.ts` schickt darum selbst eine Mail (`alarm()`).
+
 ### 12. Request-Body und Query nur auf Wunsch loggen
 
 Core serialisiert standardmaessig den kompletten geparsten Body ins Log und persistiert die volle URL
@@ -517,3 +519,27 @@ Vorschlag: Tags als benannte Presets im Options-Objekt modellieren oder zwei Met
 ### `cms.cont.lang.choose` verliert die Query
 
 Der Baustein verlinkt nur [page.url(l)](../../module/cms.cont.lang.choose/plugin.ts#L71). Auf Seiten, deren Inhalt an Parametern hängt (Suche, Detail), landet man nach dem Sprachwechsel auf der leeren Seite. Setzt der Inhalt eigene `hreflang`-Links (`ctx.res.html.link`), könnte der Umschalter diese verwenden. Umweg in `projects/zuschlagen.ch/module/cms.cont.tender/pub/main.js`.
+
+### `mcp`: öffentliche Werkzeuge ohne Anmeldung
+
+[mcpFetch()](../../module/mcp/mod.ts#L25) weist jeden ohne Bearer ab, auch wenn ein Endpunkt mit `access: () => true` für alle offen ist. Für ein öffentliches Angebot baut `projects/zuschlagen.ch/module/tender.mcp/plugin.ts` das Protokoll deshalb ein zweites Mal.
+
+Vorschlag: Wer nicht angemeldet ist, bekommt nur, was er nach `access` ohnehin darf. Hat die App nichts Offenes, bleibt es beim 401, damit Clients weiterhin die Anmeldung finden. Dazu `serverInfo.name` und `instructions` je App.
+
+### Ein Feed-Baustein wie `ics()` im Kalender
+
+RSS wird an drei Orten von Hand zusammengesetzt: [cms.cont.blog](../../module/cms.cont.blog/plugin.ts#L158), [cms.cont.wp.blog](../../wp/cms.cont.wp.blog/plugin.ts#L182) und `projects/zuschlagen.ch/module/cms.cont.tender/lib/feed.ts`. Für Kalender gibt es dagegen `ics(entries, …)` in `calendar`. Dasselbe für Einträge mit Titel, Adresse, Datum und Text würde alle drei ersetzen.
+
+### Eingehende Mails weiterleiten
+
+`messaging.email` liest das Postfach ins Journal, dort muss aber jemand nachsehen. Wer sein eigenes Postfach weiterbenutzt, braucht eine Weiterleitung. `projects/zuschlagen.ch/module/tender/lib/post.ts` baut sie selbst, samt Merker, bis wohin weitergeleitet ist. Als Einstellung (`inbound.forward`) wäre sie für jede Site nützlich.
+
+### Unzustellbare Adressen auch ohne Benutzer erkennen
+
+Ein Massenversand lässt Adressen mit Fehler weg, aber nur über [usr_contact](../../module/messaging/lib/contact.ts#L15). Bei `{ email }` ohne Benutzer steht der Fehler nur an der Zustellung, und jeder weitere Versand geht wieder an die tote Adresse. `projects/zuschlagen.ch/module/tender/lib/watch.ts` (Zweig `after-first-mail`) schaut darum selbst in `message_delivery` nach. Eine Funktion wie `reachable(app, address)` in `messaging` wäre der passende Ort.
+
+### Geänderte Übersetzungen eines Moduls nachziehen
+
+Neue Texte aus `locale/*.json` kommen beim Start in die Datenbank, geänderte nicht, damit Bearbeitungen im Backend bleiben. Ein Modul kann seine eigenen Texte so nach der Installation nicht mehr verbessern. `projects/zuschlagen.ch/texts.ts` schreibt sie darum direkt in `smalltext_lang`.
+
+Vorschlag: den ausgelieferten Text mitspeichern. Ist der aktuelle noch gleich, wurde nichts bearbeitet und der neue darf ihn ersetzen.

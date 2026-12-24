@@ -4,13 +4,13 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { DbTable } from "./DbTable.ts";
 import { snapshotDirty } from "./DbRow.ts";
 import { sql, isTemplate, render, resolveSql, mysqlDialect, sqliteDialect, pgDialect } from "../../deps.ts";
-import { DbDriver } from "./DbDriver.ts";
+import { drivers } from "./drivers.ts";
 import { Emitter } from "../Emitter.ts";
 import { errMsg } from "../util.ts";
 import { dbEvents } from "./DbEvents.ts";
 
 import type { Sql } from "../../deps.ts";
-import type { DbDialect, ExecResult, MigrateOptions, Row } from "./DbDriver.ts";
+import type { DbDialect, DbDriver, ExecResult, MigrateOptions, Row } from "./DbDriver.ts";
 import type { DbRow } from "./DbRow.ts";
 import type { DbEvents } from "./DbEvents.ts";
 
@@ -33,7 +33,7 @@ export class Db extends Emitter<DbEvents> {
 
   constructor(conn: string) {
     super();
-    this.#driver = DbDriver.from(conn);
+    this.#driver = drivers.from(conn);
     // Dialect (quoting + placeholders) comes from item.js.
     this.#dialect = { mysql: mysqlDialect, sqlite: sqliteDialect, postgres: pgDialect }[this.#driver.dialect];
 

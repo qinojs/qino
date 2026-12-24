@@ -61,14 +61,12 @@ export default async function (widget, { node, dialogs, signal, module: fixedMod
   ]);
   // Only the direct entries — contents.get returns the whole subtree.
   const rows = (contents ?? []).map((c) => ({ id: c.id, module: c.module, title: c.title }));
-  const fixed = !!fixedModule;
   const module = fixedModule || String(settings?.['default module'] ?? '') || 'cms.cont.flexible';
   // Assignable modules plus the current one, so a module not in the picker doesn't vanish.
   const conts = (modules ?? []).filter((m) => m.kind === 'cont');
-  if (!fixed && !conts.some((m) => m.name === module)) conts.unshift({ name: module });
+  if (!fixedModule && !conts.some((m) => m.name === module)) conts.unshift({ name: module });
   conts.sort((a, b) => a.name.localeCompare(b.name));
   // Where a new entry goes — and, so the two agree, where the button that makes it sits.
-  const positionFixed = !!fixedPosition;
   const onTop = (fixedPosition || String(settings?.['add position'] ?? '') || 'bottom') === 'top';
   widget.head = t`Entries`;
   widget.badge = rows.length;
@@ -91,13 +89,13 @@ export default async function (widget, { node, dialogs, signal, module: fixedMod
     ${onTop ? addButton : ''}
     ${list}
     ${onTop ? '' : addButton}
-    ${fixed && positionFixed ? '' : html.async`<table class="u2-table -NoSideGaps">
-      ${fixed ? '' : html.async`<tr>
+    ${fixedModule && fixedPosition ? '' : html.async`<table class="u2-table -NoSideGaps">
+      ${fixedModule ? '' : html.async`<tr>
         <td>${t`Module of a new entry`}
         <td><select class=-default>${conts.map((m) =>
           html`<option value="${m.name}" ${m.name === module ? 'selected' : ''}>${short(m.name)}</option>`
         )}</select>`}
-      ${positionFixed ? '' : html.async`<tr>
+      ${fixedPosition ? '' : html.async`<tr>
         <td>${t`New entries appear`}
         <td><select class=-position>
           <option value=bottom ${onTop ? '' : 'selected'}>${t`at the end`}</option>

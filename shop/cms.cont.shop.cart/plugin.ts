@@ -16,7 +16,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   u2.assets(ctx, ["class/table/table.css", "class/unstyle/unstyle.css"]);
   const t = shopT(node.app);
   const order = await cart(ctx, false);
-  if (order) await order.reprice(); // prices as they are now
+  await order?.reprice(); // prices as they are now
   const lines = order ? await order.lines() : [];
   if (!lines.length) return html.async`<div class=-empty>${t`Your shopping cart is empty`}</div>`;
 

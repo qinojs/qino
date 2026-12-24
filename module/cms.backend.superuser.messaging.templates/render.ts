@@ -89,7 +89,7 @@ export async function overview(node: Node): Promise<HtmlString | string> {
       <div><button name=create>${t`Create`}</button></div>
     </form>
   </div>
-  ${placeholders(app, samples)}
+  ${placeholders(app, samples, rows)}
 </div>`;
 }
 
@@ -142,7 +142,7 @@ async function detail(node: Node, ctx: Ctx, name: string, channel: string) {
     </form>
   </div>
   ${preview(node, row, values)}
-  ${placeholders(app, values)}
+  ${placeholders(app, values, templates(app))}
 </div>`;
 }
 
@@ -174,11 +174,11 @@ async function preview(node: Node, row: Row, values: Computed) {
   </div>`;
 }
 
-async function placeholders(app: App, values: Computed) {
+async function placeholders(app: App, values: Computed, all: Row[] | Promise<Row[]>) {
   const t = app.t;
   const offered = new Map([...contributed(app)].map(([mod, made]) =>
     [mod, Object.keys(made).map((name) => placeholderName(mod, name)).sort()]));
-  const rows = await templates(app);
+  const rows = await all;
   const missing = channels(app).filter((c) => !rows.some((row) => row.channel === c.name && row.main));
   const [copy, textLabel, htmlLabel] = await Promise.all([t`Click to copy`, t`Text`, t`HTML`]);
 

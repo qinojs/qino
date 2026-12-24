@@ -9,7 +9,7 @@ Layers, from low to high:
 | `db.exec` | render a fragment and run it, returning an `ExecResult` | one-off **writes** (INSERT/UPDATE/DELETE) |
 | `db.table(name)` helpers | schema-aware `insert`/`update`/`ensure`/`delete`/`select` | normal row CRUD (the safe write path) |
 
-The driver (`DbDriver.from(conn)`) picks the dialect — **mysql**, **sqlite** or **pg**. A fragment
+The driver (`drivers.from(conn)`) picks the dialect — **mysql**, **sqlite** or **pg**. A fragment
 is plain data; quoting and placeholders are applied only when it is rendered, so the same code runs
 on all three.
 

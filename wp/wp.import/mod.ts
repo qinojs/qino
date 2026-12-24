@@ -417,7 +417,7 @@ export async function importWxr(
   const pageByOrigId = new Map<number, Node>();
   const pageOf = new Map<WxrItem, Node>();
   const taken = new Map<Node, { url: string; holder: number }>();
-  const pageIds: number[] = [];
+  const pageIds = new Set<number>();
   let commentCount = 0;
   let termCount = 0;
 
@@ -602,13 +602,13 @@ export async function importWxr(
         await flex.createCont({ module: "cms.cont.wp.comments" });
       }
     }
-    if (!original) pageIds.push(page.id);
+    if (!original) pageIds.add(page.id);
   }
   // the WordPress menu: what it lists is shown in the navigation, in its order; the rest is not
   const menu = parseWxrMenu(xml).map((entry) => pageByOrigId.get(entry.objectId)).filter((page) => !!page);
   if (menu.length) {
     const inMenu = new Set(menu);
-    for (const page of pageByOrigId.values()) if (page.vs.visible && !inMenu.has(page) && pageIds.includes(page.id)) await page.set("visible", false);
+    for (const page of pageByOrigId.values()) if (page.vs.visible && !inMenu.has(page) && pageIds.has(page.id)) await page.set("visible", false);
     for (const page of inMenu) {
       await page.set("visible", true);
       await (await page.parent())?.insertBefore(page);
@@ -617,7 +617,7 @@ export async function importWxr(
     // one takes its place, with its address and the redirects to it (the start page's among them)
     const byTitle = new Map(await Promise.all([...inMenu].map(async (page) => [String(await page.title(targetLang) ?? "").toLowerCase(), page] as const)));
     for (const sibling of (await parent.children({ type: "p" })).values()) {
-      if (!sibling.vs.visible || inMenu.has(sibling) || pageIds.includes(sibling.id)) continue;
+      if (!sibling.vs.visible || inMenu.has(sibling) || pageIds.has(sibling.id)) continue;
       const page = byTitle.get(String(await sibling.title(targetLang) ?? "").toLowerCase());
       if (!page) continue;
       await sibling.set("visible", false);
@@ -658,7 +658,7 @@ export async function importWxr(
       }
     }
   }
-  return { imported: pageIds.length, products, comments: commentCount, terms: termCount, media: mediaCount, pageIds, missingPages: [...missingPages], missingMedia: [...missingMedia], missingUsers: [...missingUsers] };
+  return { imported: pageIds.size, products, comments: commentCount, terms: termCount, media: mediaCount, pageIds: [...pageIds], missingPages: [...missingPages], missingMedia: [...missingMedia], missingUsers: [...missingUsers] };
 }
 
 /** The child page of that title, if there is one. */

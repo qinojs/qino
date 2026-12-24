@@ -309,7 +309,7 @@ async function editor(node: Node, ctx: Ctx, row: Row, notice: unknown) {
   const [lists, frames, me, to] = await Promise.all([
     listRows(app),
     db.col<string>`SELECT name FROM message_template WHERE channel = ${CHANNEL} ORDER BY name`,
-    db.one<string>`SELECT c.address FROM usr_contact c WHERE c.usr_id = ${ctx.userId ?? 0} AND c.type = ${CHANNEL} AND ${MAIN}`,
+    db.one<string>`SELECT c.address FROM usr_contact c WHERE c.usr_id = ${ctx.userId} AND c.type = ${CHANNEL} AND ${MAIN}`,
     here(node),
   ]);
   const members = row.reachable;

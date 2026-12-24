@@ -864,7 +864,7 @@ export class JassHub {
     const isLast = table.players.every((p) => !p.hand.length);
     const { winnerIndex, points } = scoreTrick(table.pile, table.trump, isLast);
     const winnerEntry = table.pile[winnerIndex];
-    const winner = table.players.find((p) => p.id === winnerEntry?.playerId);
+    const winner = table.players.find((p) => p.id === winnerEntry.playerId);
     if (winner) {
       winner.tricks++;
       winner.points += points;

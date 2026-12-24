@@ -1,3 +1,4 @@
+import { html } from "@qino/qino";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { Node } from "@qino/qino/cms";
@@ -43,7 +44,7 @@ async function render(node: Node) {
     }
   }
 
-  return `<div>${(await Promise.all(conts.map((c) => c.html()))).join("")}</div>`;
+  return html.async`<div>${conts}</div>`;
 }
 
 export const cms = {

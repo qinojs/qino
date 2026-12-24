@@ -31,8 +31,12 @@ export const choices = (f: Field): [string, string][] =>
     return i < 0 ? [l.trim(), l.trim()] : [l.slice(0, i).trim(), l.slice(i + 1).trim()];
   });
 
-/** `2026-10-24 09:30:00` (or unix time in an integer column) as a Date. */
-const asDate = (f: Field, v: unknown) => isInt(f) ? new Date(Number(v) * 1000) : new Date(str(v).replace(" ", "T"));
+/** `2026-10-24 09:30:00` (or unix time in an integer column) as a Date, undefined for none. */
+const asDate = (f: Field, v: unknown) =>
+  isInt(f) ? (Number(v) ? new Date(Number(v) * 1000) : undefined) : v ? new Date(str(v).replace(" ", "T")) : undefined;
+
+/** The file a field points at, undefined if there is none. */
+const fileOf = async (v: unknown, app: App) => Number(v) ? (await app.dbFiles.file(Number(v))).exists() : undefined;
 
 const text: Type = { read: (_f, v) => hee(v), edit: (f, v) => input(f, v) };
 
@@ -70,12 +74,12 @@ const types: Record<string, Type> = {
     toDb: empty,
   },
   datetime: {
-    read: (f, v) => v == null || v === "" || (isInt(f) && !Number(v)) ? "" : (() => {
+    read: (f, v) => {
       const d = asDate(f, v);
-      return `${showDate(d)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    })(),
+      return d ? `${showDate(d)}, ${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
+    },
     edit: (f, v) => {
-      const d = v == null || v === "" || (isInt(f) && !Number(v)) ? undefined : asDate(f, v);
+      const d = asDate(f, v);
       const local = d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
       return input(f, local, " type=datetime-local");
     },
@@ -111,24 +115,24 @@ const types: Record<string, Type> = {
   image: {
     async read(f, v, app) {
       const [w, h] = size(f, 30, 20);
-      const file = Number(v) ? await app.dbFiles.file(Number(v)) : undefined;
-      return file && await file.exists() ? `<img src="${hee(await file.url({ w, h }))}" alt="" style="width:${w}px; height:${h}px; object-fit:contain">` : "";
+      const file = await fileOf(v, app);
+      return file ? `<img src="${hee(await file.url({ w, h }))}" alt="" style="width:${w}px; height:${h}px; object-fit:contain">` : "";
     },
     async edit(f, v, app) {
       const [w, h] = size(f, 72, 48);
-      const file = Number(v) ? await app.dbFiles.file(Number(v)) : undefined;
-      const img = file && await file.exists() ? `<img src="${hee(await file.url({ w, h }))}" alt="">` : "";
+      const file = await fileOf(v, app);
+      const img = file ? `<img src="${hee(await file.url({ w, h }))}" alt="">` : "";
       return fileTile(f, app, img, [w, h]);
     },
   },
   file: {
     async read(_f, v, app) {
-      const file = Number(v) ? await app.dbFiles.file(Number(v)) : undefined;
-      return file && await file.exists() ? `<a href="${hee(await file.url())}" target=_blank>${hee(file.name)}</a>` : "";
+      const file = await fileOf(v, app);
+      return file ? `<a href="${hee(await file.url())}" target=_blank>${hee(file.name)}</a>` : "";
     },
     async edit(f, v, app) {
-      const file = Number(v) ? await app.dbFiles.file(Number(v)) : undefined;
-      if (!file || !await file.exists()) return fileTile(f, app, "", [72, 48]);
+      const file = await fileOf(v, app);
+      if (!file) return fileTile(f, app, "", [72, 48]);
       const ext = file.name.match(/\.(\w{1,5})$/)?.[1] ?? "";
       const doc = `<u2-ico icon=description>📄</u2-ico>${ext ? `<span class=-ext>${hee(ext)}</span>` : ""}`;
       return fileTile(f, app, doc, [72, 48], await types.file.read(f, v, app));

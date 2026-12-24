@@ -321,9 +321,9 @@ export async function runSeoInsights(
   const referrers = [...refHostMap.values()].sort((a, b) => b.visits - a.visits).slice(0, 20);
   const backlinks = [...backlinkMap.values()].sort((a, b) => b.visits - a.visits).slice(0, 15);
   const landingPages = [...landingMap]
-    .map(([path, v]) => ({ path, visits: v.visits, clients: v.clients, topSource: pickTop(v.sources) }))
-    .sort((a, b) => b.visits - a.visits)
-    .slice(0, 15);
+    .sort(([, a], [, b]) => b.visits - a.visits)
+    .slice(0, 15)
+    .map(([path, v]) => ({ path, visits: v.visits, clients: v.clients, topSource: pickTop(v.sources) }));
   const utmCampaigns = [...utmMap.values()].sort((a, b) => b.visits - a.visits).slice(0, 15);
 
   // 2. 404 & technical errors from m_error_report (graceful if error_report module isn't installed)

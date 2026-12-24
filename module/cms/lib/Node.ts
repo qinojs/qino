@@ -672,7 +672,7 @@ export class Node {
 
         for (const cont of (await this.children({ type: deep ? "*" : "c" })).values()) {
             const copy = await cont.#copy(deep, ifFn);
-            if (copy) await copy.set("basis", newId);
+            await copy?.set("basis", newId);
         }
 
         page.#clearTreeCache();

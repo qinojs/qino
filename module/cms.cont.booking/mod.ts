@@ -8,6 +8,7 @@ import type { Period } from "@qino/qino/calendar";
 import type { Node } from "@qino/qino/cms";
 
 const NAME = "cms.cont.booking";
+const iso = (time: Temporal.Instant) => time.toString({ fractionalSecondDigits: 9 }); // one width, so text compares as time
 const START = sql.id("start"), END = sql.id("end"); // "end" is a reserved word in some dialects
 
 /** Each content instance owns an independent appointment calendar. */
@@ -24,7 +25,7 @@ export async function slots(node: Node, period: Period) {
   const until = Temporal.Instant.compare(upper, limit) > 0 ? limit : upper;
   if (Temporal.Instant.compare(from, until) >= 0) return [];
   if (from.until(until).total("hours") > 366 * 24) throw new ApiError(400, "Booking query exceeds one year");
-  const range = { start: from.toString({ fractionalSecondDigits: 9 }), end: until.toString({ fractionalSecondDigits: 9 }), timeZone: period.timeZone };
+  const range = { start: iso(from), end: iso(until), timeZone: period.timeZone };
   const offers = await query(node, range);
   const result = new Map<string, { dateId: number; start: Temporal.Instant; end: Temporal.Instant }>();
   let count = 0;
@@ -53,15 +54,15 @@ export async function slots(node: Node, period: Period) {
   // Check complete slots, including the part beyond the requested window.
   const booked = (await node.db.query`SELECT ${START}, ${END} FROM cms_booking
     WHERE node_id = ${node.id} AND cancelled = ${false}
-      AND ${START} < ${end.toString({ fractionalSecondDigits: 9 })}
-      AND ${END} > ${candidates[0].start.toString({ fractionalSecondDigits: 9 })}`)
+      AND ${START} < ${iso(end)}
+      AND ${END} > ${iso(candidates[0].start)}`)
     .map((row) => ({ start: Temporal.Instant.from(String(row.start)), end: Temporal.Instant.from(String(row.end)) }))
     .sort((a, b) => Temporal.Instant.compare(a.start, b.start));
   let cursor = 0;
   return candidates.filter((slot) => {
     while (cursor < booked.length && Temporal.Instant.compare(booked[cursor].end, slot.start) <= 0) cursor++;
     return cursor === booked.length || Temporal.Instant.compare(booked[cursor].start, slot.end) >= 0;
-  }).map((slot) => ({ dateId: slot.dateId, start: slot.start.toString({ fractionalSecondDigits: 9 }), end: slot.end.toString({ fractionalSecondDigits: 9 }) }));
+  }).map((slot) => ({ dateId: slot.dateId, start: iso(slot.start), end: iso(slot.end) }));
 }
 
 export async function book(node: Node, input: { dateId: number; start: string; name: string; email: string; timeZone: string }) {

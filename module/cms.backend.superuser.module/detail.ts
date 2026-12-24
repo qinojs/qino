@@ -151,8 +151,8 @@ async function renderModule(node: Node, modName: string) {
       <tbody>${Object.entries(mod.settingsSchema.properties as Record<string, Record<string, unknown>>).map(([k, v]) =>
         html`<tr>
           <td><code>${k}</code>
-          <td><code>${v?.type}</code>
-          <td>${v?.title}`)}
+          <td><code>${v.type}</code>
+          <td>${v.title}`)}
     </table>
   </div>` : ""}
   ${mod.api ? html.async`<div class=u2-card><div class=-head>${t`API routes`}</div><div><pre>${JSON.stringify(flattenApiRoutes(mod.api), null, 2)}</pre></div></div>` : ""}
