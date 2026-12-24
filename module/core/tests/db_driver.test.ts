@@ -88,6 +88,38 @@ test("SQLite keeps concurrent access out of an open transaction", async () => {
   await driver.close();
 });
 
+test("SQLite: a transaction awaiting an outside read does not block", async () => {
+  const dir = await fs.tempDir();
+  const driver = DbDriver.from(`sqlite:${dir}/app.sqlite`);
+  try {
+    await driver.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
+    const read = () => driver.query("SELECT v FROM t");
+    let outside!: Promise<unknown[]>;
+    const { promise: open, resolve: opened } = Promise.withResolvers<void>();
+    const tx = driver.transaction(async () => {
+      await driver.exec("INSERT INTO t (v) VALUES ('tx')");
+      opened();
+      await new Promise((ok) => setTimeout(ok, 5));
+      assertEquals(await outside, []); // the last commit, not the open transaction
+    });
+    await open;
+    outside = read();
+    await tx;
+    assertEquals((await read()).length, 1);
+
+    // A short transaction is still waited for, so nobody caches what it is about to change.
+    const short = driver.transaction(async () => {
+      await driver.exec("INSERT INTO t (v) VALUES ('short')");
+      await new Promise((ok) => setTimeout(ok, 5));
+    });
+    assertEquals((await read()).length, 2);
+    await short;
+  } finally {
+    await driver.close();
+    await fs.remove(dir, { recursive: true });
+  }
+});
+
 test("afterCommit defers side effects to the outermost commit", async () => {
   const db = new Db("sqlite:");
   const done: string[] = [];

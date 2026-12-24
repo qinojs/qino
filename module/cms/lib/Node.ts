@@ -85,14 +85,12 @@ export class Node {
     exists(): this | undefined { return this.#is ? this : undefined; }
 
     /* Cache invalidation */
-    #clearTreeCache() {
-        const clear = () => { this.#children = this.#conts = null; };
-        clear();
-        this.db.afterCommit(clear); // read inside a transaction, it lacks what parallel ones add
-    }
+    // Again after the commit: what is read during a transaction may lack its changes.
+    #clear(clear: () => void) { clear(); this.db.afterCommit(clear); }
+    #clearTreeCache() { this.#clear(() => { this.#children = this.#conts = null; }); }
     /** Public: a `file` row replaced in place leaves page_file untouched (see cms/plugin.ts). */
-    clearFileCache(): void { this.#files = null; }
-    #clearUrlCache() { this.#urls = null; }
+    clearFileCache(): void { this.#clear(() => { this.#files = null; }); }
+    #clearUrlCache() { this.#clear(() => { this.#urls = null; }); }
 
     async set(data: string | Record<string, any>, value?: any): Promise<void> {
         if (!this.#is) {

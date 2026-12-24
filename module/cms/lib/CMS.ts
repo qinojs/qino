@@ -58,7 +58,10 @@ export class CMS extends Emitter<CmsEvents> {
   }
 
   /** After any write to page_url. */
-  clearUrlCache() { this.#idsByUrl.clear(); }
+  clearUrlCache() {
+    this.#idsByUrl.clear();
+    this.db.afterCommit(() => this.#idsByUrl.clear()); // see Node.#clear
+  }
 
   /** Slow: one query per call, not cached (only the Nodes are). For setup and links, not hot paths. */
   async #nodesBy(col: string, value: string) {

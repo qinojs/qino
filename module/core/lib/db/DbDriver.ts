@@ -168,11 +168,16 @@ function openSqlite(path: string): DatabaseSync {
 
 // How long a transaction may hold the connection while work waits, before it counts as deadlock.
 const STUCK_MS = 30_000;
+// After this long, outside reads stop waiting: the transaction may itself await one (a shared promise).
+const READ_WAIT_MS = 2_000;
 
 class SqliteDriver extends DbDriver {
   dialect = "sqlite" as const;
   override oneConnection = true;
   #db: DatabaseSync;
+  #path: string;
+  #reader?: DatabaseSync; // sees the last commit; opened when first needed
+  #begun = 0; // when the open transaction started
   // One shared connection: during a transaction, outside queries must wait.
   // A box, not a flag: clearing it on end sends late writes (debounced saves whose ALS context
   // still points here) through #chain instead of into the finished transaction.
@@ -181,6 +186,7 @@ class SqliteDriver extends DbDriver {
 
   constructor(path: string) {
     super();
+    this.#path = path;
     this.#db = openSqlite(path);
     this.#db.exec("PRAGMA foreign_keys = ON");
     // One sync per commit instead of per write (a request writes session, log, settings…).
@@ -223,7 +229,16 @@ class SqliteDriver extends DbDriver {
     return stmt;
   }
   query(sql: string, params: unknown[] = []) {
-    return this.#serial(() => this.#prepare(sql).all(...this.#bind(params) as any[]) as Row[]);
+    const all = (stmt: ReturnType<DatabaseSync["prepare"]>) => stmt.all(...this.#bind(params) as any[]) as Row[];
+    const waits = this.#queued && !this.#txAls.getStore()?.open;
+    const run = this.#serial(() => all(this.#prepare(sql)));
+    if (!waits || this.#path === ":memory:" || !/^\s*select\b/i.test(sql)) return run;
+    let timer: ReturnType<typeof setTimeout>;
+    const late = new Promise<Row[]>((resolve) => timer = setTimeout(() => {
+      try { resolve(all((this.#reader ??= openSqlite(this.#path)).prepare(sql))); }
+      catch { /* e.g. an extension it has not loaded: keep waiting */ }
+    }, this.#begun ? Math.max(0, this.#begun + READ_WAIT_MS - Date.now()) : READ_WAIT_MS));
+    return Promise.race([run, late]).finally(() => clearTimeout(timer));
   }
   exec(sql: string, params: unknown[] = [], _returning?: string) {
     return this.#serial(() => {
@@ -241,6 +256,7 @@ class SqliteDriver extends DbDriver {
     // writes on this connection would silently include them in a possible rollback.
     return this.#serial(() => this.#txAls.run(box, async () => {
       this.#db.exec("BEGIN");
+      this.#begun = Date.now();
       const stuck = setTimeout(() => {
         this.#stuck = true;
         if (this.#queued > 1) console.error(`sqlite: transaction open for ${STUCK_MS / 1000}s with ${this.#queued - 1} queries queued behind it — rejecting waiters to break the deadlock; wrap multi-step background work in db.unit()`);
@@ -248,7 +264,7 @@ class SqliteDriver extends DbDriver {
       }, STUCK_MS);
       try { const r = await fn(); this.#db.exec("COMMIT"); return r; }
       catch (e) { this.#db.exec("ROLLBACK"); throw e; }
-      finally { box.open = this.#stuck = false; clearTimeout(stuck); }
+      finally { box.open = this.#stuck = false; this.#begun = 0; clearTimeout(stuck); }
     }), gate);
   }
   async listTables() {
@@ -277,7 +293,7 @@ class SqliteDriver extends DbDriver {
     return schemaToDbSqlite(schema, (sql: string) => this.query(sql), opts);
   }
   override loadExtension(path: string) { this.#db.loadExtension(path); }
-  protected override async closeDriver() { this.#db.close(); }
+  protected override async closeDriver() { this.#reader?.close(); this.#db.close(); }
 }
 
 /** Dates and times as the text Postgres sends, like the other backends: DATE, TIME, TIMESTAMP,
