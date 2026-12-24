@@ -37,11 +37,11 @@ export async function loginFromRequest(ctx: Ctx): Promise<void> {
     await logout(ctx);
   }
   if (!ctx.userId && ctx.clientId) {
-    const uid = Number(ctx.client.usr_id) || 0;
-    if (uid) {
-      const username = await ctx.app.db.one<string>`SELECT username FROM usr WHERE id = ${uid}`;
-      if (username) await tryLogin(ctx, username);
-    }
+    const uid = Number(ctx.client.usr_id);
+    // no password here: without a remembered login tryLogin() can only fail
+    const username = uid && await ctx.app.db.one<string>`SELECT username FROM usr JOIN client_usr ON usr_id = id
+      WHERE id = ${uid} AND client_id = ${ctx.clientId} AND save_login = ${true}`;
+    if (username) await tryLogin(ctx, username);
   }
 }
 

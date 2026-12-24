@@ -37,7 +37,6 @@ Remaining server and frontend/browser performance improvements measured against 
 | Issue | Wichtigkeit | Aufwand | Punkte | Zeilen Code |
 | --- | ---: | ---: | ---: | ---: |
 | 298. Browser-Seiten laden mehr JS als sie brauchen | **** | *** | 12 | ±0 |
-| 306. 3 DB-Queries pro anonymem Request nach Session-Ablauf | **** | *** | 12 | +20 |
 | 338. Prozessweite `Map`-Caches ohne Eviction | *** | ** | 12 | +50 |
 | 317. Ungecachte Disk-I/O & `magick identify` im Request-Pfad | *** | *** | 9 | +40 |
 | 341. Request-Pfad & N+1 in CMS/Core (`Node.html`, `dbfiles`, `dbtable`, `Intl`, DNS) | *** | *** | 9 | +50 |
@@ -62,10 +61,6 @@ Ziel: so schnell laden, wie es technisch geht. Leitlinien:
 - **Kritischer Pfad < ~14 KB komprimiert:** So viel passt ins erste TCP-Fenster (initcwnd 10 × ~1,4 KB) und kommt in einem Round-Trip an.
 - **Bündeln, was immer zusammen gebraucht wird:** eine Datei à 10 KB schlägt fünf à 2 KB (Header-Overhead, schlechtere Kompression kleiner Dateien); Seltenes per `import()`.
 - **Messen statt schätzen:** pro Seitentyp Anzahl Anfragen, Import-Tiefe und Bytes im kritischen Pfad festhalten, vorher und nachher.
-
-### 306. 3 DB-Queries pro anonymem Request nach Session-Ablauf
-
-[login.ts#L39-L45](../../module/core/lib/auth/login.ts#L39-L45), [L64-L69](../../module/core/lib/auth/login.ts#L64-L69): Bleibt `client.usr_id` bei `save_login = false` gesetzt, prüft jeder anonyme Folgerequest erneut gegen die DB. Gleiche Stelle wie „Remember-Me" in [issues.md](issues.md).
 
 ### 338. Prozessweite `Map`-Caches ohne Eviction
 

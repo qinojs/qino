@@ -64,6 +64,25 @@ test("loginFromRequest: a failed login keeps the current user's remember-me", as
   });
 });
 
+test("loginFromRequest: an expired session signs in again only where the login is remembered", async () => {
+  await withApp(async (app, ctx) => {
+    await app.db.table("client").update(1, { usr_id: 7 });
+    await app.db.table("client_usr").insert({ client_id: 1, usr_id: 7, save_login: false });
+    const client = await app.db.table("client").rowBy("id", 1); // loaded, as in a request
+    const { query } = app.db;
+    let queries = 0;
+    app.db.query = function (this: typeof app.db, ...args: any[]) { queries++; return (query as any).apply(this, args); } as typeof query;
+    await loginFromRequest(ctx);
+    assertEquals([client, ctx.userId, queries], [ctx.client, 0, 1]);
+
+    app.db.query = query;
+    await app.db.exec`UPDATE client_usr SET save_login = ${true}`;
+    await app.db.table("usr").update(7, { pw: await pwHash("secret") }); // without a password nothing is remembered
+    await loginFromRequest(ctx);
+    assertEquals(ctx.userId, 7);
+  });
+});
+
 // logout() empties the very item login() hands to the listeners, so what they get has to be a
 // snapshot — otherwise a module carrying something over the login (a shop cart) finds it gone.
 test("login: auth:login carries the session as it was before the logout", async () => {
