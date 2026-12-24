@@ -41,8 +41,10 @@ export async function apiFetch(req: Req, tree: ApiTree, path: string, opts: ApiF
     if (MUTATION_METHODS.has(method)) await authorizeMutation(req, opts, { method, path, input, query });
     const checkAccess = req.header("x-api-check") === "access"; // dry run: check access/guard, skip execute
     const result = await invoke(tree, req.method, path, { input, query }, { checkAccess });
-    const body = result === undefined ? undefined : JSON.stringify(result);
-    throw new Output(body, { status: result === undefined ? 204 : 200, headers: { "Content-Type": "application/json; charset=UTF-8" } });
+    throw new Output(JSON.stringify(result), {
+      status: result === undefined ? 204 : 200,
+      headers: { "Content-Type": "application/json; charset=UTF-8" },
+    });
   } catch (e) {
     if (e instanceof Output) throw e;
     if (e instanceof ApiError) throw new Output({ error: e.message, ...(e.code && { code: e.code }), ...(e.data !== undefined && { data: e.data }) }, { status: e.status });

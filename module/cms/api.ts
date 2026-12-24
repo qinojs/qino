@@ -768,7 +768,7 @@ export const api = {
           const row = await db.row`SELECT name, page_id FROM page_text WHERE text_id = ${id}`;
           const pid = row ? row.page_id : await db.one`SELECT id FROM page WHERE title_id = ${id}`;
           if (!pid) throw new NotFoundError(`no node for text_id ${id}`);
-          const n = await cms(ctx.app).node(Number(pid));
+          const n = await cms(ctx.app).node(pid);
           if (!n.exists()) throw new NotFoundError();
           if (await n.access() < 2) throw new AccessError();
           const changed = await (row ? n.text(row.name, lang_, value) : n.title(lang_, value));

@@ -92,7 +92,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ["trash", t`Trash`, countOf("trash")],
   ]);
 
-  const dialogs: ReturnType<typeof html.async>[] = [];
+  const dialogs: Promise<HtmlString>[] = [];
   const trs = rows.map((c) => {
     const info = pageInfo.get(Number(c.page_id));
     const dlgId = `wp-reply-${c.id}`;

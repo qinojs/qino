@@ -20,7 +20,7 @@ class MenuItem {
     const item = document.createElement(what);
     item.setAttribute('label',label);
     if (label?.then) label.then(v => item.setAttribute('label', v));
-    item.setAttribute('icon',opt.icon);
+    opt.icon && item.setAttribute('icon', opt.icon);
     opt.onclick && item.addEventListener('click', opt.onclick);
     root.addEventListener('contextmenu', e=>{
       const target = opt.selector ? closest(e, opt.selector) : root;

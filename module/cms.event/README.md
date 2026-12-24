@@ -44,5 +44,4 @@ row, at most three date previews, a total count and the period they span, in one
 only dates still ahead). Its SQL ordering references the node alias `p`.
 
 Compact storage and ordinary boundary indexes do not guarantee selective interval overlap queries
-at billions of rows. Native interval-index support is still a separate design task; see the
-workspace's `doc/PLAN-calendar-index.md` for the measured limitation and proposed direction.
+at billions of rows. Native interval-index support is still a separate design task.

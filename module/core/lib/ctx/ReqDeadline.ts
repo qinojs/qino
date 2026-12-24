@@ -15,11 +15,11 @@ export class ReqDeadline {
 
   /** Remaining seconds; `Infinity` = no limit (default). Setting restarts the timer: `deadline.left += 60`. */
   get left(): number {
-    return this.#deadline === Infinity ? Infinity : Math.max(0, (this.#deadline - Date.now()) / 1000);
+    return Math.max(0, (this.#deadline - Date.now()) / 1000);
   }
   set left(seconds: number) {
     clearTimeout(this.#timer);
-    this.#deadline = seconds === Infinity ? Infinity : Date.now() + seconds * 1000;
+    this.#deadline = Date.now() + seconds * 1000;
     if (this.#deadline === Infinity) return;
     // timers may fire a little before Date.now() reaches the deadline: expired is expired
     this.#timer = setTimeout(() => {

@@ -632,6 +632,8 @@ export class CardTableCanvas {
     const step = count > 1 ? maxSpan / (count - 1) : 0;
     const baseY = h - ch * 0.44;
     const maxAngle = Math.min(0.28, count * 0.032);
+    const myTurn = state.round > 0 && state.turnPlayerId === state.me?.id && !state.winnerId;
+    const topCard = state.pile.at(-1)?.card;
 
     hand.forEach((card, i) => {
       const t = count > 1 ? i / (count - 1) - 0.5 : 0;
@@ -670,10 +672,8 @@ export class CardTableCanvas {
       this.#handRects.push({ card, x, y, w: cw * scale, h: ch * scale, rot });
 
       const img = getCardCanvas(deckId, card, cw, ch, this.#dpr);
-      const isTschauTurn = state.mode === "tschau" && state.round > 0 && state.turnPlayerId === state.me?.id && !state.winnerId;
-      const isAloechlenTurn = state.mode === "aloechlen" && state.round > 0 && state.turnPlayerId === state.me?.id && !state.winnerId;
-      const playable = (!isTschauTurn || canPlayTschau(card, state.pile.at(-1)?.card, state.wishSuit, state.pendingDraw))
-        && (!isAloechlenTurn || canPlayAloechlen(hand, card, state.pile.at(-1)?.card.rank ?? null, state.comboCount));
+      const playable = (!myTurn || state.mode !== "tschau" || canPlayTschau(card, topCard, state.wishSuit, state.pendingDraw))
+        && (!myTurn || state.mode !== "aloechlen" || canPlayAloechlen(hand, card, topCard?.rank ?? null, state.comboCount));
 
       ctx.save();
       if (!playable) ctx.globalAlpha = 0.62;

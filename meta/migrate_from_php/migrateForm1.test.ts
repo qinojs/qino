@@ -28,7 +28,7 @@ test("migrateForm1: form1 becomes cms.cont.form, its fields are named after thei
   await migrateForm1({ db, dir: await fs.tempDir() + "/" } as unknown as App);
 
   const page = async (id: number): Promise<Record<string, unknown>> => {
-    const row: Record<string, unknown> = (await db.row`SELECT basis, name, module, settings FROM page WHERE id = ${id}`)!;
+    const row = (await db.row`SELECT basis, name, module, settings FROM page WHERE id = ${id}`)!;
     return { ...row, settings: JSON.parse(String(row.settings || "{}")) };
   };
   assertEquals(await page(1), {

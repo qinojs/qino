@@ -162,15 +162,15 @@ eindeutig sein, ob eine Aktion einen Einzeltermin oder die ganze Sache betrifft.
 ## Anforderungen aus PHP-event2
 
 - Mehrere eigenständige Terminblöcke, Uhrzeiten und Ganztagseinträge:
-  [Schema](../../v9/m/event2/dbscheme.xml#L17).
+  [Schema](../../../../v9/m/event2/dbscheme.xml#L17).
 - Beschreibung, Ort, Kategorien und Tags; daneben fachliche Angaben wie Teilnehmer und Preis:
-  [Schema](../../v9/m/event2/dbscheme.xml#L2).
+  [Schema](../../../../v9/m/event2/dbscheme.xml#L2).
 - Lokalisierte Darstellung einzelner Zeiträume und Zusammenfassung mehrerer Termine:
-  [functions.php](../../v9/qg/event2/functions.php#L158).
+  [functions.php](../../../../v9/qg/event2/functions.php#L158).
 - iCalendar-Ausgabe und Export ausgewählter Kategorien:
-  [qg.php](../../v9/m/event2/qg.php#L75).
+  [qg.php](../../../../v9/m/event2/qg.php#L75).
 - Öffnen, Erstellen, Verschieben, Verlängern und Kopieren aus der Kalenderansicht:
-  [main.js](../../v9/m/cms.cont.event2.fullcalendar4/pub/main.js#L43).
+  [main.js](../../../../v9/m/cms.cont.event2.fullcalendar4/pub/main.js#L43).
 
 Diese Fälle sind Anforderungen und Referenzen; die PHP-Struktur bestimmt nicht die neue Abstraktion.
 

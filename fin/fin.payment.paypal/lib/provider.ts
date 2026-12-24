@@ -36,7 +36,7 @@ async function call(app: App, path: string, body?: unknown) {
   const res = await request(`${base}${path}`, {
     method: body === undefined ? "GET" : "POST",
     headers: { authorization: `Bearer ${auth.access_token}`, "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: JSON.stringify(body),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`fin.payment.paypal: ${json.name ?? res.status} ${json.message ?? ""}`.trim());

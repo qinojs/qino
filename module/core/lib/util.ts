@@ -31,13 +31,13 @@ interface HeaderBuilders {
 
 export const header: HeaderBuilders = {
   /** Safe Content-Disposition: ASCII fallback + RFC 5987 filename* (no header injection). */
-  contentDisposition(type: "inline" | "attachment", name: string): [string, string] {
+  contentDisposition(type, name) {
     const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, "_");
     const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
     return ["Content-Disposition", `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`];
   },
   /** Secure Set-Cookie (HttpOnly, SameSite=Lax, prefix). Optional Max-Age (seconds) for persistent cookies. */
-  setCookie(name, value, { path, secure, maxAge }): [string, string] {
+  setCookie(name, value, { path, secure, maxAge }) {
     const fullName = cookiePrefix(secure, path) + name;
     const parts = [`${fullName}=${value}`, `Path=${path}`];
     if (maxAge != null) parts.push(`Max-Age=${maxAge}`);

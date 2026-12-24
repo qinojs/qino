@@ -61,6 +61,11 @@ function err(message: string) {
   return [{ message, path: [] as PropertyKey[] }];
 }
 
+/** Issues of a part, its key in front of their paths. */
+function under(key: PropertyKey, issues: readonly StandardIssue[]) {
+  return issues.map((iss) => ({ message: iss.message, path: [key, ...(iss.path ?? [])] }));
+}
+
 // ───── Builder `s` ────────────────────────────────────────────────────────
 
 export const s = {
@@ -86,7 +91,7 @@ export const s = {
       const issues = [];
       for (const key of keys) {
         const res = shape[key]["~standard"].validate((v as Record<string, unknown>)[key]);
-        if (res.issues) issues.push(...res.issues.map((iss) => ({ message: iss.message, path: [key, ...(iss.path ?? [])] })));
+        if (res.issues) issues.push(...under(key, res.issues));
         else if (res.value !== undefined) out[key] = res.value;
       }
       return issues.length ? { issues } : { value: out as InferObject<Shape> };
@@ -100,7 +105,7 @@ export const s = {
       const issues = [];
       for (let i = 0; i < v.length; i++) {
         const res = item["~standard"].validate(v[i]);
-        if (res.issues) issues.push(...res.issues.map((iss) => ({ message: iss.message, path: [i, ...(iss.path ?? [])] })));
+        if (res.issues) issues.push(...under(i, res.issues));
         else out.push(res.value);
       }
       return issues.length ? { issues } : { value: out };
@@ -128,7 +133,7 @@ export const s = {
       const issues = [];
       for (const [k, val] of Object.entries(v)) {
         const res = value["~standard"].validate(val);
-        if (res.issues) issues.push(...res.issues.map((iss) => ({ message: iss.message, path: [k, ...(iss.path ?? [])] })));
+        if (res.issues) issues.push(...under(k, res.issues));
         else out[k] = res.value;
       }
       return issues.length ? { issues } : { value: out };
@@ -148,13 +153,13 @@ export type InferObject<Shape extends Record<string, StandardSchema<any>>> =
 export function toJsonSchema(schema: StandardSchema): Record<string, unknown> {
   const desc = schema.description ? { description: schema.description } : {};
   switch (schema.kind) {
-    case "string":   return { type: "string", ...desc };
+    case "string":
+    case "number":
+    case "boolean":  return { type: schema.kind, ...desc };
     case "enum":     return { type: "string", enum: [...schema.values ?? []], ...desc };
-    case "number":   return { type: "number", ...desc };
-    case "boolean":  return { type: "boolean", ...desc };
     case "array":    return { type: "array", items: schema.inner ? toJsonSchema(schema.inner) : {}, ...desc };
     case "record":   return { type: "object", additionalProperties: schema.inner ? toJsonSchema(schema.inner) : true, ...desc };
-    case "optional": return schema.inner ? { ...toJsonSchema(schema.inner), ...desc } : { ...desc };
+    case "optional": return schema.inner ? { ...toJsonSchema(schema.inner), ...desc } : desc;
     case "object": {
       const properties: Record<string, unknown> = {};
       const required = [];
@@ -164,6 +169,6 @@ export function toJsonSchema(schema: StandardSchema): Record<string, unknown> {
       }
       return { type: "object", properties, required, ...desc };
     }
-    default: return { ...desc };
+    default: return desc;
   }
 }

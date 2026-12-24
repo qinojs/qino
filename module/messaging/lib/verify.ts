@@ -50,8 +50,7 @@ export async function redeemCode(app: App, type: string, usrId: number, input: s
   const address = contactKey(type, input);
   const open = await claim(app, type, usrId, address);
   if (!open) throw new ApiError(404, "Nothing to verify");
-  const drop = () => app.db.exec`DELETE FROM usr_contact_verification
-    WHERE type = ${type} AND address = ${address} AND usr_id = ${usrId}`;
+  const drop = () => remove(app, type, usrId, address);
   const right = await attempt(app, usrId, async () => {
     if (Number(open.expires) < unixTime()) {
       await drop();
@@ -80,15 +79,17 @@ export function pendingContacts(app: App, type: string, usrId?: number): Promise
 export async function dropClaim(app: App, type: string, usrId: number, input: string): Promise<Row | undefined> {
   const address = contactKey(type, input);
   const open = await claim(app, type, usrId, address);
-  if (open) {
-    await app.db.exec`DELETE FROM usr_contact_verification
-      WHERE type = ${type} AND address = ${address} AND usr_id = ${usrId}`;
-  }
+  if (open) await remove(app, type, usrId, address);
   return open;
 }
 
 function claim(app: App, type: string, usrId: number, address: string) {
   return app.db.row`SELECT * FROM usr_contact_verification
+    WHERE type = ${type} AND address = ${address} AND usr_id = ${usrId}`;
+}
+
+function remove(app: App, type: string, usrId: number, address: string) {
+  return app.db.exec`DELETE FROM usr_contact_verification
     WHERE type = ${type} AND address = ${address} AND usr_id = ${usrId}`;
 }
 

@@ -82,9 +82,8 @@ export default async function (widget, { node, signal }) {
   replace([]);
   const form = widget.querySelector('.-design');
   if (!sheet) form.querySelector('output').textContent = await t`Open a page using this layout to preview your changes.`;
-  const inherited = getComputedStyle(document.documentElement);
   for (const field of FIELDS)
-    form.elements.namedItem(field.key).placeholder = inherited.getPropertyValue(`--${field.key}`).trim() || field.hint;
+    form.elements.namedItem(field.key).placeholder = root.getPropertyValue(`--${field.key}`).trim() || field.hint;
   const palette = document.createElement('canvas');
   palette.width = palette.height = 1;
   const context = palette.getContext('2d');
@@ -104,7 +103,7 @@ export default async function (widget, { node, signal }) {
     }
     replace([themeCss(design)]);
     // Resolve colors in the page, not in the CMS shadow root with its own palette.
-    for (const field of FIELDS.filter((field) => field.property === 'color')) {
+    for (const field of FIELDS) if (field.property === 'color') {
       const input = form.elements.namedItem(field.key);
       probe.style.backgroundColor = input.validity.valid && input.value.trim()
         ? input.value : `var(--${field.key}, ${field.hint})`;

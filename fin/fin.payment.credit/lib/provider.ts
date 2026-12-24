@@ -2,7 +2,15 @@ import { refOf } from "@qino/qino/fin.payment";
 
 import { add, balance } from "../mod.ts";
 
+import type { App, Row } from "@qino/qino";
 import type { Provider } from "@qino/qino/fin.payment";
+
+const book = (app: App, payment: Row, amount: number) => add(app, Number(payment.usr_id), {
+  amount,
+  currency: String(payment.currency),
+  text: String(payment.description ?? ""),
+  ref: refOf(Number(payment.id)),
+});
 
 /** Paying with credit: offered to a user who has enough, paid at once from the balance. */
 export const paymentProvider: Provider = {
@@ -17,12 +25,7 @@ export const paymentProvider: Provider = {
   async start(app, payment, urls) {
     if (!payment.usr_id) throw new Error("fin.payment.credit: whose credit? The payment has no user");
     const amount = Number(payment.amount);
-    await add(app, Number(payment.usr_id), {
-      amount: -amount,
-      currency: String(payment.currency),
-      text: String(payment.description ?? ""),
-      ref: refOf(Number(payment.id)),
-    });
+    await book(app, payment, -amount);
     return { status: "paid", paid: amount, redirect: urls.back };
   },
 
@@ -30,12 +33,7 @@ export const paymentProvider: Provider = {
   sync: async () => ({}),
 
   async refund(app, payment, amount) {
-    await add(app, Number(payment.usr_id), {
-      amount,
-      currency: String(payment.currency),
-      text: String(payment.description ?? ""),
-      ref: refOf(Number(payment.id)),
-    });
+    await book(app, payment, amount);
     return {};
   },
 };

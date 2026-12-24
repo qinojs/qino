@@ -81,8 +81,7 @@ export async function healthChecks(app: App) {
   };
 
   const dupRows = await db.query`SELECT ${sql.id("offset")}, basis, count(id) as count FROM qg_setting GROUP BY basis, ${sql.id("offset")} HAVING count(id) > 1`;
-  for (const row of dupRows) {
-    const { basis, offset } = row;
+  for (const { basis, offset } of dupRows) {
     warning[`duplicate settings "${offset}" basis:${basis}`] = async () => {
       const solutions: Record<string, { solve: () => Promise<unknown> }> = {
         "remove all without value": {

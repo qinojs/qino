@@ -320,7 +320,7 @@ export async function runSeoInsights(
 
   const referrers = [...refHostMap.values()].sort((a, b) => b.visits - a.visits).slice(0, 20);
   const backlinks = [...backlinkMap.values()].sort((a, b) => b.visits - a.visits).slice(0, 15);
-  const landingPages: LandingPageStat[] = [...landingMap]
+  const landingPages = [...landingMap]
     .map(([path, v]) => ({ path, visits: v.visits, clients: v.clients, topSource: pickTop(v.sources) }))
     .sort((a, b) => b.visits - a.visits)
     .slice(0, 15);

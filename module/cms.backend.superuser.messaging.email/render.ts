@@ -169,8 +169,7 @@ export async function inbound(node: Node): Promise<HtmlString> {
     <tr>
       <td>${t`Failures`}
       <td>${job?.failures ?? 0}${job?.lastError ? html` <small>${job.lastError}</small>` : ""}
-  </table>
-  <div class=-foot><small>${t`Every message taken over is marked \\Seen`}</small></div>`;
+  </table>`;
 }
 
 /** Only groups and users that have an address are offered; a literal address always works. */

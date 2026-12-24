@@ -91,7 +91,7 @@ async function search(s_: string, ctx: Ctx) {
       pages: {} as Record<string, string>,
     };
     if (vs.pid) {
-      const page = await cm.node(Number(vs.pid));
+      const page = await cm.node(vs.pid);
       if (await page.access()) res[md5].pages[String(page.id)] = await (await page.title()).string();
     }
   }

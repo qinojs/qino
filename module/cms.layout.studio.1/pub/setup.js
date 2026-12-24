@@ -49,6 +49,12 @@ const LABELS = {
   band: { line: t`Line`, tint: t`Tinted`, slant: t`Slanted` },
   picture: { shadow: t`Shadow`, frame: t`Offset`, tilt: t`Photo`, mono: t`Grey` },
 };
+/** The two colors of a palette, as dots. */
+const swatches = (palette) => [palette.primaryColor, palette.accentColor].map((color) => {
+  const dot = Object.assign(document.createElement("i"), { className: "-dot" });
+  dot.style.background = color;
+  return dot;
+});
 /** Yes or no. */
 const CHECKS = { stick: t`Stays visible when scrolling`, caps: t`Headings in capitals`, tall: t`Opening fills the screen`, motion: t`Sections appear softly`, up: t`Button to the top` };
 const PALETTES = { clear: t`Clear`, tinted: t`Tinted`, warm: t`Warm`, strong: t`Strong`, swapped: t`Swapped` };
@@ -261,11 +267,7 @@ async function show(node, stored, page, ui) {
       const button = Object.assign(document.createElement("button"), { type: "button", className: "-tile u2-unstyle" });
       button.dataset.palette = key;
       button.style.background = p.backgroundColor;
-      for (const color of [p.primaryColor, p.accentColor]) {
-        const dot = Object.assign(document.createElement("i"), { className: "-dot" });
-        dot.style.background = color;
-        button.append(dot);
-      }
+      button.append(...swatches(p));
       const label = document.createElement("span");
       PALETTES[key].then((text) => { label.textContent = text; button.title = text; });
       button.append(label);
@@ -365,11 +367,7 @@ async function show(node, stored, page, ui) {
         tile.dataset.scheme = design.scheme;
         tile.style.setProperty("--paper", brand.backgroundColor);
         if (font) load(font, fonts[font]).then(() => { sample.style.fontFamily = `"${family(font, fonts[font])}"`; });
-        tile.append(sample, ...[brand.primaryColor, brand.accentColor].map((color) => {
-          const dot = Object.assign(document.createElement("i"), { className: "-dot" });
-          dot.style.background = color;
-          return dot;
-        }));
+        tile.append(sample, ...swatches(brand));
         return tile;
       }) : []);
       press($("[data-look]"));

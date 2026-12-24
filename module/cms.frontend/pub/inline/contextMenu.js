@@ -23,13 +23,15 @@ blockMenu.addItem(t`Move`, {
   },
   onclick() { cms.contPos.dd.start(this.activeEl);  }
 });
+/** Copy and cut act on a node, not on a mere position. */
+function onshow() {
+  this.activePid = cms.contPos.active.pid;
+  this.disabled = !cms.contPos.active.el.hasAttribute('qcms-edit');
+}
 blockMenu.addItem(t`Copy`, {
   icon: moduleUrl+'cms.frontend/pub/img/copy.svg',
   selector: blockSelector,
-  onshow() {
-    this.activePid = cms.contPos.active.pid;
-    this.disabled = !cms.contPos.active.el.hasAttribute('qcms-edit');
-  },
+  onshow,
   onclick() {
     api.cms.node(this.activePid).copy.post().then(({ id }) => {
       cms.cont(id).addPosition();
@@ -39,10 +41,7 @@ blockMenu.addItem(t`Copy`, {
 blockMenu.addItem(t`Cut`, {
   icon: moduleUrl+'cms.frontend/pub/img/cut.svg',
   selector: blockSelector,
-  onshow() {
-    this.activePid = cms.contPos.active.pid;
-    this.disabled = !cms.contPos.active.el.hasAttribute('qcms-edit');
-  },
+  onshow,
   onclick() {
     const pid = this.activePid;
     api.cms.clipboard.put({ value: parseInt(pid) }).then(() => {

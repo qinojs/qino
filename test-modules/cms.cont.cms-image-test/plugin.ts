@@ -149,8 +149,9 @@ function imageOptions(base: ImgOptions, id: string, opts: ImgOptions = {}): ImgO
   return { fit: "cover", ...base, "data-test": id, ...opts };
 }
 
+const SKIP = new Set(["alt", "editable", "if", "quality", "wait", "data-test"]);
+
 function optionsText(options: ImgOptions) {
-  const SKIP = new Set(["alt", "editable", "if", "quality", "wait", "data-test"]);
   return Object.entries(options).filter(([k, v]) => !SKIP.has(k) && v != null && v !== false).map(([k, v]) =>
     k === "css" && v && typeof v === "object" ? "css:" + Object.entries(v).map(([ck, cv]) => `${ck}=${cv}`).join(",") : `${k}=${v}`
   ).join(", ");

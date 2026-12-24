@@ -157,9 +157,8 @@ export async function saveClient(app: App, c: { id: string; name?: string; redir
   const usable = valid.filter(Boolean);
   if (!usable.length) throw new Error("a client needs at least one usable redirect_uri (https, or http on loopback)");
   const vals = { name: c.name?.trim() || c.id, redirect_uris: usable.join("\n") };
-  await app.db.one`SELECT id FROM oauth_client WHERE id = ${c.id}`
-    ? await app.db.table("oauth_client").update(c.id, vals)
-    : await app.db.table("oauth_client").insert({ id: c.id, ...vals, created: unixTime() });
+  const table = app.db.table("oauth_client");
+  if (await table.update(c.id, vals) === undefined) await table.insert({ id: c.id, ...vals, created: unixTime() });
   return c.redirectUris.filter((_, i) => !valid[i]);
 }
 

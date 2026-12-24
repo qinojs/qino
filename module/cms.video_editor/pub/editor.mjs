@@ -548,7 +548,7 @@ async function boot(el) {
     modal.querySelector("[data-close]").onclick = () => modal.close();
     modal.querySelectorAll("button[data-log]").forEach((btn) => {
       btn.onclick = async () => {
-        await veApi.restore(fileId).post({ log: Number(btn.dataset.log) });
+        await veApi.restore(fileId).post({ log: +btn.dataset.log + 1 });
         location.reload();
       };
     });

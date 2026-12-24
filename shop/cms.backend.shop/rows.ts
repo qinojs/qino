@@ -140,7 +140,7 @@ export async function saveRows(node: Node, specs: Rows[], vars: Record<string, u
   if (vars.row != null ? !before || !isOf(spec, before) : spec.fixed) return { ok: false };
   const key = new Set(before ? table.primaries.map((f) => f.name) : []);
   const columns = spec.columns.filter((c) => c.name && !key.has(c.name) && c.name in given && !(before && c.locked?.(before)));
-  const row: Row = { ...before, ...given, ...spec.where };
+  const row = { ...before, ...given, ...spec.where };
   const values = Object.fromEntries(columns.map((c) => [c.name!, parsed(c, given[c.name!], row)]));
   if (Object.values(values).some(Number.isNaN)) return { ok: false }; // no number, no date
   if (before) {

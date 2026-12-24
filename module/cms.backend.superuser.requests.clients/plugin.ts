@@ -2,7 +2,7 @@ import { Resolver } from "node:dns/promises";
 import { isIP } from "node:net";
 import { getCtx, html, sql, uaInfo, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { dashboardLogUrl, ipBadges, logLinks } from "@qino/qino/cms.backend.superuser.requests";
+import { dashboardLogUrl, ipBadges, logLinks, userName } from "@qino/qino/cms.backend.superuser.requests";
 import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
@@ -46,8 +46,6 @@ async function latest(app: App, limit: number, { window = WINDOW, returning = fa
   const logById = new Map(logs.map((l) => [Number(l.id), l]));
   return groups.map((g) => ({ ...logById.get(Number(g.last_id)), ...g, users: Number(users.get(String(g.client_id)) ?? 0) }));
 }
-
-const userName = (row: Row) => [row.given_name, row.family_name].filter(Boolean).join(" ") || row.username;
 
 // ── list (filterable part) ──────────────────────────────────────────────────
 async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {

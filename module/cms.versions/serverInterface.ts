@@ -23,7 +23,7 @@ export async function publishNode(ctx: any, pid: any, options: any = {}): Promis
 }
 
 export async function getForNode(ctx: any, pid: any): Promise<any[]> {
-    const page = await cms(ctx.app).node(Number(pid));
+    const page = await cms(ctx.app).node(pid);
     if (await page.access() < 2) return [];
     const data = await versProtocolForNodeTree(ctx, Number(pid));
     const map: Record<number, any> = {};
@@ -59,7 +59,7 @@ export async function logDetails(ctx: any, id: any): Promise<any> {
         const pageId = Number(c.page_id);
         access[pageId] ??= await (await cms(ctx.app).node(pageId)).access();
         if (access[pageId] < 2) continue;
-        const p = await cms(ctx.app).node(Number(c.node_id));
+        const p = await cms(ctx.app).node(c.node_id);
         // the whole message is the hover target for highlighting the node in the preview
         messages.push(`<div mark="[qcms-id='${p.id}']">${await contOrPage(p)} ${await describeChange(c.data, t)}</div>`);
     }

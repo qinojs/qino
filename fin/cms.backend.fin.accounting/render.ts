@@ -176,7 +176,7 @@ async function overview(node: Node, url: URL) {
       </select>
       <button>${t`Filter`}</button>
     </form>
-    <div style="overflow:auto; max-height:70vh; padding:0">${journal(node, url, from, to)}</div>
+    <div style="overflow:auto; max-height:70vh; padding:0">${journal(node, url, self, from, to)}</div>
   </div>
   <div class=u2-card>
     <div class=-head>${t`Book by hand`}</div>
@@ -223,7 +223,7 @@ function statement(app: App, rows: Row[], left: string[], right: string[], curre
 }
 
 /** One page of entries, newest first, with their lines in short. */
-async function journal(node: Node, url: URL, from: string, to: string) {
+async function journal(node: Node, url: URL, pageUrl: string, from: string, to: string) {
   const { t, db } = node.app;
   const q = (key: string) => url.searchParams.get(key) ?? "";
   const sh = sqlSearch(q("search"), ["e.text", "e.ref"], { exact: ["e.id"] });
@@ -240,11 +240,8 @@ async function journal(node: Node, url: URL, from: string, to: string) {
     db.one`SELECT COUNT(*) FROM accounting_entry e WHERE ${cond}`.then(Number),
   ]);
   if (!shown.length) return html.async`<p>${t`No entries`}`;
-  const [lines, pageUrl] = await Promise.all([
-    db.query`SELECT l.entry_id, l.amount, a.number FROM accounting_entry_line l JOIN accounting_account a ON a.id = l.account_id
-      WHERE ${sql.in("l.entry_id", shown.map((e) => Number(e.id)))} ORDER BY l.amount DESC`,
-    node.page().then((p) => p.url()),
-  ]);
+  const lines = await db.query`SELECT l.entry_id, l.amount, a.number FROM accounting_entry_line l JOIN accounting_account a ON a.id = l.account_id
+    WHERE ${sql.in("l.entry_id", shown.map((e) => Number(e.id)))} ORDER BY l.amount DESC`;
   const byEntry = Map.groupBy(lines, (l) => Number(l.entry_id));
   return html.async`<table class=u2-table>
     <thead><tr>

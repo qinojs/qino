@@ -60,7 +60,7 @@ export default async function render(node: Node, { ctx, vars = {}, listOnly = fa
     ) p ORDER BY ${order} LIMIT ${PER_PAGE + 1} OFFSET ${(page - 1) * PER_PAGE}`;
   const rows = await overview(node.db, query, order);
   const items = (await Promise.all(rows.slice(0, PER_PAGE).map(async (entry) => {
-    const item = await node.cms.node(Number(entry.row.id), entry.row);
+    const item = await node.cms.node(entry.row.id, entry.row);
     return await visible(item) ? { ...entry, node: item } : undefined;
   }))).filter((x): x is NonNullable<typeof x> => !!x);
   // the picker lists a hundred categories; add what this page shows beyond those, the parents of

@@ -45,7 +45,7 @@ async function overview(node: Node, url: URL) {
       </select>
       <button>${t`Filter`}</button>
     </form>
-    <div style="overflow:auto; max-height:70vh; padding:0">${list(node, url)}</div>
+    <div style="overflow:auto; max-height:70vh; padding:0">${list(node, url, self)}</div>
   </div>
   <div class=u2-card>
     <div class=-head>${t`Providers`}</div>
@@ -72,7 +72,7 @@ async function overview(node: Node, url: URL) {
 }
 
 /** One page of payments, newest first, filtered by the URL. */
-async function list(node: Node, url: URL) {
+async function list(node: Node, url: URL, pageUrl: string) {
   const app = node.app;
   const t = app.t;
   const q = (key: string) => url.searchParams.get(key) ?? "";
@@ -90,7 +90,6 @@ async function list(node: Node, url: URL) {
     app.db.one`SELECT COUNT(*) FROM payment WHERE ${cond}`.then(Number),
   ]);
   if (!rows.length) return html.async`<p>${t`No payments`}`;
-  const pageUrl = await (await node.page()).url();
   return html.async`<table class=u2-table style="white-space:nowrap">
     <thead><tr>
       <th>${t`Id`}

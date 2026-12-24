@@ -67,7 +67,7 @@ function elementDistance(el,x,y) {
     } else if (x > rect.left && x < rect.right) { // in X
       distance = distanceY;
     } else {
-      distance = Math.sqrt(distanceX*distanceX + distanceY*distanceY);
+      distance = Math.hypot(distanceX, distanceY);
     }
   }
   return { distance, isInside };
@@ -95,7 +95,7 @@ function getBeforeElement(e, el) {
     const y = pos.top+(pos.height/2);
     const diffX = (e.clientX-x)*1;
     const diffY = (e.clientY-y)*6;
-    const diff = Math.sqrt(diffX*diffX + diffY*diffY);
+    const diff = Math.hypot(diffX, diffY);
     if (min === null || diff < min) {
       min = diff;
       winner = child;
@@ -125,7 +125,6 @@ function moveToTargetEffect(element) {
     element.style.opacity = 0;
     clone.style.cssText +=
     'transition:all '+DURATION+'ms; '+
-    'transition-property:width height top left opacity; '+
     'top:'+pos.top+'px; '+
     'left:'+pos.left+'px; '+
     'width:'+pos.width+'px; '+

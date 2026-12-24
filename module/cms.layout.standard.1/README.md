@@ -26,7 +26,7 @@ before all stylesheets, with the font preloaded; the
 site's css overrides them by setting the same variable. The useful ones are in
 the created file, commented out.
 
-Paths, the site's copy and the options panel come from
+Paths and the site's copy come from
 [cms.templateParser/moduleTemplate.ts](../cms.templateParser/moduleTemplate.ts),
 shared by all template layouts.
 [cms.layout.deck.1](../cms.layout.deck.1/README.md) is the second one;

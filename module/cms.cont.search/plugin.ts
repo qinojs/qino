@@ -44,9 +44,8 @@ const settingsSchema = {
 const terms = (search: string) => search.toLowerCase().split(/\s+/, 4);
 
 /** Text around the hits: matches marked, the stretches between them cut down to their edges. */
-function snippet(text: string, re: RegExp | null, parts = 7, before = 30, after = 10) {
+function snippet(text: string, re: RegExp, parts = 7, before = 30, after = 10) {
   const plain = unhee(text.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim(); // \s takes the decoded &nbsp; too
-  if (!re) return html`${plain.slice(0, before + after)}`;
   const out = plain.split(re, parts).map((piece, i) =>
     i % 2
       ? html`<mark>${piece}</mark>`
@@ -88,7 +87,7 @@ async function hits(node: Node, ctx: Ctx, search: string, words: string[]) {
   // checked all at once: each hit loads its node, page and access
   const rows = [...titles.map((row) => ({ row, isTitle: true })), ...texts.map((row) => ({ row, isTitle: false }))];
   const pages = await Promise.all(rows.map(async ({ row }) => {
-    const hit = await node.cms.node(Number(row.id));
+    const hit = await node.cms.node(row.id);
     const page = await hit.page();
     if (!page.vs.searchable || !await hit.isReadable()) return;
     if (start && !await hit.in(start)) return;
@@ -115,7 +114,7 @@ async function hits(node: Node, ctx: Ctx, search: string, words: string[]) {
 }
 
 /** One link per hit, on its title; u2-href makes the whole hit follow it. */
-async function item(node: Node, page: Node, text: string, re: RegExp | null) {
+async function item(node: Node, page: Node, text: string, re: RegExp) {
   const cms = node.cms;
 
   let image: HtmlString | string = "";
@@ -147,7 +146,7 @@ async function item(node: Node, page: Node, text: string, re: RegExp | null) {
 async function results(node: Node, ctx: Ctx, search: string, vars: Record<string, unknown> = {}) {
   if (!search) return "";
   const words = terms(search);
-  const re = words.length ? new RegExp(`(${words.map(RegExp.escape).join("|")})`, "i") : null;
+  const re = new RegExp(`(${words.map(RegExp.escape).join("|")})`, "i");
   const found = await hits(node, ctx, search, words);
   const entry = await record(node, ctx, search, found.length, vars);
   const list = found.length

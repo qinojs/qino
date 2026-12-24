@@ -2,12 +2,9 @@
 import { html, unhee } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '../../js/t.js';
-import { ctx } from '@qino/pub/qino.js';
 
 import { widget as mount, section } from '../widget.js';
-import { modules as moduleList, shortName } from './modules.js';
-
-const FALLBACK_ICON = () => ctx.moduleUrl + 'cms.frontend/pub/img/module_default.svg';
+import { iconUrl, modules as moduleList, shortName } from './modules.js';
 
 function announce(head, { head: title, badge }) {
   if (title) head.firstElementChild.textContent = title;
@@ -45,7 +42,7 @@ export default async function (widget, { node, dialogs, signal }) {
               aria-label="${isPage ? t`Page` : t`Content`}"
               class=u2-unstyle style="flex:1;font-size:1.2em">
         <svg class=-img fill="var(--color-text)" width=46 height=46 style="margin-top:-.9em" aria-hidden=true>
-          <use href="${(icon ?? FALLBACK_ICON()) + '#main'}" />
+          <use href="${iconUrl(icon)}" />
         </svg>
       </div>
 

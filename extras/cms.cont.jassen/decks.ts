@@ -178,9 +178,7 @@ export function hoseScore(hand: readonly Card[]): number {
     const val = c.rank === "A" ? 11 : (c.rank === "K" || c.rank === "Q" || c.rank === "J" || c.rank === "10") ? 10 : Number(c.rank) || 0;
     bySuit.set(c.suit, (bySuit.get(c.suit) ?? 0) + val);
   }
-  let best = 0;
-  for (const sum of bySuit.values()) if (sum > best) best = sum;
-  return best;
+  return Math.max(0, ...bySuit.values());
 }
 
 /** Whether `card` (and matching duplicates in `hand`) can lead or beat `(topRank, comboCount)` in A-löchlen. */

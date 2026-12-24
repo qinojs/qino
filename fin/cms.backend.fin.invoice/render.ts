@@ -50,15 +50,6 @@ export const emailOf = async (app: App, row: Row) => partyOf(row).email || (row.
   ? String((await mainContact(app.db, Number(row.usr_id), "email"))?.address ?? "")
   : "");
 
-/** The users of these rows, by id. */
-async function usersOf(app: App, rows: Row[]) {
-  const ids = [...new Set(rows.map((row) => Number(row.usr_id)).filter(Boolean))];
-  const users = ids.length
-    ? await app.db.query`SELECT id, given_name, family_name, organization FROM usr WHERE ${sql.in("id", ids)}`
-    : [];
-  return new Map(users.map((u) => [Number(u.id), userLabel(u)]));
-}
-
 /** Invoices with their filters, and a form for a new draft. */
 async function overview(node: Node, url: URL) {
   const t = node.app.t;
@@ -80,7 +71,7 @@ async function overview(node: Node, url: URL) {
         ${TYPES.map((type) => option(type, typeName(node.app, type), q("type")))}</select>
       <label><input type=checkbox name=overdue value=1${q("overdue") ? " checked" : ""}> ${t`overdue`}</label>
     </form>
-    <div style="overflow:auto; max-height:70vh; padding:0" data-list>${list(node, url)}</div>
+    <div style="overflow:auto; max-height:70vh; padding:0" data-list>${list(node, url, self)}</div>
   </div>
   <div class=u2-card>
     <div class=-head>${t`New invoice`}</div>
@@ -90,7 +81,7 @@ async function overview(node: Node, url: URL) {
 }
 
 /** One page of invoices, newest first, filtered by the URL. */
-async function list(node: Node, url: URL) {
+async function list(node: Node, url: URL, pageUrl: string) {
   const app = node.app, { t, db } = app;
   const q = (key: string) => url.searchParams.get(key) ?? "";
   const sh = sqlSearch(q("search"), ["number", "ref", "party"], { exact: ["id"] });
@@ -109,10 +100,7 @@ async function list(node: Node, url: URL) {
     db.one`SELECT COUNT(*) FROM invoice WHERE ${cond}`.then(Number),
   ]);
   if (!rows.length) return html.async`<p>${t`No invoices`}`;
-  const [pageUrl, partyUrl] = await Promise.all([
-    node.page().then((p) => p.url()),
-    backend.toModuleUrl(node, "cms.backend.fin.party"),
-  ]);
+  const partyUrl = await backend.toModuleUrl(node, "cms.backend.fin.party");
   return html.async`<table class=u2-table style="white-space:nowrap">
     <thead><tr>
       <th>#
@@ -165,7 +153,7 @@ const partly = (row: Row) => row.status === "open" && Number(row.paid) !== 0 && 
 const due = (app: App, row: Row) => overdue(row) ? html.async`${row.due} ${badge(app.t`overdue`, "--red")}` : String(row.due ?? "");
 
 /** A new invoice: what it is, then the editor takes over. */
-async function newForm(app: App) {
+function newForm(app: App) {
   const t = app.t;
   return html.async`<form data-create>
     <select name=direction>
@@ -384,7 +372,7 @@ async function detail(node: Node, id: number) {
     db.query`SELECT r.id, r.number, r.date, l.level FROM invoice_listed l JOIN invoice r ON r.id = l.invoice_id
       WHERE l.listed_id = ${id} ORDER BY r.id`,
     row.file_id ? app.dbFiles.file(Number(row.file_id)).catch(() => undefined) : undefined,
-    usersOf(app, [row]),
+    row.usr_id ? db.row`SELECT given_name, family_name, organization FROM usr WHERE id = ${row.usr_id}` : undefined,
   ]);
   // while a payment is under way it asks for the rest itself; a second would ask twice
   const waiting = payments.some((p) => p.status === "pending" || p.status === "processing");
@@ -398,7 +386,7 @@ async function detail(node: Node, id: number) {
     </div>
     <table class=u2-table>
       ${field(t`Status`, docStatus(app, row))}
-      ${field(t`User`, userLink(node, row.usr_id, users.get(Number(row.usr_id))))}
+      ${field(t`User`, userLink(node, row.usr_id, users ? userLabel(users) : ""))}
       ${field(t`Language`, row.lang)}
       ${field(t`Type`, typeName(app, row.type))}
       ${row.preceding

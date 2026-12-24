@@ -32,13 +32,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const already = !!ctx.sess?.data.wpReact[sessKey]();
     if (already) {
       await db.exec`UPDATE wp_reaction SET count = CASE WHEN count > 0 THEN count - 1 ELSE 0 END WHERE page_id = ${page.id} AND kind = ${kind}`;
-      if (ctx.sess) ctx.sess.data.wpReact[sessKey](false);
     } else {
       const exists = await db.one`SELECT 1 FROM wp_reaction WHERE page_id = ${page.id} AND kind = ${kind}`;
       if (exists) await db.exec`UPDATE wp_reaction SET count = count + 1 WHERE page_id = ${page.id} AND kind = ${kind}`;
       else await db.exec`INSERT INTO wp_reaction (page_id, kind, count) VALUES (${page.id}, ${kind}, ${1})`;
-      if (ctx.sess) ctx.sess.data.wpReact[sessKey](true);
     }
+    ctx.sess?.data.wpReact[sessKey](!already);
   }
 
   const [map, labels] = await Promise.all([

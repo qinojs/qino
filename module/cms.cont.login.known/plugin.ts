@@ -12,19 +12,16 @@ const settingsSchema = {
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (ctx.user && !await node.edit()) return html.raw("");
-  const app = node.app;
   const settings = node.settings;
   const showSaveLogin = settings.saveLogin();
-  const t = app.t.in("cms.cont.login");
+  const t = node.app.t.in("cms.cont.login");
   const csrfToken = ctx.csrfToken;
   const out = [];
 
   // Show accounts known to this client
   const historyLimit = Number(settings.history()) || Infinity;
-  const client = ctx.client;
-  const clientUsrs = await client.users();
   let i = 0;
-  for (const clientUsr of Object.values(clientUsrs)) {
+  for (const clientUsr of Object.values(await ctx.client.users())) {
     if (++i > historyLimit) break;
     const email = (await clientUsr.user())?.username;
     if (!email) continue;

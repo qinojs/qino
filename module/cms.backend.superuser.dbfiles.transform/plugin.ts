@@ -228,24 +228,25 @@ async function runInstall(platform: Platform, bin: Binary) {
   }
 }
 
+const VERSION_CMDS: Record<string, { cmd: string; args: string[]; extract?: (out: string) => string }[]> = {
+  imagemagick: [{ cmd: "magick", args: ["-version"] }, { cmd: "convert", args: ["-version"] }],
+  ffmpeg:      [{ cmd: "ffmpeg", args: ["-version"] }],
+  pngquant:    [{ cmd: "pngquant", args: ["--version"] }],
+  pandoc:      [{ cmd: "pandoc", args: ["--version"] }],
+  pdftotext:   [{ cmd: "pdftotext", args: ["-v"] }],
+  tesseract:   [{ cmd: "tesseract", args: ["--version"] }],
+  librsvg:     [{ cmd: "rsvg-convert", args: ["--version"] }],
+  inkscape:    [{ cmd: "inkscape", args: ["--version"] }],
+  svgo:        [{ cmd: "svgo", args: ["--version"] }],
+  scour:       [{ cmd: "scour", args: ["--version"] }],
+  libheif:     [
+    { cmd: "magick",   args: ["-list", "format"], extract: (o) => o.split("\n").find(l => /AVIF/i.test(l))?.trim() ?? "" },
+    { cmd: "convert",  args: ["-list", "format"], extract: (o) => o.split("\n").find(l => /AVIF/i.test(l))?.trim() ?? "" },
+  ],
+};
+
 async function resolveVersion(bin: Binary) {
-  const cmds: Record<string, { cmd: string; args: string[]; extract?: (out: string) => string }[]> = {
-    imagemagick: [{ cmd: "magick", args: ["-version"] }, { cmd: "convert", args: ["-version"] }],
-    ffmpeg:      [{ cmd: "ffmpeg", args: ["-version"] }],
-    pngquant:    [{ cmd: "pngquant", args: ["--version"] }],
-    pandoc:      [{ cmd: "pandoc", args: ["--version"] }],
-    pdftotext:   [{ cmd: "pdftotext", args: ["-v"] }],
-    tesseract:   [{ cmd: "tesseract", args: ["--version"] }],
-    librsvg:     [{ cmd: "rsvg-convert", args: ["--version"] }],
-    inkscape:    [{ cmd: "inkscape", args: ["--version"] }],
-    svgo:        [{ cmd: "svgo", args: ["--version"] }],
-    scour:       [{ cmd: "scour", args: ["--version"] }],
-    libheif:     [
-      { cmd: "magick",   args: ["-list", "format"], extract: (o) => o.split("\n").find(l => /AVIF/i.test(l))?.trim() ?? "" },
-      { cmd: "convert",  args: ["-list", "format"], extract: (o) => o.split("\n").find(l => /AVIF/i.test(l))?.trim() ?? "" },
-    ],
-  };
-  const entries = cmds[bin.id];
+  const entries = VERSION_CMDS[bin.id];
   if (!entries) return "";
   for (const entry of entries) {
     try {

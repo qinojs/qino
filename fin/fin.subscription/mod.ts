@@ -76,6 +76,12 @@ async function withNext(app: App, where: Record<string, unknown> = {}): Promise<
   });
 }
 
+async function existing(app: App, id: number): Promise<Row> {
+  const [s] = await withNext(app, { id });
+  if (!s) throw new Error(`fin.subscription: no subscription ${id}`);
+  return s;
+}
+
 /** A user's subscriptions, or all, each with what applies to it (see `withNext`). */
 export const subscriptions = (app: App, usrId?: number): Promise<Row[]> =>
   withNext(app, usrId === undefined ? {} : { usr_id: usrId });
@@ -143,8 +149,7 @@ async function saved(app: App, id: number) {
  * nothing was billed: the billed periods hang on it.
  */
 export async function update(app: App, id: number, values: Values): Promise<void> {
-  const [s] = await withNext(app, { id });
-  if (!s) throw new Error(`fin.subscription: no subscription ${id}`);
+  const s = await existing(app, id);
   if (values.start != null && s.billed && values.start !== day(s.start_date)) {
     throw new Error("fin.subscription: billed already — the start stays");
   }
@@ -167,8 +172,7 @@ export const periods = (app: App, id: number): Promise<Row[]> =>
 
 /** End it with the period under way: no period begins after it. */
 export async function cancel(app: App, id: number): Promise<void> {
-  const [s] = await withNext(app, { id });
-  if (!s) throw new Error(`fin.subscription: no subscription ${id}`);
+  const s = await existing(app, id);
   await app.db.exec`UPDATE subscription SET end_date = ${s.next} WHERE id = ${id}`;
 }
 

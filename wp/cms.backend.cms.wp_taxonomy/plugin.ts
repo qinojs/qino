@@ -93,7 +93,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ["tag", "Tags", tagCount],
   ]);
 
-  const dialogs: ReturnType<typeof html.async>[] = [];
+  const dialogs: Promise<HtmlString>[] = [];
   const rows = visible.map(({ term, depth }) => {
     const tid = Number(term.id);
     const pid = Number(term.parent_id) || 0;

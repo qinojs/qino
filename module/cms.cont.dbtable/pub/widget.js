@@ -90,24 +90,24 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
   };
 
   const field = (name) => {
-    const set = fields[name] ?? {}, title = txt(name + '_title');
+    const set = fields[name] ?? {}, title = txt(name + '_title'), path = pathOf(name), back = path.includes('-');
     return html.async`<div class=-field itemid="${name}" draggable>
       <button type=button class="u2-unstyle -handle" u2-draghandle title="${t`Reorder`}"><u2-ico icon=drag_indicator>⠿</u2-ico></button>
-      <span class=-name title="${pathOf(name)}">${unhee(title.value) || name}</span>
+      <span class=-name title="${path}">${unhee(title.value) || name}</span>
       <select name=type setting="fields.${name}.type" aria-label="${t`Type`}">${option('', set.type, t`automatic`)}${types.map((type) => option(type, set.type))}</select>
       ${FLAGS.map(([key, label]) =>
         html.async`<input type=checkbox class=-flag setting="fields.${name}.${key}" ${checked(set[key])} title="${label}" aria-label="${label}">`)}
       <button type=button class="u2-unstyle -toggle" aria-expanded=false title="${t`Details`}"><u2-ico icon=expand_more>▾</u2-ico></button>
       <div class=-more>
         <label>${t`Label`} (${lang}):<input value="${unhee(title.value)}" cmstxt=${title.id} cmslang=${lang}></label>
-        <label>${t`Column`}:<input value="${pathOf(name)}" readonly></label>
+        <label>${t`Column`}:<input value="${path}" readonly></label>
         <label>${t`Default value`} <small>({user}, {id})</small>:<input setting="fields.${name}.default" value="${set.default}"></label>
         ${list ? html.async`<label>${t`Width`}:<input setting="fields.${name}.width" value="${set.width}" placeholder="120"></label>` : ''}
         <label>${t`Link to page`} (id/URL):<input setting="fields.${name}.link" value="${set.link}"></label>
         <label class=-choices>${t`Choices, one per line (value=Label)`}:<textarea setting="fields.${name}.choices">${set.choices}</textarea></label>
         <label class=-ref>${t`Label of the row pointed to`} (SQL):<input setting="fields.${name}.ref_label" value="${set.ref_label}" placeholder="name"></label>
-        <label class="${pathOf(name).includes('-') ? '' : '-ref'}">${pathOf(name).includes('-') ? t`Only rows where` : t`Rows offered`} (SQL WHERE):<input setting="fields.${name}.ref_where" value="${set.ref_where}"></label>
-        ${pathOf(name).includes('-') ? html.async`<label>${t`Order`} (SQL ORDER BY):<input setting="fields.${name}.ref_order" value="${set.ref_order}" placeholder="main DESC"></label>` : ''}
+        <label class="${back ? '' : '-ref'}">${back ? t`Only rows where` : t`Rows offered`} (SQL WHERE):<input setting="fields.${name}.ref_where" value="${set.ref_where}"></label>
+        ${back ? html.async`<label>${t`Order`} (SQL ORDER BY):<input setting="fields.${name}.ref_order" value="${set.ref_order}" placeholder="main DESC"></label>` : ''}
         <label class=-size>${t`Size`}:<input setting="fields.${name}.size" value="${set.size}" placeholder="30x20"></label>
         ${list ? html.async`<label class=-cut>${t`Characters in the list`}:<input type=number setting="fields.${name}.cut" value="${set.cut}"></label>` : ''}
         <button type=button class=-remove>${t`Remove field`}</button>

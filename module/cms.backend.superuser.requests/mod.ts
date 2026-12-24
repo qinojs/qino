@@ -3,7 +3,7 @@ import { backend } from "@qino/qino/cms.backend";
 import { geoip } from "@qino/qino/locale.geoip";
 import { suspicion } from "@qino/qino/security";
 
-import type { App } from "@qino/qino";
+import type { App, Row } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 /** Reuse the visible pages loaded by renderDashboard. */
@@ -22,6 +22,8 @@ export function logLinks(url: string) {
     return html`<a href="${backend.toUrl(url, { search: `${field}:${value}` })}" style="color:inherit">${label}</a>`;
   };
 }
+
+export const userName = (row: Row) => [row.given_name, row.family_name].filter(Boolean).join(" ") || row.username;
 
 /** Badge when the ip is the viewer's own. */
 const myIpBadge = (ip: unknown, label: string) => ip && ip === getCtx().req.clientIp ? html` <small class=u2-badge>${label}</small>` : "";

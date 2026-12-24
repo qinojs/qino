@@ -12,8 +12,9 @@ initNode("backend.superuser.shorturl", (el) => {
     const at = el.querySelector("[cms-part=list] [data-page]")?.dataset, pager = el.querySelector(".-pager");
     if (!at || !pager) return;
     pager.hidden = at.pages < 2;
-    pager.querySelector("u2-pagination").setAttribute("total", at.pages);
-    pager.querySelector("u2-pagination").setAttribute("current", at.page);
+    const pg = pager.querySelector("u2-pagination");
+    pg.setAttribute("total", at.pages);
+    pg.setAttribute("current", at.page);
     pager.querySelector(".-total").textContent = at.total;
   };
   // a new search or sort order starts at the top again

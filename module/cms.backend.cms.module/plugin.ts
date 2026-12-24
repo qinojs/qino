@@ -214,7 +214,7 @@ async function renderDetail(node: Node, ctx: Ctx, modName: string, message: stri
   const visible = [];
   let editable = 0;
   for (const row of rows) {
-    const n = (await node.cms.node(Number(row.id))).exists();
+    const n = (await node.cms.node(row.id)).exists();
     if (!n) continue;
     const nodeAccess = await n.access();
     if (nodeAccess < 1) continue;

@@ -17,7 +17,7 @@ export default async function (node: Node, input: {
   if (!ctx.userId || !await node.isReadable()) throw new AccessError();
   // an event, whatever module shows it, or a category to create and move them in
   const target = async (id: number, module?: string) => {
-    const item = await node.cms.node(Number(id));
+    const item = await node.cms.node(id);
     if (!item.exists() || await item.access() < 2) throw new AccessError();
     if (module ? item.vs.module !== module : !await get(item)) throw new ApiError(400, "Invalid event target");
     return item;

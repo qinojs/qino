@@ -26,6 +26,7 @@ Kein vollständiger Audit: iot-Adapter, `social.*` und Client-JS wurden nur per 
 | N10 | SMS- und Mail-Verifizierung ist nur pro Adresse begrenzt | mittel | eingeloggte User |
 | N11 | Guthaben lässt sich auf MySQL und Postgres doppelt ausgeben | niedrig | User mit Guthaben, parallele Requests |
 | N13 | `set_grp` im Benutzer-Panel umgeht `canManageMembers` | niedrig | Zugriff aufs Benutzer-Panel |
+| N17 | Benutzer-Panel zeigt Superuser über `?id=` auch Nicht-Superusern | niedrig | Zugriff aufs Benutzer-Panel |
 | N14 | Bestellbestätigung geht ungeprüft und unbegrenzt an `bill_email` | niedrig | anonym |
 | N15 | SEO-Cache pro gefälschtem Host | niedrig, solange `core.hosts` leer ist | anonym |
 | N16 | Nachrichten-Protokoll zeigt gültige Links zum Passwort-Zurücksetzen | niedrig | wem ein Superuser «Nachrichten» freigibt |
@@ -157,6 +158,14 @@ Vorschlag: bedingtes Insert (`INSERT … SELECT … WHERE SUM + amount >= 0`) od
 Das Gruppen-Panel lässt Mitglieder nur von Superusern und Gruppenmitgliedern verwalten ([nodeApi.ts](../../module/cms.backend.groups/nodeApi.ts#L7)); `set_grp` im Benutzer-Panel prüft das nicht ([nodeApi.ts](../../module/cms.backend.users/nodeApi.ts#L86)) und nimmt auch sich selbst in jede Gruppe auf. Praktisch gering, weil dasselbe Panel die Passwörter von Nicht-Superusern setzt. Aber die Regel gilt nur an einer von zwei Stellen.
 
 Vorschlag: dieselbe Prüfung, oder die Regel als überflüssig streichen.
+
+### N17. Benutzer-Panel zeigt Superuser über `?id=`
+
+*Aus dem Code.*
+
+Die [Liste](../../module/cms.backend.users/parts/list.ts#L35) blendet Superuser für alle anderen aus, die API lehnt [Änderungen an ihnen](../../module/cms.backend.users/nodeApi.ts#L17) ab. Die [Detailansicht](../../module/cms.backend.users/plugin.ts#L227) und der Teil [`contacts`](../../module/cms.backend.users/plugin.ts#L173) prüfen das nicht: Mit der ID in der Adresse sieht man Namen, Adressen, Gruppen und die Karten der anderen Module.
+
+Vorschlag: dieselbe Bedingung wie in der Liste, sonst „User not found.“
 
 ### N14. Bestellbestätigung geht ungeprüft und unbegrenzt an `bill_email`
 
@@ -333,3 +342,10 @@ Spam-Check und Intake-Limits bremsen es nur.
 
 Vorschlag: die Kopie traegt nur einen festen Text ("Wir haben Ihre Anfrage erhalten") statt der Formularwerte,
 oder sie geht erst raus, wenn die Adresse bestaetigt ist.
+
+### Weitere Audit-Funde (Schema, XSS, DoS, Filter-Bypass)
+
+- **`cms.backend.system.health` & `cms.backend.system`: unescaped `data.info` per `html.raw()`** — [health/plugin.ts#L53](../../module/cms.backend.system.health/plugin.ts#L53), [system/plugin.ts#L147](../../module/cms.backend.system/plugin.ts#L147); Checks wie [newsletter/healthChecks.ts#L21,L46](../../module/cms.backend.newsletter/healthChecks.ts#L21) und [cms.backend/healthChecks.ts#L23](../../module/cms.backend/healthChecks.ts#L23) interpolieren DB-/Node-Strings ungeescaped in `info`.
+- **`cms.cont.redirect`: keine Protokoll-Prüfung auf Ziel-URLs** — [redirect/plugin.ts#L29-L30,L53,L88](../../module/cms.cont.redirect/plugin.ts#L29-L30) lässt `javascript:`/`data:` in `Location` und `<a href>` durch (anders als `cms.cont.not_found/plugin.ts#L60`). Gleiches Schema-Fehlen bei `privacyUrl` in [wp.consent/plugin.ts#L36](../../wp/wp.consent/plugin.ts#L36).
+- **`security/lib/betaHoneypots.ts`: ungültiges Percent-Encoding im Query-String umgeht Path-Checks** — [betaHoneypots.ts#L28-L35](../../module/security/lib/betaHoneypots.ts#L28-L35): `/?%ZZ` wirft in `decodeURIComponent` und kehrt vor `TRAVERSAL_RE`/`EXPLOIT_RE` auf `appPath` zurück.
+- **`auth.webauthn`: unauthentifiziertes `POST /login/challenge` ohne Limit** — [auth.webauthn/plugin.ts#L219-L232](../../module/auth.webauthn/plugin.ts#L219-L232) schreibt pro anonymem Request eine Zeile in `webauthn_challenge` (Cleanup nur stündlich).

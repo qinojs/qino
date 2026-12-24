@@ -43,8 +43,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (styles.delete(mainCss)) styles.add(mainCss);
   doc.scripts.add(ctx.req.moduleUrl + "cms/pub/js/cms.js");
   await u2.identity(ctx);
-  const theme = themeCss(layout.settings.design());
-  if (theme) doc.inlineStyles.add(theme);
+  doc.inlineStyles.add(themeCss(layout.settings.design()));
   if (await node.edit()) await codeFiles(node).create();
 
   const template = moduleTemplate(mod);

@@ -43,8 +43,9 @@ export async function settle(app: App, owner: Owner): Promise<void> {
  *  layouts work where they are, but none can be chosen. */
 export function keepOut(app: App): void {
   cms(app).on("module:access", (e) => {
-    if (!e.user?.superuser && OPERATOR.some((name) => `${e.module}.`.startsWith(name + "."))) e.access = 0;
-    else if (!e.user?.superuser && e.module.startsWith("cms.layout.") && e.module !== LAYOUT) e.access = Math.min(e.access, WRITE);
+    if (e.user?.superuser) return;
+    if (OPERATOR.some((name) => `${e.module}.`.startsWith(name + "."))) e.access = 0;
+    else if (e.module.startsWith("cms.layout.") && e.module !== LAYOUT) e.access = Math.min(e.access, WRITE);
   });
 }
 

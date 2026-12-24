@@ -34,7 +34,7 @@ initNode("backend.config.identity", (el) => {
       await save(event.target);
       return;
     }
-    const file = input?.files?.[0];
+    const file = input.files[0];
     if (!file) return;
     try {
       await node.api.post({ asset: { name: input.closest("[data-asset]").dataset.asset, dataUrl: await dataUrl(file) } });

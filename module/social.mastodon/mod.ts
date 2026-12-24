@@ -40,13 +40,18 @@ async function targets(app: App) {
   }];
 }
 
+async function account(app: App, target: string) {
+  const cfg = await config(app), user = await call(cfg, ACCOUNT);
+  if (target !== targetId(user)) throw new Error(`social.mastodon: unknown target ${target}`);
+  return { cfg, user };
+}
+
 export const socialProvider: Provider = {
   name: "mastodon",
   targets,
   async publish(app, target, text, key) {
     if (!text) throw new Error("social.mastodon: text is empty");
-    const cfg = await config(app), user = await call(cfg, ACCOUNT);
-    if (target !== targetId(user)) throw new Error(`social.mastodon: unknown target ${target}`);
+    const { cfg, user } = await account(app, target);
     const body = new URLSearchParams({ status: text, visibility: "public" });
     const status = await call(cfg, "/api/v1/statuses", {
       method: "POST",
@@ -57,8 +62,7 @@ export const socialProvider: Provider = {
     return postOf(target, status, String(user.id));
   },
   async sync(app, target) {
-    const cfg = await config(app), user = await call(cfg, ACCOUNT);
-    if (target !== targetId(user)) throw new Error(`social.mastodon: unknown target ${target}`);
+    const { cfg, user } = await account(app, target);
     const [own, notifications] = await Promise.all([
       call(cfg, `/api/v1/accounts/${encodeURIComponent(user.id)}/statuses?limit=40&exclude_reblogs=true`),
       call(cfg, "/api/v1/notifications?types%5B%5D=mention&limit=40"),

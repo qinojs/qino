@@ -97,7 +97,7 @@ export const api: ApiTree = {
         execute: async ({ token }: { token: string }, ctx: Ctx) => {
           const row = await ctx.app.db.row`SELECT page_id, created_by FROM wp_preview_token WHERE token = ${token}`;
           if (!row) return { ok: true };
-          const node = await cms(ctx.app).node(Number(row.page_id));
+          const node = await cms(ctx.app).node(row.page_id);
           if (Number(row.created_by) !== ctx.user?.id && await node.access() < 2) throw new ApiError(403, "Forbidden");
           await ctx.app.db.exec`DELETE FROM wp_preview_token WHERE token = ${token}`;
           return { ok: true };

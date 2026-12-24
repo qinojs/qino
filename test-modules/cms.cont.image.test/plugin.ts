@@ -141,7 +141,7 @@ function sceneCssShort(s: Scene) {
 
 function cell(label: string, s: Scene, el: HtmlString) {
   const body = s.text ? html`${el}${LOREM}` : el;
-  return html.async`<div class=-cell>
+  return html`<div class=-cell>
       <div class=-label>${label}</div>
       <div class=-box>${body}</div>
       <pre class=-info></pre>
@@ -164,10 +164,7 @@ async function scene(node: Node, s: Scene, file: DbFile, options: Record<string,
 }
 
 async function render(node: Node) {
-  let file: DbFile | undefined;
-  for (const f of (await node.files()).values()) {
-    if (f.mime.startsWith("image/")) { file = f; break; }
-  }
+  const file = (await node.files()).values().find((f) => f.mime.startsWith("image/"));
   if (!file) return html.async`<div class=-empty>${node.app.t`Add an image file to this block to run the comparison.`}</div>`;
 
   const settings = node.settings;
@@ -176,10 +173,9 @@ async function render(node: Node) {
     height: await settings.height,
     quality: Number(await settings.quality) || null,
   };
-  const img = file;
-  const alt = String(await img.get("name") ?? "");
+  const alt = String(await file.get("name") ?? "");
 
-  const sections = scenes.map((s) => scene(node, s, img, options, alt));
+  const sections = scenes.map((s) => scene(node, s, file, options, alt));
   return html.async`<div>
   <style>${html.raw(scenes.map(sceneCss).join(""))}</style>
   <p class=-note>${node.app.t`Same image twice per row: left as <cms-image>, right as a native <img>. The CSS below each title is applied to both.`}</p>

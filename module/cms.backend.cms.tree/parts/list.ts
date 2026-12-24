@@ -9,8 +9,8 @@ import type { Node } from "@qino/qino/cms";
 export function list(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown> }): Promise<HtmlString> {
   const t = node.app.t, ctx = args.ctx;
   return walk(node, args, async ({ page, access, lead }) => {
-    // a row without read access shows "---" throughout: its contents need no walk
-    const contsData = access > 0 ? await loopConts(page) : null;
+    // a row without edit access shows no notInheritBadge: its contents need no walk
+    const contsData = access > 2 ? await loopConts(page) : null;
 
     // Title cell
     let titleCell: HtmlString | Promise<HtmlString>;

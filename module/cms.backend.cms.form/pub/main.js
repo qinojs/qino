@@ -9,7 +9,7 @@ initNode("backend.cms.form", (el) => {
   // the form comes from the url (?form=…); without, the server showed the first one
   const form = new URLSearchParams(location.search).get("form") ?? "";
   let sort = "created", dir = "desc", page = 0, timer;
-  const active = () => form || el.querySelector("[aria-current]")?.getAttribute("href").replace("?form=", "");
+  const active = () => form || new URLSearchParams(el.querySelector("[aria-current]")?.search).get("form");
 
   // reload only the table part (it keeps form, search, sort, page)
   const reloadList = (vars) =>

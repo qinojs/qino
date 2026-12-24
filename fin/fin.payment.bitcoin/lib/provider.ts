@@ -2,8 +2,6 @@ import { errMsg, html, unixTime } from "@qino/qino";
 import { fromMinor } from "@qino/qino/fin";
 import { dataOf, qr } from "@qino/qino/fin.payment";
 
-import { address } from "./address.ts";
-
 import type { App } from "@qino/qino";
 import type { Provider, State } from "@qino/qino/fin.payment";
 
@@ -78,6 +76,7 @@ export const paymentProvider: Provider = {
     const price = Number((await get(`${esplora}/v1/prices`))[currency]);
     if (!(price > 0)) throw new Error(`fin.payment.bitcoin: no bitcoin price in ${currency}`);
     const sats = Math.ceil(fromMinor(Number(payment.amount), currency) / price * SATS);
+    const { address } = await import("./address.ts"); // big, only for who pays in bitcoin
     const to = address(key, Number(payment.id));
     return { redirect: urls.pay, externalId: to, data: { address: to, sats, price, until: unixTime() + window * 60 } };
   },

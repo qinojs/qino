@@ -2,18 +2,15 @@
 import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '../../js/t.js';
-import { ctx } from '@qino/pub/qino.js';
 
-import { modules as moduleList, shortName } from './modules.js';
-
-const FALLBACK = () => ctx.moduleUrl + 'cms.frontend/pub/img/module_default.svg';
+import { iconUrl, modules as moduleList, shortName } from './modules.js';
 
 const label = (name) => {
   const short = shortName(name).replaceAll('.', ' ');
   return short.charAt(0).toUpperCase() + short.slice(1);
 };
 
-const svg = (icon) => html`<svg class=-img aria-hidden=true><use href="${(icon ?? FALLBACK()) + '#main'}"></svg>`;
+const svg = (icon) => html`<svg class=-img aria-hidden=true><use href="${iconUrl(icon)}"></svg>`;
 
 /** Template ids come from the user's own list and the app default. */
 async function templates(signal) {

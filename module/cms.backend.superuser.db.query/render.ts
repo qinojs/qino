@@ -101,7 +101,7 @@ function renderRows(app: App, rows: any[], ms: number) {
 }
 
 function cell(v: unknown): unknown {
-  if (v == null) return html.raw(`<span class=-null>NULL</span>`);
+  if (v == null) return html`<span class=-null>NULL</span>`;
   if (v instanceof Date) return v.toISOString();
   if (typeof v === "object") return html`<code>${JSON.stringify(v)}</code>`;
   return v;

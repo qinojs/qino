@@ -31,6 +31,7 @@ export async function preview(node: Node, ctx: Ctx): Promise<HtmlString> {
   const statusBar = String(await settings.appleStatusBarStyle ?? "");
   const time = new Intl.DateTimeFormat(ctx.lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
   const iconHtml = iconSrc ? html`<img src="${iconSrc}" alt="">` : html`<span aria-hidden=true>◇</span>`;
+  const status = html.async`<div class=-status aria-label="${t`Status bar`}"><span data-webapp-time>${time}</span><span aria-hidden=true>● ◒ ▰</span></div>`;
   const doc = String(await html.async`<!doctype html>
 <html lang="${ctx.lang}">
 <meta charset=utf-8>
@@ -113,7 +114,7 @@ export async function preview(node: Node, ctx: Ctx): Promise<HtmlString> {
 </nav>
 <main class="WebAppPreview -run" aria-label="${t`Application preview`}">
   <section class="-scene -home" data-webapp-scene=home aria-label="${t`Home screen`}">
-    <div class=-status aria-label="${t`Status bar`}"><span data-webapp-time>${time}</span><span aria-hidden=true>● ◒ ▰</span></div>
+    ${status}
     <div class=-apps>
       <div class=-app><div class=-system aria-hidden=true>☎</div><span>${t`Phone`}</span></div>
       <div class=-app><div class=-system aria-hidden=true>✉</div><span>${t`Messages`}</span></div>
@@ -125,7 +126,7 @@ export async function preview(node: Node, ctx: Ctx): Promise<HtmlString> {
     <small>${t`The operating system determines the icon mask and home-screen background.`}</small>
   </section>
   <section class="-scene -splash" data-webapp-scene=splash aria-label="${t`Launch screen`}">
-    <div class=-status aria-label="${t`Status bar`}"><span data-webapp-time>${time}</span><span aria-hidden=true>● ◒ ▰</span></div>
+    ${status}
     <div class=-launch>
       <div class=-icon>${iconHtml}</div>
       <strong>${name}</strong>
@@ -133,7 +134,7 @@ export async function preview(node: Node, ctx: Ctx): Promise<HtmlString> {
     </div>
   </section>
   <section class="-scene -page" data-webapp-scene=page aria-label="${t`Loaded application`}">
-    <div class=-status aria-label="${t`Status bar`}"><span data-webapp-time>${time}</span><span aria-hidden=true>● ◒ ▰</span></div>
+    ${status}
     <div class=-bar>
       <div class=-favicon>${iconHtml}</div>
       <div class=-address>${ctx.req.url.host}${startUrl}</div>

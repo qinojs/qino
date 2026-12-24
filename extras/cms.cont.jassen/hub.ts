@@ -349,8 +349,7 @@ export class JassHub {
     table.players.splice(idx, 1);
     if (idx < table.turn) table.turn--;
     if (table.turn >= table.players.length) table.turn = 0;
-    const hasHumans = table.players.some((p) => !p.isBot);
-    if (!hasHumans) {
+    if (!table.players.some((p) => !p.isBot)) {
       this.#tables.delete(table.code);
       return { ok: true };
     }
@@ -487,8 +486,7 @@ export class JassHub {
       ? Math.max(1, maxPerPlayer)
       : Math.max(1, Math.min(requested || 7, maxPerPlayer));
 
-    for (let i = 0; i < count; i++) {
-      const p = table.players[i];
+    for (const p of table.players) {
       p.hand = sortHand(cards.splice(0, perPlayer), table.deck);
       p.tricks = 0;
     }
@@ -693,9 +691,7 @@ export class JassHub {
 
   #applyAloechlenPass(table: Table, seatIdx: number, seat: Seat) {
     if (!table.passedIds.includes(seat.id)) table.passedIds.push(seat.id);
-    const active = table.players.filter((p) => p.hand.length);
-    const needPasses = active.filter((p) => p.id !== table.lastPlayerId);
-    const allPassed = needPasses.every((p) => table.passedIds.includes(p.id));
+    const allPassed = table.players.every((p) => !p.hand.length || p.id === table.lastPlayerId || table.passedIds.includes(p.id));
     if (allPassed) {
       table.pile = [];
       table.comboCount = 0;
@@ -990,8 +986,7 @@ export class JassHub {
       const current = table.players[table.turn];
       if (!current || !current.isBot || !current.hand.length) break;
       const leadSuit = table.pile[0]?.card.suit;
-      const sameSuit = leadSuit ? current.hand.filter((c) => c.suit === leadSuit) : [];
-      const chosen = sameSuit[0] ?? current.hand[0];
+      const chosen = (leadSuit && current.hand.find((c) => c.suit === leadSuit)) || current.hand[0];
       const idx = current.hand.indexOf(chosen);
       current.hand.splice(idx, 1);
       table.pile.push(thrown(chosen, current, table.version + table.pile.length * 11 + guard * 5));

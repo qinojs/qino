@@ -15,10 +15,6 @@ initNode("backend.config.webapp", (el) => {
   const syncPreview = () => {
     const doc = el.querySelector("[data-webapp-preview]")?.contentDocument;
     if (!doc?.body) return;
-    for (const input of el.querySelectorAll("[name]")) {
-      const target = doc.querySelector(`[data-webapp-value="${CSS.escape(input.name)}"]`);
-      if (target) target.textContent = input.type === "checkbox" ? (input.checked ? "✓" : "—") : input.value.trim() || "—";
-    }
     doc.body.dataset.display = el.querySelector('[name="display"]')?.value ?? "";
     doc.body.dataset.orientation = el.querySelector('[name="orientation"]')?.value ?? "";
     doc.body.dataset.telephone = el.querySelector('[name="telephoneDetection"]')?.checked ? "true" : "false";

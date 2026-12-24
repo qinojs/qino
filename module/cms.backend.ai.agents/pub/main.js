@@ -9,6 +9,18 @@ const render = async (box) => {
   for (const div of box.querySelectorAll("[data-md]")) div.innerHTML = await markdown(div.textContent);
 };
 
+/** `content` in a dialog that closes with a click beside it. */
+const show = (modal, content, close, init) => modal({
+  body: "<div data-content></div>",
+  buttons: [{ title: close }],
+  init(dialog) {
+    dialog.classList.add("backdropClose");
+    dialog.style.cssText = "top:3rem;bottom:auto";
+    dialog.querySelector("[data-content]").replaceWith(content);
+    init?.(dialog);
+  },
+});
+
 // The tables follow what is going on, every few seconds while the page is open: the list of agents and
 // all sessions, or an agent's page (`?agent=`). On a session's page (`?session=`) only its conversation
 // follows along.
@@ -183,19 +195,12 @@ initNode("backend.ai.agents", (el) => {
       row.append(button);
     });
     const body = dom("div", { className: "u2-flex", style: "width:min(90vw,80rem)" }, list, detail);
-    await modal({
-      body: "<div data-calls></div>",
-      buttons: [{ title: label[2] }],
-      init(dialog) {
-        dialog.classList.add("backdropClose");
-        dialog.style.cssText = "top:3rem;bottom:auto";
-        dialog.querySelector("[data-calls]").replaceWith(body);
-        (items.get(select) ?? items.values().next().value)?.click();
-        dialog.addEventListener("keydown", (e) => {
-          const all = [...items.values()], now = all.findIndex((b) => b.getAttribute("aria-current")), to = { ArrowUp: -1, ArrowDown: 1 }[e.key];
-          if (to && all[now + to]) e.preventDefault(), all[now + to].click();
-        });
-      },
+    await show(modal, body, label[2], (dialog) => {
+      (items.get(select) ?? items.values().next().value)?.click();
+      dialog.addEventListener("keydown", (e) => {
+        const all = [...items.values()], now = all.findIndex((b) => b.getAttribute("aria-current")), to = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+        if (to && all[now + to]) e.preventDefault(), all[now + to].click();
+      });
     });
   };
   // what the model is given at the next turn, loaded when asked for
@@ -205,15 +210,7 @@ initNode("backend.ai.agents", (el) => {
     const code = Object.assign(document.createElement("u2-code"), { style: "font-size:.8rem;overflow:auto;max-height:75vh;width:min(90vw,80rem)" });
     code.setAttribute("language", "json");
     code.append(text);
-    await modal({
-      body: "<div data-raw></div>",
-      buttons: [{ title: close }],
-      init(dialog) {
-        dialog.classList.add("backdropClose");
-        dialog.style.cssText = "top:3rem;bottom:auto";
-        dialog.querySelector("[data-raw]").replaceWith(code);
-      },
-    });
+    await show(modal, code, close);
   };
   el.addEventListener("click", (e) => {
     const button = e.target.closest("button[data-call]");

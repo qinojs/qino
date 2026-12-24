@@ -10,7 +10,11 @@ import type { Node } from "@qino/qino/cms";
 import type { Line, Order, Party } from "./rows.ts";
 
 /** A party as an address, a line each. A company is also its `name`: the person is named too, nothing twice. */
-export const partyLines = (p?: Party): string[] => p ? [...new Set([p.organization, p.name, [p.givenName, p.familyName].filter(Boolean).join(" ")]), p.address?.streetAddress, [p.address?.postalCode, p.address?.addressLocality].filter(Boolean).join(" "), p.address?.addressCountry, p.email, p.telephone].filter(Boolean).map(String) : [];
+export function partyLines(p: Party = {}): string[] {
+  const a = p.address, words = (...all: unknown[]) => all.filter(Boolean).join(" ");
+  return [...new Set([p.organization, p.name, words(p.givenName, p.familyName)]), a?.streetAddress,
+    words(a?.postalCode, a?.addressLocality), a?.addressCountry, p.email, p.telephone].filter(Boolean).map(String);
+}
 
 /** A line's description for output: its inline HTML sanitized, a line per row. */
 export const descriptionHtml = (text: string): HtmlString =>
@@ -18,7 +22,7 @@ export const descriptionHtml = (text: string): HtmlString =>
 
 /** A line's product image, small; none where the product is gone or not readable (offline). */
 export async function lineImage(line: Line): Promise<HtmlString | ""> {
-  const node = line.product_id ? await cms(line.$app).node(Number(line.product_id)) : undefined;
+  const node = line.product_id ? await cms(line.$app).node(line.product_id) : undefined;
   const file = node?.exists() && await node.isReadable() ? await node.cms.image(node, { orFirst: true }) : undefined;
   return file ? cms_image(file, { alt: line.name, width: 60 }) : "";
 }

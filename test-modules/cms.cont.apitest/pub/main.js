@@ -114,10 +114,9 @@ initNode("cont.apitest", (root) => {
     if (cell) return check(cell);
     const g = e.target.closest("[data-gtoggle]");
     if (g) {
-      const collapsed = g.parentElement.parentElement.classList.toggle("-collapsed");
+      const group = g.closest(".-group"), collapsed = group.classList.toggle("-collapsed");
       g.textContent = collapsed ? "▸" : "▾";
-      const name = g.closest(".-group").dataset.group;
-      for (const tr of rows) if (tr.dataset.group === name) tr.hidden = collapsed;
+      for (const tr of rows) if (tr.dataset.group === group.dataset.group) tr.hidden = collapsed;
     }
   });
 

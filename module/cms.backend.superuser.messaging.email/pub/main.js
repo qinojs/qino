@@ -96,7 +96,7 @@ initNode("backend.superuser.messaging.email", (el) => {
     } else if (fetch) execute(fetch, { fetch: true });
     else if (inboundTest) execute(inboundTest, { inboundTest: true });
     else if (main) execute(main, { main: main.dataset.main });
-    else if (test) execute(test, { test: values(test.form).address });
+    else if (test) execute(test, { test: test.dataset.test || values(test.form).address });
     else if (del) execute(del, { delete: del.dataset.delete });
   });
 

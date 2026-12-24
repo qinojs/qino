@@ -58,7 +58,7 @@ async function render(node: Node) {
           <td>${r.search}
           <td>${r.lang}
           <td>${r.hits}
-          <td>${node.cms.link(await node.cms.node(Number(r.node_id)))}`)}
+          <td>${node.cms.link(await node.cms.node(r.node_id))}`)}
       </table>
     </div>
   </div>`;

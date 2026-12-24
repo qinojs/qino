@@ -28,7 +28,7 @@ const settingsSchema = {
 };
 
 /** A node text exactly as the textarea wrote it — no markup to strip, nothing trimmed. */
-const rawText = async (node: Node, name: string) => (await (await node.text(name)).string()) ?? "";
+const rawText = async (node: Node, name: string) => (await node.text(name)).string();
 const plain = async (node: Node, name: string) => (await node.showText(name)).plain();
 
 /**

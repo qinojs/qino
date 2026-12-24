@@ -11,7 +11,7 @@ initNode("backend.superuser.db.processes", (el, { signal }) => {
   let timer, busy;
 
   const bodyOf = (root) => root.querySelector("tbody");
-  const parse = (htmlStr) => new DOMParser().parseFromString(`<table>${htmlStr}`, "text/html");
+  const parse = (htmlStr) => new DOMParser().parseFromString(htmlStr, "text/html");
 
   // Merge the fresh snapshot into the live table so killed/finished processes can stick around.
   const merge = (htmlStr) => {

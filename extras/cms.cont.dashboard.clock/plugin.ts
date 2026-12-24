@@ -25,11 +25,9 @@ function validTimeZone(tz?: string): string | undefined {
 /** Formats `date` into localized time and date strings; invalid time zones fall back to local. */
 export function format(date: Date, lang?: string, { seconds = false, timeZone }: { seconds?: boolean; timeZone?: string } = {}) {
   const tz = validTimeZone(timeZone);
-  const timeOpts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}), timeZone: tz };
-  const dateOpts: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: tz };
   return {
-    time: new Intl.DateTimeFormat(lang, timeOpts).format(date),
-    date: new Intl.DateTimeFormat(lang, dateOpts).format(date),
+    time: new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}), timeZone: tz }).format(date),
+    date: new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: tz }).format(date),
   };
 }
 

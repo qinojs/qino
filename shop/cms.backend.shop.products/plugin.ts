@@ -214,13 +214,13 @@ async function detail(node: Node, id: number): Promise<HtmlString> {
   const app = node.app, t = shopT(app);
   const product = await app.db.table("shop_product").get<Product>(id);
   if (!product) return html.async`<div class=u2-card><div>${t`Not found.`}</div></div>`;
-  const mine = await (await product.node()).access() >= WRITE;
+  const target = await product.node(), mine = await target.access() >= WRITE;
   return html.async`<div class=u2-flex>
   <div class=u2-card>
     <div class=-head>${product.title(app.languages.def)}</div>
     <div><a href="${productUrl(product)}" target=_blank>${t`Open the page`}</a></div>
   </div>
-  ${product.node().then((target) => renderAccess(target, mine))}
+  ${renderAccess(target, mine)}
   ${(await tables(app, id)).map((spec) => renderRows(node, mine ? spec : readonly(spec)))}
 </div>`;
 }

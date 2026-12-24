@@ -177,7 +177,7 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString | str
   for (const r of rows) {
     const uid = r.usr_id ? "u" + r.usr_id : "guest";
     if (latest.has(uid)) continue; // rows are newest-first → first hit is this user's latest
-    if (await (await cm.node(Number(r.node_id))).access() < WRITE) continue;
+    if (await (await cm.node(r.node_id)).access() < WRITE) continue;
     const name = r.usr_id ? (`${r.given_name ?? ""} ${r.family_name ?? ""}`.trim() || r.username || "#" + r.usr_id) : await t`guest`;
     latest.set(uid, { time: Number(r.time), name, pageId: Number(r.page_id) });
     if (latest.size >= 12) break;

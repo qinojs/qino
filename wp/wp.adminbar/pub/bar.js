@@ -24,24 +24,25 @@ if (cfg && !document.getElementById("wp-adminbar")) {
   const left = document.createElement("div");
   left.className = "-group";
 
+  const makeLabel = (text) => {
+    const span = document.createElement("span");
+    span.className = "-label";
+    span.textContent = text;
+    return span;
+  };
   const makeLink = (icon, text, href) => {
     const a = document.createElement("a");
     a.href = href;
     a.innerHTML = icon;
     if (!text) return a;
-    const span = document.createElement("span");
-    span.className = "-label";
-    span.textContent = text;
-    a.append(span);
+    a.append(makeLabel(text));
     return a;
   };
   const makeBtn = (icon, text, onClick) => {
     const b = document.createElement("button");
     b.type = "button";
     b.innerHTML = icon;
-    const span = document.createElement("span");
-    span.className = "-label";
-    span.textContent = text;
+    const span = makeLabel(text);
     b.append(span);
     b.addEventListener("click", () => onClick(b, span));
     return b;

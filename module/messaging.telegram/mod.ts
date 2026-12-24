@@ -123,7 +123,7 @@ export async function setWebhook(app: App, url: string): Promise<void> {
 
 /** Stop receiving updates. Linked chats keep working, but `/start` no longer arrives. */
 export async function deleteWebhook(app: App): Promise<void> {
-  await call(app, "deleteWebhook", {});
+  await call(app, "deleteWebhook");
 }
 
 /** What Telegram thinks the webhook is: `url`, `pending_update_count`, `last_error_message`, … */

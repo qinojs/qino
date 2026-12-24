@@ -130,7 +130,7 @@ export class FileTransformer {
     }
     delete opts.dpr;
 
-    const mime = knownMime || mimeTypes.lookup(nodePath.extname(sourcePath)) || 'application/octet-stream';
+    const mime = knownMime || mimeTypes.lookup(sourcePath) || 'application/octet-stream';
 
     // Cache key: source path + size + options used by any transformer + toolchain
     // (no mtime: touched for LRU; no mime: follows from path/content).

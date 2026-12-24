@@ -4,7 +4,6 @@ import { fs } from "@qino/qino";
 import { fromMinor, mainCurrency } from "@qino/qino/fin";
 import { balances } from "@qino/qino/fin.accounting";
 import { currency as currencies } from "@qino/qino/locale.currency";
-import { zipSync } from "fflate";
 
 import type { App } from "@qino/qino";
 
@@ -65,5 +64,6 @@ export async function exportBooks(app: App, { from, to }: { from: string; to: st
     ["Account", "Name", "Type", "Balance"],
     ...accts.map((a) => [a.number, a.name, a.type, amount(Number(a.balance), book)]),
   ]));
+  const { zipSync } = await import("fflate"); // only for who exports
   return zipSync(files);
 }

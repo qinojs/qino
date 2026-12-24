@@ -21,7 +21,6 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
       page.title().then((t) => t.string()),
       deletedFrom ? node.cms.node(deletedFrom).then((n) => n.title()).then((t) => t.string()) : "",
     ]);
-    const timeHtml    = deletedTime ? u2.el.time(deletedTime) : "";
     const module      = page.vs.module;
     const previewUrl  = ctx.req.appUrl + "?cmspid=" + id;
     return html`
@@ -29,7 +28,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   <strong>${title || "(no title)"}</strong>
   <div style="padding-block:0">
     <table class="u2-table -NoSideGaps" style="--u2-Gap:.2rem;">
-      ${deletedTime ? html`<tr><th>Deleted<td>${timeHtml}` : ""}
+      ${deletedTime ? html`<tr><th>Deleted<td>${u2.el.time(deletedTime)}` : ""}
       ${deletedBy   ? html`<tr><th>By<td>${deletedBy}` : ""}
       ${fromTitle   ? html`<tr><th>From<td>${fromTitle}` : ""}
       ${module      ? html`<tr><th>Module<td>${module}` : ""}

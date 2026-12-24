@@ -43,7 +43,7 @@ async function start(ctx: Ctx, name: string): Promise<never> {
   const offline = e.oidc && (await discover(p.issuer)).scopes_supported?.includes("offline_access") ? ["offline_access"] : [];
   // which account it is: OIDC says so in the id_token, plain OAuth2 at userinfo with the login's scopes
   const who = e.oidc ? ["openid", "email"] : scopesOf(p.scopes);
-  const scopes = scopesOf([...who, ...offline, ...had, ...scopesOf(ctx.req.query.scope)].join(" "));
+  const scopes = scopesOf([...who, ...offline, ...had, ctx.req.query.scope].join(" "));
   const { url, state, nonce, verifier } = await authorize(p, e, ownCallback(ctx, name, BACK), scopes.join(" "), {
     access_type: "offline", // Google: a refresh token only with it,
     prompt: "consent", // and only when asked again; OIDC's offline_access requires it too

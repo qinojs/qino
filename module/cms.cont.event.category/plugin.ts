@@ -30,7 +30,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
       WHERE p.basis = ${node.id}) p WHERE p.next_start IS NOT NULL
     ORDER BY p.next_start, p.id LIMIT ${PER_PAGE + 1} OFFSET ${(page - 1) * PER_PAGE}`, sql`p.next_start, p.id`, { from });
   const events = (await Promise.all(rows.slice(0, PER_PAGE).map(async ({ row, event, dates, count }) => {
-    const item = await node.cms.node(Number(row.id), row);
+    const item = await node.cms.node(row.id, row);
     if (!await item.isReadable()) return;
     const image = await item.cms.image(item);
     return html.async`<li><article>

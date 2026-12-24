@@ -100,7 +100,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
             <th width=20>
             <th width=20>
         <tbody cms-part=list>
-          ${list(node, {ctx, vars: {}})}
+          ${list(node, {ctx})}
       </table>
     </div>
   </div>

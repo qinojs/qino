@@ -15,7 +15,7 @@ const TYPES = {
 
 export default async function (node: Node, vars: any): Promise<any> {
   if (!vars?.export) return false;
-  const form = await node.cms.node(Number(vars.export));
+  const form = await node.cms.node(vars.export);
   if (!form.exists() || form.vs.module !== "cms.cont.form" || await form.access() < 2) return false;
   const rows = await exportRows(node.app, form, String(vars.search ?? ""), !!vars.spam);
   const format = vars.format === "csv" ? "csv" : "xlsx";

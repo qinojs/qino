@@ -3,7 +3,7 @@ import Placer from '../Placer.mjs';
 document.addEventListener('DOMContentLoaded', () => {
   if (document.body.contextMenu !== undefined) return;
 
-  const el    = html => dom.el(html);
+  const el    = dom.el;
   const stop  = e => e.stopPropagation();
   const show  = node => node.matches(':popover-open') || node.showPopover();
   const close = (active = null) => {

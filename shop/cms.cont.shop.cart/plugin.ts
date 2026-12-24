@@ -2,7 +2,7 @@ import { html } from "@qino/qino";
 import { cart, descriptionHtml, lineImage, shopT } from "@qino/qino/cms.shop";
 import * as u2 from "@qino/qino/u2";
 
-import type { Ctx, HtmlString } from "@qino/qino";
+import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const settingsSchema = {
@@ -28,7 +28,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const nextId = Number(node.settings.next() || 0);
   const next = nextId ? (await node.cms.node(nextId)).exists() : undefined; // a deleted page: no button
 
-  const rows: Promise<HtmlString>[] = [];
+  const rows = [];
   for (const line of lines) {
     const errors = Object.values(await line.errors());
     const solutions = errors.length ? Object.entries(await line.solutions()) : []; // offered with an error only

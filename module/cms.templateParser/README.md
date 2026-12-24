@@ -168,8 +168,7 @@ template's own.
 A layout module ships its `template.html` as a *starting point*: on the first
 render in edit mode the site gets a copy in `data/<module>/`, which is used from
 then on; if deleted, the shipped one is used again.
-[moduleTemplate.ts](moduleTemplate.ts) has the paths, the copy step and the
-options panel (`layoutOptions`) with fileEditor links.
+[moduleTemplate.ts](moduleTemplate.ts) has the paths and the copy step.
 [cms.layout.standard.1](../cms.layout.standard.1/README.md) and
 [cms.layout.deck.1](../cms.layout.deck.1/README.md) use it — little more than a
 template plus a css file.

@@ -9,9 +9,9 @@ export const scopesOf = (value: unknown): string[] => [...new Set(String(value ?
 /** Store what a token endpoint answered. A provider that rotates its refresh token sends a new one;
  *  one that doesn't keeps the old one valid. No `expires_in` = no known end. */
 export async function save(app: App, row: { usr_id: number; provider: string; account: string; label?: string }, tok: any, asked: string[] = []): Promise<void> {
-  const now = unixTime(), { usr_id, provider: name, account } = row;
+  const now = unixTime(), { usr_id, provider, account } = row;
   const vals: Record<string, unknown> = {
-    usr_id, provider: name, account,
+    usr_id, provider, account,
     access_token: String(tok.access_token ?? ""),
     expires: tok.expires_in ? now + Number(tok.expires_in) : 0,
     updated: now,

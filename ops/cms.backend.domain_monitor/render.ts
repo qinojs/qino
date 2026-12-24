@@ -187,7 +187,7 @@ function nsState(row: DomainRow) {
 // One line per nameserver: red = no answer, orange = servers disagree.
 function nsCell(row: DomainRow, ns: ReturnType<typeof nsState>) {
   const names = ns.list.length ? ns.list.map((s) => s.name) : lines(row.dns_ns).map(bare);
-  if (!names.length) return html`${dot("gray", "no NS records")}`;
+  if (!names.length) return dot("gray", "no NS records");
   const line = (name: string) => {
     const server = ns.list.find((s) => s.name === name);
     const [level, title]: [Level, string] = !server
@@ -259,7 +259,7 @@ function dnssecCell(row: DomainRow) {
 }
 
 function spfCell(row: DomainRow) {
-  if (!row.spf) return html`${dot("gray", "no SPF record")}`;
+  if (!row.spf) return dot("gray", "no SPF record");
   const lookups = row.spf_lookups ?? 0;
   const policy = row.spf_policy ?? "";
   // Past ten lookups a receiver stops evaluating and the whole record turns into a permerror.
@@ -270,7 +270,7 @@ function spfCell(row: DomainRow) {
 
 function dmarcCell(row: DomainRow) {
   const policy = row.dmarc_policy ?? "";
-  if (!policy) return html`${dot("gray", "no DMARC record")}`;
+  if (!policy) return dot("gray", "no DMARC record");
   const pct = row.dmarc_pct ?? 100;
   const title = `p=${policy}${row.dmarc_sub ? `, sp=${row.dmarc_sub}` : ""}, pct=${pct}${row.dmarc_rua ? ", reports on" : ", no reports"}`;
   // p=none only watches, and a pct below 100 exempts the rest of the mail from whatever it says.
@@ -280,7 +280,7 @@ function dmarcCell(row: DomainRow) {
 
 function smtpCell(row: DomainRow) {
   if (row.mail_null_mx) return html`${dot("gray", "null MX — this domain receives no mail on purpose")} <small>none</small>`;
-  if (!lines(row.mail_hosts).length) return html`${dot("gray", "no MX record")}`;
+  if (!lines(row.mail_hosts).length) return dot("gray", "no MX record");
   const dane = !!lines(row.mail_dane).length;
   const level = no(row.mail_hosts_ok) || no(row.mail_tls_valid) ? "red"
     : no(row.mail_starttls) ? "orange"
@@ -355,7 +355,7 @@ export function rowHtml(row: DomainRow, pageUrl: URL): HtmlString {
       <td data-g=mail data-value="${row.spf_error ? 1 : rank(row.spf_policy)}|${row.spf_lookups ?? 0}">${spfCell(row)}
       <td data-g=mail data-value="${row.dmarc_policy}">${dmarcCell(row)}
       <td data-g=mail data-value="${rank(dkim.length ? true : null)}">${flag(dkim.length ? true : null, dkim.length ? `DKIM selectors: ${dkim.join(", ")}` : "no DKIM key found under the known selectors")}
-      <td data-g=mail data-value="${row.mta_sts_mode}">${row.mta_sts_mode ? html`${dot(row.mta_sts_mode === "enforce" ? "green" : "orange", `MTA-STS ${row.mta_sts_mode}`)} <small>${row.mta_sts_mode}</small>` : html`${dot("gray", row.mta_sts ? "MTA-STS record, but no policy fetched" : "no MTA-STS")}`}
+      <td data-g=mail data-value="${row.mta_sts_mode}">${row.mta_sts_mode ? html`${dot(row.mta_sts_mode === "enforce" ? "green" : "orange", `MTA-STS ${row.mta_sts_mode}`)} <small>${row.mta_sts_mode}</small>` : dot("gray", row.mta_sts ? "MTA-STS record, but no policy fetched" : "no MTA-STS")}
       <td data-g=mail data-value="${rank(row.mail_starttls)}">${smtpCell(row)}
       <td data-value="${row.checked ?? 0}">${u2.el.time(row.checked, { narrow: true })}
       <td>${frequencySelect(row)}

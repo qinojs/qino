@@ -33,8 +33,7 @@ export async function create(app: App, model: string, dimensions: number): Promi
 
 /** The collection `id`; without one the primary collection, else the first. */
 export async function collection(app: App, id?: number): Promise<Collection | undefined> {
-  const primary = Number(await app.settings["ai.embed"].primary);
-  return read(await app.db.row`${select} ${id ? sql`WHERE id = ${id}` : sql`ORDER BY id = ${primary} DESC, id LIMIT 1`}`);
+  return read(await app.db.row`${select} ${id ? sql`WHERE id = ${id}` : sql`ORDER BY id = ${Number(await app.settings["ai.embed"].primary)} DESC, id LIMIT 1`}`);
 }
 
 /** All collections, oldest first. */

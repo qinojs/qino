@@ -35,7 +35,7 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
         <th style="width:5rem"> ${t`Searchable`}
         <th style="width:10rem"> ${t`Layout`}
     <tbody cms-part=list>
-      ${list(node, { ctx, vars: {} })}
+      ${list(node, { ctx })}
   </table>
 </div>`;
 }

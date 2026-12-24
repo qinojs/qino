@@ -16,8 +16,8 @@ initNode("backend.superuser.dbfiles.transform", (el) => {
     if (copy) {
       navigator.clipboard.writeText(copy.dataset.copy).then(() => {
         const ico = copy.querySelector("u2-ico");
-        ico.textContent = "check";
-        setTimeout(() => { ico.textContent = "content_copy"; }, 1200);
+        ico.setAttribute("icon", "check");
+        setTimeout(() => { ico.setAttribute("icon", "content_copy"); }, 1200);
       });
       return;
     }
@@ -26,7 +26,7 @@ initNode("backend.superuser.dbfiles.transform", (el) => {
     if (install) {
       install.disabled = true;
       const ico = install.querySelector("u2-ico");
-      ico.textContent = "hourglass_top";
+      ico.setAttribute("icon", "hourglass_top");
       try {
         const { error } = await postVars({ install_binary: install.dataset.install });
         if (error) { await alert("Error:\n" + error); return; }
@@ -35,7 +35,7 @@ initNode("backend.superuser.dbfiles.transform", (el) => {
         await alert("Request failed:\n" + err);
       } finally {
         install.disabled = false;
-        ico.textContent = "download_for_offline";
+        ico.setAttribute("icon", "download_for_offline");
       }
       return;
     }

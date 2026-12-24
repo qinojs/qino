@@ -68,13 +68,9 @@ export async function createMissingIndex(db: Db, table: string, field: string): 
   const base = db.dialect === "mysql" ? field : `idx_${table}_${field}`;
   let name = base;
   for (let i = 2; indexes.some((index) => index.name === name); i++) name = `${base}_${i}`;
-  if (db.dialect === "mysql") {
-    const kind = sql.raw(wanted === "unique" ? "UNIQUE INDEX" : wanted === "fulltext" ? "FULLTEXT INDEX" : "INDEX");
-    await db.exec`ALTER TABLE ${sql.id(table)} ADD ${kind} ${sql.id(name)} (${sql.id(field)})`;
-  } else {
-    const kind = sql.raw(wanted === "unique" ? "UNIQUE INDEX" : "INDEX");
-    await db.exec`CREATE ${kind} ${sql.id(name)} ON ${sql.id(table)} (${sql.id(field)})`;
-  }
+  const kind = sql.raw(wanted === "unique" ? "UNIQUE INDEX" : wanted === "fulltext" ? "FULLTEXT INDEX" : "INDEX");
+  if (db.dialect === "mysql") await db.exec`ALTER TABLE ${sql.id(table)} ADD ${kind} ${sql.id(name)} (${sql.id(field)})`;
+  else await db.exec`CREATE ${kind} ${sql.id(name)} ON ${sql.id(table)} (${sql.id(field)})`;
 }
 
 /** Drop an index only while it is still classified as a safe duplicate/redundancy. */

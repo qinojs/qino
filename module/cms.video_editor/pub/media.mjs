@@ -155,6 +155,10 @@ export class MediaPool extends EventTarget {
     return this.getNearestThumbInfo(mediaId, srcTime)?.canvas ?? null;
   }
 
+  #ready(entry, what) {
+    this.dispatchEvent(new CustomEvent("ready", { detail: { mediaId: entry.id, what } }));
+  }
+
   /** Probe metadata (duration, dimensions, audio) and register runtime handles for an asset. */
   async prepare(mediaItem, blob = null) {
     const existing = this.#entries.get(mediaItem.id);
@@ -182,7 +186,7 @@ export class MediaPool extends EventTarget {
       mediaItem.duration ||= 5;
       mediaItem.hasVideo = true;
       mediaItem.hasAudio = false;
-      this.dispatchEvent(new CustomEvent("ready", { detail: { mediaId: mediaItem.id, what: "image" } }));
+      this.#ready(entry, "image");
       return entry;
     }
 
@@ -198,13 +202,9 @@ export class MediaPool extends EventTarget {
         mediaItem.hasAudio = true;
       }
       if (mediaItem.hasAudio !== false) {
-        this.#decodeAudio(entry, url).then(() => {
-          this.dispatchEvent(new CustomEvent("ready", { detail: { mediaId: mediaItem.id, what: "audio" } }));
-        }).catch(() => {});
+        this.#decodeAudio(entry, url).then(() => this.#ready(entry, "audio")).catch(() => {});
       }
-      this.#buildThumbs(entry, mediaItem).then(() => {
-        this.dispatchEvent(new CustomEvent("ready", { detail: { mediaId: mediaItem.id, what: "thumbs" } }));
-      }).catch(() => {});
+      this.#buildThumbs(entry, mediaItem).then(() => this.#ready(entry, "thumbs")).catch(() => {});
       return entry;
     }
 
@@ -213,7 +213,7 @@ export class MediaPool extends EventTarget {
       mediaItem.duration = entry.audioBuffer?.duration || 5;
       mediaItem.hasAudio = true;
       mediaItem.hasVideo = false;
-      this.dispatchEvent(new CustomEvent("ready", { detail: { mediaId: mediaItem.id, what: "audio" } }));
+      this.#ready(entry, "audio");
       return entry;
     }
 
@@ -242,9 +242,7 @@ export class MediaPool extends EventTarget {
 
   async #probeWithMediaBunny(entry, mediaItem) {
     const mb = await loadMediaBunny();
-    const source = entry.blob ? new mb.BlobSource(entry.blob) : new mb.UrlSource(entry.url);
-    const input = new mb.Input({ source, formats: mb.ALL_FORMATS });
-    entry.mbInput = input;
+    const input = openInput(mb, entry);
     const duration = await input.computeDuration();
     const vTrack = await input.getPrimaryVideoTrack();
     const aTrack = await input.getPrimaryAudioTrack();
@@ -318,11 +316,7 @@ export class MediaPool extends EventTarget {
     const entry = this.#entries.get(mediaId);
     if (!entry || entry.kind !== "video") return null;
     const mb = await loadMediaBunny();
-    if (!entry.mbInput) {
-      const source = entry.blob ? new mb.BlobSource(entry.blob) : new mb.UrlSource(entry.url);
-      entry.mbInput = new mb.Input({ source, formats: mb.ALL_FORMATS });
-    }
-    const vTrack = await entry.mbInput.getPrimaryVideoTrack();
+    const vTrack = await (entry.mbInput ?? openInput(mb, entry)).getPrimaryVideoTrack();
     if (!vTrack || !await vTrack.canDecode()) return null;
     return new mb.CanvasSink(vTrack, { width: maxWidth, fit: "contain" });
   }
@@ -347,6 +341,11 @@ export class MediaPool extends EventTarget {
     }
     this.#entries.clear();
   }
+}
+
+function openInput(mb, entry) {
+  const source = entry.blob ? new mb.BlobSource(entry.blob) : new mb.UrlSource(entry.url);
+  return entry.mbInput = new mb.Input({ source, formats: mb.ALL_FORMATS });
 }
 
 function loadImage(url) {

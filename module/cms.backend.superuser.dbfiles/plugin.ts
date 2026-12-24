@@ -207,7 +207,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </div>
   </div>
   <div class="u2-card -main" style="max-height:90vh">
-    <table class="u2-table -Sticky" cms-part=list>${list(node, { ctx, vars: {} })}</table>
+    <table class="u2-table -Sticky" cms-part=list>${list(node, { ctx })}</table>
   </div>
 </div>`;
 }

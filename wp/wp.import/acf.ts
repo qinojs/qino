@@ -19,7 +19,7 @@ export async function exportAcfWxr(app: App, lang = app.languages.def) {
   const defs = await definitions(app);
   const groups = expand(defs);
   const taxonomies = fieldTaxonomies(groups.flatMap(group => group.fields));
-  const extra = taxonomies.size ? sql`OR ${sql.in("t.taxonomy", [...taxonomies.keys()])}` : sql``;
+  const extra = taxonomies.size ? sql`OR ${sql.in("t.taxonomy", taxonomies.keys())}` : sql``;
   taxonomies.set("tag", "post_tag");
   for (const def of defs) {
     if (def.key.startsWith("taxonomy_") && def.taxonomy) taxonomies.set(taxonomySlug(String(def.taxonomy)), String(def.taxonomy));

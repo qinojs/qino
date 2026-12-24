@@ -259,10 +259,14 @@ export class ModuleManager {
   async repair(name: string): Promise<void> {
     const mod = this.#modules.get(name);
     if (!mod || !this.#linked.has(name)) throw new Error(`Cannot repair "${name}": not linked`);
-    await mod.plugin.install?.({ app: this.#app, module: mod.plugin });
+    await this.#runInstall(mod);
+  }
+
+  async #runInstall({ name, plugin }: Module) {
+    await plugin.install?.({ app: this.#app, module: plugin });
     const installed = unixTime();
+    await this.#app.db.table("module").ensure({ name, installed }); // db first, so memory never claims a failed write
     this.#installed.set(name, installed);
-    await this.#app.db.table("module").ensure({ name, installed });
   }
 
   /** Reset to defaults: uninstall, then install again. Needs an uninstall() hook — otherwise use
@@ -339,12 +343,7 @@ export class ModuleManager {
     try {
       await plugin.init?.(this.#app, { signal: mod.newSignal() });
       await this.#loadLocales(mod); // before install(): content it creates is in the site's language
-      if (!this.#installed.has(mod.name)) {
-        await plugin.install?.({ app: this.#app, module: plugin });
-        const installed = unixTime();
-        await this.#app.db.table("module").ensure({ name: mod.name, installed }); // db first, so memory never claims a failed write
-        this.#installed.set(mod.name, installed);
-      }
+      if (!this.#installed.has(mod.name)) await this.#runInstall(mod);
       if (plugin.api) this.#app.apiTree[mod.name] = plugin.api;
       // Asset URLs carry the newest file time, so after install or update clients load the new files.
       for (const dir of [mod.pubDir, mod.data + "pub"])
@@ -389,11 +388,10 @@ export class ModuleManager {
     if (!dir) return;
     const ns = mod.name === "core" ? "" : mod.name;
     try {
-      const files = (await fs.list(dir + "locale/"))
-        .map((e) => ({ name: e.name, lang: e.name.match(/^([a-z]{2})\.json$/)?.[1] }))
-        .filter((f): f is { name: string; lang: string } => !!f.lang);
-      const loaded = await Promise.all(files.map(async (f) => ({ lang: f.lang, json: await fs.text(dir + "locale/" + f.name) })));
-      for (const { lang, json } of loaded) await this.#app.languages.import(lang, ns, json);
+      const files = await fs.list(dir + "locale/");
+      const langs = files.flatMap((e) => e.name.match(/^([a-z]{2})\.json$/)?.[1] ?? []);
+      const texts = await Promise.all(langs.map((lang) => fs.text(`${dir}locale/${lang}.json`)));
+      for (const [i, lang] of langs.entries()) await this.#app.languages.import(lang, ns, texts[i]);
     } catch (e) { /* module has no locale dir */
       if ((e as { code?: string }).code !== "ENOENT") console.error(`locale import failed for module "${mod.name}":`, e);
     }

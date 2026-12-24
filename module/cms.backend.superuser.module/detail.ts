@@ -45,7 +45,7 @@ async function renderModule(node: Node, modName: string) {
   // Runtime-only enable/disable (not persisted — a restart re-links everything).
   const canToggle = isSuperuser && (!linked || !undisablable(node, modName));
   const toggleBtn = canToggle
-    ? await html.async`<button data-mod-toggle="${linked ? "disable" : "enable"}" data-mod="${modName}">${linked ? t`Disable` : t`Enable`}</button> <small>${t`runtime only — reset on restart`}</small>`
+    ? html.async`<button data-mod-toggle="${linked ? "disable" : "enable"}" data-mod="${modName}">${linked ? t`Disable` : t`Enable`}</button> <small>${t`runtime only — reset on restart`}</small>`
     : "";
   const modSource = modObj.source;
   const modDir = modObj.dir ?? null;

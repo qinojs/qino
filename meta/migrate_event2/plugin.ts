@@ -68,8 +68,8 @@ export async function install({ app }: { app: App }): Promise<void> {
   if (!(await db.columns("event2_dates").catch(() => [])).length) return; // no event2 here
   if (await db.one`SELECT d.id FROM cms_event_date d JOIN event2 e ON e.id = d.event_id LIMIT 1`) return;
   await db.transaction(async () => {
-    const report: string[] = [], zone = ZONE;
-    await app.settings["cms.event"].time_zone(zone); // the zone of every event without its own
+    const report: string[] = [];
+    await app.settings["cms.event"].time_zone(ZONE); // the zone of every event without its own
 
     // pages: the event modules under their new names
     const waiting: string[] = [];
@@ -97,7 +97,7 @@ export async function install({ app }: { app: App }): Promise<void> {
 
     // events: an event2 row made its page one, whatever module shows it (a product can be a course) —
     // unless it has nothing: PHP made one for every product its course category showed (makeIfNot)
-    const dated = new Set((await db.query`SELECT * FROM event2_dates`).filter((date) => !placeholder(date, zone)).map((date) => Number(date.page_id)));
+    const dated = new Set((await db.query`SELECT * FROM event2_dates`).filter((date) => !placeholder(date, ZONE)).map((date) => Number(date.page_id)));
     let events = 0, traces = 0;
     for (const event of await db.query`SELECT * FROM event2`) {
       const node = await tree.node(Number(event.id));
@@ -118,8 +118,8 @@ export async function install({ app }: { app: App }): Promise<void> {
     for (const date of await db.query`SELECT * FROM event2_dates ORDER BY page_id, start_date, id`) {
       const node = await tree.node(Number(date.page_id));
       if (!node.exists()) { lost++; continue; }
-      if (placeholder(date, zone)) { empty++; continue; }
-      await add(node, range(date, zone));
+      if (placeholder(date, ZONE)) { empty++; continue; }
+      await add(node, range(date, ZONE));
       dates++;
     }
     report.push(`${dates} dates`);

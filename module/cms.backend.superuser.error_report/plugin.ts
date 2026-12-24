@@ -181,6 +181,9 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
     const num     = Number(row.num)     || 0;
     const numBot  = Number(row.num_bot) || 0;
     const numUns  = Number(row.num_unsupported) || 0;
+    const share   = (n: number) => html`<div style="display:inline-block; border:1px solid; width:1.875rem; vertical-align:middle">
+        <div style="height:.6em; width:${num ? Math.round(n * 100 / num) : 0}%; background:currentColor"></div>
+      </div>`;
     const msg     = String(row.message ?? "");
     u.searchParams.set("show", "entries");
     u.searchParams.set("source", String(row.source));
@@ -202,14 +205,10 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
     ${row.source}
   <td style="width:6rem; white-space:nowrap">
     <small>
-      <div style="display:inline-block; border:1px solid; width:1.875rem; vertical-align:middle">
-        <div style="height:.6em; width:${num ? Math.round(numBot * 100 / num) : 0}%; background:currentColor"></div>
-      </div> bots: ${numBot}
+      ${share(numBot)} bots: ${numBot}
     </small><br>
     <small>
-      <div style="display:inline-block; border:1px solid; width:1.875rem; vertical-align:middle">
-        <div style="height:.6em; width:${num ? Math.round(numUns * 100 / num) : 0}%; background:currentColor"></div>
-      </div> oldies: ${numUns}
+      ${share(numUns)} oldies: ${numUns}
     </small>
   <td>
     ${msgCell}<br>

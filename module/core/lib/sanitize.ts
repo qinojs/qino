@@ -52,6 +52,6 @@ function build(use: HtmlPolicy): sanitize.IOptions {
     allowedAttributes: use.attributes,
     allowedSchemes: [...new Set(Object.values(use.protocols["*"] ?? {}).flat())],
     allowedSchemesByTag: byTag,
-    ...(use.styles ? { allowedStyles: use.styles } : {}),
+    ...(use.styles && { allowedStyles: use.styles }),
   };
 }

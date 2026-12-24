@@ -1,7 +1,6 @@
 import { requestStorage } from "@qino/qino";
 import { fromMinor } from "@qino/qino/fin";
 import { paid } from "@qino/qino/fin.bank";
-import { SwissQRBill } from "swissqrbill/svg";
 
 import { isQrIban, qrr, scor } from "./reference.ts";
 
@@ -48,6 +47,7 @@ export const paymentProvider: Provider = {
   },
 
   async slip(app, payment) {
+    const { SwissQRBill } = await import("swissqrbill/svg"); // only for who shows a slip
     const bill = new SwissQRBill(await billOf(app, payment), { language: language(app) });
     // its standard size where there is room, shrunk to fit where not; the drawing is in mm (96 px/inch)
     bill.instance.viewBox(0, 0, 210 * 96 / 25.4, 105 * 96 / 25.4).attr("style", "max-width:100%; height:auto");

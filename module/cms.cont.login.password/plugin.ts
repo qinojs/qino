@@ -13,7 +13,7 @@ const settingsSchema = {
   },
 };
 
-async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString | string> {
+async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const app = node.app;
   const t = app.t;
   const edit = await node.edit();
@@ -34,7 +34,6 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString | s
     return html.raw("");
   }
   u2.assets(ctx, ["class/table/table.css"]);
-  const csrfToken = ctx.csrfToken;
 
   let errorHtml: HtmlString | string = "";
   if (ctx.loginError === "pending") {
@@ -63,7 +62,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString | s
   return html.async`<div>
 ${errorHtml}
   <form method=post>
-  <input type=hidden name=csrfToken value="${csrfToken}">
+  <input type=hidden name=csrfToken value="${ctx.csrfToken}">
   ${fixUser ? html`<input name=email type=text value="${fixUser}" autocomplete=username readonly hidden>` : ""}
   <table class="u2-table -Flex -NoSideGaps">
     ${

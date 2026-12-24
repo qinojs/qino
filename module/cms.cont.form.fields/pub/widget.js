@@ -67,12 +67,10 @@ export default async function (widget, { node, dialogs, signal }) {
   widget.badge = names.length;
 
   const txt = (name) => texts[name] ?? { id: '', value: '' };
-  /* The condition of one field names the others — offer them, the operators are typed. */
-  const others = (self) => names.filter((n) => n !== self);
 
   /* Each change saves itself. */
   const field = (name) => {
-    const set = fields[name] ?? {};
+    const set = fields[name] ?? {}, other = names.find((n) => n !== name);
     const title = txt(name + '_title'), choices = txt(name + '_options'), place = txt(name + '_placeholder');
     return html.async`<div class=-field itemid=${name} draggable>
       <div class=-head>
@@ -89,7 +87,7 @@ export default async function (widget, { node, dialogs, signal }) {
 ${unhee(choices.value)}</textarea></label>
         <label class=-default>${t`Default value:`}<input setting="fields.${name}.default" value="${set.default}"></label>
         <label class=-placeholder>${t`Placeholder`} (${lang}):<input cmstxt=${place.id} cmslang=${lang} value="${unhee(place.value)}"></label>
-        <label>${t`Disable if:`}<input setting="fields.${name}.disable_if" value="${set.disable_if}" placeholder="${others(name)[0] ? others(name)[0] + '=yes' : 'field=value'}" list=fields-names></label>
+        <label>${t`Disable if:`}<input setting="fields.${name}.disable_if" value="${set.disable_if}" placeholder="${other ? other + '=yes' : 'field=value'}" list=fields-names></label>
         <button type=button class=-remove u2-confirm="${t`Delete field?`}">${t`Delete field`}</button>
       </div>
     </div>`;

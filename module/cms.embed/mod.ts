@@ -59,7 +59,7 @@ export async function find(ctx: Ctx, query: string, { start, limit = 20 }: { sta
   for (const hit of hits) {
     const ids = hit.name === "node_text" ? [hit.key.node_id] : (files.get(Number(hit.key.file_id)) ?? []).map((f) => f.page_id);
     for (const id of ids) {
-      const source = await tree.node(Number(id)), page = await source.page();
+      const source = await tree.node(id), page = await source.page();
       if (found.has(page.id) || !page.vs.searchable || !await source.isReadable() || root && !await source.in(root)) continue;
       found.set(page.id, { page, content: hit.content, score: hit.score });
       if (found.size >= limit) return [...found.values()];

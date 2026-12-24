@@ -67,6 +67,5 @@ export const cms = {
   node: {
     render,
     settingsSchema,
-    css: ["pub/main.css"],
   },
 };

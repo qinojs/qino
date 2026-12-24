@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { dump } from "@nuxodin/dump";
 import { html, getCtx, sql, sqlSearch, uaInfo, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { ipBadges, logLinks } from "@qino/qino/cms.backend.superuser.requests";
+import { ipBadges, logLinks, userName } from "@qino/qino/cms.backend.superuser.requests";
 import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
@@ -410,13 +410,12 @@ export async function backendDashboardWidget(app: App, page?: Node): Promise<Htm
   const href = (id: unknown) => backend.toUrl(pageUrl, { id });
   return html`<div style="overflow:auto; padding:0"><table class=u2-table>${rows.map((row) => {
     const info = uaInfo(row.user_agent ?? "");
-    const user = [row.given_name, row.family_name].filter(Boolean).join(" ") || row.username;
     return html`<tr u2-href>
     <td style="white-space:nowrap"><a href="${href(row.id)}" style="color:${ageColor(row.time)}">${u2.el.time(row.time, { narrow: true })}</a>
     <td><small style="word-break:break-all">${link("url", row.url)}</small>
     <td style="white-space:nowrap"><small style="color:${uniqueColor(info.browser)}">${info.bot ? "bot" : info.browser}</small>
     <td style="white-space:nowrap"><small style="color:${uniqueColor(row.ip)}">${link("ip", row.ip)}</small>${badges(row.ip)}
-    <td style="white-space:nowrap">${row.usr_id ? html`<small style="color:${uniqueColor(row.usr_id)}">${link("user", row.usr_id, user)}</small>` : ""}`;
+    <td style="white-space:nowrap">${row.usr_id ? html`<small style="color:${uniqueColor(row.usr_id)}">${link("user", row.usr_id, userName(row))}</small>` : ""}`;
   })}</table></div>`;
 }
 

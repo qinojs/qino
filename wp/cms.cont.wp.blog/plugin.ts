@@ -109,7 +109,7 @@ function getBlogParentIds(app: App): Promise<Set<number>> {
 async function loadBlogParentIds(app: App): Promise<Set<number>> {
   const cm = cmsOf(app);
   const ids = await app.db.col<number>`SELECT id FROM page WHERE module = ${"cms.cont.wp.blog"}`;
-  const pageIds = await Promise.all(ids.map(async (id) => (await (await cm.node(Number(id))).page()).id));
+  const pageIds = await Promise.all(ids.map(async (id) => (await (await cm.node(id)).page()).id));
   return new Set(pageIds.filter((id) => id > 0));
 }
 
@@ -268,12 +268,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     filters.tag && `Tag: ${filters.tag}`,
     filters.author && `Author #${filters.author}`,
     filters.q && `Search: "${filters.q}"`,
-  ].filter(Boolean) as string[];
+  ].filter(Boolean);
 
   let archiveHeader: ReturnType<typeof html> | "" = "";
   if (filters.cat || filters.tag) {
     const tax = filters.cat ? "category" : "tag";
-    const slug = filters.cat || filters.tag || "";
+    const slug = filters.cat || filters.tag;
     const termRow = await node.app.db.row`SELECT name, description FROM wp_term WHERE taxonomy = ${tax} AND slug = ${slug}`.catch(() => null);
     if (termRow) {
       archiveHeader = html`<header class=-archive-head>

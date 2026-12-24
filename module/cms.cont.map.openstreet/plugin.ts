@@ -58,8 +58,8 @@ async function position(node: Node, ctx: Ctx): Promise<{ lat: number; lon: numbe
   if (!place) return "unfound";
 
   // `label`: Nominatim's reading of the address, so editors can spot a wrong result.
-  geo({ q: address, lat: place.lat, lon: place.lon, label: place.label });
-  return { lat: place.lat, lon: place.lon };
+  geo({ q: address, ...place });
+  return place;
 }
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {

@@ -63,6 +63,15 @@ export function payerOf(invoice: Row): Payer | undefined {
   return name ? { name, address: party.address } : undefined;
 }
 
+/** What each payment asked for it carries. */
+const paymentOf = (invoice: Row) => ({
+  currency: String(invoice.currency),
+  ref: refOf(Number(invoice.id)),
+  description: String(invoice.number ?? ""),
+  usrId: invoice.usr_id == null ? undefined : Number(invoice.usr_id),
+  payer: payerOf(invoice),
+});
+
 /** A new draft. `in` is an invoice received: it keeps the sender's `number`. `listed`: what it lists — a
  *  reminder its overdue invoices, with what is open on each and its level. */
 export async function create(
@@ -158,16 +167,7 @@ async function ask(app: App, id: number) {
   const method = String(await app.settings["fin.invoice"].method ?? "");
   const amount = invoice ? await owed(app, invoice) : 0;
   if (!method || invoice?.direction !== "out" || amount <= 0) return;
-  await createPayment(app, {
-    method,
-    amount,
-    currency: String(invoice.currency),
-    ref: refOf(id),
-    description: String(invoice.number),
-    usrId: invoice.usr_id == null ? undefined : Number(invoice.usr_id),
-    payer: payerOf(invoice),
-    return: "/",
-  });
+  await createPayment(app, { ...paymentOf(invoice), method, amount, return: "/" });
 }
 
 /** What an issued document asks for: what is open on it and on what it lists. A credit note asks for
@@ -199,13 +199,9 @@ export async function pay(ctx: Ctx, invoice: Row, { method, back }: { method: st
   // the payer comes back to this site only: the link would otherwise lead anywhere
   const { url, appUrl } = ctx.req, to = URL.parse(back ?? "/", url.href);
   return createPayment(ctx.app, {
+    ...paymentOf(invoice),
     method,
     amount: await owed(ctx.app, invoice),
-    currency: String(invoice.currency),
-    ref: refOf(Number(invoice.id)),
-    description: String(invoice.number ?? ""),
-    usrId: invoice.usr_id == null ? undefined : Number(invoice.usr_id),
-    payer: payerOf(invoice),
     return: to?.origin === url.origin ? to.href : url.origin + appUrl,
   });
 }

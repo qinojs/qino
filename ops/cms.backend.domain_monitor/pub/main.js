@@ -136,8 +136,6 @@ initNode("backend.domain_monitor", (el) => {
   });
 
   // client-side search + severity filter (sorting is handled by <u2-table>)
-  const week = () => Date.now() / 1000 - 7 * 24 * 60 * 60;
-
   // A row is a subdomain when one of its parent names is monitored too — "sub.a.ch" hides
   // behind "a.ch", but not behind an unrelated "ch" nobody watches.
   const subOf = (domain, monitored) => {
@@ -151,11 +149,12 @@ initNode("backend.domain_monitor", (el) => {
     if (!tbody || !search || !filter) return;
     const q = (search.value || "").toLowerCase();
     const f = filter.value; // "", "ok", "problem", "changed"
+    const week = Date.now() / 1000 - 7 * 24 * 60 * 60;
     const monitored = noSub?.checked ? new Set(rows().map((tr) => tr.dataset.domain)) : null;
     for (const tr of tbody.querySelectorAll("tr")) {
       const level = Number(tr.querySelector("[data-value]")?.dataset.value); // status severity, 0 = green … 4 = red
       const changed = Number(tr.querySelector("[data-changed]")?.dataset.value); // 0 = never changed
-      const okFilter = !f || (f === "changed" ? changed > week() : f === "ok" ? level <= 1 : level >= 3);
+      const okFilter = !f || (f === "changed" ? changed > week : f === "ok" ? level <= 1 : level >= 3);
       const okSearch = tr.textContent.toLowerCase().includes(q);
       const okSub = !monitored || !subOf(tr.dataset.domain ?? "", monitored);
       const show = okFilter && okSearch && okSub;

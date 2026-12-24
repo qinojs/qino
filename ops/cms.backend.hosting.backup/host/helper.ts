@@ -205,8 +205,7 @@ export type Entry = {
 
 /** Parse NDJSON output from `restic ls --json <id> [path]`. */
 export function parseLs(ndjson: string, projectRoot: string, dirPath?: string): Entry[] {
-  const root = nodePath.resolve(projectRoot);
-  const target = dirPath ? nodePath.resolve(dirPath) : root;
+  const target = nodePath.resolve(dirPath || projectRoot);
   const entries: Entry[] = [];
   for (const line of ndjson.split("\n")) {
     if (!line.trim()) continue;
@@ -214,8 +213,7 @@ export function parseLs(ndjson: string, projectRoot: string, dirPath?: string): 
     try { obj = JSON.parse(line); } catch { continue; }
     if (obj.struct_type !== "node") continue;
     const p = String(obj.path ?? "");
-    if (!p || p === target) continue;
-    if (nodePath.dirname(p) !== target) continue;
+    if (!p || p === target || nodePath.dirname(p) !== target) continue;
     entries.push({
       name: String(obj.name ?? nodePath.basename(p)),
       type: obj.type === "dir" ? "dir" : obj.type === "symlink" ? "symlink" : "file",
@@ -843,12 +841,12 @@ async function dump(host: Host, args: Args) {
 const dumps = new Map<string, { file: string; name: string; size: number; isDir: boolean }>();
 
 /** Hand out a dumped file by the token `dump` returned. */
-function download(_host: Host, args: Args) {
+async function download(_host: Host, args: Args) {
   const token = String(args.token ?? "");
   const found = dumps.get(token);
   if (!found) throw new Error("download expired");
   dumps.delete(token);
-  return Promise.resolve(found);
+  return found;
 }
 
 /** Forget a single snapshot or apply the configured retention policy and prune. */
@@ -1069,7 +1067,7 @@ export async function serve(path: string, host: Host): Promise<Server> {
     });
   });
   await rm(path, { force: true });
-  await new Promise<void>((resolve) => server.listen(path, () => chmod(path, 0o660).then(() => resolve())));
+  await new Promise<void>((resolve) => server.listen(path, () => chmod(path, 0o660).then(resolve)));
   return server;
 }
 

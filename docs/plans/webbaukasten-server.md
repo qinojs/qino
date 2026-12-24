@@ -11,8 +11,8 @@
 | Projekte anlegen/starten/stoppen/löschen, Vorlagen, Ports, Caddy-Sites, Vorschau-Subdomain | [cms.backend.hosting](../../ops/cms.backend.hosting/README.md), Root-Helfer [helper.ts](../../ops/cms.backend.hosting/host/helper.ts#L377) | Instanz pro Kunde (eigener User, systemd-Unit, Limits) |
 | Vorlage Bun | [qino-bun](../../ops/cms.backend.hosting/host/templates/qino-bun/install.sh) | neue Site in einem Schritt |
 | Startsites, einmal angewendet | `starter.cms/.account/.shop/.fin/.ai` | Grundinhalt, „Erste Schritte“-Checkliste |
-| Viele Apps in einem Prozess | [demo/lab.ts](../demo/lab.ts) | Beweis, dass Mandanten in einer Laufzeit gehen |
-| Nächtlicher Reset/Neuaufbau | [demo/scripts/reset.sh](../demo/scripts/reset.sh) | Muster für Vorlagen-Builds |
+| Viele Apps in einem Prozess | [demo/lab.ts](../../../demo/lab.ts) | Beweis, dass Mandanten in einer Laufzeit gehen |
+| Nächtlicher Reset/Neuaufbau | [demo/scripts/reset.sh](../../../demo/scripts/reset.sh) | Muster für Vorlagen-Builds |
 | Abos, Pläne, Rechnungen, Mahnungen | [fin.subscription](../../fin/fin.subscription/README.md), fin.invoice(.reminder) | Abrechnung |
 | Zahlung | [fin.payment.stripe](../../fin/fin.payment.stripe/README.md), qrbill, paypal … | Kunde zahlt Rechnung |
 | Domains der Kunden, Abo je Domain | [fin.hosting](../../fin/fin.hosting/README.md), Registrar-Sync infomaniak (nur lesend) | Domain ↔ Kunde ↔ Abo |

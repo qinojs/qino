@@ -27,7 +27,7 @@ async function rows(app: App): Promise<Rows> {
     columns: [
       { name: "title", label: t`Title` },
       { name: "node_id", label: t`Product or category`, type: "page" },
-      { label: "", show: async (row) => Number(row.node_id) ? (await cmsOf(app).node(Number(row.node_id))).showTitle() : await t`All products` },
+      { label: "", show: async (row) => Number(row.node_id) ? (await cmsOf(app).node(row.node_id)).showTitle() : await t`All products` },
       { name: "grp_id", label: t`Group`, type: "select", options: [["0", await t`Everybody`], ...groups.map((g) => [String(g.id), String(g.name)] as [string, string])] },
       { name: "min_quantity", label: t`From quantity`, type: "number" },
       { name: "per_line", label: t`Per line`, type: "checkbox" },

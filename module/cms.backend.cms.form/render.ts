@@ -18,7 +18,7 @@ export async function forms(app: App): Promise<Node[]> {
     SELECT id FROM ${sql.id(tableRef("page"))} WHERE module = ${"cms.cont.form"} ORDER BY id`;
   const mine = [];
   for (const id of ids) {
-    const node = await cms(app).node(Number(id));
+    const node = await cms(app).node(id);
     if (node.exists() && await node.access() >= 2) mine.push(node);
   }
   return mine;
@@ -184,19 +184,19 @@ async function save(app: App, form: Node, vs: { id: string; data: Record<string,
   await app.db.table("form_entry").update(id, { data: JSON.stringify(data) });
 }
 
+/** An entry of another form is none of this table's business. */
+const owns = (app: App, form: Node, id: number) => app.db.one`
+  SELECT id FROM ${sql.id(tableRef("form_entry"))} WHERE id = ${id} AND node_id = ${form.id}`;
+
 /** Correct the spam judgement of an entry: 0 is none, 1 is spam. */
 async function markSpam(app: App, form: Node, vs: { id: string; spam: string }) {
   const id = Number(vs.id);
-  const own = await app.db.one`
-    SELECT id FROM ${sql.id(tableRef("form_entry"))} WHERE id = ${id} AND node_id = ${form.id}`;
-  if (own) await app.db.table("form_entry").update(id, { spam: Number(vs.spam) ? 1 : 0 });
+  if (await owns(app, form, id)) await app.db.table("form_entry").update(id, { spam: Number(vs.spam) ? 1 : 0 });
 }
 
 /** Throw one entry away. Its files hang on it and go along. */
 async function remove(app: App, form: Node, id: number) {
-  const own = await app.db.one`
-    SELECT id FROM ${sql.id(tableRef("form_entry"))} WHERE id = ${id} AND node_id = ${form.id}`;
-  if (own) await app.db.table("form_entry").delete(id);
+  if (await owns(app, form, id)) await app.db.table("form_entry").delete(id);
 }
 
 /** The form a request talks about, if the user may see it. */

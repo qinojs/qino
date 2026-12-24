@@ -1,7 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { hostAllowed, identified, unixTime, b64url, unb64url, randB64, Access, AccessError, Output, s } from "@qino/qino";
 import { proof } from "@qino/qino/auth";
-import { verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 
 import type { ApiTree, App, Db, Ctx } from "@qino/qino";
 import type { Factor } from "@qino/qino/auth";
@@ -97,6 +96,7 @@ async function verifyAssertion(
 
   const rpId = await getRpId(ctx.app);
   const expectedOrigin = await expectedOrigins(ctx, rpId);
+  const { verifyAuthenticationResponse } = await import("@simplewebauthn/server"); // big, only for who uses a passkey
   const res = await verifyAuthenticationResponse({
     response: {
       id: credentialId, rawId: credentialId,
@@ -179,6 +179,7 @@ export const api: ApiTree = {
 
           const rpId = await getRpId(ctx.app);
           const expectedOrigin = await expectedOrigins(ctx, rpId);
+          const { verifyRegistrationResponse } = await import("@simplewebauthn/server");
           const verification = await verifyRegistrationResponse({
             response: {
               id: credentialId, rawId: credentialId,

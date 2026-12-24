@@ -33,7 +33,7 @@ async function render(node: Node, data: { ctx: Ctx }): Promise<string | HtmlStri
     try {
       const mod = await import(pathToFileURL(customPath).href);
       if (typeof mod.default === "function") return mod.default(node, data);
-    } catch { /* broken custom layout override */ }
+    } catch (e) { console.error("broken custom layout override:", e); }
   } // else: no custom layout override
 
   // Fallback: basic layout

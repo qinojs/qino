@@ -91,7 +91,7 @@ export async function migrateL1(app: App): Promise<void> {
       const cols = await columnsOf(t);
       for (const [f, vs] of Object.entries(def.sub) as [string, any][]) {
         if (!used(vs)) continue;
-        const current = renamed(t, f) && !(renamed(t, f)! in def.sub) ? renamed(t, f)! : f;
+        const r = renamed(t, f), current = r && !(r in def.sub) ? r : f;
         shown.push({ old: f, now: current, path: [...prefix, current], own: !prefix.length, col: cols.get(current) });
         const parent = vs.sub && Object.values(vs.sub).some(used) ? parentOf(app, tables, t, current) : undefined;
         if (parent) await walk(parent, vs, [...prefix, current]);

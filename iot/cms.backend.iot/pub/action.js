@@ -7,7 +7,7 @@ const kind = (schema) => schema.type === "boolean" ? "boolean"
   : schema.enum || schema.type === "string" ? "string"
   : schema.type === "number" || schema.type === "integer" ? "number" : "json";
 
-const text = (value) => value === undefined ? undefined : typeof value === "string" ? value : JSON.stringify(value);
+const text = (value) => typeof value === "string" ? value : JSON.stringify(value);
 
 /** The field's schema as `toInput` renders it: booleans and optional choices may stay unset. */
 function control(schema, type, required, attrs) {
