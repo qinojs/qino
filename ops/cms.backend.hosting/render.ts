@@ -57,18 +57,18 @@ export function renderList(app: App, { server, projects }: List): Promise<HtmlSt
     </form>
     <u2-table><table class="u2-table -projects -Sticky">
       <thead><tr>
-        <th>${t`Project`}
-        <th>${t`Program`}
-        <th>${t`State`}
-        <th>${t`Domains`}
-        <th>${t`Listens on`}
-        <th class=-num>${t`Memory`}
-        <th class=-num title="${t`Files the kernel keeps in memory, freed when needed`}">${t`File cache`}
-        <th class=-num>${t`CPU`}
-        <th class=-num>${t`Tasks`}
-        <th class=-num>${t`Disk`}
-        <th class=-num>${t`Restarts`}
-        <th>${t`Since`}
+        <th data-sort-handler>${t`Project`}
+        <th data-sort-handler>${t`Program`}
+        <th data-sort-handler>${t`State`}
+        <th data-sort-handler>${t`Domains`}
+        <th data-sort-handler>${t`Listens on`}
+        <th data-sort-handler class=-num>${t`Memory`}
+        <th data-sort-handler class=-num title="${t`Files the kernel keeps in memory, freed when needed`}">${t`File cache`}
+        <th data-sort-handler class=-num>${t`CPU`}
+        <th data-sort-handler class=-num>${t`Tasks`}
+        <th data-sort-handler class=-num>${t`Disk`}
+        <th data-sort-handler class=-num>${t`Restarts`}
+        <th data-sort-handler>${t`Since`}
         <th>
       <tbody>${projects.map((p) => renderRow(app, p, p.name === server.self, server.preview ?? ""))}
       <tfoot><tr>
@@ -179,13 +179,13 @@ function renderRow(app: App, p: Project, self: boolean, preview: string) {
     <td><small class=u2-badge style="--color:${STATE_COLOR[p.state] ?? "var(--gray)"}">${p.sub}</small>
     <td>${domains(app, p.domains, preview)}
     <td>${listen}
-    <td class=-num>${bytes(p.memory)}
-    <td class=-num>${bytes(p.cache)}
-    <td class=-num>${p.cpu == null ? "–" : `${p.cpu} %`}
-    <td class=-num>${p.tasks ?? "–"}
-    <td class=-num>${bytes(p.disk)}
-    <td class=-num>${p.restarts ?? "–"}
-    <td>${p.since ? u2.el.time(p.since) : "–"}
+    <td class=-num data-value="${p.memory ?? ""}">${bytes(p.memory)}
+    <td class=-num data-value="${p.cache ?? ""}">${bytes(p.cache)}
+    <td class=-num data-value="${p.cpu ?? ""}">${p.cpu == null ? "–" : `${p.cpu} %`}
+    <td class=-num data-value="${p.tasks ?? ""}">${p.tasks ?? "–"}
+    <td class=-num data-value="${p.disk ?? ""}">${bytes(p.disk)}
+    <td class=-num data-value="${p.restarts ?? ""}">${p.restarts ?? "–"}
+    <td data-value="${p.since ?? ""}">${p.since ? u2.el.time(p.since) : "–"}
     <td class=-actions>${actions}${button("log", t`Log`)}${self ? "" : button("delete", t`Delete`,
       t`Stop the project and move it into the archive? Its domain goes offline.`)}`;
 }

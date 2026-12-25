@@ -113,6 +113,9 @@ test("cms.backend.hosting: totals, server capacity, actions by state, never on i
   assertEquals(out.includes(`data-verb=stop data-name="b"`), false);
   assertEquals(/data-verb=(stop|restart|delete) data-name="ops.example"/.test(out), false);
   assertStringIncludes(out, `data-verb=log data-name="ops.example"`);
+  // sorted by the plain numbers, not by what is displayed; an unknown one stays empty
+  assertStringIncludes(out, `<td class=-num data-value="7000"><u2-bytes>7000</u2-bytes>`);
+  assertStringIncludes(out, `<td class=-num data-value="">–`);
   assertStringIncludes(out, "<option>qino-deno</option>");
 });
 
