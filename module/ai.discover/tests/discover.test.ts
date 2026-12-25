@@ -11,7 +11,7 @@ const fake: Adapter = {
   embed: (_call, { texts }) => texts.some((t: string) => /outage/.test(t))
     ? Promise.reject(new Error("No answer for 60s"))
     : Promise.resolve(texts.map((t: string) => /greet/i.test(t) ? [1, 0] : [0, 1])),
-} as Adapter;
+};
 
 /** A real app with ai.discover, user 7, superuser 8, and routes as tools: one for users, one for superusers. */
 async function withApp(fn: (app: App, as: (usr: number, call: () => Promise<any>) => Promise<any>) => Promise<void>, embed = true) {

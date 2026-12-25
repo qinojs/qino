@@ -2,7 +2,7 @@ import { html } from "@qino/qino";
 
 import { sitePages } from "../wp.workflow/mod.ts";
 
-import type { Ctx } from "@qino/qino";
+import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const settingsSchema = {
@@ -35,7 +35,7 @@ function parseItems(raw: unknown): MenuItem[] {
   }
 }
 
-async function renderItems(node: Node, items: MenuItem[]): Promise<ReturnType<typeof html>[]> {
+async function renderItems(node: Node, items: MenuItem[]): Promise<HtmlString[]> {
   return (await Promise.all(items.map(async (item) => {
     const label = String(item.label ?? "").trim();
     if (!label) return;
@@ -55,7 +55,7 @@ async function renderItems(node: Node, items: MenuItem[]): Promise<ReturnType<ty
         ? html`<a href="${safeHref}"${blank ? html` target=_blank rel="noopener noreferrer"` : ""}>${label}</a>`
         : html`<span>${label}</span>`
     }${sub}</li>`;
-  }))).filter((x): x is ReturnType<typeof html> => !!x);
+  }))).filter((x): x is HtmlString => !!x);
 }
 
 function handleMutation(items: MenuItem[], vars: Record<string, unknown>): boolean {

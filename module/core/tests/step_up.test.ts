@@ -21,7 +21,7 @@ function ctxWith(via: Record<string, number>, factors: unknown[] = [factor("pass
   });
 }
 
-const thrown = async (p: Promise<unknown>) => await assertRejects(() => p, ApiError) as ApiError;
+const thrown = (p: Promise<unknown>) => assertRejects(() => p, ApiError);
 
 test("requireStepUp: a fresh proof passes, and says so in one value", async () => {
   assertEquals(await requireStepUp(await ctxWith({ password: now() - 10 }), { maxAge: 300 }), true);

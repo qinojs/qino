@@ -84,10 +84,10 @@ test("cms.versions: current-only and deleted nodes follow current access", async
   const historical = { id: 3, basis: 1, version: "historical" };
 
   const guest = await setup({ 2: current }, { 2: 1, 3: 1 }, { 3: historical });
-  assertEquals([...await children(guest, 1, [historical])].map(([id]) => id), [2]);
+  assertEquals([...(await children(guest, 1, [historical])).keys()], [2]);
 
   const editor = await setup({ 2: current }, { 2: 2, 3: 2 }, { 3: historical });
-  assertEquals([...await children(editor, 1, [historical])].map(([id]) => id), [3]);
+  assertEquals([...(await children(editor, 1, [historical])).keys()], [3]);
 });
 
 test("cms.versions: moved content follows the selected version's position", async () => {
@@ -96,7 +96,7 @@ test("cms.versions: moved content follows the selected version's position", asyn
   const setupData = await setup({ 4: current }, { 4: 1 }, { 4: historical });
 
   assertEquals((await children(setupData, 1, [historical])).size, 0);
-  assertEquals([...await children(setupData, 2, [])].map(([id]) => id), [4]);
+  assertEquals([...(await children(setupData, 2, [])).keys()], [4]);
 
   const editor = await setup({ 4: current }, { 4: 2 }, { 4: historical });
   assertEquals((await children(editor, 2, [])).size, 0);

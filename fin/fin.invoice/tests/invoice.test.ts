@@ -372,12 +372,12 @@ test("a payment for a document that lists others goes to its own lines first, th
     listed: [{ id: newer, open: 10000, level: 1 }, { id: older, open: 10000, level: 2 }],
   })))?.id);
   assertEquals(await owed(app, (await row(app, reminder))!), 22000);
-  const paid = async () => [older, newer, reminder].map(async (id) => [(await row(app, id))?.status, (await row(app, id))?.paid]);
+  const paid = () => Promise.all([older, newer, reminder].map(async (id) => [(await row(app, id))?.status, (await row(app, id))?.paid]));
   await record(app, { direction: "in", provider: "bank", amount: 15000, currency: "CHF", ref: refOf(reminder) });
-  assertEquals(await Promise.all(await paid()), [["paid", 10000], ["open", 3000], ["paid", 2000]]);
+  assertEquals(await paid(), [["paid", 10000], ["open", 3000], ["paid", 2000]]);
   // more than all: the rest stays on the reminder, overpaid
   await record(app, { direction: "in", provider: "bank", amount: 8000, currency: "CHF", ref: refOf(reminder) });
-  assertEquals(await Promise.all(await paid()), [["paid", 10000], ["paid", 10000], ["paid", 3000]]);
+  assertEquals(await paid(), [["paid", 10000], ["paid", 10000], ["paid", 3000]]);
   assertEquals(await owed(app, (await row(app, reminder))!), 0);
 });
 

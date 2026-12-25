@@ -196,8 +196,8 @@ export async function methodsOf(app: App, invoice: Row): ReturnType<typeof metho
 
 /** Start paying what is open, by one of `methodsOf` or just its provider; `redirect` is where the payer goes on. */
 export async function pay(ctx: Ctx, invoice: Row, { method, back }: { method: string; back?: string }) {
-  const ways = (await methodsOf(ctx.app, invoice)).map((m) => m.method);
-  if (!ways.some((way) => way === method || way.split(".")[0] === method)) throw new ConflictError("not payable that way");
+  const ways = await methodsOf(ctx.app, invoice);
+  if (!ways.some((m) => m.method === method || m.method.split(".")[0] === method)) throw new ConflictError("not payable that way");
   // the payer comes back to this site only: the link would otherwise lead anywhere
   const { url, appUrl } = ctx.req, to = URL.parse(back ?? "/", url.href);
   return createPayment(ctx.app, {
@@ -394,7 +394,7 @@ const copyOf = (invoice: Row, lines: Line[]) => ({
   currency: String(invoice.currency),
   lines,
   taxIncluded: !!invoice.tax_included,
-  party: JSON.parse(String(invoice.party ?? "{}")) ?? undefined,
+  party: JSON.parse(String(invoice.party || "{}")) ?? undefined,
   usrId: invoice.usr_id == null ? undefined : Number(invoice.usr_id),
   ref: invoice.ref == null ? undefined : String(invoice.ref),
   lang: String(invoice.lang ?? "") || undefined,

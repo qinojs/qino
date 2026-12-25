@@ -179,7 +179,7 @@ async function modelList(node: Node, vars: Vars) {
     db.query`SELECT * FROM ai_model_capability`,
     db.query`SELECT * FROM ai_model_provider ORDER BY id`,
     db.query`SELECT * FROM ai_model_provider_stat`,
-    db.query`SELECT id, name, enabled FROM ai_provider ORDER BY name`,
+    db.query`SELECT id, name FROM ai_provider ORDER BY name`,
   ]);
   const score = new Map(scores.map((s) => [`${s.model_id} ${s.metric}`, Number(s.value)]));
   const has = new Set(abilities.map((a) => `${a.model_id} ${a.capability}`));
@@ -206,15 +206,13 @@ async function modelList(node: Node, vars: Vars) {
 
   const modelRows = shown.map((model) => {
     const offersOf = own.get(model.id) ?? [], active = offersOf.filter(on), usable = active.length;
-    const cells = caps.map((capability) =>
-      html`<td><input type=checkbox data-capability="${capability}" ${has.has(`${model.id} ${capability}`) ? "checked" : ""}>`);
     const all = byModel.get(model.id) ?? [];
     return html.async`<tr data-row=ai_model data-id="${model.id}" data-name="${model.name}" ${model.enabled ? "" : "data-off"}>
       <td>${checkbox(model.enabled)}
       <th><input name=name value="${model.name}" required style="color:${backend.uniqueColor(model.name)}">
         <a href="${href({ show: "model", id: model.id })}" title="${t`Details`}"><u2-ico icon=info>ⓘ</u2-ico></a>
       <td class=-num><input name=context_length type=number min=0 step=1024 value="${model.context_length}" placeholder=–>
-      ${cells}
+      ${caps.map((capability) => html`<td><input type=checkbox data-capability="${capability}" ${has.has(`${model.id} ${capability}`) ? "checked" : ""}>`)}
       ${indexes.map((metric) => html`<td class=-num>${value(score.get(`${model.id} ${metric}`))}`)}
       <td class=-num>
         ${usable ? "" : html.async`<small class=u2-badge style="--color:var(--red)">${t`unusable`}</small>`}
@@ -302,7 +300,7 @@ async function model(node: Node, id: number) {
     db.query`SELECT metric, value FROM ai_model_score WHERE model_id = ${id}`,
     db.query`SELECT * FROM ai_model_provider WHERE model_id = ${id} ORDER BY id`,
     db.query`SELECT s.* FROM ai_model_provider_stat s JOIN ai_model_provider mp ON mp.id = s.model_provider_id WHERE mp.model_id = ${id}`,
-    db.query`SELECT id, name, enabled FROM ai_provider ORDER BY name`,
+    db.query`SELECT id, name FROM ai_provider ORDER BY name`,
     db.query`SELECT e.time, e.capability, e.message, p.name AS provider FROM ai_call_error e
       JOIN ai_model_provider mp ON mp.id = e.model_provider_id JOIN ai_provider p ON p.id = mp.provider_id
       WHERE mp.model_id = ${id} ORDER BY e.id DESC LIMIT ${LIMIT}`,

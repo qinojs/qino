@@ -211,21 +211,22 @@ async function boot(el) {
     const sel = model.selected;
     if (!sel || sel.clip.kind === "audio" || sel.track.locked) return;
     const clip = sel.clip;
+    const { width, height } = model.settings;
     const rect = canvas.getBoundingClientRect();
-    const scaleX = model.settings.width / rect.width;
-    const scaleY = model.settings.height / rect.height;
+    const scaleX = width / rect.width;
+    const scaleY = height / rect.height;
     const localT = Math.max(0, Math.min(clip.duration, playback.time - clip.start));
     const curTr = evaluateTransform(clip, localT);
 
     // Hit-test the 4 corner handles of the selection box
     const px = (e.clientX - rect.left) * scaleX;
     const py = (e.clientY - rect.top) * scaleY;
-    const cx = model.settings.width / 2 + (curTr.x || 0);
-    const cy = model.settings.height / 2 + (curTr.y || 0);
-    const bounds = getClipBounds(clip, model.settings.width, model.settings.height);
+    const cx = width / 2 + (curTr.x || 0);
+    const cy = height / 2 + (curTr.y || 0);
+    const bounds = getClipBounds(clip, width, height);
     const bw = bounds.w * (curTr.scale || 1);
     const bh = bounds.h * (curTr.scale || 1);
-    const hitR = Math.max(24, model.settings.width / 35);
+    const hitR = Math.max(24, width / 35);
     const onCorner = corners(bw, bh)
       .some(([hx, hy]) => Math.hypot(px - (cx + hx), py - (cy + hy)) <= hitR);
 
@@ -341,10 +342,10 @@ async function boot(el) {
       case "clear-io": model.updateSettings({ inPoint: null, outPoint: null }); break;
       case "import-file": fileInput.click(); break;
       case "split": splitAtPlayhead(); break;
-      case "duplicate": { const sel = model.selected; if (sel) model.duplicateClip(sel.clip.id); break; }
-      case "delete": { const sel = model.selected; if (sel) model.deleteClip(sel.clip.id, false); break; }
-      case "ripple-delete": { const sel = model.selected; if (sel) model.deleteClip(sel.clip.id, true); break; }
-      case "detach-audio": { const sel = model.selected; if (sel) model.detachAudio(sel.clip.id); break; }
+      case "duplicate": if (model.selectedClipId) model.duplicateClip(model.selectedClipId); break;
+      case "delete": if (model.selectedClipId) model.deleteClip(model.selectedClipId, false); break;
+      case "ripple-delete": if (model.selectedClipId) model.deleteClip(model.selectedClipId, true); break;
+      case "detach-audio": if (model.selectedClipId) model.detachAudio(model.selectedClipId); break;
       case "add-vtrack": model.addTrack("video"); break;
       case "add-atrack": model.addTrack("audio"); break;
       case "add-ttrack": model.addTrack("text"); break;
@@ -390,8 +391,8 @@ async function boot(el) {
     else if (mod && key === "s") { e.preventDefault(); saveProject(); }
     else if (mod && key === "z" && !e.shiftKey) { e.preventDefault(); model.undo(); }
     else if ((mod && key === "y") || (mod && e.shiftKey && key === "z")) { e.preventDefault(); model.redo(); }
-    else if (mod && key === "d") { e.preventDefault(); const sel = model.selected; if (sel) model.duplicateClip(sel.clip.id); }
-    else if (e.key === "Delete" || e.key === "Backspace") { const sel = model.selected; if (sel) model.deleteClip(sel.clip.id, e.shiftKey); }
+    else if (mod && key === "d") { e.preventDefault(); if (model.selectedClipId) model.duplicateClip(model.selectedClipId); }
+    else if (e.key === "Delete" || e.key === "Backspace") { if (model.selectedClipId) model.deleteClip(model.selectedClipId, e.shiftKey); }
     else if (e.key === "+" || e.key === "=") { timeline.setZoom(timeline.pxPerSec * 1.2); syncZoomSlider(); }
     else if (e.key === "-") { timeline.setZoom(timeline.pxPerSec * 0.8); syncZoomSlider(); }
   });

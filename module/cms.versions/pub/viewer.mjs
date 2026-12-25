@@ -238,7 +238,6 @@ function css(){
     flex-flow:column;
     border:1px solid var(--color-area);
     border-width:0 1px;
-    flex:0 1 auto;
     min-width:160px;
   }
   .-head {

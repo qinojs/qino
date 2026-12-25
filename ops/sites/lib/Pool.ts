@@ -106,11 +106,6 @@ export class Pool {
     return new Map(infos.flat());
   }
 
-  async #save(at: string, info: Info) {
-    await writeFile(`${at}/${INFO}.new`, JSON.stringify(info, null, 2), { mode: 0o600 });
-    await rename(`${at}/${INFO}.new`, `${at}/${INFO}`);
-  }
-
   async #get(name: unknown) {
     const info = (await this.#sites).get(String(name));
     if (!info) throw new Error(`There is no site "${name}"`);
@@ -178,7 +173,7 @@ export class Pool {
       if (info.fresh) {
         await settle(app, info);
         delete info.fresh;
-        await this.#save(dir, info);
+        await save(dir, info);
       }
       await usage.measure(dir);
       limitFiles(app, usage, () => info.mb ?? this.#cfg.mb, texts.full);
@@ -192,7 +187,7 @@ export class Pool {
       });
       return app;
     } catch (e) {
-      await this.#stop(app);
+      await stop(app);
       throw e;
     }
   }
@@ -219,7 +214,7 @@ export class Pool {
       }
       return app;
     } catch (e) {
-      await this.#stop(app);
+      await stop(app);
       throw e;
     }
   }
@@ -249,16 +244,10 @@ export class Pool {
 
   // ─── Sleep ──────────────────────────────────────────────────────────────────
 
-  /** Ends the modules' timers and listeners, dependents first, and closes the database. */
-  async #stop(app: App) {
-    for (const { name } of app.modules.linked().toReversed()) app.modules.unlink(name);
-    await app.db.close();
-  }
-
   #sleep(name: string, site: Awake) {
     this.#awake.delete(name);
     const dir = `${this.#cfg.dir}${name}/`;
-    const done = site.app.then((app) => this.#stop(app)).then(() => dropCache(dir, this.#cfg.mb))
+    const done = site.app.then(stop).then(() => dropCache(dir, this.#cfg.mb))
       .catch((e) => { if (!site.failed) console.error(`[${name}] does not stop:`, e); }).finally(() => this.#stopping.delete(name));
     this.#stopping.set(name, done);
     return done;
@@ -338,7 +327,7 @@ export class Pool {
   async #build() {
     const draft = await mkdtemp(this.#cfg.dir + DRAFT);
     try {
-      await this.#stop(await this.#app(draft + "/"));
+      await stop(await this.#app(draft + "/"));
       return draft;
     } catch (e) {
       console.error("no site ahead:", e);
@@ -361,7 +350,7 @@ export class Pool {
     const draft = (!fill && await this.#take()) || await mkdtemp(dir + DRAFT);
     try {
       await fill?.(draft + "/");
-      await this.#save(draft, info);
+      await save(draft, info);
       await rename(draft, dir + name);
       sites.set(name, info);
     } catch (e) {
@@ -438,7 +427,7 @@ export class Pool {
       next[key] = value;
     }
     if ("ai" in change) await this.#budgets({ name: site.name, budget: change.ai as number | null });
-    await this.#save(site.dir, next);
+    await save(site.dir, next);
     Object.assign(site.info, next); // a running site reads its limits here
     if (next.locked) await this.#rested(site.name, async () => {});
   }
@@ -515,6 +504,18 @@ export class Pool {
     process.on("unhandledRejection", (e) => console.error("unhandled rejection:", e));
     process.on("uncaughtException", (e) => console.error("uncaught exception:", e));
   }
+}
+
+/** Writes site metadata atomically. */
+async function save(at: string, info: Info) {
+  await writeFile(`${at}/${INFO}.new`, JSON.stringify(info, null, 2), { mode: 0o600 });
+  await rename(`${at}/${INFO}.new`, `${at}/${INFO}`);
+}
+
+/** Ends the modules' timers and listeners, dependents first, and closes the database. */
+async function stop(app: App) {
+  for (const { name } of app.modules.linked().toReversed()) app.modules.unlink(name);
+  await app.db.close();
 }
 
 /** What runs a packed site beside a checkout of qino (folder `qino`). */

@@ -26,16 +26,13 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
     const path = "/" + r.segments.join("/");
     const g = r.segments[0] ?? "";
     const groupRow = g !== group ? (group = g, html`<tr class=-group data-group="${g}"><td colspan=2><button data-gtoggle>▾</button> ${g}</td></tr>`) : "";
-    const params = html.join(paramNames(r).map((p) =>
-      html`<label class=-param>:${p}<input data-param="${p}" value="${prefill[p]}"></label>`
-    ));
     return html`${groupRow}
     <tr data-method="${r.method}" data-path="${path}" data-group="${g}">
       <td class=-route>
         <span class=-method>${r.method.toUpperCase()}</span>
         <code>${path}</code>
         <span class="-access -a-${accessLabel(r.verb)}">${accessLabel(r.verb)}</span>
-        <span class=-params>${params}</span>
+        <span class=-params>${paramNames(r).map((p) => html`<label class=-param>:${p}<input data-param="${p}" value="${prefill[p]}"></label>`)}</span>
         ${r.verb.description ? html`<small class=-desc>${r.verb.description}</small>` : ""}
       </td>
       <td class=-cells></td>

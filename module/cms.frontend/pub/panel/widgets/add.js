@@ -39,7 +39,7 @@ export default async function (widget, { signal }) {
         ${svg(m.icon)}
       </div>`)}
     </div>
-    ${models.length ? html.async`
+    ${models.length ? html`
       <div class=-standalone><br><br><h3>Templates</h3></div>
       <div class="add-models -module-boxes u2-grid">
         ${models.map((n) => html`<div itemid="${n.id}">

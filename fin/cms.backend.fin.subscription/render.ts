@@ -53,8 +53,6 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
   ]);
   const names = new Map(users.map((u) => [Number(u.id), nameOf(u)]));
   const due = all.filter((s) => renews(s, until));
-  const userSelect = (name: string) => html`<select name=${name} required><option value="">—${users.map((u) =>
-    html`<option value="${u.id}"${selected(Number(u.id) === usrFilter)}>${nameOf(u)}`)}</select>`;
   return html.async`<div class=u2-flex>
   <div class=u2-card>
     <div class=-head>${t`Subscriptions`}</div>
@@ -96,7 +94,8 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
     <div class=-head>${t`New subscription`}</div>
     <form class=u2-stack data-subscribe>
       <u2-fields>
-        ${t`Customer`} ${userSelect("usrId")}
+        ${t`Customer`} <select name=usrId required><option value="">—${users.map((u) =>
+          html`<option value="${u.id}"${selected(Number(u.id) === usrFilter)}>${nameOf(u)}`)}</select>
         ${t`Plan`} <select name=planId><option value="">—${catalog.map((p) =>
           html`<option value="${p.id}">${p.name}`)}</select>
         ${t`What`} <input name=name placeholder="${t`with a plan: the detail, e.g. example.ch`}">

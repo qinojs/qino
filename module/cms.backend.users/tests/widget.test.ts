@@ -26,7 +26,7 @@ test("cms.backend.users: dashboard widget renders counts and recent logins", asy
       one: () => oneValues.shift(),
       query: () => Promise.resolve([{ id: 3, username: "user@example.test", access: 1700000000 }]),
     },
-    t: (s: TemplateStringsArray) => Promise.resolve(s.join("")),
+    t: fakeT,
   } as unknown as Parameters<typeof backendDashboardWidget>[0];
   const page = { url: () => Promise.resolve("/backend/users") } as never;
   const out = String(await backendDashboardWidget(app, page));

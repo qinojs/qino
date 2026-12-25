@@ -88,11 +88,8 @@ function pathParamFields(params: PathParam[]) {
 }
 
 function routeHtml(r: Route, idx: number, toolJson: string) {
-  const accessColor = ACCESS_COLORS[r.accessLevel];
-  const paramForm = pathParamFields(r.pathParams);
   const inputForm = schemaToFormFields(r.input);
   const queryForm = schemaToFormFields(r.query);
-  const hasForm = r.pathParams.length || !!inputForm || !!queryForm;
 
   return html`
   <h4>
@@ -101,18 +98,16 @@ function routeHtml(r: Route, idx: number, toolJson: string) {
     </span>
     <code class=-path>${r.path}</code>
     <small class=-desc>${r.description}</small>
-    <span class=-access style="color:${accessColor}">${r.accessLevel}</span>
+    <span class=-access style="color:${ACCESS_COLORS[r.accessLevel]}">${r.accessLevel}</span>
   </h4>
   <div class="-body -route" data-idx="${idx}" data-method="${r.method}" data-path="${r.path}">
     <u2-tabs>
       <h3>Test</h3>
       <form class="-form u2-stack">
         <div class=u2-table style="width:auto">
-          ${hasForm ? html`
-            ${r.pathParams.length ? html`<div class=-section><b>Path params</b>${paramForm}</div>` : ""}
-            ${inputForm           ? html`<div class=-section><b>Body</b>${inputForm}</div>` : ""}
-            ${queryForm           ? html`<div class=-section><b>Query</b>${queryForm}</div>` : ""}
-          ` : ""}
+          ${r.pathParams.length ? html`<div class=-section><b>Path params</b>${pathParamFields(r.pathParams)}</div>` : ""}
+          ${inputForm           ? html`<div class=-section><b>Body</b>${inputForm}</div>` : ""}
+          ${queryForm           ? html`<div class=-section><b>Query</b>${queryForm}</div>` : ""}
         </div>
         <div>
           <u2-buttongroup>
@@ -130,8 +125,6 @@ function routeHtml(r: Route, idx: number, toolJson: string) {
 
 function render() {
   const ctx = getCtx();
-  const appUrl = ctx.req.appUrl;
-
   const routes = routesOf(ctx);
   const tools = toTools(ctx.app.apiTree);
   const toolJsonByName = new Map(tools.map((t) => [t.name, JSON.stringify({ name: t.name, description: t.description, parameters: t.parameters }, null, 2)]));
@@ -146,16 +139,14 @@ function render() {
     })),
   );
 
-  const routesHtml = routes.map((r, i) => routeHtml(r, i, toolJsonByName.get(r.name) ?? "{}"));
-
   return html`
-<div class=u2-card data-routes="${routesJson}" data-app-url="${appUrl}">
+<div class=u2-card data-routes="${routesJson}" data-app-url="${ctx.req.appUrl}">
   <div class="u2-flex -filter -head">
     API <input type=search placeholder="Filter routes…" id=api-search>
   </div>
   <div>
     <u2-accordion id=api-list>
-      ${routesHtml}
+      ${routes.map((r, i) => routeHtml(r, i, toolJsonByName.get(r.name) ?? "{}"))}
     </u2-accordion>
   </div>
 </div>`;

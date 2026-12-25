@@ -60,7 +60,7 @@ function renderFileCache(app: App) {
         <th data-sort-handler>${t`Path`}
         <th data-sort-handler>${t`Size`}
         <th data-sort-handler>${t`Last used`}
-      <tbody>${html.join(rows)}</tbody>
+      <tbody>${rows}</tbody>
     </table>
   </u2-table>`;
 }

@@ -7,11 +7,10 @@ import { requestStorage } from "../lib/ctx/Ctx.ts";
 
 function sessionLang(initial = "") {
   let value = initial;
-  const fn = (next?: string) => {
+  return (next?: string) => {
     if (next !== undefined) value = next;
     return value;
   };
-  return fn;
 }
 
 function langSess(lang: ReturnType<typeof sessionLang>) {

@@ -143,7 +143,7 @@ export const messagingChannel: Channel = {
   label: "Email",
   color: "--orange",
   contact: "email",
-  reach: (app: App, usrId: number) => countContacts(app.db, usrId, "email"),
+  reach: (app, usrId) => countContacts(app.db, usrId, "email"),
   recipients,
   send,
   deliver,

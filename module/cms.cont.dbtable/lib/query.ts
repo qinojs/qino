@@ -141,7 +141,7 @@ export class Query {
       if (up && back) {
         const table = stepTo(app, up.table, last, tables);
         if (!table) return;
-        const j: Join = { table, alias: aliasOf(table), columns: await columns(app, table) };
+        const j = { table, alias: aliasOf(table), columns: await columns(app, table) };
         // one row, the first by `order`, then by key, so the list never shows a row twice
         const inner = up.alias === table ? j.alias : table, ref = sql.id(last.split("-")[1]);
         const to = sql`${sql.id(up.alias)}.${sql.id(up.columns.find((c) => c.primary)?.name ?? "id")}`;
@@ -158,7 +158,7 @@ export class Query {
       const columns_ = await columns(app, parent), alias = aliasOf(parent);
       const pk = columns_.find((c) => c.primary)?.name ?? "id";
       this.#from.push(sql`LEFT JOIN ${sql.id(parent)} AS ${sql.id(alias)} ON ${sql.id(up.alias)}.${sql.id(column!.name)} = ${sql.id(alias)}.${sql.id(pk)}`);
-      const j: Join = { table: parent, alias, columns: columns_ };
+      const j = { table: parent, alias, columns: columns_ };
       joins.set(key, j);
       return j;
     };

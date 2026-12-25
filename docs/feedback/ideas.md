@@ -557,3 +557,19 @@ Vorschlag: ein kleines Modul auf `ticket`, das den Link verschickt, das Konto an
 ### Mehrere Verkäufer im Shop
 
 `cms.shop` und `cms.shop.rent` kennen einen Verkäufer. Ein Marktplatz unter Privaten braucht Eigentümer pro Artikel, Anfrage mit Zu- oder Absage und Nachrichten. Gebaut als [market](../../../../projects/stehtrum.ch/module/market/) in stehtrum.ch.
+
+### Klickzählung in Mails abschaltbar
+
+[messaging](../../module/messaging/lib/track.ts) macht aus jedem Link in einer Mail einen Kurzlink und zählt Klicks, auch bei Anmelde-Links. Eine Einstellung dagegen gibt es nicht. [stehtrum.ch](../../../../projects/stehtrum.ch/module/starter.stehtrum/texts.ts) braucht die Zahlen nicht und muss sie trotzdem im Datenschutz nennen.
+
+Vorschlag: pro Nachricht abwählbar, etwa für Anmelde-Links und persönliche Benachrichtigungen.
+
+### Formulardaten im Anfrage-Protokoll
+
+[redactBody](../../module/core/lib/ctx/init.ts#L81) maskiert Passwörter und Tokens, alles andere landet im Klartext in `log.post`: Mailadressen und private Nachrichten, 30 Tage lang, auch wenn das Konto inzwischen gelöscht ist. [stehtrum.ch](../../../../projects/stehtrum.ch/module/market/lib/account.ts) leert die Spalte darum selbst, beim Löschen des Kontos und sonst nach sieben Tagen.
+
+Vorschlag: ein Modul kann Felder nennen, die nicht ins Protokoll gehören.
+
+### Gemeinsamer `extractText`-Helfer für `string | Part[]` in `@qino/qino/ai`
+
+Text aus `string | Part[]` zu extrahieren ist viermal dupliziert ([openai.ts#L57](../../module/ai/lib/openai.ts#L57), [ai.agent/lib/search.ts#L12](../../module/ai.agent/lib/search.ts#L12), [ai.agent.sleep/lib/sleep.ts#L86](../../module/ai.agent.sleep/lib/sleep.ts#L86), [ai.chatgpt/lib/response.ts#L28](../../module/ai.chatgpt/lib/response.ts#L28)). Ein kleiner Helfer in `module/ai` räumt die vier Kopien weg.

@@ -61,7 +61,7 @@ function field(path: string, node: Schema, values: Map<string, unknown>, transpo
   const note = path === "inbound.secure" || path === "transport.smtp.secure" ? "direct TLS" : "";
   const stored = values.get(path);
   const value = stored === "" || stored == null ? undefined : stored;
-  const title = node.description ?? "";
+  const title = node.description;
   const control = node.enum
     ? html`<select name="${path}" title="${title}">${node.enum.map((option) =>
       html`<option value="${option}"${option === String(value ?? "") ? " selected" : ""}>${option || "—"}</option>`)}</select>`

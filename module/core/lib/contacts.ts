@@ -16,7 +16,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Address kinds core can normalize. Modules may add their own. */
 const TYPES: Record<string, (input: string) => string> = {
   email(input) {
-    const match = input.match(/^\s*.*?\s*<([^>]+)>\s*$/); // "Name <a@b.ch>" is an address too
+    const match = input.match(/^[^<]*<([^>]+)>\s*$/); // "Name <a@b.ch>" is an address too
     const address = (match?.[1] ?? input).trim().toLowerCase();
     if (!EMAIL_RE.test(address)) throw new ApiError(422, "Use an email address such as name@example.com");
     return address;

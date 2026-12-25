@@ -5,7 +5,7 @@ import { record } from "@qino/qino/fin.payment";
 
 import { users, withFinApp } from "../../tests/app.ts";
 
-import { attach, create, creditNote, document, issue, payerOf, print, revise, setSent } from "../mod.ts";
+import { attach, create, creditNote, document, finalize, issue, payerOf, print, revise, setSent } from "../mod.ts";
 
 import type { App } from "@qino/qino";
 
@@ -269,7 +269,6 @@ test("a pro forma says what it is, and an invoice made from it names it", async 
   await withApp(async (app) => {
     const proforma = Number((await issue(app, await create(app, { ...invoice, type: "proforma" })))?.id);
     assertStringIncludes(await document(app, proforma), "<h1>Pro forma invoice P2026-1</h1>");
-    const { finalize } = await import("../mod.ts");
     assertStringIncludes(await document(app, await finalize(app, proforma)), "Follows pro forma invoice P2026-1");
   });
 });

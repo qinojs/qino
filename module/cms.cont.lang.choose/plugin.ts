@@ -52,11 +52,9 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const label = (l: string) => longText ? (LANG_NAMES[l] ?? l) : l;
 
   if (type === "select") {
-    const options = langs.map((l) => {
-      const selected = l === ctx.lang ? " selected" : "";
-      return html.async`<option${selected} value="${page.url(l)}" lang="${l}" class="-${l}">${label(l)}`;
-    });
-    return html.async`<select aria-label="Languages">${options}</select>`;
+    return html.async`<select aria-label="Languages">${langs.map((l) =>
+      html.async`<option${l === ctx.lang ? " selected" : ""} value="${page.url(l)}" lang="${l}" class="-${l}">${label(l)}`
+    )}</select>`;
   }
 
   // links (default)

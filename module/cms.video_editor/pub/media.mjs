@@ -264,7 +264,7 @@ export class MediaPool extends EventTarget {
     const buf = entry.blob ? await entry.blob.arrayBuffer() : await (await fetch(url)).arrayBuffer();
     // OfflineAudioContext decodes reliably even before a user gesture unlocks AudioContext.
     const decoder = new OfflineAudioContext(2, 1, 48000);
-    const audioBuffer = await decoder.decodeAudioData(buf.slice(0));
+    const audioBuffer = await decoder.decodeAudioData(buf);
     entry.audioBuffer = audioBuffer;
     entry.peaks = computePeaks(audioBuffer, 400);
   }

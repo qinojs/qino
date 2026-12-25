@@ -51,24 +51,15 @@ export function fulltextMissing(db: Db, tableName: string): string[] {
   return [...db.tables[tableName]?.fields ?? []].filter(([, field]) => field.schema["x-index"] === "fulltext").map(([name]) => name);
 }
 
-function wantedIndex(db: Db, table: string, field: string): "index" | "unique" | "fulltext" {
-  const schema = db.tables[table]?.field(field)?.schema ?? {};
-  if (schema["x-index"] === "unique") return "unique";
-  if (schema["x-index"] === "fulltext" && db.dialect === "mysql") return "fulltext";
-  if (schema["x-index"] === true || schema["x-qg-parent"]) return "index";
-  throw new Error("field no longer needs an index");
-}
-
 /** Add a currently missing index declared by the schema or a parent relation. */
 export async function createMissingIndex(db: Db, table: string, field: string): Promise<void> {
   const issue = (await indexIssues(db, table)).find((issue) => issue.kind === "missing" && issue.field === field && issue.actionable);
   if (!issue) throw new Error("index is no longer missing");
-  const wanted = wantedIndex(db, table, field);
   const indexes = await tableIndexes(db, table);
   const base = db.dialect === "mysql" ? field : `idx_${table}_${field}`;
   let name = base;
   for (let i = 2; indexes.some((index) => index.name === name); i++) name = `${base}_${i}`;
-  const kind = sql.raw(wanted === "unique" ? "UNIQUE INDEX" : wanted === "fulltext" ? "FULLTEXT INDEX" : "INDEX");
+  const kind = sql.raw(issue.wanted === "unique" ? "UNIQUE INDEX" : issue.wanted === "fulltext" ? "FULLTEXT INDEX" : "INDEX");
   if (db.dialect === "mysql") await db.exec`ALTER TABLE ${sql.id(table)} ADD ${kind} ${sql.id(name)} (${sql.id(field)})`;
   else await db.exec`CREATE ${kind} ${sql.id(name)} ON ${sql.id(table)} (${sql.id(field)})`;
 }

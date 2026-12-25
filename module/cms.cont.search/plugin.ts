@@ -160,7 +160,7 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
   const search = (ctx.req.query[QUERY] ?? "").trim();
   u2.assets(ctx, ["attr/href/href.js"]);
 
-  let form: Promise<HtmlString> | HtmlString | string = "";
+  let form: Promise<HtmlString> | string = "";
   if (!node.settings["hide input"]()) {
     // The page may be addressed by parameters (cmspid, editmode, a language) — carry them along.
     const keep = Object.entries(ctx.req.query)

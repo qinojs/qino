@@ -309,7 +309,6 @@ async function renderEntryList(node: Node, ctx: Ctx, get: Record<string, string>
 
 async function renderDetail(node: Node, ctx: Ctx, id: number) {
   const { t, db } = node.app;
-  const get = ctx.req.query;
   const { editorLink, fileDisplay } = makeFileHelper(ctx);
 
   const [error, logLink] = await Promise.all([
@@ -337,7 +336,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
   <td>${item.args ? JSON.stringify(item.args) : ""}`);
   }
 
-  const historyOf = get.history_of ?? "ip";
+  const historyOf = ctx.req.query.history_of ?? "ip";
   let historyWhere: Sql | null = null;
   if      (historyOf === "ip"     && error.ip)       historyWhere = sql`log.ip_id IN (SELECT id FROM log_ip WHERE ip = ${error.ip})`;
   else if (historyOf === "sess"   && log?.sess_id)   historyWhere = sql`log.sess_id = ${log.sess_id}`;
@@ -449,8 +448,7 @@ ${log ? html`<a href="${histHref("sess")}">Session</a> | <a href="${histHref("cl
 }
 
 export async function backendDashboardWidget(app: App, page?: Node): Promise<HtmlString> {
-  const db = app.db;
-  const rows = await db.query`
+  const rows = await app.db.query`
     SELECT e.prio, e.source, e.file, e.line, e.col, e.message, g.num
     FROM (
       SELECT prio, source, file, line, col, max(id) AS max_id, count(*) AS num

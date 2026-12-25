@@ -112,7 +112,6 @@ async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown
   }
 
   const canCreate = node.settings.canCreateGroups() ?? true;
-  const bulkCols = groupRows.map((g) => html`<option value="${g.id}">${g.name}`);
 
   return html.async`<div class="u2-flex cmsAccessRules" data-labels="${JSON.stringify(word)}">
   <div class="u2-card -matrix" style="flex:1 1 43.75rem; max-height:90vh; overflow:auto">
@@ -122,7 +121,7 @@ async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown
         <input type=search data-search placeholder="${lSearch}…">
         <label>${lSet}:
           <select data-bulk><option value="">${lNone}<option value=0>${lDeny}<option value=1>${lRead}<option value=2>${lEdit}<option value=3>${lInsertable}</select>
-          <select data-bulk-col><option value=standard>${lStd}${bulkCols}</select>
+          <select data-bulk-col><option value=standard>${lStd}${groupRows.map((g) => html`<option value="${g.id}">${g.name}`)}</select>
           <button data-bulk-apply type=button>${lSave}</button>
         </label>
       </div>

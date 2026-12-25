@@ -119,5 +119,5 @@ customElements.whenDefined("qino-cms").then(async () => {
   const root = document.querySelector("qino-cms")?.shadowRoot;
   if (!root) return;
   const { SelectorObserver } = await import("@qino/u2/js/SelectorObserver/SelectorObserver.js");
-  new SelectorObserver({ on: (tr) => editColumn(tr) }).observe(".-media tr[itemid]", { root });
+  new SelectorObserver({ on: editColumn }).observe(".-media tr[itemid]", { root });
 });

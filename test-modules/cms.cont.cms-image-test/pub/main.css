@@ -157,7 +157,6 @@
 
 .c2t-flex > span,
 .c2t-grid-min > span {
-  flex:0 1 auto;
   max-width:8rem;
   padding:.35rem;
   border:1px solid var(--c2t-border);

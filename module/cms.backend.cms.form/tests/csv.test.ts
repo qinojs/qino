@@ -18,7 +18,7 @@ test("form backend: entries export as Excel for people, as CSV for machines", as
     const root = await cms(app).node(1);
     const form = await (await root.createChild()).cont("main", "cms.cont.form");
     await app.db.table("form_entry").insert({ node_id: form.id, created: 1, spam: 0, data: JSON.stringify({ a: "=SUM(1)", n: -5 }) });
-    const exported = (format?: string) => runAs(app, su, "test", async () => await nodeApi(root, { export: form.id, format }));
+    const exported = (format?: string) => runAs(app, su, "test", () => nodeApi(root, { export: form.id, format }));
     const bytes = (res: { data: string }) => Uint8Array.fromBase64(res.data);
 
     const excel = await exported();

@@ -20,9 +20,9 @@ test("cms.backend.cms.accessRules: only superusers raise a module above its own 
     await runAs(app, su, "test", () => panel.changeUser(admin, 1));
 
     const post = (who: number, vars: Record<string, unknown>) => runAs(app, who, "test", async () => String(await panel.html(vars)));
-    const standard = async (module: string) => await app.db.one`SELECT cms_access FROM module WHERE name = ${module}`;
-    const override = async (module: string) =>
-      await app.db.one`SELECT access FROM cms_module_access_grp WHERE module = ${module} AND grp_id = ${grp}`;
+    const standard = (module: string) => app.db.one`SELECT cms_access FROM module WHERE name = ${module}`;
+    const override = (module: string) =>
+      app.db.one`SELECT access FROM cms_module_access_grp WHERE module = ${module} AND grp_id = ${grp}`;
     const both = ["cms.cont.dbtable", "cms.cont.text"], modules = both.join(",");
 
     for (const who of [admin, su]) {

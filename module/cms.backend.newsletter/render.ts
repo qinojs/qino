@@ -312,7 +312,7 @@ async function editor(node: Node, ctx: Ctx, row: Row, notice: unknown) {
     db.one<string>`SELECT c.address FROM usr_contact c WHERE c.usr_id = ${ctx.userId} AND c.type = ${CHANNEL} AND ${MAIN}`,
     here(node),
   ]);
-  const members = row.reachable;
+  const members = Number(row.reachable);
   const selected = (on: boolean) => on ? " selected" : "";
 
   return html.async`<div class=u2-flex style="flex-basis:100%">
@@ -340,8 +340,8 @@ async function editor(node: Node, ctx: Ctx, row: Row, notice: unknown) {
         <button name=test>${t`Send test`}</button>
       </fieldset>
       <fieldset class=-actions>
-        <legend>${t`Send to the list`} (${Number(members)})</legend>
-        <button name=send u2-confirm="${t`Send this newsletter to ${Number(members)} subscribers now?`}">${t`Send now`}</button>
+        <legend>${t`Send to the list`} (${members})</legend>
+        <button name=send u2-confirm="${t`Send this newsletter to ${members} subscribers now?`}">${t`Send now`}</button>
         <input type=datetime-local name=when aria-label="${t`When`}">
         <input type=hidden name=at>
         <button name=schedule>${t`Schedule`}</button>

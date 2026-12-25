@@ -70,14 +70,12 @@ test("html carries an open beacon, plain text and telegram do not", async () => 
   await a.db.close();
 });
 
-test("the beacon answers with a transparent gif nobody caches", async () => {
-  const a = await app();
+test("the beacon answers with a transparent gif nobody caches", () => {
   assertEquals(servePixel({ req: { appPath: "somewhere/else" } } as unknown as Ctx), undefined);
   const out = assertThrows(() => servePixel({ req: { appPath: PIXEL } } as unknown as Ctx), Output);
   const headers = new Headers(out.headers);
   assertEquals(headers.get("Content-Type"), "image/gif");
   assertEquals(headers.get("Cache-Control"), "no-store");
-  await a.db.close();
 });
 
 test("a hit proves the message arrived: the address is no longer marked", async () => {

@@ -8,7 +8,7 @@ type Site = { ascii_name?: string; aliases?: { ascii_name?: string }[] };
 export const domainSourceTypes: Record<string, SourceType> = { plesk: { kind: "host", domains: sites } };
 
 /** Every website of a server — a webspace's, a subdomain, an addon domain — with its aliases. */
-async function sites(source: Row): Promise<{ name: string; aliases: string[] }[]> {
+async function sites(source: Row) {
   if (!source.url) throw new Error("no URL: https://s3.example.com:8443");
   const server = new URL(String(source.url));
   const user = String(source.user ?? ""), secret = String(source.secret ?? "");

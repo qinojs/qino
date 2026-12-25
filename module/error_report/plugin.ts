@@ -202,7 +202,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     // browsers post csp violations themselves — no script or browserErrors setting needed
     ctx.res.csp.reportTo = ctx.req.appUrl + "csp-error";
     return (async () => {
-      if (!await ctx.app.settings.error_report.browserErrors) return;
+      if (!await app.settings.error_report.browserErrors) return;
       ctx.res.html.jsData.reporterJsOptions = { url: ctx.req.appUrl + "js-error", max: 50 };
       ctx.res.csp["script-src"][REPORTER_ROOT] = true;
       ctx.res.html.legacyScripts.add(REPORTER_PATH);

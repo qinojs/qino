@@ -44,8 +44,7 @@ const cleanColor = (v: unknown) => String(v ?? "").replace(/[^\w#(),.%\s-]/g, ""
 
 /** Zero-JS, inline-CSS layout: renders layout page, nav, main and footer in parallel. */
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  const app = node.app;
-  const brand = app.settings.identity;
+  const brand = node.app.settings.identity;
   // Fetch brand settings, layout page and main content concurrently.
   const [layout, name, accent, bg, main] = await Promise.all([
     node.cms.layoutPage(node.module!.name),

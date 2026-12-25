@@ -7,8 +7,6 @@
   text-align:center;
   transition:opacity .3s;
 
-  html:hover & { opacity:1; }
-
   & div {
     width:calc(var(--rem) * 2);
     box-sizing: border-box;

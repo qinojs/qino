@@ -41,9 +41,9 @@ test("cms.backend.cms.seo.insights: aggregates referrers, AI traffic, backlinks,
   await app.init();
   try {
     const now = unixTime();
-    const addUrl = async (url: string) => await app.db.table("log_url").insert({ hash: md5(url), url });
-    const addUa = async (ua: string) => await app.db.table("log_user_agent").insert({ user_agent: ua });
-    const addClient = async (hash: string) => await app.db.table("client").insert({ hash });
+    const addUrl = (url: string) => app.db.table("log_url").insert({ hash: md5(url), url });
+    const addUa = (ua: string) => app.db.table("log_user_agent").insert({ user_agent: ua });
+    const addClient = (hash: string) => app.db.table("client").insert({ hash });
 
     const c1 = await addClient("c1hash");
     const c2 = await addClient("c2hash");

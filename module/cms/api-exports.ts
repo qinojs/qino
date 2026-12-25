@@ -224,11 +224,10 @@ async function nodeFileAddTx(node: Node, file: any, slot?: string): Promise<{ ur
 }
 
 export async function filesSetOrder(node: any, by: string): Promise<void> {
-    const db  = getCtx().app.db;
-    const nid = String(node.id);
+    const db = getCtx().app.db;
     let sorted: string[];
     if (by === "name" || by === "name_reverse") {
-        const rows = await db.query`SELECT pf.name, f.name AS fname FROM file f, page_file pf WHERE f.id = pf.file_id AND pf.page_id = ${nid} ORDER BY f.name`;
+        const rows = await db.query`SELECT pf.name, f.name AS fname FROM file f, page_file pf WHERE f.id = pf.file_id AND pf.page_id = ${node.id} ORDER BY f.name`;
         const vs: Record<string, string> = {};
         for (const row of rows) vs[row.name] = row.fname;
         if (by === "name_reverse") for (const n in vs) vs[n] = String(vs[n] ?? '').split("").reverse().join("");
@@ -236,7 +235,7 @@ export async function filesSetOrder(node: any, by: string): Promise<void> {
         sorted = Object.keys(vs).sort((a, b) => compare(vs[a], vs[b]));
     } else {
         const order = by === "date" ? sql`f.log_id` : sql`pf.sort DESC`;
-        sorted = await db.col<string>`SELECT pf.name FROM file f, page_file pf WHERE f.id = pf.file_id AND pf.page_id = ${nid} ORDER BY ${order}`;
+        sorted = await db.col<string>`SELECT pf.name FROM file f, page_file pf WHERE f.id = pf.file_id AND pf.page_id = ${node.id} ORDER BY ${order}`;
     }
     await node.sortFiles(sorted);
 }

@@ -34,7 +34,7 @@ async function twilio(settings: Record<string, unknown>, to: string, text: strin
   ])).map((v) => String(v ?? ""));
   const username = apiKeySid || accountSid;
   const password = apiKeySid ? apiKeySecret : authToken;
-  if (!accountSid || !username || !password || (!from && !messagingServiceSid))
+  if (!accountSid || !password || (!from && !messagingServiceSid))
     throw new ChannelError("messaging.sms: Twilio needs accountSid, credentials and from or messagingServiceSid");
 
   const body = new URLSearchParams({ To: to, Body: text });

@@ -17,6 +17,7 @@ import type { ApiTree, EventDecls } from "@qino/qino";
 import type { Jobs } from "@qino/qino/cron";
 
 const as422 = <T>(p: Promise<T>) => p.catch((e) => { throw new ApiError(422, errMsg(e)); });
+const baseOf = (ctx: Ctx) => ctx.req.url.origin + ctx.req.appUrl;
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
@@ -263,7 +264,7 @@ async function llms(ctx: Ctx, base: string) {
 
 /** Answers from a per-app, per-base cache that expires after TTL seconds. */
 function cached(ctx: Ctx, build: (base: string) => Promise<string>) {
-  const base = ctx.req.url.origin + ctx.req.appUrl;
+  const base = baseOf(ctx);
   const key = base + ctx.req.appPath;
   const cache = caches.getOrInsertComputed(ctx.app, () => new Map());
   let hit = cache.get(key);
@@ -281,7 +282,7 @@ async function serve(ctx: Ctx, type: string, build: (ctx: Ctx, base: string) => 
 
 /** Builds the complete robots.txt body (also usable for backend previews). */
 export function buildRobots(ctx: Ctx): Promise<string> {
-  return robots(ctx, ctx.req.url.origin + ctx.req.appUrl);
+  return robots(ctx, baseOf(ctx));
 }
 
 /** Modules add rules through `seo:robots`. */
@@ -329,7 +330,7 @@ async function buildSiteJsonLd(ctx: Ctx, links: { rel: string; href: string }[])
   const siteName = String(name ?? "").trim();
   if (!siteName) return;
   const rawUrl = String(url ?? "").trim();
-  const siteUrl = rawUrl ? (rawUrl.endsWith("/") ? rawUrl : rawUrl + "/") : ctx.req.url.origin + ctx.req.appUrl;
+  const siteUrl = rawUrl ? (rawUrl.endsWith("/") ? rawUrl : rawUrl + "/") : baseOf(ctx);
   const sameAs = links.filter((l) => l.rel === "me" && /^https?:\/\//i.test(l.href)).map((l) => l.href);
 
   const website: Record<string, unknown> = { "@type": "WebSite", "@id": `${siteUrl}#website`, name: siteName, url: siteUrl };
@@ -402,7 +403,7 @@ export async function verifyLive(app: App, base: string) {
   const check = async (path: string) => {
     const res = await app.fetch(new Request(base + path));
     const text = res.ok ? await res.text() : "";
-    return { path, status: res.status, ok: res.ok, text };
+    return { status: res.status, ok: res.ok, text };
   };
 
   const [robotsRes, sitemapRes, llmsRes] = await Promise.all([
@@ -475,7 +476,7 @@ export const api: ApiTree = {
     get: {
       description: "Live-check robots.txt, sitemap.xml (with URL count), llms.txt, IndexNow and verification files.",
       access: Access.SUPERUSER,
-      execute: (_input, ctx) => verifyLive(ctx.app, ctx.req.url.origin + ctx.req.appUrl),
+      execute: (_input, ctx) => verifyLive(ctx.app, baseOf(ctx)),
     },
   },
   quickPaste: {
@@ -556,7 +557,7 @@ export const api: ApiTree = {
           key = crypto.randomUUID().replaceAll("-", "");
           await ctx.app.settings.seo.indexnow(key);
         }
-        return { ok: true, key, keyUrl: `${ctx.req.url.origin}${ctx.req.appUrl}${key}.txt` };
+        return { ok: true, key, keyUrl: `${baseOf(ctx)}${key}.txt` };
       },
     },
   },
@@ -603,7 +604,7 @@ export const api: ApiTree = {
       access: Access.SUPERUSER,
       input: s.object({ feedUrl: s.optional(s.string()) }),
       execute: ({ feedUrl }: { feedUrl?: string }, ctx) =>
-        as422(bingSubmitSitemap(ctx.app, feedUrl?.trim() || `${ctx.req.url.origin}${ctx.req.appUrl}sitemap.xml`)),
+        as422(bingSubmitSitemap(ctx.app, feedUrl?.trim() || `${baseOf(ctx)}sitemap.xml`)),
     },
   },
   inspectUrl: {

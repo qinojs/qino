@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { pgDialect, schemaToDbPg } from "../../deps.ts";
 import { DbDriver, load } from "./DbDriver.ts";
 
-import type { ExecResult, MigrateOptions, Row } from "./DbDriver.ts";
+import type { MigrateOptions, Row } from "./DbDriver.ts";
 
 /** Dates and times as the text Postgres sends, like the other backends: DATE, TIME, TIMESTAMP,
  *  TIMESTAMPTZ. Per pool, not `pg.types` — that one is process-wide, shared by every app. */
@@ -54,11 +54,10 @@ export class PostgresDriver extends DbDriver {
   }
   async exec(sql: string, params?: unknown[], returning?: string) {
     if (!this.#pool) await this.#ready;
-    let pgSql = sql;
-    if (/^\s*insert\b/i.test(pgSql) && !/\breturning\b/i.test(pgSql)) {
-      pgSql = pgSql.replace(/;\s*$/, "") + ` RETURNING ${returning ? this.quoteId(returning) : "*"}`;
+    if (/^\s*insert\b/i.test(sql) && !/\breturning\b/i.test(sql)) {
+      sql = sql.replace(/;\s*$/, "") + ` RETURNING ${returning ? this.quoteId(returning) : "*"}`;
     }
-    const res = await this.#run(pgSql, params);
+    const res = await this.#run(sql, params);
     const row = res.rows?.[0] ?? {};
     return { insertId: Number((returning ? row[returning] : Object.values(row)[0]) ?? 0), affectedRows: Number(res.rowCount ?? 0) };
   }

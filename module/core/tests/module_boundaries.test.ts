@@ -291,8 +291,7 @@ test("modules only take values from modules they depend on", async () => {
     const allowed = linked(manifests, mod);
     for (const spec of valueImports(await fs.text(file))) {
       const target = targetPath(spec, file);
-      if (!target) continue;
-      if (!target.startsWith(moduleDir)) continue;
+      if (!target?.startsWith(moduleDir)) continue;
       const targetModule = target.slice(moduleDir.length).split("/")[0];
       if (allowed.has(targetModule) || OPTIONAL.has(`${fileRel} -> ${targetModule}`)) continue;
       errors.push(`${fileRel} takes values from "${targetModule}", which ${mod} does not depend on`);
@@ -313,8 +312,7 @@ test("the qino layer never imports from the cms layer", async () => {
     if (isCms(fileRel.split("/")[0])) continue;
     for (const spec of imports(await fs.text(file)).keys()) {
       const target = targetPath(spec, file);
-      if (!target) continue;
-      if (!target.startsWith(moduleDir)) continue;
+      if (!target?.startsWith(moduleDir)) continue;
       const targetRel = target.slice(moduleDir.length);
       if (isCms(targetRel.split("/")[0])) errors.push(`${fileRel} imports ${targetRel}`);
     }

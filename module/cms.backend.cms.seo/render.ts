@@ -435,8 +435,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
           <table class=u2-table>
             <tr>
               <th>
-                <label for=seo-bing-key title="${t`API key from Bing Webmaster Tools (Settings → API Access)`}">${t`API key`}</label>
-                <a class=-ext href="https://www.bing.com/webmasters/home" target=_blank rel=noopener title="https://www.bing.com/webmasters/home">↗</a>
+                <label for=seo-bing-key title="${t`API key from Bing Webmaster Tools (Settings → API Access)`}">${t`API key`}</label>${extLink("https://www.bing.com/webmasters/home")}
               <td>
                 <input id=seo-bing-key name=apiKey type=password autocomplete=new-password spellcheck=false placeholder="${bingKeySet ? t`Saved (enter new key to replace)` : t`Paste Bing Webmaster API key`}" title="${t`API key from Bing Webmaster Tools (Settings → API Access)`}">
             <tr>

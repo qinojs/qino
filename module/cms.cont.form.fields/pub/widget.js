@@ -16,7 +16,6 @@ qcms-widget > .-fields {
   .-head {
     display:flex; align-items:center; gap:.2em;
     padding:.4em;
-    > select { flex:0 1 auto; }
     /* the name identifies the row now that the label sits in the details; a click opens them */
     > .-name { flex:1 1 auto; min-width:calc(var(--rem) * 3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
     /* u2 sizes icons in rem — pin them to our own anchor, the way the other widgets do */

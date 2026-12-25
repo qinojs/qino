@@ -99,7 +99,7 @@ test("cms.cont.dbtable: columns of one row pointing here, chosen by ref_where", 
     assertEquals(await rows({ filters: { mail: "b@x" } }), ["Anna b@x 1 South a@x Ben c@x"]);
     const q = (await run(() => Query.of(node)))!;
     assertEquals(await q.count(app.db), 3);
-    assertEquals([...(await q.select()).parts.map((p) => "text" in p ? p.text : "").join("").matchAll(/LEFT JOIN/g)].length, 5); // mail, main and school share one
+    assertEquals([...q.select().parts.map((p) => "text" in p ? p.text : "").join("").matchAll(/LEFT JOIN/g)].length, 5); // mail, main and school share one
     assertEquals(await run(() => dbtable.node.api(node, { do: "update", row: 1, field: "mail", value: "X" })), { error: "not editable" });
 
     await app.settings.core.url("https://example.test/");

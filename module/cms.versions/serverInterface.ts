@@ -104,13 +104,12 @@ async function versProtocol(ctx: any, table: string, where: Sql): Promise<any[]>
     const db = ctx.app.db;
     if (!versedTables(db)[table]) return [];
     const rows = await db.query`
-        SELECT t._vers_log, l.time, l.sess_id, usr.id as usr_id, usr.username
+        SELECT t._vers_log, l.time, usr.id as usr_id, usr.username
         FROM ${sql.id("_vers_" + table)} t
         LEFT JOIN log l ON t._vers_log = l.id
         LEFT JOIN sess  ON l.sess_id = sess.id
         LEFT JOIN usr   ON sess.usr_id = usr.id
-        WHERE t._vers_space = ${getCmsVers(ctx).space} AND t._vers_log > 0 AND ${where}
-        ORDER BY t._vers_log`;
+        WHERE t._vers_space = ${getCmsVers(ctx).space} AND t._vers_log > 0 AND ${where}`;
     return rows.map((r: any) => ({
         vers: r._vers_log,
         time: Number(r.time ?? 0),

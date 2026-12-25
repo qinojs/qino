@@ -38,7 +38,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     : html`<span class=-num>${lines.length}</span>`;
 
   // the number alone says nothing to a screen reader: the link names what it counts
-  const label = mode === "short" ? html.async` aria-label="${t`Shopping cart`}: ${lines.length}"` : "";
+  const label = short ? html.async` aria-label="${t`Shopping cart`}: ${lines.length}"` : "";
   return html.async`<div>${url ? html.async`<a href="${url}"${label}>${body}</a>` : body}</div>`;
 }
 

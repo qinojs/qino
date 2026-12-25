@@ -78,7 +78,7 @@ async function read(app: App, request: Read) {
   if (request.data !== undefined || request.source === "provider") return;
   const point = await datapoint(app, request.datapoint);
   const { start, end, limit, width, consumption } = request;
-  const maxGap = request.maxGap === undefined ? point.interval * 2000 : request.maxGap * 1000;
+  const maxGap = (request.maxGap ?? point.interval * 2) * 1000;
   const from = sql`FROM ${sql.id(table(point))} WHERE datapoint = ${point.id}`;
   if (request.source === "auto" && !point.record && !await app.db.one`SELECT time ${from} LIMIT 1`) return;
   // The sample preceding the period supplies the first difference and gap.

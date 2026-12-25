@@ -39,6 +39,12 @@ type Typed = Uint32Array | BigUint64Array;
 
 /** Collects ranges in any order, then packs them. Typed arrays from the start: 700k ranges as plain
  *  arrays of numbers and BigInts would cost the process ~100 MB while loading. */
+function grow<A extends Typed | Uint8Array>(a: A, New: new (length: number) => A): A {
+  const b = new New(a.length * 2);
+  b.set(a as never);
+  return b;
+}
+
 class Builder<T extends number | bigint> {
   #Typed: new (length: number) => Typed;
   #starts: Typed;
@@ -55,17 +61,12 @@ class Builder<T extends number | bigint> {
     this.#max = max;
     this.#next = next;
   }
-  #grow<A extends Typed | Uint8Array>(a: A, New: new (length: number) => A): A {
-    const b = new New(a.length * 2);
-    b.set(a as never);
-    return b;
-  }
   add(start: T, end: T, code: number) {
     const n = this.#n;
     if (n === this.#codes.length) {
-      this.#starts = this.#grow(this.#starts, this.#Typed);
-      this.#ends = this.#grow(this.#ends, this.#Typed);
-      this.#codes = this.#grow(this.#codes, Uint8Array);
+      this.#starts = grow(this.#starts, this.#Typed);
+      this.#ends = grow(this.#ends, this.#Typed);
+      this.#codes = grow(this.#codes, Uint8Array);
     }
     const starts = this.#starts as unknown as T[];
     if (n && start < starts[n - 1]) this.#sorted = false;

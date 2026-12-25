@@ -15,7 +15,7 @@ const settingsSchema = {
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const t = shopT(node.app);
   const order = await cart(ctx, false);
-  const errors = order ? Object.values(await order.errors()) : [await t`Your shopping cart is empty`];
+  const disabled = !order || Object.keys(await order.errors()).length > 0;
   const page = await node.page();
   const success = Number(node.settings.success() || 0);
   const first = (await page.children()).values().find((n) => n.vs.type === "p");
@@ -27,7 +27,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   return html.async`<form data-success="${done}" data-errors="${t`Please check your order`}" data-payment-failed="${t`Your order has been received, but the payment could not be started. Try again?`}">
   ${node.cont("main")}
   ${back ? html.async`<a href="${back}"><button type=button class=-back>${node.cms.text(node, "back", { tag: "span", initial: { de: "Zurück", en: "Back" } })}</button></a>` : ""}
-  <button class="-buy ${errors.length ? "-disabled" : ""}">${node.cms.text(node, "next", { tag: "span", initial: { de: "Bestellen", en: "Order" } })}</button>
+  <button class="-buy ${disabled ? "-disabled" : ""}">${node.cms.text(node, "next", { tag: "span", initial: { de: "Bestellen", en: "Order" } })}</button>
 </form>`;
 }
 

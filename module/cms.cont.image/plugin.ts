@@ -50,14 +50,10 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     editable: edit ? await img?.url() : null,
   };
 
-  const imgHtml = img ? cms_image(img, options) : "";
-
-  const editHtml = edit ? html.async`
+  return html.async`<${tag}${tag === "a" ? html` href="${url}"` : ""}>\n    ${img ? cms_image(img, options) : ""}${edit ? html.async`
         <div class="-alt-edit qgCMS">
             <input placeholder="${node.app.t`Alt text (screen reader / SEO)`}" aria-label="${node.app.t`Alt text (screen reader / SEO)`}" cmstxt=${text.id} value="${alt}">
-        </div>` : "";
-
-  return html.async`<${tag}${tag === "a" ? html` href="${url}"` : ""}>\n    ${imgHtml}${editHtml}\n</${tag}>`;
+        </div>` : ""}\n</${tag}>`;
 }
 
 export const cms = {

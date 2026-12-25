@@ -173,8 +173,7 @@ export async function healthChecks(app: App) {
 
   // ── smalltext ────────────────────────────────────────────────────────────
   warning["smalltexts-counter is enabled"] = async () => {
-    if (!await settings.core.smalltext.counter) return;
-    if (!getCtx().user?.superuser) return;
+    if (!await settings.core.smalltext.counter || !getCtx().user?.superuser) return;
     return { solutions: { disable: { solve: async () => { await settings.core.smalltext.counter(0); } } } };
   };
 

@@ -59,7 +59,7 @@ async function recent(app: App) {
   const refs = top("referer_id", 200); // own-host referers are dropped below
   const ids = [...urls, ...refs].map(([id]) => id);
   const names = ids.length ? await db.indexCol<string>`SELECT id, url FROM log_url WHERE ${sql.in("id", ids)}` : new Map<string, string>();
-  const named = (list: [number, number][]) => list.map(([id, n]) => [String(names.get(String(id)) ?? ""), n] as const);
+  const named = (list: [number, number][]) => list.map(([id, n]) => [names.get(String(id)) ?? "", n] as const);
   const ownHost = ctx.req.url.host;
   return {
     total: rows.length,

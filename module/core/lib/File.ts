@@ -28,8 +28,7 @@ export class File {
   }
 
   async exists(): Promise<this | undefined> {
-    if (!this.path) return;
-    return await fs.isFile(this.path) ? this : undefined;
+    return this.path && await fs.isFile(this.path) ? this : undefined;
   }
 
   async mtime(): Promise<number | undefined> {

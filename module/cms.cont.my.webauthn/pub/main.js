@@ -6,9 +6,9 @@ import { initNode } from "@qino/m/cms/pub/js/cms.js";
 const t = tAll.in("cms.cont.my.webauthn");
 
 initNode("cont.my.webauthn", async (el) => {
-  const wa = new WebAuthn({ apiBase: el.dataset.apiBase });
   const list = el.querySelector("[data-keys]");
   if (!list) return; // signed out
+  const wa = new WebAuthn({ apiBase: el.dataset.apiBase });
   const name = el.querySelector("[data-name]");
   const add = el.querySelector("[data-add]");
   const msg = el.querySelector(".-msg");

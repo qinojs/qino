@@ -54,7 +54,7 @@ export default async function codemirrorView(file: string): Promise<string> {
 
   resHtml.title = nodePath.basename(file) + " | Editor";
 
-  const mime = extToCodeMirrorMime(file.replace(/.*\.([^.]+)/, "$1"));
+  const mime = extToCodeMirrorMime(nodePath.extname(file).slice(1));
 
   const [isWritable, content] = await Promise.all([fs.writable(file), fs.text(file)]);
 

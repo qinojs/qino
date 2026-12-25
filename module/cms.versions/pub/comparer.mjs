@@ -41,8 +41,7 @@ export const comparer = {
       view1.style.opacity = e.target.value;
     });
     div.querySelector('.-mode-side').addEventListener('click', () => {
-      const has = div.classList.toggle('-Mode-side');
-      has && div.classList.remove('-Diffs');
+      div.classList.toggle('-Mode-side') && div.classList.remove('-Diffs');
     });
     div.querySelector('.-diffs').addEventListener('click', () => div.classList.toggle('-Diffs'));
     div.querySelector('.-close').addEventListener('click', () => this.close());

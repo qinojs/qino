@@ -335,7 +335,7 @@ export async function session(node: Node, { vars = {} }: { vars?: Vars } = {}): 
   if (!s) return html.async`<div>${t`No such session`}</div>`;
   const used = Map.groupBy(calls.flatMap((json) => JSON.parse(String(json)).toolCalls?.map(called) ?? []), (c: any) => String(c.name));
   // the keys of tools: given as it started, or of its api paths (recalled); the others are memories
-  const names = new Set([...JSON.parse(String(given ?? "{}")).tools?.map((tool: any) => tool.name) ?? [],
+  const names = new Set([...JSON.parse(String(given || "{}")).tools?.map((tool: any) => tool.name) ?? [],
     ...(await new Agent(node.app, Number(s.agent_id)).allowed()).map((tool) => tool.name)]);
   const tools = [...new Set([...used.keys(), ...names])] // the called first, then the known
     .sort((a, b) => (used.get(b)?.length ?? 0) - (used.get(a)?.length ?? 0) || +known.has(b) - +known.has(a) || a.localeCompare(b));

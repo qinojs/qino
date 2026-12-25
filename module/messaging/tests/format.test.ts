@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import { assert, assertEquals } from "@qino/qino/tests";
 
-import { htmlOf, sanitizeHtml, textOf, titleOf } from "../mod.ts";
-import { htmlToText } from "../lib/htmlText.ts";
+import { htmlOf, htmlToText, sanitizeHtml, textOf, titleOf } from "../mod.ts";
 
 test("plain text goes out exactly as it was written", () => {
   const msg = { text: "50% * 2 <b>?" };

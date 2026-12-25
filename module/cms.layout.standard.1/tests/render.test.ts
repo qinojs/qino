@@ -75,7 +75,7 @@ const editors = async (access: number) => {
     sess: { data: { core: { grantKey: () => "test-key" } } },
   });
   const node = fakeNode("/app/", ctx.app, false, access);
-  return await requestStorage.run(ctx as any, () => cms.node.api(node, { do: "getFileEditorLinks" }));
+  return requestStorage.run(ctx as any, () => cms.node.api(node, { do: "getFileEditorLinks" }));
 };
 
 test("cms.layout.standard.1: the layout page decides who may open its files", async () => {

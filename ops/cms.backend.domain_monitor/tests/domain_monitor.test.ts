@@ -334,8 +334,8 @@ test("cms.backend.domain_monitor: the dashboard widget lists what changed last",
 test("cms.backend.domain_monitor: pruning keeps the checks that dated a state", async () => {
   const { db, app } = await testApp();
   try {
-    const check = async (checked_at: number, result: Record<string, unknown>) =>
-      await db.table("monitor_domain_check").insert({
+    const check = (checked_at: number, result: Record<string, unknown>) =>
+      db.table("monitor_domain_check").insert({
         domain: "example.com",
         checked_at,
         result: JSON.stringify({ status_code: 200, checked: checked_at, ...result }),

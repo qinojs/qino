@@ -231,7 +231,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const totalPages = Math.max(1, Math.ceil(all.length / perPage));
   const curPage = Math.min(pageNo, totalPages);
   const slice = all.slice((curPage - 1) * perPage, curPage * perPage);
-  const hasNext = curPage < totalPages;
 
   // Archive links start from the page's own address (also ?cmspid=…), other filters dropped.
   const self = await page.url();
@@ -270,7 +269,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     filters.q && `Search: "${filters.q}"`,
   ].filter(Boolean);
 
-  let archiveHeader: ReturnType<typeof html> | "" = "";
+  let archiveHeader = html``;
   if (filters.cat || filters.tag) {
     const tax = filters.cat ? "category" : "tag";
     const slug = filters.cat || filters.tag;
@@ -319,7 +318,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ${totalPages > 1 ? html.async`<nav class=-pager>
       <span>${curPage > 1 ? html.async`<a href="${pageHref(curPage - 1)}" rel=prev>← ${t`Newer`}</a>` : ""}</span>
       <small>${t`Page`} ${curPage} / ${totalPages} (${all.length})</small>
-      <span>${hasNext ? html.async`<a href="${pageHref(curPage + 1)}" rel=next>${t`Older`} →</a>` : ""}</span>
+      <span>${curPage < totalPages ? html.async`<a href="${pageHref(curPage + 1)}" rel=next>${t`Older`} →</a>` : ""}</span>
     </nav>` : ""}
   </div>`;
 }

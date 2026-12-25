@@ -70,7 +70,7 @@ async function widget(app: App, page: Node): Promise<HtmlString> {
   return html.async`${figures(app)}
   ${widgetList(rows.map((row) => html.async`<tr u2-href>
     <td>${rowLink(page, "cms.backend.fin.invoice", row.id, String(row.number || `#${row.id}`))}
-    <td>${((party) => party?.legalName || party?.name || "")(JSON.parse(String(row.party ?? "{}")))}
+    <td>${((party) => party?.legalName || party?.name || "")(JSON.parse(String(row.party || "{}")))}
     <td>${badge(row.due, "--red")}
     <td style="text-align:end">${money(Number(row.total) - Number(row.paid), row.currency)}`))}`;
 }

@@ -85,16 +85,16 @@ export function input(column: Column, row?: Row): HtmlString {
 
 /** The table: a row saves when a cell changes, the last row adds one. */
 export async function renderRows(node: Node, spec: Rows): Promise<HtmlString> {
-  const t = shopT(node.app), table = node.app.db.table(spec.table);
+  const db = node.app.db, t = shopT(node.app), table = db.table(spec.table);
   await table.init();
   const columns = await Promise.all(spec.columns.map(async (c) => ({ ...c, label: await c.label }))); // texts are promises
   const sorted = (spec.order ?? []).map((c) => c[0] === "-" ? sql`${sql.id(c.slice(1))} DESC` : sql.id(c));
   const order = sorted.length ? sql`ORDER BY ${sql.join(sorted)}` : sql``;
   const where = spec.where && table.valuesToFragment(spec.where);
   const filter = where?.parts.length ? sql`WHERE ${where}` : sql``;
-  const rows = await node.app.db.query`SELECT * FROM ${sql.id(table)} ${filter} ${order} LIMIT ${LIMIT}`;
+  const rows = await db.query`SELECT * FROM ${sql.id(table)} ${filter} ${order} LIMIT ${LIMIT}`;
   if (spec.sort) rows.sort(spec.sort);
-  const total = rows.length < LIMIT ? rows.length : Number(await node.app.db.one`SELECT COUNT(*) FROM ${sql.id(table)} ${filter}`);
+  const total = rows.length < LIMIT ? rows.length : Number(await db.one`SELECT COUNT(*) FROM ${sql.id(table)} ${filter}`);
   const cell = (c: Column, row: Row) =>
     c.show ? c.show(row) : c.name! in (table.entryIdValues(row) ?? {}) ? shown(c, row) : input(c, row);
   const body = spec.single

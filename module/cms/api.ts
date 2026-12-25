@@ -649,8 +649,7 @@ const node = {
           const api = node.module?.plugin?.cms?.node?.api;
           if (typeof api !== "function") return null;
           await asMainNode(node, ctx);
-          const vars = ctx.req.body;
-          return await api(node, vars) ?? null;
+          return await api(node, ctx.req.body) ?? null;
         } catch (e: any) {
           if (!e?.message?.includes("Module not found")) throw e;
           return null;

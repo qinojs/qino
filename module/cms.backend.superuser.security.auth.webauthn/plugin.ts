@@ -51,7 +51,7 @@ async function render(node: Node) {
       </form>`;
   });
 
-  const rpId = String(await node.app.settings["auth.webauthn"].rpId ?? "") || "(host of core.url)";
+  const rpId = await node.app.settings["auth.webauthn"].rpId || "(host of core.url)";
 
   return html`<div class=u2-flex>
 <div class=u2-card style="flex:0 1 24rem">

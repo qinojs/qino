@@ -77,10 +77,7 @@ initNode("cont.jassen", (box, { signal }) => {
 
   // Restore optional pseudonym from localStorage if session had none
   try {
-    if (!nameInput.value) {
-      const saved = localStorage.getItem(NAME_STORAGE_KEY);
-      if (saved) nameInput.value = saved;
-    }
+    if (!nameInput.value) nameInput.value = localStorage.getItem(NAME_STORAGE_KEY) ?? "";
   } catch { /* ignore storage errors */ }
 
   let state = null;
@@ -458,7 +455,7 @@ initNode("cont.jassen", (box, { signal }) => {
   overlayDealBtn.addEventListener("click", () => act("deal"));
   trumpBtn.addEventListener("click", () => openSuitDialog("Trumpf wählen", (trump) => act("configure", { trump }), true));
 
-  fsBtn.addEventListener("click", () => toggleFullscreen());
+  fsBtn.addEventListener("click", toggleFullscreen);
 
   leaveBtn.addEventListener("click", async () => {
     const code = state?.code;

@@ -16,7 +16,7 @@ const REASONS: Record<string, string> = { "c/": "html comment", "l/": "hidden li
  *  - HTML comment and hidden link pointing into the trap,
  *  - exploit pattern detection in decoded path and query. */
 export function betaHoneypots(app: App, signal: AbortSignal): void {
-  const enabled = async () => Boolean(await app.settings.security.betaHoneypots);
+  const enabled = () => app.settings.security.betaHoneypots;
   const trap = uid(8) + "/";
 
   app.on("seo:robots", async ({ ctx, lines }) => {

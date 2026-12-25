@@ -64,7 +64,7 @@ export const api: ApiTree = {
         access: Access.USER,
         guard: canWrite,
         input: s.object({ log: s.number() }),
-        execute: ({ file, log }: any, ctx: any) => restore(ctx, file, Number(log)),
+        execute: ({ file, log }: any, ctx: any) => restore(ctx, file, log),
       },
     },
   },

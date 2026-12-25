@@ -6,7 +6,7 @@ import type { App } from "@qino/qino";
 const json = (v: unknown) => { try { return JSON.parse(String(v || "null")); } catch { return null; } };
 const on = (v: unknown) => v === true || v === 1 || v === "1";
 /** Shown: by its own `use` only, as PHP's l1ContQuery read it. */
-const used = (vs: any): boolean => vs?.use === true;
+const used = (vs: any) => vs?.use === true;
 
 /** The table a reference column points to: as the schema says, else `<name>_id` → `<name>`. */
 function parentOf(app: App, tables: string[], table: string, field: string): string | undefined {

@@ -58,8 +58,7 @@ class NodeCleaner {
 
     if (this.conf.removeHiddenElements && display === 'none')    { el.remove(); return; }
     if (this.conf.tagsRemove?.[el.tagName])                      { el.remove(); return; }
-    if (!this.conf.tags)       return el;
-    if (this.conf.tags[el.tagName]) return el;
+    if (!this.conf.tags || this.conf.tags[el.tagName]) return el;
 
     const before = Object.fromEntries(Array.from(cs, p => [p, cs.getPropertyValue(p)]));
 

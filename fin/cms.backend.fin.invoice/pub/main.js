@@ -86,7 +86,7 @@ initNode("backend.fin.invoice", (el) => {
         try {
           const answer = await node.api.post({ save: { ...fields(form), id: form.dataset.edit } });
           if (answer?.ok === false) { state.textContent = answer.message; return; }
-          preview.srcdoc = answer.html;
+          if (preview) preview.srcdoc = answer.html;
           state.textContent = "✓";
         } catch (e) {
           state.textContent = e?.message || String(e);

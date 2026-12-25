@@ -34,8 +34,7 @@ if (cfg && !document.getElementById("wp-adminbar")) {
     const a = document.createElement("a");
     a.href = href;
     a.innerHTML = icon;
-    if (!text) return a;
-    a.append(makeLabel(text));
+    if (text) a.append(makeLabel(text));
     return a;
   };
   const makeBtn = (icon, text, onClick) => {

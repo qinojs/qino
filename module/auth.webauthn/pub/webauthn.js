@@ -8,6 +8,25 @@ import { t } from "@qino/pub/t.js";
 const csrfHeaders = (method) =>
   method === "GET" || !globalThis.qino?.csrfToken ? {} : { "X-CSRF-Token": globalThis.qino.csrfToken };
 
+function enc(buf) {
+  let s = "";
+  for (const b of new Uint8Array(buf)) s += String.fromCharCode(b);
+  return btoa(s).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+function dec(str) {
+  const b = atob(str.replaceAll("-", "+").replaceAll("_", "/"));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0)).buffer;
+}
+
+function decodePublicKey(pk) {
+  return {
+    ...pk,
+    challenge: dec(pk.challenge),
+    allowCredentials: pk.allowCredentials?.map((c) => ({ ...c, id: dec(c.id) })),
+  };
+}
+
 export class WebAuthn {
   constructor(opts = {}) {
     this.apiBase = opts.apiBase ?? "/api/auth.webauthn";
@@ -25,19 +44,6 @@ export class WebAuthn {
   #post(path, body) { return this.#fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
   #del(path)        { return this.#fetch(path, { method: "DELETE" }); }
 
-  // ── Encoding ──────────────────────────────────────────────────────────────
-
-  static #enc(buf) {
-    let s = "";
-    for (const b of new Uint8Array(buf)) s += String.fromCharCode(b);
-    return btoa(s).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-  }
-
-  static #dec(str) {
-    const b = atob(str.replaceAll("-", "+").replaceAll("_", "/"));
-    return Uint8Array.from(b, (c) => c.charCodeAt(0)).buffer;
-  }
-
   // ── Register ──────────────────────────────────────────────────────────────
 
   async register(opts = {}) {
@@ -49,9 +55,9 @@ export class WebAuthn {
       credential = await navigator.credentials.create({
         publicKey: {
           ...publicKey,
-          challenge: WebAuthn.#dec(publicKey.challenge),
-          user: { ...publicKey.user, id: WebAuthn.#dec(publicKey.user.id) },
-          excludeCredentials: publicKey.excludeCredentials?.map((c) => ({ ...c, id: WebAuthn.#dec(c.id) })),
+          challenge: dec(publicKey.challenge),
+          user: { ...publicKey.user, id: dec(publicKey.user.id) },
+          excludeCredentials: publicKey.excludeCredentials?.map((c) => ({ ...c, id: dec(c.id) })),
         },
       });
     } catch (e) {
@@ -62,9 +68,9 @@ export class WebAuthn {
 
     return this.#post("/register/verify", {
       token,
-      credentialId:      WebAuthn.#enc(credential.rawId),
-      clientDataJSON:    WebAuthn.#enc(credential.response.clientDataJSON),
-      attestationObject: WebAuthn.#enc(credential.response.attestationObject),
+      credentialId:      enc(credential.rawId),
+      clientDataJSON:    enc(credential.response.clientDataJSON),
+      attestationObject: enc(credential.response.attestationObject),
       name: opts.name || await this.guessName(credential),
     });
   }
@@ -92,7 +98,7 @@ export class WebAuthn {
     let assertion;
     try {
       assertion = await navigator.credentials.get({
-        publicKey: this.#decodePublicKey(publicKey),
+        publicKey: decodePublicKey(publicKey),
         mediation: "conditional",
         signal: this.#conditionalAbort.signal,
       });
@@ -151,18 +157,10 @@ export class WebAuthn {
 
   // ── Internals ─────────────────────────────────────────────────────────────
 
-  #decodePublicKey(pk) {
-    return {
-      ...pk,
-      challenge: WebAuthn.#dec(pk.challenge),
-      allowCredentials: pk.allowCredentials?.map((c) => ({ ...c, id: WebAuthn.#dec(c.id) })),
-    };
-  }
-
   async #getAssertion(publicKey) {
     let assertion;
     try {
-      assertion = await navigator.credentials.get({ publicKey: this.#decodePublicKey(publicKey) });
+      assertion = await navigator.credentials.get({ publicKey: decodePublicKey(publicKey) });
     } catch (e) {
       if (e.name === "NotAllowedError") throw new Error(await t`Cancelled.`);
       throw e;
@@ -174,10 +172,10 @@ export class WebAuthn {
   #verify(path, token, a) {
     return this.#post(path, {
       token,
-      credentialId:      WebAuthn.#enc(a.rawId),
-      clientDataJSON:    WebAuthn.#enc(a.response.clientDataJSON),
-      authenticatorData: WebAuthn.#enc(a.response.authenticatorData),
-      signature:         WebAuthn.#enc(a.response.signature),
+      credentialId:      enc(a.rawId),
+      clientDataJSON:    enc(a.response.clientDataJSON),
+      authenticatorData: enc(a.response.authenticatorData),
+      signature:         enc(a.response.signature),
     });
   }
 }

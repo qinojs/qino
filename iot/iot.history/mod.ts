@@ -36,7 +36,7 @@ export async function history(app: App, id: number, period: Period): Promise<{ d
   const samples = observations.map((entity) => ({ time: Date.parse(entity.updated ?? ""), value: value(point, entity) }))
     .filter((sample) => Number.isFinite(sample.time) && sample.time >= start && sample.time < end)
     .sort((a, b) => a.time - b.time);
-  const maxGap = gapSeconds === undefined ? point.interval * 2000 : gapSeconds * 1000;
+  const maxGap = (gapSeconds ?? point.interval * 2) * 1000;
   let previous: Sample | undefined;
   const measured = samples.map((sample) => {
     const gap = sample.value === null || !previous || previous.value === null || sample.time <= previous.time ||

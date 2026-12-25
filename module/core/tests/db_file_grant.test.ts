@@ -30,7 +30,7 @@ test("DbFile grants allow only their session or content version", async () => {
   try {
     const issueCtx = await testContext({ url: "http://qino.test/cms2/page", app, sess: own, appUrl: "/cms2/" });
     const signed = await requestStorage.run(issueCtx, async () =>
-      await (await dbFiles.file(vs.id, vs)).url({ grant: "session" })
+      (await dbFiles.file(vs.id, vs)).url({ grant: "session" })
     );
     const url = new URL(signed, "http://qino.test");
     assertEquals(url.searchParams.get("sig")?.length, 22);
@@ -59,7 +59,7 @@ test("DbFile grants allow only their session or content version", async () => {
     vs.access = 0;
     const permanentCtx = await testContext({ url: "http://qino.test/cms2/page", app, appUrl: "/cms2/" });
     const permanent = await requestStorage.run(permanentCtx, async () =>
-      await (await dbFiles.file(vs.id, vs)).url({ grant: "permanent" })
+      (await dbFiles.file(vs.id, vs)).url({ grant: "permanent" })
     );
     const permanentUrl = new URL(permanent, "http://qino.test");
     assertEquals(permanentUrl.searchParams.has("exp"), false);

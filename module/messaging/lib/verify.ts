@@ -26,14 +26,13 @@ const RESEND_AFTER = 60;
 export async function requestCode(app: App, type: string, usrId: number, input: string): Promise<string> {
   const address = contactKey(type, input); // normalized like the contact
   const now = unixTime();
-  const table = app.db.table("usr_contact_verification");
   await app.db.exec`DELETE FROM usr_contact_verification WHERE expires < ${now}`; // cleanup, no cron needed
   const recent = await app.db.one`SELECT MAX(sent) FROM usr_contact_verification
     WHERE type = ${type} AND address = ${address}`;
   if (Number(recent) > now - RESEND_AFTER) throw new ApiError(429, "Wait before requesting another verification code");
   const open = await claim(app, type, usrId, address);
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
-  await table.ensure({
+  await app.db.table("usr_contact_verification").ensure({
     type,
     address,
     usr_id: usrId,

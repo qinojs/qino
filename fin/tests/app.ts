@@ -37,17 +37,21 @@ export async function withFinApp(fin: string[], fn: (app: App) => Promise<void>)
   }
 }
 
-/** Run `fn` inside a request to `url`, as the app itself. What it renders must not hold a promise
- *  that was never awaited — the trap of a t`` inside a plain html``. */
-export async function inRequest<T>(app: App, url: string, fn: (ctx: Ctx) => Promise<T>): Promise<T> {
-  // a session that can sign links to private files (receipts, PDFs)
+// a session that can sign links to private files (receipts, PDFs)
+function session(userId = 0) {
   let grantKey = "";
   const core = {
-    userId: () => 0,
+    userId: () => userId,
     pending: () => undefined,
     grantKey: (v?: string) => v === undefined ? grantKey : (grantKey = v),
   };
-  const ctx = await testContext({ url, app, set: { app }, sess: { data: { core } } });
+  return { data: { core } };
+}
+
+/** Run `fn` inside a request to `url`, as the app itself. What it renders must not hold a promise
+ *  that was never awaited — the trap of a t`` inside a plain html``. */
+export async function inRequest<T>(app: App, url: string, fn: (ctx: Ctx) => Promise<T>): Promise<T> {
+  const ctx = await testContext({ url, app, set: { app }, sess: session() });
   const out = await requestStorage.run(ctx, () => fn(ctx));
   if (String(out).includes("[object Promise]")) throw new Error(`${url} rendered a promise`);
   return out;
@@ -63,15 +67,8 @@ export const backendNode = (app: App, url: string): Node => ({
 
 /** Run `fn` as user `userId` would call the api: in a request of theirs, signed in. */
 export async function asUser<T>(app: App, userId: number, fn: (ctx: Ctx) => Promise<T>): Promise<T> {
-  let grantKey = "";
-  const core = {
-    userId: () => userId,
-    pending: () => undefined,
-    grantKey: (v?: string) => v === undefined ? grantKey : (grantKey = v),
-  };
-  const sess = { data: { core } };
-  const ctx = await testContext({ url: "https://shop.test/", app, userId, sess, set: { app } });
-  return await requestStorage.run(ctx, () => fn(ctx));
+  const ctx = await testContext({ url: "https://shop.test/", app, userId, sess: session(userId), set: { app } });
+  return requestStorage.run(ctx, () => fn(ctx));
 }
 
 /** Two users and a superuser, to see what each may see and do. */

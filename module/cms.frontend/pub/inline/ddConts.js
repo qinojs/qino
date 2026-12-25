@@ -93,7 +93,7 @@ function getBeforeElement(e, el) {
     const pos = child.getBoundingClientRect();
     const x = pos.left+(pos.width/2);
     const y = pos.top+(pos.height/2);
-    const diffX = (e.clientX-x)*1;
+    const diffX = e.clientX-x;
     const diffY = (e.clientY-y)*6;
     const diff = Math.hypot(diffX, diffY);
     if (min === null || diff < min) {

@@ -7,7 +7,7 @@ import { renderer } from "../mod.ts";
 import { headers, link, serveUnsubscribe } from "../lib/unsubscribe.ts";
 import { templatePlaceholders } from "../plugin.ts";
 
-import type { App, Ctx } from "@qino/qino";
+import type { App } from "@qino/qino";
 
 async function app() {
   const db = new Db("sqlite::memory:");
@@ -32,7 +32,7 @@ const members = (a: App) => a.db.one<number>`SELECT COUNT(*) FROM usr_grp WHERE 
 async function call(a: App, path: string, method = "GET") {
   const ctx = await testContext({ url: "https://qino.test/" + path, method, app: a });
   try {
-    await serveUnsubscribe(ctx as Ctx);
+    await serveUnsubscribe(ctx);
   } catch (e) {
     if (!(e instanceof Output)) throw e;
     return { status: ctx.res.status, body: ctx.res.html.content };
@@ -72,7 +72,7 @@ test("following a link that names its delivery is a click on it; one-click too; 
   await a.db.table("usr_grp").insert({ usr_id: 7, grp_id: 1 });
   const ctx = await testContext({ url: "https://qino.test/" + path, method: "POST", app: a,
     headers: { "content-type": "application/x-www-form-urlencoded" }, body: "List-Unsubscribe=One-Click" });
-  await serveUnsubscribe(ctx as Ctx)?.catch((e) => { if (!(e instanceof Output)) throw e; });
+  await serveUnsubscribe(ctx)?.catch((e) => { if (!(e instanceof Output)) throw e; });
   assertEquals((await clicks()).length, 2);
   assertEquals(await members(a), 0);
 

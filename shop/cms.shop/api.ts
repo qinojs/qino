@@ -261,8 +261,8 @@ export const api: ApiTree = {
       execute: async ({ product, variant, quantity = 1, data = null }: { product: string; variant?: string; quantity?: number; data?: unknown }, ctx: Ctx) => {
         const sold = await sellable(product, variant);
         if (!sold) return { error: "not available" };
-        const app = ctx.app, order = await cart(ctx, false);
-        const row = await order?.currencyRow() ?? await mainCurrency(app);
+        const order = await cart(ctx, false);
+        const row = await order?.currencyRow() ?? await mainCurrency(ctx.app);
         const prices = await sold.product.prices({ variant: sold.variant, quantity, order, currency: row, data });
         return { ...prices, currency: row?.$id ?? "", grossText: row?.format(prices.gross) ?? "", netText: row?.format(prices.net) ?? "" };
       },

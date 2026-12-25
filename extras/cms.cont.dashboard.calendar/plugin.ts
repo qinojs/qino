@@ -108,12 +108,12 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const period = { start: today.toString(), end: today.add({ days: Number(node.settings.days() || 7) }).toString(), timeZone: zone };
   let items: Item[];
   if (urls.length) {
-    const texts = await Promise.all(urls.map((url) => feed(node.app, url).catch((e) => void console.warn(NAME, e.message))));
+    const texts = await Promise.all(urls.map((url) => feed(node.app, url).catch((e) => void console.warn(NAME, errMsg(e)))));
     items = between(texts.flatMap((text) => text ? parse(text, zone) : []), period);
   } else {
     const account = String(node.settings.account() || "");
     const found = await cached(node.app, `google/${ctx.userId}/${account}/${period.start}/${period.end}`, () => google(node.app, ctx.userId, account, period))
-      .catch((e) => { console.warn(NAME, e.message); return null; });
+      .catch((e) => { console.warn(NAME, errMsg(e)); return null; });
     if (found === null) return html.async`<article class=u2-card>${head}<p>${t`The calendar cannot be reached.`}</p></article>`;
     if (!found) {
       return html.async`<article class=u2-card>${head}<p>${t`Add the iCal address of a calendar in this tile's settings, or`}

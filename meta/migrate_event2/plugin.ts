@@ -97,7 +97,8 @@ export async function install({ app }: { app: App }): Promise<void> {
 
     // events: an event2 row made its page one, whatever module shows it (a product can be a course) —
     // unless it has nothing: PHP made one for every product its course category showed (makeIfNot)
-    const dated = new Set((await db.query`SELECT * FROM event2_dates`).filter((date) => !placeholder(date, ZONE)).map((date) => Number(date.page_id)));
+    const allDates = await db.query`SELECT * FROM event2_dates ORDER BY page_id, start_date, id`;
+    const dated = new Set(allDates.filter((date) => !placeholder(date, ZONE)).map((date) => Number(date.page_id)));
     let events = 0, traces = 0;
     for (const event of await db.query`SELECT * FROM event2`) {
       const node = await tree.node(Number(event.id));
@@ -115,7 +116,7 @@ export async function install({ app }: { app: App }): Promise<void> {
 
     // dates: of every event; one without an event2 row becomes one with its first date
     let dates = 0, empty = 0, lost = 0;
-    for (const date of await db.query`SELECT * FROM event2_dates ORDER BY page_id, start_date, id`) {
+    for (const date of allDates) {
       const node = await tree.node(Number(date.page_id));
       if (!node.exists()) { lost++; continue; }
       if (placeholder(date, ZONE)) { empty++; continue; }

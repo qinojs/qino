@@ -73,7 +73,7 @@ export const captions = (html: string) => html.replace(/\[caption[^\]]*\]\s*((?:
 function findEmbed(html: string): { index: number; length: number; url: string } | undefined {
   const m = html.match(/<!--\s*wp:(embed|core-embed\/[\w-]+)\s*(\{[\s\S]*?\})?\s*-->[\s\S]*?<!--\s*\/wp:\1\s*-->|\[embed[^\]]*\]\s*(\S+?)\s*\[\/embed\]|^[ \t]*(?:<p>)?(https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|vimeo\.com)\/[^\s<]+)(?:<\/p>)?[ \t]*$/m);
   if (!m) return;
-  let url = m[3] ?? unhee(m[4] ?? "");
+  let url = m[3] ?? unhee(m[4]);
   try { url ||= String(JSON.parse(m[2] ?? "{}").url ?? ""); }
   catch { /* no attributes */ }
   return { index: m.index!, length: m[0].length, url };
@@ -164,6 +164,7 @@ export function cf7Fields(template: string): { fields: FormField[]; submit: stri
   const types: Record<string, string> = { text: "text", email: "email", url: "url", tel: "tel", number: "number", date: "date", textarea: "textarea", select: "select", radio: "radio", checkbox: "checkbox", acceptance: "checkbox", file: "file" };
   const fields: FormField[] = [];
   let submit = "", last = 0;
+  const strip = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   for (const m of template.matchAll(/\[(\w+)(\*?)(?:\s+([\w-]+))?([^\]]*)\]([^[]*\[\/\1\])?/g)) {
     const [whole, tag, star, rawName, rest, enclosed] = m;
     const before = template.slice(last, m.index);
@@ -172,7 +173,6 @@ export function cf7Fields(template: string): { fields: FormField[]; submit: stri
     const type = types[tag];
     if (!type || !rawName) continue;
     const options = [...rest.matchAll(/"([^"]*)"/g)].map((o) => o[1]);
-    const strip = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
     fields.push({
       // "your-name" → "name": shorter, and clear of the form's honeypot field (your_name)
       name: rawName.replace(/^your-/, "").replace(/\W/g, "_"),
@@ -735,7 +735,7 @@ export async function exportPagesJson(app: App, lang?: string): Promise<Record<s
       out.push({
         id: child.id,
         parent_id: parent.id,
-        title: String(await (await child.title()).lang(targetLang).get()),
+        title: await (await child.title()).lang(targetLang).get(),
         url: await child.urlSeo(targetLang),
         access: child.vs.access,
         online_start: child.vs.online_start,

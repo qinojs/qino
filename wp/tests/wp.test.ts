@@ -1645,7 +1645,7 @@ test("wp.seo: below a path, addresses name the folder once; a search page added 
     const page = await (await cms(app).node(1)).createChild({ access: 1, searchable: true });
     await page.title("en", "About Us");
     const url = `https://example.test/app/${await page.urlSeo("en")}`;
-    const load = async () => await (await app.handle(new Request(url), "/app/")).text();
+    const load = async () => (await app.handle(new Request(url), "/app/")).text();
     const html = await load();
     assertStringIncludes(html, `rel="canonical" href="${url}"`);
     assertStringIncludes(html, '"url":"https://example.test/app/"');

@@ -193,7 +193,7 @@ test("oauth_server: code exchange verifies PKCE and yields a usable access token
 test("oauth_server: a code is single-use and bound to verifier, client and redirect_uri", async () => {
   const db = await makeDb();
   const exchange = async (over: Record<string, string>) =>
-    await run(token, makeCtx(db, { path: "token", form: codeForm(await grantCode(db), over) }));
+    run(token, makeCtx(db, { path: "token", form: codeForm(await grantCode(db), over) }));
 
   const wrongVerifier = await exchange({ code_verifier: "nope" });
   assertEquals(json(wrongVerifier).error, "invalid_grant");

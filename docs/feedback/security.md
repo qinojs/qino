@@ -35,6 +35,7 @@ Kein vollständiger Audit: iot-Adapter, `social.*` und Client-JS wurden nur per 
 | M2 | Platzierte IoT- und Registrierungsblöcke lassen sich von Editoren umstellen | hoch, wo platziert | Editoren eines Knotens |
 | M3 | WebAuthn nimmt jede Subdomain von `rpId` als Origin | niedrig | wer eine Subdomain kontrolliert, bei leerem `core.hosts` |
 | M4 | Zustimmung zu den AGB nur im Browser geprüft | niedrig | anonym |
+| M8 | `suspicious` mit Gewicht 1 bleibt ohne Wirkung | mittel | anonym |
 | M5 | 404-Tracking schreibt ohne Limit | niedrig | anonym |
 | K1 | App-Schlüssel `core._secret` liegt in der DB | mittel | Zugriff auf DB oder Backup |
 | G6b | `wp.redirects`: `is_regex` ohne ReDoS-Schutz | niedrig | Superuser (Regex-Eingabe) |
@@ -220,6 +221,32 @@ Vorschlag: nur `rpId` selbst, den Host von `core.url` und `core.hosts` zulassen.
 
 Vorschlag: die Checkbox schreibt per `cart/data` (`{ accepted: … }`) in die Bestellung, das Modul prüft es in `shop:order-check`. Braucht Client-Code in `cms.cont.shop.buy`, deshalb nicht nebenbei gemacht.
 
+### M6. Fremde Links in Mails sehen aus wie eigene
+
+*Getestet, 2026-12-25 (stehtrum.ch, mit `shorturl`).*
+
+[rewriteLinks](../../module/messaging/lib/links.ts) kürzt jede URL im Nachrichtentext, auch solche, die ein Besucher getippt hat. Aus `https://boese.example/twint` in einer Nachricht wird in der Mail `https://<eigene-site>/s/…`: Der Empfänger sieht unsere Adresse und landet auf der fremden Seite. Betrifft alles, was Eingaben von Besuchern weitermailt.
+
+Umweg: [stehtrum.ch](../../../../projects/stehtrum.ch/module/market/lib/mail.ts) entfernt `https://` aus fremden Texten. Vorschlag: nur Links kürzen, die auf die eigene Site zeigen, oder der Aufrufer sagt, welcher Teil des Textes von aussen kommt (`vars`, siehe „Possible extensions" im [README](../../module/messaging/README.md)).
+
+### M7. Kleine Bilder mit riesigem Speicherbedarf, PDF an Ghostscript
+
+*Gemessen, 2026-12-25 (stehtrum.ch, IM6).*
+
+[magick.run](../../module/core/lib/transform/magick.ts) begrenzt die Zahl der Prozesse, nicht deren Speicher: Ein gültiges PNG von 17 KB (8000×8000, 1 Bit) belegt beim Verkleinern 732 MB. Zwei gleichzeitig reichen für die 1 GB eines Dienstes auf s4. Mit `-limit memory 192MiB -limit map 192MiB` vor der Datei sind es 105 MB (Rest über die Platte), `-define jpeg:size=…` macht ein 50-MP-JPEG zusätzlich 2,5× schneller. Betrifft jede Site, auf der Fremde Bilder hochladen.
+
+`FORMATS` lässt ausserdem PDF zu, ImageMagick startet dafür Ghostscript, auch bei Uploads, die ein Foto sein sollen.
+
+Umweg: [items.ts](../../../../projects/stehtrum.ch/module/market/lib/items.ts) übergibt die Limits als `preArgs` und weist PDF ab. Vorschlag: Limits als Vorgabe in `run()`, und eine Option, welche Formate der Aufrufer erwartet.
+
+### M8. `suspicious` mit Gewicht 1 bleibt ohne Wirkung
+
+*Gemessen, 2026-12-25 (stehtrum.ch).*
+
+[gate()](../../module/security/lib/guard.ts#L82) löscht eine Adresse, deren Stärke unter 1 liegt, bei ihrer nächsten Anfrage. Eine Meldung mit Gewicht 1, dem Standard, ist nach einer Millisekunde bei 0,99… und damit weg: 12 Meldungen mit je einer Anfrage dazwischen ergeben nichts, mit Gewicht 1,5 ergeben sie 18. Wirkungslos sind damit z. B. [cms.cont.password_reset](../../module/cms.cont.password_reset/nodeApi.ts#L25), [cms.cont.newsletter](../../module/cms.cont.newsletter/plugin.ts#L96), [oauth_server](../../module/oauth_server/mod.ts#L101), [cms.cont.sites.signup](../../ops/cms.cont.sites.signup/nodeApi.ts#L82) und [core/api.ts](../../module/core/api.ts#L72). Fehlgeschlagene Logins (Gewicht 2) zählen richtig.
+
+Umweg: eigene Grenze pro Adresse in [limit.ts](../../../../projects/stehtrum.ch/module/market/lib/limit.ts). Vorschlag: erst weit unter 1 löschen (z. B. 0,1) und unter 1 ohne Wartezeit durchlassen.
+
 ### M5. 404-Tracking schreibt ohne Limit
 
 *Aus dem Code.*
@@ -227,6 +254,8 @@ Vorschlag: die Checkbox schreibt per `cart/data` (`{ accepted: … }`) in die Be
 Jede 404-Antwort schreibt eine Zeile in `m_error_report` ([plugin.ts](../../module/error_report/plugin.ts#L179)), anders als die Browser-Reports ohne Intake-Limit. Ein Scanner füllt die Tabelle beliebig. Seit 2026-11-10 wartet die Antwort wenigstens nicht mehr auf die Zeile; das Intake-Limit zählt jetzt pro IP und App statt pro Client (der ohne Cookie jedes Mal neu war).
 
 Vorschlag: dasselbe Limit pro IP, aber mit eigenem Zähler, damit eine Seite mit vielen fehlenden Bildern die JS-Reports nicht verdrängt.
+
+Dazu fehlt ein Ablauf: `m_error_report` wird nur von Hand geleert, die Zeilen samt IP-Adresse bleiben für immer, während `core:logs` das Protokoll nach 30 Tagen löscht. Umweg: [stehtrum.ch](../../../../projects/stehtrum.ch/module/market/lib/account.ts) löscht sie täglich selbst (2026-12-25). Vorschlag: `cleanLogs` oder ein eigener Job im Modul mit derselben Frist.
 
 ### K1. App-Schlüssel `core._secret` liegt in der DB
 
@@ -360,3 +389,22 @@ oder sie geht erst raus, wenn die Adresse bestaetigt ist.
 - **`cms.backend.event`: Existenz-Orakel über `?id=`** — [cms.backend.event/detail.ts#L11-L16](../../module/cms.backend.event/detail.ts#L11-L16): `get(event)` läuft vor `isReadable()` und liefert für Nicht-Events „Not found.“ (200), für nicht lesbare Events dagegen `AccessError` (403) — verrät Nutzern ohne Leserecht, ob eine beliebige Node-ID ein Event ist.
 - **`cms.backend.superuser.security.auth.oauth`: Mutationen ohne `requireStepUp(ctx)`** — [auth.oauth/plugin.ts#L134-L169](../../module/cms.backend.superuser.security.auth.oauth/plugin.ts#L134-L169): Änderungen an Providern (`client_secret`, `auto_create`, `allowed_domains`, `trust_email`, Löschen) und das Entkoppeln von Konten laufen in `render()` nur mit CSRF-Prüfung, ohne `requireStepUp(ctx)` (anders als `api_keys`, `totp`, `webauthn`).
 - **`wp.shop_extras`: öffentliches `POST /reviews/:productId` ohne Limit und Produktprüfung** — [wp.shop_extras/plugin.ts#L78-L98](../../wp/wp.shop_extras/plugin.ts#L78-L98): `Access.PUBLIC` schreibt unbegrenzt anonym in `wp_product_review` (analog zu `cms.cont.wp.reviews`) und prüft `productId` nicht gegen `shop_product` (ungültige ID läuft in den FK-Constraint und wirft 500 statt 404).
+- **`fin/cms.cont.fin.my.invoices`: `own`-Filter fehlt `direction = 'out'`** — [nodeApi.ts#L10](../../fin/cms.cont.fin.my.invoices/nodeApi.ts#L10): Ein Benutzer, der zugleich Lieferant ist, kann empfangene Lieferantenrechnungen auflisten und deren Anhänge über `vars.pdf` abrufen.
+- **`cms.backend.ai`: `nodeApi` prüft kein Schreibrecht (`access >= 2`)** — [nodeApi.ts#L30](../../module/cms.backend.ai/nodeApi.ts#L30): Der Kommentar geht von Schreibrecht aus, `POST /cms/node/:node/api` prüft aber nur `nodeRead` (`>= 1`); Leser der AI-Backend-Seite können Provider/Modelle ändern, API-Keys in `core.keys` überschreiben, `evaluate()` starten und bezahlte Calls über `try` auslösen.
+- **`cms.versions`: `copyNode(subPages=true)` kopiert Kindzeilen vor Rechteprüfung** — [CmsVers.ts#L71](../../module/cms.versions/lib/CmsVers.ts#L71): `tableEntriesCopyTo("page", { basis: id }, ...)` überschreibt bzw. löscht Kindzeilen im Ziel-Space, bevor der rekursive `generate(cid)`-Aufruf `page.access() <= 1` prüft.
+- **`sandbox`: `decode()` mutiert `JSON.parse`-Objekte mit `__proto__`** — [engine.ts#L24](../../module/sandbox/lib/engine.ts#L24): `for (const k in x) x[k] = fix(x[k])` ruft den `__proto__`-Setter auf Host-Objekten auf, wenn Sandbox-Code einen `"__proto__"`-Key zurückgibt.
+- **`messaging.telegram`: Deep-Link-Tokens signieren direkt mit `botToken` ohne Domain-Separation** — [link.ts#L29](../../module/messaging.telegram/lib/link.ts#L29) (anders als `keyed()` in `messaging/lib/track.ts` und `unsubscribe.ts`).
+- **`ops/ai.proxy`: Streaming-Fehler leaken rohe `e.message`** — [answers.ts#L121](../../ops/ai.proxy/lib/answers.ts#L121): Wenn ein gestreamter Call nach dem ersten Token abbricht, sendet `.catch()` die unredigierte `e.message` im SSE-Event auch bei gesetztem `caller.user` (umgeht die Redaktion in `plugin.ts#L55`).
+- **`wp.webhooks`: `SENSITIVE_KEY` filtert nur exakte Namen & `GET /hooks` liefert Secrets im Klartext** — [plugin.ts#L10](../../wp/wp.webhooks/plugin.ts#L10): Felder wie `pw_reset` oder PII (`email`/`phone`) werden mitgesendet, und `GET /hooks` gibt Webhook-Secrets ungeschwärzt zurück.
+- **`extras/cms.cont.jassen`: `api.stream.get` prüft keine Tisch-Teilnahme** — [plugin.ts#L170](../../extras/cms.cont.jassen/plugin.ts#L170): Jeder mit einem erratenen 4-Zeichen-Code kann den Live-Stream (Spielernamen, Punkte, Stapel) abonnieren, ohne am Tisch zu sitzen.
+- **`cms.backend.superuser.module`: `createFile()` ohne `requireStepUp(ctx)`** — [detail.ts#L192](../../module/cms.backend.superuser.module/detail.ts#L192): Legt Dateien in Server-Modulverzeichnissen über `render()`-Vars ohne Step-up-Nachweis an, anders als `stores.ts#L20` und `fileEditor.save`.
+- **`ai.web`: `crawl`-Endpunkt ohne Obergrenze für `max`** — [ai.web/plugin.ts#L58](../../module/ai.web/plugin.ts#L58) & [mod.ts#L96](../../module/ai.web/mod.ts#L96): `POST crawl` (`Access.USER`) akzeptiert beliebige `max`-Werte (100 ist nur Default, nicht wie in M1 angenommen ein Deckel), sodass jeder eingeloggte User einen unbegrenzten Hintergrund-Crawl starten kann.
+- **`cms.cont.form.entries`: `show_fields` fällt bei 0 Treffern auf alle Felder zurück** — [form.entries/plugin.ts#L88-L89](../../module/cms.cont.form.entries/plugin.ts#L88-L89): Wenn keiner der konfigurierten Feldnamen in `all` existiert (z. B. nach Tippfehler oder Umbenennung), ist `only.length === 0` und `shown` gibt alle Felder inklusive privater Daten öffentlich aus.
+- **`oauth_server`: unauthentifiziertes `POST /register` ohne Rate-Limit und Cleanup** — [oauth_server/mod.ts#L127-L143](../../module/oauth_server/mod.ts#L127-L143): Bei aktivem `dynamicRegistration` (Default) kann jeder anonyme Client die Tabelle `oauth_client` ohne Begrenzung oder Bereinigung ungenutzter Clients fluten.
+- **`auth.webauthn`: `confirm.verify` meldet fehlgeschlagene Assertions nicht als `suspicious`** — [auth.webauthn/plugin.ts#L303-L304](../../module/auth.webauthn/plugin.ts#L303-L304): Anders als `login.verify.post` (Zeile 253) feuert ein Fehlschlag von `verifyAssertion()` kein `suspicious`-Event, sodass fehlgeschlagene Step-up-/2FA-Versuche nicht von `security` erfasst werden.
+- **`cms.cont.wp.register`: öffentliche Registrierung ohne Rate-Limit & mit Konto-Enumeration** — [wp.register/plugin.ts#L26-L42](../../wp/cms.cont.wp.register/plugin.ts#L26-L42): Prüft nur ein Honeypot-Feld ohne Rate-Limit oder `suspicious`-Event und meldet mit „An account with this username or email already exists.“ explizit bestehende Benutzernamen und E-Mail-Adressen.
+
+- **`cms.backend.superuser.module.git`: Code-/Restart-Aktionen ohne `requireStepUp(ctx)`** — [plugin.ts#L77-L120](../../module/cms.backend.superuser.module.git/plugin.ts#L77-L120): `act()` führt `update`, `switch`, `pull`, `reset` und `restart` ohne Step-up-Nachweis aus, anders als `cms.backend.superuser.module/stores.ts`.
+- **`cms.backend.superuser.module.own`: Modul-Erstellung/-Installation ohne `requireStepUp(ctx)` & Superuser-Check** — [plugin.ts#L65-L96](../../module/cms.backend.superuser.module.own/plugin.ts#L65-L96): `api()`/`create()` schreibt Dateien in den Store und installiert Server-Code per `ownStore(app).install(modName)` ohne Step-up-Nachweis und ohne Superuser-Prüfung (anders als `cms.backend.superuser.module/stores.ts`).
+- **`cms.cont.iframe`: zu breite Protokoll-Prüfung mit `startsWith("http")`** — [plugin.ts#L28-L31](../../module/cms.cont.iframe/plugin.ts#L28-L31): `!url?.protocol.startsWith("http")` lässt Nicht-HTTP(S)-Schemas wie `httpx:` durch und trägt deren `origin` (`"null"`) in `csp["frame-src"]` ein (statt `url?.protocol !== "http:" && url?.protocol !== "https:"`).
+- **`cms.video_editor`: Upload wird vor Origin- und Rechteprüfung geparst** — [plugin.ts#L105-L115](../../module/cms.video_editor/plugin.ts#L105-L115): `POST /cms.video_editor?...` liest `await ctx.req.files.editedVideo` vor `isTrustedOrigin(ctx.req)`, `fileId`-Prüfung und `isWritable(ctx, fileId)`, sodass unauthentifizierte/Cross-Origin-Requests Multipart-Buffering erzwingen können.

@@ -135,7 +135,6 @@ test("DbTable: a single text key rejects missing ids", async () => {
 });
 
 test("DbTable: schema fields and children come from db schema", async () => {
-  const calls: Array<[string, unknown[] | undefined]> = [];
   const fake: any = {
     tables: {},
     emptyInsert: "() VALUES ()",
@@ -154,8 +153,7 @@ test("DbTable: schema fields and children come from db schema", async () => {
     columns(table: string) {
       return this.query(`SHOW FULL COLUMNS FROM \`${table}\``);
     },
-    query(sql: string, params?: unknown[]) {
-      calls.push([sql, params]);
+    query(sql: string) {
       if (sql.includes("`parent`")) return [
         { Field: "id", Type: "int(11)", Null: "NO", Key: "PRI", Extra: "auto_increment", Default: null },
       ];
@@ -172,7 +170,7 @@ test("DbTable: schema fields and children come from db schema", async () => {
   const field = child.field("parent_id");
   assertEquals(child.schema.additionalProperties.properties.parent_id["x-qg-parent"], "parent");
   assertEquals(parent.children.map(String), ["parent_id"]);
-  assertEquals(field && field.onParentDelete, "cascade");
+  assertEquals(field?.onParentDelete, "cascade");
 });
 
 test("DbTable: select, insert, update and delete build parameterized SQL", async () => {

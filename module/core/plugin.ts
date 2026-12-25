@@ -196,7 +196,7 @@ export async function init(app: App, { signal }: { signal: AbortSignal }) {
     const langs = settings.langs[$item];
     langs.addEventListener("change", () => app.languages.setLangs(String(langs.get() ?? "")), { signal });
 
-    const transformTimeout = Number(await settings.transform.timeout ?? "");
+    const transformTimeout = Number(await settings.transform.timeout);
     if (transformTimeout) app.fileTransformer.timeout = transformTimeout;
 
     app.on("route", ({ ctx }) => {

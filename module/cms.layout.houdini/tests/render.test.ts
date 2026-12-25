@@ -63,30 +63,28 @@ test("houdini: isolated install, navigation, starter content and CSS precedence"
       assertStringIncludes(await f.render(), "Replacement");
       assertEquals(main.module?.name, "cms.cont.text");
 
-      await requestStorage.run(f.ctx, async () => {
-        const mod = f.page.module!;
-        const template = moduleTemplate(mod);
-        await template.create("#container { color: red; }");
-        const pinned = () => f.ctx.res.html.importMap.get("@u2/")!; // the layout's and its contents' release
-        await f.render();
-        assert(f.ctx.res.html.styles.has("@u2/class/grid/grid.css"));
-        assert(pinned().endsWith("@1.8.0/")); // its own pin
-        await (await f.cm.layoutPage(NAME)).settings.u2Version("1.5.19"); // the site moves on
-        await f.render();
-        assert(pinned().endsWith("@1.5.19/"));
-        for (const directive of ["style-src", "script-src", "connect-src"] as const) // its release is allowed
-          assert(Object.keys(f.ctx.res.csp[directive]).some((src) => src.endsWith("@1.5.19/")));
-        await (await f.cm.layoutPage(NAME)).settings.u2Version("1.5."); // half typed in the panel: the pin
-        await f.render();
-        assert(pinned().endsWith("@1.8.0/"));
-        await fs.write(template.file, "<div id=own></div>");
-        assertEquals(await f.render(), '<div id="own"></div>');
-        await fs.write(template.file, "");
-        assertEquals(await f.render(), "");
-        await fs.remove(template.file);
-        assertStringIncludes(await f.render(), 'id="container"');
-        assertEquals(await stat(template.file).catch(() => null), null);
-      });
+      const mod = f.page.module!;
+      const template = moduleTemplate(mod);
+      await template.create("#container { color: red; }");
+      const pinned = () => f.ctx.res.html.importMap.get("@u2/")!; // the layout's and its contents' release
+      await f.render();
+      assert(f.ctx.res.html.styles.has("@u2/class/grid/grid.css"));
+      assert(pinned().endsWith("@1.8.0/")); // its own pin
+      await (await f.cm.layoutPage(NAME)).settings.u2Version("1.5.19"); // the site moves on
+      await f.render();
+      assert(pinned().endsWith("@1.5.19/"));
+      for (const directive of ["style-src", "script-src", "connect-src"] as const) // its release is allowed
+        assert(Object.keys(f.ctx.res.csp[directive]).some((src) => src.endsWith("@1.5.19/")));
+      await (await f.cm.layoutPage(NAME)).settings.u2Version("1.5."); // half typed in the panel: the pin
+      await f.render();
+      assert(pinned().endsWith("@1.8.0/"));
+      await fs.write(template.file, "<div id=own></div>");
+      assertEquals(await f.render(), '<div id="own"></div>');
+      await fs.write(template.file, "");
+      assertEquals(await f.render(), "");
+      await fs.remove(template.file);
+      assertStringIncludes(await f.render(), 'id="container"');
+      assertEquals(await stat(template.file).catch(() => null), null);
     });
   } finally {
     await f.close();

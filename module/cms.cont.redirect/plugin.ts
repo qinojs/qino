@@ -1,7 +1,7 @@
 import { html } from "@qino/qino";
 import { postedVars } from "@qino/qino/cms";
 
-import type { Ctx, HtmlString } from "@qino/qino";
+import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const settingsSchema = {
@@ -39,7 +39,7 @@ function isSelf(url: string, ctx: Ctx) {
   return here.href === there.href;
 }
 
-async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString | string> {
+async function render(node: Node, { ctx }: { ctx: Ctx }) {
   // The posted form only, not the render vars: those may come from an api caller.
   const edit = await node.edit();
   const posted = edit ? postedVars(node.id) : undefined;

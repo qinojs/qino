@@ -50,11 +50,11 @@ export async function render(node: Node): Promise<HtmlString> {
 </div>`;
 }
 
-const supplier = (row: Row) => String(JSON.parse(String(row.party ?? "{}"))?.name || `#${row.id}`);
+const supplier = (row: Row) => String(JSON.parse(String(row.party || "{}"))?.name || `#${row.id}`);
 
 /** The total as read beside the one the lines add up to: a difference is marked. */
 function check(row: Row) {
-  const read = JSON.parse(String(row.data ?? "{}"))?.read;
+  const read = JSON.parse(String(row.data || "{}"))?.read;
   if (read?.total == null) return "";
   const same = Number(read.total) === Number(row.total);
   return same ? money(read.total, row.currency) : badge(money(read.total, row.currency), "--red");

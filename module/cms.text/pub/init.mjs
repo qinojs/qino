@@ -6,13 +6,12 @@ import { ctx } from '@qino/pub/qino.js';
 import { html, unhee } from '@qino/pub/html.js';
 import { t } from '@qino/pub/t.js';
 
-const moduleUrl = ctx.moduleUrl;
 const nodeId = globalThis.qino?.cms?.nodeId;
 const activeLang = document.documentElement.lang;
 
 // contextmenu
 globalContextMenu().addItem('CMS Text',{
-  icon: moduleUrl+'cms.text/pub/module.svg',
+  icon: ctx.moduleUrl+'cms.text/pub/module.svg',
   selector: '[cmstxt]',
   onshow(e) { this.qgCurrentTarget = e.currentTarget; },
   onclick() { showEditor(this.qgCurrentTarget); }
@@ -43,7 +42,7 @@ const showEditor = async el => {
   const parts = [];
   for (const row of data) {
     const sourceLang = data.find((item) => item.text !== false && item.lang !== row.lang)?.lang ?? null;
-    const text = (row.text===false?'':row.text);
+    const text = row.text || '';
     const style = 'border:2px solid var(--color-text); padding:.2rem; display:block; '+(row.lang===activeLang?'border-color:var(--orange)':'');
     const tag = el.tagName === 'TD' ? 'div' : el.tagName;
     parts.push(html.async`
@@ -131,8 +130,7 @@ setTimeout(() => {
   api.on('PUT cms/txt/:id', ({ params: { id }, input }) => {
     const txt = input?.value;
     const setLang = input?.lang || activeLang;
-    const els = document.querySelectorAll('[cmstxt="'+id+'"]');
-    for (const el of els) {
+    for (const el of document.querySelectorAll('[cmstxt="'+id+'"]')) {
       const elLang = el.getAttribute('cmslang') || activeLang;
       if (setLang !== elLang) continue;
       el.classList.toggle('qgCMS-text-untranslated', !txt);

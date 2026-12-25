@@ -88,8 +88,7 @@ export function distanceMeters(lat1: number, lon1: number, lat2: number, lon2: n
 }
 
 function cleanName(name: unknown, fallback: string): string {
-  const s = String(name ?? "").trim().replace(/\s+/g, " ").slice(0, MAX_NAME);
-  return s || fallback;
+  return String(name ?? "").trim().replace(/\s+/g, " ").slice(0, MAX_NAME) || fallback;
 }
 
 function validCoords(lat: unknown, lon: unknown): { lat: number; lon: number } | null {

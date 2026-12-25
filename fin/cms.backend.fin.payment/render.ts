@@ -22,7 +22,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
 
 /** The journal of payments with its filters, the providers, and a form for what happened by hand. */
 async function overview(node: Node, url: URL) {
-  const { t, db } = node.app;
+  const app = node.app, { t, db } = app;
   const q = (key: string) => url.searchParams.get(key) ?? "";
   const [self, providers] = await Promise.all([
     node.page().then((p) => p.url()),
@@ -39,17 +39,17 @@ async function overview(node: Node, url: URL) {
         ${option("out", t`Out`, q("direction"))}
       </select>
       <select name=status>${option("", t`Any status`, q("status"))}
-        ${STATUSES.map((s) => option(s, statusName(node.app, s), q("status")))}</select>
+        ${STATUSES.map((s) => option(s, statusName(app, s), q("status")))}</select>
       <select name=provider>
         ${option("", t`Any provider`, q("provider"))}${providers.map((p) => option(p, p, q("provider")))}
       </select>
       <button>${t`Filter`}</button>
     </form>
-    <div style="overflow:auto; max-height:70vh; padding:0">${list(node, url, self)}</div>
+    <div style="overflow:auto; max-height:70vh; padding:0">${list(node, url, self, q)}</div>
   </div>
   <div class=u2-card>
     <div class=-head>${t`Providers`}</div>
-    ${providerTable(node.app)}
+    ${providerTable(app)}
   </div>
   <div class=u2-card>
     <div class=-head>${t`Record a payment`}</div>
@@ -58,11 +58,11 @@ async function overview(node: Node, url: URL) {
         ${t`Direction`} <select name=direction>${option("in", t`In`)}${option("out", t`Out`)}</select>
         ${t`Source`} <input name=provider required placeholder="cash, bank …" list=sources>
         ${t`Amount`} <input name=amount required inputmode=decimal placeholder="120.00">
-        ${t`Currency`} <input name=currency required value="${mainCurrency(node.app)}" maxlength=3 size=4>
+        ${t`Currency`} <input name=currency required value="${mainCurrency(app)}" maxlength=3 size=4>
         ${t`For (ref)`} <input name=ref placeholder="fin.invoice:7">
         ${t`Description`} <input name=description>
       </u2-fields>
-      ${sources(node.app, "sources")}
+      ${sources(app, "sources")}
       <div>
         <button>${t`Record`}</button>
       </div>
@@ -72,16 +72,15 @@ async function overview(node: Node, url: URL) {
 }
 
 /** One page of payments, newest first, filtered by the URL. */
-async function list(node: Node, url: URL, pageUrl: string) {
-  const app = node.app;
-  const t = app.t;
-  const q = (key: string) => url.searchParams.get(key) ?? "";
+async function list(node: Node, url: URL, pageUrl: string, q: (key: string) => string) {
+  const app = node.app, t = app.t;
   const sh = sqlSearch(q("search"), ["ref", "description", "external_id"], { exact: ["id"] });
+  const dir = q("direction"), st = q("status"), prov = q("provider");
   const where = [
     sh.where,
-    q("direction") ? sql`direction = ${q("direction")}` : null,
-    q("status") ? sql`status = ${q("status")}` : null,
-    q("provider") ? sql`provider = ${q("provider")}` : null,
+    dir ? sql`direction = ${dir}` : null,
+    st ? sql`status = ${st}` : null,
+    prov ? sql`provider = ${prov}` : null,
   ].filter(term => term != null);
   const page = Math.max(1, Number(q("page")) | 0);
   const cond = sql.join(where, " AND ");

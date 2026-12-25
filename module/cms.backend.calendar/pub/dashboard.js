@@ -8,7 +8,7 @@ const t = tAll.in("cms.backend.calendar");
 
 new SelectorObserver({ on: async (el) => {
   const status = el.querySelector("[role=status]"), list = el.querySelector("ol");
-  const sources = JSON.parse(el.dataset.sources), sourceColors = colors(sources);
+  const sourceColors = colors(JSON.parse(el.dataset.sources));
   const now = new Date(), until = new Date(now);
   until.setDate(until.getDate() + 7);
   try {

@@ -33,10 +33,10 @@ const SCALAR_FIELDS = new Set([
 
 const bool = (v: unknown) => v === true || v === 1 || v === "1" || v === "true" || v === "on";
 const as422 = <T>(p: Promise<T>) => p.catch((e) => { throw new ApiError(422, errMsg(e)); });
+const baseOf = (ctx: Ctx) => ctx.req.url.origin + ctx.req.appUrl;
 
 async function collectSitemapUrls(node: Node, ctx: Ctx): Promise<string[]> {
-  const base = ctx.req.url.origin + ctx.req.appUrl;
-  const { urls } = await node.app.fire("seo:sitemap", { ctx, base, urls: [] as unknown[] });
+  const { urls } = await node.app.fire("seo:sitemap", { ctx, base: baseOf(ctx), urls: [] as unknown[] });
   const list: string[] = [];
   for (const entry of urls) {
     const target = typeof entry === "string" ? entry : (entry as { url?: string | Record<string, string> })?.url;
@@ -129,7 +129,7 @@ export default async function api(node: Node, vars: Record<string, unknown>, ctx
   }
 
   if (vars.pingIndexNow) return notifyIndexNow(app, await collectSitemapUrls(node, ctx));
-  if (vars.verifyLive) return verifyLive(app, ctx.req.url.origin + ctx.req.appUrl);
+  if (vars.verifyLive) return verifyLive(app, baseOf(ctx));
 
   if (vars.gscSave && typeof vars.gscSave === "object") {
     const g = vars.gscSave as { account?: string; property?: string; days?: number };
@@ -166,7 +166,7 @@ export default async function api(node: Node, vars: Record<string, unknown>, ctx
 
   if (vars.bingSync) return as422(syncBingWebmaster(app));
 
-  if (vars.bingSubmitSitemap) return as422(bingSubmitSitemap(app, ctx.req.url.origin + ctx.req.appUrl + "sitemap.xml"));
+  if (vars.bingSubmitSitemap) return as422(bingSubmitSitemap(app, baseOf(ctx) + "sitemap.xml"));
 
   return false;
 }

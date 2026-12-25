@@ -13,7 +13,7 @@ test("cms.seo sets the tags for shared links from the page's values", async () =
     await page.title("en", "About us");
     await page.text("_description", "en", "Who we are & what we do");
     const url = "https://qino.test/" + await page.urlSeo("en");
-    const get = async () => await (await app.fetch(new Request(url))).text();
+    const get = async () => (await app.fetch(new Request(url))).text();
 
     const plain = await get();
     assertStringIncludes(plain, '<meta property="og:title" content="About us">');

@@ -23,7 +23,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
 }
 
 /** The party snapshot, JSON in the `party` column. */
-const partyOf = (row: Row) => JSON.parse(String(row.party ?? "{}")) ?? {};
+const partyOf = (row: Row) => JSON.parse(String(row.party || "{}")) ?? {};
 
 /** Its name. */
 const partyName = (row: Row) => {
@@ -535,16 +535,15 @@ export async function userInvoices(app: App, id: unknown, page: Node): Promise<H
   ]);
   if (!rows.length) return "";
   const pageUrl = await page.url();
-  const all = count > rows.length
-    ? html.async`<p><a href="${backend.toUrl(pageUrl, { usr: id })}">${t`All`} ${count} ${t`invoices`}</a>`
-    : "";
   return html.async`<table class=u2-table style="white-space:nowrap">${rows.map((row) => html.async`<tr u2-href>
     <td><a href="${backend.toUrl(pageUrl, { id: row.id })}">${row.number || `#${row.id}`}</a>
     <td>${direction(row.direction, row.direction === "out" ? t`issued` : t`received`)}
     <td>${row.date}
     <td style="text-align:end">${money(row.total, row.currency)}
     <td>${docStatus(app, row)}`)}
-  </table>${all}`;
+  </table>${count > rows.length
+    ? html.async`<p><a href="${backend.toUrl(pageUrl, { usr: id })}">${t`All`} ${count} ${t`invoices`}</a>`
+    : ""}`;
 }
 
 /** The dashboard card: what is owed and late, then the invoices to act on — open ones by due date,

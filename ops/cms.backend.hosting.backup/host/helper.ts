@@ -290,7 +290,7 @@ async function projectNames(host: Host): Promise<string[]> {
   return dirs.filter((d) => d.isDirectory() && units.has(`${d.name}.service`)).map((d) => d.name).sort();
 }
 
-async function toolVersion(bin: string, flag = "version"): Promise<string | null> {
+function toolVersion(bin: string, flag = "version"): Promise<string | null> {
   return run(bin, [flag], { env: C }).then((r) => r.stdout.split("\n")[0].trim() || null, () => null);
 }
 
@@ -973,7 +973,7 @@ async function authStart(_host: Host, args: Args) {
     stdout: "",
     stderr: "",
     done: new Promise<number>((resolve) => child.on("close", (code) => resolve(code ?? 1))),
-    timer: setTimeout(() => clearPendingAuth(), 10 * 60_000),
+    timer: setTimeout(clearPendingAuth, 10 * 60_000),
   };
   state.timer.unref?.();
   pendingAuth = state;

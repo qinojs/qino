@@ -267,7 +267,7 @@ async function take(app: App, field: "registrar" | "host", source: Source): Prom
   const put = async (name: string, values: Values) => {
     const fresh = !await get(app, name);
     await save(app, name, values)
-      .then(() => fresh && added++, (e) => failed.push(`${name}: ${e.message.replace(/^fin\.hosting: /, "")}`));
+      .then(() => fresh && added++, (e) => failed.push(`${name}: ${errMsg(e).replace(/^fin\.hosting: /, "")}`));
   };
   for (const entry of list) {
     const name = normalize(entry.name);

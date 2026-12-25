@@ -233,7 +233,7 @@ function changedCell(row: DomainRow) {
   const age = Date.now() / 1000 - row.changed;
   const fields = lines(row.changes);
   const title = fields.length ? `changed: ${fields.join(", ")}` : "changed";
-  const mark = age < DAY ? dot("red", title) : age < 7 * DAY ? dot("orange", title) : html``;
+  const mark = age < DAY ? dot("red", title) : age < 7 * DAY ? dot("orange", title) : "";
   return html`${mark} <small title="${title}">${u2.el.time(row.changed, { narrow: true })}</small>`;
 }
 
@@ -375,8 +375,8 @@ async function renderDetail(node: Node, ctx: Ctx, domain: string) {
     <div class=-head>Domain monitor</div>
     <div><a href="${back.search || "?"}">← Domains</a><p>Domain not found.</div></div>`;
 
-  const checks = await node.app.db.query<{ id: number; checked_at: number; result: string }>`
-    SELECT id, checked_at, result FROM monitor_domain_check
+  const checks = await node.app.db.query<{ checked_at: number; result: string }>`
+    SELECT checked_at, result FROM monitor_domain_check
     WHERE domain = ${domain} ORDER BY checked_at DESC LIMIT ${HISTORY_LIMIT}`;
   const current = status(row);
   const ns = nsState(row);
@@ -532,8 +532,6 @@ export async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: 
   const rows = (await app.db.query<DomainRow>`SELECT * FROM monitor_domain`)
     .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || (domainKey(a.domain) < domainKey(b.domain) ? -1 : 1));
   const pageUrl = await nodeUrl(node, ctx);
-  const body = html.join(rows.map((row) => rowHtml(row, pageUrl)), "\n");
-  const empty = html`<tr><td colspan=28 class=-empty>No domains yet.`;
 
   // Hidden column groups, per user. Mail is hidden by default.
   const stored = String(ctx.settings["cms.backend.domain_monitor"].cols() ?? "mail").split(",");
@@ -593,7 +591,7 @@ export async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: 
         <th data-sort-handler width=5>Checked
         <th data-sort-handler>Automatic
         <th width=1>
-      <tbody data-monitor-list>${rows.length ? body : empty}
+      <tbody data-monitor-list>${rows.length ? html.join(rows.map((row) => rowHtml(row, pageUrl)), "\n") : html`<tr><td colspan=28 class=-empty>No domains yet.`}
     </table>
   </u2-table>
   <div class=-body style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:end">

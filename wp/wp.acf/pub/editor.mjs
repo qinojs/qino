@@ -244,8 +244,8 @@ function taxonomyField(f, label, data) {
 
 function input(f, data, redraw, children, pages, closed, userSearch) {
   const { type, name } = f;
-  const label = f.label + (Number(f.required) ? " *" : "");
   const required = !!Number(f.required);
+  const label = f.label + (required ? " *" : "");
   const value = data[name];
   if (type === "message") return el("p", {}, f.message);
   if (type === "clone") {

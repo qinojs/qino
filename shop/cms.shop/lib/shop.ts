@@ -33,11 +33,10 @@ function cached<T>(app: App, table: string, load: () => Promise<T>): Promise<T> 
 export const CACHED = ["country", "shop_currency", "shop_product_tax"];
 export const forget = (app: App, table: string): void => void caches.get(app)?.delete(table);
 
-type Country = { enabled: boolean; rate: number; currency: string };
 const countryRows = (app: App) => cached(app, "country", async () => new Map((await app.db.query`
   SELECT id, shop_enabled, shop_tax_rate, shop_currency, currency FROM country ORDER BY id`).map((r) => [String(r.id), {
   enabled: !!Number(r.shop_enabled), rate: Number(r.shop_tax_rate ?? 0), currency: String(r.shop_currency || r.currency || ""),
-} as Country])));
+}])));
 
 /** The countries the shop delivers to — every one of them while it has marked none. */
 export async function countries(app: App): Promise<string[]> {

@@ -49,7 +49,7 @@ const editor = CodeMirror.fromTextArea(editorEl, {
   highlightSelectionMatches: {showToken: /\w/, annotateScrollbar: true},
 });
 editor.focus();
-editor.getWrapperElement().ownerDocument.addEventListener('keydown', saveEvent, 0);
+editor.getWrapperElement().ownerDocument.addEventListener('keydown', saveEvent);
 
 editor.on('change', ()=>{
   btn.style.display = 'block';

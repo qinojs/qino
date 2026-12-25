@@ -42,7 +42,7 @@ async function supplier(node: Node, id: number) {
   const app = node.app;
   const invoice = await app.db.row`SELECT party FROM invoice WHERE id = ${id} AND status = 'draft'`;
   if (!invoice) return { ok: false, message: await app.t`No draft` };
-  const party = JSON.parse(String(invoice.party ?? "{}")) ?? {};
+  const party = JSON.parse(String(invoice.party || "{}")) ?? {};
   const a = party.address ?? {};
   const found = await supplierOf(app, party);
   const usrId = found ?? await addUser(app, {

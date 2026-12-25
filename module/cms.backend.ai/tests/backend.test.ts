@@ -163,7 +163,7 @@ test("cms.backend.ai: all models of every provider are imported, switched on, on
     { name: "whisper-large-v3", provider: "api.groq.com", provider_model: "" },
   ]);
   // the outputs tell the capability: decisions decide, speech speaks, a transcription transcribes
-  const caps = async (name: string) => await app.db.col`SELECT c.capability FROM ai_model_capability c JOIN ai_model m ON m.id = c.model_id WHERE m.name = ${name}`;
+  const caps = (name: string) => app.db.col`SELECT c.capability FROM ai_model_capability c JOIN ai_model m ON m.id = c.model_id WHERE m.name = ${name}`;
   assertEquals([await caps("jev-1.13"), await caps("eleven-v4"), await caps("scribe-v2")], [["decide"], ["speak"], ["transcribe"]]);
   assertEquals(await app.db.row`SELECT cost_input, cost_output FROM ai_model_provider WHERE provider_model = 'typesafe/jev-1.13'`, { cost_input: 1, cost_output: 0 }); // its list's price
 

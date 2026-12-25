@@ -85,7 +85,7 @@ export async function remind(app: App, ids: number[]): Promise<number> {
     type: "reminder",
     currency,
     usrId: last.usr_id == null ? null : Number(last.usr_id),
-    party: JSON.parse(String(last.party ?? "{}")) ?? undefined,
+    party: JSON.parse(String(last.party || "{}")) ?? undefined,
     lang: String(last.lang ?? "") || undefined,
     // no date on the draft: issuing dates it, so its term runs from when it goes out
     term: settings.term,

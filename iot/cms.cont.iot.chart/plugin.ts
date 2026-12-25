@@ -15,6 +15,7 @@ const time = (at: number, precision = "minute") => {
 async function plot(node: Node, { vars: period = {} }: { vars?: { start?: string; end?: string } } = {}) {
   const app = node.app, t = app.t;
   const datapoint = Number(node.settings.datapoint() ?? 0);
+  if (!datapoint) return html.async`<p>${t`Configure a datapoint in this chart's settings.`}</p>`;
   const end = period.end ?? new Date().toISOString();
   const until = Number.isFinite(Date.parse(end)) ? Date.parse(end) : Date.now();
   const start = period.start ?? new Date(until - Number(node.settings.hours() ?? 24) * 3600_000).toISOString();
@@ -30,7 +31,6 @@ async function plot(node: Node, { vars: period = {} }: { vars?: { start?: string
     <button type=submit>${t`Show`}</button>
   </form>`;
   try {
-    if (!datapoint) return html.async`<p>${t`Configure a datapoint in this chart's settings.`}</p>`;
     const { samples, datapoint: point } = await history(app, datapoint, {
       start, end, source: String(node.settings.source() ?? "auto") as Source, width: 700, consumption,
       ...(maxGap ? { maxGap } : {}),

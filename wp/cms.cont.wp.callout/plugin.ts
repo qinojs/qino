@@ -18,11 +18,10 @@ const ICONS: Record<string, string> = {
 
 function render(node: Node) {
   const variant = String(node.settings.variant() || "info");
-  const icon = ICONS[variant] ?? ICONS.info;
   const title = node.cms.text(node, "title", { tag: "strong", if: true });
   const body = node.cms.text(node, "body", { tag: "div" });
   return html.async`<aside class="wp-callout u2-width -${variant}" role=note>
-    <span class=-icon aria-hidden=true>${html.raw(icon)}</span>
+    <span class=-icon aria-hidden=true>${html.raw(ICONS[variant] ?? ICONS.info)}</span>
     <div class=-content>${title}${body}</div>
   </aside>`;
 }

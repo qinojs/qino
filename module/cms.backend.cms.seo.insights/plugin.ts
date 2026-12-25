@@ -19,8 +19,7 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 }
 
 export async function backendDashboardWidget(app: App): Promise<HtmlString> {
-  const report = await runSeoInsights(app, { days: 7 });
-  const k = report.kpis;
+  const { kpis: k } = await runSeoInsights(app, { days: 7 });
   return app.t.with(name, () => html.async`<div class=-body>
     <div><b>${k.externalVisits}</b> ${app.t`External referrals`} (7 d)${k.aiVisits ? html.async` · <b>${k.aiVisits}</b> AI` : ""}</div>
     <div><b>${k.notFoundHits}</b> ${app.t`Relevant 404s`}</div>

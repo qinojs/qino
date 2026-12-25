@@ -121,7 +121,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   </div>`;
 }
 
-export async function backendDashboardWidget(app: App): Promise<HtmlString> {
+export function backendDashboardWidget(app: App): Promise<HtmlString> {
   const langs = app.languages.all;
   return html.async`<div class=-body><b>${langs.length}</b> ${app.t`languages`} (${langs.join(", ")})</div>`;
 }

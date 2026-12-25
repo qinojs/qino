@@ -211,7 +211,7 @@ async function placeholders(app: App, values: Computed, all: Row[] | Promise<Row
   </div>`;
 }
 
-const codes = (names: string[] = [], copy = "") =>
+const codes = (names: string[], copy = "") =>
   names.map((name) => html`<code data-copy title="${copy}">{{${name}}}</code> `);
 
 /** What the modules offer, each under the name of whoever offers it. */

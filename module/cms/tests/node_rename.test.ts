@@ -10,7 +10,6 @@ function tree() {
     { id: 1, basis: 0, type: "p", module: "test", title_id: 1 },
     { id: 2, basis: 1, type: "c", module: "test", title_id: 2, name: "teaser", sort: 1 },
   ];
-  const created: Record<string, any>[] = [];
   const app: any = {
     db: {
       query: (_s: any, ...v: any[]) => Promise.resolve(rows.filter((r) => Number(r.basis) === Number(v.at(-1)))),
@@ -34,7 +33,7 @@ function tree() {
     filter: (map: Map<number, Node>) => Promise.resolve(map),
     fire: (_name: string, e: any) => Promise.resolve(e),
   };
-  return { cms, created };
+  return { cms };
 }
 
 test("Node: renaming a cont updates the parent's name index", async () => {

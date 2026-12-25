@@ -32,7 +32,7 @@ export function format(date: Date, lang?: string, { seconds = false, timeZone }:
 function render(node: Node, { ctx }: { ctx: Ctx }) {
   u2.assets(ctx, ["class/card/card.css"]);
   const s = node.settings;
-  const seconds = Boolean(s.seconds());
+  const seconds = !!s.seconds();
   const tz = validTimeZone(String(s.timeZone() || "").trim());
   const title = String(s.title() || "");
   const now = new Date();

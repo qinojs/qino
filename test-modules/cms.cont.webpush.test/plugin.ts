@@ -15,13 +15,9 @@ async function render(node: Node) {
   const names = (await channels(node.app)).map((c) => String(c.name));
   if (!names.length) return html.async`<p>${t`No push channels are defined yet.`}`;
 
-  const boxes = html.join(names.map((c) =>
-    html`<label><input type=checkbox name=channel value="${c}" disabled> ${c}</label>`
-  ));
-
   return html.async`<form>
   <p>${t`Pick what this browser should be notified about:`}
-  ${boxes}
+  ${names.map((c) => html`<label><input type=checkbox name=channel value="${c}" disabled> ${c}</label>`)}
   <output name=msg>${t`Checking…`}</output>
 </form>`;
 }

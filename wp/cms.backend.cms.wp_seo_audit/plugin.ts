@@ -9,6 +9,7 @@ import type { App, Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
+const LEVEL_COLOR = { good: "var(--green)", warn: "var(--orange)", bad: "var(--red)", muted: "var(--gray)" };
 
 export async function install({ app }: { app: App }): Promise<void> {
   await backend.install(app, name, { en: "SEO Audit & SERP", de: "SEO-Audit & SERP" });
@@ -87,7 +88,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     shown.map(async (item) => ({ ...item, url: await item.p.url() })),
   );
 
-  const LEVEL_COLOR = { good: "var(--green)", warn: "var(--orange)", bad: "var(--red)", muted: "var(--gray)" };
   const rows = [];
   const dialogs = [];
   for (const { p, customTitle, pageTitle, title, desc, url, seoUrl, searchable, level, issues } of visible) {

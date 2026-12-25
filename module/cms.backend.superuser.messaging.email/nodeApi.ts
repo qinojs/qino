@@ -11,8 +11,7 @@ const CONTACT = "email";
 
 /** Node access is the permission — whoever may read this backend node may manage mail. */
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
-  const app = node.app, db = app.db;
-  const t = app.t;
+  const app = node.app, { db, t } = app;
   try {
     if (vars.settings) {
       await saveSettings(app, vars.settings as Record<string, unknown>);

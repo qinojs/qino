@@ -8,9 +8,9 @@ import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 export default async function (panel: Node, id: number, picker: () => Promise<{ node: Node; title: string; write: boolean }[]>, ctx: Ctx) {
-  const event = await panel.cms.node(id), access = await event.access();
+  const app = panel.app, event = await panel.cms.node(id), access = await event.access();
   const row = event.exists() && await get(event);
-  if (!row) return html.async`<div class=u2-card><div>${panel.app.t`Not found.`}</div></div>`;
+  if (!row) return html.async`<div class=u2-card><div>${app.t`Not found.`}</div></div>`;
   // whatever module shows it; it moves between categories only from one
   const parent = await event.parent(), movable = parent?.vs.module === "cms.cont.event.category";
   if (access < 2 && !await event.isReadable()) throw new AccessError();
@@ -19,18 +19,18 @@ export default async function (panel: Node, id: number, picker: () => Promise<{ 
   const categories = movable ? await picker() : [];
   if (movable && !categories.some((category) => category.node.id === parent.id))
     categories.push({ node: parent, title: (await parent.showTitle()).plain(), write: await parent.access() >= 2 });
-  const t = panel.app.t.in("cms.backend.event");
+  const t = app.t.in("cms.backend.event");
   const url = ctx.req.url.toURL(), back = new URL(url);
   back.searchParams.delete("id");
   back.searchParams.delete("content_lang");
-  const langs = panel.app.languages.all, lang = langs.includes(ctx.lang) ? ctx.lang : panel.app.languages.def;
+  const langs = app.languages.all, lang = langs.includes(ctx.lang) ? ctx.lang : app.languages.def;
   const texts = await event.texts();
   const ids = [Number(event.vs.title_id ?? 0), ...["location", "main"].flatMap((n) => texts.get(n)?.id ?? [])];
   // one query primes the text cache for every language
   const rows = await event.db.query`SELECT text_id, lang, text FROM ${sql.id(tableRef("text_lang"))}
     WHERE ${sql.in("text_id", ids)} AND ${sql.in("lang", langs)}`;
-  for (const id of ids) for (const lang of langs) event.app.dbTexts.text(id).lang(lang).value = "";
-  for (const row of rows) event.app.dbTexts.text(Number(row.text_id)).lang(String(row.lang)).value = String(row.text ?? "");
+  for (const id of ids) for (const lang of langs) app.dbTexts.text(id).lang(lang).value = "";
+  for (const row of rows) app.dbTexts.text(Number(row.text_id)).lang(String(row.lang)).value = String(row.text ?? "");
   const text = async (name: string, lang: string) => texts.has(name) ? String(await event.showText(name, lang)) : "";
   const names = new Intl.DisplayNames(ctx.lang, { type: "language" });
   const dates = write ? [] : await list(event);
@@ -73,9 +73,9 @@ export default async function (panel: Node, id: number, picker: () => Promise<{ 
       </div>
     </section>
     ${renderAccess(event, write)}
-    ${write ? html`<div data-event-widget="${id}" data-widget-src="${panel.app.modules.get("cms.cont.event")!.modUrl}pub/widget.js"></div>` : html.async`<section class=u2-card>
+    ${write ? html`<div data-event-widget="${id}" data-widget-src="${app.modules.get("cms.cont.event")!.modUrl}pub/widget.js"></div>` : html.async`<section class=u2-card>
       <div class=-head>${t`Dates`}</div>
-      ${dates.length ? html`<ul>${formatDates(dates, ctx.lang, await zoneOf(panel.app, row)).map((date) => html`<li>${date}</li>`)}</ul>` : html.async`<p>${t`No date yet`}</p>`}
+      ${dates.length ? html`<ul>${formatDates(dates, ctx.lang, await zoneOf(app, row)).map((date) => html`<li>${date}</li>`)}</ul>` : html.async`<p>${t`No date yet`}</p>`}
     </section>`}
   </div>`;
 }

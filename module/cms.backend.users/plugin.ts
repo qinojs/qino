@@ -45,8 +45,6 @@ async function renderOverview(node: Node, ctx: Ctx) {
     }
   }
 
-  const loginAsTh = allowLoginAs(node, ctx) ? html.raw('<th width=20>') : "";
-
   const grpId = Number(ctx.req.query.grp_id) || 0;
   const grps = await db.query`SELECT id, name FROM grp ORDER BY name`;
 
@@ -96,7 +94,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
             <th> ${t`Active`}
             <th> ${t`Sessions`}
             <th> ${t`last online`}
-            ${loginAsTh}
+            ${allowLoginAs(node, ctx) ? html.raw('<th width=20>') : ""}
             <th width=20>
             <th width=20>
         <tbody cms-part=list>

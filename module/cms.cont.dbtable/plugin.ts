@@ -313,7 +313,7 @@ async function widgetApi(node: Node, vars: Record<string, unknown>) {
       for (let i = 2; name in fields; i++) name = `${col}_${i}`;
       const own = parts.length === 1, type = typeOf(column);
       await fields[name]({
-        ...parts.length > 1 || name !== path ? { path } : {}, type,
+        ...!own || name !== path ? { path } : {}, type,
         edit: own && !column.primary, search: ["text", "textarea"].includes(type) || column.primary,
         sort: true,
       });

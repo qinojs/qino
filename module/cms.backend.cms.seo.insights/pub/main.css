@@ -6,7 +6,6 @@
   display: contents;
 
   & > .u2-card {
-    flex: 0 1 auto;
     max-width: 100%;
     min-width: 0;
     overflow-x: auto;

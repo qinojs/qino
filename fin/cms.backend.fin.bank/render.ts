@@ -171,7 +171,7 @@ async function suggestions(app: App, open: Row[]) {
   for (const row of open) {
     found.set(Number(row.id), (byKey.get(`${row.currency}:${Number(row.amount)}`) ?? []).map((i) => ({
       ref: refOf(Number(i.id)),
-      label: `${i.number ?? "#" + i.id} ${JSON.parse(String(i.party ?? "{}"))?.name ?? ""}`.trim(),
+      label: `${i.number ?? "#" + i.id} ${JSON.parse(String(i.party || "{}"))?.name ?? ""}`.trim(),
     })));
   }
   return found;

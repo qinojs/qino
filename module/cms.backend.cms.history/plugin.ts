@@ -125,7 +125,6 @@ async function actorCell(r: Record<string, any>, t: TFn) {
 // ── render ──────────────────────────────────────────────────────────────────
 function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const t = node.app.t;
-  const initial = list(node, { ctx, vars: { filter: vars.filter ?? {} } });
   return html.async`
 <div class=u2-flex>
   <div class=u2-card>
@@ -155,7 +154,7 @@ function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string
         <th>${t`Where`}
         <th>${t`What`}
         <th>${t`Client`}
-      <tbody cms-part=history>${initial}
+      <tbody cms-part=history>${list(node, { ctx, vars: { filter: vars.filter ?? {} } })}
     </table>
   </div>
 </div>`;

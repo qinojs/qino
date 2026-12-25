@@ -50,7 +50,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
   app.on("route", ({ ctx }) => {
     const file = ctx.req.appPath === name && ctx.req.query.file;
     if (!file) return;
-    ctx.app.assertAllowedPath(file);
+    app.assertAllowedPath(file);
     if (!allowed(ctx, file, ctx.req.query.exp, ctx.req.query.sig)) throw new Output("no access", { status: 403 });
     return (async () => {
       if (!await fs.isFile(file, { ttl: 0 })) throw new Output("file does not exist", { status: 404 });

@@ -25,7 +25,7 @@ export async function document(
   return inLang(app, lang, async () => {
     const t = app.t;
     const sender = await organization(app);
-    const party = JSON.parse(String(invoice.party ?? "{}")) ?? {};
+    const party = JSON.parse(String(invoice.party || "{}")) ?? {};
     // a credit note asks for no payment: no due date
     const asks = invoice.type !== "credit_note";
     const locale = localeOf(lang, sender);

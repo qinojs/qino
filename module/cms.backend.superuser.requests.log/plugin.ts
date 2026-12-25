@@ -389,8 +389,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
 
 // latest requests of other clients, newest first
 export async function backendDashboardWidget(app: App, page?: Node): Promise<HtmlString> {
-  const ctx = getCtx();
-  const own = ctx.clientId;
+  const own = getCtx().clientId;
   const [badges, rows, pageUrl] = await Promise.all([
     ipBadges(app),
     app.db.query`

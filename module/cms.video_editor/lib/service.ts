@@ -39,7 +39,7 @@ export async function getProject(ctx: Ctx, fileId: number) {
 /** Save non-destructive timeline project JSON (versioned via the `file` table). */
 export async function setProject(ctx: Ctx, fileId: number, data: { name?: string; project?: unknown }) {
   const vs: Record<string, any> = {};
-  if (data.name !== undefined) vs.name = String(data.name).trim();
+  if (data.name !== undefined) vs.name = data.name.trim();
   if (data.project !== undefined) {
     const json = data.project === null ? "" : JSON.stringify(data.project);
     if (json.length > MAX_PROJECT_BYTES) throw new Error("Project JSON exceeds size limit");
@@ -68,8 +68,8 @@ export async function getPageMedia(ctx: Ctx, fileId: number) {
 export async function getHistory(ctx: Ctx, fileId: number) {
   const space = getCmsVers(ctx).space;
   const rows = await ctx.app.db.query`
-    SELECT file._vers_log AS log, file.name, file.mime, file.md5,
-           log.time AS log_time, usr.given_name AS given_name, usr.family_name AS family_name
+    SELECT file._vers_log AS log, file.name,
+           log.time AS log_time, usr.given_name, usr.family_name
     FROM _vers_file file
       LEFT JOIN log  ON file._vers_log = log.id
       LEFT JOIN sess ON log.sess_id = sess.id

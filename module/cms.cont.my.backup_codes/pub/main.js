@@ -23,7 +23,6 @@ initNode("cont.my.backup_codes", async (el) => {
     t`Copied.`,
     t`Error loading.`,
   ]);
-  const remaining = (n) => t`${n} backup codes left.`;
 
   const show = (value = "") => void (msg.value = value);
   let left = 0;
@@ -31,7 +30,7 @@ initNode("cont.my.backup_codes", async (el) => {
   const load = async () => {
     try {
       ({ left } = await codes.get());
-      state.textContent = left ? await remaining(left) : none;
+      state.textContent = left ? await t`${left} backup codes left.` : none;
       button.textContent = left ? replace : create;
       button.hidden = false;
     } catch (e) {

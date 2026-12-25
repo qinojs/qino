@@ -22,7 +22,7 @@ async function surcharge(app: App, product: unknown, data: unknown, perLine: boo
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   const t = shopT(app);
   const on = listen(app, signal);
-  const inCurrency = (amount: number, currency?: Currency) => currency ? currency.change(amount) : amount;
+  const inCurrency = (amount: number, currency?: Currency) => currency?.change(amount) ?? amount;
 
   // per unit before the discount, so it counts in; per line after it
   on("shop:price-additions", async (e) => { e.price += inCurrency(await surcharge(app, e.product.$id, e.data, false), e.currency); });

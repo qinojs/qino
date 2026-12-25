@@ -119,12 +119,12 @@ export function init(root, { signal } = {}) {
 
   /* a new row: its fields in a dialog */
   const insert = async () => {
-    const { modal } = await dialogs();
+    const { modal, alert } = await dialogs();
     const add = (close) => async function () {
       const values = {};
       for (const el of this.element.querySelectorAll('[data-f]')) values[el.dataset.f] = valueOf(el);
       const res = await call({ do: 'insert', values });
-      if (res?.error) return (await dialogs()).alert(res.error);
+      if (res?.error) return alert(res.error);
       await list();
       if (close) this.element.close();
       else this.element.querySelector('.-body').innerHTML = await part('insert');

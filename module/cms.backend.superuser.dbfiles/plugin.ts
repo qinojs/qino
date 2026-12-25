@@ -185,7 +185,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   if (id) return renderDetail(node, ctx, id);
 
   const message = vars.do ? await runAction(node, String(vars.do)) : "";
-  const orderOpts = ORDERS.map(o => html`<option>${o}`);
 
   return html.async`
 <div class=u2-flex>
@@ -194,7 +193,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <div>
       <form data-filter>
         <label>${t`Search`}<br><input name=search></label><br><br>
-        <label>${t`Order`}<br><select name=order>${orderOpts}</select></label>
+        <label>${t`Order`}<br><select name=order>${ORDERS.map(o => html`<option>${o}`)}</select></label>
       </form>
     </div>
     <div class=-head>${t`Actions`}</div>

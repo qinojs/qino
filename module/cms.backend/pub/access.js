@@ -63,8 +63,9 @@ new SelectorObserver({ on: async (el) => {
       el.querySelector("[data-inherit]").checked = inherited;
       el.querySelector("[data-own]").hidden = inherited;
       el.querySelector("[data-public]").checked = !!vs.public;
-      el.querySelector("[data-inherited]").hidden = !inherited;
-      el.querySelector("[data-inherited]").textContent = inherited ? `${await t`Inherited from`}: ${data.inheritsFrom.title}` : "";
+      const inh = el.querySelector("[data-inherited]");
+      inh.hidden = !inherited;
+      inh.textContent = inherited ? `${await t`Inherited from`}: ${data.inheritsFrom.title}` : "";
       el.querySelector("[data-group-search]").hidden = inherited || data.total <= data.rows.length && !search;
       const grants = el.querySelector("[data-grants]");
       grants.hidden = inherited;

@@ -15,7 +15,8 @@ async function build(app: App) {
   await adopt(app, name);
   const modules = await moduleLink(app, "cms.backend.superuser.module", "Backend → Superuser → Modules");
   const finance = await moduleLink(app, "cms.backend.fin", "Backend → Finance");
-  await todo(app, "todo-fin", { en: "Invoices", de: "Rechnungen", fr: "Factures", it: "Fatture" }, {
+  const invoices = { en: "Invoices", de: "Rechnungen", fr: "Factures", it: "Fatture" };
+  await todo(app, "todo-fin", invoices, {
     en: `<p>Your address on the invoices comes from the identity. To get paid online, install a payment provider under ${modules}, for example <i>fin.payment.qrbill</i> or <i>fin.payment.stripe</i>. Invoices are written under ${finance}.</p>`,
     de: `<p>Ihre Adresse auf den Rechnungen kommt aus der Identität. Für Online-Zahlungen installieren Sie unter ${modules} einen Zahlungsanbieter, zum Beispiel <i>fin.payment.qrbill</i> oder <i>fin.payment.stripe</i>. Rechnungen schreiben Sie unter ${finance}.</p>`,
     fr: `<p>Votre adresse sur les factures vient de l'identité. Pour être payé en ligne, installez un prestataire de paiement sous ${modules}, par exemple <i>fin.payment.qrbill</i> ou <i>fin.payment.stripe</i>. Les factures se rédigent sous ${finance}.</p>`,
@@ -26,7 +27,6 @@ async function build(app: App) {
   if (!account) return; // the site removed its account area; the modules stay usable from the backend
   const shown = { access: 1, visible: true, searchable: false };
 
-  const invoices = { en: "Invoices", de: "Rechnungen", fr: "Factures", it: "Fatture" };
   // what a customer comes for, before the sign-in settings of starter.account
   await page(account, "invoices", invoices, shown, async (p) => {
     await before(p, "security");

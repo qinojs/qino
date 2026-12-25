@@ -4,8 +4,7 @@ import type { Db } from "@qino/qino";
 
 /** Auto-id sequence that would generate an id already present in the table. */
 export async function sequenceIssue(db: Db, tableName: string) {
-  const table = db.tables[tableName];
-  const field = table?.autoIncrement;
+  const field = db.tables[tableName]?.autoIncrement;
   if (!field) return null;
   const max = Number(await db.one`SELECT MAX(${sql.id(field)}) FROM ${sql.id(tableName)}` ?? 0);
   if (!max) return null;

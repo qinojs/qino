@@ -57,7 +57,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   });
 
   on("shop:line-check", async ({ line, errors, solutions }: { line: Line; errors: Record<string, string>; solutions: Record<string, Solution> }) => {
-    const product = await line.product(), seconds = step(product), ranges = rangesOf(line.dataOf(), seconds);
+    const seconds = step(await line.product()), ranges = rangesOf(line.dataOf(), seconds);
     if (!ranges) return;
     const all = await rules(app, line.product_id), now = unixTime();
     // what the lines before it in the order take counts too: the first in the cart gets it
