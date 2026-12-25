@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { invoke } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
+import { record } from "@qino/qino/fin.payment";
 import { assertEquals } from "@qino/qino/tests";
 
 import { asVisitor, withShop } from "../../tests/app.ts";
@@ -187,6 +188,37 @@ test("a checkout step to a deleted page links nowhere instead of to a 404", asyn
       const node = await cms(app).node(10);
       assertEquals(await stepUrl(node, 999, "next"), "");
       assertEquals((await stepUrl(node, 10, "next")) !== "", true);
+    });
+  });
+});
+
+test("a placed order keeps its currency once the shop switched it off; money in another does not pay it", async () => {
+  await withShop([], async (app) => {
+    const currencies = app.db.table("shop_currency");
+    await currencies.update({ id: "EUR", active: true, factor: 1.06 });
+    await asVisitor(app, async (ctx) => {
+      const order = (await cart(ctx))!;
+      await order.add((await app.db.table("shop_product").get<Product>(10))!);
+      await order.setParty("bill", { name: "Anna", address: { addressCountry: "DE" } });
+      assertEquals((await order.place()).ok, true);
+      await currencies.update({ id: "EUR", active: false });
+      assertEquals((await order.currencyRow())?.$id, "EUR");
+      const pay = (currency: string) =>
+        record(app, { direction: "in", provider: "bank", amount: Number(order.total), currency, ref: `cms.shop:${order.$id}` });
+      await pay("CHF");
+      assertEquals(order.status, "ordered");
+      await pay("EUR");
+      assertEquals(order.status, "paid");
+    });
+    // switched off while still a cart: ordered in the currency it is priced in
+    await currencies.update({ id: "EUR", active: true });
+    await asVisitor(app, async (ctx) => {
+      const order = (await cart(ctx))!;
+      await order.add((await app.db.table("shop_product").get<Product>(10))!);
+      await order.setParty("bill", { name: "Berta", address: { addressCountry: "DE" } });
+      await order.setCurrency("EUR");
+      await currencies.update({ id: "EUR", active: false });
+      assertEquals([(await order.place()).ok, order.currency], [true, "CHF"]);
     });
   });
 });

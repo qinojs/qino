@@ -61,3 +61,22 @@ test("the heading links to Google Calendar, unless iCal addresses or an own url 
   assertEquals((await render({ urls: "https://x/a.ics" })).includes("<a "), false);
   assertStringIncludes(await render({ urls: "https://x/a.ics", url: "https://x/" }), `<a href="https://x/"`);
 });
+
+test("a feed out of reach is said so, what runs since yesterday is listed under today", async () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, today = Temporal.Now.plainDateISO(zone);
+  const day = (n: number) => today.add({ days: n }).toString().replaceAll("-", "");
+  const ics = ["BEGIN:VCALENDAR", ...[-1, 0].flatMap((n) => ["BEGIN:VEVENT", `UID:${n}`, "SUMMARY:Trip", `DTSTART;VALUE=DATE:${day(n)}`, `DTEND;VALUE=DATE:${day(2)}`, "END:VEVENT"]), "END:VCALENDAR"].join("\r\n");
+  const render = async (urls: string) => {
+    const ctx = { lang: "en", userId: 1, user: { superuser: true }, res: { headers: new Headers(), html: { importMap: new Map([["@u2/", ""]]), styles: new Set(), scripts: new Set() } } };
+    const app = { t: { in: () => (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((a, b, i) => a + b + (v[i] ?? ""), "") } };
+    const node = { app, settings: new Proxy({}, { get: (_, key: string) => () => key === "urls" ? urls : undefined }) };
+    return String(await cms.node.render(node as never, { ctx } as never));
+  };
+  const { fetch } = globalThis;
+  try {
+    globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
+    assertStringIncludes(await render("https://x/a.ics"), "cannot be reached");
+    globalThis.fetch = (() => Promise.resolve(new Response(ics))) as unknown as typeof fetch;
+    assertEquals((await render("https://x/a.ics")).split("Today").length, 2);
+  } finally { globalThis.fetch = fetch; }
+});

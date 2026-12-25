@@ -345,5 +345,5 @@ export async function init(app: App, { signal }: { signal: AbortSignal }): Promi
     if (adapter !== "homeassistant" && previousAdapter !== "homeassistant") return;
     return pending = pending.catch(() => {}).then(() => reload(id));
   }, { signal });
-  await reload();
+  await (pending = reload());
 }

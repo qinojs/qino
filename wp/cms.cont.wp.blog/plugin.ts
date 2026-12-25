@@ -179,7 +179,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       const link = root + await p.node.urlSeo(ctx.lang);
       return `<item><title>${hee(p.title)}</title><link>${hee(link)}</link><guid>${hee(link)}</guid>${p.excerpt ? `<description>${hee(p.excerpt)}</description>` : ""}${p.created ? `<pubDate>${new Date(p.created * 1000).toUTCString()}</pubDate>` : ""}</item>`;
     }));
-    const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${hee(title)}</title><link>${hee(root)}</link>${rssItems.join("")}</channel></rss>`;
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${hee(title)}</title><link>${hee(root)}</link><description>${hee(title)}</description>${rssItems.join("")}</channel></rss>`;
     throw new Output(xml, {
       headers: { "Content-Type": "application/rss+xml; charset=utf-8" },
     });
@@ -266,6 +266,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     filters.cat && `Category: ${filters.cat}`,
     filters.tag && `Tag: ${filters.tag}`,
     filters.author && `Author #${filters.author}`,
+    filters.year && `Date: ${[filters.year, filters.month].filter(Boolean).join("-")}`,
     filters.q && `Search: "${filters.q}"`,
   ].filter(Boolean);
 
@@ -285,6 +286,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const filterBar = showFilters ? html.async`<form method=get class=-filters>
+    ${ctx.req.query.cmspid ? html`<input type=hidden name=cmspid value="${ctx.req.query.cmspid}">` : ""}
     <input type=search name=wp_q value="${ctx.req.query.wp_q}" placeholder="${t`Search posts`}…">
     ${categories.length ? html.async`<select name=wp_cat aria-label="${t`Category`}">
       <option value="">${t`All categories`}</option>

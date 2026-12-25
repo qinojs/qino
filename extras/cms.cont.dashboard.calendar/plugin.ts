@@ -106,15 +106,17 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone; // the machine's: this runs on the owner's computer
   const today = Temporal.Now.plainDateISO(zone);
   const period = { start: today.toString(), end: today.add({ days: Number(node.settings.days() || 7) }).toString(), timeZone: zone };
+  const unreachable = () => html.async`<article class=u2-card>${head}<p>${t`The calendar cannot be reached.`}</p></article>`;
   let items: Item[];
   if (urls.length) {
     const texts = await Promise.all(urls.map((url) => feed(node.app, url).catch((e) => void console.warn(NAME, errMsg(e)))));
+    if (texts.every((text) => text === undefined)) return unreachable();
     items = between(texts.flatMap((text) => text ? parse(text, zone) : []), period);
   } else {
     const account = String(node.settings.account() || "");
     const found = await cached(node.app, `google/${ctx.userId}/${account}/${period.start}/${period.end}`, () => google(node.app, ctx.userId, account, period))
       .catch((e) => { console.warn(NAME, errMsg(e)); return null; });
-    if (found === null) return html.async`<article class=u2-card>${head}<p>${t`The calendar cannot be reached.`}</p></article>`;
+    if (found === null) return unreachable();
     if (!found) {
       return html.async`<article class=u2-card>${head}<p>${t`Add the iCal address of a calendar in this tile's settings, or`}
         <a href="${grantUrl(ctx, "google", [SCOPE])}">${t`connect a Google account`}</a>.</p></article>`;
@@ -125,10 +127,14 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
   const clock = new Intl.DateTimeFormat(ctx.lang, { hour: "2-digit", minute: "2-digit", timeZone: zone });
   const dayName = new Intl.DateTimeFormat(ctx.lang, { weekday: "long", day: "numeric", month: "long", timeZone: zone });
-  const dayOf = (start: string) => start.length === 10 ? start : instant(start).toZonedDateTimeISO(zone).toPlainDate().toString();
+  // running since before today: listed under today
+  const dayOf = (start: string) => {
+    const day = start.length === 10 ? start : instant(start).toZonedDateTimeISO(zone).toPlainDate().toString();
+    return day < period.start ? period.start : day;
+  };
   const label = (day: string) => {
     const diff = today.until(Temporal.PlainDate.from(day)).days;
-    return diff <= 0 ? t`Today` : diff === 1 ? t`Tomorrow` : dayName.format(new Date(`${day}T12:00:00`));
+    return diff === 0 ? t`Today` : diff === 1 ? t`Tomorrow` : dayName.format(new Date(`${day}T12:00:00`));
   };
   const rows = items.map((item, i) => {
     const day = dayOf(item.start), heading = day !== (i ? dayOf(items[i - 1].start) : "");

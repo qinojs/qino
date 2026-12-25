@@ -1,8 +1,8 @@
-import { Access, ApiError, s, unixTime } from "@qino/qino";
+import { Access, ApiError, errMsg, s, unixTime } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 
 import { expand, fieldChanges, loadTerms, matches, saveRelationships, saveTerms } from "./fields.ts";
-import { definitions, getPageFields, importDefinitions, setPageFields } from "./mod.ts";
+import { definitions, getPageFields, importDefinitions, parseDefinitions, setPageFields } from "./mod.ts";
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
 import type { Values } from "./mod.ts";
@@ -89,7 +89,11 @@ export const api: ApiTree = {
       description: "Import ACF JSON",
       access: Access.SUPERUSER,
       input: s.object({ json: s.string() }),
-      execute: ({ json }: { json: string }, ctx: Ctx) => importDefinitions(ctx.app, json),
+      execute: ({ json }: { json: string }, ctx: Ctx) => {
+        let items;
+        try { items = parseDefinitions(json); } catch (e) { throw new ApiError(422, errMsg(e)); }
+        return importDefinitions(ctx.app, items);
+      },
     },
   },
   editor: {

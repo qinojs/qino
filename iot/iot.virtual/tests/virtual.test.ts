@@ -99,6 +99,9 @@ test("the Android template creates a device's commands and virtual entities once
     assertEquals([order.action, order.parameter], ["notify.mobile_app_phone", "data.command"]);
     assertEquals(await apply(app, "android", { provider, source, device: "phone" }), []);
     await assertRejects(() => apply(app, "android", { provider, source, device: "Bad Name" }), Error, "device name");
+    const before = await app.db.one`SELECT COUNT(*) FROM iot_command`;
+    await assertRejects(() => apply(app, "android", { provider: source, source, device: "tablet" }), Error, "virtual provider");
+    assertEquals(await app.db.one`SELECT COUNT(*) FROM iot_command`, before, "no command is left over");
     await assertRejects(() => apply(app, "android", { provider, source: provider, device: "phone" }), Error, "homeassistant");
   } finally { await close(); }
 });

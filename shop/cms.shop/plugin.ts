@@ -88,7 +88,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (!id) return;
     const order = await app.db.table("shop_order").get<Order>(id);
     if (order?.status !== "ordered") return;
-    const paid = Number(await app.db.one`SELECT SUM(paid - refunded) FROM payment WHERE ref = ${payment.ref} AND direction = ${"in"}` ?? 0);
+    const paid = Number(await app.db.one`SELECT SUM(paid - refunded) FROM payment WHERE ref = ${payment.ref} AND direction = ${"in"} AND currency = ${order.currency}` ?? 0);
     if (paid >= Number(order.total)) await order.setStatus("paid");
   });
 

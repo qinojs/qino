@@ -6,5 +6,8 @@
   "Register": "Registrieren",
   "You are already signed in.": "Du bist bereits angemeldet.",
   "Registration submitted. An administrator will review your account.": "Registrierung eingegangen. Ein Administrator wird dein Konto prüfen.",
-  "Account created. You can now sign in.": "Konto erstellt. Du kannst dich jetzt anmelden."
+  "Account created. You can now sign in.": "Konto erstellt. Du kannst dich jetzt anmelden.",
+  "Please enter a valid email address.": "Bitte gib eine gültige E-Mail-Adresse ein.",
+  "Password must be at least {0} characters.": "Das Passwort muss mindestens {0} Zeichen lang sein.",
+  "An account with this username or email already exists.": "Es gibt bereits ein Konto mit diesem Benutzernamen oder dieser E-Mail."
 }

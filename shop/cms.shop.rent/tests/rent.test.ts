@@ -77,6 +77,20 @@ test("a capacity: as many at once as there are, the same time twice in a line is
   });
 });
 
+test("overlapping times in one line count against the capacity together", async () => {
+  await withShop(["cms.shop.rent"], async (app) => {
+    await app.db.table("shop_product").update(10, { price: 1000, rent_interval: "1 day" });
+    const product = (await app.db.table("shop_product").get<Product>(10))!;
+    const times = [{ begin: at(7, 0), end: at(9, 0) }, { begin: at(8, 0), end: at(10, 0) }];
+    await asVisitor(app, async (ctx) => {
+      const line = await (await cart(ctx))!.add(product, { data: { rent: times } });
+      assertEquals(Object.keys(await line.errors()), ["rent taken"]);
+      await line.solve("drop taken");
+      assertEquals((line.dataOf() as { rent: unknown[] }).rent, [times[0]]);
+    });
+  });
+});
+
 test("times that are none, too many or begun already are not rented", async () => {
   await withShop(["cms.shop.rent"], async (app) => {
     await app.db.table("shop_product").update(10, { price: 10000, rent_interval: "1 hour" });

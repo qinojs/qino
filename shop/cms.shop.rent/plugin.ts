@@ -70,7 +70,9 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     for (const same of asked.values()) {
       const range = same[0];
       const open = range.begin >= now && moments(range, seconds).every((moment) => factorAt(all, moment) != null);
-      kept.push(...same.slice(0, open ? await free(app, line.product_id, range, before) : 0));
+      const taken = same.slice(0, open ? await free(app, line.product_id, range, before) : 0);
+      kept.push(...taken);
+      before.push(...taken.map((r) => ({ begins: r.begin, ends: r.end })));
     }
     if (kept.length === ranges.length) return;
     errors["rent taken"] = await t`Not available at this time`;

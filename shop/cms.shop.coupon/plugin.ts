@@ -39,7 +39,7 @@ async function discount(app: App, order: Order, coupon: Row, others: Extra[]): P
     if (coupon.type === "percent" && Number(line.price) < regular) continue; // reduced already
     base += line.total();
   }
-  if (coupon.type === "percent") return base * Number(coupon.value) / 100;
+  if (coupon.type === "percent") return base * Math.min(Number(coupon.value), 100) / 100;
   if (!node) base += others.reduce((sum, x) => sum + x.price, 0);
   const amount = toMinor(Number(coupon.value), main?.$id ?? "");
   return Math.min(base, currency ? currency.change(amount) : amount);
@@ -63,8 +63,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const coupon = await couponOf(app, order.coupon);
     if (!valid(coupon) || (Number(coupon!.once) && await used(order, order.coupon))) return;
     const off = await discount(app, order, coupon!, extras);
-    if (!off) return;
     const price = (await order.currencyRow())?.round(off) ?? off;
+    if (!price) return;
     extras.push({ key: "coupon", name: `${await t`Coupon`} "${coupon!.title}"`, price: -price, taxRate: await order.taxRate(), sort: 5 });
   });
 
@@ -90,12 +90,14 @@ export const api: ApiTree = {
       execute: async ({ code }: { code: string }, ctx: Ctx) => {
         const order = await cart(ctx);
         if (order?.status !== "cart") return { ok: false };
-        const value = code.trim();
-        if (value && !valid(await couponOf(ctx.app, value))) {
+        const value = code.trim(), coupon = await couponOf(ctx.app, value);
+        if (value && !valid(coupon)) {
           // codes are guessed one by one: security adds up the misses per address
           ctx.app.fire("suspicious", { ctx, reason: "cms.shop.coupon: unknown code" }).catch(() => {});
           return { ok: false };
         }
+        // used up already: it would take nothing off
+        if (coupon && (Number(coupon.value) <= 0 || (Number(coupon.once) && await used(order, value)))) return { ok: false };
         order.coupon = value || null;
         order.forget();
         return { ok: true };

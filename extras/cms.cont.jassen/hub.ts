@@ -785,7 +785,7 @@ export class JassHub {
       table.pile = oldHand.map((card) => laid(card, seat));
       table.banner = `${seat.name} tauscht alle 3`;
     } else {
-      if (tableIndex < 0 || tableIndex >= table.pile.length) throw new ApiError(400, "Invalid table card");
+      if (!table.pile[tableIndex]) throw new ApiError(400, "Invalid table card");
       const handIdx = seat.hand.findIndex((c) => c.id === cardId);
       if (handIdx < 0) throw new ApiError(400, "Card not in hand");
       const picked = table.pile[tableIndex].card;

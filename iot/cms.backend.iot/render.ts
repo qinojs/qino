@@ -40,7 +40,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
   const id = point?.provider ?? (Number(vars.provider) || 0);
   const row = id ? (await providers(app)).find((row) => row.id === id) : undefined;
   const show = String(vars.show ?? "");
-  const current: keyof typeof views = point ? "datapoint"
+  const current: keyof typeof views = Number(vars.datapoint) ? "datapoint"
     : !row ? "providers" : (tabs as readonly string[]).includes(show) ? show as typeof tabs[number] : "live";
   const labels = { live: t`Live`, datapoints: t`Datapoints`, actions: t`Actions` };
   const part = { ...vars, ...row ? { provider: row.id } : {} };
@@ -49,7 +49,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
   </div>`;
   const refresh = html.async`<button type=button data-refresh>${t`Refresh`}</button>`;
   // A datapoint is several cards side by side, each with its own head; see detail().
-  if (point) return html.async`<div class=u2-flex>${view}</div>`;
+  if (current === "datapoint") return html.async`<div class=u2-flex>${view}</div>`;
   // Heads hold titles only; navigation and buttons go into the card.
   if (!row) return html.async`<section class=u2-card>
     <div class=-head>${t`Providers`}</div>

@@ -1,4 +1,4 @@
-import { getCardBackCanvas, getCardCanvas, loadDeckAssets } from "./cards.js";
+import { getCardBackCanvas, getCardCanvas, loadDeckAssets, readyCallbacks } from "./cards.js";
 
 const RANK_ORDER = {
   "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, J: 11, Q: 12, K: 13, A: 14,
@@ -88,6 +88,8 @@ export class CardTableCanvas {
   #animStart = new Map();
   #resizeObserver = null;
 
+  #redraw = () => this.#schedule();
+
   constructor(canvas, { onPlay, onDraw, onTake, onPass, onSwap, showCounts = true }) {
     this.#canvas = canvas;
     this.#ctx = canvas.getContext("2d");
@@ -107,6 +109,7 @@ export class CardTableCanvas {
   destroy() {
     if (this.#raf) cancelAnimationFrame(this.#raf);
     this.#resizeObserver?.disconnect();
+    readyCallbacks.delete(this.#redraw);
   }
 
   setState(state) {
@@ -114,7 +117,7 @@ export class CardTableCanvas {
     const prevRound = this.#state?.round ?? 0;
     const prevLast = this.#state?.lastTrick;
     this.#state = state;
-    loadDeckAssets(state.deck || "swiss36", () => this.#schedule());
+    loadDeckAssets(state.deck || "swiss36", this.#redraw);
 
     const now = performance.now();
     if (state.round !== prevRound && state.round > 0) {

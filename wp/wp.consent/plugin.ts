@@ -20,7 +20,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const c = cmsCtx(ctx);
     if (ctx.res.status >= 400 || c.editmode || c.mainNode?.vs.module === "cms.layout.backend") return;
     // only where something waits for consent (<script type="text/plain" data-wp-consent>): a page without asks nothing
-    if (!/\sdata-wp-consent=/.test(ctx.res.html.head + ctx.res.html.content)) return;
+    if (!/\sdata-wp-consent[\s=>]/.test(ctx.res.html.head + ctx.res.html.content)) return;
     const set = app.settings["wp.consent"];
     if (!await set.enabled) return;
 

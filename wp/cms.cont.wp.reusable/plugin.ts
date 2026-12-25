@@ -72,13 +72,13 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
 
   if (edit && vars.select_reusable && typeof vars.target_slug === "string") {
     slug = cleanSlug(vars.target_slug);
-    node.settings.slug(slug);
+    await node.settings.slug(slug);
   }
   if (edit && vars.create_reusable && typeof vars.new_title === "string" && vars.new_title.trim()) {
     const title = vars.new_title.trim();
     slug = cleanSlug(String(vars.new_slug || title)) || `block-${Date.now()}`;
     await ensureReusableBlock(node.app, slug, title);
-    node.settings.slug(slug);
+    await node.settings.slug(slug);
   }
 
   let content = html``;

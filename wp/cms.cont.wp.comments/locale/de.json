@@ -7,5 +7,7 @@
   "Email": "E-Mail",
   "Comment": "Kommentar",
   "Write your comment": "Schreib deinen Kommentar",
-  "Post Comment": "Kommentar absenden"
+  "Post Comment": "Kommentar absenden",
+  "Comment published.": "Kommentar veröffentlicht.",
+  "Comment submitted and awaiting moderation.": "Kommentar eingegangen. Er wird vor dem Veröffentlichen geprüft."
 }

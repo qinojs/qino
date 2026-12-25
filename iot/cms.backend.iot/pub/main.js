@@ -69,6 +69,7 @@ initNode("backend.iot", (el) => {
     if (edit) {
       const command = JSON.parse(edit.dataset.edit);
       const form = el.querySelector(`form[data-iot-action][data-provider="${command.provider}"]`);
+      if (!form) return t`The provider offers no actions right now.`.then(fail);
       fill(form, command).then(() => form.elements.action.focus());
     }
     const remove = event.target.closest("[data-remove-command]");

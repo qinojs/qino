@@ -2,7 +2,7 @@ import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import { el } from "@qino/qino/u2";
 
-import { deliver } from "../wp.webhooks/mod.ts";
+import { deliver, isSafeWebhookUrl } from "../wp.webhooks/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString } from "@qino/qino";
@@ -21,9 +21,9 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const { db } = node.app;
   const t = node.app.t.in(name);
-  let notice = "";
+  let notice = "", variant = "success";
 
-  if (vars.create_hook && typeof vars.url === "string" && vars.url.trim()) {
+  if (vars.create_hook && typeof vars.url === "string" && isSafeWebhookUrl(vars.url.trim())) {
     const label = String(vars.name || "Webhook").trim();
     await db.table("wp_webhook").insert({
       name: label,
@@ -36,6 +36,9 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
       last_at: 0,
     });
     notice = `Created webhook "${label}".`;
+  } else if (vars.create_hook) {
+    notice = "This URL is not allowed.";
+    variant = "error";
   }
   if (vars.toggle_hook) {
     const id = Number(vars.toggle_hook);
@@ -100,7 +103,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
   return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -side">
       <div class=-head>${t`New Webhook`}</div>
-      ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
+      ${notice ? html`<u2-alert open variant=${variant}>${notice}</u2-alert>` : ""}
       <form method=post class=wp-form>${node.cms.formFields(node)}
         <label>${t`Name`} <input name=name required placeholder="Zapier / n8n"></label>
         <label>URL <input type=url name=url required placeholder="https://hooks.example.com/..."></label>

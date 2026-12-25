@@ -48,7 +48,7 @@ async function plot(node: Node, { vars: period = {} }: { vars?: { start?: string
         <table class=u2-table>
           <thead><tr>
             <th>${t`Time`}
-            <th>${t`Value`} (${point.unit})
+            <th>${t`Value`}${point.unit ? ` (${point.unit})` : ""}
           <tbody>${samples.map((sample) => html`<tr>
             <td>${time(sample.time, "second")}
             <td>${sample.value === null ? "—" : format(sample.value)}${sample.gap ? " *" : ""}

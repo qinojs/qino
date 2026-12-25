@@ -77,12 +77,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </div>`;
   };
 
+  // Enter in a field presses the first button of the form: the hidden one, not a preset
   return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -side">
       <div class=-head>${t`Site Customizer`}</div>
       ${saved ? html.async`<u2-alert open variant=success>${t`Theme updated and synced to site identity.`}</u2-alert>` : ""}
       <form method=post class=wp-form>${cm.formFields(node)}
         <input type=hidden name=preset value="${activePreset}">
+        <button name=save_customizer value=1 hidden></button>
         <div class=wp-field>
           <span>${t`Style Presets (1-click)`}</span>
           <div class=u2-grid style="--u2-Items-width:9.5rem; --u2-Gap:.5rem">${presetCards}</div>

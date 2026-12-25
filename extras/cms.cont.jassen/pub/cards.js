@@ -56,7 +56,7 @@ export const DECK_META = {
 
 const cache = new Map();
 const MAX_CACHE = 180;
-const readyCallbacks = new Set();
+export const readyCallbacks = new Set();
 
 const SWISS_SUIT_FILES = {
   schellen: "./decks/swiss-schellen.svg",

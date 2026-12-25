@@ -49,7 +49,7 @@ async function tables(app: App): Promise<Rows[]> {
       { name: "rounding", label: t`Rounding step`, type: "number" },
       { name: "closing", label: t`Rounding of the total`, type: "number" },
       { name: "active", label: t`Active`, type: "checkbox", locked: isMain },
-      { name: "main", label: t`Main`, type: "checkbox", reload: true },
+      { name: "main", label: t`Main`, type: "checkbox", reload: true, locked: isMain },
       ...minimum,
     ],
   }, {

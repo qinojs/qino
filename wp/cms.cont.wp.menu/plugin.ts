@@ -91,7 +91,7 @@ function handleMutation(items: MenuItem[], vars: Record<string, unknown>): boole
     }
   }
 
-  if (typeof vars.menu_move === "string") {
+  if (typeof vars.menu_move === "string" && vars.menu_move.includes("|")) {
     const [dir, path] = vars.menu_move.split("|");
     const delta = dir === "up" ? -1 : 1;
     const [p, c] = path.split(":").map(Number);
@@ -154,7 +154,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
   const items = parseItems(node.settings.items());
 
   if (edit && handleMutation(items, vars)) {
-    node.settings.items(JSON.stringify(items));
+    await node.settings.items(JSON.stringify(items));
   }
 
   const mega = !!node.settings.mega();

@@ -21,7 +21,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       approved: false,
       created: unixTime(),
     });
-    notice = "Thank you! Your review is awaiting moderation.";
+    notice = await t`Thank you! Your review is awaiting moderation.`;
   }
   const approve = edit && Number(vars.approve_review);
   if (approve && await db.one`SELECT 1 FROM wp_product_review WHERE id = ${approve} AND product_id = ${page.id}`) {

@@ -61,10 +61,10 @@ async function source(app: App, input: Source): Promise<Omit<Datapoint, "id"> & 
   const { entity, path = "", type = "number", unit = "", mapping: codes = {} } = input;
   if (!Number.isSafeInteger(input.provider) || typeof entity !== "string" || !entity || entity.length > 191
     || typeof path !== "string" || path.length > 191 || path && path.split("/").some((key) => !key)
-    || typeof unit !== "string" || unit.length > 64 || !["number", "state"].includes(type) || typeof codes !== "object")
+    || typeof unit !== "string" || unit.length > 64 || !["number", "state"].includes(type) || typeof codes !== "object" || Array.isArray(codes))
     throw new ApiError(400, "Invalid datapoint identity or type");
   await provider(app, input.provider);
-  const mapping = Object.fromEntries(Object.entries(codes ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+  const mapping = Object.fromEntries(Object.entries(codes ?? {}).sort(([a], [b]) => a < b ? -1 : 1));
   if (Object.values(mapping).some((code) => !Number.isInteger(code) || code < -128 || code > 127))
     throw new ApiError(400, "Invalid datapoint state mapping");
   if (type === "number" && !isEmptyObject(mapping))

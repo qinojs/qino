@@ -10,6 +10,7 @@ import { cms as postsBlock } from "../cms.backend.cms.wp_posts/plugin.ts";
 import { createJsonSnapshot } from "../cms.backend.system.wp_backup/plugin.ts";
 import { expand, matches, validate } from "../wp.acf/fields.ts";
 import { fromMeta, serialize, toMeta, unserialize } from "../wp.acf/meta.ts";
+import { taxonomySlug } from "../wp.acf/pub/rules.mjs";
 import { definitions, getPageFields, importDefinitions, setPageFields } from "../wp.acf/mod.ts";
 import { exportAcfWxr } from "../wp.import/acf.ts";
 import { cf7Fields, exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
@@ -175,6 +176,8 @@ test("wp.register: the new account is reachable at its address", async () => {
     assertStringIncludes(out, "variant=success");
     const contact = await app.db.row`SELECT type, created FROM usr_contact WHERE address = ${"new@example.test"}`;
     assertEquals([contact?.type, Number(contact?.created) > 0], ["email", true]);
+    const again = await runAs(app, 1, "test", async () => String(await registerPage.node.render(node, { ctx: { user: null } as unknown as Ctx, vars })));
+    assertStringIncludes(again, "already exists");
   });
 });
 
@@ -591,7 +594,10 @@ test("wp.consent: the banner only where something waits for consent", async () =
     const url = `https://example.test/${await page.urlSeo("en")}`;
     assert(!(await (await app.fetch(new Request(url))).text()).includes("<u2-cookiebanner"));
 
-    app.on("route", ({ ctx }) => { ctx.res.html.head += '<script type="text/plain" data-wp-consent="analytics">track()</script>'; });
+    let attr = 'data-wp-consent="analytics"';
+    app.on("route", ({ ctx }) => { ctx.res.html.head += `<script type="text/plain" ${attr}>track()</script>`; });
+    assertStringIncludes(await (await app.fetch(new Request(url))).text(), "<u2-cookiebanner");
+    attr = "data-wp-consent";
     assertStringIncludes(await (await app.fetch(new Request(url))).text(), "<u2-cookiebanner");
   });
 });
@@ -1662,6 +1668,8 @@ test("wp.taxonomy: names in any script get a slug of their own", async () => {
     for (const name of ["Новости", "Спорт", "新闻", "Käse & Brot"]) ids.push(await ensureTerm(app, "category", name));
     assertEquals(new Set(ids).size, 4);
     assertEquals(await app.db.col`SELECT slug FROM wp_term ORDER BY id`, ["новости", "спорт", "新闻", "kase-brot"]);
+    await assignTerm(app, 1, await ensureTerm(app, "Käse_Art", "Hart"));
+    assertEquals((await termsOfPage(app, 1, "Käse_Art")).map((term) => term.taxonomy), [taxonomySlug("Käse_Art")]);
   });
 });
 

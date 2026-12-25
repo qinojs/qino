@@ -365,9 +365,10 @@ export class Order extends ShopRow {
     if (country && country !== this.country) await this.setCountry(country);
   }
 
-  /** The order's currency; one the shop switched off meanwhile gives way to the main one. */
+  /** The order's currency; in a cart, one the shop switched off meanwhile gives way to the main one. */
   async currencyRow(): Promise<Currency | undefined> {
-    return await currency(this.$app, this.currency) ?? mainCurrency(this.$app);
+    const own = this.status === "cart" ? currency(this.$app, this.currency) : this.$table.db.table("shop_currency").get<Currency>(this.currency);
+    return await own ?? mainCurrency(this.$app);
   }
 
   /** Switch the currency; stored prices are in the order's currency, so every line is priced anew. */
@@ -517,6 +518,7 @@ export class Order extends ShopRow {
     try {
       // the address decides where it goes, whatever was chosen since
       await this.#syncCountry();
+      this.currency = (await this.currencyRow())?.$id ?? this.currency; // what it is priced in
       for (const line of await this.lines()) await line.recheck(); // stock and friends look again
       await this.reprice();
       const e = { order: this, errors: await this.errors(), prevent: false, redirect: "" };

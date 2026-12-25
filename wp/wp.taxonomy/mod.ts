@@ -47,7 +47,7 @@ export async function unassignTerm(app: App, pageId: number, termId: number): Pr
 /** List terms attached to a page (optionally filtered by taxonomy). */
 export function termsOfPage(app: App, pageId: number, taxonomy?: string): Promise<Row[]> {
   return app.db.query`SELECT t.* FROM wp_term t JOIN wp_term_node tn ON tn.term_id = t.id
-    WHERE tn.page_id = ${pageId} ${taxonomy ? sql`AND t.taxonomy = ${taxonomy}` : sql``} ORDER BY t.taxonomy, t.sort, t.name`;
+    WHERE tn.page_id = ${pageId} ${taxonomy ? sql`AND t.taxonomy = ${slugify(taxonomy)}` : sql``} ORDER BY t.taxonomy, t.sort, t.name`;
 }
 
 /** Find related page IDs ordered by number of shared terms. */

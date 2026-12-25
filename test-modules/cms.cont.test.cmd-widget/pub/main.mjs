@@ -1,5 +1,6 @@
 /* The panel's files widget in the page content. Edit mode only (it uses the admin api). */
 import { ctx } from '@qino/pub/qino.js';
+import { cms } from '@qino/m/cms/pub/js/cms.js';
 
 if (globalThis.qino?.cms?.editmode) {
   const [{ widget }, { SelectorObserver }] = await Promise.all([

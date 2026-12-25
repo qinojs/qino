@@ -29,6 +29,7 @@ const LEAVE = 5000;
 
 initNode("cont.my.tasks", (el, { signal }) => {
   let later;
+  signal.addEventListener("abort", () => clearTimeout(later));
   const reload = () => {
     clearTimeout(later);
     return cms.reloadNode(el.getAttribute("qcms-id"), { done: el.hasAttribute("data-done") });

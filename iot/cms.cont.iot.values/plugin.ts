@@ -1,5 +1,6 @@
 import { errMsg, html } from "@qino/qino";
 import { entities, providers } from "@qino/qino/iot";
+import { el } from "@qino/qino/u2";
 
 import type { Node } from "@qino/qino/cms";
 import type { Entity, Provider } from "@qino/qino/iot";
@@ -18,7 +19,7 @@ async function render(node: Node) {
       <td>${value.name}<br><code>${value.id}</code>
       <td><pre>${typeof value.state === "string" ? value.state : JSON.stringify(value.state, null, 2)}</pre>
       <td>${value.available ? t`Available` : t`Unavailable`}
-      <td>${value.updated ?? "—"}
+      <td>${el.time(value.updated)}
     </tr>`)}</tbody>
   </table>`;
   const section = async (row: Provider) => {

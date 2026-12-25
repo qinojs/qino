@@ -15,14 +15,14 @@ const apply = (mode) => {
   }
 };
 
-const saved = localStorage.getItem(KEY);
-if (saved && MODES.includes(saved)) apply(saved);
+let mode = MODES[0];
+try { mode = localStorage.getItem(KEY) || mode; } catch { /* storage blocked: for this page only */ }
+if (mode !== MODES[0] && MODES.includes(mode)) apply(mode);
 
 document.addEventListener("click", (e) => {
   const btn = e.target.closest(".wp-darkmode");
   if (!btn) return;
-  const cur = localStorage.getItem(KEY) || "light dark";
-  const next = MODES[(MODES.indexOf(cur) + 1) % MODES.length];
-  localStorage.setItem(KEY, next);
-  apply(next);
+  mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+  apply(mode);
+  try { localStorage.setItem(KEY, mode); } catch { /* as above */ }
 });

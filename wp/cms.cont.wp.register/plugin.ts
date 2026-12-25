@@ -32,34 +32,24 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       const username = String(vars.username ?? "").trim() || email;
       const password = String(vars.password ?? "");
 
-      if (!EMAIL_RE.test(email)) error = "Please enter a valid email address.";
-      else if (password.length < minLen) error = `Password must be at least ${minLen} characters.`;
+      if (!EMAIL_RE.test(email)) error = await t`Please enter a valid email address.`;
+      else if (password.length < minLen) error = await t`Password must be at least ${minLen} characters.`;
       else {
         const [taken, emailTaken] = await Promise.all([
           db.one`SELECT 1 FROM usr WHERE LOWER(TRIM(username)) = ${username.toLowerCase()}`,
           db.one`SELECT 1 FROM usr_contact WHERE type = ${"email"} AND address = ${email}`,
         ]);
         if (taken || emailTaken) {
-          error = "An account with this username or email already exists.";
+          error = await t`An account with this username or email already exists.`;
         } else {
-          const usrId = Number(await db.table("usr").insert({
-            username,
-            pw: await pwHash(password),
-            active: !requireApproval,
-            created: unixTime(),
-          }));
-          await db.table("usr_contact").insert({
-            usr_id: usrId,
-            type: "email",
-            address: email,
-            main: true,
-            created: unixTime(),
+          const pw = await pwHash(password), created = unixTime();
+          await db.transaction(async () => {
+            const usrId = Number(await db.table("usr").insert({ username, pw, active: !requireApproval, created }));
+            await db.table("usr_contact").insert({ usr_id: usrId, type: "email", address: email, main: true, created });
+            const grpName = String(node.settings.defaultGroup() || "").trim();
+            const grpId = grpName && await db.one`SELECT id FROM grp WHERE name = ${grpName}`;
+            if (grpId) await db.table("usr_grp").insert({ usr_id: usrId, grp_id: Number(grpId) });
           });
-          const grpName = String(node.settings.defaultGroup() || "").trim();
-          if (grpName) {
-            const grpId = await db.one`SELECT id FROM grp WHERE name = ${grpName}`;
-            if (grpId) await db.exec`INSERT INTO usr_grp (usr_id, grp_id) VALUES (${usrId}, ${Number(grpId)})`.catch(() => {});
-          }
           done = true;
         }
       }

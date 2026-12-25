@@ -139,6 +139,7 @@ export async function apply(
   if (typeof device !== "string" || !/^[a-z0-9_]+$/.test(device)) throw new ApiError(400, "Invalid device name");
   if ((await provider(app, source)).adapter !== template.adapter)
     throw new ApiError(400, `The template needs a ${template.adapter} provider`);
+  if ((await provider(app, id)).adapter !== "virtual") throw new ApiError(400, "Select a virtual provider");
   const fill = <T>(value: T): T => JSON.parse(JSON.stringify(value).replaceAll("{device}", device));
   const existing = new Set((await virtuals(app, id)).map((row) => row.name));
   const created: number[] = [];

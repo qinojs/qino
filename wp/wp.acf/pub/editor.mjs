@@ -209,7 +209,7 @@ function taxonomyField(f, label, data) {
       const field = ["checkbox", "radio"].includes(type)
         ? choices({ ...f, type, choices: options }, label, data)
         : control(label, data, f.name, multiple ? options : { "": "—", ...options }, { multiple, required: !!+f.required });
-      if (type === "select" && !+f.allow_null) field.lastChild.options[0].disabled = true;
+      if (type === "select" && !+f.allow_null) field.querySelector('option[value=""]').disabled = true;
       container.replaceChildren(field);
       const config = pageData();
       if (Number(f.save_terms) && config.wpAcf && !config.wpAcf.createTerms) {

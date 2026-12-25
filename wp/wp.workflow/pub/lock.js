@@ -10,7 +10,7 @@ if (cfg) {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
       body: JSON.stringify({ pageId: cfg.pageId, takeover }),
-    }).then((r) => r.json()).catch(() => null);
+    }).then((r) => r.ok ? r.json() : null).catch(() => null);
     if (!res) return;
     if (res.locked) {
       if (!banner) {

@@ -3,7 +3,7 @@ import { assertEquals } from "@qino/qino/tests";
 import { cart } from "@qino/qino/cms.shop";
 
 import { asVisitor, withShop } from "../../tests/app.ts";
-import type {} from "../plugin.ts"; // its column on the order
+import { api } from "../plugin.ts";
 
 import type { Order, Product } from "@qino/qino/cms.shop";
 
@@ -67,5 +67,29 @@ test("a percentage of the regular prices, an amount up to the order's cost, used
       await order.cancel();
       assertEquals(await app.db.query`SELECT code, value FROM shop_coupon ORDER BY code`, before, "a canceled cart gives nothing back");
     });
+  });
+});
+
+test("a coupon used up already is not taken, an order never costs less than nothing", async () => {
+  await withShop(["cms.shop.coupon"], async (app) => {
+    const table = app.db.table("shop_coupon");
+    await table.insert({ code: "EMPTY", title: "0", type: "money", value: 0 });
+    await table.insert({ code: "ONCE", title: "once", type: "percent", value: 10, once: true });
+    await table.insert({ code: "MUCH", title: "200", type: "percent", value: 200 });
+    const product = (await app.db.table("shop_product").get<Product>(10))!;
+    const anna = { name: "Anna", email: "anna@example.test", address: { addressCountry: "CH" } };
+    for (const ok of [true, false]) {
+      await asVisitor(app, async (ctx) => {
+        const order = (await cart(ctx))!;
+        await order.add(product);
+        await order.setParty("bill", anna);
+        const put = (code: string) => api.redeem.put!.execute({ code }, ctx);
+        assertEquals(await put("EMPTY"), { ok: false });
+        assertEquals(await put("MUCH"), { ok: true });
+        assertEquals(await off(order), -2450);
+        assertEquals(await put("ONCE"), { ok });
+        if (ok) await order.place();
+      });
+    }
   });
 });

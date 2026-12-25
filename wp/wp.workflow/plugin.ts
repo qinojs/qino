@@ -10,11 +10,10 @@ export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 export const settingsSchema = {
   properties: {
     enforceAuthorOwnership: { type: "boolean", default: false, description: "Restrict level-2 edit access on pages with an author to the author (level-3 admins/superusers bypass)." },
-    lockTtlSeconds: { type: "integer", default: 120, minimum: 30, maximum: 1800, description: "Concurrent edit lock duration in seconds." },
+    lockTtlSeconds: { type: "integer", default: 120, minimum: 60, maximum: 1800, description: "Concurrent edit lock duration in seconds." },
   },
 };
 
-const VALID_STATUS = new Set(["draft", "pending_review", "approved"]);
 const pendingPagesCache = new WeakMap<App, Promise<Set<number>>>();
 
 function getPendingPageIds(app: App): Promise<Set<number>> {
@@ -121,17 +120,13 @@ export const api: ApiTree = {
         description: "Update editorial status, author, or sticky flag",
         access: Access.USER,
         input: s.object({
-          status: s.optional(s.string()),
+          status: s.optional(s.enum(["draft", "pending_review", "approved"])),
           author_id: s.optional(s.number()),
           sticky: s.optional(s.boolean()),
         }),
         guard: canEdit,
         execute: async ({ pageId, status, author_id, sticky }: { pageId: number; status?: string; author_id?: number; sticky?: boolean }, ctx: Ctx) => {
-          const vals = await upsertPageMeta(ctx.app, pageId, {
-            status: status && VALID_STATUS.has(status) ? status : undefined,
-            authorId: author_id,
-            sticky,
-          });
+          const vals = await upsertPageMeta(ctx.app, pageId, { status, authorId: author_id, sticky });
           return { ok: true, page_id: pageId, ...vals };
         },
       },

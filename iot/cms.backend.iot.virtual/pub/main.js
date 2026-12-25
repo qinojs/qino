@@ -1,14 +1,15 @@
 import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
+import { t } from "@qino/pub/t.js";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("backend.iot.virtual", (el) => {
   const { execute, alert } = nodePanel(el, ["list"]);
 
-  el.addEventListener("click", (event) => {
+  el.addEventListener("click", async (event) => {
     const create = event.target.closest("[data-new-provider]");
     if (create) execute(create, { provider: "new" });
     const remove = event.target.closest("[data-remove]");
-    if (remove) execute(remove, { remove: Number(remove.dataset.remove) });
+    if (remove && await (await import("@qino/u2/js/dialog/dialog.js")).confirm(await t`Delete this virtual entity?`)) execute(remove, { remove: Number(remove.dataset.remove) });
   });
 
   el.addEventListener("submit", async (event) => {

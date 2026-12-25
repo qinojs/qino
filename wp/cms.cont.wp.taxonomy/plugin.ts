@@ -2,7 +2,7 @@ import { html, sql } from "@qino/qino";
 import { text as seoText } from "@qino/qino/cms.seo";
 import { el } from "@qino/qino/u2";
 
-import { assignTerm, ensureTerm, relatedPageIds, termsOfPage, unassignTerm } from "../wp.taxonomy/mod.ts";
+import { assignTerm, ensureTerm, relatedPageIds, slugify, termsOfPage, unassignTerm } from "../wp.taxonomy/mod.ts";
 
 import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -21,7 +21,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const t = node.app.t.in("cms.cont.wp.taxonomy");
   const page = await node.page();
   const mode = String(node.settings.mode() || "page-terms");
-  const taxonomy = String(node.settings.taxonomy() || "category");
+  const taxonomy = slugify(String(node.settings.taxonomy() || "category"));
   const archiveUrl = String(node.settings.archiveUrl() || "");
   const limit = Math.max(1, Number(node.settings.limit()) || 12);
   const edit = await node.edit();
