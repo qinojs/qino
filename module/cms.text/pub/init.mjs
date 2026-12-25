@@ -62,12 +62,12 @@ const showEditor = async el => {
   const dialog = await showDialog(parts, 'inset:auto 0 1rem 0');
   dialog.addEventListener('click',async e=>{
     if (!e.target.classList.contains('-translate')) return;
-    const btn = e.target;
-    const field = btn.closest('.-language').querySelector(':scope >[cmstxt]');
+    const btn = e.target, box = btn.closest('.-language');
+    const field = box.querySelector(':scope >[cmstxt]');
     const targetLang = field.getAttribute('cmslang');
     const sourceLang = btn.dataset.sourceLang;
     const { default: loading } = await import('@qino/pub/c1/loading.mjs');
-    const unmark = loading.mark(e.target.closest('.-language'));
+    const unmark = loading.mark(box);
     try {
       await api['cms.text'].text(tid).translate.post({ targetLang, sourceLang });
       const rows = await api['cms.text'].text(tid).get();

@@ -50,8 +50,7 @@ CmsVersViewer.prototype = {
     (document.querySelector('qino-cms')?.shadowRoot || body).append(this.container);
     if (!this.container.matches(':popover-open')) this.container.showPopover();
     if (innerWidth < 900) {
-      this.container.webkitRequestFullscreen?.();
-      this.container.requestFullscreen?.();
+      this.container.requestFullscreen?.() ?? this.container.webkitRequestFullscreen?.();
     }
     this.container.focus()
     this.container.style.pointerEvents = 'none';

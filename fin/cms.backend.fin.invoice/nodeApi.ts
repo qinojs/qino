@@ -86,9 +86,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
         : { ok: true, message };
     }
     if (action === "cancel") return { ok: !!await cancel(app, Number(id)), message: await t`Canceled.` };
-    if (action === "credit") {
-      return { ok: true, url: await pageUrl({ id: await creditNote(app, Number(id)) }) };
-    }
+    if (action === "credit") return { ok: true, url: await pageUrl({ id: await creditNote(app, Number(id)) }) };
     // what a credit note owes, onto the customer's credit: paid out, through the credit provider
     if (action === "tocredit") {
       const note = await app.db.row`SELECT * FROM invoice WHERE id = ${Number(id)}`;

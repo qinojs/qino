@@ -118,8 +118,7 @@ export async function saveRelationships(ctx: Ctx, pageId: number, items: Definit
         const links = ids(row.value == null ? [] : JSON.parse(String(row.value)));
         const add = targets.get(id);
         if (links.has(pageId) === add) continue;
-        if (add) links.add(pageId);
-        else links.delete(pageId);
+        add ? links.add(pageId) : links.delete(pageId);
         const list = [...links].map(String);
         const single = field.type === "post_object" && !Number(field.multiple);
         if (single && list.length > 1 || Number(field.max) > 0 && list.length > Number(field.max)) {

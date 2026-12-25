@@ -110,7 +110,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
     html`<th style="writing-mode:sideways-lr; width:2rem" title="${dbFile.table.name+"."+dbFile.name}">${dbFile.table.name}`);
 
   const u = ctx.req.url.toURL();
-  const trs = await Promise.all(rows.map(async (row) => {
+  const trs = rows.map(async (row) => {
     const f = await fm.file(row.id, row);
     const [exists, used] = await Promise.all([
       f.exists(),
@@ -130,7 +130,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
   <td>${row.access?"◼":""}
   <td>
     <button data-delete="${row.id}" class=u2-unstyle u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`;
-  }));
+  });
 
   return html.async`
 <thead><tr style="vertical-align:bottom">

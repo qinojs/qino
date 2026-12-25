@@ -241,7 +241,7 @@ function send(body: string, type: string): never {
 
 async function serveStatic(ctx: Ctx, path: string) {
   const indexnow = String(await ctx.app.settings.seo.indexnow ?? "").trim();
-  if (indexnow && isValidIndexNowKey(indexnow) && path === `${indexnow}.txt`) {
+  if (isValidIndexNowKey(indexnow) && path === `${indexnow}.txt`) {
     send(indexnow, "text/plain");
   }
   const files = await readSeoMap(ctx.app, "files");
@@ -414,7 +414,7 @@ export async function verifyLive(app: App, base: string) {
   const sitemapUrls = (sitemapRes.text.match(/<loc>/g) ?? []).length;
 
   const key = String(indexnow ?? "").trim();
-  const indexnowCheck = key && isValidIndexNowKey(key) ? await check(`${key}.txt`) : undefined;
+  const indexnowCheck = isValidIndexNowKey(key) ? await check(`${key}.txt`) : undefined;
   const fileChecks = await Promise.all(Object.keys(files).map(async (p) => {
     const r = await check(p);
     return { path: p, status: r.status, ok: r.ok };

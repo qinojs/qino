@@ -56,14 +56,9 @@ export function renderFrame(ctx, project, t, resolveSource, opts = {}) {
   ctx.restore();
 }
 
-let scratchA = null;
-let scratchB = null;
+const scratches = [null, null];
 function renderClipToScratch(slot, clip, t, stageW, stageH, outW, outH, resolveSource) {
-  let c = slot === 0 ? scratchA : scratchB;
-  if (!c) {
-    c = typeof document !== "undefined" ? document.createElement("canvas") : new OffscreenCanvas(outW, outH);
-    if (slot === 0) scratchA = c; else scratchB = c;
-  }
+  const c = scratches[slot] ??= typeof document !== "undefined" ? document.createElement("canvas") : new OffscreenCanvas(outW, outH);
   if (c.width !== outW || c.height !== outH) { c.width = outW; c.height = outH; }
   const sctx = c.getContext("2d");
   sctx.save();

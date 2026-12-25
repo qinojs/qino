@@ -34,7 +34,7 @@ async function suffix(app: App) {
   return (await address.catch((e) => { addresses.delete(app); throw e; })).split("*")[1].replace(/\/$/, "");
 }
 
-async function render(node: Node, { ctx }: { ctx: Ctx }) {
+function render(node: Node, { ctx }: { ctx: Ctx }) {
   u2.assets(ctx, ["class/card/card.css", "class/table/table.css"]);
   return html.async`<div class=u2-card>${body(node, ctx)}</div>`;
 }

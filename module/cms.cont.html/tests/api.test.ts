@@ -107,13 +107,11 @@ test("cms.cont.html api: rejects nodes of another module", async () => {
 test("cms.cont.html api: code needs edit access, read access is not enough", async () => {
   const dir = await fs.tempDir() + "/";
   try {
-    for (const access of [1]) {
-      const ctx = fakeCtx(dir, name, access);
-      await assertRejects(
-        () => requestStorage.run(ctx as any, () => invoke(api, "GET", "/node/7/codefiles/css")),
-        AccessError,
-      );
-    }
+    const ctx = fakeCtx(dir, name, 1);
+    await assertRejects(
+      () => requestStorage.run(ctx as any, () => invoke(api, "GET", "/node/7/codefiles/css")),
+      AccessError,
+    );
   } finally {
     await fs.remove(dir, { recursive: true });
   }

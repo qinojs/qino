@@ -229,8 +229,8 @@ cms.fileBrowser = class {
     dialog.addEventListener('change', e => {
       const label = e.target.closest('label[itemid]');
       if (!label) return;
-      if (e.target.checked) picked.set(label.getAttribute('itemid'), pick(label));
-      else picked.delete(label.getAttribute('itemid'));
+      const id = label.getAttribute('itemid');
+      e.target.checked ? picked.set(id, pick(label)) : picked.delete(id);
       showPicked();
     });
     new MutationObserver(sync).observe(dialog.querySelector('u2-tabs'), { childList: true, subtree: true }); // re-rendered lists

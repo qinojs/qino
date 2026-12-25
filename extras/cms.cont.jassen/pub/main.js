@@ -354,14 +354,7 @@ initNode("cont.jassen", (box, { signal }) => {
 
   async function enterFullscreen() {
     if (document.fullscreenElement === stage || fakeFullscreen) return;
-    if (stage.requestFullscreen) {
-      try {
-        await stage.requestFullscreen();
-      } catch {
-        fakeFullscreen = true;
-        stage.classList.add("-is-fullscreen");
-      }
-    } else {
+    if (!await stage.requestFullscreen?.().then(() => true, () => false)) {
       fakeFullscreen = true;
       stage.classList.add("-is-fullscreen");
     }

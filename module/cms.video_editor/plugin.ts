@@ -111,7 +111,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
         if (!upload) return;
 
         const fileId = Number(ctx.req.query.file_id ?? 0);
-        if (!isTrustedOrigin(ctx.req) || !await isWritable(ctx, fileId)) { ctx.res.status = 403; throw new Output({ error: "not allowed" }); }
+        if (!isTrustedOrigin(ctx.req) || !await isWritable(ctx, fileId)) throw new Output({ error: "not allowed" }, { status: 403 });
 
         const dbFile = await app.dbFiles.file(fileId);
         upload.name = dbFile.name || upload.name; // preserve file name

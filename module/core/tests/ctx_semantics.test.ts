@@ -21,13 +21,13 @@ test("req paths: appPath is decoded, without base prefix and query", async () =>
 test("req paths: requests outside appUrl are rejected", async () => {
   for (const path of ["/application/page", "/other/"]) {
     const err = await assertRejects(() => testContext({ url: "http://qino.test" + path, appUrl: "/app/" }), Output);
-    assertEquals((err as Output).status, 404);
+    assertEquals(err.status, 404);
   }
 });
 
 test("ctx paths: malformed percent-encoding rejects with a 400 Output", async () => {
   const err = await assertRejects(() => testContext({ url: "http://qino.test/%zz" }), Output);
-  assertEquals((err as Output).status, 400);
+  assertEquals(err.status, 400);
 });
 
 test("ctx query: first value wins, frozen, prototype-safe", async () => {

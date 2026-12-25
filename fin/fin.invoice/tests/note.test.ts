@@ -11,7 +11,7 @@ test("internal note: ours alone, never printed, changeable once issued; a revisi
     await issue(app, id);
     const note = () => app.db.one`SELECT internal_note FROM invoice WHERE id = ${id}`;
     assertEquals(await note(), "paid in cash, ask Anna");
-    assertEquals(String(await document(app, id)).includes("ask Anna"), false); // never printed
+    assertEquals((await document(app, id)).includes("ask Anna"), false); // never printed
     await update(app, id, { internalNote: "  agreed by phone  " }); // issued: the note still changes
     assertEquals(await note(), "agreed by phone");
     await assertRejects(() => update(app, id, { internalNote: "x", text: "y" })); // nothing else does

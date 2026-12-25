@@ -31,7 +31,7 @@ initNode('cont.search', (box) => {
         if (run !== state.latest) return; // a newer term is on its way
         box.querySelector('[cms-part=hits]').innerHTML = hits;
         const url = new URL(location.href);
-        if (search) url.searchParams.set(QUERY, search); else url.searchParams.delete(QUERY);
+        search ? url.searchParams.set(QUERY, search) : url.searchParams.delete(QUERY);
         history.replaceState(history.state, '', url);
       }).catch(console.error);
     }, 250);

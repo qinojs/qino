@@ -19,7 +19,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
   const total = performance.now() - t0;
 
   const terms = words(term), re = terms.length ? new RegExp(`(${terms.map(RegExp.escape).join("|")})`, "ig") : null;
-  const tables = await Promise.all(results.map((result) => renderTable(app, result, re)));
+  const tables = results.map((result) => renderTable(app, result, re));
   const summary = !term
     ? html.async`<small>${t`Indexed fields are searched by word prefix (fulltext where available); tables with fewer than ${SMALL_ROWS} rows are scanned for substrings.`}</small>`
     : html.async`<small>${results.length} ${t`tables with hits`} · ${total.toFixed(1)} ms</small>`;
@@ -90,6 +90,6 @@ function snippet(text: string, re: RegExp | null) {
 
 /** Wrap every search word in <mark>; the parts stay escaped by html``. */
 function mark(text: string, re: RegExp | null) {
-  if (!re) return html`${text}`;
+  if (!re) return text;
   return html.join(text.split(re).map((part, i) => i % 2 ? html`<mark>${part}</mark>` : part));
 }

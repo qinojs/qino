@@ -184,8 +184,9 @@ export async function render(node: Node): Promise<HtmlString> {
         <input type=search data-table-search placeholder="Search tables…">
         <button data-action=clean-orphans-all u2-confirm="Apply every declared cascade/set-null rule to one batch of orphan references?">Clean orphans</button>
         <button data-action=validate-all u2-confirm="Validate all tables not marked as large? This may take a while.">Validate all</button>
-        ${db.dialect !== "sqlite" ? html`<button data-action=optimize-all u2-confirm="Optimize all supported tables that are not marked as large? This may lock tables.">Optimize all</button>` : ""}
-        ${db.dialect === "sqlite" ? html`<button data-action=vacuum u2-confirm="Vacuum the complete SQLite database? This can take a long time, needs free disk space and blocks the database.">Vacuum database</button>` : ""}
+        ${db.dialect === "sqlite"
+          ? html`<button data-action=vacuum u2-confirm="Vacuum the complete SQLite database? This can take a long time, needs free disk space and blocks the database.">Vacuum database</button>`
+          : html`<button data-action=optimize-all u2-confirm="Optimize all supported tables that are not marked as large? This may lock tables.">Optimize all</button>`}
       </div>
     </div>
     <u2-table style="padding:0;max-height:80vh;overflow:auto">

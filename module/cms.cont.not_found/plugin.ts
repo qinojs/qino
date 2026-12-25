@@ -39,12 +39,10 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const home = await node.cms.nodeByPath(["home"]);
   if (home && await home.isReadable()) pages.add(home.id);
 
-  const listItems = [...pages].map((id) => html.async`<li>${node.cms.link(id)}`);
-
   return html.async`<div>
   <div class=u2-width>
     ${node.cms.text(node, "main", { initial: INITIAL })}
-    <ul>${listItems}</ul>
+    <ul>${[...pages].map((id) => html.async`<li>${node.cms.link(id)}`)}</ul>
     ${renderEditBox(node, ctx)}
   </div>
 </div>`;

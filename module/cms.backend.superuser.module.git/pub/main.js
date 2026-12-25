@@ -35,8 +35,7 @@ initNode("backend.superuser.module.git", (el) => {
     await alert(r?.message || await t`Done.`);
     if (!r?.ok) return;
     if (r.restarting) {
-      if (await untilBack()) location.reload();
-      else await alert(await t`The server did not come back.`);
+      await untilBack() ? location.reload() : await alert(await t`The server did not come back.`);
       return;
     }
     cms.reloadNode(nid);

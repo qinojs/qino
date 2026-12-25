@@ -30,10 +30,7 @@ initNode("backend.config.locale.currency", (el) => {
     button.disabled = true;
     const res = await node.api.post({ now: 1 }).catch(() => null);
     button.disabled = false;
-    if (res?.error) {
-      await alert(res.error);
-      return;
-    }
+    if (res?.error) return alert(res.error);
     cms.reloadNode(nid);
   });
 });

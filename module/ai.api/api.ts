@@ -50,7 +50,8 @@ export const api: ApiTree = {
     if (typeof input.text !== "string" && !(Array.isArray(input.text) && input.text.every((t) => typeof t === "string"))) throw new ApiError(400, "text: a string or strings");
     return ai.translate(ctx.app, input as any, opts as any);
   }),
-  decide: post(
+  decide: capability(
+    ai.decide,
     "Pick one of the options (classify, route, judge); without options a yes/no question. content: a string or " +
       "parts with images. Returns { choice, probabilities, confidence }; several questions at once: that by name",
     {
@@ -58,9 +59,7 @@ export const api: ApiTree = {
       question: s.optional(s.string()),
       options: s.optional(s.any()).describe("Names, or { name: what it means }; none: yes/no"),
       questions: s.optional(s.record(s.object({ question: s.optional(s.string()), options: s.optional(s.any()) }))).describe("Several at once, by name"),
-      opts,
     },
-    ({ opts, ...input }, ctx) => ai.decide(ctx.app, input as any, opts as any),
   ),
   embed: post("Embedding vectors for texts", { texts: s.array(s.string()), purpose: s.optional(s.string()), opts }, ({ opts, purpose, texts }, ctx) => {
     if (purpose !== undefined && purpose !== "index" && purpose !== "query") throw new ApiError(400, "purpose: index or query");

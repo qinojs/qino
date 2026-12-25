@@ -61,14 +61,12 @@ function elementDistance(el,x,y) {
   const isInside = !(y < rect.top || y > rect.bottom || x < rect.left || x > rect.right);
   if (isInside) {
     distance = Math.min(distanceX,distanceY); // 0?
+  } else if (y > rect.top && y < rect.bottom) { // in Y
+    distance = distanceX;
+  } else if (x > rect.left && x < rect.right) { // in X
+    distance = distanceY;
   } else {
-    if (y > rect.top && y < rect.bottom) { // in Y
-      distance = distanceX;
-    } else if (x > rect.left && x < rect.right) { // in X
-      distance = distanceY;
-    } else {
-      distance = Math.hypot(distanceX, distanceY);
-    }
+    distance = Math.hypot(distanceX, distanceY);
   }
   return { distance, isInside };
 }

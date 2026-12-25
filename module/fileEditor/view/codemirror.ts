@@ -21,33 +21,17 @@ export default async function codemirrorView(file: string): Promise<string> {
   ctx.res.csp["script-src"][CDN] = true;
   ctx.res.csp["style-src"][CDN] = true;
 
-  styles.add(`${CDN}/lib/codemirror.${MIN}css`);
-  styles.add(`${CDN}/theme/eclipse.${MIN}css`);
-
-  legacyScripts.add(`${CDN}/lib/codemirror.${MIN}js`);
-
-  legacyScripts.add(`${CDN}/addon/hint/show-hint.${MIN}js`);
-  styles.add(`${CDN}/addon/hint/show-hint.${MIN}css`);
-  legacyScripts.add(`${CDN}/addon/hint/javascript-hint.${MIN}js`);
-
-  legacyScripts.add(`${CDN}/addon/scroll/annotatescrollbar.${MIN}js`);
-  legacyScripts.add(`${CDN}/addon/search/matchesonscrollbar.${MIN}js`);
-  legacyScripts.add(`${CDN}/addon/search/searchcursor.${MIN}js`);
-  legacyScripts.add(`${CDN}/addon/search/match-highlighter.${MIN}js`);
-
-  legacyScripts.add(`${CDN}/addon/fold/xml-fold.${MIN}js`);
-  legacyScripts.add(`${CDN}/addon/edit/matchtags.${MIN}js`);
-
-  legacyScripts.add(`${CDN}/addon/edit/trailingspace.${MIN}js`);
-
-  legacyScripts.add(`${CDN}/mode/xml/xml.${MIN}js`);
-  legacyScripts.add(`${CDN}/mode/javascript/javascript.${MIN}js`);
-  legacyScripts.add(`${CDN}/mode/css/css.${MIN}js`);
-  legacyScripts.add(`${CDN}/mode/clike/clike.${MIN}js`);
-  legacyScripts.add(`${CDN}/mode/php/php.${MIN}js`);
-  legacyScripts.add(`${CDN}/mode/htmlmixed/htmlmixed.${MIN}js`);
-
-  legacyScripts.add(`${CDN}/keymap/sublime.${MIN}js`);
+  for (const s of ["lib/codemirror", "theme/eclipse", "addon/hint/show-hint"]) styles.add(`${CDN}/${s}.${MIN}css`);
+  for (const s of [
+    "lib/codemirror",
+    "addon/hint/show-hint", "addon/hint/javascript-hint",
+    "addon/scroll/annotatescrollbar", "addon/search/matchesonscrollbar",
+    "addon/search/searchcursor", "addon/search/match-highlighter",
+    "addon/fold/xml-fold", "addon/edit/matchtags", "addon/edit/trailingspace",
+    "mode/xml/xml", "mode/javascript/javascript", "mode/css/css",
+    "mode/clike/clike", "mode/php/php", "mode/htmlmixed/htmlmixed",
+    "keymap/sublime",
+  ]) legacyScripts.add(`${CDN}/${s}.${MIN}js`);
 
   scripts.add(moduleUrl + "fileEditor/pub/main.mjs");
   styles.add(moduleUrl + "fileEditor/pub/main.css");

@@ -23,7 +23,7 @@ export function renderTables(app: App, db: any, modules: Map<string, any>, table
   return table ? tableDetail(app, db, modules, table) : tableOverview(app, db);
 }
 
-async function tableOverview(app: App, db: any) {
+function tableOverview(app: App, db: any) {
   const t = app.t;
   const tables = sortTableNames(Object.keys(db.tables)).map((name) => db.tables[name]);
   const schemaProps = db.schema.properties;
@@ -31,8 +31,7 @@ async function tableOverview(app: App, db: any) {
   const u = getCtx().req.url.toURL();
   u.searchParams.set("view", "tables");
 
-  const rows = await Promise.all(
-    tables.map(async (table: any) => {
+  const rows = tables.map(async (table: any) => {
       const [fields, status] = await Promise.all([table.init(), tableStatus(db, table.name).catch(() => null)]);
       const schemaFields: Record<string, any> = schemaProps[table.name]?.additionalProperties?.properties ?? {};
       const uncovered = [...fields.keys()].filter(f => !(f in schemaFields)).length;
@@ -52,8 +51,7 @@ async function tableOverview(app: App, db: any) {
         <td style="text-align:right">${fields.size}
         <td data-value="${primaries.length}">${primaryBadge}
         <td>${statusBadge(app, table.name in schemaProps, uncovered)}`;
-    })
-  );
+  });
 
   return html.async`<div class=u2-card>
     <div class=-head>${t`Tables`} (${tables.length})</div>

@@ -69,9 +69,9 @@ test("loginFromRequest: an expired session signs in again only where the login i
     await app.db.table("client").update(1, { usr_id: 7 });
     await app.db.table("client_usr").insert({ client_id: 1, usr_id: 7, save_login: false });
     const client = await app.db.table("client").rowBy("id", 1); // loaded, as in a request
-    const { query } = app.db;
+    const query = app.db.query.bind(app.db);
     let queries = 0;
-    app.db.query = function (this: typeof app.db, ...args: any[]) { queries++; return (query as any).apply(this, args); } as typeof query;
+    app.db.query = ((...args: Parameters<typeof query>) => (queries++, query(...args))) as typeof query;
     await loginFromRequest(ctx);
     assertEquals([client, ctx.userId, queries], [ctx.client, 0, 1]);
 

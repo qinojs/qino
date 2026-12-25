@@ -40,7 +40,5 @@ export async function migrateLegacyPageSettings(app: App): Promise<void> {
         migrated++;
     }
 
-    if (migrated) {
-        console.log(`[cms] migrated ${migrated} legacy page settings into page.settings`);
-    }
+    if (migrated) console.log(`[cms] migrated ${migrated} legacy page settings into page.settings`);
 }

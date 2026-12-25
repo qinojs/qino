@@ -573,3 +573,5 @@ Vorschlag: ein Modul kann Felder nennen, die nicht ins Protokoll gehören.
 ### Gemeinsamer `extractText`-Helfer für `string | Part[]` in `@qino/qino/ai`
 
 Text aus `string | Part[]` zu extrahieren ist viermal dupliziert ([openai.ts#L57](../../module/ai/lib/openai.ts#L57), [ai.agent/lib/search.ts#L12](../../module/ai.agent/lib/search.ts#L12), [ai.agent.sleep/lib/sleep.ts#L86](../../module/ai.agent.sleep/lib/sleep.ts#L86), [ai.chatgpt/lib/response.ts#L28](../../module/ai.chatgpt/lib/response.ts#L28)). Ein kleiner Helfer in `module/ai` räumt die vier Kopien weg.
+
+- **Löschaktionen in `error_report` aus `render()` lösen** · [cms.backend.superuser.error_report/plugin.ts#L52-L59](../../module/cms.backend.superuser.error_report/plugin.ts#L52-L59) führt destruktive Deletes (`delete`, `deleteGroup`, `deleteMatching`) über `node.html.post({ vars })` ([main.js#L16](../../module/cms.backend.superuser.error_report/pub/main.js#L16)) direkt in `render()` aus statt über `cms.node.api`.

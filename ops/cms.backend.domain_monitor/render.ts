@@ -299,7 +299,7 @@ function smtpCell(row: DomainRow) {
 function frequencySelect(row: DomainRow) {
   const selected = row.check_frequency ?? "disabled";
   return html`<select data-frequency data-domain="${row.domain}" title="Automatic checks">${
-    html.join(FREQUENCIES.map((value) => html`<option value="${value}" ${selected === value ? "selected" : ""}>${value === "disabled" ? "off" : value}`))
+    FREQUENCIES.map((value) => html`<option value="${value}" ${selected === value ? "selected" : ""}>${value === "disabled" ? "off" : value}`)
   }</select>`;
 }
 

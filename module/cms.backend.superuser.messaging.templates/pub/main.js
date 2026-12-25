@@ -12,8 +12,7 @@ function report(el, entries) {
   for (const e of entries) {
     const key = `${e.level}|${e.what}|${e.why}`;
     const hit = seen.get(key);
-    if (hit) hit.count++;
-    else seen.set(key, { ...e, count: 1 });
+    hit ? hit.count++ : seen.set(key, { ...e, count: 1 });
   }
   const ul = document.createElement("ul");
   for (const e of [...seen.values()].sort((a, b) => rank[a.level] - rank[b.level])) {

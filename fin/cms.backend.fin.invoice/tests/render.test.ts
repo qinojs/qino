@@ -184,7 +184,7 @@ test("a credit note is made from an invoice, and what it owes goes onto the cust
     const made = await as(() => api(node, { action: { action: "credit", id: String(id) } })) as Answer;
     const note = Number(new URL(made.url!, "http://-").searchParams.get("id"));
     await issue(app, note);
-    const page = String(await as(() => inRequest(app, `${base}?id=${note}`, (ctx) => render(node, { ctx }))));
+    const page = String(await inRequest(app, `${base}?id=${note}`, (ctx) => render(node, { ctx })));
     for (const part of ["data-action=tocredit", "Paid back"]) assertStringIncludes(page, part);
     await as(() => api(node, { action: { action: "tocredit", id: String(note) } }));
     assertEquals((await app.db.row`SELECT status FROM invoice WHERE id = ${note}`)?.status, "paid");

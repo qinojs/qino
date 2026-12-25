@@ -82,16 +82,13 @@ export async function send(node: Node): Promise<HtmlString> {
       GROUP BY c.usr_id, u.username
       ORDER BY u.username`,
   ]);
-  const groupOptions = groupRows.map((g) => html`<option value="grp:${g.id}">${g.name} (${g.chats})</option>`);
-  const userOptions = userRows.map((u) => html`<option value="usr:${u.usr_id}">${u.username ?? "#" + u.usr_id} (${u.chats})</option>`);
-
   return html.async`<div class=-head>${t`Send message`}</div>
   <form class="-body u2-stack">
     <u2-fields>
       ${t`To`} <select name=to>
         <option value=all>${t`Everyone linked`}</option>
-        <optgroup label="${t`Groups`}">${groupOptions}</optgroup>
-        <optgroup label="${t`Users`}">${userOptions}</optgroup>
+        <optgroup label="${t`Groups`}">${groupRows.map((g) => html`<option value="grp:${g.id}">${g.name} (${g.chats})</option>`)}</optgroup>
+        <optgroup label="${t`Users`}">${userRows.map((u) => html`<option value="usr:${u.usr_id}">${u.username ?? "#" + u.usr_id} (${u.chats})</option>`)}</optgroup>
       </select>
       ${t`Text`} <textarea name=text required rows=3></textarea>
       ${t`HTML`} <input type=checkbox name=html>

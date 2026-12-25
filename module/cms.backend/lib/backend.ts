@@ -21,7 +21,6 @@ export async function checkInstalled(app: App): Promise<Node | undefined> {
     const page = await root.child("backend", {
       module: "cms.layout.backend",
       access: 0,
-      offline: 0,
       visible: false,
       searchable: false,
       sort: 20,
@@ -51,7 +50,6 @@ export async function install(app: App, module: string, titles?: Record<string, 
         const cont = await (await parent.createChild({
           module: "cms.layout.backend",
           access: 0,
-          offline: 0,
           visible: true,
         })).cont("1");
         await cont.set("module", mod);

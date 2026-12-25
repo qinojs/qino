@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { requestStorage } from "@qino/qino";
 import { assertEquals, testContext } from "@qino/qino/tests";
 
-import "../plugin.ts";
 import { Node } from "../lib/Node.ts";
 
 test("Node.htmlPrepared escapes module name inside qcms-mod attribute", async () => {

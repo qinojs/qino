@@ -10,7 +10,7 @@ import type { Node } from "@qino/qino/cms";
 
 type ViewKey = "tables" | "diff" | "modules" | "conflicts";
 
-export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
+export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const app = node.app;
   const { db, t } = app;
   const modules = app.modules.all();
@@ -26,10 +26,10 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
 
   const u = ctx.req.url.toURL(); u.searchParams.delete("table");
   const labels = { tables: t`Tables`, diff: t`Diff`, modules: t`Modules`, conflicts: t`Conflicts` };
-  const nav = await Promise.all(Object.entries(labels).map(([key, label]) => {
+  const nav = Object.entries(labels).map(([key, label]) => {
     u.searchParams.set("view", key);
     return html.async`<a class="-nav-item${view === key ? " -active" : ""}" href="${u.search}">${label}</a>`;
-  }));
+  });
 
   const content = (dispatch[view] ?? dispatch.tables)();
 

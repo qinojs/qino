@@ -380,8 +380,7 @@ function hidden(url: URL, own: string[]) {
 function paramUrl(url: URL, params: Record<string, string>) {
   const next = new URL(url);
   for (const [key, value] of Object.entries(params)) {
-    if (value) next.searchParams.set(key, value);
-    else next.searchParams.delete(key);
+    value ? next.searchParams.set(key, value) : next.searchParams.delete(key);
   }
   return next.pathname + next.search;
 }

@@ -204,8 +204,7 @@ export class Connection {
     const state = change.new_state, current = this.#states.get(change.entity_id);
     // A snapshot may already contain a later observation than a buffered event.
     if (state && current && Date.parse(state.last_updated) < Date.parse(current.last_updated)) return;
-    if (state) this.#states.set(change.entity_id, state);
-    else this.#states.delete(change.entity_id);
+    state ? this.#states.set(change.entity_id, state) : this.#states.delete(change.entity_id);
     reported(this.#app, this.#provider, change.entity_id, state ? entityOf(state) : null,
       change.old_state ? entityOf(change.old_state) : null).catch((e) => console.error("iot:input listener:", e));
   }

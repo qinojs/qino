@@ -304,11 +304,7 @@ async function migrateJsonTable(app: App, table: "usr" | "sess"): Promise<number
   const rows = await app.db.query`SELECT id, settings FROM ${sql.id(table)} WHERE settings IS NOT NULL AND settings != ''`;
   for (const row of rows) {
     let data;
-    try {
-      data = JSON.parse(String(row.settings));
-    } catch {
-      continue;
-    }
+    try { data = JSON.parse(String(row.settings)); } catch { continue; }
     if (!moveJsonPath(data, ["qg", "lang_ns"], ["core", "lang_ns"])) continue;
     await app.db.exec`UPDATE ${sql.id(table)} SET settings = ${JSON.stringify(data)} WHERE id = ${row.id}`;
     changed++;

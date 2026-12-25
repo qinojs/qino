@@ -76,7 +76,7 @@ async function renderRow(app: App, job: JobStatus) {
     <td>${u2.el.time(job.lastStarted, { second: true })}
     <td>${u2.el.time(job.lastFinished, { second: true })}
     <td>${u2.el.time(job.lastSuccess, { second: true })}
-    <td>${job.durationMs == null ? "–" : html`${job.durationMs} ms`}
+    <td>${job.durationMs == null ? "–" : `${job.durationMs} ms`}
     <td>${job.failures}
     <td>${action}`;
 }
@@ -91,7 +91,7 @@ async function stateInfo(app: App, job: JobStatus, due: boolean) {
 }
 
 function cadence(job: JobStatus) {
-  if (!job.active) return html`–`;
+  if (!job.active) return "–";
   const every = typeof job.every === "number" ? duration(job.every) : job.every;
   const at = typeof job.every === "number" ? "" : ` · at ${atText(job)}`;
   const jitter = job.jitter ? ` · jitter ±${duration(job.jitter)}` : "";

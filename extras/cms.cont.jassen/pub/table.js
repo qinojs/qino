@@ -341,28 +341,6 @@ export class CardTableCanvas {
     });
   }
 
-  #drawPillButton(ctx, cx, cy, label, highlight = false) {
-    ctx.save();
-    ctx.font = "700 11px system-ui, sans-serif";
-    const w = Math.max(72, ctx.measureText(label).width + 22);
-    const h = 26;
-    const x = cx - w / 2;
-    const y = cy - h / 2;
-    ctx.fillStyle = highlight ? "rgba(234, 179, 8, 0.94)" : "rgba(15, 23, 18, 0.86)";
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 13);
-    ctx.fill();
-    ctx.strokeStyle = highlight ? "#fef08a" : "rgba(255,255,255,0.28)";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    ctx.fillStyle = highlight ? "#1c1917" : "#f8fafc";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(label, cx, cy + 0.5);
-    ctx.restore();
-    return { x, y, w, h };
-  }
-
   #drawCenter(ctx, state, deckId, cw, ch, now) {
     let animating = false;
     const cx = this.#width * 0.5;
@@ -403,12 +381,12 @@ export class CardTableCanvas {
         if (canAct) {
           const py = cy + pileH * 0.5 + 22;
           if (!state.knockerId) {
-            const rAll = this.#drawPillButton(ctx, cx - 58, py, "Alle 3 tauschen", false);
+            const rAll = drawPillButton(ctx, cx - 58, py, "Alle 3 tauschen", false);
             this.#actionPills.push({ ...rAll, run: () => this.#onSwap?.("", -1) });
-            const rKnock = this.#drawPillButton(ctx, cx + 62, py, "Klopfen", true);
+            const rKnock = drawPillButton(ctx, cx + 62, py, "Klopfen", true);
             this.#actionPills.push({ ...rKnock, run: () => this.#onPass?.() });
           } else {
-            const rAll = this.#drawPillButton(ctx, cx, py, "Alle 3 tauschen", true);
+            const rAll = drawPillButton(ctx, cx, py, "Alle 3 tauschen", true);
             this.#actionPills.push({ ...rAll, run: () => this.#onSwap?.("", -1) });
           }
         }
@@ -545,7 +523,7 @@ export class CardTableCanvas {
     const top = pile.at(-1);
     if (top) {
       if (state.mode === "aloechlen" && state.turnPlayerId === state.me?.id && !state.winnerId) {
-        const passRect = this.#drawPillButton(ctx, pileCx, cy + pileH * 0.56 + 12, "Passen", false);
+        const passRect = drawPillButton(ctx, pileCx, cy + pileH * 0.56 + 12, "Passen", false);
         this.#actionPills.push({ ...passRect, run: () => this.#onPass?.() });
       } else {
         const text = state.trickComplete
@@ -754,23 +732,19 @@ export class CardTableCanvas {
     return null;
   }
 
-  #inRect(px, py, r) {
-    return !!(r && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
-  }
-
   #bindEvents() {
     this.#canvas.addEventListener("pointerdown", (e) => {
       unlockAudio();
       const { x, y } = this.#point(e);
       for (const pill of this.#actionPills) {
-        if (this.#inRect(x, y, pill)) {
+        if (inRect(x, y, pill)) {
           navigator.vibrate?.(10);
           pill.run();
           return;
         }
       }
       if (this.#state?.mode === "hoseabe" && this.#selectedId) {
-        const tHit = this.#tableCardRects.find((r) => this.#inRect(x, y, r));
+        const tHit = this.#tableCardRects.find((r) => inRect(x, y, r));
         if (tHit) {
           const cid = this.#selectedId;
           this.#selectedId = null;
@@ -796,11 +770,11 @@ export class CardTableCanvas {
         this.#schedule();
         return;
       }
-      if (this.#inRect(x, y, this.#drawRect)) {
+      if (inRect(x, y, this.#drawRect)) {
         this.#onDraw?.();
         return;
       }
-      if (this.#state?.trickComplete && this.#inRect(x, y, this.#pileRect)) {
+      if (this.#state?.trickComplete && inRect(x, y, this.#pileRect)) {
         this.#onTake?.();
         return;
       }
@@ -824,7 +798,7 @@ export class CardTableCanvas {
         const next = hit?.card.id ?? null;
         if (next !== this.#hoverId) {
           this.#hoverId = next;
-          this.#canvas.style.cursor = next || this.#inRect(x, y, this.#drawRect) ? "pointer" : "default";
+          this.#canvas.style.cursor = next || inRect(x, y, this.#drawRect) ? "pointer" : "default";
           this.#schedule();
         }
       }
@@ -857,3 +831,27 @@ export class CardTableCanvas {
     this.#canvas.addEventListener("pointercancel", finishDrag);
   }
 }
+
+function drawPillButton(ctx, cx, cy, label, highlight = false) {
+  ctx.save();
+  ctx.font = "700 11px system-ui, sans-serif";
+  const w = Math.max(72, ctx.measureText(label).width + 22);
+  const h = 26;
+  const x = cx - w / 2;
+  const y = cy - h / 2;
+  ctx.fillStyle = highlight ? "rgba(234, 179, 8, 0.94)" : "rgba(15, 23, 18, 0.86)";
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 13);
+  ctx.fill();
+  ctx.strokeStyle = highlight ? "#fef08a" : "rgba(255,255,255,0.28)";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = highlight ? "#1c1917" : "#f8fafc";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, cx, cy + 0.5);
+  ctx.restore();
+  return { x, y, w, h };
+}
+
+const inRect = (px, py, r) => !!(r && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);

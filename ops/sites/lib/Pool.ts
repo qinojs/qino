@@ -390,7 +390,7 @@ export class Pool {
   async copy({ name, to }: Args): Promise<{ name: string; url: string }> {
     const site = await this.#get(name);
     return this.#add(String(to), { ...site.info, created: Date.now(), mails: 0 }, async (draft) => {
-      await this.#clone(site.dir, draft, async (db) => {
+      await clone(site.dir, draft, async (db) => {
         // links, sessions and remembered devices of the one must not open the other
         await this.#withoutAi(db);
         const tables = await db.listTables();
@@ -399,20 +399,6 @@ export class Pool {
           AND basis IN (SELECT id FROM qg_setting WHERE ${sql.id("offset")} = 'core')`;
       });
     });
-  }
-
-  /** The files and a consistent copy of the database, while the site goes on. */
-  async #clone(from: string, to: string, change: (db: Db) => Promise<unknown>) {
-    if (await exists(from + DB)) {
-      const { DatabaseSync, backup } = await import("node:sqlite");
-      // online backup instead of VACUUM INTO: Deno 2.9.10 sets SQLITE_LIMIT_ATTACHED=0
-      const src = new DatabaseSync(from + DB, { readOnly: true });
-      try { await backup(src, to + DB); } finally { src.close(); }
-      await using copy = new Db(`sqlite:${to}${DB}`);
-      await change(copy);
-    }
-    const skip = new Set(["cache", "tmp", INFO, DB, DB + "-wal", DB + "-shm"]);
-    for (const entry of await readdir(from)) if (!skip.has(entry)) await cp(from + entry, to + entry, { recursive: true });
   }
 
   /** `locked`, and the limits `mb`, `mails` and `ai` (USD a month, kept by the proxy); null is the default. */
@@ -452,7 +438,7 @@ export class Pool {
     try {
       const to = `${draft}/${site.name}/`;
       await mkdir(to);
-      await this.#clone(site.dir, to, async (db) => {
+      await clone(site.dir, to, async (db) => {
         await this.#withoutAi(db); // it would go on at the pool's expense
         await db.exec`UPDATE module SET url = ${PACKED} || substr(url, ${ROOT.length + 1}) WHERE url LIKE ${ROOT + "%"}`;
       });
@@ -504,6 +490,20 @@ export class Pool {
     process.on("unhandledRejection", (e) => console.error("unhandled rejection:", e));
     process.on("uncaughtException", (e) => console.error("uncaught exception:", e));
   }
+}
+
+/** The files and a consistent copy of the database, while the site goes on. */
+async function clone(from: string, to: string, change: (db: Db) => Promise<unknown>) {
+  if (await exists(from + DB)) {
+    const { DatabaseSync, backup } = await import("node:sqlite");
+    // online backup instead of VACUUM INTO: Deno 2.9.10 sets SQLITE_LIMIT_ATTACHED=0
+    const src = new DatabaseSync(from + DB, { readOnly: true });
+    try { await backup(src, to + DB); } finally { src.close(); }
+    await using copy = new Db(`sqlite:${to}${DB}`);
+    await change(copy);
+  }
+  const skip = new Set(["cache", "tmp", INFO, DB, DB + "-wal", DB + "-shm"]);
+  for (const entry of await readdir(from)) if (!skip.has(entry)) await cp(from + entry, to + entry, { recursive: true });
 }
 
 /** Writes site metadata atomically. */

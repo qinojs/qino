@@ -33,8 +33,7 @@ initNode("cont.my.api_keys", async (el) => {
 
   list.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-del]");
-    if (!btn) return;
-    if (!confirm(del)) return;
+    if (!btn || !confirm(del)) return;
     msg.value = "";
     try {
       const r = await apiKeys(btn.dataset.del).delete();

@@ -102,9 +102,7 @@ if (cfg) {
     searchBtn.addEventListener("click", openPalette);
 
     tools.append(visit, searchBtn);
-    const rightSlot = toolbar.lastElementChild;
-    if (rightSlot) toolbar.insertBefore(tools, rightSlot);
-    else toolbar.append(tools);
+    toolbar.insertBefore(tools, toolbar.lastElementChild);
   }
 
   // 3. On the Backend Dashboard, prepend a WordPress-style "At a Glance" card inside #content.

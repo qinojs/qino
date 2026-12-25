@@ -2,7 +2,7 @@
 import { COLOR_PRESETS, DEFAULT_CHROMA, DEFAULT_COLOR, DEFAULT_CROP, DEFAULT_TRANSFORM, evaluateTransform, round2, TRANSITIONS } from "./model.mjs";
 
 const TRANSITION_OPTS = TRANSITIONS.map((t) => [t.type, t.label]);
-const BLEND_MODES = ["source-over", "screen", "multiply", "overlay", "lighten", "darken"];
+const BLEND_OPTS = ["source-over", "screen", "multiply", "overlay", "lighten", "darken"].map((m) => [m, m]);
 
 const PRESETS = [
   ["1920x1080", "16:9 Full HD (1920×1080)"],
@@ -116,7 +116,7 @@ export class InspectorUI {
         this.#kfRow(clip, "scale", localT, evalTr.scale, this.#range("Scale", evalTr.scale, 0.05, 4, 0.02, "×", (v) => setProp("scale", v))),
         this.#kfRow(clip, "rotation", localT, evalTr.rotation, this.#range("Rotation", evalTr.rotation, -180, 180, 1, "°", (v) => setProp("rotation", v))),
         this.#kfRow(clip, "opacity", localT, evalTr.opacity, this.#range("Opacity", evalTr.opacity, 0, 1, 0.02, "", (v) => setProp("opacity", v))),
-        this.#select("Blend", BLEND_MODES.map((m) => [m, m]), clip.blendMode || "source-over", (v) => up({ blendMode: v })),
+        this.#select("Blend", BLEND_OPTS, clip.blendMode || "source-over", (v) => up({ blendMode: v })),
       );
       this.#root.append(trSec);
 

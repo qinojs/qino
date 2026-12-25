@@ -58,19 +58,17 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   }
 
   // links (default)
-  const items = await Promise.all(langs.map(async (l) => {
+  const shown = hideActive ? langs.filter((l) => l !== ctx.lang) : langs;
+  if (!shown.length) return html`<span></span>`;
+  const items = await Promise.all(shown.map(async (l) => {
     const isActive = l === ctx.lang;
-    if (hideActive && isActive) return "";
     const cls = `-${l}${isActive ? " -active" : ""}`;
     const ariaLabel = !longText ? html` aria-label="${LANG_NAMES[l] ?? l}"` : "";
     const ariaCurrent = isActive ? " aria-current=page" : "";
     return html`<li><a href="${await page.url(l)}" class="${cls}" lang="${l}" hreflang="${l}"${ariaLabel}${ariaCurrent}><span>${label(l)}</span></a>`;
   }));
 
-  const filteredItems = items.filter(Boolean);
-  if (!filteredItems.length) return html`<span></span>`;
-
-  return html`<nav aria-label=Languages><ul>${filteredItems}</ul></nav>`;
+  return html`<nav aria-label=Languages><ul>${items}</ul></nav>`;
 }
 
 export const cms = {

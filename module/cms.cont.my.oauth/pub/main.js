@@ -57,8 +57,7 @@ initNode("cont.my.oauth", async (el) => {
 
   list.addEventListener("click", async (event) => {
     const row = event.target.closest("[data-provider]");
-    if (!row || !event.target.closest("[data-delete]")) return;
-    if (!confirm(delConfirm)) return;
+    if (!row || !event.target.closest("[data-delete]") || !confirm(delConfirm)) return;
     show();
     try {
       await oauth(row.dataset.provider)(row.dataset.sub).delete();

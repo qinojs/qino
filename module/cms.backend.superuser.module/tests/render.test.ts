@@ -1,12 +1,9 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
 import { requestStorage } from "@qino/qino";
-import { assertStringIncludes } from "@qino/qino/tests";
+import { assertStringIncludes, fakeT } from "@qino/qino/tests";
 
 import { cms } from "../plugin.ts";
-
-const t = (strings: TemplateStringsArray, ...values: unknown[]) =>
-  strings.reduce((out, string, i) => out + string + (i < values.length ? String(values[i] ?? "") : ""), "");
 
 function fixture(query = {}) {
   const demo = {
@@ -20,7 +17,7 @@ function fixture(query = {}) {
   };
   const modules = new Map([["demo.module", demo]]);
   const app = {
-    t,
+    t: fakeT,
     modules: {
       all: () => modules,
       get: (name: string) => modules.get(name),

@@ -15,8 +15,8 @@ const apiTree = {
   },
 };
 
-async function makeCtx(body: unknown, { auth = true, method = "POST", oauth = false } = {}) {
-  const ctx = await testContext({
+function makeCtx(body: unknown, { auth = true, method = "POST", oauth = false } = {}) {
+  return testContext({
     userId: auth ? 1 : 0,
     set: auth ? { statelessAuth: true } : {},
     url: "http://localhost/mcp",
@@ -30,7 +30,6 @@ async function makeCtx(body: unknown, { auth = true, method = "POST", oauth = fa
       apiTree,
     },
   });
-  return ctx;
 }
 
 /** mcpFetch always signals via thrown Output; capture and parse it. */

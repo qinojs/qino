@@ -243,6 +243,7 @@ export class JassHub {
   nearby(nodeId: number, opts: { lat?: number; lon?: number; radius?: number } = {}) {
     this.#prune();
     const coords = validCoords(opts.lat, opts.lon);
+    if (!coords) return []; // without client coordinates we never expose location-pinned tables
     const radius = Math.min(Math.max(Number(opts.radius) || 2000, 100), 50000);
     const results: {
       code: string;
@@ -250,12 +251,11 @@ export class JassHub {
       deck: DeckId;
       mode: GameMode;
       players: number;
-      distance: number | null;
+      distance: number;
     }[] = [];
 
     for (const table of this.#tables.values()) {
-      // Without client coordinates we never expose location-pinned tables
-      if (table.nodeId === nodeId && coords && table.location) {
+      if (table.nodeId === nodeId && table.location) {
         const dist = distanceMeters(coords.lat, coords.lon, table.location.lat, table.location.lon);
         if (dist <= radius) {
           results.push({
@@ -270,7 +270,7 @@ export class JassHub {
       }
     }
 
-    return results.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+    return results.sort((a, b) => a.distance - b.distance);
   }
 
   create(
@@ -881,7 +881,7 @@ export class JassHub {
       while (guard++ < 16 && !table.winnerId) {
         const seatIdx = table.turn;
         const current = table.players[seatIdx];
-        if (!current || !current.isBot || !current.hand.length) break;
+        if (!current?.isBot || !current.hand.length) break;
         const topRank = table.pile.at(-1)?.card.rank ?? null;
         const playable = current.hand.filter((c) => canPlayAloechlen(current.hand, c, topRank, table.comboCount));
         if (playable.length) {
@@ -902,7 +902,7 @@ export class JassHub {
       while (guard++ < 12 && !table.winnerId) {
         const seatIdx = table.turn;
         const current = table.players[seatIdx];
-        if (!current || !current.isBot || current.lives < 0) break;
+        if (!current?.isBot || current.lives < 0) break;
         const baseScore = hoseScore(current.hand);
         let bestMove: { handIdx: number; tableIdx: number; score: number } | null = null;
         for (let hi = 0; hi < current.hand.length; hi++) {
@@ -944,7 +944,7 @@ export class JassHub {
       while (guard++ < 12 && !table.winnerId) {
         const seatIdx = table.turn;
         const current = table.players[seatIdx];
-        if (!current || !current.isBot || !current.hand.length) break;
+        if (!current?.isBot || !current.hand.length) break;
         const top = table.pile.at(-1)?.card;
         const playable = current.hand.filter((c) => canPlayTschau(c, top, table.wishSuit, table.pendingDraw));
         if (playable.length) {
@@ -979,7 +979,7 @@ export class JassHub {
     let guard = 0;
     while (guard++ < MAX_PLAYERS && !table.trickComplete) {
       const current = table.players[table.turn];
-      if (!current || !current.isBot || !current.hand.length) break;
+      if (!current?.isBot || !current.hand.length) break;
       const leadSuit = table.pile[0]?.card.suit;
       const chosen = (leadSuit && current.hand.find((c) => c.suit === leadSuit)) || current.hand[0];
       const idx = current.hand.indexOf(chosen);

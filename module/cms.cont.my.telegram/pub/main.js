@@ -59,8 +59,7 @@ initNode("cont.my.telegram", async (el, { signal }) => {
 
   el.addEventListener("click", async (e) => {
     const connect = e.target.closest("[data-connect]");
-    if (!connect && !e.target.closest("[data-disconnect]")) return;
-    if (!connect && !confirm(disconnectConfirm)) return;
+    if (!connect && (!e.target.closest("[data-disconnect]") || !confirm(disconnectConfirm))) return;
     msg.value = "";
     try {
       if (connect) {

@@ -78,18 +78,14 @@ export async function send(node: Node): Promise<HtmlString> {
       GROUP BY s.usr_id, u.username
       ORDER BY u.username`,
   ]);
-  const channelOptions = channelRows.map((c) => html`<option value="channel:${c.name}">${c.name} (${c.subs})</option>`);
-  const groupOptions = groupRows.map((g) => html`<option value="grp:${g.id}">${g.name} (${g.subs})</option>`);
-  const userOptions = userRows.map((u) => html`<option value="usr:${u.usr_id}">${u.username ?? "#" + u.usr_id} (${u.subs})</option>`);
-
   return html.async`<div class=-head>${t`Send notification`}</div>
   <form class="-body u2-stack">
     <u2-fields>
       ${t`To`} <select name=to>
         <option value=all>${t`All subscribers`}</option>
-        <optgroup label="${t`Channels`}">${channelOptions}</optgroup>
-        <optgroup label="${t`Groups`}">${groupOptions}</optgroup>
-        <optgroup label="${t`Users`}">${userOptions}</optgroup>
+        <optgroup label="${t`Channels`}">${channelRows.map((c) => html`<option value="channel:${c.name}">${c.name} (${c.subs})</option>`)}</optgroup>
+        <optgroup label="${t`Groups`}">${groupRows.map((g) => html`<option value="grp:${g.id}">${g.name} (${g.subs})</option>`)}</optgroup>
+        <optgroup label="${t`Users`}">${userRows.map((u) => html`<option value="usr:${u.usr_id}">${u.username ?? "#" + u.usr_id} (${u.subs})</option>`)}</optgroup>
       </select>
       ${t`Title`} <input name=title required maxlength=30>
       ${t`Text`} <textarea name=body required maxlength=65></textarea>

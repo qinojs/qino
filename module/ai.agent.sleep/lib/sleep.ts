@@ -188,7 +188,7 @@ async function merge(app: App, sleep: number) {
     else thoughts.getOrInsertComputed(session, () => []).push(value);
   }
   if (!thoughts.size) return void await db.table("ai_agent_sleep").update(sleep, { stage: "failed", error: `No thinker answered: ${error}` });
-  const thinkers = Math.max(0, ...[...thoughts.values()].map((t) => t.length));
+  const thinkers = Math.max(0, ...thoughts.values().map((t) => t.length));
   const text = [...thoughts].map(([session, list]) => `## Session ${session}\n${list.map((t, n) => `### Thinker ${n + 1}\n${JSON.stringify(t)}`).join("\n")}`).join("\n\n");
   await db.table("ai_agent_sleep").update(sleep, { stage: "merge" });
   const merger = String(await settings(app).merger) || undefined;

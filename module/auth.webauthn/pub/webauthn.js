@@ -19,6 +19,18 @@ function dec(str) {
   return Uint8Array.from(b, (c) => c.charCodeAt(0)).buffer;
 }
 
+async function getAssertion(publicKey) {
+  let assertion;
+  try {
+    assertion = await navigator.credentials.get({ publicKey: decodePublicKey(publicKey) });
+  } catch (e) {
+    if (e.name === "NotAllowedError") throw new Error(await t`Cancelled.`);
+    throw e;
+  }
+  if (!assertion) throw new Error(await t`Cancelled.`);
+  return assertion;
+}
+
 function decodePublicKey(pk) {
   return {
     ...pk,
@@ -81,7 +93,7 @@ export class WebAuthn {
     if (!globalThis.PublicKeyCredential) throw new Error(await t`WebAuthn is not supported.`);
 
     const { token, publicKey } = await this.#post("/login/challenge", {});
-    return this.#verify("/login/verify", token, await this.#getAssertion(publicKey));
+    return this.#verify("/login/verify", token, await getAssertion(publicKey));
   }
 
   // ── Conditional UI (Autofill passkey) ─────────────────────────────────────
@@ -118,7 +130,7 @@ export class WebAuthn {
 
   async confirm() {
     const { token, publicKey } = await this.#post("/confirm/challenge", {});
-    return this.#verify("/confirm/verify", token, await this.#getAssertion(publicKey));
+    return this.#verify("/confirm/verify", token, await getAssertion(publicKey));
   }
 
   // ── Credential management ─────────────────────────────────────────────────
@@ -156,18 +168,6 @@ export class WebAuthn {
   }
 
   // ── Internals ─────────────────────────────────────────────────────────────
-
-  async #getAssertion(publicKey) {
-    let assertion;
-    try {
-      assertion = await navigator.credentials.get({ publicKey: decodePublicKey(publicKey) });
-    } catch (e) {
-      if (e.name === "NotAllowedError") throw new Error(await t`Cancelled.`);
-      throw e;
-    }
-    if (!assertion) throw new Error(await t`Cancelled.`);
-    return assertion;
-  }
 
   #verify(path, token, a) {
     return this.#post(path, {

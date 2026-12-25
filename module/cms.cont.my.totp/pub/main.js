@@ -97,8 +97,7 @@ initNode("cont.my.totp", async (el) => {
 
   list.addEventListener("click", async (event) => {
     const row = event.target.closest("[data-app]");
-    if (!row || !event.target.closest("[data-delete]")) return;
-    if (!confirm(delConfirm)) return;
+    if (!row || !event.target.closest("[data-delete]") || !confirm(delConfirm)) return;
     show();
     try {
       await totp(row.dataset.app).delete();

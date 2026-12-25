@@ -126,11 +126,11 @@ export const api: ApiTree = {
           sticky: s.optional(s.boolean()),
         }),
         guard: canEdit,
-        execute: async ({ pageId, status: nextStatus, author_id, sticky: nextSticky }: { pageId: number; status?: string; author_id?: number; sticky?: boolean }, ctx: Ctx) => {
+        execute: async ({ pageId, status, author_id, sticky }: { pageId: number; status?: string; author_id?: number; sticky?: boolean }, ctx: Ctx) => {
           const vals = await upsertPageMeta(ctx.app, pageId, {
-            status: nextStatus && VALID_STATUS.has(nextStatus) ? nextStatus : undefined,
+            status: status && VALID_STATUS.has(status) ? status : undefined,
             authorId: author_id,
-            sticky: nextSticky,
+            sticky,
           });
           return { ok: true, page_id: pageId, ...vals };
         },
