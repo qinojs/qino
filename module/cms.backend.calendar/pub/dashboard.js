@@ -39,7 +39,7 @@ new SelectorObserver({ on: async (el) => {
         title.prepend(icon, " ");
       }
       const url = item.editUrl || item.url;
-      if (url && ["http:", "https:"].includes(new URL(url, location.href).protocol)) {
+      if (url && ["http:", "https:"].includes(URL.parse(url, location.href)?.protocol)) {
         const link = document.createElement("a");
         link.href = url;
         link.append(title);

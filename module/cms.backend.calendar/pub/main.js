@@ -38,7 +38,7 @@ initNode("backend.calendar", (el, { signal }) => {
         const color = sourceColors.get(item.source);
         if (color) entry.style.setProperty("--color", color);
         const url = item.editUrl || item.url;
-        if (url && ["http:", "https:"].includes(new URL(url, location.href).protocol)) {
+        if (url && ["http:", "https:"].includes(URL.parse(url, location.href)?.protocol)) {
           const link = document.createElement("a");
           link.href = url;
           link.textContent = item.title;

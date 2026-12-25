@@ -5,6 +5,7 @@ import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 initNode("backend.cms.form", (el) => {
   const nid = Number(cms.el.nid(el));
   const search = el.querySelector("[data-search]");
+  if (!search) return; // no form yet
   const spam = el.querySelector("[data-spam]");
   // the form comes from the url (?form=…); without, the server showed the first one
   const form = new URLSearchParams(location.search).get("form") ?? "";

@@ -215,7 +215,7 @@ export async function sessions(node: Node, { vars = {} }: { vars?: Vars } = {}):
         <td>${count(s.calls)}
         <td>${count(s.errors, true)}
         <td><small>${(models.get(String(s.id)) ?? []).map((r) => html`${by(r)} `)}</small>
-        <td><small>${last.get(String(s.last))?.role}: ${short(last.get(String(s.last))?.text ?? "")}</small>
+        <td><small>${last.has(String(s.last)) ? html`${last.get(String(s.last))!.role}: ${short(last.get(String(s.last))!.text)}` : "–"}</small>
         <td>${time(s.last_time)}
         <td>${time(s.time)}`) : html.async`<tr><td colspan=12>${t`No sessions yet`}`}</tbody>`;
 }

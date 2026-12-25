@@ -44,7 +44,7 @@ const remove = (confirm?: unknown) =>
 /** This page showing `vars` only. */
 const href = (vars: Vars) => {
   const url = getCtx().req.url.toURL();
-  for (const k of [...url.searchParams.keys()]) if (k !== "cmspid") url.searchParams.delete(k);
+  for (const k of [...url.searchParams.keys()]) if (k !== "cmspid" && k !== "lang") url.searchParams.delete(k);
   for (const [k, v] of Object.entries(vars)) url.searchParams.set(k, String(v));
   return url.pathname + url.search;
 };

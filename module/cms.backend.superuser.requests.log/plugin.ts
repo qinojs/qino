@@ -210,7 +210,7 @@ async function runTool(node: Node, doName: string, data: Record<string, unknown>
     msg = `${r.affectedRows} ${await t`entries processed`}`;
   } else if (doName === "optimize") {
     if (db.dialect === "mysql") { await db.exec`OPTIMIZE TABLE log`; msg = await t`Table optimized`; }
-    else if (db.dialect === "sqlite") { await db.exec`VACUUM`; msg = await t`Table optimized`; }
+    else if (db.dialect === "sqlite") { await db.exec`VACUUM`; msg = await t`Database optimized`; }
     else msg = await t`Not supported for this database`;
   }
   return html`${msg}<br><small>${((performance.now() - t0) / 1000).toFixed(2)} sec.</small>`;
@@ -270,7 +270,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
             <form data-tool=clean_items>
                 <b>${t`Delete entries`}</b><br>
                 <select name=before>${ageOptions(4)}</select><br>
-                <button style="width:100%">${t`Delete entries`}</button>
+                <button style="width:100%" u2-confirm>${t`Delete entries`}</button>
             </form>
             <hr>
             <button data-reload='{"do":"optimize"}'>${t`Optimize table`}</button>
@@ -363,8 +363,8 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
               <td>${log.ip ? html`<a href="${searchLink("ip:" + log.ip)}">${log.ip}</a>` : "-"}${badges(log.ip)}
             <tr>
               <th>${t`Client`}
-              <td><a href="${clientUrl({ id: log.client_id }) || searchLink("client:" + log.client_id)}" style="color:${uniqueColor(log.client_id)}">${log.client_id}</a>
-            <tr><th>${t`Session`}<td><a href="${searchLink("session:" + log.sess_id)}">${log.sess_id}</a>
+              <td>${log.client_id != null ? html`<a href="${clientUrl({ id: log.client_id }) || searchLink("client:" + log.client_id)}" style="color:${uniqueColor(log.client_id)}">${log.client_id}</a>` : "-"}
+            <tr><th>${t`Session`}<td>${log.sess_id != null ? html`<a href="${searchLink("session:" + log.sess_id)}">${log.sess_id}</a>` : "-"}
             <tr>
               <th>${t`User`}
               <td>${usr ? html`<a href="${searchLink("user:" + usr.id)}">${usr.given_name} ${usr.family_name}</a> <small>#${usr.id}</small>

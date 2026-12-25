@@ -43,8 +43,10 @@ initNode("backend.cms.tree.access", (el) => {
   });
 
   // highlight the page a row inherits its access from
+  const unmark = () => table.querySelector("tr.-mark")?.classList.remove("-mark");
+  table?.addEventListener("mouseleave", unmark);
   table?.addEventListener("mouseover", (e) => {
-    table.querySelector("tr.-mark")?.classList.remove("-mark");
+    unmark();
     const tr = e.target.closest("tr");
     const inherited = tr?.dataset.inherited;
     if (!inherited) return;

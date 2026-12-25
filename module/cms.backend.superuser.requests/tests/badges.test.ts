@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
 import { App, Ctx, fs, requestStorage } from "@qino/qino";
 import { geoip } from "@qino/qino/locale.geoip";
 

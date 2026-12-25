@@ -132,7 +132,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
 
 /** Move nodes to another module — module axis on the target, edit access on every node. */
 async function replace(node: Node, vars: Record<string, unknown>) {
-  const app = node.app, t = app.t;
+  const app = node.app, t = app.t.in(name);
   const target = String(vars.replace ?? "");
   const ids = String(vars.ids ?? "").split(",").map(Number).filter(Boolean);
   if (!target || !ids.length) return "";
@@ -156,7 +156,7 @@ async function historyRows(node: Node, ids: number[]) {
   if (!ids.length) return [];
   const t = node.app.t;
   const rows = await node.app.db.query`
-    SELECT nc.log_id, nc.node_id, nc.data, l.time, u.username, u.given_name, u.family_name
+    SELECT nc.log_id, nc.node_id, nc.data, l.time, s.usr_id, u.username, u.given_name, u.family_name
       FROM node_changed nc
       JOIN log l ON l.id = nc.log_id
       LEFT JOIN sess s ON l.sess_id = s.id
@@ -175,7 +175,7 @@ async function historyRows(node: Node, ids: number[]) {
   const guest = await t`guest`;
   const out = [];
   for (const { row: r, labels } of events.values()) {
-    const who = r.username ? (`${r.given_name ?? ""} ${r.family_name ?? ""}`.trim() || r.username) : guest;
+    const who = r.usr_id ? (`${r.given_name ?? ""} ${r.family_name ?? ""}`.trim() || r.username || "#" + r.usr_id) : guest;
     out.push(html`<tr>
       <td data-value="${r.time}">${u2.el.time(r.time)}
       <td>${who}
@@ -193,7 +193,7 @@ async function renderDetail(node: Node, ctx: Ctx, modName: string, message: stri
   const missing = !isContent(app, modName);
   if (missing && !await app.db.one`SELECT 1 FROM page WHERE module = ${modName} LIMIT 1`) {
     return html.async`<div class=u2-card>
-      <div class=-head><a href="${back.search}">← ${t`Modules`}</a></div>
+      <div class=-head><a href="${back.pathname + back.search}">← ${t`Modules`}</a></div>
       <div>${t`Module`} ${modName} ${t`not found.`}</div>
     </div>`;
   }
@@ -242,7 +242,7 @@ async function renderDetail(node: Node, ctx: Ctx, modName: string, message: stri
 
   return html.async`<div class="u2-flex cmsBackendCmsModule" data-mod="${modName}">
   <div class=u2-card style="flex:0 0 auto">
-    <div class=-head><a href="${back.search}">← ${t`Modules`}</a> ${modName}</div>
+    <div class=-head><a href="${back.pathname + back.search}">← ${t`Modules`}</a> ${modName}</div>
     <table class=u2-table>
       <tr><th>${t`Type`}<td>${modType(modName)}${missing ? html.async` <small>${t`missing`}</small>` : ""}
       <tr><th>${t`Used`}<td>${usedTotal}

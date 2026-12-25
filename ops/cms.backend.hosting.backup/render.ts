@@ -73,9 +73,9 @@ export function renderOverview(app: App, s: Status): Promise<HtmlString> {
       </span>
     </div>
     ${s.running ? renderProgress(app, s.running) : ""}
-    ${!s.running && s.lastRun?.errors.length ? html`<u2-alert type=error>${s.lastRun.errors.map((e) => `${e.name}: ${e.error}`).join("\n")}</u2-alert>` : ""}
-    ${s.repoError ? html`<u2-alert type=error>${s.repoError}</u2-alert>` : ""}
-    ${missingTools.length ? html.async`<u2-alert type=warning>${t`Missing host tools:`} <code>${missingTools.join(", ")}</code> — ${t`run host/setup.sh as root.`}</u2-alert>` : ""}
+    ${!s.running && s.lastRun?.errors.length ? html`<u2-alert open variant=error>${s.lastRun.errors.map((e) => `${e.name}: ${e.error}`).join("\n")}</u2-alert>` : ""}
+    ${s.repoError ? html`<u2-alert open variant=error>${s.repoError}</u2-alert>` : ""}
+    ${missingTools.length ? html.async`<u2-alert open variant=warning>${t`Missing host tools:`} <code>${missingTools.join(", ")}</code> — ${t`run host/setup.sh as root.`}</u2-alert>` : ""}
     <u2-table><table class="u2-table -projects">
       <thead><tr>
         <th>${t`Project`}
@@ -235,7 +235,7 @@ export async function snapshots(node: Node, { vars = {} }: { vars?: Record<strin
   if (!name) return "";
   const status = await call(await socketOf(node.app), "status")
     .then((res) => res as Status, (e) => new Error(errMsg(e)));
-  if (status instanceof Error) return html`<u2-alert type=error>${status.message}</u2-alert>`;
+  if (status instanceof Error) return html`<u2-alert open variant=error>${status.message}</u2-alert>`;
   return renderSnapshots(node.app, name, status.snapshots.filter((s) => s.project === name), {
     isSelf: name === status.self,
     canBackup: status.configured && status.projects.includes(name),
@@ -287,7 +287,7 @@ export async function browser(node: Node, { vars = {} }: { vars?: Record<string,
       <button type=button data-snapshots="${name}">← ${t`Snapshots`}</button>
       <h3>${name}</h3>
     </div>
-    <u2-alert type=error>${ls.message}</u2-alert>`;
+    <u2-alert open variant=error>${ls.message}</u2-alert>`;
   }
   const at = (p: string) => html`data-id="${id}" data-name="${name}" data-path="${p}"`;
   const rel = ls.path === ls.root ? "/" : ls.path.slice(ls.root.length);

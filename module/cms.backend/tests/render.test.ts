@@ -1,7 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
 import { requestStorage } from "@qino/qino";
-import { assertEquals, testContext } from "@qino/qino/tests";
+import { assertEquals, fakeT, testContext } from "@qino/qino/tests";
 
 import { renderAccess } from "../lib/access.ts";
 
@@ -18,7 +18,7 @@ test("cms.backend: metadata is wired", () => {
 
 test("cms.backend: render shows fallback when no dashboard widgets exist", async () => {
   const page = { children: () => new Map() };
-  const node = { page: () => page };
+  const node = { page: () => page, app: { t: fakeT } };
   const out = String(await cms.node.render(node as any));
   assertEquals(out.includes("No widgets available."), true);
 });

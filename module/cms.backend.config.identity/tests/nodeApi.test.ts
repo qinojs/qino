@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertRejects } from "@qino/qino/tests";
 import { App, fs } from "@qino/qino";
 import { file } from "@qino/qino/identity";
 

@@ -260,7 +260,7 @@ test("cms.backend.hosting.backup: browser is empty without a snapshot, a message
   const node = { app: { t, settings } } as unknown as Node;
   assertEquals(await browser(node), "");
   const out = String(await browser(node, { vars: { id: "11111111aaaaaaaa", name: "a.ch" } }));
-  assertStringIncludes(out, "<u2-alert type=error>");
+  assertStringIncludes(out, "<u2-alert open variant=error>");
   assertStringIncludes(out, `data-snapshots="a.ch"`);
 });
 

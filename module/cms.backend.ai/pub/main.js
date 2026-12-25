@@ -11,7 +11,10 @@ initNode("backend.ai", (el) => {
   // The view with the current filter; an open providers dialog shows the new state too.
   const vars = () => ({ ...Object.fromEntries(new URL(location).searchParams), ...(filter ? Object.fromEntries(new FormData(filter)) : {}) });
   let dialog; // the open providers dialog: { id, box }
-  const fill = () => dialog.box.replaceChildren(el.querySelector(`[data-row=ai_model][data-id="${dialog.id}"] template`).content.cloneNode(true));
+  const fill = () => { // nothing to show once the filter hides the model
+    const template = el.querySelector(`[data-row=ai_model][data-id="${dialog.id}"] template`);
+    if (template) dialog.box.replaceChildren(template.content.cloneNode(true));
+  };
   const refresh = async () => {
     await cms.reloadPart(nid, "view", vars());
     if (dialog) fill();

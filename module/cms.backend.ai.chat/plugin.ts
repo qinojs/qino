@@ -43,7 +43,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
       ORDER BY last_time DESC, s.id DESC`,
   ]);
   return html.async`<div class=u2-flex>
-    <div class="u2-card -agents" style="flex:0 1 30rem;">
+    <div class="u2-card -agents">
       <div class=-head>${t`New session`}</div>
       <div class=u2-stack>
         <form data-start>

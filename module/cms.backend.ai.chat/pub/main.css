@@ -1,5 +1,5 @@
 [qcms-mod="backend.ai.chat"] {
-  & .-agents { flex: 1 1 22rem; }
+  & .-agents { flex: 0 1 30rem; }
   & .-chat { flex: 3 1 30rem; }
   /* the conversation scrolls, the field to ask stays in view */
   & [data-log] { overflow: auto; max-height: 70vh; }

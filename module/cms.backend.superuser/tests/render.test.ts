@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
-import { assertEquals } from "@qino/qino/tests";
+import { assertEquals, fakeT } from "@qino/qino/tests";
 
 import { backendDashboardWidget, cms } from "../plugin.ts";
 import manifest from "../manifest.json" with { type: "json" };
@@ -14,7 +14,7 @@ test("cms.backend.superuser: metadata is wired", () => {
 
 test("cms.backend.superuser: render handles empty child list", async () => {
   const page = { children: () => new Map() };
-  const node = { page: () => page };
+  const node = { page: () => page, app: { t: fakeT } };
   const out = String(await cms.node.render(node as any));
   assertEquals(out.includes("No widgets available"), true);
 });

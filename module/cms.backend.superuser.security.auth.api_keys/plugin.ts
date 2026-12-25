@@ -85,7 +85,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
       <td>${r.name}
       <td><code>${r.prefix}…</code>
       <td>${u2.el.time(r.created)}
-      <td>${r.expires ? new Date(r.expires * 1000).toLocaleDateString("en") : "–"}
+      <td>${r.expires ? u2.el.time(r.expires) : "–"}
       <td><form method=post style="display:inline">
         <input type=hidden name=csrfToken value="${ctx.csrfToken}">
         <input type=hidden name=usr_id value="${usrId}">

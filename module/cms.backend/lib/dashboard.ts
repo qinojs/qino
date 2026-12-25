@@ -19,7 +19,7 @@ export async function renderDashboard(node: Node): Promise<HtmlString> {
 
   return html`<div class=u2-flex>${widgets.length
     ? html.join(widgets, "\n")
-    : html`<div class=u2-card><div class=-body style="color:#999">No widgets available.</div></div>`}</div>`;
+    : html`<div class=u2-card><div class=-body style="color:#999">${await node.app.t.in("cms.backend")`No widgets available.`}</div></div>`}</div>`;
 }
 
 /** A widget as card, headed by a link to the module's backend page — named after it, or as the widget

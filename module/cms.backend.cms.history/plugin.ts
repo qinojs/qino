@@ -194,7 +194,7 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString | str
     return html`<tr>
       <td>${it.name}
       <td style="white-space:nowrap">${u2.el.time(it.time)}
-      <td><a href="${url}" target=_blank>${title}</a>`;
+      <td>${url ? html`<a href="${url}" target=_blank>${title}</a>` : title}`;
   }));
   return html`<div style="padding:0">
     <table class=u2-table style="vertical-align:top">${trs}</table>

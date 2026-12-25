@@ -34,7 +34,7 @@ export async function render(node: Node): Promise<HtmlString> {
   for (const row of open) byPurpose.set(String(row.purpose), (byPurpose.get(String(row.purpose)) ?? 0) + 1);
 
   return html.async`<div class=u2-flex>
-  <div class=u2-card cms-part=tickets>
+  <div class=u2-card>
     <div class=-head>${t`Tickets`} (${open.length} ${states[0]})</div>
     <table class=u2-table>
       <thead><tr>

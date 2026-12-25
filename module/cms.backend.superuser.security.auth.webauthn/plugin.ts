@@ -1,5 +1,6 @@
 import { getCtx, html, requireStepUp } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
+import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
 
@@ -34,7 +35,6 @@ async function render(node: Node) {
     LEFT JOIN usr u ON u.id = wac.usr_id
     ORDER BY wac.last_used DESC LIMIT 500`;
 
-  const fmt = (ts: number) => ts ? new Date(ts * 1000).toLocaleDateString("en") : "-";
   const trs = rows.map((r) => {
     const userName = [r.given_name, r.family_name].filter(Boolean).join(" ") || r.username || `#${r.usr_id}`;
     return html`<tr>
@@ -44,8 +44,8 @@ async function render(node: Node) {
       <td title="${r.credential_id}">${r.credential_id?.slice(0, 20)}…
       <td>${r.aaguid}
       <td>${r.sign_count ?? "0"}
-      <td>${fmt(r.created)}
-      <td>${fmt(r.last_used)}
+      <td>${u2.el.time(r.created)}
+      <td>${u2.el.time(r.last_used)}
       <td><form data-delete=${r.id} style="display:inline">
         <button class=u2-unstyle u2-confirm="Really delete ${r.name ?? r.id}?"><u2-ico icon=delete>✕</u2-ico></button>
       </form>`;

@@ -67,15 +67,15 @@ initNode("backend.system.api", (el) => {
         if (field.dataset.json) val = JSON.parse(val);
         else if (val === "true") val = true;
         else if (val === "false") val = false;
-        else if (!isNaN(val)) val = Number(val);
+        else if (field.type === "number" || String(Number(val)) === val) val = Number(val);
 
         if (r.pathParams.includes(field.name)) path = path.replace(":" + field.name, encodeURIComponent(val));
-        else (r.hasQuery && !r.hasInput ? query : body)[field.name] = val;
+        else (field.closest("[data-query]") ? query : body)[field.name] = val;
       }
 
       const method = r.method.toUpperCase();
       const isBodyMethod = ["POST", "PUT", "PATCH"].includes(method);
-      const qsParams = !isBodyMethod && Object.keys(body).length ? body : query;
+      const qsParams = isBodyMethod ? query : { ...body, ...query };
       const qs = Object.keys(qsParams).length ? "?" + new URLSearchParams(qsParams) : "";
       const url = appUrl + "api" + path + qs;
       const opts = { method, headers: apiHeaders(method) };

@@ -107,7 +107,7 @@ function routeHtml(r: Route, idx: number, toolJson: string) {
         <div class=u2-table style="width:auto">
           ${r.pathParams.length ? html`<div class=-section><b>Path params</b>${pathParamFields(r.pathParams)}</div>` : ""}
           ${inputForm           ? html`<div class=-section><b>Body</b>${inputForm}</div>` : ""}
-          ${queryForm           ? html`<div class=-section><b>Query</b>${queryForm}</div>` : ""}
+          ${queryForm           ? html`<div class=-section data-query><b>Query</b>${queryForm}</div>` : ""}
         </div>
         <div>
           <u2-buttongroup>
@@ -134,8 +134,6 @@ function render() {
       method: r.method,
       path: r.path,
       pathParams: r.pathParams.map((p) => p.name),
-      hasInput: !!r.input,
-      hasQuery: !!r.query,
     })),
   );
 

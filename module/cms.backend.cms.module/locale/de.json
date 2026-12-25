@@ -4,7 +4,9 @@
   "deny": "gesperrt",
   "edit": "bearbeiten",
   "insertable": "einfügbar",
+  "No access to this module": "Kein Zugriff auf dieses Modul",
   "none": "kein Zugriff",
   "read": "lesen",
+  "Unknown module": "Unbekanntes Modul",
   "What everyone may do with the module; in brackets: set by the module itself": "Was alle mit dem Modul dürfen; in Klammern: vom Modul selbst vorgegeben"
 }

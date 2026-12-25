@@ -110,7 +110,7 @@ function renderRow(app: App, site: Site, ai: boolean) {
     <td class=-num>${limit("mb", t`Limit (MB)`)}
     <td class=-num>${limit("mails", t`Mails a day`)}
     ${ai && site.ai ? html.async`<td class=-num title="${site.ai.calls} ${t`calls`}">${usd(site.ai.cost)}
-    <td class=-num>${limit("ai", t`AI a month ($)`, site.ai.budget)}` : ""}
+    <td class=-num>${limit("ai", t`AI a month ($)`, site.ai.budget)}` : ai ? html`<td><td>` : ""}
     <td class=-actions>
       ${site.locked
         ? html.async`<button type=button data-verb=set data-locked=false>${t`Unlock`}</button>`
