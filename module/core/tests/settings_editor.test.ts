@@ -40,3 +40,29 @@ test("SettingsEditor saves the input captured before shadow DOM event retargetin
   await timer!();
   assertEquals(JSON.parse(JSON.stringify(writes)), [{ value: 16 }]);
 });
+
+test("the settings of the panel are asked for at the app's api, below a path of its own too", async () => {
+  const pub = import.meta.dirname + "/../pub/js/", widgets = import.meta.dirname + "/../../cms.frontend/pub/panel/widgets/";
+  const { ApiClient } = await import(pub + "ApiClient.js");
+  const source = (await fs.text(pub + "SettingsEditor.mjs")).match(/const apiPath = [^]*?\n};/)![0];
+  const asked = async (widget: string) => {
+    // the address as the widget writes it, for a site at /shop/
+    const written = (await fs.text(widgets + widget)).match(/<settings-editor source="([^"]+)"/)![1]
+      .replace("${ctx.appUrl}", "/shop/").replace(/\$\{[^}]+\}/g, "7");
+    const urls: string[] = [];
+    const api = new ApiClient(new URL("https://site.test/shop/api/"));
+    const real = globalThis.fetch;
+    globalThis.fetch = ((url: string | URL | Request) => {
+      urls.push(url instanceof Request ? url.url : String(url));
+      return Promise.resolve(Response.json({}));
+    }) as typeof fetch;
+    try {
+      await new Function("api", source + "return apiPath")(api)(written).get();
+    } finally {
+      globalThis.fetch = real;
+    }
+    return urls;
+  };
+  assertEquals(await asked("sets.js"), ["https://site.test/shop/api/cms/node/7/settings"]);
+  assertEquals(await asked("superuser.js"), ["https://site.test/shop/api/core/settings/7"]);
+});
