@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assertEquals, assertStringIncludes } from "@std/assert";
 import { ResHtml, unb64url } from "@qino/qino";
+import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
 
 import { protect } from "../plugin.ts";
 

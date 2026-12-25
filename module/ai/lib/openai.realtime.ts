@@ -52,7 +52,8 @@ export async function live(call: Call, input: LiveInput): Promise<LiveOutput> {
       await onMessage?.({ role: "assistant", content: said, ...toolCalls.length && { toolCalls } } as Message);
     }
     for (const tc of toolCalls) {
-      const result = await onToolCall(tc);
+      const result = await onToolCall(tc)
+        .catch((e) => (console.error("[ai] live:", tc.name, errMsg(e)), '{"error":"Tool failed"}')); // answered, or the talk waits
       await onMessage?.({ role: "tool", id: tc.id, content: result });
       send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: tc.id, output: result } });
     }

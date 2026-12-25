@@ -114,6 +114,7 @@ export async function cmsTreeInit(json) {
     if (e.key === "Enter") node.data.url && (location.href = node.data.url);
     else if (e.key === "Delete" && !e.ctrlKey) {
       if (node.data.myaccess < 2) return;
+      e.preventDefault(); // before the await
       if (!await cms.dialogs.confirm(t`Really delete page "${node.data.title}"?`)) return;
       api.cms.node(node.dataset.id).delete();
     } else if (e.key === "F2") editNode(node);

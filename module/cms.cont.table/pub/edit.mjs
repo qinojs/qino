@@ -50,6 +50,7 @@ initNode('cont.table', function(el) {
     setTimeout(async () => {
       const cleaner = await foreignCleaner();
       let targetTd = e.target.closest('[qcms-id] > table > * > tr > :is(td, th)');
+      if (!targetTd) return;
       const startCellIndex = targetTd.cellIndex;
       for (const tbody of table.children) {
         for (const tr of tbody.children) {

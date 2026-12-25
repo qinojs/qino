@@ -170,6 +170,6 @@ export function init(root, { signal } = {}) {
     if (what === 'delete' && !await (await dialogs()).confirm(await t`Delete the row?`)) return;
     const res = await call({ do: what, row: row.dataset.row });
     if (res?.error) return (await dialogs()).alert(res.error);
-    what === 'delete' ? row.remove() : list();
+    list();
   });
 }

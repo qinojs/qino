@@ -5,21 +5,18 @@ initNode("backend.superuser.versions", (el) => {
   const { node, alert } = nodePanel(el);
 
   el.addEventListener("click", async (e) => {
-    const thin = e.target.closest("button.-thin");
-    const delSpace = e.target.closest("button.-del-space");
-    const purge = e.target.closest("button.-purge");
+    const button = e.target.closest("button.-thin, button.-del-space, button.-purge");
+    if (!button) return;
+    const thin = button.matches(".-thin");
 
-    if (thin) {
-      thin.disabled = true;
-      const res = await node.api.post({ thin: 1 });
-      await alert((res?.deleted ?? 0) + " entries deleted");
+    button.disabled = true;
+    try {
+      const res = await node.api.post(thin ? { thin: 1 } : button.matches(".-purge") ? { purge: 1 } : { deleteSpace: button.dataset.space });
+      if (thin) await alert((res?.deleted ?? 0) + " entries deleted");
       location.reload();
-    } else if (delSpace) {
-      await node.api.post({ deleteSpace: delSpace.dataset.space });
-      location.reload();
-    } else if (purge) {
-      await node.api.post({ purge: 1 });
-      location.reload();
+    } catch (err) {
+      button.disabled = false;
+      await alert(err?.message || String(err));
     }
   });
 });

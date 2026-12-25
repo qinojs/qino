@@ -314,6 +314,10 @@ test("a module can be relocated to another store", async () => {
   assertEquals(await app.db.one`SELECT url FROM module WHERE name = 'r.mod'`, b.moduleUrl("r.mod"));
   assertEquals(await lines(dir + "installs.log"), ["a"], "install() belongs to the row, not to the source");
 
+  await assertRejects(() => app.modules.relocate("r.mod", pathToFileURL(dir + "gone/r.mod/plugin.ts").href));
+  assertEquals(app.modules.get("r.mod")?.plugin.from, "b", "a failed move keeps the old source");
+  assert(app.modules.linked("r.mod"));
+
   await assertRejects(() => app.modules.relocate("core", corePlugin), Error, "the application declares it");
   await app.db.close();
   await fs.remove(dir, { recursive: true });

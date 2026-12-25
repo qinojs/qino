@@ -22,7 +22,7 @@ initNode("backend.newsletter", (el, { signal }) => {
   form.addEventListener("change", (event) => { if (event.target.closest("u2-fields")) later(); });
   // leaving with unsaved typing: save at once
   document.addEventListener("visibilitychange", () => { if (document.hidden && pending) store(); }, { signal });
-  form.addEventListener("submit", () => clearTimeout(pending)); // the post carries the fields itself
+  form.addEventListener("submit", () => { clearTimeout(pending); pending = null; }); // the post carries the fields itself
 
   // the server knows the template; it renders, the page only shows
   let timer;

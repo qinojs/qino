@@ -23,8 +23,11 @@ async function configured(app: App) {
 async function known(app: App, target: string) {
   const ids = await listed(app);
   if (ids.includes(target)) return true;
-  const chats = await Promise.all(ids.filter((id) => id.startsWith("@")).map((id) => call(app, "getChat", { chat_id: id })));
-  return chats.some((chat) => String(chat.id) === target);
+  const chats = await Promise.allSettled(ids.filter((id) => id.startsWith("@")).map((id) => call(app, "getChat", { chat_id: id })));
+  if (chats.some((chat) => chat.status === "fulfilled" && String(chat.value.id) === target)) return true;
+  const failed = chats.find((chat) => chat.status === "rejected");
+  if (failed) throw failed.reason; // it may be the one
+  return false;
 }
 
 const chatId = (id: string) => /^-?\d+$/.test(id) ? Number(id) : id;

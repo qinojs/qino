@@ -74,5 +74,6 @@ test("log: generic user-pw and settings secret writes never reach log.post (even
     assertEquals(posts[2], '{"value":"Public Title"}');
   } finally {
     await app.db.close();
+    await fs.remove(app.dir, { recursive: true });
   }
 });

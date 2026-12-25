@@ -648,7 +648,7 @@ test("ai: openai talks live: the offer with the session goes to OpenAI, what is 
       const testApp = await openaiApp({ voice: ["live"] });
       const call = await live(testApp, {
         sdp: "offer-sdp", instructions: "be kind", tools: [{ name: "clock", description: "The time", parameters: { type: "object" } }],
-        onToolCall: (call) => Promise.resolve(`${call.name}: noon`),
+        onToolCall: (call) => call.id === "c2" ? Promise.reject(new Error("gone")) : Promise.resolve(`${call.name}: noon`),
         onMessage: (message) => said.push(message),
       });
       assertEquals(call.sdp, "answer-sdp");
@@ -669,6 +669,9 @@ test("ai: openai talks live: the offer with the session goes to OpenAI, what is 
         { role: "assistant", content: "It is noon." },
       ]);
       assertEquals(sent, [{ type: "conversation.item.create", item: { type: "function_call_output", call_id: "c1", output: "clock: noon" } }, { type: "response.create" }]);
+      event({ type: "response.done", response: { output: [{ type: "function_call", call_id: "c2", name: "clock", arguments: "{}" }] } });
+      await new Promise((r) => setTimeout(r, 10));
+      assertEquals(sent.slice(2), [{ type: "conversation.item.create", item: { type: "function_call_output", call_id: "c2", output: '{"error":"Tool failed"}' } }, { type: "response.create" }]); // a failure is answered too
       await call.close();
       assertEquals(posted.at(-1)![0], "https://oa.test/v1/realtime/calls/rtc_1/hangup");
       socket.close();

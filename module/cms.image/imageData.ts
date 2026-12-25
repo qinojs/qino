@@ -38,8 +38,9 @@ async function rasterData(file: DbFile, options: Record<string, any>, mod: Modul
     let ow = 0, oh = 0;
     if (file.path && await magick.available()) {
       try {
-        const dim = await magick.identify(file.path, "%wx%h");
+        const [dim, orientation] = (await magick.identify(file.path, "%wx%h %[orientation]")).split(" ");
         [ow, oh] = dim.split("x").map(Number);
+        if (/^(Left|Right)/.test(orientation)) [ow, oh] = [oh, ow]; // delivered upright, as imageResize does
       } catch { /* svg or unknown */ }
     }
     const { w, h } = imageSize(ow, oh, options);

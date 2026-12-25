@@ -485,7 +485,11 @@ async function show(node, stored, page, ui) {
     if (e.target.closest(".-undo")) return undo();
     if (palette) return take(offered[palette.dataset.palette]);
     if (seed) { offer(seed.dataset.seed); return take(offered.clear); }
-    if (file) return node.api.post({ do: "open", key: file.dataset.key }); // there before the editor asks for it
+    if (file) { // created before the editor asks for it
+      e.preventDefault();
+      const tab = open("about:blank", "_blank");
+      return node.api.post({ do: "open", key: file.dataset.key }).then(() => tab && (tab.location.href = file.href), () => tab?.close());
+    }
     if (e.target.closest(".-remove")) {
       now.design.ink = "any";
       now.logo = null;

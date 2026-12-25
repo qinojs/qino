@@ -52,11 +52,12 @@ test("Ctx: a credential's actor is one client and one pinned session, named by a
 test("ctx.user stays loaded after garbage collection", async () => {
   const gc = (globalThis as any).Bun?.gc ?? (globalThis as any).gc; // node needs --expose-gc
   if (!gc) return;
-  const app = new App({ db: "sqlite::memory:", dir: await fs.tempDir() + "/" });
+  await using app = new App({ db: "sqlite::memory:", dir: await fs.tempDir() + "/" });
   await app.init();
   const id = Number(await app.db.table("usr").insert({ username: "gc", superuser: true, pw: "", given_name: "G", family_name: "C" }));
   const ctx = await testContext({ app, userId: id, set: { app } });
   for (let i = 0; i < 3; i++) { gc(true); await new Promise((r) => setTimeout(r, 10)); }
   assertEquals(ctx.user!.$exists, true); // the row identity map holds rows weakly; ctx must not
   assertEquals(!!ctx.user!.superuser, true);
+  await fs.remove(app.dir, { recursive: true });
 });

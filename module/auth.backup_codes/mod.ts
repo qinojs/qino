@@ -23,9 +23,12 @@ const normalize = (code: string) => code.toUpperCase().replace(/[^0-9A-Z]/g, "")
  * stolen with it (it's in the settings). bcrypt costs milliseconds per guess.
  */
 export async function generate(ctx: Ctx): Promise<string[]> {
-  await drop(ctx.app, ctx.userId, TYPE);
-  const codes = Array.from({ length: COUNT }, fresh);
-  for (const code of codes) await store(ctx.app, ctx.userId, TYPE, { hash: await pwHash(code) });
+  const codes = Array.from({ length: COUNT }, fresh), hashes: string[] = [];
+  for (const code of codes) hashes.push(await pwHash(code)); // before the transaction: it is slow
+  await ctx.app.db.transaction(async () => {
+    await drop(ctx.app, ctx.userId, TYPE);
+    for (const hash of hashes) await store(ctx.app, ctx.userId, TYPE, { hash });
+  });
   return codes.map(grouped);
 }
 

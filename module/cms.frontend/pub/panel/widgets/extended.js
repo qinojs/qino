@@ -10,8 +10,8 @@ export const lazy = true;
 export const css = `
 .-advanced label { display:block; margin-bottom:.8em; }
 .-advanced table { margin-bottom:.8em; }
-.-advanced .-name, .-advanced .-basis { width:15rem; }
-.-advanced .-childXML { display:block; width:100%; height:7.5rem; }
+.-advanced .-name, .-advanced .-basis { width:calc(var(--rem) * 15); }
+.-advanced .-childXML { display:block; width:100%; height:calc(var(--rem) * 7.5); }
 `;
 
 export default async function (widget, { node, superuser, signal }) {

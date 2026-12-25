@@ -10,7 +10,7 @@ export const gifGuard: TransformerDef = {
   name: 'gif-guard',
   phase: 'decode',
   props: [],
-  handles: (ctx) => ctx.mime === 'image/gif',
+  handles: (ctx) => ctx.mime === 'image/gif' && magick.available(),
   transform: async (ctx) => {
     if (parseInt(await magick.identify(ctx.currentPath, '%n', ctx.signal)) > 1) ctx.meta.animated = true;
   },

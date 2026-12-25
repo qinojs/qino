@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "@qino/qino/tests";
 
 import { postOf } from "../lib/status.ts";
 
@@ -24,4 +24,8 @@ test("social.mastodon normalizes own and remote statuses to plain posts", () => 
     authorName: "qino",
     time: 1787738400,
   });
+});
+
+test("mastodon posts without a display name show the handle", () => {
+  assertEquals(postOf("t", { id: 1, account: { id: 2, display_name: "", acct: "ann@example.test" } }, "3").authorName, "ann@example.test");
 });

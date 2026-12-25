@@ -89,7 +89,10 @@ export const api: ApiTree = {
         // a page that does not load is closed: there is no id yet to close it by
         if (url) await page.goto(url).catch(async (e) => (await page.close(), told(e)));
         of(ctx.app).set(id, { usrId: ctx.userId, page });
-        page.on("close", () => of(ctx.app).delete(id));
+        page.on("close", () => {
+          clearTimeout(of(ctx.app).get(id)?.idle);
+          of(ctx.app).delete(id);
+        });
         own(ctx, id); // its time unused starts
         return state(id, page).catch(told);
       },

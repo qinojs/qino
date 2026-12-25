@@ -21,11 +21,10 @@ export class Emitter<Events extends Record<string, unknown>> {
     on<K extends string & keyof Events>(name: K, fn: Listener<Events[K]>, opts?: { signal?: AbortSignal }): void {
         const signal = opts?.signal;
         if (signal?.aborted) return;
-        const list = (this.#events[name] ??= []);
-        list.push(fn);
+        (this.#events[name] ??= []).push(fn);
         signal?.addEventListener("abort", () => {
-            const i = list.indexOf(fn);
-            if (i !== -1) list.splice(i, 1);
+            const list = this.#events[name]!, i = list.indexOf(fn);
+            if (i !== -1) this.#events[name] = list.toSpliced(i, 1); // a copy: fire() may be walking the list
         }, { once: true });
     }
 

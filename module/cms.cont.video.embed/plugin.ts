@@ -22,7 +22,7 @@ const settingsSchema = {
 async function ask(node: Node, { link, oembed }: { link: string; oembed: string }) {
   const info = await fetch(oembed, { signal: AbortSignal.timeout(4000) }).then((res) => res.json()).catch(() => null);
   const ratio = info?.width / info?.height;
-  node.settings.info({ link, ratio: ratio > 0 ? nearRatio(ratio) : "", title: info?.title ?? "" });
+  node.settings.info({ link, ratio: ratio > 0 && ratio < Infinity ? nearRatio(ratio) : "", title: info?.title ?? "" });
 }
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {

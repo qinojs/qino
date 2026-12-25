@@ -30,16 +30,16 @@ initNode("backend.system.health", (el) => {
     if (e.target.closest("button[data-refresh]")) {
       await refresh().catch((err) => alert(err?.message || String(err)));
       loadAll();
-      return;
     }
+  });
 
-    const btn = e.target.closest("button[data-solution]");
+  el.addEventListener("submit", async (e) => {
+    const btn = e.submitter?.closest("button[data-solution]");
     if (!btn) return;
     e.preventDefault();
     const row      = btn.closest("tr[data-name]");
     const solution = btn.dataset.solution;
-    const form     = btn.closest("form");
-    const formData = form ? Object.fromEntries(new FormData(form)) : {};
+    const formData = Object.fromEntries(new FormData(e.target));
 
     btn.disabled = true;
     const result = await node.api.post({

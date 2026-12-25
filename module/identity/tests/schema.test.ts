@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "@qino/qino/tests";
 
 import { settingsSchema } from "../plugin.ts";
 

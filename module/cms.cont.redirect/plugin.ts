@@ -20,9 +20,8 @@ const relatives: Record<string, (page: Node) => Promise<Node | undefined>> = {
 /** Stored value → target. `node` stays empty for external URLs. */
 async function resolve(cont: Node, value: string, ctx: Ctx): Promise<{ url?: string; node?: Node }> {
   if (/\s/.test(value)) return {}; // no url holds whitespace, and CR/LF must never reach the header
-  const relative = relatives[value];
-  if (relative) {
-    const page = await relative(await cont.page());
+  if (Object.hasOwn(relatives, value)) {
+    const page = await relatives[value](await cont.page());
     return page?.exists() ? { url: await page.url(), node: page } : {};
   }
   if (/^\/(?![/\\])/.test(value)) return { url: value }; // own document root — "//host" is not one
@@ -64,14 +63,14 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 /** Store the posted target for the current language; the select only offers known relatives. */
 async function store(node: Node, ctx: Ctx, vars: Record<string, unknown>) {
   const mode = String(vars.mode ?? "url");
-  const value = mode === "url" ? String(vars.target ?? "").trim() : (mode in relatives ? mode : "");
+  const value = mode === "url" ? String(vars.target ?? "").trim() : (Object.hasOwn(relatives, mode) ? mode : "");
   await node.text("_redirect", ctx.lang, value);
 }
 
 async function editBox(node: Node, ctx: Ctx, state: { value: string; url?: string; target?: Node; loop: boolean }) {
   const t = node.app.t;
   const { value, url, target, loop } = state;
-  const mode = value in relatives ? value : "url";
+  const mode = Object.hasOwn(relatives, value) ? value : "url";
 
   const labels = {
     "url": t`Page or URL`,

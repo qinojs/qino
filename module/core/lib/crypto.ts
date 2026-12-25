@@ -88,7 +88,8 @@ function sessionSecret(sess: Session) {
 function verifySession(sess: Session, resource: string, { exp, sig }: Params): SessionState {
   const raw = String(exp ?? ""), given = String(sig ?? "");
   if (!raw && !given) return "unsigned";
-  if (!/^\d{1,12}$/.test(raw) || !safeEqual(given, mac(sessionSecret(sess), `${resource}\0${raw}`))) return "forged";
+  const secret = String(sess.data.core.grantKey() ?? ""); // none: this session never signed anything
+  if (!secret || !/^\d{1,12}$/.test(raw) || !safeEqual(given, mac(secret, `${resource}\0${raw}`))) return "forged";
   return Number(raw) < unixTime() ? "expired" : "ok";
 }
 

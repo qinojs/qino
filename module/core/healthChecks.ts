@@ -168,7 +168,7 @@ export async function healthChecks(app: App) {
   warning["users with old password-hash"] = async () => {
     const usrs = await db.col<string>`SELECT username FROM usr WHERE active AND username != '' AND username IS NOT NULL AND pw != '' AND pw NOT LIKE '$%' LIMIT 1000`;
     if (!usrs.length) return;
-    return { info: usrs.map(hee).join("<br>"), solutions: { "todo: ": { solve: () => "nothing" } } };
+    return { info: usrs.map(hee).join("<br>") };
   };
 
   // ── smalltext ────────────────────────────────────────────────────────────

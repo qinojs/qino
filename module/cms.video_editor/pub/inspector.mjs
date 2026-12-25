@@ -300,7 +300,7 @@ export class InspectorUI {
     const val = document.createElement("output");
     val.textContent = `${round2(value)}${unit}`;
     inp.addEventListener("pointerdown", () => this.#model.beginBatch());
-    inp.addEventListener("pointerup", () => this.#model.endBatch());
+    for (const end of ["pointerup", "pointercancel"]) inp.addEventListener(end, () => this.#model.endBatch());
     inp.addEventListener("input", () => {
       const n = Number(inp.value);
       val.textContent = `${round2(n)}${unit}`;

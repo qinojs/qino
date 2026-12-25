@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { App, fs } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
-import { assert, assertEquals } from "@qino/qino/tests";
+import { assertEquals } from "@qino/qino/tests";
 
 test("cms: a renamed page is found under its new url, not the cached old one", async () => {
   const dir = await fs.tempDir() + "/";
@@ -21,7 +21,11 @@ test("cms: a renamed page is found under its new url, not the cached old one", a
 
     await page.title("en", "beta");
     assertEquals(await status("en/beta"), 200);
-    assert(await status("en/alpha") !== 200); // not found; the fallback page decides the status
+    assertEquals(await status("en/alpha"), 404); // also without a not-found page
+
+    await (await cms(app).node(1)).removeChild(page);
+    assertEquals((await cms(app).node(page.id)).exists(), undefined);
+    assertEquals(await status("?cmspid=" + page.id), 404);
   } finally {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await app.db.close();

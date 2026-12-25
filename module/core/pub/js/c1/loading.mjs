@@ -27,6 +27,7 @@ const loading = {
     return () => loading.done(el);
   },
   done(el) {
+    if (!el.loadingTasks) return;
     el.loadingTasks--;
     clearTimeout(el.c1ShowLoadingTO);
     if (el.loadingTasks === 0) {
@@ -44,7 +45,7 @@ const loading = {
   },
   _adoptStyles(el) {
     const root = el.getRootNode();
-    if (!root.adoptedStyleSheets.includes(sheet)) {
+    if (root.adoptedStyleSheets?.includes(sheet) === false) { // a detached element has no root to style
       root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
     }
   }

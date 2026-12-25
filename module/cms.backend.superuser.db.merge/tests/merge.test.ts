@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { Db } from "@qino/qino";
 import { assertEquals, assertRejects } from "@qino/qino/tests";
 
-import { duplicates, merge, references } from "../lib/merge.ts";
+import { duplicates, keyOf, merge, references } from "../lib/merge.ts";
 
 /** People with orders, group memberships (keyed by person and group) and contacts. */
 async function setup() {
@@ -50,6 +50,7 @@ test("db.merge: into itself or a missing row is refused, nothing changes", async
   const db = await setup();
   await assertRejects(() => merge(db, "person", 1, 1));
   await assertRejects(() => merge(db, "person", 1, 99));
+  assertEquals([keyOf(db, "person"), keyOf(db, "member"), keyOf(db, "unknown")], ["id", undefined, undefined]);
   assertEquals(await db.one`SELECT COUNT(*) FROM person`, 6);
   await db.close();
 });

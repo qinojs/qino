@@ -67,7 +67,7 @@ export class MysqlDriver extends DbDriver {
     const box: { conn: any } = { conn };
     await conn.beginTransaction().catch((e: unknown) => { conn.release(); throw e; });
     try { const r = await this.#tx.run(box, fn); await conn.commit(); return r; }
-    catch (e) { await conn.rollback(); throw e; }
+    catch (e) { await conn.rollback().catch(() => {}); throw e; }
     finally { box.conn = null; conn.release(); }
   }
   async listTables() {

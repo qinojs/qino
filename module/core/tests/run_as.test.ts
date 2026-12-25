@@ -40,5 +40,6 @@ test("runAs: a context of its own, with the user's rights, through its actor", a
   } finally {
     await new Promise((r) => setTimeout(r, 60)); // the session writes 50 ms later
     await app.db.close();
+    await fs.remove(app.dir, { recursive: true });
   }
 });

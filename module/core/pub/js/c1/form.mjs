@@ -44,6 +44,7 @@ const form = {
     inp.multiple = options.multiple;
     inp.accept   = options.accept;
     inp.style.cssText = 'position:absolute; left:-999px; opacity:0.01';
+    inp.addEventListener('cancel', () => inp.remove());
     document.body.append(inp);
     inp.click();
     return new Promise(resolve => {

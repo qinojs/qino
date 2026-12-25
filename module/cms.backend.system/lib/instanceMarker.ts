@@ -10,15 +10,15 @@ const dirOf = (appDir: string) => appDir + "tmp/cms.backend.system/instance/";
 /** Announce this instance until `signal` aborts. */
 export async function markInstance(appDir: string, signal: AbortSignal): Promise<void> {
   const file = dirOf(appDir) + sys.pid + "-" + crypto.randomUUID().slice(0, 8);
-  await fs.mkdir(dirOf(appDir));
   const beat = () => fs.write(file, "").catch(() => {});
-  await beat();
   const timer = setInterval(beat, BEAT);
   sys.unrefTimer(timer); // never a reason to keep the process alive
   signal.addEventListener("abort", () => {
     clearInterval(timer);
     fs.remove(file).catch(() => {});
   });
+  await fs.mkdir(dirOf(appDir));
+  await beat();
 }
 
 /** Number of instances using that dir (more than one = misconfiguration). Removes stale markers. */

@@ -30,3 +30,11 @@ test("fire stops on the first error unless onError handles it for this call", as
   await assertRejects(() => result, Error, "first");
   assertEquals(calls, []);
 });
+
+test("a listener removed during a fire does not make the next one skipped", async () => {
+  const bus = new Emitter<{ ping: string[] }>(), stop = new AbortController();
+  bus.on("ping", (data) => { data.push("first"); stop.abort(); }, { signal: stop.signal });
+  bus.on("ping", (data) => { data.push("second"); });
+  assertEquals(await bus.fire("ping", []), ["first", "second"]);
+  assertEquals(await bus.fire("ping", []), ["second"]);
+});

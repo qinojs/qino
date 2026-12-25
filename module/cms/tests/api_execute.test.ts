@@ -133,6 +133,7 @@ test("cms api: node title/text/flags write through resolved node", async () => {
     const patched: any = await invoke(api, "PATCH", "/node/1", { visible: true, searchable: false, onlineStart: "2024-01-01T00:00:00Z", onlineEnd: "" });
     assertEquals(patched.id, 1);
     assertEquals(patched.visible, 1);
+    for (const onlineStart of ["soon", "Tomorrow", "2024-13-01T00:00"]) await assertRejects(() => invoke(api, "PATCH", "/node/1", { onlineStart }), Error, "Invalid time");
     // the name is what code finds a page by: only a superuser changes it
     await assertRejects(() => invoke(api, "PATCH", "/node/1", { name: "system" }), AccessError);
     assertEquals(node.writes.name, undefined);

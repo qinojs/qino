@@ -49,7 +49,7 @@ async function abortableCombobox(input, apiFn) {
   box.searchOptions = () => {
     last?.abort();
     last = new AbortController();
-    apiFn({ q: input.value }, { signal: last.signal }).then(box.setOptions.bind(box));
+    apiFn({ q: input.value }, { signal: last.signal }).then(box.setOptions.bind(box), (e) => { if (e.name !== 'AbortError') throw e; });
   };
   return box;
 }

@@ -23,8 +23,9 @@ export const imageResize: TransformerDef = {
     const targetW = Math.min(rawW, 9000);
     const targetH = Math.min(rawH, 9000);
 
-    const dims = await magick.identify(ctx.currentPath, '%wx%h', ctx.signal);
-    const [origW, origH] = dims.split('x').map(Number);
+    const [dims, orientation] = (await magick.identify(ctx.currentPath, '%wx%h %[orientation]', ctx.signal)).split(' ');
+    let [origW, origH] = dims.split('x').map(Number);
+    if (/^(Left|Right)/.test(orientation)) [origW, origH] = [origH, origW]; // lies on its side, magick.run() turns it
 
     // Prevent upscaling
     let w = targetW ? Math.min(origW, targetW) : 0;

@@ -95,7 +95,7 @@ async function api(node: Node, vars: Record<string, unknown>) {
     const key = String(vars.key);
     if (!Object.hasOwn(files, key) || await fs.isFile(files[key], { ttl: 0 })) return;
     await fs.mkdir(files[key].replace(/[^/]+$/, ""));
-    await fs.write(files[key], key === "main.css" ? SITE_CSS : await fs.text(fileURLToPath(shipped)), { createNew: true });
+    await fs.write(files[key], key === "main.css" ? SITE_CSS : shipped.protocol === "file:" ? await fs.text(fileURLToPath(shipped)) : await (await fetch(shipped)).text(), { createNew: true });
     return;
   }
   if (vars.do === "suggest") {

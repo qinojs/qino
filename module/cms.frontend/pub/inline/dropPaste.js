@@ -65,6 +65,7 @@ function cleanText(el, tid) {
 async function addFile(txtEl, f) {
   const pid = await cms.txtIdToPid( txtEl.getAttribute('cmstxt') );
   const ph = fileGetPreview(f);
+  insertAtCaret(txtEl, ph);
   const complete = r => {
     if (isImage(f)) {
       const img = document.createElement('img');
@@ -101,9 +102,13 @@ function fileGetPreview(f) {
     ph = dom.el('<span><a href="#" target=_blank></a></span>');
     ph.firstElementChild.textContent = ' '+f.name+' '; // as text, not html
   }
-  const range = getSelection().getRangeAt(0);
-  range.insertNode(ph);
   return ph;
+}
+
+/** At the caret; at the end of the field if there is none (dropped at a point without text). */
+function insertAtCaret(txtEl, el) {
+  const sel = getSelection();
+  sel.rangeCount ? sel.getRangeAt(0).insertNode(el) : txtEl.append(el);
 }
 
 // set on dragstart, cleared on dragend
@@ -152,10 +157,10 @@ const drop = async e => {
     }
     return;
   }
-  if (e.dataTransfer.files.length) {
-    e.preventDefault();
-    for (const file of dropFiles(e.dataTransfer)) addFile(txtEl, file);
-  }
+  const files = dropFiles(e.dataTransfer);
+  if (e.dataTransfer.files.length) e.preventDefault();
+  for (const file of files) addFile(txtEl, file);
+  if (files.length) return;
   const fileUrl = dataTransferToUrl(e.dataTransfer);
   if (!fileUrl) return;
   e.preventDefault(); // before await!!
@@ -172,8 +177,7 @@ const drop = async e => {
   if (!/(jpg|jpeg|gif|png|webp|avif|svg)$/i.test(fileUrl)) return;
   const img = document.createElement('img');
   img.src = res.url+'/'+res.name;
-  const r = getSelection().getRangeAt(0);
-  r.insertNode(img);
+  insertAtCaret(txtEl, img);
   img.addEventListener('load', () => cleanElement(img, tid), {once:true});
 }
 // Inserting and cleaning pasted html is the editor's job (--u2-rte, see page.css). Here: upload

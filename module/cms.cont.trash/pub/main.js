@@ -14,17 +14,21 @@ initNode("cont.trash", (el) => {
     } catch { /* cross-origin */ }
   });
 
+  /** Dims the card while `action` runs; it stays usable if that fails. */
+  const dim = async (item, action) => {
+    item.style.opacity = '.4';
+    try { return await action(api.cms.node(Number(item.dataset.id))); }
+    catch (e) { item.style.opacity = ''; throw e; }
+  };
+  const remove = async (item) => { await dim(item, (node) => node.delete()); item.remove(); };
+
   el.querySelector('.-list').addEventListener('click', async e => {
     const item = e.target.closest('.-item');
     if (!item) return;
-    const id = Number(item.dataset.id);
     if (e.target.closest('.-remove')) {
-      item.style.opacity = '.4';
-      await api.cms.node(id).delete();
-      item.remove();
+      await remove(item);
     } else if (e.target.closest('.-restore')) {
-      item.style.opacity = '.4';
-      const { url } = await api.cms.node(id).restore.post();
+      const { url } = await dim(item, (node) => node.restore.post());
       location.href = url;
     } else {
       iframe.src = item.dataset.url;
@@ -34,11 +38,8 @@ initNode("cont.trash", (el) => {
 
   el.querySelector('.-removeAll')?.addEventListener('click', async function () {
     this.disabled = true;
-    for (const item of el.querySelectorAll('.-item')) {
-      item.style.opacity = '.4';
-      await api.cms.node(Number(item.dataset.id)).delete();
-      item.remove();
-    }
+    try { for (const item of el.querySelectorAll('.-item')) await remove(item); }
+    finally { this.disabled = false; }
   });
 
 });

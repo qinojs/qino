@@ -73,6 +73,8 @@ test("token: a revoked grant clears its tokens; one without expiry stays in use"
     assertEquals(await token(app, 7, "test", ["cal"]), undefined);
     const stored = await app.db.row`SELECT * FROM oauth_grant WHERE usr_id = 7`;
     assertEquals([stored?.access_token, stored?.refresh_token], ["", ""]);
+    await save(app, { ...row, account: "a2" }, { access_token: "B", scope: "cal" });
+    assertEquals(await token(app, 7, "test", ["cal"]), "B"); // the next account that still has access
     await save(app, row, { access_token: "G", scope: "repo" }); // GitHub: no expires_in, no refresh token
     assertEquals(await token(app, 7, "test", ["repo"]), "G");
     assertEquals(calls.length, 1);

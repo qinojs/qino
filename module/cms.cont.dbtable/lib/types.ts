@@ -66,7 +66,7 @@ const types: Record<string, Type> = {
   checkbox: {
     read: (_f, v) => `<input type=checkbox disabled${Number(v) ? " checked" : ""}>`,
     edit: (f, v) => `<input type=checkbox data-f="${hee(f.name)}"${Number(v) ? " checked" : ""}>`,
-    toDb: (_f, v) => Number(v) ? 1 : 0,
+    toDb: (f, v) => f.column.type === "boolean" ? !!Number(v) : Number(v) ? 1 : 0,
   },
   date: {
     read: (_f, v) => !v || str(v).startsWith("0000") ? "" : showDate(new Date(str(v).slice(0, 10) + "T00:00")),

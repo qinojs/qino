@@ -39,6 +39,15 @@ test("cms.backend.cms.tree: walk lists open pages with their children, as the us
       String(await walk(root, { ctx }, ({ page, lead }) => page.id === a.id ? lead("A") : html``)));
     assertStringIncludes(lead, `rp=${a.id}`);
     assertStringIncludes(lead, `data-toggle-id="${a.id}" data-toggle-value="1"`);
+
+    // `?rp=` moves the start, whether or not the breadcrumb rendered before
+    const moved = await Ctx.create(app, new Request(`http://qino.test/?rp=${a.id}`), { appUrl: "/" });
+    moved.sess = ctx.sess;
+    moved.lang = ctx.lang;
+    moved.initSettings();
+    const out = await requestStorage.run(moved, async () => String(await walk(root, { ctx: moved }, ({ page }) => html`[${page.id}]`)));
+    assertStringIncludes(out, `[${b.id}]`);
+    assertEquals(out.includes(`[${a.id}]`), false);
   } finally {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await app.db.close();

@@ -75,7 +75,7 @@ function shortener(app: App) {
 type Span = Link & { at: number; end: number };
 
 /** URL attributes of tags. */
-const ATTR = /\b(?:href|src)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i;
+const ATTR = /(?<![\w-])(?:href|src)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i;
 /** Text inside these is shown, not linked — like markdown code blocks. */
 const QUIET = new Set(["code", "pre", "script", "style"]);
 

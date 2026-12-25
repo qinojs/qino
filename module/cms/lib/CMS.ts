@@ -231,22 +231,22 @@ export class CMS extends Emitter<CmsEvents> {
   }
 
   // deno-lint-ignore no-explicit-any
-  async text(pid: Node | number, name: string, options: Record<string, any> = {}): Promise<HtmlString | string> {
+  async text(pid: Node | number, name: string, { tag, initial, if: ifText, ...options }: Record<string, any> = {}): Promise<HtmlString | string> {
     const node = await this.node(Number(pid));
     const textObj = name === "title" ? await node.title() : await node.text(name);
-    const tag = options.tag ?? "div";
+    tag ??= "div";
     const edit = await node.edit();
     options.contenteditable ??= edit;
     if (edit) options["cmstxt-placeholder"] ||= name;
     if (options.contenteditable || tag === "input" || tag === "textarea") options.cmstxt = textObj.id;
-    if (options.initial !== undefined && await textObj.string() === "") {
-      if (typeof options.initial === "object" && !Array.isArray(options.initial)) {
+    if (initial !== undefined && await textObj.string() === "") {
+      if (typeof initial === "object" && !Array.isArray(initial)) {
         for (const l of this.app.languages.all) {
           const lt = textObj.lang(l);
-          if (await lt.get() === "") await lt.set(options.initial[l] ?? "");
+          if (await lt.get() === "") await lt.set(initial[l] ?? "");
         }
       } else {
-        await textObj.lang(this.app.languages.def).set(options.initial);
+        await textObj.lang(this.app.languages.def).set(initial);
       }
     }
 
@@ -257,10 +257,7 @@ export class CMS extends Emitter<CmsEvents> {
     //     options.lang = shown.lang;
     // }
 
-    if (options.if && !edit && !shown.plain()) return "";
-    delete options.if;
-    delete options.tag;
-    delete options.initial;
+    if (ifText && !edit && !shown.plain()) return "";
     if (tag === "textarea") delete options.contenteditable;
     if (tag === "input") { delete options.contenteditable; options.value = text; text = ""; }
     return html.raw(`<${tag}${attrsHtml(options)}>${text}</${tag}>`);

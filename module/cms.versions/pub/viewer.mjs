@@ -148,6 +148,7 @@ const more = dom.el(`
     <div class=-txt></div>
   </div>`);
 const pointer = dom.el('<i class=-pointer></i>');
+let shown;
 find(viewer.container, '.-control').append(more, pointer);
 viewer.on('before-load',function(e){
   const li = find(this.container, `.-list > li[v="${e.vers}"]`);
@@ -157,7 +158,9 @@ viewer.on('before-load',function(e){
   top = Math.min(top, innerHeight - 260);
   more.style.transform = `translateY(${top}px)`;
   find(more, '.-txt').innerHTML = 'please wait...';
+  shown = e.vers;
   api['cms.versions'].log(e.vers).get().then(data => {
+    if (shown !== e.vers) return; // another version is hovered by now
     const details = find(more, '.-txt');
     details.innerHTML = '';
     if (!data) return; // nothing of this change is the user's to see

@@ -5,7 +5,7 @@ import { tryCommand } from "./tryCommand.ts";
 import { limited } from './limit.ts';
 
 const dec = new TextDecoder();
-let _available: boolean | null = null;
+let _available: Promise<boolean> | null = null;
 let _avifSupported: boolean | null = null;
 
 let _convertCmd = 'magick';
@@ -13,31 +13,24 @@ let _identifyCmd = 'magick';
 let _identifyArgs = ['identify'];
 
 
-export async function available(): Promise<boolean> {
-  if (_available !== null) return _available;
-  return checkMagick().then(() => true, () => false);
+export const available = (): Promise<boolean> => _available ??= detect();
+
+async function detect() {
+  if (await tryCommand('magick', ['-version'])) return true;
+  if (!await tryCommand('convert', ['-version'])) return false;
+  _convertCmd  = 'convert';
+  _identifyCmd = 'identify';
+  _identifyArgs = [];
+  return true;
 }
 
 async function checkMagick() {
-  if (_available) return;
-
-  if (!await tryCommand('magick', ['-version'])) {
-    if (!await tryCommand('convert', ['-version'])) {
-      _available = false;
-      throw new Error('ImageMagick not found. Solution: sudo apt install imagemagick');
-    }
-    _convertCmd  = 'convert';
-    _identifyCmd = 'identify';
-    _identifyArgs = [];
-  }
-
-  _available = true;
+  if (!await available()) throw new Error('ImageMagick not found. Solution: sudo apt install imagemagick');
 }
 
 export async function avifSupported(): Promise<boolean> {
   if (_avifSupported !== null) return _avifSupported;
-  await checkMagick().catch(() => { _avifSupported = false; });
-  if (_avifSupported !== null) return _avifSupported;
+  if (!await available()) return _avifSupported = false;
   _avifSupported = await sys.command(_convertCmd, {
     args: ['-list', 'format'],
     stdout: 'piped',
@@ -71,11 +64,13 @@ async function typed(input: string) {
   return `${format}:${input}`;
 }
 
-/** Runs convert/magick [...preArgs, input, ...args, output]. preArgs are input-settings that must precede the file (e.g. -density for PDF rasterization). */
+/** Runs convert/magick [...preArgs, input, ...args, output], the image turned upright: not every format
+ *  keeps the orientation a camera noted. preArgs are input-settings that must precede the file (e.g. -density for PDF rasterization). */
 export async function run(input: string, args: string[], output: string, opts: { preArgs?: string[]; signal?: AbortSignal } = {}): Promise<void> {
+  await checkMagick();
   input = await typed(input);
   const { code, stderr, stdout } = await limited(() => sys.command(_convertCmd, {
-    args: [...opts.preArgs ?? [], input, ...args, output],
+    args: [...opts.preArgs ?? [], input, '-auto-orient', ...args, output],
     signal: opts.signal,
     stdout: 'piped',
     stderr: 'piped',
@@ -88,13 +83,16 @@ export async function run(input: string, args: string[], output: string, opts: {
 
 /** Returns identify format string, e.g. "%wx%h" → "1920x1080" */
 export async function identify(input: string, format: string, signal?: AbortSignal): Promise<string> {
-  const { stdout } = await sys.command(_identifyCmd, {
+  await checkMagick();
+  const { code, stdout, stderr } = await sys.command(_identifyCmd, {
     args: [..._identifyArgs, '-format', format, await typed(`${input}[0]`)],
     signal,
     stdout: 'piped',
     stderr: 'piped',
   });
-  return dec.decode(stdout).trim();
+  const out = dec.decode(stdout).trim();
+  if (code !== 0 && !out) throw new Error(`ImageMagick error: ${dec.decode(stderr).trim() || `exit code ${code}`}`);
+  return out;
 }
 
 export function resetCache(): void {

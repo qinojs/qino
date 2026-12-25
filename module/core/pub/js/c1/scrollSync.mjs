@@ -3,7 +3,7 @@
 const scrollSync = {
   config : {},
   _elementConfig(el){
-    const client = clientDim();
+    const client = clientDim(el.ownerDocument.defaultView);
     const selector = scrollSync.getSelector(el);
     const config = {
       // pixel: {
@@ -30,7 +30,7 @@ const scrollSync = {
       // if (pixel) { left = pixel.x; top  = pixel.y; }
       const percent = object[selector].percent;
       if (percent) {
-        const client = clientDim();
+        const client = clientDim(win);
         left = (el.scrollWidth  - client.width)  * percent.x;
         top  = (el.scrollHeight - client.height) * percent.y;
       }
@@ -105,10 +105,10 @@ function countPrevSiblings(el){
   }
   return i;
 }
-function clientDim() {
+function clientDim(win) {
   return {
-    height:innerHeight,
-    width: innerWidth,
+    height:win.innerHeight,
+    width: win.innerWidth,
   }
 }
 

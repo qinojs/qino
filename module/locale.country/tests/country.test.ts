@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
 import { App, fs } from "@qino/qino";
+import { assertEquals } from "@qino/qino/tests";
 
 import { country } from "../mod.ts";
 import { install } from "../plugin.ts";

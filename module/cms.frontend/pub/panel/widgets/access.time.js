@@ -4,7 +4,7 @@ import { api } from '@qino/pub/api.js';
 import { t } from '../../js/t.js';
 
 export const css = `
-.-onlineTime > div { display:flex; flex-wrap:wrap; align-items:baseline; margin:.5rem 0; }
+.-onlineTime > div { display:flex; flex-wrap:wrap; align-items:baseline; margin:calc(var(--rem) * .5) 0; }
 .-onlineTime .-label { flex:0 1 8em; }
 `;
 

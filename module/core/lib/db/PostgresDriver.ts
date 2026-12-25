@@ -70,7 +70,7 @@ export class PostgresDriver extends DbDriver {
     // COMMIT and ROLLBACK queue behind statements still running
     const end = (sql: string) => box.last.then(() => client.query(sql));
     try { const r = await this.#tx.run(box, fn); await end("COMMIT"); return r; }
-    catch (e) { await end("ROLLBACK"); throw e; }
+    catch (e) { await end("ROLLBACK").catch(() => {}); throw e; }
     finally { box.conn = null; client.release(); }
   }
   // Own connection: setval isn't rolled back anyway and must not fail with the caller's transaction.

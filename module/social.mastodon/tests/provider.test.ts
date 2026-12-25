@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assert, assertEquals, assertRejects } from "@std/assert";
 import { ProviderError } from "@qino/qino/social";
+import { assert, assertEquals, assertRejects } from "@qino/qino/tests";
 
 import { socialProvider } from "../mod.ts";
 

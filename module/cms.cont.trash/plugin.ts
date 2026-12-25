@@ -11,6 +11,9 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (!trashNode) return html`<div>No trash page (system/trash)</div>`;
   const items     = (await trashNode.children({ type: "*", access: 2 })).values();
 
+  const [noTitle, deleted, by, from, moduleLabel, restore, remove] = await Promise.all([
+    app.t`(no title)`, app.t`Deleted`, app.t`By`, app.t`From`, app.t`Module`, app.t`Restore`, app.t`Delete permanently`,
+  ]);
   const cards = (await Promise.all([...items].map(async (page) => {
     if (await node.in(page)) return;
     const id          = page.id;
@@ -24,19 +27,19 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     const module      = page.vs.module;
     return html`
 <div class="u2-card -item" data-id="${id}" data-url="${ctx.req.appUrl}?cmspid=${id}">
-  <strong>${title || "(no title)"}</strong>
+  <strong>${title || noTitle}</strong>
   <div style="padding-block:0">
     <table class="u2-table -NoSideGaps" style="--u2-Gap:.2rem;">
-      ${deletedTime ? html`<tr><th>Deleted<td>${u2.el.time(deletedTime)}` : ""}
-      ${deletedBy   ? html`<tr><th>By<td>${deletedBy}` : ""}
-      ${fromTitle   ? html`<tr><th>From<td>${fromTitle}` : ""}
-      ${module      ? html`<tr><th>Module<td>${module}` : ""}
+      ${deletedTime ? html`<tr><th>${deleted}<td>${u2.el.time(deletedTime)}` : ""}
+      ${deletedBy   ? html`<tr><th>${by}<td>${deletedBy}` : ""}
+      ${fromTitle   ? html`<tr><th>${from}<td>${fromTitle}` : ""}
+      ${module      ? html`<tr><th>${moduleLabel}<td>${module}` : ""}
       <tr><th>ID<td>${id}
     </table>
   </div>
   <div class=-foot>
-    <button class=-restore>Restore</button>
-    <button class=-remove u2-confirm>Delete permanently</button>
+    <button class=-restore>${restore}</button>
+    <button class=-remove u2-confirm>${remove}</button>
   </div>
 </div>`;
   }))).filter(Boolean);

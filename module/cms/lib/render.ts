@@ -9,8 +9,9 @@ export async function render(ctx: Ctx): Promise<void> {
   const cm = cms(app);
 
   let page = await cm.nodeFromRequest();
+  const found = page.exists();
 
-  if (!page.exists()) {
+  if (!found) {
     const redirect = await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${ctx.req.appPath}`;
     if (redirect) {
       const url = isNaN(Number(redirect)) ? String(redirect) : ctx.req.url.origin + await (await cm.node(Number(redirect))).url();
@@ -29,11 +30,11 @@ export async function render(ctx: Ctx): Promise<void> {
   const access = await page.access();
 
   if (!access) {
-    ctx.res.status = 401;
+    if (found) ctx.res.status = 401;
     state.mainNode = await cm.nodeByPath(["system", "no-access"]) ?? await cm.node(0);
   }
   if (!(await state.mainNode.isReadable())) {
-    ctx.res.status = 401;
+    if (found) ctx.res.status = 401;
     // a site without a page of its own for being offline shows the one for missing access
     state.mainNode = await cm.nodeByPath(["system", "offline"]) ??
       await cm.nodeByPath(["system", "no-access"]) ?? await cm.node(0);

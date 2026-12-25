@@ -46,7 +46,7 @@ test("policyCss renders the policy for the editor", () => {
 test("policyOf resolves the site's own policy in the background", async () => {
   const app = {
     dev: true,
-    settings: { cms: { sanitize: { elements: "p a", attributes: "class, a(href)", protocols: "href: https, img(src: https), img(srcset: https)" } } },
+    settings: { cms: { sanitize: { elements: "p a", attributes: "class, a(href), ", protocols: "href: https, img(src: https), img(srcset: https)," } } },
   };
   assertEquals(policyOf(app as never).elements, policy.elements, "The first call answers with what qino ships");
   await new Promise(resolve => setTimeout(resolve, 5));

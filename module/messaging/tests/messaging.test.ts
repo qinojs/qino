@@ -1,6 +1,5 @@
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
-import { journal, userJournal } from "@qino/qino/tests";
+import { assertEquals, journal, userJournal } from "@qino/qino/tests";
 import { Db, sql } from "@qino/qino";
 
 import dbSchema from "../dbschema.json" with { type: "json" };

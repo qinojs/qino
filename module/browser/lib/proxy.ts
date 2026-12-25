@@ -37,7 +37,7 @@ async function connect(client: net.Socket, head: Buffer, end: number) {
   const [ip] = await publicIps(url);
   if (client.destroyed) return; // gone while the name was looked up
   const upstream = net.connect(Number(url.port) || (tunnel ? 443 : 80), ip);
-  client.on("close", () => upstream.destroy()); // also while connecting
+  client.on("close", () => upstream.destroy(new Error("Client gone"))); // also while connecting: the error ends the wait
   await once(upstream, "connect");
   upstream.on("error", () => client.destroy());
   if (tunnel) client.write("HTTP/1.1 200 Connection Established\r\n\r\n");

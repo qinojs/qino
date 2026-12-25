@@ -34,6 +34,7 @@ function parse(declared: string, deep = false) {
   if (!declared.trim()) return null;
   const result: Record<string, unknown> = {};
   for (const group of declared.split(",")) {
+    if (!group.trim()) continue; // a trailing comma
     const match = group.trim().match(/^([a-z][a-z\d-]*)\s*\((.*)\)$/s);
     const inner = (match ? match[2] : group).trim();
     if (!deep) result[match ? match[1] : "*"] = inner ? inner.split(/\s+/) : [];

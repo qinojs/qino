@@ -26,6 +26,7 @@ test("digestStoredTokens: plain tokens become digests, once", async () => {
   } finally {
     await new Promise((r) => setTimeout(r, 60));
     await app.db.close();
+    await fs.remove(app.dir, { recursive: true });
   }
 });
 

@@ -227,8 +227,10 @@ async function boot(el) {
     const bw = bounds.w * (curTr.scale || 1);
     const bh = bounds.h * (curTr.scale || 1);
     const hitR = Math.max(24, width / 35);
-    const onCorner = corners(bw, bh)
-      .some(([hx, hy]) => Math.hypot(px - (cx + hx), py - (cy + hy)) <= hitR);
+    // the pointer in the clip's own, unrotated frame
+    const turn = (curTr.rotation || 0) * Math.PI / 180, cos = Math.cos(turn), sin = Math.sin(turn);
+    const lx = (px - cx) * cos + (py - cy) * sin, ly = (py - cy) * cos - (px - cx) * sin;
+    const onCorner = corners(bw, bh).some(([hx, hy]) => Math.hypot(lx - hx, ly - hy) <= hitR);
 
     const startX = e.clientX, startY = e.clientY;
     const startDist = Math.max(20, Math.hypot(px - cx, py - cy));
@@ -309,7 +311,7 @@ async function boot(el) {
     playback.render();
   }
 
-  fileInput.onchange = () => { if (fileInput.files?.length) importFiles(fileInput.files); fileInput.value = ""; };
+  fileInput.onchange = () => { if (fileInput.files?.length) importFiles([...fileInput.files]); fileInput.value = ""; };
   dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add("-over"); };
   dropzone.ondragleave = () => dropzone.classList.remove("-over");
   dropzone.ondrop = (e) => {

@@ -28,9 +28,9 @@ initNode("backend.groups", (el) => {
     }
   });
 
-  // save field on change (overview rows and detail share the [itemid] scope)
+  // save the group's own fields on change, not those of the member form or a row widget
   el.addEventListener("change", (e) => {
-    const field = e.target.closest("[name]");
+    const field = e.target.closest(".-detail [name]");
     const id = field && itemId(field);
     if (!id) return;
     node.api.post({ save: id, name: field.name, value: field.value });

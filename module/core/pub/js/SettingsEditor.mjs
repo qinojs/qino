@@ -102,6 +102,7 @@ class SettingsEditorElement extends HTMLElement {
       this.#loadedSource = raw;
       this.innerHTML = "<em>Loading settings…</em>";
       const [data, schema] = await Promise.all([this.#source.get(), this.#source.get({ schema: true })]);
+      if (raw !== this.#loadedSource) return; // the source changed meanwhile
       this.#item = (await itemJs).item(data ?? {});
       this.#item.setSchema(schema ?? {});
       await this.#render();

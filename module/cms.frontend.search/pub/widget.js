@@ -7,7 +7,7 @@ export const css = `
 .-search input { width:100%; box-sizing:border-box; }
 .-search table { width:100%; table-layout:fixed; }
 .-search td { overflow-wrap:anywhere; }
-.-search .-preview { width:4.375rem; }
+.-search .-preview { width:calc(var(--rem) * 4.375); }
 `;
 
 function mark(text, re) {

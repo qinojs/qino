@@ -334,21 +334,25 @@ async function renderCache(app: App) {
 </div>`;
 }
 
-async function render(node: Node, { vars = {} }: { vars?: Record<string, unknown> } = {}) {
+async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
   if (vars.install_binary) {
-    if (!isRoot()) return JSON.stringify({ error: "Not running as root" });
+    if (!isRoot()) return { error: "Not running as root" };
     const bin = BINARIES.find(b => b.id === vars.install_binary);
-    if (!bin) return JSON.stringify({ error: "Unknown binary" });
+    if (!bin || bin.noAutoInstall) return { error: "Unknown binary" };
     const platform = await detectPlatform();
-    return JSON.stringify(await runInstall(platform, bin));
+    return runInstall(platform, bin);
   }
 
   if (vars.clear_cache) {
     const days = vars.clear_cache === true ? undefined : Number(vars.clear_cache) || undefined;
     await clearCache(node.app.fileTransformer.cacheDir, days);
-    return JSON.stringify({ ok: true });
+    return { ok: true };
   }
 
+  return false;
+}
+
+async function render(node: Node) {
   const platform = await detectPlatform(), root = isRoot();
 
   const t = node.app.t;
@@ -387,6 +391,7 @@ export const cms = {
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,
+    api,
     parts: { cache: (node: Node) => renderCache(node.app) },
   },
 };

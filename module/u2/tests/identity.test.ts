@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
 
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 import { identity } from "../mod.ts";
@@ -45,7 +45,7 @@ test("u2: no brand, no css", async () => {
 });
 
 test("u2: a variable font gets its weight and width ranges, read once in the background", async () => {
-  const path = mkdtempSync(tmpdir() + "/qino-u2-") + "/v.ttf";
+  const dir = mkdtempSync(tmpdir() + "/qino-u2-"), path = dir + "/v.ttf";
   writeFileSync(path, variableTtf());
   const font = { name: "v.ttf", path, url: () => "/dbFile/7/v.ttf" };
   const app = appFake({}, font);
@@ -53,4 +53,5 @@ test("u2: a variable font gets its weight and width ranges, read once in the bac
   // the background read takes longer under load: wait for it instead of a fixed time
   for (let i = 0; i < 100 && !(await identityCss(app)).includes("font-weight"); i++) await new Promise((resolve) => setTimeout(resolve, 20));
   assertStringIncludes(await identityCss(app), "font-weight:100 900;font-stretch:62% 125%;font-display:swap");
+  rmSync(dir, { recursive: true });
 });

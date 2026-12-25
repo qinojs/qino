@@ -56,7 +56,7 @@ export const imageEncode: TransformerDef = {
     }
 
     // Transparency: PNG supports it, JPEG does not.
-    ctx.meta.hasAlpha = await magick.identify(ctx.currentPath, '%A', ctx.signal) === 'True';
+    ctx.meta.hasAlpha = ['True', 'Blend'].includes(await magick.identify(ctx.currentPath, '%A', ctx.signal)); // IM6, IM7
 
     if (ctx.meta.hasAlpha) {
       const out = nodePath.join(ctx.tmpDir, 'out.png');

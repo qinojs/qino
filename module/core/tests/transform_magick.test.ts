@@ -72,3 +72,24 @@ test("svg: still becomes png, jpg and avif, and can be read by OCR", { skip: ski
   assertEquals((await t.tf.transform(path, { fmt: "md" }, "image/svg+xml")).mime, "text/markdown");
   assertEquals(got, "image/png");
 });
+
+/** A camera's note in a JPEG (Exif orientation 6): the left side belongs on top. */
+const EXIF = Uint8Array.fromHex("ffe100224578696600004d4d002a00000008000101120003000000010006000000000000");
+
+test("magick: a photo lying on its side is turned upright, scaled or cropped", { skip }, async () => {
+  await using t = await setup();
+  await magick.run(t.dir + "/base", ["-resize", "64x32!", "-fill", "red", "-draw", "rectangle 0,0 31,31", "-fill", "blue", "-draw", "rectangle 32,0 63,31"], t.dir + "/flat.jpg");
+  const jpg = await fs.bytes(t.dir + "/flat.jpg");
+  await fs.write(t.dir + "/photo", new Uint8Array([...jpg.slice(0, 2), ...EXIF, ...jpg.slice(2)]));
+  for (const [options, size] of [[{ w: 16 }, "16x32"], [{ w: 16, h: 16, vpos: 0 }, "16x16"], [{ q: 50 }, "32x64"]] as const) {
+    const res = await t.tf.transform(t.dir + "/photo", { ...options, fmt: "png" }, "image/jpeg");
+    assertEquals([size, res.error, await magick.identify(res.path, "%wx%h")], [size, undefined, size]);
+    assertEquals([size, await magick.identify(res.path, "%[fx:u.p{8,2}.r>u.p{8,2}.b]")], [size, "1"]); // red on top
+  }
+});
+
+test("magick: a transparent image stays one where the browser takes no AVIF", { skip }, async () => {
+  await using t = await setup();
+  await magick.run(t.dir + "/base", ["-alpha", "set", "-channel", "A", "-evaluate", "set", "50%", "-resize", "64x32!"], t.dir + "/clear.png");
+  assertEquals((await t.tf.transform(t.dir + "/clear.png", { w: 20 }, "image/png", "image/jpeg,image/png")).mime, "image/png");
+});

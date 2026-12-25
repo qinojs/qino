@@ -118,6 +118,7 @@ export default async function (widget, { node, dialogs, signal }) {
   widget.on('change', '.-purge', async (sel) => {
     if (sel.value === 'double') await ref.files.doubles.delete();
     if (sel.value === 'all' && await dialogs.confirm(t`Really delete all files?`)) await ref.files.all.delete();
+    sel.value = '';
   });
   widget.on('u2-dropzone-drop', 'tbody', (body, e) => {
     if (!e.detail?.add) return; // the same zone fires remove+add -> react only once

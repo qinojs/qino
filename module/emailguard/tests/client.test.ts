@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
 import { ResHtml } from "@qino/qino";
+import { assertEquals } from "@qino/qino/tests";
 
 import { protect } from "../plugin.ts";
 
@@ -13,11 +13,12 @@ test("emailguard: pub/main.js restores what the server encoded", async () => {
   const href = html.content.match(/href="(mailto:[^"]+)"/)![1];
   const anchor = { href, getAttribute: () => anchor.href, setAttribute: (_: string, v: string) => anchor.href = v };
   // deno-lint-ignore no-explicit-any
-  (globalThis as any).document = {
+  const g = globalThis as any, { document } = g;
+  g.document = {
     querySelector: () => ({ textContent: JSON.stringify(html.jsData) }),
     querySelectorAll: () => [anchor],
   };
-  await import("../pub/main.js");
+  await import("../pub/main.js").finally(() => g.document = document);
 
   assertEquals(anchor.href, "mailto:info@example.com?subject=Hi");
 });

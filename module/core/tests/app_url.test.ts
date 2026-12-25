@@ -1,9 +1,9 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
 import { App, requestStorage } from "@qino/qino";
 
 import { fs } from "../lib/fs.ts";
 import { fakeSettings } from "./appFake.ts";
+import { assertEquals, assertRejects } from "./deps.ts";
 
 import type { Ctx } from "@qino/qino";
 
@@ -34,4 +34,5 @@ test("core.hosts: foreign hosts get a 421, the host of core.url and local hosts 
   assertEquals(await status("8.8.8.8"), 421);
   for (const host of ["a.ch", "a.ch:8080", "x.b.ch", "own.ch", "localhost", "192.168.1.20", "[::1]"]) assertEquals((await status(host)) === 421, false, host);
   await new Promise((resolve) => setTimeout(resolve, 100)); // background log writes
+  await fs.remove(a.dir, { recursive: true });
 });

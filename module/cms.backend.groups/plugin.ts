@@ -27,6 +27,9 @@ async function renderOverview(node: Node, ctx: Ctx) {
 
   if (safeEqual(ctx.req.body?.csrfToken, ctx.csrfToken) && "add" in ctx.req.body) {
     await db.table("grp").insert({ name: String(ctx.req.body.name ?? "") });
+    ctx.res.headers.set("Location", ctx.req.url.href); // a reload must not add it again
+    ctx.res.status = 302;
+    return "";
   }
 
   const [usersUrl, self, rows] = await Promise.all([

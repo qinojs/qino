@@ -44,6 +44,17 @@ test("social.telegram publishes only to configured targets", async () => {
   }
 });
 
+test("social.telegram publishes although another @username cannot be reached", async () => {
+  const telegram = fakeTelegram([{ ok: false, error_code: 400, description: "Bad Request: chat not found" }, { ok: true, result: CHANNEL }]);
+  try {
+    const app = makeApp({ targets: "@gone @qinonews", botToken: TOKEN });
+    await socialProvider.publish(app, "-1001", "Hello", "k").catch(() => {}); // the fake sends no message back
+    assertEquals(telegram.calls.map((c) => c.method), ["getChat", "getChat", "sendMessage"]);
+  } finally {
+    telegram.restore();
+  }
+});
+
 test("social.telegram maps the sent message to a post and retries only 429 and 5xx", async () => {
   const telegram = fakeTelegram([
     { ok: true, result: { message_id: 5, date: 1787738400, text: "Hello", chat: CHANNEL, sender_chat: CHANNEL } },

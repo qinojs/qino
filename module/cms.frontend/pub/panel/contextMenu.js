@@ -34,9 +34,9 @@ addItem(t`Rename`, 'pencil', {
   }
 });
 addItem(t`Copy`, 'copy', {
-  onclick() {
+  async onclick() {
     const node = cms.Tree.getNodeById(this.lastPid);
-    dialog(t`Copy page "${node.data.title}"?`,'',[
+    dialog(await t`Copy page "${node.data.title}"?`,'',[
       {
         title:t`Copy page`,action(){
           api.cms.node(node.data.id).copy.post().then(() => {

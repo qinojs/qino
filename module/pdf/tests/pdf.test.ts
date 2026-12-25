@@ -1,6 +1,5 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
-import { fakeSettings } from "@qino/qino/tests";
+import { assertEquals, assertRejects, fakeSettings } from "@qino/qino/tests";
 import { executable } from "@qino/qino/browser";
 
 import { render } from "../mod.ts";

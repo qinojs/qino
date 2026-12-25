@@ -19,7 +19,7 @@ export const debounce = (fn, ms) => {
 const pickFile = (accept) => new Promise((resolve) => {
   const input = Object.assign(document.createElement('input'), { type: 'file', accept });
   input.style.cssText = 'position:absolute; left:-999px; opacity:.01';
-  input.addEventListener('change', () => { resolve(input.files[0]); input.remove(); }, { once: true });
+  input.onchange = input.oncancel = () => { resolve(input.files[0]); input.remove(); };
   document.body.append(input);
   input.click();
 });

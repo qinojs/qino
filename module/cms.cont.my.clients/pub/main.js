@@ -18,12 +18,14 @@ initNode("cont.my.clients", async (el) => {
     const self = btn.hasAttribute("data-self");
     if (!confirm(self ? selfMsg : other)) return;
     btn.disabled = true;
-    if (self) { // the own device logs itself out the normal way
-      await api.core.logout.post();
-      location.reload();
-      return;
-    }
-    const res = await node.api.post({ logout_client: btn.dataset.logout });
+    let res;
+    try {
+      if (self) { // the own device logs itself out the normal way
+        await api.core.logout.post();
+        return location.reload();
+      }
+      res = await node.api.post({ logout_client: btn.dataset.logout });
+    } catch (err) { res = err; }
     if (res?.ok) return void btn.closest("tr")?.remove();
     btn.disabled = false;
     alert(res?.message || error);

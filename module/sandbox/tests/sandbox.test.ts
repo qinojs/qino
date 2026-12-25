@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertRejects } from "@qino/qino/tests";
 
 import { quickjs, Sandbox, worker } from "../mod.ts";
 

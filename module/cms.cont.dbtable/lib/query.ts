@@ -52,7 +52,7 @@ export const childrenOf = (app: App, table: string, tables: string[]): string[] 
 
 /** The type a column shows as while nobody chose one. */
 export function typeOf(column: Column): string {
-  if (column.type === "tinyint" && column.length === "1") return "checkbox";
+  if (column.type === "boolean" || column.type === "tinyint" && column.length === "1") return "checkbox";
   if (["int", "bigint", "smallint", "mediumint", "float", "double"].includes(column.type)) return "number";
   if (["text", "mediumtext", "longtext"].includes(column.type)) return "textarea";
   if (["decimal", "date", "datetime", "time", "timestamp"].includes(column.type)) return column.type === "timestamp" ? "datetime" : column.type;

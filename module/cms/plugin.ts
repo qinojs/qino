@@ -183,7 +183,7 @@ async function dbFiles2Zip(files: DbFile[]): Promise<ReadableStream<Uint8Array>>
     try {
         for (const dbFile of files) {
             let name = dbFile.name.replace(/[/\0]/g, "_").replace(/^\.+$/, "") || "file";
-            if (names.includes(name)) name = names.length + "_" + name;
+            while (names.includes(name)) name = names.length + "_" + name;
             await fs.symlink(dbFile.path, `${dir}/${name}`);
             names.push(name);
         }

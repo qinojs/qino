@@ -57,8 +57,9 @@ function save(node: Node, vars: Record<string, unknown>) {
     if (grpId) for (const m of modules()) await setOverride(m, grpId, level(vars.access));
   } else if (vars.add_group !== undefined) { // promote/create a group into the matrix
     let grpId = Number(vars.grp) || 0;
-    if (!grpId && vars.new_group && (node.settings.canCreateGroups() ?? true)) {
-      grpId = Number(await db.table("grp").insert({ name: String(vars.new_group).trim() }));
+    const newGroup = String(vars.new_group ?? "").trim();
+    if (!grpId && newGroup && (node.settings.canCreateGroups() ?? true)) {
+      grpId = Number(await db.table("grp").insert({ name: newGroup }));
     }
     if (grpId) await db.table("grp").update(grpId, { cms_access: clamp(vars.cap, 1) });
   }

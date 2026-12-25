@@ -48,7 +48,7 @@ export const Eventer = {
     for (const n of ns.split(' ')) {
       const events = this._getEvents(n);
       const i = events.indexOf(fn);
-      if (i !== -1) events.splice(i, 1);
+      if (i !== -1) this._Es[n] = events.filter((_, j) => j !== i); // a copy: trigger() may be walking the list
     }
   },
   trigger: function(ns, e) {

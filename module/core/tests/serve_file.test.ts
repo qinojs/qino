@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assertEquals } from "./deps.ts";
 import { fs } from "../lib/fs.ts";
@@ -25,12 +26,13 @@ test("serveFile: whole file with type, length and validators", () => inDir(async
 }));
 
 test("serveFile: the length is of what is sent, also after a foreign write", () => inDir(async (dir) => {
-  await fs.write(dir + "/a.js", "old");
-  await get(dir + "/a.js").then((res) => res.text());
-  await fs.write(dir + "/a.js", "longer"); // the cached stat still says 3
-  const res = await get(dir + "/a.js");
-  assertEquals(res.headers.get("content-length"), "6");
-  assertEquals(await res.text(), "longer");
+  for (const old of ["old", "x".repeat(300_000)]) { // from memory, and too big for it
+    await fs.write(dir + "/a.js", old);
+    await get(dir + "/a.js").then((res) => res.text());
+    await writeFile(dir + "/a.js", old + "er"); // the cached stat still has the old size
+    const res = await get(dir + "/a.js");
+    assertEquals(res.headers.get("content-length"), String((await res.text()).length));
+  }
 }));
 
 test("serveFile: 404 for missing files and directories, 405 for other methods", () => inDir(async (dir) => {

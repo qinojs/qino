@@ -22,21 +22,21 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string
   const param = `cms_booking_${node.id}_date`;
   let date = today, error = "", success = "";
   try { if (ctx.req.query[param]) date = Temporal.PlainDate.from(ctx.req.query[param]); } catch { /* keep today */ }
-  if (vars.book) {
-    try {
+  try {
+    if (vars.book) {
       if (vars.your_name) throw new ApiError(400, "Booking could not be completed");
       const slot = JSON.parse(String(vars.slot ?? "null"));
       if (!slot || typeof slot.start !== "string") throw new ApiError(400, "Choose an appointment");
       await book(node, { dateId: Number(slot.dateId), start: slot.start, name: String(vars.name ?? ""), email: String(vars.email ?? ""), timeZone });
       success = await t`Your appointment is booked.`;
-    } catch (e) {
-      if (!(e instanceof ApiError) && !(e instanceof RangeError) && !(e instanceof SyntaxError)) throw e;
-      error = e instanceof ApiError ? e.message : await t`Choose a valid appointment.`;
     }
-  }
-  if (vars.cancel) {
-    await cancel(node, Number(vars.cancel));
-    success = await t`Your appointment is cancelled.`;
+    if (vars.cancel) {
+      await cancel(node, Number(vars.cancel));
+      success = await t`Your appointment is cancelled.`;
+    }
+  } catch (e) {
+    if (!(e instanceof ApiError) && !(e instanceof RangeError) && !(e instanceof SyntaxError)) throw e;
+    error = e instanceof ApiError ? e.message : await t`Choose a valid appointment.`;
   }
   const [available, mine] = await Promise.all([
     slots(node, { start: date.toZonedDateTime(timeZone).toInstant().toString(), end: date.add({ days: 7 }).toZonedDateTime(timeZone).toInstant().toString(), timeZone }),

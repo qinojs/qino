@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
 import { App, fs } from "@qino/qino";
+import { assertEquals } from "@qino/qino/tests";
 
 import { geoip } from "../mod.ts";
 import { ip4, ip6, Table } from "../lib/table.ts";
@@ -34,6 +34,8 @@ test("locale.geoip: ranges in any order, gaps unknown, neighbours merged", async
   assertEquals(table.country("10.0.1.0"), undefined);
   assertEquals(table.country("0.0.0.1"), undefined);
   assertEquals(table.country("::ffff:10.0.0.1"), "DE");
+  assertEquals(table.country("0:0:0:0:0:FFFF:10.0.0.1"), "DE");
+  assertEquals(table.country("2a00::10.0.0.1"), undefined); // an IPv4 ending does not make it one
   assertEquals(table.country("2a00:1234::1"), "AT");
   assertEquals(table.country("2a01::1"), undefined);
   assertEquals(table.country("nonsense"), undefined);

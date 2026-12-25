@@ -76,7 +76,7 @@ test("cms.cont.redirect: external url is kept as is", async () => {
 
 test("cms.cont.redirect: unresolvable target does not redirect", async () => {
   const ctx = await testContext();
-  await run(contNode("javascript:alert(1)"), ctx);
+  for (const target of ["javascript:alert(1)", "toString"]) await run(contNode(target), ctx);
   assertEquals(ctx.res.headers.get("Location"), null);
   assertEquals(ctx.res.status, 200);
 });

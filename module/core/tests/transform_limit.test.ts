@@ -1,6 +1,8 @@
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { assertEquals } from "./deps.ts";
 import { limited, setMaxProcesses } from "../lib/transform/limit.ts";
+
+after(() => setMaxProcesses(navigator.hardwareConcurrency || 4));
 
 test("limited: never runs more than the cap at once, and runs everything", async () => {
   setMaxProcesses(2);

@@ -71,9 +71,11 @@ test("ai.web: read a page by the chosen reader, keep it, find it", async () => {
     assertEquals(asked.length, 3);
     assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM ai_web_page`), 2);
 
-    // without an embedding collection: by its words
+    // its embedding model unavailable, or without a collection: by its words
+    const found = async () => (await as(() => web.pages.get(undefined, { search: "agents" }))).map((p: any) => p.url).sort();
+    assertEquals(await found(), ["https://qino.test/A", "https://qino.test/a"]);
     for (const { id } of await collections(app)) await drop(app, id);
-    assertEquals((await as(() => web.pages.get(undefined, { search: "agents" }))).map((p: any) => p.url).sort(), ["https://qino.test/A", "https://qino.test/a"]);
+    assertEquals(await found(), ["https://qino.test/A", "https://qino.test/a"]);
     assertEquals(await as(() => web.pages.get(undefined, { search: "nothing" })), []);
 
     // the source: kept in the cache, read by our own fetch only when older than maxAge

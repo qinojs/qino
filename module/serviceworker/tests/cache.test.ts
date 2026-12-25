@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { Emitter, Output } from "@qino/qino";
+import { assert, assertEquals, assertStringIncludes } from "@qino/qino/tests";
 
 import { init } from "../plugin.ts";
 

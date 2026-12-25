@@ -178,6 +178,8 @@ async function evidenced(app: App, session: number, { missed = [], confirmed = [
 /** All thoughts in: the merger weighs them against the memories. Without a single one the sleep failed. */
 async function merge(app: App, sleep: number) {
   const db = app.db;
+  // answers come in parallel: only one of them merges
+  if (!(await db.exec`UPDATE ai_agent_sleep SET stage = ${"merge"} WHERE id = ${sleep} AND stage = ${"think"}`).affectedRows) return;
   const agent = Number(await db.one`SELECT agent_id FROM ai_agent_sleep WHERE id = ${sleep}`);
   const system = String(await db.one`SELECT system FROM ai_agent WHERE id = ${agent}` ?? "");
   const thoughts = new Map<string, Thoughts[]>();
@@ -190,7 +192,6 @@ async function merge(app: App, sleep: number) {
   if (!thoughts.size) return void await db.table("ai_agent_sleep").update(sleep, { stage: "failed", error: `No thinker answered: ${error}` });
   const thinkers = Math.max(0, ...thoughts.values().map((t) => t.length));
   const text = [...thoughts].map(([session, list]) => `## Session ${session}\n${list.map((t, n) => `### Thinker ${n + 1}\n${JSON.stringify(t)}`).join("\n")}`).join("\n\n");
-  await db.table("ai_agent_sleep").update(sleep, { stage: "merge" });
   const merger = String(await settings(app).merger) || undefined;
   await batch(app, "structured", {
     owner: OWNER,

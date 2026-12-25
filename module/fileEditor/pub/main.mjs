@@ -28,7 +28,7 @@ btn.addEventListener('click', () => saveFile(editor.getValue()));
 
 
 function saveEvent(e){
-  if (e.key === 's' && e.ctrlKey) {
+  if (e.key === 's' && (e.ctrlKey || e.metaKey)) {
     btn.dispatchEvent(new Event('click'));
     e.preventDefault();
   }

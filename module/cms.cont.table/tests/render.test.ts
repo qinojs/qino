@@ -64,6 +64,10 @@ test("cms.cont.table: rows go and come where they are shown, bottom-up too", asy
         const [left, right] = last.split("|");
         assertEquals((await act({ do: "colAddRight", col: 0 }))[1], `${left}||${right}`);
         assertEquals((await act({ do: "colRem", col: 0 }))[1], `|${right}`);
+        // the last row leaves no text behind, and one row always stays
+        assertEquals(await act({ do: "rowRem", row: 1 }), ["|"]);
+        assertEquals(await act({ do: "rowAddAfter", row: 0 }), ["|", "|"]);
+        assertEquals((await act({ do: "rowRem", row: 0 }), await act({ do: "rowRem", row: 0 })), ["|"]);
       }
     });
   } finally {

@@ -90,8 +90,10 @@ export class DbFileImageEditor extends ImageEditor {
 
     this.css(EDITOR_CSS);
 
+    const loaded = this.loading();
     super.show(eSrc + unique + 'img.jpg', {
-      onload: this.loading(() => {
+      onload: () => {
+        loaded();
         const width = src.match(/\/w-(\d+)(\/|$)/)?.[1];
         const height = src.match(/\/h-(\d+)(\/|$)/)?.[1];
 
@@ -109,8 +111,8 @@ export class DbFileImageEditor extends ImageEditor {
           const naturalAspectRatio = img.naturalWidth / img.naturalHeight;
           if (aspectRatio.toFixed(1) !== naturalAspectRatio.toFixed(1)) setTimeout(() => this.cropper.show());
         }
-      }),
-      onerror: () => this.loading()(),
+      },
+      onerror: loaded,
       onsave: () => this.upload(this.loading(() => this.hide())),
     });
 

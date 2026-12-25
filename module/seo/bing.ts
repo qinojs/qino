@@ -159,13 +159,17 @@ export async function syncBingWebmaster(
     topQueries: aggregateQueries(queryRows, 20),
     devices: [],
     countries: [],
-    sitemaps: feedRows.map((f) => ({
-      path: String(f.Url ?? ""),
-      lastDownloaded: f.LastCrawled ? parseBingDate(f.LastCrawled) : "",
-      warnings: 0,
-      errors: f.Status && f.Status !== "Success" ? 1 : 0,
-      submitted: Number(f.UrlCount ?? 0),
-    })),
+    sitemaps: feedRows.map((f) => {
+      const crawled = f.LastCrawled ? parseBingDate(f.LastCrawled) : "";
+      const lastDownloaded = crawled > "1970" ? crawled : ""; // Bing dates a sitemap it has not fetched yet 1601
+      return {
+        path: String(f.Url ?? ""),
+        lastDownloaded,
+        warnings: 0,
+        errors: lastDownloaded && f.Status && f.Status !== "Success" ? 1 : 0,
+        submitted: Number(f.UrlCount ?? 0),
+      };
+    }),
     ...(backlinks ? { backlinks } : {}),
   };
 

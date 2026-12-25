@@ -120,7 +120,10 @@ export class SqliteDriver extends DbDriver {
         unblock();
       }, STUCK_MS);
       try { const r = await fn(); this.#db.exec("COMMIT"); return r; }
-      catch (e) { this.#db.exec("ROLLBACK"); throw e; }
+      catch (e) {
+        try { this.#db.exec("ROLLBACK"); } catch { /* a full disk rolls back by itself */ }
+        throw e;
+      }
       finally { box.open = this.#stuck = false; this.#begun = 0; clearTimeout(stuck); }
     }), gate);
   }

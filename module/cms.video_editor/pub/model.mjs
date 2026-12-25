@@ -181,7 +181,7 @@ export class ProjectModel extends EventTarget {
   #redo = [];
   #selectedClipId = null;
   #dirty = false;
-  #batch = null;
+  #batch = null; // true until the gesture changes something, then the state before it
 
   get state() { return this.#state; }
   get settings() { return this.#state.settings; }
@@ -208,17 +208,19 @@ export class ProjectModel extends EventTarget {
 
   /** Group continuous gestures (drag, trim, slider) into a single undo entry. */
   beginBatch() {
-    this.#batch ??= structuredClone(this.#state);
+    this.#batch ??= true;
   }
 
   endBatch() {
     if (!this.#batch) return;
-    this.#pushUndo(this.#batch);
+    const snap = this.#batch;
     this.#batch = null;
+    if (snap !== true) this.#pushUndo(snap);
     this.#emit("history");
   }
 
   mutate(fn) {
+    if (this.#batch === true) this.#batch = structuredClone(this.#state);
     const snap = this.#batch ? null : structuredClone(this.#state);
     const res = fn(this.#state);
     if (snap) this.#pushUndo(snap);

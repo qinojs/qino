@@ -1,5 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { ApiError, App, fs, runAs, sys } from "@qino/qino";
 import { assertEquals, assertRejects } from "@qino/qino/tests";
 
@@ -10,7 +10,8 @@ import { executable } from "../mod.ts";
 
 import type { Page } from "../mod.ts";
 
-const app = new App({ db: "sqlite::memory:", dir: await fs.tempDir() + "/" });
+const dir = await fs.tempDir();
+const app = new App({ db: "sqlite::memory:", dir: dir + "/" });
 app.modules.add(new URL("../plugin.ts", import.meta.url));
 await app.init();
 const cmd = await executable(app);
@@ -33,6 +34,12 @@ const stop = new AbortController(), port = 30_000 + Math.floor(Math.random() * 2
 const base = `http://127.0.0.1:${port}`;
 sys.serve({ port, hostname: "127.0.0.1", signal: stop.signal }, (req) =>
   new Response(PAGES[new URL(req.url).pathname] ?? "", { headers: { "content-type": "text/html" } }));
+
+after(async () => {
+  stop.abort();
+  await app.db.close();
+  await fs.remove(dir, { recursive: true });
+});
 
 /** Until `check` holds, or a while has passed. */
 async function until(check: () => boolean) {
@@ -119,5 +126,4 @@ test("browser: the api opens pages for their user only, and to http(s) only", { 
   assertEquals([failed.status, /ERR_TUNNEL_CONNECTION_FAILED/.test(failed.message)], [409, true]);
   assertEquals(await as(7, (b) => b.close.post({ id })), { closed: id });
   await assertRejects(() => as(7, (b) => b.snapshot.get(undefined, { id })), Error, `No page ${id}`);
-  stop.abort();
 });

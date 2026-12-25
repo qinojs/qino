@@ -22,9 +22,9 @@ export default async function (node: Node, vars: Record<string, unknown>): Promi
   };
 
   if ($do === "rowRem") {
-    for (let r = (reverse ? rows - 1 - row : row) + 1; r < rows; r++)
-      for (let c = 0; c < cols; c++) await move(`${r}_${c}`, `${r - 1}_${c}`);
-    node.settings.rows(rows - 1);
+    for (let r = reverse ? rows - 1 - row : row; r < rows; r++)
+      for (let c = 0; c < cols; c++) await move(`${r + 1}_${c}`, `${r}_${c}`); // the last row takes what no row holds: nothing
+    node.settings.rows(Math.max(1, rows - 1));
   }
 
   if ($do === "rowAddAfter") {
@@ -36,8 +36,8 @@ export default async function (node: Node, vars: Record<string, unknown>): Promi
 
   if ($do === "colRem") {
     for (let r = 0; r < rows; r++)
-      for (let c = col + 1; c < cols; c++) await move(`${r}_${c}`, `${r}_${c - 1}`);
-    node.settings.cols(cols - 1);
+      for (let c = col; c < cols; c++) await move(`${r}_${c + 1}`, `${r}_${c}`);
+    node.settings.cols(Math.max(1, cols - 1));
   }
 
   if ($do === "colAddRight") {

@@ -40,9 +40,9 @@ Known browser, WebGL2, WebCodecs, Web Audio, and MediaBunny quirks encountered i
 - **Workaround:** Lazily import `@mediabunny/aac-encoder` (via `uncdn`) and call `registerAacEncoder()` as a software fallback.
 
 ### Web Audio: `AudioBufferSourceNode.start(when, offset, duration)` with `playbackRate !== 1`
-- **Symptom:** Audio cuts off early in slow motion (`0.5×`) or runs too long in fast motion (`2×`).
-- **Cause:** Per W3C Web Audio spec, `duration` is measured in real-time output seconds, not source seconds.
-- **Workaround:** Always pass `src.start(startAt, srcOffset, playDur)` — never `playDur * playbackRate`.
+- **Symptom:** Audio runs too long in slow motion (`0.5×`) or cuts off early in fast motion (`2×`).
+- **Cause:** Per W3C Web Audio spec, `duration` counts seconds of the buffer's content, independent of `playbackRate`, not output seconds.
+- **Workaround:** Pass `src.start(startAt, srcOffset, playDur * playbackRate)` for `playDur` seconds of output.
 
 ---
 
@@ -50,7 +50,7 @@ Known browser, WebGL2, WebCodecs, Web Audio, and MediaBunny quirks encountered i
 
 ### `CanvasSink.getCanvas()` pooled canvas reuse
 - **Symptom:** Cached scrub frames or filmstrip thumbnails all show the most recently decoded frame.
-- **Cause:** `CanvasSink` reuses an internal canvas (`wrapped.canvas`) and overwrites it on the next decode.
+- **Cause:** With a `poolSize`, `CanvasSink` reuses its canvases (`wrapped.canvas`) and overwrites them on later decodes; without one each decode gets its own.
 - **Workaround:** Snapshot before caching (`createImageBitmap(wrapped.canvas)` or `ctx.drawImage` onto an owned canvas).
 
 ### `CanvasSink.getCanvas(t)` vs. `CanvasSink.canvases(start, end)`

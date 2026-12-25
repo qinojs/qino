@@ -29,9 +29,9 @@ function tokenize(html: string) {
     if (html.startsWith("<!--", i)) { i = html.indexOf("-->", i + 4) + 3; if (i < 3) break; continue; }
     if (html.slice(i, i + 9).toLowerCase() === "<!doctype") { i = html.indexOf(">", i) + 1 || html.length; continue; }
     if (html[i + 1] === "/") {
-      const end = html.indexOf(">", i);
+      const close = html.indexOf(">", i), end = close < 0 ? html.length : close;
       tokens.push({ t: "close", tag: html.slice(i + 2, end).trim().toLowerCase() });
-      i = end + 1 || html.length; continue;
+      i = end + 1; continue;
     }
     const end = findTagEnd(html, i + 1);
     const raw = html.slice(i + 1, end);

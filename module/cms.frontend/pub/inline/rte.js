@@ -213,7 +213,7 @@ const checkMedia = root => {
       if (!el.hasAttribute(attr)) continue;
       const uri = URL.parse(el[attr]);
       if (!uri?.host || location.host === uri.host) continue; // data:/blob: or own host: nothing to copy
-      const ext = uri.pathname.replace(/.*\./,'');
+      const ext = uri.pathname.replace(/.*\./,'').toLowerCase();
       if (!ext) continue;
       if (el.tagName === 'IMG' || ['pdf','doc','xls','jpg','png','gif'].includes(ext)) {
         const media = medias[uri] ||= {els:[], basename:uri.pathname.replace(/.*\//,''), checked:true};

@@ -169,3 +169,16 @@ test("cms.video_editor: compositor buildFilter emits only non-default filters", 
     "brightness(96%) contrast(118%) saturate(0%) hue-rotate(-4deg) blur(2px)",
   );
 });
+
+test("cms.video_editor: a gesture is one undo step, a mere click none", () => {
+  const model = new ProjectModel();
+  model.beginBatch();
+  model.endBatch();
+  assertEquals([model.canUndo, model.dirty, model.inBatch], [false, false, false]);
+  const { id, volume } = model.tracks[1];
+  model.beginBatch();
+  for (const v of [.2, .4]) model.updateTrack(id, { volume: v });
+  model.endBatch();
+  model.undo();
+  assertEquals([model.tracks[1].volume, model.canUndo], [volume, false]);
+});

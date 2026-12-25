@@ -303,9 +303,14 @@ export class ModuleManager {
     if (this.#declared.has(name)) throw new Error(`Cannot relocate "${name}": the application declares it`);
     if (!this.#modules.has(name)) throw new Error(`Cannot relocate "${name}": not imported`); // not an install
     const linked = this.#linked.has(name); // unlink() clears it; an inactive module stays inactive
+    const old = this.#modules.get(name)!;
     this.unlink(name);
     this.#modules.delete(name); // import() refuses known names
-    await this.import(url, name);
+    await this.import(url, name).catch(async (e) => {
+      this.#modules.set(name, old);
+      if (linked) await this.link(name);
+      throw e;
+    });
     if (linked) await this.link(name);
     await this.#app.db.table("module").ensure({ name, url });
   }
@@ -486,7 +491,7 @@ async function mirrorPub(mod: Module) {
       // write to a temp name, then move: half-written files are never served
       const tmp = `${target}.${uid(8)}.part`;
       await fs.write(tmp, new Uint8Array(await res.arrayBuffer()));
-      await fs.rename(tmp, target).catch(() => fs.remove(tmp));
+      await fs.rename(tmp, target).catch(async (e) => { await fs.remove(tmp); throw e; });
       return true;
     } catch (e) {
       console.warn(`module ${mod.name}: ${file} could not be fetched —`, errMsg(e));

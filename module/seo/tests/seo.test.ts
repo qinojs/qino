@@ -17,6 +17,7 @@ import {
   pageStats,
   rankingOpportunities,
   registerService,
+  syncBingWebmaster,
   syncSearchConsole,
   verifyLive,
 } from "../mod.ts";
@@ -429,6 +430,17 @@ test("seo syncs Google Search Console properties and aggregates page stats", asy
       fetcher: (async () => new Response(JSON.stringify({ d: null }))) as typeof fetch,
     });
     assertEquals(submitted, { ok: true, feedUrl: "https://qino.test/site/sitemap.xml" });
+
+    // a sitemap Bing has not fetched yet is no error, and its placeholder date is none
+    const feeds = [["1", -11644473600000, "Pending"], ["2", 1760000000000, "Failed"], ["3", 1760000000000, "Success"]]
+      .map(([Url, ms, Status]) => ({ Url, LastCrawled: `/Date(${ms})/`, Status }));
+    await syncBingWebmaster(app, {
+      apiKey: "bing-k",
+      siteUrl: "https://qino.test/",
+      fetcher: (async (url: string) => new Response(JSON.stringify({ d: url.includes("/GetFeeds?") ? feeds : [] }))) as unknown as typeof fetch,
+    });
+    const { sitemaps } = JSON.parse(String(await app.settings.seo.bing.summary));
+    assertEquals(sitemaps.map((m: { lastDownloaded: string; errors: number }) => [m.lastDownloaded, m.errors]), [["", 0], ["2025-10-09", 1], ["2025-10-09", 0]]);
   } finally {
     await close();
   }

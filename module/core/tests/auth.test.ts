@@ -46,6 +46,7 @@ async function withApp(fn: (app: App, ctx: Ctx) => Promise<void>) {
   } finally {
     await new Promise((r) => setTimeout(r, 60));
     await app.db.close();
+    await fs.remove(app.dir, { recursive: true });
   }
 }
 

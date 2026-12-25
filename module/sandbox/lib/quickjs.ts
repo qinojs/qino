@@ -22,6 +22,7 @@ let loaded: Promise<QuickJSWASMModule> | undefined;
 /** Runs inside QuickJS: capabilities call out through `host`, timers wait through `sleep`; returns the
  *  function that runs code. Values cross as JSON, both ways. */
 function boot(keys: string[], host: (call: string) => Promise<string>, sleep: (ms: number) => Promise<void>) {
+  // deno-lint-ignore no-explicit-any
   const g = globalThis as any, timers = new Set<number>();
   let seq = 0;
   g.setTimeout = (fn: (...a: unknown[]) => void, ms = 0, ...args: unknown[]) => {

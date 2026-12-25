@@ -22,5 +22,6 @@ test("log: a request whose new ip another request inserts first is logged all th
     assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM log WHERE ip_id = (SELECT id FROM log_ip)`), 1);
   } finally {
     await app.db.close();
+    await fs.remove(app.dir, { recursive: true });
   }
 });

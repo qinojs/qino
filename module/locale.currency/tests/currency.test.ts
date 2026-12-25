@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
 import { App, fs } from "@qino/qino";
+import { assertEquals, assertRejects } from "@qino/qino/tests";
 
 import { currency, updateRates } from "../mod.ts";
 import { cron } from "../plugin.ts";

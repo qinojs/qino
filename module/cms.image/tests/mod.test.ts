@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
-import { fs, requestStorage } from "@qino/qino";
+import { fs, magick, requestStorage } from "@qino/qino";
 import { assert, assertEquals, testContext } from "@qino/qino/tests";
 
 import { cms_image } from "../mod.ts";
@@ -24,6 +24,24 @@ test("cms.image: SVG dimensions use root attributes and viewBox", async () => {
       await fs.write(path, `<!-- <svg width="999"> --><svg ${attributes}><svg width="999"/></svg>`);
       const data = await imageData(file as any, {}, { cache: dir + "/cache/" } as any);
       assertEquals([data.w, data.h], [w, h], attributes);
+    }
+  } finally {
+    await fs.remove(dir, { recursive: true });
+  }
+});
+
+test("cms.image: a photo lying on its side is measured upright", { skip: !await magick.available() }, async () => {
+  const dir = await fs.tempDir();
+  try {
+    await fs.write(dir + "/dot.gif", Uint8Array.fromBase64("R0lGODlhAQABAIAAAP///////yH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="));
+    await magick.run(dir + "/dot.gif", ["-resize", "64x32!"], dir + "/flat.jpg");
+    const jpg = await fs.bytes(dir + "/flat.jpg");
+    const exif = Uint8Array.fromHex("ffe100224578696600004d4d002a00000008000101120003000000010006000000000000"); // orientation 6
+    await fs.write(dir + "/photo.jpg", new Uint8Array([...jpg.slice(0, 2), ...exif, ...jpg.slice(2)]));
+    for (const [name, size] of [["flat", [64, 32]], ["photo", [32, 64]]] as const) {
+      const file = { path: `${dir}/${name}.jpg`, ensureVs: () => ({ mime: "image/jpeg" }), url: () => "" };
+      const { w, h } = await imageData(file as any, {}, { cache: dir + "/cache/" } as any);
+      assertEquals([w, h], [...size]);
     }
   } finally {
     await fs.remove(dir, { recursive: true });

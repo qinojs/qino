@@ -68,6 +68,11 @@ test("parseTemplate: unbalanced close tag pops open elements", () => {
   assertEquals(ast[1], { type: "text", value: "after" });
 });
 
+test("parseTemplate: a close tag cut off at the end still closes", () => {
+  const ast = parseTemplate("<b><i>x</i></b");
+  assertEquals([ast.length, el(ast[0]).tag], [1, "b"]);
+});
+
 test("parseTemplate: tag names are lowercased", () => {
   const ast = parseTemplate("<DIV>x</DIV>");
   assertEquals(el(ast[0]).tag, "div");

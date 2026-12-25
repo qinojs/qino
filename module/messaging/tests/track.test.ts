@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assertEquals, assertThrows } from "@std/assert";
 import { Output } from "@qino/qino";
+import { assertEquals, assertThrows } from "@qino/qino/tests";
 
 import { markers, PIXEL, servePixel, trackHit } from "../lib/track.ts";
 import { renderer } from "../mod.ts";

@@ -241,9 +241,12 @@ cms.fileBrowser = class {
       dialog.close();
     });
 
+    let asked = 0;
     const search = needle => {
+      const run = ++asked;
       loading.mark(list, { delay: 150 }); // dims the current tiles; ends itself when the list changes
       api['cms.filebrowser'].search.get({ s: needle ?? '' }).then(async result => {
+        if (run !== asked) return; // a newer search is on its way
         if (!result.length) {
           const empty = dom.el('<p class=-empty></p>');
           empty.textContent = await (needle ? t.in('cms')`No results found` : t.in('cms')`No files available`);

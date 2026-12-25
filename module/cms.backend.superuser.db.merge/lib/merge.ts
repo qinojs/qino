@@ -8,10 +8,10 @@ import type { Db, DbField, Row, Sql } from "@qino/qino";
 export const empty = (v: unknown) => v == null || v === "";
 const is = (column: string, value: unknown): Sql => value == null ? sql`${sql.id(column)} IS NULL` : sql`${sql.id(column)} = ${value}`;
 
-/** The table's single key column; tables keyed by several columns cannot be merged. */
+/** The table's single key column; unknown tables and those keyed by several columns cannot be merged. */
 export function keyOf(db: Db, table: string): string | undefined {
-  const keys = db.table(table).primaries;
-  return keys.length === 1 ? String(keys[0]) : undefined;
+  const keys = db.tables[table]?.primaries;
+  return keys?.length === 1 ? String(keys[0]) : undefined;
 }
 
 /** Groups of rows equal in `same` — empty values never make rows equal — within `where`, a trusted

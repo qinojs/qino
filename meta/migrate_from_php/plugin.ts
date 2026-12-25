@@ -126,7 +126,7 @@ async function migrateLayoutFonts(app: App): Promise<void> {
     let font;
     try { font = String(JSON.parse(String(settings))["font-css-file"] ?? ""); } catch { continue; }
     if (!font || String(await app.settings[module]["font-css-file"] ?? "")) continue;
-    app.settings[module]["font-css-file"](font);
+    await app.settings[module]["font-css-file"](font);
     console.log(`[migrate_from_php] ${module}: font-css-file → app settings`);
   }
 }
@@ -177,7 +177,7 @@ async function migrateRenamedModules(app: App): Promise<void> {
   const frontend = String(await app.settings.cms.frontend ?? "");
   const successor = renamedModules[frontend];
   if (!successor) return;
-  app.settings.cms.frontend(successor);
+  await app.settings.cms.frontend(successor);
   console.log(`[migrate_from_php] cms.frontend ${frontend} → ${successor}`);
 }
 

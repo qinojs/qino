@@ -5,12 +5,6 @@ initNode("backend.superuser.dbfiles.transform", (el) => {
   const nid = cms.el.nid(el);
   const { node, alert } = nodePanel(el);
 
-  async function postVars(vars) {
-    const html = await node.html.post({ vars });
-    const inner = new DOMParser().parseFromString(html, "text/html").querySelector("[qcms-id]")?.innerHTML ?? html;
-    try { return JSON.parse(inner); } catch { return { error: inner }; }
-  }
-
   el.addEventListener("click", async (e) => {
     const copy = e.target.closest("[data-copy]");
     if (copy) {
@@ -28,7 +22,7 @@ initNode("backend.superuser.dbfiles.transform", (el) => {
       const ico = install.querySelector("u2-ico");
       ico.setAttribute("icon", "hourglass_top");
       try {
-        const { error } = await postVars({ install_binary: install.dataset.install });
+        const { error } = await node.api.post({ install_binary: install.dataset.install });
         if (error) { await alert("Error:\n" + error); return; }
         location.reload();
       } catch (err) {
@@ -45,7 +39,7 @@ initNode("backend.superuser.dbfiles.transform", (el) => {
       clear.disabled = true;
       try {
         const val = clear.dataset.clearCache;
-        const { error } = await postVars({ clear_cache: val === "true" ? true : Number(val) });
+        const { error } = await node.api.post({ clear_cache: val === "true" ? true : Number(val) });
         if (error) { await alert("Error:\n" + error); return; }
         cms.reloadPart(nid, "cache");
       } catch (err) {

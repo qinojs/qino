@@ -29,7 +29,7 @@ export class ReqBody {
       get: (_, key) => typeof key === "string" && this.#rawFiles![key] ? this.#spool(key) : undefined,
       has: (_, key) => typeof key === "string" && key in this.#rawFiles!,
       ownKeys: () => Object.keys(this.#rawFiles!),
-      getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
+      getOwnPropertyDescriptor: (_, key) => key in this.#rawFiles! ? { enumerable: true, configurable: true } : undefined,
       set: () => false,
     });
   }

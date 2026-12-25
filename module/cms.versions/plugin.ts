@@ -134,7 +134,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
         // }
         // a historical page's files carry its params too, but are resolved one by one (dbFile:resolve)
         if (ctx.req.appPath.startsWith("dbFile/")) return;
-        vs.log = Number(ctx.req.query.cms_versions_log) || 0;
+        vs.log = Math.trunc(Number(ctx.req.query.cms_versions_log)) || 0;
 
         // ── Log-mode: render a historical snapshot ────────────────────────────
         if (!vs.log) return;
@@ -188,8 +188,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
         if (!cmsCtx(ctx).editmode || ctx.req.query.cms_noFrontend) return;
         return (async () => {
             const frontend = String(await app.settings.cms.frontend || "cms.frontend");
-            ctx.res.html.jsData.cmsFrontend = frontend;
-            ctx.res.html.scripts.add(ctx.req.moduleUrl + frontend + "/pub/inline/inline.js");
+            ctx.res.html.scripts.add(ctx.req.moduleUrl + frontend + "/pub/inline/inline.js"); // vers.mjs needs its `cms`, so it comes first
             ctx.res.html.scripts.add(ctx.req.moduleUrl + "cms.versions/pub/vers.mjs");
         })();
     }, { signal });

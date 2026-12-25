@@ -1,7 +1,6 @@
 import { test } from "node:test";
-import { assertEquals, assertStringIncludes } from "@std/assert";
 import { Db, Output } from "@qino/qino";
-import { fakeT, testContext } from "@qino/qino/tests";
+import { assertEquals, assertStringIncludes, fakeT, testContext } from "@qino/qino/tests";
 
 import { renderer } from "../mod.ts";
 import { headers, link, serveUnsubscribe } from "../lib/unsubscribe.ts";

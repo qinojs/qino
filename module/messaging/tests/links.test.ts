@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "@qino/qino/tests";
 
 import { rewriteLinks } from "../lib/links.ts";
 import { testApp as app } from "./deps.ts";
@@ -12,6 +12,9 @@ test("links are made absolute and traded for a short code, in every format", asy
 
   const html = await rewriteLinks(a, { text: `<a href="/shop">go</a><img src=pic.png>`, format: "html" });
   assertEquals(html.msg.text, `<a href="https://qino.test/s/c1">go</a><img src=https://qino.test/s/c2>`);
+
+  const data = await rewriteLinks(a, { text: `<a data-href="/other" href="/shop">go</a>`, format: "html" });
+  assertEquals(data.msg.text, `<a data-href="/other" href="https://qino.test/s/c1">go</a>`);
 
   const plain = await rewriteLinks(a, { text: "see https://example.test/a. thanks" });
   assertEquals(plain.msg.text, "see https://qino.test/s/c3. thanks"); // the full stop is the sentence's, not the address's

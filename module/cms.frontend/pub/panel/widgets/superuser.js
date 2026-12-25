@@ -7,8 +7,8 @@ import { t } from '../../js/t.js';
 
 export const lazy = true;
 export const css = `
-.-files { display:flex; flex-flow:wrap; margin:-.125rem; }
-.-files > [scope] { margin:.125rem; flex:1 1 auto; }
+.-files { display:flex; flex-flow:wrap; margin:calc(var(--rem) * -.125); }
+.-files > [scope] { margin:calc(var(--rem) * .125); flex:1 1 auto; }
 .-files table { width:100%; }
 .-files .-create { width:100%; }
 .-files .-remove { cursor:pointer; padding-left:0; }

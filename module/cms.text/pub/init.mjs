@@ -39,6 +39,7 @@ const setText = (field, text) => {
 const showEditor = async el => {
   const tid = el.getAttribute('cmstxt');
   const data = await api['cms.text'].text(tid).get();
+  if (!data) return; // no access
   const parts = [];
   for (const row of data) {
     const sourceLang = data.find((item) => item.text !== false && item.lang !== row.lang)?.lang ?? null;
@@ -81,6 +82,7 @@ const showEditor = async el => {
     if (!e.target.classList.contains('-history')) return;
     const field = e.target.closest('.-language').querySelector(':scope >[cmstxt]');
     const history = await api['cms.text'].text(tid).history.get({ lang: field.getAttribute('cmslang') });
+    if (!history.length) return cms.dialogs.alert(await t`No entries`);
     const parts = history.map((row, i) => {
       const date = new Date(row.log_time*1000).toLocaleString([], {dateStyle: 'short', timeStyle: 'short'});
       return html.async`
@@ -159,6 +161,7 @@ const addTranslateWidget = async el=>{
     e.preventDefault();
     const { default: loading } = await import('@qino/pub/c1/loading.mjs');
     const sourceLang = e.submitter.name;
+    if (sourceLang === 'clean' && !await cms.dialogs.confirm(await t`Delete translations`)) return;
     const done = loading.mark(e.target);
     try {
       const result = await api['cms.text'].page(nodeId).translate.post({ targetLang: activeLang, sourceLang, ifNeeded: true, subpages: false });

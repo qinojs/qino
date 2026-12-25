@@ -62,9 +62,9 @@ export function listen(
     const ctx = requestStorage.getStore();
     if (ctx?.state.flow === flow) return;
     // a request still making its session (its own insert into sess) knows no user yet
-    const event = view(e), context = { user: ctx?.sess ? ctx.userId || undefined : undefined };
-    // in the background: the emitter never waits for a flow
-    exec(app, flow, event, context, box).then(report, console.error);
+    const context = { user: ctx?.sess ? ctx.userId || undefined : undefined };
+    // in the background: the emitter never waits for a flow, nor fails with an event JSON can't carry
+    Promise.try(() => exec(app, flow, view(e), context, box)).then(report, console.error);
   }, { signal });
 }
 
@@ -89,7 +89,7 @@ async function exec(app: App, flow: Flow, event: unknown, context: Context, box:
   const inRun = () => session ??= new Promise((resolve, reject) => {
     runAs(app, flow.owner, "sandbox.flow", () => {
       resolve(getCtx());
-      return new Promise<void>((done) => release = done);
+      return box.runs.has(id) ? new Promise<void>((done) => release = done) : undefined; // the run may be over
     }, { state: { flow } }).catch(reject);
   });
 

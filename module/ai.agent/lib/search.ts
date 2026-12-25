@@ -42,20 +42,23 @@ export async function role(app: App, agent: number, text: string): Promise<numbe
 }
 
 /** The agents, the latest first; with `query` those whose role is nearest to it by meaning (without an
- *  embedding collection: with most of its words). */
+ *  embedding collection, or while embedding fails: with most of its words). */
 export async function agents(app: App, query?: string, limit = 10): Promise<{ id: number; role: string; score?: number }[]> {
   const db = app.db, first = (system: unknown) => String(system ?? "").split("\n")[0];
   if (!query) return (await db.query`SELECT id, system FROM ai_agent ORDER BY id DESC LIMIT ${limit}`).map((a) => ({ id: Number(a.id), role: first(a.system) }));
-  if (!await collection(app)) {
+  const words = async () => {
     const { where, order } = sqlSearch(query, ["system"]);
     return (await db.query`SELECT id, system FROM ai_agent WHERE ${where} ORDER BY ${order} LIMIT ${limit}`).map((a) => ({ id: Number(a.id), role: first(a.system) }));
-  }
+  };
+  if (!await collection(app)) return words();
   // the roles not embedded yet, before they are searched
   for (const a of await db.query`SELECT id, system FROM ai_agent WHERE id NOT IN (SELECT agent_id FROM embedding_ai_agent)`) {
     await findable(app, "ai_agent", { agent_id: Number(a.id) }, String(a.system ?? ""));
   }
+  const hits = await search(app, "ai_agent", query, { limit: limit * 3 }).catch(log);
+  if (!hits) return words();
   const best = new Map<number, number>();
-  for (const { key, score } of await search(app, "ai_agent", query, { limit: limit * 3 })) {
+  for (const { key, score } of hits) {
     best.getOrInsert(Number(key.agent_id), score); // its nearest chunk
   }
   const ids = [...best.keys()].slice(0, limit);

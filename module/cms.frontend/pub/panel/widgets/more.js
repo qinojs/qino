@@ -6,7 +6,7 @@ import { forget } from '@qino/pub/t.js';
 import { ctx } from '@qino/pub/qino.js';
 
 export const css = `
-.-moreWidget .-feedbackform textarea { width:100%; height:12.5rem; margin-bottom:.5em; }
+.-moreWidget .-feedbackform textarea { width:100%; height:calc(var(--rem) * 12.5); margin-bottom:.5em; }
 .-moreWidget .-feedbackform button { width:100%; }
 .-moreWidget .-pwchange input { width:100%; }
 .-moreWidget .-thanks { color:#4c4; display:block; margin:.5em 0; }
@@ -31,7 +31,7 @@ export default async function (widget, { dialogs, signal }) {
     <div class=-standalone>
       <header class="u2-flex -Between">
         <h3>${t`Logged in as:`} ${me.name}</h3>
-        <div class=u2-flex style="--u2-Gap:.4rem">
+        <div class=u2-flex style="--u2-Gap:calc(var(--rem) * .4)">
           <button class=-tour>${t`Start CMS tour`}</button>
           <form method=post style="display:inline">
             <input type=hidden name=csrfToken value="${ctx.csrfToken}">
@@ -49,7 +49,7 @@ export default async function (widget, { dialogs, signal }) {
     </details>
     <details>
       <summary><span class=-title>${t`Change password`}</span></summary>
-      <form class="-pwchange u2-stack" style="--u2-Gap:.4rem; width:13.4375rem">
+      <form class="-pwchange u2-stack" style="--u2-Gap:calc(var(--rem) * .4); width:calc(var(--rem) * 13.4375)">
         <input type=password name=new autocomplete=new-password placeholder="${t`new password`}" aria-label="${t`new password`}">
         <input type=password name=new2 autocomplete=new-password placeholder="${t`repeat new password`}" aria-label="${t`repeat new password`}">
         <div><button>${t`change`}</button></div>

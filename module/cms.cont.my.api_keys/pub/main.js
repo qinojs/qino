@@ -43,6 +43,7 @@ initNode("cont.my.api_keys", async (el) => {
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    msg.value = "";
     try {
       const r = await apiKeys.post({ name: name.value || undefined });
       token.hidden = false;

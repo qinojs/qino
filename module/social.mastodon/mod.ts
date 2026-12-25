@@ -35,7 +35,7 @@ async function targets(app: App) {
   const cfg = await config(app), user = await call(cfg, ACCOUNT);
   return [{
     id: targetId(user),
-    label: String(user.display_name ?? user.acct ?? user.username ?? user.id),
+    label: String(user.display_name || (user.acct ?? user.username ?? user.id)),
     url: String(user.url ?? cfg.base.origin),
   }];
 }

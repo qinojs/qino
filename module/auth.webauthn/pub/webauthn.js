@@ -3,10 +3,9 @@
  *
  * import { WebAuthn } from "@qino/m/auth.webauthn/pub/webauthn.js";
  */
+import { ApiClient } from "@qino/pub/ApiClient.js";
+import { api } from "@qino/pub/api.js";
 import { t } from "@qino/pub/t.js";
-
-const csrfHeaders = (method) =>
-  method === "GET" || !globalThis.qino?.csrfToken ? {} : { "X-CSRF-Token": globalThis.qino.csrfToken };
 
 function enc(buf) {
   let s = "";
@@ -40,28 +39,19 @@ function decodePublicKey(pk) {
 }
 
 export class WebAuthn {
+  #api;
+
   constructor(opts = {}) {
-    this.apiBase = opts.apiBase ?? "/api/auth.webauthn";
+    this.#api = new ApiClient(new URL((opts.apiBase ?? "/api/auth.webauthn") + "/", location.href));
+    this.#api.recover = api.recover;
   }
-
-  // ── Fetch ─────────────────────────────────────────────────────────────────
-
-  async #fetch(path, init = {}) {
-    const method = (init.method ?? "GET").toUpperCase();
-    const headers = { ...csrfHeaders(method), ...init.headers };
-    const res = await fetch(this.apiBase + path, { credentials: "same-origin", ...init, headers });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
-  }
-  #post(path, body) { return this.#fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
-  #del(path)        { return this.#fetch(path, { method: "DELETE" }); }
 
   // ── Register ──────────────────────────────────────────────────────────────
 
   async register(opts = {}) {
     if (!globalThis.PublicKeyCredential) throw new Error(await t`WebAuthn is not supported.`);
 
-    const { token, publicKey } = await this.#post("/register/challenge", {});
+    const { token, publicKey } = await this.#api.register.challenge.post();
     let credential;
     try {
       credential = await navigator.credentials.create({
@@ -78,7 +68,7 @@ export class WebAuthn {
       throw e;
     }
 
-    return this.#post("/register/verify", {
+    return this.#api.register.verify.post({
       token,
       credentialId:      enc(credential.rawId),
       clientDataJSON:    enc(credential.response.clientDataJSON),
@@ -92,8 +82,8 @@ export class WebAuthn {
   async login() {
     if (!globalThis.PublicKeyCredential) throw new Error(await t`WebAuthn is not supported.`);
 
-    const { token, publicKey } = await this.#post("/login/challenge", {});
-    return this.#verify("/login/verify", token, await getAssertion(publicKey));
+    const { token, publicKey } = await this.#api.login.challenge.post();
+    return this.#verify("login", token, await getAssertion(publicKey));
   }
 
   // ── Conditional UI (Autofill passkey) ─────────────────────────────────────
@@ -106,7 +96,7 @@ export class WebAuthn {
     this.#conditionalAbort?.abort();
     this.#conditionalAbort = new AbortController();
 
-    const { token, publicKey } = await this.#post("/login/challenge", {});
+    const { token, publicKey } = await this.#api.login.challenge.post();
     let assertion;
     try {
       assertion = await navigator.credentials.get({
@@ -118,7 +108,7 @@ export class WebAuthn {
       if (e.name === "AbortError") return null;
       throw e;
     }
-    return this.#verify("/login/verify", token, assertion);
+    return assertion ? this.#verify("login", token, assertion) : null;
   }
 
   abortConditional() {
@@ -129,14 +119,14 @@ export class WebAuthn {
   // ── Step-up confirmation ──────────────────────────────────────────────────
 
   async confirm() {
-    const { token, publicKey } = await this.#post("/confirm/challenge", {});
-    return this.#verify("/confirm/verify", token, await getAssertion(publicKey));
+    const { token, publicKey } = await this.#api.confirm.challenge.post();
+    return this.#verify("confirm", token, await getAssertion(publicKey));
   }
 
   // ── Credential management ─────────────────────────────────────────────────
 
-  listCredentials()    { return this.#fetch("/credentials"); }
-  deleteCredential(id) { return this.#del(`/credential/${id}`); }
+  listCredentials()    { return this.#api.credentials.get(); }
+  deleteCredential(id) { return this.#api.credential(id).delete(); }
 
   // ── Static helpers ────────────────────────────────────────────────────────
 
@@ -169,8 +159,8 @@ export class WebAuthn {
 
   // ── Internals ─────────────────────────────────────────────────────────────
 
-  #verify(path, token, a) {
-    return this.#post(path, {
+  #verify(purpose, token, a) {
+    return this.#api[purpose].verify.post({
       token,
       credentialId:      enc(a.rawId),
       clientDataJSON:    enc(a.response.clientDataJSON),

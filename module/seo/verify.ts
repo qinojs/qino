@@ -36,7 +36,7 @@ export const FILE_PRESETS = [
   { path: "baidu_verify_XXXXXXXX.html", label: "Baidu HTML", template: "XXXXXXXX" },
   { path: "naverXXXXXXXX.html", label: "Naver HTML", template: "naver-site-verification: naverXXXXXXXX.html" },
   { path: "pinterest-XXXXXXXX.html", label: "Pinterest HTML", template: '<!DOCTYPE html><html><head><meta name="p:domain_verify" content="XXXXXXXX"/></head><body></body></html>\n' },
-  { path: ".well-known/security.txt", label: "security.txt (RFC 9116)", template: "Contact: mailto:security@example.com\nExpires: 2027-12-31T23:59:59.000Z\n" },
+  { path: ".well-known/security.txt", label: "security.txt (RFC 9116)", template: `Contact: mailto:security@example.com\nExpires: ${new Date(Date.now() + 365 * 864e5).toISOString()}\n` },
   { path: ".well-known/atproto-did", label: "Bluesky Handle (atproto-did)", template: "did:plc:xxxxxxxxxxxxxxxxxxxxxxxx" },
   { path: ".well-known/apple-developer-merchantid-domain-association", label: "Apple Pay / Stripe Domain", template: "" },
   { path: ".well-known/brave-rewards-verification.txt", label: "Brave Creators", template: "" },

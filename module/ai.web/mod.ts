@@ -114,18 +114,19 @@ export async function crawl(app: App, url: string, { max = 100, maxAge }: { max?
 }
 
 /** The pages read, the latest first; with `query` those nearest to it by meaning, with the closest part
- *  (without an embedding collection: those with most of its words); with `root` only those whose url
+ *  (without an embedding collection, or while embedding fails: those with most of its words); with `root` only those whose url
  *  starts with it, e.g. what a crawl from there read. */
 export async function pages(app: App, query?: string, { root, limit = 20 }: { root?: string; limit?: number } = {}) {
   const db = app.db;
   // '!' escapes LIKE's wildcards in every dialect (as sqlSearch)
   const within = root ? sql`url LIKE ${root.replace(/[!%_]/g, "!$&") + "%"} ESCAPE '!'` : sql`${true}`;
   if (!query) return db.query`SELECT id, url, title, reader, time FROM ai_web_page WHERE ${within} ORDER BY time DESC LIMIT ${limit}`;
-  if (!await collection(app)) {
+  const hits = await collection(app) && await nearest(app, { ai_web_page: root ? sql`e.page_id IN (SELECT id FROM ai_web_page WHERE ${within})` : true }, query, { limit })
+    .catch((e) => console.error("[ai.web] embedding:", errMsg(e)));
+  if (!hits) {
     const { where, order } = sqlSearch(query, ["title", "content"]);
     return db.query`SELECT id, url, title, reader, time FROM ai_web_page WHERE ${where} AND ${within} ORDER BY ${order} LIMIT ${limit}`;
   }
-  const hits = await nearest(app, { ai_web_page: root ? sql`e.page_id IN (SELECT id FROM ai_web_page WHERE ${within})` : true }, query, { limit });
   const rows = new Map((await db.query`SELECT id, url, title, reader, time FROM ai_web_page
     WHERE ${sql.in("id", hits.map((h) => h.key.page_id))}`).map((r) => [Number(r.id), r]));
   // a page once, at its closest part

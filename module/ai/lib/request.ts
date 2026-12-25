@@ -210,6 +210,7 @@ export async function bind(app: App, candidate: Pick<Candidate, "provider" | "en
         throw new AiError(`HTTP ${res.status}: ${text.slice(0, 300).trim()}`, res.status);
       }
       const body = res.body?.pipeThrough(new TransformStream({ transform: (chunk, out) => (wait(), out.enqueue(chunk)), flush: () => clearTimeout(timer), cancel: () => clearTimeout(timer) }));
+      if (!body) clearTimeout(timer);
       return new Response(body, res);
     },
     usage: (input = 0, output = 0) => {

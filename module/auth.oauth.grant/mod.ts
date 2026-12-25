@@ -35,8 +35,8 @@ const pending = new WeakMap<App, Map<string, Promise<string | undefined>>>();
  */
 export async function token(app: App, usrId: number, name: string, scopes: string[] = [], account?: string): Promise<string | undefined> {
   const rows = await app.db.query`SELECT * FROM oauth_grant WHERE usr_id = ${usrId} AND provider = ${name} ORDER BY created`;
-  const row = rows.find((r) => (!account || r.account === account || r.label === account) && scopes.every((s) => scopesOf(r.scopes).includes(s)));
-  if (!row?.access_token) return;
+  const row = rows.find((r) => r.access_token && (!account || r.account === account || r.label === account) && scopes.every((s) => scopesOf(r.scopes).includes(s)));
+  if (!row) return;
   if (!Number(row.expires) || Number(row.expires) - MARGIN > unixTime()) return row.access_token;
   if (!row.refresh_token) return;
   const map = pending.getOrInsertComputed(app, () => new Map());

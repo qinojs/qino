@@ -102,6 +102,14 @@ test("sandbox.flow: a run leaves its state to the next; a test keeps none", () =
     assertEquals([(await run(app, tried, 0)).state, tried.state], [undefined, { n: 0 }]);
   }));
 
+test("sandbox.flow: an event JSON can't carry does not reach its emitter as an error", () =>
+  withApp(async (app) => {
+    const stop = new AbortController();
+    listen(app, flow(`return;`, { on: { host: "app", event: "test:big" } }), { signal: stop.signal });
+    await app.fire("test:big", { n: 1n });
+    stop.abort();
+  }));
+
 test("sandbox.flow: an event while a request makes its session does not break the request", () =>
   withApp(async (app) => {
     const stop = new AbortController();

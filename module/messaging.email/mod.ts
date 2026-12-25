@@ -120,11 +120,11 @@ export async function addEmail(app: App, usrId: number, input: string): Promise<
   if (owner && owner !== usrId) throw new ApiError(409, "Email address is unavailable");
   if (owner) return (await app.db.row`SELECT * FROM usr_contact WHERE type = ${"email"} AND address = ${address}`)!;
 
-  const code = await requestCode(app, "email", usrId, address);
+  const code = await requestCode(app, "email", usrId, address), t = app.t.in("messaging.email");
   let error: string | undefined;
   const sent = await send(app, { email: address }, {
-    title: await app.t`Your verification code`,
-    text: await app.t`Your verification code is ${code}. It is valid for ten minutes.`,
+    title: await t`Your verification code`,
+    text: await t`Your verification code is ${code}. It is valid for ten minutes.`,
   }, { onError: (message) => error = message });
   if (!sent) throw new ApiError(502, error ?? "Email could not be sent");
   return { address };

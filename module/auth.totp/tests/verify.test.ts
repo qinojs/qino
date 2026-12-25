@@ -1,8 +1,7 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
 import { ApiError, Db } from "@qino/qino";
 import { store } from "@qino/qino/auth";
-import { authAttemptDbSchema, authDbSchema } from "@qino/qino/tests";
+import { assertEquals, assertRejects, authAttemptDbSchema, authDbSchema } from "@qino/qino/tests";
 
 import { at, secret } from "../lib/totp.ts";
 import { verify } from "../mod.ts";

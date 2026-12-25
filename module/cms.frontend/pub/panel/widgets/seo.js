@@ -26,7 +26,7 @@ export default async function (widget, { node, signal }) {
   </div>`;
 
   const check = (d) => {
-    const invalid = !/^.{60,156}$/.test(d.value);
+    const invalid = !/^.{60,156}$/s.test(d.value);
     d.classList.toggle('-invalid', invalid);
     d.setAttribute('aria-invalid', invalid);
   };

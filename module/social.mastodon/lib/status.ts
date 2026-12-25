@@ -16,7 +16,7 @@ export function postOf(target: string, status: any, accountId: string): Post {
     text: String(status.source?.text ?? "") || htmlToText(String(status.content ?? "")),
     url: String(status.url ?? status.uri ?? "") || undefined,
     authorId: status.account?.id == null ? undefined : String(status.account.id),
-    authorName: String(status.account?.display_name ?? status.account?.acct ?? "") || undefined,
+    authorName: String(status.account?.display_name || (status.account?.acct ?? "")) || undefined,
     time: Number.isFinite(created) ? Math.floor(created / 1000) : unixTime(),
   };
 }

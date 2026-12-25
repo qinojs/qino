@@ -720,6 +720,7 @@ export class Node {
         for (const name of [...(await page.filesAndPlaceholders()).keys()]) await page.deleteFile(name);
         for (const name of [...(await page.texts()).keys()]) await page.textDelete(name);
         await this.db.table("page").delete(String(page));
+        this.#clear(() => this.cms.clearCache(page.id));
         this.#clearTreeCache();
         return true;
     }

@@ -170,7 +170,7 @@ export class TimelineUI {
       const volSlider = head.querySelector(".-tr-vol");
       if (volSlider) {
         volSlider.addEventListener("pointerdown", () => this.#model.beginBatch());
-        volSlider.addEventListener("pointerup", () => this.#model.endBatch());
+        for (const end of ["pointerup", "pointercancel"]) volSlider.addEventListener(end, () => this.#model.endBatch());
         volSlider.addEventListener("input", () => this.#model.updateTrack(tr.id, { volume: Number(volSlider.value) }));
       }
 

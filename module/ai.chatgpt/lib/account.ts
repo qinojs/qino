@@ -154,7 +154,7 @@ export async function exchange(p: Pending, code: string, returnedClientId?: stri
   return { client_id: clientId, ...identity, ...tokens };
 }
 
-const refreshing = new WeakMap<App, Map<string, Promise<Account>>>();
+const refreshing = new WeakMap<App, Map<string, Promise<Account | undefined>>>();
 
 /** Refresh is serialized for each account in one local Qino process. */
 export async function active(app: App, user: number): Promise<Account | undefined> {
@@ -164,8 +164,8 @@ export async function active(app: App, user: number): Promise<Account | undefine
   const locks = refreshing.getOrInsertComputed(app, () => new Map());
   const key = `${user}:${account.client_id}`;
   return locks.getOrInsertComputed(key, () => (async () => {
-    const current = (await accounts(app, user)).accounts.find((a) => a.client_id === account.client_id)!;
-    if (current.expires_at > Date.now() + 60_000) return current;
+    const current = (await accounts(app, user)).accounts.find((a) => a.client_id === account.client_id);
+    if (!current || current.expires_at > Date.now() + 60_000) return current;
     // the id_token kept is the one of the sign-in (id_token_hint)
     const { id_token: _, ...tokens } = await token({ grant_type: "refresh_token", client_id: current.client_id,
       refresh_token: current.refresh_token });
