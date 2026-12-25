@@ -381,7 +381,7 @@ async function runtimes(host: Host) {
   const users = new Map(all.map((n) => [execPath(units.get(`${n}.service`)?.ExecStart), n]));
   users.delete(null);
   return Promise.all([...users].sort().map(async ([path, user]) => {
-    const out = await run("runuser", ["-u", user, "--", path!, "--version"]).then((r) => r.stdout, () => "");
+    const out = await run("runuser", ["-u", user, "--", path!, "--version"], { timeout: 10_000 }).then((r) => r.stdout, () => "");
     return { path: path!, version: out.split("\n")[0].trim() || null };
   }));
 }
@@ -447,7 +447,7 @@ export async function serve(path: string, host: Host): Promise<void> {
   });
   await rm(path, { force: true });
   // the socket's group is the service's Group=, the managing instance
-  server.listen(path, () => chmod(path, 0o660));
+  await new Promise<void>((resolve) => server.listen(path, () => chmod(path, 0o660).then(resolve)));
 }
 
 if (import.meta.main) {

@@ -209,12 +209,17 @@ function nsCell(row: DomainRow, ns: ReturnType<typeof nsState>) {
 // A short TTL is fine during a migration, otherwise it makes every resolver ask again that often.
 const ttlLevel = (seconds: number) => seconds < 60 ? "red" : seconds < 300 ? "orange" : "green";
 
+const ttls = (row: DomainRow) => lines(row.dns_ttl).map((line) => line.split("="));
+
+function lowestTtl(row: DomainRow) {
+  const seconds = ttls(row).map(([, value]) => Number(value)).filter((n) => n > 0);
+  return seconds.length ? Math.min(...seconds) : null;
+}
+
 function ttlCell(row: DomainRow) {
-  const list = lines(row.dns_ttl).map((line) => line.split("="));
-  const seconds = list.map(([, value]) => Number(value)).filter((n) => n > 0);
-  if (!seconds.length) return html`–`;
-  const low = Math.min(...seconds);
-  return html`${dot(ttlLevel(low), list.map(([type, value]) => `${type.toUpperCase()} ${value}s`).join(", "))} <small>${low}s</small>`;
+  const low = lowestTtl(row);
+  if (low === null) return html`–`;
+  return html`${dot(ttlLevel(low), ttls(row).map(([type, value]) => `${type.toUpperCase()} ${value}s`).join(", "))} <small>${low}s</small>`;
 }
 
 // Registration expiry takes the whole domain down. Many ccTLDs have no RDAP, hence often blank.
@@ -350,7 +355,7 @@ export function rowHtml(row: DomainRow, pageUrl: URL): HtmlString {
       <td data-g=dns data-value="${aaaa.length ? 1 : 0}">${aaaa.length ? dot("green", aaaa.join(", ")) : dot("blue", "no AAAA record")}
       <td data-g=dns data-value="${row.dns_mx}">${dnsCell(row.dns_mx)}
       <td data-g=dns data-value="${txt.map(([label]) => label).join(",")}">${txtCell(txt)}
-      <td data-g=dns data-value="${lines(row.dns_ttl).map((l) => Number(l.split("=")[1]) || 0).sort((a, b) => a - b)[0] ?? 0}">${ttlCell(row)}
+      <td data-g=dns data-value="${lowestTtl(row)}">${ttlCell(row)}
       <td data-g=dns data-value="${rank(row.dnssec)}">${dnssecCell(row)}
       <td data-g=mail data-value="${row.spf_error ? 1 : rank(row.spf_policy)}|${row.spf_lookups ?? 0}">${spfCell(row)}
       <td data-g=mail data-value="${row.dmarc_policy}">${dmarcCell(row)}

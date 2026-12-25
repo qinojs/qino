@@ -446,7 +446,7 @@ export class Pool {
       const tar = spawn("tar", ["-cz", "-C", draft, site.name], { stdio: ["ignore", "pipe", "inherit"] });
       tar.on("error", (e) => tar.stdout.destroy(e));
       // not a truncated file that looks whole
-      tar.on("close", (code) => (clean(), code && tar.stdout.destroy(new Error(`tar: ${code}`))));
+      tar.on("close", (code) => (clean().catch((e) => console.error("pack:", e)), code && tar.stdout.destroy(new Error(`tar: ${code}`))));
       return tar.stdout;
     } catch (e) {
       await clean();

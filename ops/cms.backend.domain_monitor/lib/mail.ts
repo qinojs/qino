@@ -1,6 +1,6 @@
 // Mail setup of a domain: SPF, DMARC, and TLS on its mail server. The values matter, not just the
 // presence — `v=spf1 +all` and `p=none` allow everything.
-import { resolve4, resolveTxt } from "node:dns/promises";
+import { resolve4, resolve6, resolveTxt } from "node:dns/promises";
 
 import { resolve } from "./dns.ts";
 import { agent, connect, isCertError, errText, timedSignal, ua } from "./net.ts";
@@ -162,7 +162,7 @@ export async function check(apex: string, mx: string[], opt: {
   const record = spf(txt);
   const policy = dmarc(dmarcTxt);
   const [mtaSts, tlsRpt, bimi, ...dkim] = zone;
-  const addresses = await Promise.all(hosts.map((host) => resolve4(host).then(() => true).catch(() => false)));
+  const addresses = await Promise.all(hosts.map((host) => resolve4(host).catch(() => resolve6(host)).then(() => true, () => false)));
 
   return {
     nullMx,
