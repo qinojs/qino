@@ -1,4 +1,4 @@
-import { errMsg, sql, unixTime } from "@qino/qino";
+import { ApiError, ConflictError, errMsg, NotFoundError, sql, unixTime } from "@qino/qino";
 import { subscriptions, update } from "@qino/qino/fin.subscription";
 
 import type { App, Row } from "@qino/qino";
@@ -99,30 +99,30 @@ async function parentOwner(app: App, domain: string): Promise<number | null | un
  */
 export async function save(app: App, name: string, values: Values = {}): Promise<string> {
   const domain = normalize(name);
-  if (!domain) throw new Error(`fin.hosting: not a domain: ${name}`);
+  if (!domain) throw new ApiError(400, `fin.hosting: not a domain: ${name}`);
   const current = await get(app, domain);
   const live = ((await subscriptionsBy(app)).get(domain) ?? []).filter(running);
   const fields: Record<string, unknown> = {};
   if (values.usrId !== undefined) fields.usr_id = values.usrId;
   else if (!current && !values.aliasOf) fields.usr_id = await parentOwner(app, domain) ?? null;
   const main = values.aliasOf === undefined ? current?.alias_of ?? null : values.aliasOf ? normalize(values.aliasOf) : null;
-  if (values.aliasOf && !main) throw new Error(`fin.hosting: not a domain: ${values.aliasOf}`);
+  if (values.aliasOf && !main) throw new ApiError(400, `fin.hosting: not a domain: ${values.aliasOf}`);
   const host = values.host === undefined ? current?.host ?? null : values.host?.trim() || null;
   if (main) {
-    if (main === domain) throw new Error("fin.hosting: a domain is no alias of itself");
-    if (host) throw new Error(`fin.hosting: ${domain} is hosted, an alias is not`);
+    if (main === domain) throw new ApiError(400, "fin.hosting: a domain is no alias of itself");
+    if (host) throw new ConflictError(`fin.hosting: ${domain} is hosted, an alias is not`);
     const of = await get(app, main);
-    if (!of) throw new Error(`fin.hosting: no domain ${main}`);
-    if (of.alias_of) throw new Error(`fin.hosting: ${main} is an alias itself`);
+    if (!of) throw new NotFoundError(`fin.hosting: no domain ${main}`);
+    if (of.alias_of) throw new ConflictError(`fin.hosting: ${main} is an alias itself`);
     if (await app.db.one`SELECT 1 FROM fin_hosting_domain WHERE alias_of = ${domain}`) {
-      throw new Error(`fin.hosting: ${domain} has aliases of its own`);
+      throw new ConflictError(`fin.hosting: ${domain} has aliases of its own`);
     }
     fields.usr_id = of.usr_id;
   }
   if (values.aliasOf !== undefined) fields.alias_of = main;
   const owner = "usr_id" in fields ? fields.usr_id : current?.usr_id;
   if (live.some((sub) => Number(sub.usr_id) !== Number(owner))) {
-    throw new Error(`fin.hosting: the subscriptions of its owner still run for ${domain}`);
+    throw new ConflictError(`fin.hosting: the subscriptions of its owner still run for ${domain}`);
   }
   if (values.registrar !== undefined) fields.registrar = values.registrar?.trim() || null;
   if (values.host !== undefined) fields.host = host;
@@ -313,7 +313,7 @@ export async function blockers(app: App, name: string): Promise<("synced" | "ali
  *  their `ref`: what they were for stays readable. The monitor keeps watching until told otherwise. */
 export async function remove(app: App, name: string): Promise<void> {
   const why = await blockers(app, name = normalize(name));
-  if (why.length) throw new Error(`fin.hosting: ${name} is held: ${why.join(", ")}`);
+  if (why.length) throw new ConflictError(`fin.hosting: ${name} is held: ${why.join(", ")}`);
   await table(app).delete(name);
 }
 
@@ -334,13 +334,13 @@ export async function prune(app: App): Promise<string[]> {
  *  and all; one with an owner takes only their subscriptions. */
 export async function link(app: App, name: string, subscriptionId: number, kind?: Kind): Promise<void> {
   const domain = await get(app, name);
-  if (!domain) throw new Error(`fin.hosting: no domain ${name}`);
-  if (kind === "hosting" && domain.alias_of) throw new Error(`fin.hosting: ${domain.name} is an alias, it has no hosting`);
-  if (ours(domain)) throw new Error(`fin.hosting: ${domain.name} is ours, no customer's subscription is for it`);
+  if (!domain) throw new NotFoundError(`fin.hosting: no domain ${name}`);
+  if (kind === "hosting" && domain.alias_of) throw new ConflictError(`fin.hosting: ${domain.name} is an alias, it has no hosting`);
+  if (ours(domain)) throw new ConflictError(`fin.hosting: ${domain.name} is ours, no customer's subscription is for it`);
   const sub = await app.db.row`SELECT usr_id FROM subscription WHERE id = ${subscriptionId}`;
-  if (!sub) throw new Error(`fin.hosting: no subscription ${subscriptionId}`);
+  if (!sub) throw new NotFoundError(`fin.hosting: no subscription ${subscriptionId}`);
   if (domain.usr_id != null && Number(sub.usr_id) !== Number(domain.usr_id)) {
-    throw new Error("fin.hosting: the subscription is another customer's");
+    throw new ConflictError("fin.hosting: the subscription is another customer's");
   }
   await update(app, subscriptionId, { ref: refOf(String(domain.name), kind) });
   if (domain.usr_id == null) await save(app, String(domain.name), { usrId: Number(sub.usr_id) });
@@ -349,7 +349,7 @@ export async function link(app: App, name: string, subscriptionId: number, kind?
 /** The subscription is for this domain no more. */
 export async function unlink(app: App, name: string, subscriptionId: number): Promise<void> {
   const ref = await app.db.one`SELECT ref FROM subscription WHERE id = ${subscriptionId}`;
-  if (parseRef(ref)?.name !== normalize(name)) throw new Error(`fin.hosting: subscription ${subscriptionId} is not for ${name}`);
+  if (parseRef(ref)?.name !== normalize(name)) throw new ApiError(400, `fin.hosting: subscription ${subscriptionId} is not for ${name}`);
   await update(app, subscriptionId, { ref: null });
 }
 

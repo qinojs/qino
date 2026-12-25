@@ -1,4 +1,5 @@
 import { DomUtils, parseDocument } from "htmlparser2";
+import { ApiError } from "@qino/qino";
 import { ingest as store } from "@qino/qino/fin.bank";
 import { currency as currencies } from "@qino/qino/locale.currency";
 
@@ -48,7 +49,7 @@ async function storeAll(app: App, statements: Statement[]): Promise<{ added: num
 export function parse(xml: string): Statement[] {
   const doc = parseDocument(xml, { xmlMode: true });
   const reports = DomUtils.findAll((el) => ["Stmt", "Ntfctn"].includes(local(el as El)), doc.children as El[]) as El[];
-  if (!reports.length) throw new Error("fin.bank.camt: neither a camt.053 statement nor a camt.054 notification");
+  if (!reports.length) throw new ApiError(400, "fin.bank.camt: neither a camt.053 statement nor a camt.054 notification");
   return reports.map((report) => {
     const currency = text(report, "Acct", "Ccy");
     const account = text(report, "Acct", "Id", "IBAN") || text(report, "Acct", "Id", "Othr", "Id");

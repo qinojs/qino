@@ -1,4 +1,4 @@
-import { unixTime } from "@qino/qino";
+import { ApiError, ConflictError, unixTime } from "@qino/qino";
 import { record, refOf } from "@qino/qino/fin.payment";
 
 import type { App, Row } from "@qino/qino";
@@ -16,12 +16,12 @@ export async function add(
   { amount, currency, text = "", ref }: { amount: number; currency: string; text?: string; ref?: string },
 ): Promise<number> {
   if (!Number.isSafeInteger(amount) || !amount) {
-    throw new Error("fin.payment.credit: amounts are integers in minor units");
+    throw new ApiError(400, "fin.payment.credit: amounts are integers in minor units");
   }
-  if (!/^[A-Z]{3}$/.test(currency)) throw new Error("fin.payment.credit: currency is ISO 4217");
+  if (!/^[A-Z]{3}$/.test(currency)) throw new ApiError(400, "fin.payment.credit: currency is ISO 4217");
   return app.db.transaction(async () => {
     if (amount < 0 && await balance(app, usrId, currency) + amount < 0) {
-      throw new Error("fin.payment.credit: not enough credit");
+      throw new ConflictError("fin.payment.credit: not enough credit");
     }
     return Number(await app.db.table("payment_credit").insert({
       usr_id: usrId,

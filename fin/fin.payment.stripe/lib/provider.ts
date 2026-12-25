@@ -81,6 +81,7 @@ export const paymentProvider: Provider = {
 
   // the session says whether it is paid; its PaymentIntent's charge what was refunded and kept
   async sync(app, payment) {
+    if (!payment.external_id) return {}; // never started
     const expand = "expand[]=payment_intent.latest_charge.balance_transaction";
     const session = await call(app, `checkout/sessions/${payment.external_id}?${expand}`);
     const intent = session.payment_intent;

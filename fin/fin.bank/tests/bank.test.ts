@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { assertEquals, assertRejects } from "@std/assert";
-import { Db } from "@qino/qino";
+import { ConflictError, Db, NotFoundError } from "@qino/qino";
 import { create } from "@qino/qino/fin.payment";
 import { paymentDbSchema } from "@qino/qino/tests";
 
@@ -88,5 +88,6 @@ test("a line nobody claimed is assigned by hand and becomes a recorded payment",
   assertEquals(row?.date, "2026-10-07"); // the day the bank booked it, not the day it was assigned
   assertEquals(events.at(-1)?.id, payment);
   assertEquals(Number(await app.db.one`SELECT payment_id FROM bank_tx WHERE id = ${tx}`), payment);
-  await assertRejects(() => assign(app, tx, "fin.invoice:9"), Error, "already assigned");
+  await assertRejects(() => assign(app, tx, "fin.invoice:9"), ConflictError, "already assigned");
+  await assertRejects(() => assign(app, 999, "fin.invoice:9"), NotFoundError, "no line");
 });

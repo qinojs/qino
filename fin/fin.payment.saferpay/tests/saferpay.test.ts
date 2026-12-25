@@ -92,6 +92,10 @@ test("a payment Saferpay captured itself is taken over without capturing again",
     assertEquals([state.status, state.data?.capture], ["paid", "cap0"]);
     assertEquals(calls.length, 1);
   });
+  // anything but captured is not paid
+  await withSaferpay({ "PaymentPage/Assert": tx("SOMETHING_NEW") }, async (app) => {
+    assertEquals((await saferpay.sync(app, row())).status, "processing");
+  });
 });
 
 test("refusals end the payment, an unfinished one stays, our own errors are thrown", async () => {

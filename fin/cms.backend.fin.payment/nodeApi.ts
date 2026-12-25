@@ -1,5 +1,5 @@
 import { errMsg } from "@qino/qino";
-import { parseAmount, sourceOf } from "@qino/qino/cms.backend.fin";
+import { parseAmount, sourceOf, statusName } from "@qino/qino/cms.backend.fin";
 import { cancel, record, refund, sync } from "@qino/qino/fin.payment";
 
 import type { Node } from "@qino/qino/cms";
@@ -15,7 +15,8 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     }
     if (vars.cancel) {
       const row = await cancel(app, Number(vars.cancel));
-      return { ok: row?.status === "canceled", message: await t`Canceled.` };
+      const ok = row?.status === "canceled";
+      return { ok, message: ok ? await t`Canceled.` : await statusName(app, row?.status) };
     }
     if (vars.refund) {
       const { id, amount } = vars.refund as { id: string; amount: string };

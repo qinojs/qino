@@ -11,7 +11,8 @@ initNode("backend.fin.accounting.export", (el) => {
     e.preventDefault();
     e.submitter.disabled = true;
     try {
-      const { name, data } = await node.api.post({ export: fields(form) });
+      const { ok, message, name, data } = await node.api.post({ export: fields(form) });
+      if (!ok) return void await (await import("@qino/u2/js/dialog/dialog.js")).alert(message);
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([Uint8Array.fromBase64(data)], { type: "application/zip" }));
       link.download = name;

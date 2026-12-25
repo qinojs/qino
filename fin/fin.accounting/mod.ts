@@ -1,4 +1,4 @@
-import { requestStorage, sql, unixTime } from "@qino/qino";
+import { ApiError, requestStorage, sql, unixTime } from "@qino/qino";
 import { addDays, addMonths, mainCurrency, today } from "@qino/qino/fin";
 
 import type { App, DbFile, Row } from "@qino/qino";
@@ -12,7 +12,7 @@ export type Line = { account: string; amount: number; taxCode?: string };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function fail(message: string): never {
-  throw new Error(`fin.accounting: ${message}`);
+  throw new ApiError(400, `fin.accounting: ${message}`);
 }
 
 /** Create or rename an account. Charts come from country modules or are kept by hand. */

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import { assertEquals, assertRejects } from "@std/assert";
+import { ApiError } from "@qino/qino";
 import { attach, cancel, create, creditNote, finalize, issue, refOf, setSent, update, writeOff } from "@qino/qino/fin.invoice";
 import { today } from "@qino/qino/fin";
 import { cancel as cancelPayment, record } from "@qino/qino/fin.payment";
@@ -185,7 +186,7 @@ test("closing a year puts its result onto equity, closes the books, and opens ag
     const shown = Object.fromEntries((await balances(app, { ...year, closings: false }))
       .filter((r) => Number(r.balance)).map((r) => [String(r.number), Number(r.balance)]));
     assertEquals(shown, { "1020": 30000, "3400": -50000, "6000": 20000 });
-    await assertRejects(() => close(app, "2026-12-31"), Error, "already");
+    await assertRejects(() => close(app, "2026-12-31"), ApiError, "already");
     await assertRejects(() => sale("2026-12-30", 1), Error, "closed");
 
     await reopen(app);

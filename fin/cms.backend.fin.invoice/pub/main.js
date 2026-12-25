@@ -104,6 +104,7 @@ initNode("backend.fin.invoice", (el) => {
       await saving;
       try {
         const answer = await node.api.post({ pdf: form.dataset.edit });
+        if (answer?.ok === false) throw new Error(answer.message);
         (tab ?? globalThis).location = URL.createObjectURL(new Blob([Uint8Array.fromBase64(answer.pdf)], { type: "application/pdf" }));
       } catch (e) {
         tab?.close();

@@ -73,7 +73,7 @@ export const paymentProvider: Provider = {
       data: { ...data, transaction: tx.Id },
     };
     if (tx.Status === "CANCELED") return { ...state, status: "canceled" };
-    if (tx.Status === "PENDING") return { ...state, status: "processing" };
+    if (tx.Status !== "AUTHORIZED" && tx.Status !== "CAPTURED") return { ...state, status: "processing" };
     let capture = tx.CaptureId;
     if (tx.Status === "AUTHORIZED") {
       const captured = await call(app, "Transaction/Capture", { TransactionReference: { TransactionId: tx.Id } })

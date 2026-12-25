@@ -36,7 +36,8 @@ test("whoever may open the page saves the settings, each checked; reminders wher
       const r = app.settings["fin.invoice.reminder"];
       assertEquals(await save("fin.invoice.reminder", { days: "", fees: "0, 20", interest: "", term: "15", issue: "1", send: "" }), { ok: true });
       assertEquals([await r.days, await r.fees, await r.interest, await r.term, await r.issue, await r.send], ["", "0, 20", undefined, 15, true, false]);
-      await assertRejects(() => save("fin.invoice.reminder", { fees: "zwanzig", term: "10" }));
+      await assertRejects(() => save("fin.invoice.reminder", { days: "10", fees: "zwanzig", term: "10" }));
+      assertEquals(await r.days, "", "one wrong field: none is saved");
       await assertRejects(() => save("fin.invoice", { number: "", term: "30", proformaNumber: "P", reminderNumber: "M" })); // required
       assertEquals(await save("fin.invoice", { number: "R{year}-{n}", term: "20", proformaNumber: "P{n}", reminderNumber: "M{n}", taxRate: "" }), { ok: true });
       assertEquals([await app.settings["fin.invoice"].number, await app.settings["fin.invoice"].term], ["R{year}-{n}", 20]);

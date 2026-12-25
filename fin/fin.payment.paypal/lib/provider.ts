@@ -97,7 +97,7 @@ export const paymentProvider: Provider = {
 
   // approved by the payer: captured now. A sync after that reads the capture.
   async sync(app, payment) {
-    if (payment.status !== "pending" && payment.status !== "processing") return {};
+    if (!payment.external_id || (payment.status !== "pending" && payment.status !== "processing")) return {};
     const path = `/v2/checkout/orders/${payment.external_id}`;
     const order = await call(app, path);
     if (order.status === "APPROVED") return captured(payment, await call(app, `${path}/capture`, {}));

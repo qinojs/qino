@@ -90,14 +90,15 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
   const { module, ...values } = (vars.settings ?? {}) as Record<string, string>;
   const list = fields(app.t)[module];
   if (!list || module === "fin.invoice.reminder" && !app.modules.linked(module)) return null;
+  const checked = new Map<string, unknown>();
   for (const f of list) {
     const raw = String(values[f.key] ?? "").trim();
     if (f.required && !raw && f.type !== "check") throw new Error(`${await f.label}: ${await app.t`required`}`);
     if (f.type === "list" && !/^[0-9., ]*$/.test(raw)) throw new Error(`${await f.label}: ${await app.t`numbers separated by commas`}`);
     if (f.type === "number" && raw && !(Number(raw) >= 0)) throw new Error(`${await f.label}: ${await app.t`a number`}`);
-    const value = f.type === "check" ? !!raw : f.type === "number" ? (raw ? Number(raw) : undefined) : raw;
-    await app.settings[module][f.key](value);
+    checked.set(f.key, f.type === "check" ? !!raw : f.type === "number" ? (raw ? Number(raw) : undefined) : raw);
   }
+  for (const [key, value] of checked) await app.settings[module][key](value);
   return { ok: true };
 }
 

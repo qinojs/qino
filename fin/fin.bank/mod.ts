@@ -1,4 +1,4 @@
-import { unixTime } from "@qino/qino";
+import { ApiError, ConflictError, NotFoundError, unixTime } from "@qino/qino";
 import { record, sync } from "@qino/qino/fin.payment";
 
 import type { App } from "@qino/qino";
@@ -70,8 +70,8 @@ export async function ingest(app: App, statement: Statement): Promise<{ added: n
  */
 export async function assign(app: App, txId: number, ref: string): Promise<number> {
   const tx = await app.db.row`SELECT * FROM bank_tx WHERE id = ${txId}`;
-  if (!tx) throw new Error(`fin.bank: no line ${txId}`);
-  if (tx.payment_id) throw new Error("fin.bank: the line is already assigned");
+  if (!tx) throw new NotFoundError(`fin.bank: no line ${txId}`);
+  if (tx.payment_id) throw new ConflictError("fin.bank: the line is already assigned");
   const amount = Number(tx.amount);
   return app.db.transaction(async () => {
     const payment = await record(app, {
@@ -106,7 +106,7 @@ async function match(app: App, reference: string, amount: number) {
 /** The account of the statement, created when first seen. */
 async function accountId(app: App, statement: Statement) {
   const number = normalize(statement.account);
-  if (!number) throw new Error("fin.bank: a statement needs its account");
+  if (!number) throw new ApiError(400, "fin.bank: a statement needs its account");
   const known = await app.db.one`SELECT id FROM bank_account WHERE number = ${number}`;
   if (known != null) return Number(known);
   return Number(await app.db.table("bank_account").insert({
