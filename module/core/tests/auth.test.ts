@@ -41,7 +41,7 @@ async function withApp(fn: (app: App, ctx: Ctx) => Promise<void>) {
     await app.db.table("client").insert({ id: 1 });
     const ctx = await Ctx.create(app, new Request("http://test/"), { appUrl: "/" });
     ctx.sess = await app.sessions.load();
-    ctx.clientId = "1";
+    ctx.client = app.db.table("client").row("1");
     await requestStorage.run(ctx, () => fn(app, ctx));
   } finally {
     await new Promise((r) => setTimeout(r, 60));
@@ -57,7 +57,7 @@ test("loginFromRequest: a failed login keeps the current user's remember-me", as
     const body = new URLSearchParams({ core_login: "", email: "missing@example.test", pw: "wrong", csrfToken: ctx.csrfToken });
     const attempt = await Ctx.create(app, new Request("http://test/", { method: "POST", body }), { appUrl: "/" });
     attempt.sess = ctx.sess;
-    attempt.clientId = ctx.clientId;
+    attempt.client = ctx.client;
 
     await loginFromRequest(attempt);
     assertEquals(attempt.loginError, "username");
@@ -79,6 +79,21 @@ test("loginFromRequest: an expired session signs in again only where the login i
     app.db.query = query;
     await app.db.exec`UPDATE client_usr SET save_login = ${true}`;
     await app.db.table("usr").update(7, { pw: await pwHash("secret") }); // without a password nothing is remembered
+    await loginFromRequest(ctx);
+    assertEquals(ctx.userId, 7);
+  });
+});
+
+test("loginFromRequest: a remembered client signs in though its row was garbage-collected meanwhile", async () => {
+  // deno-lint-ignore no-explicit-any
+  const gc = (globalThis as any).Bun?.gc ?? (globalThis as any).gc;
+  if (!gc) return; // Node and Deno only with --expose-gc
+  await withApp(async (app, ctx) => {
+    await app.db.table("usr").update(7, { pw: await pwHash("secret") });
+    await app.db.table("client").update(1, { usr_id: 7 });
+    await app.db.table("client_usr").insert({ client_id: 1, usr_id: 7, save_login: true });
+    await ctx.client.$read();
+    for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 5)); gc(true); }
     await loginFromRequest(ctx);
     assertEquals(ctx.userId, 7);
   });
@@ -240,7 +255,7 @@ test("loginFromRequest: a failed login reports the client as suspicious", async 
       const body = new URLSearchParams({ core_login: "", email, pw, csrfToken: ctx.csrfToken });
       const attempt = await Ctx.create(app, new Request("http://test/", { method: "POST", body }), { appUrl: "/" });
       attempt.sess = ctx.sess;
-      attempt.clientId = ctx.clientId;
+      attempt.client = ctx.client;
       await loginFromRequest(attempt);
     };
 
@@ -271,7 +286,7 @@ test("initRequest: a deactivated user's session ends with the next request", asy
     const request = async () => {
       const next = await Ctx.create(app, new Request("http://test/"), { appUrl: "/" });
       next.sess = ctx.sess;
-      next.clientId = ctx.clientId;
+      next.client = ctx.client;
       await initRequest(next);
       return next.userId;
     };

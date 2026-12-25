@@ -17,7 +17,8 @@ export class Ctx {
   app!: App;
   req!: Req;
   sess: Session = null!;
-  clientId: string | null = null;
+  client: Client = null!; // the row itself, not its id: see #user
+  get clientId(): string | null { return this.client?.$id ?? null; }
   logId: Promise<string | null> = Promise.resolve(null);
   loginError?: LoginError;
   loginRetryAfter?: number; // seconds to wait after a `throttled` login
@@ -50,9 +51,9 @@ export class Ctx {
     this.#authUserId = userId;
     const hash = await keyed(this.app, ["core.device", String(userId), actor], 22); // "core.device": the key existing hashes were made with
     const clients = this.app.db.table("client"), stored = tokenDigest(hash);
-    const find = () => clients.rowBy("hash", stored);
+    const find = () => clients.rowBy<Client>("hash", stored);
     // a parallel request may have inserted it: then read that row
-    this.clientId = String(await find() ?? await clients.add({ hash: stored }).catch(find));
+    this.client = (await find() ?? await clients.add<Client>({ hash: stored }).catch(find))!;
     this.sess = await this.app.sessions.load(hash, true);
   }
   /** True if a non-cookie token (API key, …) identifies this request. */
@@ -67,10 +68,6 @@ export class Ctx {
   get user(): Usr | null {
     const id = this.userId;
     return id ? (this.#user = this.app.db.table("usr").row<Usr>(id)) : null;
-  }
-  get client(): Client {
-    if (!this.clientId) throw new Error("No client id");
-    return this.app.db.table("client").row<Client>(this.clientId);
   }
   /** CSRF/form token, not the session cookie token (`ctx.sess.token`). */
   get csrfToken(): string {

@@ -24,7 +24,7 @@ test("form: a visitor judged spam is told and keeps the input, a sure bot gets t
       ctx.sess = await app.sessions.load();
       ctx.lang = app.languages.def;
       ctx.initSettings();
-      ctx.clientId = String(client);
+      ctx.client = app.db.table("client").row(client);
       return requestStorage.run(ctx, async () => String(await form.html(vars)));
     };
     const told = await send({ name: "Ada", your_name: "" });

@@ -3,7 +3,7 @@ import { header, cookiePrefix, unixTime } from "../util.ts";
 import { loginFromRequest, logout } from "../auth/login.ts";
 
 import type { Ctx } from "./Ctx.ts";
-import type { Usr } from "../rows.ts";
+import type { Client, Usr } from "../rows.ts";
 
 /** Per-request boot: client cookie, auth, session, settings, language, access log. */
 export async function initRequest(ctx: Ctx): Promise<void> {
@@ -22,14 +22,14 @@ export async function initRequest(ctx: Ctx): Promise<void> {
 }
 
 async function initClient(ctx: Ctx) {
-  if (ctx.clientId) return;
+  if (ctx.client) return;
   const { req } = ctx, secure = req.url.protocol === "https:", clients = ctx.app.db.table("client");
   const cid = req.cookies[cookiePrefix(secure, req.appUrl) + "cid"];
-  const client = cid && await clients.rowBy("hash", tokenDigest(cid)); // SELECT *, so ctx.client is loaded
-  if (client) { ctx.clientId = String(client); return; }
+  const client = cid && await clients.rowBy<Client>("hash", tokenDigest(cid)); // SELECT *, so ctx.client is loaded
+  if (client) { ctx.client = client; return; }
   const hash = uid();
   ctx.res.headers.append(...header.setCookie("cid", hash, { path: req.appUrl, secure, maxAge: 5 * 365 * 24 * 60 * 60 }));
-  ctx.clientId = String(await clients.add({ hash: tokenDigest(hash) }));
+  ctx.client = (await clients.add<Client>({ hash: tokenDigest(hash) }))!;
 }
 
 function initLog(ctx: Ctx) {

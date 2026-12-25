@@ -34,7 +34,6 @@ async function makeCtx(loggedIn = false) {
       },
     },
   });
-  ctx.clientId = "client-1";
   return ctx;
 }
 
