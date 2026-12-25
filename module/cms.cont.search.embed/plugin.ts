@@ -22,8 +22,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     <button>${t`Search`}</button>
   </form>`;
   if (!query) return html.async`<div>${form}</div>`;
-  const startId = Number(node.settings.startPage() ?? 0);
-  const items = await find(ctx, query, { start: startId || undefined });
+  const items = await find(ctx, query, { start: Number(node.settings.startPage()) || undefined });
   return html.async`<div>${form}
     ${items.length ? items.map(({ page, content }) => html.async`<div>
       <div>${node.cms.link(page)}</div>

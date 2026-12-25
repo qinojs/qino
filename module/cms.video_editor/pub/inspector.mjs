@@ -27,9 +27,8 @@ export class InspectorUI {
     this.#model.addEventListener("change", () => { if (!this.#model.inBatch) this.render(false); });
     this.#model.addEventListener("history", () => this.render(false));
     this.#playback?.addEventListener("time", () => {
-      if (!this.#playback.playing && !this.#model.inBatch && this.#model.selected?.clip?.keyframes && Object.keys(this.#model.selected.clip.keyframes).length) {
-        this.render(false);
-      }
+      const kfs = !this.#playback.playing && !this.#model.inBatch && this.#model.selected?.clip?.keyframes;
+      if (kfs && Object.keys(kfs).length) this.render(false);
     });
     this.render(true);
   }

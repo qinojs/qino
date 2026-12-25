@@ -3,9 +3,7 @@
 // declares (`x-qg-parent`), unique keys what the database reports.
 import { sql } from "@qino/qino";
 
-import type { Db, Row, Sql } from "@qino/qino";
-
-type DbField = NonNullable<ReturnType<ReturnType<Db["table"]>["field"]>>;
+import type { Db, DbField, Row, Sql } from "@qino/qino";
 
 export const empty = (v: unknown) => v == null || v === "";
 const is = (column: string, value: unknown): Sql => value == null ? sql`${sql.id(column)} IS NULL` : sql`${sql.id(column)} = ${value}`;

@@ -31,19 +31,19 @@ async function render(node: Node, { vars }: { vars?: Record<string, unknown> } =
   const exists = await file.exists();
   const base = { width: w, height: h, quality, editable, wait: true, if: 1, alt: "cms-image test image" };
 
-  const basic = html.raw((await Promise.all(TESTS.map((test) => {
+  const basic = TESTS.map((test) => {
     const options = imageOptions(base, test.id, test.options);
     return renderCard(test.id, test.title, test.note, image(file, options, test.id), optionsText(options));
-  }))).join(""));
+  });
 
-  const flex = html.raw((await Promise.all([
+  const flex = [
     renderCard("flex-direct", "Flex direct item", "cms-image is the flex item beside long min-content text", renderFlexDirect(file, base), "layout:flex direct, image max-width=100%"),
     renderCard("flex-auto", "Flex wrapper min auto", "wrapper keeps the default min-width:auto behavior", renderFlexWrap(file, base, ""), "layout:flex wrapper min-width:auto"),
     renderCard("flex-min0", "Flex wrapper min 0", "same case with min-width:0 on the image column", renderFlexWrap(file, base, "c2t-min0"), "layout:flex wrapper min-width:0"),
     renderCard("min-content", "Width min-content", "container asks for min-content width", renderMinContent(file, base), "layout:width min-content"),
     renderCard("grid-min", "Grid min-content col", "image in a min-content grid column", renderGridMin(file, base), "layout:grid min-content column"),
     renderCard("inline", "Inline flow", "text before and after the inline-block element", renderInline(file, base), "layout:inline flow, max-width=120px"),
-  ])).join(""));
+  ];
 
   return html.async`
     <section class=cms-image-test data-delay="${delay}">
@@ -123,7 +123,7 @@ function renderCard(
       <output class=c2t-metric></output>
       <code class=c2t-params>${params}</code>
     </article>
-  `.then(String);
+  `;
 }
 
 function image(file: DbFile, base: ImgOptions, id: string, opts: ImgOptions = {}) {

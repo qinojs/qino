@@ -24,11 +24,11 @@ async function update(app: App, up: any) {
   const msg = up?.message;
   if (msg?.chat?.type !== "private") return;
   const chatId = Number(msg.chat.id);
-  const [, command, payload] = /^\/(start|stop)(?:\s+(\S+))?/.exec(String(msg.text ?? "")) ?? [];
+  const text = String(msg.text ?? "");
+  const [, command, payload] = /^\/(start|stop)(?:\s+(\S+))?/.exec(text) ?? [];
   const known = await app.db.row`SELECT id, usr_id FROM telegram_chat WHERE chat_id = ${chatId}`;
   const linkedUsrId = command === "start" && payload ? await readLinkToken(app, payload) : undefined;
   const usrId = linkedUsrId || Number(known?.usr_id) || undefined;
-  const text = String(msg.text ?? "");
   await record(app, {
     channel: "telegram",
     direction: "in",

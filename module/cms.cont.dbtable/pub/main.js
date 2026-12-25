@@ -26,8 +26,9 @@ export function init(root, { signal } = {}) {
     const { page, pages, total } = at() ?? {}, pager = root.querySelector('.-pager');
     if (!pager || !page) return;
     pager.hidden = pages < 2;
-    pager.querySelector('u2-pagination').setAttribute('total', pages);
-    pager.querySelector('u2-pagination').setAttribute('current', page);
+    const pg = pager.querySelector('u2-pagination');
+    pg.setAttribute('total', pages);
+    pg.setAttribute('current', page);
     pager.querySelector('.-total').textContent = total;
   };
   const valueOf = (el) => el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.isContentEditable ? el.innerHTML : el.value;

@@ -43,7 +43,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   // Top-level site pages for clean parent selection
   const root = await cm.node(1);
-  const topPages: { id: number; title: string }[] = [{ id: 1, title: "Root (Home)" }];
+  const topPages = [{ id: 1, title: "Root (Home)" }];
   for (const child of (await root.children({ type: "p" })).values()) {
     const cname = String(child.vs.name ?? "");
     if (cname === "backend" || cname === "system") continue;

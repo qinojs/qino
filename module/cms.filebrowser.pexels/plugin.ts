@@ -35,8 +35,7 @@ async function search(needle: string, ctx: Ctx) {
   if (!res?.ok) return [];
   // deno-lint-ignore no-explicit-any
   const data = await res.json().catch(() => null) as { photos?: any[] } | null;
-  const photos = data?.photos ?? [];
-  return photos
+  return (data?.photos ?? [])
     .filter((p) => pexelsImg(p.src?.original) && pexelsImg(p.src?.medium))
     .map((p) => ({
       width: p.width,

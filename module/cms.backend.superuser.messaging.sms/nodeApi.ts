@@ -5,8 +5,7 @@ import type { Node } from "@qino/qino/cms";
 
 /** Node access is the permission — whoever may read this backend node may manage SMS. */
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
-  const app = node.app;
-  const t = app.t;
+  const app = node.app, { db, t } = app;
   try {
     if (vars.providerSave) {
       await saveProvider(app, vars.providerSave as Record<string, unknown>);
@@ -19,15 +18,15 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     }
     if (vars.main) {
       const number = String(vars.main);
-      const usrId = await contactOwner(app.db, "phone", number);
+      const usrId = await contactOwner(db, "phone", number);
       if (!usrId) return { ok: false, message: await t`Phone number not found.` };
-      await setMainContact(app.db, usrId, "phone", number);
+      await setMainContact(db, usrId, "phone", number);
       return { ok: true, message: await t`Main number changed.` };
     }
     if (vars.delete) {
       const number = String(vars.delete);
-      const usrId = await contactOwner(app.db, "phone", number);
-      if (usrId) await removeContact(app.db, usrId, "phone", number);
+      const usrId = await contactOwner(db, "phone", number);
+      if (usrId) await removeContact(db, usrId, "phone", number);
       return { ok: true, message: await t`Phone number deleted.` };
     }
     if (vars.test) {

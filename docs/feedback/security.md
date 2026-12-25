@@ -23,6 +23,7 @@ Kein vollständiger Audit: iot-Adapter, `social.*` und Client-JS wurden nur per 
 | N6 | Neue dbtable-Felder sind standardmässig editierbar, auch für Besucher | mittel | anonym, wo ein Superuser eine öffentliche Liste einrichtet |
 | N8 | Node-Settings sind für jeden Leser offen | mittel | anonym, auf öffentlichen Knoten |
 | N9 | Web-Push nimmt anonym jeden Endpoint und jeden Kanal an | mittel | anonym |
+| N18 | Verkleinerte Fotos verraten den Aufnahmeort | mittel | jeder Besucher |
 | N10 | SMS- und Mail-Verifizierung ist nur pro Adresse begrenzt | mittel | eingeloggte User |
 | N11 | Guthaben lässt sich auf MySQL und Postgres doppelt ausgeben | niedrig | User mit Guthaben, parallele Requests |
 | N13 | `set_grp` im Benutzer-Panel umgeht `canManageMembers` | niedrig | Zugriff aufs Benutzer-Panel |
@@ -262,6 +263,12 @@ Vorschlag: den Schlüssel aus der Umgebung oder einer Datei ausserhalb der DB be
 
 ---
 
+### N18. Verkleinerte Fotos verraten den Aufnahmeort
+
+Getestet (25.12.2026): Ein JPEG mit GPS-Angaben über `dbFiles.add()` abgelegt und mit `w: 300, fmt: "jpg"` abgerufen, das ausgelieferte Bild enthält Breite und Länge unverändert. [magick.run](../../module/core/lib/transform/magick.ts#L75) wird von [imageResize](../../module/core/lib/transform/transformers/imageResize.ts#L40) ohne `-strip` aufgerufen. Das Original trägt die Angaben ohnehin. Kritisch, sobald Besucher Fotos von zu Hause hochladen.
+
+Vorschlag: beim Verkleinern Metadaten entfernen, das Farbprofil behalten, und beim Hochladen eine Möglichkeit, das Original zu bereinigen. Umweg: [items.ts](../../../../projects/stehtrum.ch/module/market/lib/items.ts) rechnet jedes Foto selbst neu.
+
 ## Weitere Security-Issues (aus Code-Reviews)
 
 | Issue | Wichtigkeit | Aufwand | Punkte | Zeilen Code |
@@ -349,3 +356,7 @@ oder sie geht erst raus, wenn die Adresse bestaetigt ist.
 - **`cms.cont.redirect`: keine Protokoll-Prüfung auf Ziel-URLs** — [redirect/plugin.ts#L29-L30,L53,L88](../../module/cms.cont.redirect/plugin.ts#L29-L30) lässt `javascript:`/`data:` in `Location` und `<a href>` durch (anders als `cms.cont.not_found/plugin.ts#L60`). Gleiches Schema-Fehlen bei `privacyUrl` in [wp.consent/plugin.ts#L36](../../wp/wp.consent/plugin.ts#L36).
 - **`security/lib/betaHoneypots.ts`: ungültiges Percent-Encoding im Query-String umgeht Path-Checks** — [betaHoneypots.ts#L28-L35](../../module/security/lib/betaHoneypots.ts#L28-L35): `/?%ZZ` wirft in `decodeURIComponent` und kehrt vor `TRAVERSAL_RE`/`EXPLOIT_RE` auf `appPath` zurück.
 - **`auth.webauthn`: unauthentifiziertes `POST /login/challenge` ohne Limit** — [auth.webauthn/plugin.ts#L219-L232](../../module/auth.webauthn/plugin.ts#L219-L232) schreibt pro anonymem Request eine Zeile in `webauthn_challenge` (Cleanup nur stündlich).
+- **`cms.backend.groups`: `delete` und `save` umgehen `canManageMembers`** — [cms.backend.groups/nodeApi.ts#L20-L32](../../module/cms.backend.groups/nodeApi.ts#L20-L32): `set_usr` und `add_email` prüfen `canManageMembers(grpId)`, `delete` und `save` haben dagegen keine Mitgliedschafts- oder Superuser-Prüfung — jeder mit Panel-Zugriff kann beliebige Gruppen löschen oder `name`/`type` ändern.
+- **`cms.backend.event`: Existenz-Orakel über `?id=`** — [cms.backend.event/detail.ts#L11-L16](../../module/cms.backend.event/detail.ts#L11-L16): `get(event)` läuft vor `isReadable()` und liefert für Nicht-Events „Not found.“ (200), für nicht lesbare Events dagegen `AccessError` (403) — verrät Nutzern ohne Leserecht, ob eine beliebige Node-ID ein Event ist.
+- **`cms.backend.superuser.security.auth.oauth`: Mutationen ohne `requireStepUp(ctx)`** — [auth.oauth/plugin.ts#L134-L169](../../module/cms.backend.superuser.security.auth.oauth/plugin.ts#L134-L169): Änderungen an Providern (`client_secret`, `auto_create`, `allowed_domains`, `trust_email`, Löschen) und das Entkoppeln von Konten laufen in `render()` nur mit CSRF-Prüfung, ohne `requireStepUp(ctx)` (anders als `api_keys`, `totp`, `webauthn`).
+- **`wp.shop_extras`: öffentliches `POST /reviews/:productId` ohne Limit und Produktprüfung** — [wp.shop_extras/plugin.ts#L78-L98](../../wp/wp.shop_extras/plugin.ts#L78-L98): `Access.PUBLIC` schreibt unbegrenzt anonym in `wp_product_review` (analog zu `cms.cont.wp.reviews`) und prüft `productId` nicht gegen `shop_product` (ungültige ID läuft in den FK-Constraint und wirft 500 statt 404).

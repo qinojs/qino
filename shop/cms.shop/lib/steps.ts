@@ -12,5 +12,5 @@ export async function stepUrl(node: Node, value: unknown, direction: "back" | "n
   const siblings = await pages(parent);
   const i = siblings.findIndex((n) => n.id === page.id);
   const found = direction === "back" ? siblings[i - 1] ?? parent : (await pages(page))[0] ?? siblings[i + 1] ?? parent;
-  return found ? found.url() : "";
+  return found?.url() ?? "";
 }

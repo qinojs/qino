@@ -84,7 +84,7 @@ export function initSpaces(app: App, signal: AbortSignal) {
     const auto = e.table.autoIncrement;
     if (!auto) return;
     const value = Number(e.table.entryIdValues(e.id)?.[auto.name]);
-    if (value) return ctx.app.db.syncAutoIncrement(tableName.slice(6), auto.name, value);
+    if (value) return app.db.syncAutoIncrement(tableName.slice(6), auto.name, value);
   }, { signal });
 }
 

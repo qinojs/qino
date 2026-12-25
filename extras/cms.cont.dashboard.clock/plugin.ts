@@ -17,9 +17,7 @@ function validTimeZone(tz?: string): string | undefined {
   try {
     new Intl.DateTimeFormat(undefined, { timeZone: tz });
     return tz;
-  } catch {
-    return;
-  }
+  } catch {}
 }
 
 /** Formats `date` into localized time and date strings; invalid time zones fall back to local. */

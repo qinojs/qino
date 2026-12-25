@@ -18,7 +18,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const label = await t`Connect`;
   const offers = (await providers(app)).map((p) => {
     const href = ctx.req.appUrl + "oauth/start/" + encodeURIComponent(p.name) + "?return_to=" + encodeURIComponent(returnTo);
-    return html`<a href="${href}" data-connect="${p.name}">${label + " " + p.name}</a>`;
+    return html`<a href="${href}" data-connect="${p.name}">${label} ${p.name}</a>`;
   });
 
   return html.async`<div>

@@ -96,7 +96,7 @@ const todoRow = (app: App, pageUrl: string, { domain, missing, kind }: Awaited<R
 function sourceFields(app: App, types: string[], current?: Row) {
   const t = app.t;
   return html.async`<template><u2-fields>
-    ${t`Name`} <input name=name required value="${current?.name}" placeholder="s3">
+    ${t`Name`} <input name=name required value="${current?.name}" placeholder=s3>
     ${t`Type`} <select name=type>${types.map((type) => html`<option${selected(type === current?.type)}>${type}`)}</select>
     ${t`URL`} <input name=url value="${current?.url}" placeholder="https://s3.example.com:8443">
     ${t`User`} <input name=user value="${current?.user}" autocomplete=off>

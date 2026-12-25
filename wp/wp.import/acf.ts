@@ -116,12 +116,12 @@ export async function exportAcfWxr(app: App, lang = app.languages.def) {
   const pages = new Map<number, Node>();
   const blocks = new Map<number, { name: string; data: string; paired: boolean }>();
   const metadataByPage = new Map<number, Values>();
-  for (const [id, entries] of Object.entries(Object.groupBy(rows, r => String(r.page_id)))) {
-    const node = await cms(app).node(Number(id));
+  for (const [id, entries] of Map.groupBy(rows, r => Number(r.page_id))) {
+    const node = await cms(app).node(id);
     if (!node.exists()) continue;
     const meta: Values = Object.create(null);
     for (const group of groups) {
-      const fields = entries!.filter(r => r.group_slug === group.key);
+      const fields = entries.filter(r => r.group_slug === group.key);
       toMeta(group.fields, Object.fromEntries(fields.map(r => [r.field_key, JSON.parse(String(r.value))])), "", meta, media);
     }
     if (!Object.keys(meta).length && (node.vs.module !== "cms.cont.wp.acf" || !node.settings.block())) continue;

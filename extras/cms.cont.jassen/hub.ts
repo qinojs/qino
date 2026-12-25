@@ -425,11 +425,8 @@ export class JassHub {
       if (Number.isFinite(n) && n >= 1 && n <= 18) table.dealCount = n;
     }
     if (opts.name !== undefined) table.name = cleanName(opts.name, table.name);
-    if (opts.trump !== undefined) {
-      const validSuits = DECKS[table.deck].suits.map((s) => s.id);
-      if (opts.trump === "" || opts.trump === "obe" || opts.trump === "unde" || validSuits.includes(opts.trump)) {
-        table.trump = opts.trump;
-      }
+    if (opts.trump !== undefined && (opts.trump === "" || opts.trump === "obe" || opts.trump === "unde" || DECKS[table.deck].suits.some((s) => s.id === opts.trump))) {
+      table.trump = opts.trump;
     }
     return this.#emit(table, playerId);
   }
@@ -564,11 +561,10 @@ export class JassHub {
       table.banner = "Ass — nochmal!";
       step = 0;
     } else if (card.rank === "J") {
-      const validSuits = DECKS[table.deck].suits.map((s) => s.id);
-      const chosen = wishSuit && validSuits.includes(wishSuit) ? wishSuit : card.suit;
-      table.wishSuit = chosen;
-      const suitName = DECKS[table.deck].suits.find((s) => s.id === chosen)?.name ?? chosen;
-      table.banner = `Wunsch: ${suitName}`;
+      const suits = DECKS[table.deck].suits;
+      const suit = suits.find((s) => s.id === wishSuit) ?? suits.find((s) => s.id === card.suit);
+      table.wishSuit = suit?.id ?? card.suit;
+      table.banner = `Wunsch: ${suit?.name ?? table.wishSuit}`;
     } else {
       table.banner = "";
     }

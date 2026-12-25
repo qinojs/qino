@@ -32,8 +32,7 @@ function coerce(type: string, value: unknown): unknown {
 
 /** Node access is the permission. Answers `{ ok, message? }`. */
 export default async function api(node: Node, vars: Record<string, any>): Promise<unknown> {
-  const app = node.app, db = app.db;
-  const t = app.t;
+  const app = node.app, { db, t } = app;
   const key = (name: string, value: unknown) => app.settings.core.keys[name](String(value ?? "").trim() || undefined);
   try {
     if (vars.set) {

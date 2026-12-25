@@ -174,8 +174,7 @@ export async function inbound(node: Node): Promise<HtmlString> {
 
 /** Only groups and users that have an address are offered; a literal address always works. */
 export async function send(node: Node): Promise<HtmlString> {
-  const t = node.app.t;
-  const db = node.app.db;
+  const app = node.app, { t, db } = app;
   const [groupRows, userRows, frames] = await Promise.all([
     db.query`
       SELECT g.id, g.name, COUNT(DISTINCT c.usr_id) AS users
@@ -189,7 +188,7 @@ export async function send(node: Node): Promise<HtmlString> {
       FROM usr_contact c LEFT JOIN usr u ON u.id = c.usr_id
       WHERE c.type = ${CONTACT}
       GROUP BY c.usr_id, u.username ORDER BY u.username`,
-    templates(node.app),
+    templates(app),
   ]);
   const own = frames.filter((f) => f.channel === CHANNEL);
   const main = own.find((f) => f.main);

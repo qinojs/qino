@@ -41,8 +41,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
 
   app.on("dbFile:access-fallback", async (e) => {
     if (e.access) return;
-    const ctx = getCtx();
-    const userId = ctx.userId;
+    const userId = getCtx().userId;
     if (!userId) return;
     if (await app.db.one`SELECT 1 FROM usr_file WHERE usr_id = ${userId} AND file_id = ${e.file.id}`) e.access = true;
   }, { signal });
@@ -89,7 +88,7 @@ async function search(s_: string, ctx: Ctx) {
       mime: vs.mime,
       thumb: await thumbUrl(dbFile, { size: "big" }),
       name: dbFile.name,
-      pages: {} as Record<string, string>,
+      pages: {},
     };
     if (vs.pid) {
       const page = await cm.node(vs.pid);

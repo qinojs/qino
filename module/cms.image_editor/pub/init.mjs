@@ -75,8 +75,7 @@ const showEditor = async el => {
 
   // ctrl-dblclick (hidden shortcut)
   addEventListener('dblclick', e => {
-    if (!e.ctrlKey || e.target.tagName !== 'IMG') return;
-    if (!DBFILE.test(e.target.src)) return;
+    if (!e.ctrlKey || e.target.tagName !== 'IMG' || !DBFILE.test(e.target.src)) return;
     showEditor(e.target);
   });
 }

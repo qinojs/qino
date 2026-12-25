@@ -146,8 +146,7 @@ export function detectVerificationSnippet(raw: string): DetectedSnippet | undefi
     const key = htmlAttr(trimmed, "name") || htmlAttr(trimmed, "property");
     const value = htmlAttr(trimmed, "content");
     if (key && value && isValidMetaName(key)) {
-      const preset = META_PRESETS.find((p) => p.key === key);
-      return { kind: "meta", key, value, label: preset?.label ?? key };
+      return { kind: "meta", key, value, label: META_PRESETS.find((p) => p.key === key)?.label ?? key };
     }
   }
 

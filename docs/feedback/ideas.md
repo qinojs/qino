@@ -543,3 +543,17 @@ Ein Massenversand lässt Adressen mit Fehler weg, aber nur über [usr_contact](.
 Neue Texte aus `locale/*.json` kommen beim Start in die Datenbank, geänderte nicht, damit Bearbeitungen im Backend bleiben. Ein Modul kann seine eigenen Texte so nach der Installation nicht mehr verbessern. `projects/zuschlagen.ch/texts.ts` schreibt sie darum direkt in `smalltext_lang`.
 
 Vorschlag: den ausgelieferten Text mitspeichern. Ist der aktuelle noch gleich, wurde nichts bearbeitet und der neue darf ihn ersetzen.
+
+### Registrieren und Anmelden per Mail-Link
+
+Wer etwas abschickt, gibt Name und Mail an, öffnet den Link und hat damit ein Konto; das Abgeschickte wartet so lange. Zweimal von Hand gebaut: [cms.cont.sites.signup](../../ops/cms.cont.sites.signup/) und [stehtrum.ch](../../../../projects/stehtrum.ch/module/market/lib/signin.ts), jeweils mit Ticket, Tempo-Grenze, Konto und gemerktem Login.
+
+Vorschlag: ein kleines Modul auf `ticket`, das den Link verschickt, das Konto anlegt und dem Aufrufer die wartenden Daten zurückgibt.
+
+### Mehrere Dateien aus einem Formularfeld
+
+`<input type=file multiple>` kommt nur mit der letzten Datei an, weil `ctx.req.files[name]` eine Datei pro Name hält. [stehtrum.ch](../../../../projects/stehtrum.ch/module/cms.cont.market.offer/pub/main.js) benennt die Felder darum im Browser um (`photo0`, `photo1`, …), ohne JavaScript kommt nur ein Foto an.
+
+### Mehrere Verkäufer im Shop
+
+`cms.shop` und `cms.shop.rent` kennen einen Verkäufer. Ein Marktplatz unter Privaten braucht Eigentümer pro Artikel, Anfrage mit Zu- oder Absage und Nachrichten. Gebaut als [market](../../../../projects/stehtrum.ch/module/market/) in stehtrum.ch.

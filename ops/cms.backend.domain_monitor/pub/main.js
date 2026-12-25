@@ -151,7 +151,7 @@ initNode("backend.domain_monitor", (el) => {
     const f = filter.value; // "", "ok", "problem", "changed"
     const week = Date.now() / 1000 - 7 * 24 * 60 * 60;
     const monitored = noSub?.checked ? new Set(rows().map((tr) => tr.dataset.domain)) : null;
-    for (const tr of tbody.querySelectorAll("tr")) {
+    for (const tr of rows()) {
       const level = Number(tr.querySelector("[data-value]")?.dataset.value); // status severity, 0 = green … 4 = red
       const changed = Number(tr.querySelector("[data-changed]")?.dataset.value); // 0 = never changed
       const okFilter = !f || (f === "changed" ? changed > week : f === "ok" ? level <= 1 : level >= 3);

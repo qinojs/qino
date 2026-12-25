@@ -14,8 +14,7 @@ const settingsSchema = {
 };
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  const app = node.app;
-  const t = app.t;
+  const t = node.app.t;
   const edit = await node.edit();
   const cms = node.cms;
   const settings = node.settings;

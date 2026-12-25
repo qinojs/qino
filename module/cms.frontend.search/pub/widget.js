@@ -86,8 +86,7 @@ export default async function (widget, { node, signal }) {
     ready = '';
     const run = ++latest;
     try {
-      if (input.value) sessionStorage.setItem(key, input.value);
-      else sessionStorage.removeItem(key);
+      input.value ? sessionStorage.setItem(key, input.value) : sessionStorage.removeItem(key);
     } catch { /* Storage may be unavailable. */ }
     if (!input.value.trim()) { output.replaceChildren(); return; }
     timer = setTimeout(() => load(run), delay);

@@ -429,7 +429,7 @@ export class Pool {
   /** `locked`, and the limits `mb`, `mails` and `ai` (USD a month, kept by the proxy); null is the default. */
   async set({ name, ...change }: Args): Promise<void> {
     const site = await this.#get(name);
-    const next: Info = { ...site.info };
+    const next = { ...site.info };
     if ("locked" in change) next.locked = change.locked === true;
     for (const key of ["mb", "mails"] as const) {
       if (!(key in change)) continue;

@@ -407,16 +407,11 @@ async function status(host: Host, args: Args = {}) {
   let snapshots: Snapshot[] = [];
   let repoError = "";
   if (cfg.configured && tools.restic) {
-    const fresh = snapshotCache && snapshotCache.repo === cfg.repo && !args.refresh;
-    if (fresh) {
-      snapshots = snapshotCache!.snapshots;
-      repoError = snapshotCache!.error;
-      if (Date.now() - snapshotCache!.at > SNAPSHOT_TTL_MS) fetchSnapshots(cfg.repo, cfg.env).catch(() => {});
-    } else {
-      const entry = await fetchSnapshots(cfg.repo, cfg.env);
-      snapshots = entry.snapshots;
-      repoError = entry.error;
-    }
+    const cached = !args.refresh && snapshotCache?.repo === cfg.repo ? snapshotCache : null;
+    if (cached && Date.now() - cached.at > SNAPSHOT_TTL_MS) fetchSnapshots(cfg.repo, cfg.env).catch(() => {});
+    const entry = cached ?? await fetchSnapshots(cfg.repo, cfg.env);
+    snapshots = entry.snapshots;
+    repoError = entry.error;
   }
   return {
     configured: cfg.configured,

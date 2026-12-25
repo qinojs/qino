@@ -17,7 +17,7 @@ export const ctxSettingsSchema = {
 };
 
 /** The user's session with the assistant: the kept one, else (or with `fresh`) a new one, kept from now on. */
-async function session(ctx: Ctx, fresh = false): Promise<{ id: number }> {
+async function session(ctx: Ctx, fresh = false) {
   const db = ctx.app.db, kept = Number(await ctx.settings[name].session) || 0;
   const owner = !fresh && kept && Number(await db.one`SELECT usr_id FROM ai_session WHERE id = ${kept}`);
   if (owner === ctx.userId) return { id: kept };

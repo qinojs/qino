@@ -22,29 +22,27 @@ initNode("backend.system.api", (el) => {
 
   el.addEventListener("click", async (e) => {
     const checkBtn = e.target.closest("[data-check-access]");
-    if (checkBtn) {
-      const idx = Number(checkBtn.dataset.checkAccess);
-      const r = routes[idx];
-      const form = checkBtn.closest("form");
-      const result = el.querySelector("#api-result-" + idx);
-      try {
-        let path = r.path;
-        for (const p of r.pathParams) {
-          const field = form.elements[p];
-          if (!field?.value) {
-            result.value ="⚠ fill in path param: " + p;
-            return;
-          }
-          path = path.replace(":" + p, encodeURIComponent(field.value));
+    if (!checkBtn) return;
+    const idx = Number(checkBtn.dataset.checkAccess);
+    const r = routes[idx];
+    const form = checkBtn.closest("form");
+    const result = el.querySelector("#api-result-" + idx);
+    try {
+      let path = r.path;
+      for (const p of r.pathParams) {
+        const field = form.elements[p];
+        if (!field?.value) {
+          result.value ="⚠ fill in path param: " + p;
+          return;
         }
-        result.value ="Checking…";
-        const method = r.method.toUpperCase();
-        const res = await fetch(appUrl + "api" + path, { method, headers: { ...apiHeaders(method), "X-Api-Check": "access" } });
-        result.value =res.ok ? "✓ access granted" : "✗ " + res.status + " access denied";
-      } catch (err) {
-        result.value =String(err);
+        path = path.replace(":" + p, encodeURIComponent(field.value));
       }
-      return;
+      result.value ="Checking…";
+      const method = r.method.toUpperCase();
+      const res = await fetch(appUrl + "api" + path, { method, headers: { ...apiHeaders(method), "X-Api-Check": "access" } });
+      result.value =res.ok ? "✓ access granted" : "✗ " + res.status + " access denied";
+    } catch (err) {
+      result.value =String(err);
     }
   });
 
@@ -77,11 +75,8 @@ initNode("backend.system.api", (el) => {
 
       const method = r.method.toUpperCase();
       const isBodyMethod = ["POST", "PUT", "PATCH"].includes(method);
-      const qs = !isBodyMethod && Object.keys(body).length
-        ? "?" + new URLSearchParams(Object.entries(body).map(([k, v]) => [k, String(v)]))
-        : Object.keys(query).length
-          ? "?" + new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]))
-          : "";
+      const qsParams = !isBodyMethod && Object.keys(body).length ? body : query;
+      const qs = Object.keys(qsParams).length ? "?" + new URLSearchParams(qsParams) : "";
       const url = appUrl + "api" + path + qs;
       const opts = { method, headers: apiHeaders(method) };
       if (isBodyMethod && Object.keys(body).length) opts.body = JSON.stringify(body);

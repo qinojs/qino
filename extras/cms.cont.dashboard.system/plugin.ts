@@ -25,7 +25,7 @@ const cache = new WeakMap<App, Entry>();
 export function stats(app: App, read = readSystem): Promise<SystemStats> {
   const hit = cache.get(app);
   if (hit && Date.now() < hit.until) return hit.stats;
-  const entry: Entry = { until: Date.now() + TTL, stats: read() };
+  const entry = { until: Date.now() + TTL, stats: read() };
   cache.set(app, entry);
   return entry.stats;
 }
@@ -71,13 +71,13 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     ${head(formatUptime(s.uptime))}
     <div class=-body>
       <ul>
-        ${s.temps.map((temp) => {
-          const max = temp.crit ?? 100;
-          const p = pct(temp.value, max);
-          const val = `${Math.round(temp.value)} °C`;
-          const tip = temp.crit ? `${temp.label}: ${temp.value.toFixed(1)} °C (crit ${Math.round(temp.crit)} °C)` : `${temp.label}: ${temp.value.toFixed(1)} °C`;
-          return row(temp.label, p, tempLevel(temp), val, tip);
-        })}
+        ${s.temps.map((temp) => row(
+          temp.label,
+          pct(temp.value, temp.crit ?? 100),
+          tempLevel(temp),
+          `${Math.round(temp.value)} °C`,
+          `${temp.label}: ${temp.value.toFixed(1)} °C${temp.crit ? ` (crit ${Math.round(temp.crit)} °C)` : ""}`,
+        ))}
         ${row(t`Load`, loadPct, level(loadPct, 50, 85), s.load[0].toFixed(2), html.async`${s.load.map((n) => n.toFixed(2)).join(" / ")} · ${s.cores} ${t`cores`}`)}
         ${row(t`RAM`, ramPct, level(ramPct, 70, 85), `${Math.round(ramPct)} %`, html.async`${gib(s.mem.used)} / ${gib(s.mem.total)} ${t`used`}`)}
         ${s.mem.swapTotal > 0 ? row(t`Swap`, swapPct, level(swapPct, 20, 50), `${Math.round(swapPct)} %`, html.async`${gib(s.mem.swapUsed)} / ${gib(s.mem.swapTotal)} ${t`used`}`) : ""}

@@ -4,7 +4,7 @@ import { open } from "node:fs/promises";
 import { fs, sys } from "@qino/qino";
 
 import type { Config } from "./config.ts";
-import type { BankKeys, Client, OrdersH005 } from "@kage0x3b/ebics-client";
+import type { BankKeys, Client } from "@kage0x3b/ebics-client";
 
 /** An optional peer dependency: only installations that connect over EBICS need it. */
 export const ebics = () => import("@kage0x3b/ebics-client");
@@ -57,7 +57,7 @@ export async function requireKeys(client: Client): Promise<void> {
 
 /** An order the bank must accept. */
 export async function submit(client: Client, type: "INI" | "HIA"): Promise<void> {
-  const order: typeof OrdersH005.INI = (await ebics()).OrdersH005[type];
+  const order = (await ebics()).OrdersH005[type];
   const result = await client.initialization(order as object as Order);
   if (result.technicalCode !== OK || result.businessCode !== OK) {
     throw new Error(`fin.bank.ebics: ${order.orderDetails.AdminOrderType} rejected (${result.technicalCode}/${result.businessCode})`);

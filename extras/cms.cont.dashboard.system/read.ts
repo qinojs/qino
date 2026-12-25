@@ -49,8 +49,7 @@ export async function readTemps(hwmonDir = "/sys/class/hwmon", thermalDir = "/sy
     const dir = join(hwmonDir, name);
     const driver = await text(join(dir, "name"));
     if (!driver) continue;
-    const files = await readdir(dir).catch(() => []);
-    const inputs = files.filter((f) => /^temp\d+_input$/.test(f)).sort();
+    const inputs = (await readdir(dir).catch(() => [])).filter((f) => /^temp\d+_input$/.test(f)).sort();
     if (!inputs.length) continue;
 
     // Pick the first valid reading per device so multi-core sensors stay compact.

@@ -20,14 +20,15 @@ initNode("backend.superuser.module.git", (el) => {
     if (!btn) return;
     const { alert, confirm, prompt } = await import("@qino/u2/js/dialog/dialog.js");
     if (btn.dataset.confirm && !await confirm(btn.dataset.confirm)) return;
-    const message = btn.dataset.act === "commit" ? await prompt(await t`Commit message`, "") : "";
-    if (btn.dataset.act === "commit" && !message?.trim()) return;
+    const act = btn.dataset.act;
+    const message = act === "commit" ? await prompt(await t`Commit message`, "") : "";
+    if (act === "commit" && !message?.trim()) return;
     const card = btn.closest("[data-repo]");
     btn.disabled = true;
     const r = await node.api.post({
-      act: btn.dataset.act,
+      act,
       repo: card?.dataset.repo ?? "", // the server card belongs to no repository
-      message: btn.dataset.act === "switch" ? card?.querySelector("[name=ref]")?.value ?? "" : message,
+      message: act === "switch" ? card?.querySelector("[name=ref]")?.value ?? "" : message,
     }).catch((e) => ({ message: e?.message || String(e) }));
     btn.disabled = false;
     // git says something worth reading either way — the output is the whole feedback.

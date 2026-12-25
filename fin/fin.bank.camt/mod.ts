@@ -47,7 +47,7 @@ async function storeAll(app: App, statements: Statement[]): Promise<{ added: num
  */
 export function parse(xml: string): Statement[] {
   const doc = parseDocument(xml, { xmlMode: true });
-  const reports = all(doc.children as El[], "Stmt").concat(all(doc.children as El[], "Ntfctn"));
+  const reports = DomUtils.findAll((el) => ["Stmt", "Ntfctn"].includes(local(el as El)), doc.children as El[]) as El[];
   if (!reports.length) throw new Error("fin.bank.camt: neither a camt.053 statement nor a camt.054 notification");
   return reports.map((report) => {
     const currency = text(report, "Acct", "Ccy");
@@ -126,7 +126,6 @@ const local = (el: El) => String(el.name ?? "").replace(/^.*:/, "");
 const kids = (el: El | undefined, name: string) =>
   ((el as { children?: El[] })?.children ?? []).filter((c) => c.type === "tag" && local(c) === name);
 const child = (el: El | undefined, name: string): El | undefined => kids(el, name)[0];
-const all = (nodes: El[], name: string) => DomUtils.findAll((el) => local(el as El) === name, nodes) as El[];
 const content = (el: El | undefined) => el ? DomUtils.textContent(el) : "";
 /** The text at a path of child elements, trimmed; empty if any step is missing. */
 const text = (el: El | undefined, ...path: string[]) => content(path.reduce((at, name) => child(at, name), el)).trim();

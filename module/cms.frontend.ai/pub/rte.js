@@ -26,13 +26,14 @@ editor.add(aiView({
   label,
   prompts,
   request: async ({ prompt, html, surface }) => {
-    if (!threads.has(surface)) {
+    let thread = threads.get(surface);
+    if (!thread) {
       // what the field allows, so the answer's markup survives the sanitizer; an unset list is no rule
       const { elements, classes } = surface.config;
       const system = [RULES, elements && `This field allows only these tags: ${elements.join(" ")}`, classes?.length && `Classes you may use, and no others: ${classes.join(" ")}`];
-      threads.set(surface, { messages: [{ role: "system", content: system.filter(Boolean).join("\n") }] });
+      threads.set(surface, thread = { messages: [{ role: "system", content: system.filter(Boolean).join("\n") }] });
     }
-    const thread = threads.get(surface), messages = thread.messages;
+    const { messages } = thread;
     // the field goes along when it changed since, else the last answer is what the prompt is about
     messages.push({ role: "user", content: html === thread.html ? prompt : `${prompt}\n\nCurrent field:\n${html}` });
     const result = await api["ai.api"].text.post({ messages, opts: { prefer: PREFER } }).catch((e) => { messages.pop(); throw e; });

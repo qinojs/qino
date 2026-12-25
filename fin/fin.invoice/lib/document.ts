@@ -58,7 +58,7 @@ export async function document(
     const open = asks && paid < sum.total;
     return String(await html.async`<!doctype html>
 <html lang="${lang}">
-<meta charset="utf-8">
+<meta charset=utf-8>
 <title>${invoice.number}</title>
 <style>
   /* DIN 5008: margins left 25 mm, right 20 mm; below, the sender's details on every page, and from

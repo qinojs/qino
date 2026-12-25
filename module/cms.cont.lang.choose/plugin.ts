@@ -38,7 +38,6 @@ const settingsSchema = {
 };
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
-  const cms = node.cms;
   const settings = node.settings;
 
   const type       = settings.type() || "links";
@@ -49,13 +48,13 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const langs = node.app.languages.all;
   if (langs.length < 2) return html`<span></span>`;
 
-  const page = toPageId ? await cms.node(Number(toPageId)) : cmsCtx(ctx).mainNode ?? await node.page();
+  const page = toPageId ? await node.cms.node(Number(toPageId)) : cmsCtx(ctx).mainNode ?? await node.page();
+  const label = (l: string) => longText ? (LANG_NAMES[l] ?? l) : l;
 
   if (type === "select") {
     const options = langs.map((l) => {
-      const label = longText ? (LANG_NAMES[l] ?? l) : l;
       const selected = l === ctx.lang ? " selected" : "";
-      return html.async`<option${selected} value="${page.url(l)}" lang="${l}" class="-${l}">${label}`;
+      return html.async`<option${selected} value="${page.url(l)}" lang="${l}" class="-${l}">${label(l)}`;
     });
     return html.async`<select aria-label="Languages">${options}</select>`;
   }
@@ -67,8 +66,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     const cls = `-${l}${isActive ? " -active" : ""}`;
     const ariaLabel = !longText ? html` aria-label="${LANG_NAMES[l] ?? l}"` : "";
     const ariaCurrent = isActive ? " aria-current=page" : "";
-    const label = longText ? (LANG_NAMES[l] ?? l) : l;
-    return html`<li><a href="${await page.url(l)}" class="${cls}" lang="${l}" hreflang="${l}"${ariaLabel}${ariaCurrent}><span>${label}</span></a>`;
+    return html`<li><a href="${await page.url(l)}" class="${cls}" lang="${l}" hreflang="${l}"${ariaLabel}${ariaCurrent}><span>${label(l)}</span></a>`;
   }));
 
   const filteredItems = items.filter(Boolean);

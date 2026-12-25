@@ -38,7 +38,7 @@ export async function renderModules(app: App, modules: Map<string, any>): Promis
   const tableMods = tableOrigins(index);
   const origins = fieldOrigins(index);
   const [tablesLabel, fieldsLabel, definedByLabel] = await Promise.all([t`tables`, t`fields`, t`defined by`]);
-  const moduleRows = [...modules.keys()].sort().flatMap((modName: string) => {
+  const moduleRows = [...modules.keys()].sort().flatMap((modName) => {
     const tables = index[modName];
     if (!tables) return [];
 

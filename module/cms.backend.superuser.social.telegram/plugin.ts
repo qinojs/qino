@@ -34,7 +34,7 @@ async function act(app: App, vars: Record<string, unknown> | undefined) {
 async function render(node: Node) {
   const t = node.app.t;
   const note = await act(node.app, postedVars(node.id));
-  const targets = String(await node.app.settings["social.telegram"].targets ?? "");
+  const targets = await node.app.settings["social.telegram"].targets;
   return html.async`<div class=u2-card>
     <div class=-head>${t`Telegram`}</div>
     <form class="-body u2-stack" method=post>

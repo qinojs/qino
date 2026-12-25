@@ -87,7 +87,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     shown.map(async (item) => ({ ...item, url: await item.p.url() })),
   );
 
-  const LEVEL_COLOR: Record<string, string> = { good: "var(--green)", warn: "var(--orange)", bad: "var(--red)", muted: "var(--gray)" };
+  const LEVEL_COLOR = { good: "var(--green)", warn: "var(--orange)", bad: "var(--red)", muted: "var(--gray)" };
   const rows = [];
   const dialogs = [];
   for (const { p, customTitle, pageTitle, title, desc, url, seoUrl, searchable, level, issues } of visible) {

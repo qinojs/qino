@@ -81,10 +81,8 @@ async function nodes(ctx: Ctx, query: string) {
     const node = await cm.node(Number(pid));
     const group = node.vs.type === "c" ? contents : pages;
     if (group.length >= LIMIT || !await isReadable(node)) continue;
-    const page = await node.page();
-    const pageTitle = (await page.showTitle()).plain();
     const module = String(node.vs.module ?? "");
-    const title = (await node.showTitle()).plain() || pageTitle || module;
+    const title = (await node.showTitle()).plain() || (await (await node.page()).showTitle()).plain() || module;
     group.push({
       id: node.id, title,
       info: `${module} · #${node.id}`,

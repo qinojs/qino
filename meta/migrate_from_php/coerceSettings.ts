@@ -17,7 +17,7 @@ export function coerceSetting(value: unknown, schema: Schema): unknown {
     if (["0", "false", "off", ""].includes(v)) return false;
   }
   if ((accepts(schema, "integer") || accepts(schema, "number")) && typeof value === "string") {
-    if (!value.trim()) return undefined;
+    if (!value.trim()) return;
     const n = Number(value);
     if (Number.isFinite(n) && (accepts(schema, "number") || Number.isInteger(n))) return n;
   }

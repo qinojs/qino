@@ -29,7 +29,7 @@ export async function xlsx(rows: unknown[][]): Promise<Uint8Array> {
     ? `<c r="${ref}"><v>${v}</v></c>`
     : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${text([v ?? ""].flat().join(", "))}</t></is></c>`;
   const data = rows.map((row, r) => `<row r="${r + 1}">${row.map((v, c) => cell(v, column(c) + (r + 1))).join("")}</row>`);
-  const files: Record<string, string> = {
+  const files = {
     "[Content_Types].xml": `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
       `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
       `<Default Extension="xml" ContentType="application/xml"/>` +

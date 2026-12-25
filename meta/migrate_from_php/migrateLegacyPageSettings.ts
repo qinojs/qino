@@ -35,8 +35,7 @@ export async function migrateLegacyPageSettings(app: App): Promise<void> {
         const old = await settingTree(app, Number(row.id));
         if (!Object.keys(old).length) continue; // nothing to carry over — leave the row alone
 
-        const json = JSON.stringify(old);
-        await app.db.exec`UPDATE page SET settings = ${json} WHERE id = ${pageId}`;
+        await app.db.exec`UPDATE page SET settings = ${JSON.stringify(old)} WHERE id = ${pageId}`;
         await legacyPagesRoot.item(String(pageId)).remove();
         migrated++;
     }

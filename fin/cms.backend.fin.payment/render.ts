@@ -144,15 +144,12 @@ async function providerTable(app: App) {
           : badge(t`nothing — settings incomplete?`, "--orange")}
         <tr><th>${t`Can`}<td>${can.join(", ") || "—"}
       </table>
-      ${mod.plugin.settingsSchema ? settingsEditor(mod.name) : ""}
+      ${mod.plugin.settingsSchema ? html`<settings-editor source="/api/core/settings/${mod.name}"></settings-editor>` : ""}
     </details>`;
   })}`;
 }
 
 const sumOf = (rows: Row[]) => rows.reduce((sum, row) => sum + Number(row.amount), 0);
-
-const settingsEditor = (module: string) =>
-  html`<settings-editor source="/api/core/settings/${module}"></settings-editor>`;
 
 /** One payment with everything known about it, and what can be done with it. */
 async function detail(node: Node, id: number) {

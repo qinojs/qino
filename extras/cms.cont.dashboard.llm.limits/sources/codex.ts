@@ -18,7 +18,7 @@ type Logged = { used_percent: number; window_minutes: number; resets_at: number 
 
 /** Codex's limits: asked live with the CLI's login, else the last ones it logged. */
 export async function codex(home = process.env.CODEX_HOME || join(homedir(), ".codex")): Promise<Limits | undefined> {
-  return await live(home).catch((e) => void console.warn("codex limits:", e.message)) ?? await logged(join(home, "sessions"));
+  return await live(home).catch((e) => void console.warn("codex limits:", e.message)) ?? logged(join(home, "sessions"));
 }
 
 /** The login is only read: refreshing it would sign the CLI out. */

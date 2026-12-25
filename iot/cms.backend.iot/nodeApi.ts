@@ -8,8 +8,7 @@ import type { Node } from "@qino/qino/cms";
 type Vars = Record<string, unknown>;
 
 export default async function api(node: Node, vars: Vars): Promise<unknown> {
-  const app = node.app;
-  const t = app.t;
+  const app = node.app, t = app.t;
   try {
     if (vars.config !== undefined) {
       await save(app, vars.config as Parameters<typeof save>[1]);

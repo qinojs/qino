@@ -17,12 +17,12 @@ export default async function (widget, { node, signal }) {
   const prefix = `booking-${node.id}`;
   const offer = (item = {}) => {
     const id = `${prefix}-${item.id || "new"}`;
-    return html.async`<form data-offer="${item.id || ""}" aria-label="${item.id ? t`Edit appointment` : t`Add appointment`}">
+    return html.async`<form data-offer="${item.id}" aria-label="${item.id ? t`Edit appointment` : t`Add appointment`}">
       <fieldset><legend>${item.id ? t`Appointment` : t`New appointment`}</legend>
         <label for="${id}-start">${t`Start (required)`}</label>
-        <input id="${id}-start" name=start type=datetime-local step=1 value="${item.localStart || ""}" required>
+        <input id="${id}-start" name=start type=datetime-local step=1 value="${item.localStart}" required>
         <label for="${id}-end">${t`End (required)`}</label>
-        <input id="${id}-end" name=end type=datetime-local step=1 value="${item.localEnd || ""}" required>
+        <input id="${id}-end" name=end type=datetime-local step=1 value="${item.localEnd}" required>
         <button type=submit>${t`Save appointment`}</button>
         ${item.id ? html.async`<button type=button data-remove="${item.id}">${t`Delete appointment`}</button>` : ""}
       </fieldset>

@@ -63,12 +63,13 @@ function findTagEnd(html: string, start: number) {
   return html.length - 1;
 }
 
+const ATTR_RE = /([^\s=/"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+
 function parseTagContent(raw: string) {
   raw = raw.trim();
   const si = raw.search(/\s/);
   if (si === -1) return { tag: raw, attrs: [] };
-  const re = /([^\s=/"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
-  const attrs: TAttr[] = Array.from(raw.slice(si).matchAll(re), (m) =>
+  const attrs = Array.from(raw.slice(si).matchAll(ATTR_RE), (m) =>
     ({ name: m[1], value: m[2] ?? m[3] ?? m[4] ?? null }));
   return { tag: raw.slice(0, si), attrs };
 }

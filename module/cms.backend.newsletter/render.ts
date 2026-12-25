@@ -366,10 +366,10 @@ export async function preview(app: App, msg: { text?: unknown; template?: unknow
   return templated(frame, { text, format: "html" })(values).html ?? "";
 }
 
-async function previewCard(app: App, row: Row) {
+function previewCard(app: App, row: Row) {
   return html.async`<div class=u2-card style="flex:1 1 28rem">
     <div class=-head>${app.t`Preview`}</div>
-    <iframe sandbox srcdoc="${await preview(app, row)}" class="-frame -body" title="${app.t`Preview`}"></iframe>
+    <iframe sandbox srcdoc="${preview(app, row)}" class="-frame -body" title="${app.t`Preview`}"></iframe>
   </div>`;
 }
 

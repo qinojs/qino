@@ -96,8 +96,7 @@ export async function copyNode(
 
         // Copy files
         const toFileView = await ensureView(db, "page_file", toSpace, 0);
-        const fileIds = await db.col`SELECT file_id FROM ${sql.id(toFileView)} WHERE page_id = ${id}`;
-        for (const fid of fileIds) {
+        for (const fid of await db.col`SELECT file_id FROM ${sql.id(toFileView)} WHERE page_id = ${id}`) {
             await tableEntriesCopyTo(db, "file", { id: fid }, fromSpace, fromLog, toSpace);
         }
 

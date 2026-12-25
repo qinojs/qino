@@ -90,7 +90,7 @@ const showEditor = async el => {
                     <h2 style="margin:0 auto 0 0" title="${row.email}">${date}</h2>
                     <button class=-restore value=${i} style="white-space:nowrap">${t`restore`}</button>
                 </div>
-                <div style="min-height:2em; border:.125rem solid var(--color-text); overflow:auto; padding:.2rem; max-height:70vh;">${html.raw(row.text ?? '')}</div>
+                <div style="min-height:2em; border:.125rem solid var(--color-text); overflow:auto; padding:.2rem; max-height:70vh;">${html.raw(row.text)}</div>
             </div>`;
     });
     const hDialog = await showDialog(parts);

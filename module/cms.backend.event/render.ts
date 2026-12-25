@@ -36,8 +36,7 @@ export default async function render(node: Node, { ctx, vars = {}, listOnly = fa
   if (!await node.isReadable()) throw new AccessError();
   const t = node.app.t.in("cms.backend.event"), url = ctx.req.url.toURL();
   for (const key of ["search", "category", "sort", "page"]) if (key in vars) {
-    if (vars[key]) url.searchParams.set(key, String(vars[key]));
-    else url.searchParams.delete(key);
+    vars[key] ? url.searchParams.set(key, String(vars[key])) : url.searchParams.delete(key);
   }
   const q = (key: string) => url.searchParams.get(key) ?? "";
   const self = await (await node.page()).url();

@@ -136,8 +136,7 @@ export async function logout(ctx: Ctx): Promise<void> {
 async function rememberLogin(ctx: Ctx, doSave: boolean) {
   const usr = ctx.userId ? await ctx.app.db.table("usr").get(ctx.userId) : undefined;
   if (!usr) return;
-  const link = ctx.app.db.table("client_usr").row({ usr_id: String(usr), client_id: String(ctx.client) });
-  await link.$set({ save_login: doSave });
+  await ctx.app.db.table("client_usr").row({ usr_id: String(usr), client_id: String(ctx.client) }).$set({ save_login: doSave });
 }
 
 // ─── Passwords and constant-time compares ─────────────────────────────────────

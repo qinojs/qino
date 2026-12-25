@@ -201,6 +201,10 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     const robotsWarning = blocksAllCrawlers(robotsFull);
     const extraMetaPresets = META_PRESETS.filter((p) => !PINNED_META.has(p.key));
 
+    const syncStatus = (ts: number, pages: number) => ts
+      ? html.async`${t`Last sync`}: ${new Date(ts * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC · ${pages} ${t`pages`}`
+      : t`Not synced yet.`;
+
     return html.async`<div class=CmsSeo>
 
   <div class=u2-card>
@@ -418,7 +422,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
                   <button type=button data-gsc-sync ${gscPropVal ? "" : "disabled"} title="${t`Fetch clicks, impressions and average position now (also runs daily via cron)`}">${t`Sync now`}</button>
                 </div>
                 <small class=-preview>
-                  ${gscSyncTs ? html.async`${t`Last sync`}: ${new Date(gscSyncTs * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC · ${statsMap.size} ${t`pages`}` : t`Not synced yet.`}
+                  ${syncStatus(gscSyncTs, statsMap.size)}
                 </small>
               </div>
             </form>`}
@@ -448,7 +452,7 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
               <button type=button data-bing-sitemap ${bingKeySet && bingUrlVal ? "" : "disabled"} title="${t`Submit sitemap.xml to Bing Webmaster Tools`}">${t`Submit sitemap`}</button>
             </div>
             <small class=-preview>
-              ${bingSyncTs ? html.async`${t`Last sync`}: ${new Date(bingSyncTs * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC · ${bingStatsMap.size} ${t`pages`}` : t`Not synced yet.`}
+              ${syncStatus(bingSyncTs, bingStatsMap.size)}
             </small>
           </div>
         </form>

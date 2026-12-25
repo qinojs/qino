@@ -12,7 +12,7 @@ import { answer, feedUrl, organizer, place } from "./feed.ts";
 import type { Ctx, Row } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
-const STATUS = { cancelled: "EventCancelled", postponed: "EventPostponed", rescheduled: "EventRescheduled" } as Record<string, string>;
+const STATUS: Record<string, string> = { cancelled: "EventCancelled", postponed: "EventPostponed", rescheduled: "EventRescheduled" };
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   await answer(ctx, node, async () => [node]);

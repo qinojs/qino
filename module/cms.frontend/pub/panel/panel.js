@@ -36,7 +36,7 @@ const el = Object.assign(document.createElement("div"), { id: "panel", popover: 
 el.innerHTML = await html.async`<div class=-sidebar>
   ${Object.entries(SIDEBAR_WIDGETS).map(([name, { title, tip }]) => html.async`<div class="-item${name === sidebar.value ? " -open" : ""}" itemid=${name}>
     <div id="panel-content-${name}" class=-content tabindex=-1 widget=${name}${name === sidebar.value ? "" : " inert"}></div>
-    <button type=button class="-title u2-unstyle" aria-expanded=${name === sidebar.value ? "true" : "false"} aria-controls="panel-content-${name}"><div class=-text title="${tip}">${title}</div></button>
+    <button type=button class="-title u2-unstyle" aria-expanded=${name === sidebar.value} aria-controls="panel-content-${name}"><div class=-text title="${tip}">${title}</div></button>
   </div>`)}
   <div class=-sensor></div>
 </div>`;
@@ -138,10 +138,7 @@ onShortcut((key, e) => {
   if (key === "Escape") sidebar.set("");
   if (key === "n") { // n
     sidebar.set("tree");
-    setTimeout(() => {
-      const inp = findEl(el, "#page-add");
-      inp?.focus();
-    }, 700);
+    setTimeout(() => findEl(el, "#page-add")?.focus(), 700);
   }
 });
 

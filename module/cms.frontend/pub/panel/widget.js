@@ -108,7 +108,7 @@ async function run(s) {
   } catch (err) {
     if (gen !== s.gen || err?.name === 'AbortError') return;
     console.error('widget failed', s.src, err);
-    s.el.html`<u2-alert open variant=error>${err?.message ?? String(err)}</u2-alert>`;
+    s.el.html`<u2-alert open variant=error>${err?.message ?? err}</u2-alert>`;
   }
 }
 

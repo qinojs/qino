@@ -157,7 +157,7 @@ initNode("backend.ai.chat", (el, { signal }) => {
     append(sent = await entry({ role: "user", content }));
     try {
       await agents.sessions(id).ask.post({ content }); // at once: the answer comes with show()
-      const first = [...el.querySelectorAll("[data-session]")].find((button) => +button.dataset.session === id)?.closest("tr").querySelector("[data-first]");
+      const first = el.querySelector(`[data-session="${id}"]`)?.closest("tr").querySelector("[data-first]");
       const line = content.replace(/\s+/g, " ").trim();
       if (first?.textContent === "–") first.textContent = line.slice(0, SHORT) + (line.length > SHORT ? " …" : "");
     } catch (err) { await alert(err.message); }

@@ -359,8 +359,7 @@ function picking(on) {
   pick.ariaPressed = String(on);
   host.style.visibility = on ? "hidden" : "";
   mark.style.display = "none";
-  if (on) document.head.append(crosshair);
-  else crosshair.remove();
+  on ? document.head.append(crosshair) : crosshair.remove();
   const method = on ? "addEventListener" : "removeEventListener";
   globalThis[method]("pointermove", hover, true);
   for (const type of ["pointerdown", "mousedown", "mouseup", "touchstart"]) globalThis[method](type, swallow, true);

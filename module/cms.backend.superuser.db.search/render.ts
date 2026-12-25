@@ -91,6 +91,5 @@ function snippet(text: string, re: RegExp | null) {
 /** Wrap every search word in <mark>; the parts stay escaped by html``. */
 function mark(text: string, re: RegExp | null) {
   if (!re) return html`${text}`;
-  const parts = text.split(re);
-  return html.join(parts.map((part, i) => i % 2 ? html`<mark>${part}</mark>` : part));
+  return html.join(text.split(re).map((part, i) => i % 2 ? html`<mark>${part}</mark>` : part));
 }

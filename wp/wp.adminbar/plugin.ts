@@ -37,7 +37,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const ids = await panelCache.getOrInsertComputed(app, () => panelIds(app).catch((e) => { panelCache.delete(app); throw e; }));
     const urlOf = async (mod: string) => {
       const id = ids.get(mod);
-      return id ? await (await cm.node(id)).url() : "";
+      return id ? (await cm.node(id)).url() : "";
     };
 
     const ident = app.settings.identity;

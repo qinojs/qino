@@ -241,8 +241,7 @@ export class ImageEditor extends FullScreenDialog {
     }
 
     handleEvent(e) {
-      if (e.type !== 'resize') return;
-      this.resetCropper();
+      if (e.type === 'resize') this.resetCropper();
     }
 
     resetCropper() {

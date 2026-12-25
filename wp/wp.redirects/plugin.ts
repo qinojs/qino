@@ -18,8 +18,7 @@ const compiledRulesCache = new WeakMap<App, Promise<{ id: number; re: RegExp; ta
 /** Convert a simple wildcard pattern (`blog/*`) to an anchored RegExp. */
 function compileRule(pattern: string, isRegex: boolean): RegExp | undefined {
   try {
-    if (isRegex) return new RegExp(pattern);
-    return new RegExp(`^${pattern.split("*").map(RegExp.escape).join("(.*)")}$`);
+    return new RegExp(isRegex ? pattern : `^${pattern.split("*").map(RegExp.escape).join("(.*)")}$`);
   } catch {
     return;
   }

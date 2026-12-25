@@ -101,7 +101,7 @@ const textsJson = async (node: Node, lang?: string) => {
   const texts = (await node.texts()).entries();
   if (!lang) return Object.fromEntries(texts.map(([name, text]) => [name, text.id]));
   return Object.fromEntries(await Promise.all(
-    [...texts].map(async ([name, text]) => [name, { id: text.id, value: sanitizeHtml(await text.lang(lang).get(), policyOf(node.app)) }]),
+    texts.map(async ([name, text]) => [name, { id: text.id, value: sanitizeHtml(await text.lang(lang).get(), policyOf(node.app)) }]),
   ));
 };
 
@@ -239,10 +239,10 @@ const node = {
       }),
       execute: async ({ node, values, lang, names }: any, ctx: Ctx) => {
         // Create the named fields first: modules create texts lazily, and the panel needs ids.
-        const wanted = String(names ?? "").split(",").map((n: string) => n.trim()).filter(Boolean);
-        if (wanted.length && await node.access(ctx.user) >= 2) await Promise.all(wanted.map((n: string) => node.text(n)));
+        const wanted = String(names ?? "").split(",").map((n) => n.trim()).filter(Boolean);
+        if (wanted.length && await node.access(ctx.user) >= 2) await Promise.all(wanted.map((n) => node.text(n)));
         const all = await textsJson(node, values ? lang ?? ctx.lang : undefined);
-        return wanted.length ? Object.fromEntries(wanted.filter((n: string) => n in all).map((n: string) => [n, all[n]])) : all;
+        return wanted.length ? Object.fromEntries(wanted.filter((n) => n in all).map((n) => [n, all[n]])) : all;
       },
     },
   },

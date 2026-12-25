@@ -70,9 +70,8 @@ async function renderContent(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record
       doc.link[pageUrl(url, pageNo)] = attrs;
     }
   }
-  const atom = feedUrl(node, base, "atom"), rss = feedUrl(node, base, "rss");
-  doc.link[atom] = { rel: "alternate", type: "application/atom+xml", title };
-  doc.link[rss] = { rel: "alternate", type: "application/rss+xml", title };
+  doc.link[feedUrl(node, base, "atom")] = { rel: "alternate", type: "application/atom+xml", title };
+  doc.link[feedUrl(node, base, "rss")] = { rel: "alternate", type: "application/rss+xml", title };
   doc.head += `<link rel=canonical href="${hee(canonical)}">\n`;
 
   const edit = await node.edit();

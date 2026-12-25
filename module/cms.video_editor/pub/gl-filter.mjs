@@ -231,7 +231,7 @@ function makeTex(gl) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  return { tex, w: 0, h: 0 };
+  return tex;
 }
 
 function hexToRgb(hex) {
@@ -320,7 +320,7 @@ export class GlProcessor {
 
     const gl = this.#gl;
     gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, slot.tex);
+    gl.bindTexture(gl.TEXTURE_2D, slot);
     try {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadSrc);
       return { sw, sh };

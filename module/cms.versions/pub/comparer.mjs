@@ -10,7 +10,7 @@ const frameSrc = (space, log) => `${appUrl}?cmspid=${nodeId}&cms_versions_space=
 export const comparer = {
   _ensure(){
     if (div) return;
-    const html = `
+    div = dom.el(`
         <div id=qgCmsVersionComparer class=qgCMS popover=manual>
             <style>${CSS}</style>
             <div class=-tools>
@@ -32,8 +32,7 @@ export const comparer = {
                 <div class=-v2><iframe class=-i2></iframe></div>
                 <div class=-v1><iframe class=-i1></iframe></div>
             </div>
-        </div>`;
-    div = dom.el(html);
+        </div>`);
     iframe1 = div.querySelector('.-i1');
     iframe2 = div.querySelector('.-i2');
     view1   = div.querySelector('.-v1');

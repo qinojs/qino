@@ -103,9 +103,9 @@ CmsVersViewer.prototype = {
 
     const src = new URL(location.href);
     src.hash = '';
-    src.searchParams.append('cms_versions_log',vers+1)
-    src.searchParams.append('cms_versions_page',this.pid)
-    src.searchParams.append('cms_noFrontend','1');
+    src.searchParams.set('cms_versions_log',vers+1)
+    src.searchParams.set('cms_versions_page',this.pid)
+    src.searchParams.set('cms_noFrontend','1');
     frame.src = src;
 
     const li = find(this.container, `.-list > li[v="${vers}"]`);
@@ -162,16 +162,14 @@ viewer.on('before-load',function(e){
     const details = find(more, '.-txt');
     details.innerHTML = '';
     if (!data) return; // nothing of this change is the user's to see
-    const date = new Date(data.time * 1000);
     details.innerHTML = data.messages.join('');
     const text = (className, value) => {
       const row = document.createElement('div');
       row.className = className;
       row.textContent = String(value);
       details.append(row);
-      return row;
     };
-    text('-date', exactDate.format(date));
+    text('-date', exactDate.format(data.time * 1000));
     text('-usr', data.usr);
     text('-device', `${data.browser} | ${data.ip}`);
   });

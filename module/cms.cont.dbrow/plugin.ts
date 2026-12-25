@@ -30,8 +30,7 @@ async function rowHtml(node: Node, q: Query, id: unknown) {
 async function row(node: Node, { ctx, vars }: { ctx: Ctx; vars: Record<string, unknown> }) {
   const id = vars.id ?? ctx.req.query.id;
   const q = await Query.of(node, { id });
-  if (!q) return "";
-  return rowHtml(node, q, id);
+  return q ? rowHtml(node, q, id) : "";
 }
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {

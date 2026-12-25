@@ -45,7 +45,7 @@ async function summary(order?: Order) {
     quantity: lines.reduce((sum, l) => sum + Number(l.quantity), 0),
     total,
     currency: row?.$id ?? "",
-    totalText: row ? row.format(total) : String(total),
+    totalText: row?.format(total) ?? String(total),
   };
 }
 

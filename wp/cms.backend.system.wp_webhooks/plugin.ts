@@ -69,14 +69,13 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
 
   const hookRows = hooks.map((h) => {
     const status = Number(h.last_status || 0);
-    const statusBg = status >= 200 && status < 300 ? "green" : "red";
     return html`<tr>
       <td>
         <b>${h.name}</b> ${h.active ? html`<small class=u2-badge style="--color:var(--green)">Active</small>` : html`<small class=u2-badge style="--color:var(--gray)">Paused</small>`}
         <br><small>${h.url}</small>
       <td><code>${h.events}</code>
       <td>
-        ${status ? html`<small class=u2-badge style="--color:var(--${statusBg})">${status}</small>` : "—"}
+        ${status ? html`<small class=u2-badge style="--color:var(--${status >= 200 && status < 300 ? "green" : "red"})">${status}</small>` : "—"}
         ${h.last_at ? html` <small>${el.time(h.last_at, { narrow: true })}</small>` : ""}
         ${h.last_error ? html`<br><small>${h.last_error}</small>` : ""}
       <td style="white-space:nowrap">

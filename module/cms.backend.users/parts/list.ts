@@ -53,7 +53,7 @@ export async function list(node: Node | null, { ctx, vars }: { ctx: Ctx; vars?: 
 <tr itemid=${vs.id} u2-href>
   <td> ${vs.id}
   <td>
-    <a href="${detailUrl}">${(vs.given_name ?? "") + " " + (vs.family_name ?? "")}</a>
+    <a href="${detailUrl}">${vs.given_name} ${vs.family_name}</a>
   <td> ${vs.username}
   <td> ${vs.email ? html`<a href="mailto:${vs.email}">${vs.email}</a>` : ""}
   <td> ${vs.organization}

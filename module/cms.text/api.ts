@@ -44,8 +44,7 @@ class CmsTextService {
     targetLang = this.#lang(targetLang);
     sourceLang = this.#lang(sourceLang);
     if (!await this.textAccess(textId)) throw new ApiError(403, "No access to this text");
-    const db = this.#app.db;
-    const input = String(await db.one`SELECT text FROM text_lang WHERE text_id = ${textId} AND lang = ${sourceLang}` ?? "");
+    const input = String(await this.#app.db.one`SELECT text FROM text_lang WHERE text_id = ${textId} AND lang = ${sourceLang}` ?? "");
     if (!input.trim()) throw new ApiError(400, "Source text is empty");
     let output = await this.transl(input, targetLang, sourceLang, "html");
     if (!output) throw new ApiError(502, "Translation service returned nothing");

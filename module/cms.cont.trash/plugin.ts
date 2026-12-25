@@ -22,9 +22,8 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
       deletedFrom ? node.cms.node(deletedFrom).then((n) => n.title()).then((t) => t.string()) : "",
     ]);
     const module      = page.vs.module;
-    const previewUrl  = ctx.req.appUrl + "?cmspid=" + id;
     return html`
-<div class="u2-card -item" data-id="${id}" data-url="${previewUrl}">
+<div class="u2-card -item" data-id="${id}" data-url="${ctx.req.appUrl}?cmspid=${id}">
   <strong>${title || "(no title)"}</strong>
   <div style="padding-block:0">
     <table class="u2-table -NoSideGaps" style="--u2-Gap:.2rem;">

@@ -168,8 +168,7 @@ export async function readSeoMap(app: App, key: "meta" | "files" | "services"): 
 
 async function setSeoMapEntry(app: App, map: "meta" | "files" | "services", key: string, value: string) {
   const item = app.settings[$item].sub(["seo", map]).item(key);
-  if (value === "") await item.remove();
-  else await item.set(value);
+  await (value === "" ? item.remove() : item.set(value));
 }
 
 /** Validates, extracts and saves (or removes when empty) a site-wide `<meta>` tag. */

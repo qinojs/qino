@@ -110,11 +110,10 @@ export const paymentProvider: Provider = {
       </div>`);
     }
     const uri = `bitcoin:${to}?amount=${btc(due)}`;
-    const part = got ? await t`${btc(got)} BTC received, the rest is still open.` : "";
     return String(html`<div style="max-width:24rem; margin:auto; text-align:center">
       <a href="${uri}">${html.raw(qr(uri))}</a>
       <p><b>${btc(due)} BTC</b> ${payment.description ? html`· ${payment.description}` : ""}
-      ${part ? html`<p>${part}` : ""}
+      ${got ? html`<p>${await t`${btc(got)} BTC received, the rest is still open.`}` : ""}
       ${address}
       <p><small>${await t`Price holds until ${new Date(Number(until) * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC.`}</small>
     </div>`);

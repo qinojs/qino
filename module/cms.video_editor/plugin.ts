@@ -2,7 +2,7 @@
 import { Access, isTrustedOrigin, Output, s } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 
-import { getHistory, getPageMedia, getProject, isWritable, restore, setProject, writablePage } from "./lib/service.ts";
+import { getHistory, getPageMedia, getProject, isWritable, restore, setProject } from "./lib/service.ts";
 import { editorView } from "./view/editor.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
@@ -111,8 +111,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
         if (!upload) return;
 
         const fileId = Number(ctx.req.query.file_id ?? 0);
-        const page = isTrustedOrigin(ctx.req) && await writablePage(ctx, fileId);
-        if (!page) { ctx.res.status = 403; throw new Output({ error: "not allowed" }); }
+        if (!isTrustedOrigin(ctx.req) || !await isWritable(ctx, fileId)) { ctx.res.status = 403; throw new Output({ error: "not allowed" }); }
 
         const dbFile = await app.dbFiles.file(fileId);
         upload.name = dbFile.name || upload.name; // preserve file name

@@ -207,7 +207,7 @@ export async function bill(
       const following = addMonths(`${start.slice(0, 8)}${anchor}`, Number(sub.count) * (sub.unit === "month" ? 1 : 12));
       const currency = String(sub.currencyCode);
       const key = `${sub.usr_id}:${currency}`;
-      groups.getOrInsertComputed(key, () => ({ usrId: Number(sub.usr_id), currency, periods: [] as Row[] }))
+      groups.getOrInsertComputed(key, () => ({ usrId: Number(sub.usr_id), currency, periods: [] }))
         .periods.push({ ...sub, period_start: start, period_end: addDays(following, -1) });
       start = following;
     }

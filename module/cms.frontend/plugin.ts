@@ -141,7 +141,7 @@ async function sendFeedback(ctx: Ctx, msg: string, link: string) {
   if (!to) throw new Error("CMS feedback recipient is not configured");
   // reply address: the verified contact, not the login name
   const email = await ctx.user?.contact("email") ?? "";
-  const data: Record<string, string> = {
+  const data = {
     "Message:": msg,
     Link: link,
     Browser: ctx.req.header("user-agent") ?? "",

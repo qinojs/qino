@@ -25,7 +25,7 @@ export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlStr
   };
 
   const u = ctx.req.url.toURL(); u.searchParams.delete("table");
-  const labels: Record<ViewKey, Promise<string>> = { tables: t`Tables`, diff: t`Diff`, modules: t`Modules`, conflicts: t`Conflicts` };
+  const labels = { tables: t`Tables`, diff: t`Diff`, modules: t`Modules`, conflicts: t`Conflicts` };
   const nav = await Promise.all(Object.entries(labels).map(([key, label]) => {
     u.searchParams.set("view", key);
     return html.async`<a class="-nav-item${view === key ? " -active" : ""}" href="${u.search}">${label}</a>`;

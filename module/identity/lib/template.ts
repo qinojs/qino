@@ -15,7 +15,7 @@ const PATHS = [
   "brand.fontFamily", "brand.primaryColor", "brand.accentColor", "brand.backgroundColor",
 ];
 
-const settings: Record<string, TemplatePlaceholder> = Object.fromEntries(PATHS.map((path) => [path, async (app: App) => {
+const settings = Object.fromEntries(PATHS.map((path) => [path, async (app: App) => {
   const value = await line(path.split(".").reduce((item, key) => item[key], app.settings.identity));
   return value ? { text: value } : undefined;
 }]));

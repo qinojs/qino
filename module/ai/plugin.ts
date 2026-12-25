@@ -45,7 +45,7 @@ Object.assign(App.events, {
 
 /** Deliver the answers of ended batches. */
 export const cron = {
-  batches: { every: 5 * 60, run: (app: App) => poll(app) },
+  batches: { every: 5 * 60, run: poll },
 } satisfies Jobs;
 
 /** How capabilities are served and fall back to others. Other modules add theirs the same way. */

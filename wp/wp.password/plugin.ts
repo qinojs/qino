@@ -26,8 +26,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const protectedIds = await getProtectedPageIds(app);
     if (!protectedIds.size) return;
 
-    const cm = cms(app);
-    const node = await cm.nodeFromRequest();
+    const node = await cms(app).nodeFromRequest();
     if (!node.exists()) return;
     const page = await node.page();
     if (!protectedIds.has(page.id)) return;
@@ -45,7 +44,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       const attempt = String(body.wp_page_password ?? "");
       const valid = isTrustedOrigin(ctx.req) && safeEqual(body.csrfToken, ctx.csrfToken);
       if (valid && await pwVerify(attempt, String(lock.password_hash))) {
-        if (ctx.sess) ctx.sess.data.wpPassword[String(page.id)](true);
+        ctx.sess.data.wpPassword[String(page.id)](true);
         throw new Redirect(ctx.req.url.pathname + ctx.req.url.search, 303);
       }
       app.fire("suspicious", { ctx, weight: 2, reason: "wp.password: wrong password" }).catch(() => {});

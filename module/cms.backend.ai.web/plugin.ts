@@ -55,7 +55,7 @@ export async function list(node: Node, { vars = {} }: { vars?: Vars } = {}): Pro
         <details><summary>${p.title || "–"}${p.part ? html` <small>${p.part.slice(0, 120)} …</small>` : ""}</summary>
           <pre style="white-space:pre-wrap; max-height:20rem; overflow:auto"><small>${content.get(String(p.id))}</small></pre></details>
       <td>${colored(p.reader)}
-      <td>${String(content.get(String(p.id)) ?? "").length.toLocaleString("en-US")}
+      <td>${(content.get(String(p.id)) ?? "").length.toLocaleString("en-US")}
       <td>${p.score == null ? "–" : Number(p.score).toFixed(3)}
       <td>${time(p.time)}
       <td><button type=button class=u2-unstyle data-remove title=remove><u2-ico icon=delete>✕</u2-ico></button>`)

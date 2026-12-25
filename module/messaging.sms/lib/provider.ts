@@ -50,14 +50,14 @@ async function twilio(settings: Record<string, unknown>, to: string, text: strin
 }
 
 async function http(settings: Record<string, unknown>, to: string, text: string) {
-  const [url, token] = (await Promise.all([settings.url, settings.token])).map((v) => String(v ?? ""));
+  const [url, token, from] = (await Promise.all([settings.url, settings.token, settings.from])).map((v) => String(v ?? ""));
   if (!url) throw new ChannelError("messaging.sms: HTTP provider needs a URL");
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
   return request(url, {
     method: "POST",
     headers,
-    body: JSON.stringify({ to, text, from: String(await settings.from ?? "") || undefined }),
+    body: JSON.stringify({ to, text, from: from || undefined }),
   });
 }
 

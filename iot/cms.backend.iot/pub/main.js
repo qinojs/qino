@@ -7,7 +7,7 @@ initNode("backend.iot", (el) => {
   // The current view is the page's one cms-part, reloaded with the filter in the address.
   const nid = Number(cms.el.nid(el)), part = el.querySelector("[cms-part]").getAttribute("cms-part");
   const refresh = () => cms.reloadPart(nid, part, Object.fromEntries(new URL(location).searchParams));
-  const panel = nodePanel(el, []), { alert } = panel;
+  const panel = nodePanel(el, []), { alert } = panel, fail = (error) => alert(error?.message || String(error));
   const execute = async (button, data) => { await panel.execute(button, data); await refresh(); };
   // Actions change nothing on the page: the form keeps its input for the next call.
   const call = panel.execute;
@@ -22,7 +22,7 @@ initNode("backend.iot", (el) => {
       const url = new URL(location), q = new FormData(filter).get("q");
       q ? url.searchParams.set("q", q) : url.searchParams.delete("q");
       history.replaceState(null, "", url);
-      refresh().catch((error) => alert(error?.message || String(error)));
+      refresh().catch(fail);
     }, 250);
   });
 
@@ -42,7 +42,7 @@ initNode("backend.iot", (el) => {
   };
 
   el.addEventListener("click", (event) => {
-    if (event.target.closest("[data-refresh]")) refresh().catch((error) => alert(error?.message || String(error)));
+    if (event.target.closest("[data-refresh]")) refresh().catch(fail);
     const button = event.target.closest("[data-dialog]");
     if (button) open(button.nextElementSibling);
     const point = event.target.closest("[data-add-point]");
@@ -88,7 +88,7 @@ initNode("backend.iot", (el) => {
     const type = event.target.closest("form[data-datapoint] select[name=type]");
     if (type) type.form.querySelector("[data-mapping]").hidden = type.value !== "state";
     const action = event.target.closest("form[data-iot-action] input[name=action]");
-    if (action) describe(action.form).catch((error) => alert(error?.message || String(error)));
+    if (action) describe(action.form).catch(fail);
   });
 
   // A new action form: no stored command, no fields of a previous action.
@@ -169,7 +169,7 @@ initNode("backend.iot", (el) => {
     }
     const save = event.submitter?.value === "save";
     let data;
-    try { data = input(form, save); } catch (error) { return alert(error?.message || String(error)); }
+    try { data = input(form, save); } catch (error) { return fail(error); }
     // Calling an action changes nothing on the page; saving a command lists it.
     const send = form.hasAttribute("data-iot-action") && !save ? call : execute;
     await send(event.submitter ?? form.querySelector("button[type=submit]"), data);

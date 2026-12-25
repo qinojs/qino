@@ -91,10 +91,9 @@ export const paymentProvider: Provider = {
 
   // a refund is authorized first and only done once captured
   async refund(app, payment, amount) {
-    const data = dataOf(payment);
     const res = await call(app, "Transaction/Refund", {
       Refund: { Amount: { Value: String(amount), CurrencyCode: payment.currency } },
-      CaptureReference: { CaptureId: data.capture },
+      CaptureReference: { CaptureId: dataOf(payment).capture },
     });
     if (res.Transaction.Status === "AUTHORIZED") {
       await call(app, "Transaction/Capture", { TransactionReference: { TransactionId: res.Transaction.Id } });

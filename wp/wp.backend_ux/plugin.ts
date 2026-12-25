@@ -33,8 +33,8 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 
 /** Only who may open the backend: its page is accessible. */
 const backendUser = async (_: Params, ctx: Ctx) => {
-  const backend = await cms(ctx.app).nodeByModule("cms.backend");
-  return !!backend && await (await backend.page()).access() > 0;
+  const node = await cms(ctx.app).nodeByModule("cms.backend");
+  return !!node && await (await node.page()).access() > 0;
 };
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
@@ -74,7 +74,7 @@ export const api: ApiTree = {
         const has = (t: string) => Object.hasOwn(db.tables, t);
         const urlOf = async (mod: string) => {
           const n = await cm.nodeByModule(mod);
-          return n ? await (await n.page()).url() : "";
+          return n ? (await n.page()).url() : "";
         };
 
         const [pages, drafts, comments, pendingComments, terms, files, errors404, pendingList] = await Promise.all([

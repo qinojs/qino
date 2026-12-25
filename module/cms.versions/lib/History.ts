@@ -63,7 +63,7 @@ export function initHistory(app: App, signal: AbortSignal) {
   // Blobs can't be restored (rows can, from snapshots). Historical pages serve them through
   // dbFile:resolve (plugin.ts).
   app.on("dbFile:unlink-before", async (e) => {
-    const md5 = e.file?.vs?.md5 ?? "";
+    const md5 = e.file?.vs?.md5;
     if (!md5) return;
     if (await app.db.one`SELECT id FROM _vers_file WHERE md5 = ${md5}`.catch(() => null)) e.prevent = true;
   }, { signal });

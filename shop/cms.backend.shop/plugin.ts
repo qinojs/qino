@@ -83,7 +83,7 @@ export const cms = { node: { access: 1, render } };
 export async function backendDashboardWidget(app: App, page: Node): Promise<HtmlString> {
   const t = shopT(app);
   const [url, orders] = await Promise.all([
-    page.cms.nodeByModule("cms.backend.shop.orders").then((n) => n ? n.url() : ""),
+    page.cms.nodeByModule("cms.backend.shop.orders").then((n) => n?.url() ?? ""),
     app.db.table("shop_order").all<Order>`WHERE status IN ('ordered', 'paid') ORDER BY ordered DESC LIMIT 5`,
   ]);
   const status: Record<string, Promise<string>> = { ordered: t`Ordered`, paid: t`Paid` };

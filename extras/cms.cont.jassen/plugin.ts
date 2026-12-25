@@ -231,7 +231,6 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
   const mode = asMode(set.mode()) ?? "jass";
   const radius = Math.min(Math.max(Number(set.radius() ?? 2000), 100), 50000);
   const showCounts = set.showCounts() !== false;
-  const savedName = String(ctx.sess.data[NAME].name() ?? "");
   const joinCode = (ctx.req.query.jass ?? "").trim().toUpperCase().slice(0, 6);
 
   const deckOptions = DECK_IDS.map((id) =>
@@ -255,7 +254,7 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
       <div class=-row>
         <label class=-field>
           <span>${t`Pseudonym (optional)`}</span>
-          <input type=text class=-name maxlength=24 placeholder="${t`e.g. Sepp`}" value="${savedName}" autocomplete=nickname>
+          <input type=text class=-name maxlength=24 placeholder="${t`e.g. Sepp`}" value="${ctx.sess.data[NAME].name()}" autocomplete=nickname>
         </label>
         <label class=-field>
           <span>${t`Card deck`}</span>

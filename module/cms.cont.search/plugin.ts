@@ -55,7 +55,7 @@ function snippet(text: string, re: RegExp, parts = 7, before = 30, after = 10) {
 }
 
 /** The visible, titled content around a hit, or else its page: what a hit links to when grouped by contents. */
-async function section(hit: Node): Promise<Node> {
+async function section(hit: Node) {
   for (let n: Node | undefined = hit; n?.vs.type === "c"; n = await n.parent())
     if (n.vs.visible && (await n.showTitle()).plain()) return n;
   return hit.page();
@@ -119,7 +119,7 @@ async function item(node: Node, page: Node, text: string, re: RegExp) {
 
   let image: HtmlString | string = "";
   if (node.settings["preview image"]()) {
-    const file = await page.cms.image(page, { orFirst: true });
+    const file = await cms.image(page, { orFirst: true });
     if (file) image = html`<img src="${await file.url({ w: 120, h: 400, max: true })}" alt="" loading=lazy>`;
   }
 

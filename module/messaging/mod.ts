@@ -214,10 +214,8 @@ export async function record(
   const files = msg?.attachments?.length
     ? await Promise.all(msg.attachments.map(async (attachment) => app.dbFiles.add(await attachmentFile(attachment))))
     : [];
-  let id = 0;
-  let ids: number[] = [];
-  await app.db.transaction(async () => {
-    id = Number(await app.db.table("message").insert({
+  return app.db.transaction(async () => {
+    const id = Number(await app.db.table("message").insert({
       channel: message.channel,
       direction: message.direction,
       grp_id: message.grpId ?? null,
@@ -232,9 +230,8 @@ export async function record(
     }));
     const attachments = app.db.table("message_attachment");
     for (const [sort, file] of files.entries()) await attachments.insert({ message_id: id, file_id: file.id, sort });
-    ids = await deliveries(app, id, rows);
+    return { id, ids: await deliveries(app, id, rows) };
   });
-  return { id, ids };
 }
 
 /** One row per recipient; resolves with their ids in the given order. */

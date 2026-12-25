@@ -42,8 +42,7 @@ const candidates = (app: App, where: ReturnType<typeof sql>) => app.db.query`
 /** Remind what is due — `days` after its due date, the levels apart — one reminder per debtor and
  *  currency. Stops between reminders once `signal` aborts; the next run goes on. Resolves with how many were made. */
 export async function remindDue(app: App, { signal }: { signal?: AbortSignal } = {}): Promise<number> {
-  const settings = await settingsOf(app);
-  const { days } = settings;
+  const { days } = await settingsOf(app);
   if (!days.length) return 0;
   const before = (d: number) => addDays(today(), -d);
   const rows = await candidates(app, sql`i.remind = ${true} AND i.due <= ${before(days[0])}`);

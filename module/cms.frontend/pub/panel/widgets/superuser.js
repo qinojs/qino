@@ -26,7 +26,7 @@ export default async function (widget, { node, dialogs, signal }) {
     <td class=-remove><button type=button class=u2-unstyle aria-label="${t`delete`}"><u2-ico inline icon=delete aria-hidden=true>✕</u2-ico></button>`;
 
   await widget.html`<div class=-files>
-    ${SCOPES.map(([scope, title]) => html.async`<details open scope="${scope}">
+    ${SCOPES.map(([scope, title]) => html.async`<details open scope=${scope}>
       <summary><span class=-title>${title}</span></summary>
       <div class=-content>
         <table class="u2-table -NoSideGaps">

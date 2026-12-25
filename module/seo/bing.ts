@@ -112,7 +112,7 @@ export async function syncBingWebmaster(
   const queriesByPage = new Map<string, QueryStat[]>();
   await Promise.all(topUrls.map(async (pageUrl) => {
     const raw = await bingGet<BingPageRow[]>(fetcher, "GetPageQueryStats", apiKey, { siteUrl, page: pageUrl });
-    const top = aggregateQueries(Array.isArray(raw) ? raw : [], 5);
+    const top = aggregateQueries(arr(raw), 5);
     if (top.length) queriesByPage.set(pageUrl, top);
   }));
 
@@ -184,7 +184,6 @@ export async function bingInspectUrl(
   const info = await bingGet<{
     HttpStatus?: number;
     LastCrawledDate?: string;
-    DiscoveryDate?: string;
     IsPage?: boolean;
   }>(options.fetcher ?? fetch, "GetUrlInfo", apiKey, { siteUrl, url }, true);
   const status = Number(info?.HttpStatus ?? 0);

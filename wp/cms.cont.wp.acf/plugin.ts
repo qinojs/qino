@@ -212,7 +212,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
         await setPageFields(node.app, owner, group.key, next);
         if (savingPage) await saveRelationships(ctx, page.id, items, [{ key: group.key, current: values, next }]);
       });
-      for (const [name, value] of Object.entries(next)) values[name] = value;
+      Object.assign(values, next);
     }
     sections.push(html.async`
       ${display(ctx, group.fields, values, terms)}

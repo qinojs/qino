@@ -40,8 +40,7 @@ export default class Placer {
     }
   }
   toElement(el) {
-    const rect = el.getBoundingClientRect();
-    this.toClientRect(rect);
+    this.toClientRect(el.getBoundingClientRect());
   }
   toClientRect(rect){
     if (this.options.margin) {

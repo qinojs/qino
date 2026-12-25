@@ -109,12 +109,11 @@ export async function ensureView(db: Db, tableName: string, space: number, log: 
     }
 
     const views = dbState(db).views;
-    const creating = views.getOrInsertComputed(view, () => {
+    await views.getOrInsertComputed(view, () => {
         const creating = createView(db, view, tableName, space, log);
         creating.catch(() => views.delete(view)); // allow retry after failure
         return creating;
     });
-    await creating;
     return view;
 }
 

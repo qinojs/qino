@@ -16,7 +16,7 @@ item.className = '-item';
 item.setAttribute('itemid', NAME);
 const open = cms.panel.sidebar.value === NAME;
 item.innerHTML = await html.async`<div id="panel-content-${NAME}" class=-content tabindex=-1${open ? '' : ' inert'}></div>
-  <button type=button class="-title u2-unstyle" aria-expanded="${open ? 'true' : 'false'}" aria-controls="panel-content-${NAME}"><div class=-text title="${t`Search`} (K)">${t`Search`}</div></button>`;
+  <button type=button class="-title u2-unstyle" aria-expanded=${open} aria-controls="panel-content-${NAME}"><div class=-text title="${t`Search`} (K)">${t`Search`}</div></button>`;
 item.firstElementChild.append(widget(new URL('./widget.js', import.meta.url).href, { node: { id: globalThis.qino.cms.nodeId } }));
 sidebar.querySelector('.-sensor').before(item);
 

@@ -38,7 +38,7 @@ cms-image:defined:not([loaded]) img { opacity:0; }
 
 
 /* neede? cms-image[fit="contain"] { background-size:contain; } */
-cms-image[fit="contain"] img { object-fit:contain; }
+cms-image[fit=contain] img { object-fit:contain; }
 
 
 /* *
