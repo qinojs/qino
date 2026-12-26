@@ -109,8 +109,13 @@ async function invoices(app: App, data: Record<string, Rows>, usrs: Map<number, 
       lang: inv.lang || "de", text: text || undefined,
       internalNote: String(inv.remarks_intern ?? "").trim() || undefined,
     });
-    const issued = await issue(app, id);
     ids.set(Number(inv.id), id);
+    // never sent: still being written. PHP un-sends one it reminds of, that one is out
+    if (!inv.sent_time && !inv.paid_time && !Number(inv.dunning)) {
+      report.push(`invoice ${inv.id}: never sent, a draft here too`);
+      continue;
+    }
+    const issued = await issue(app, id);
     await app.db.exec`UPDATE invoice SET number = ${String(inv.id)} WHERE id = ${id}`; // PHP's number is its id
     const sent = day(inv.sent_time);
     if (sent) await setSent(app, id, sent);
@@ -151,7 +156,8 @@ async function subscriptions(app: App, data: Record<string, Rows>, usrs: Map<num
     const start = day(abo.start_date)!;
     const id = Number(await app.db.table("subscription").insert({
       usr_id: usrId, name: String(abo.title ?? ""), price: minor(abo.cost), currency: "CHF",
-      interval_unit: "year", interval_count: 1, start_date: start, end_date: day(abo.end_date), created: unixTime(),
+      // from the first of its month: periods keep the start's day, and PHP's end with the year
+      interval_unit: "year", interval_count: 1, start_date: `${start.slice(0, 7)}-01`, end_date: day(abo.end_date), created: unixTime(),
     }));
     ids.set(Number(abo.id), id);
     for (const y of years.get(Number(abo.id)) ?? []) {
