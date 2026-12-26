@@ -97,6 +97,8 @@ Verworfen (2026-12-17): in der Settings-API alle Werte nach Modulnamen absuchen.
 
 Vorschlag: `cms.cont.html` setzt `cms.node.access` auf 2 ([ACCESS.md](../../module/cms/ACCESS.md)) und verlangt für den Code ADMIN. Die Modul-Stufe deckelt auch die 3 des Erstellers; Code schreiben dann nur noch Superuser und Gruppen, denen `cms.accessRules` es erlaubt. Das nimmt Redaktoren den HTML-Block und braucht deshalb eine Entscheidung.
 
+Tobias: Nein, schlecht, das modul ist auch für sonstige editoren nicht nur für admins. eine andere lösung muss her wie z.B. den output zu sanitizen.
+
 ### N4. Jeder eingeloggte User verändert fremde KI-Agenten
 
 *API-Aufrufe getestet, ein Modelllauf nicht.*

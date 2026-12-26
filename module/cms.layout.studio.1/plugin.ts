@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { fs, hee } from "@qino/qino";
+import { fs, getCtx, hee } from "@qino/qino";
 import { ADMIN, WRITE } from "@qino/qino/cms";
 import { moduleTemplate } from "@qino/qino/cms.templateParser";
 import { editorUrl } from "@qino/qino/fileEditor";
@@ -7,11 +7,13 @@ import { file as identityFile } from "@qino/qino/identity";
 import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
+import { saveTexts, writeTexts } from "./lib/texts.ts";
+import { addressIn, visit } from "./lib/visit.ts";
 import { backVars } from "./pub/backs.js";
 import { toOklch } from "./pub/colors.js";
 import { CHOICES, COLORS, design, FONT_CDN, fontVars, MANY, sheets, words } from "./pub/design.js";
 import FONTS from "./pub/fonts.json" with { type: "json" };
-import { ask, suggest } from "./pub/wish.js";
+import { ask, describes, suggest } from "./pub/wish.js";
 
 import type { App, Ctx, TemplatePlaceholder } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -26,6 +28,8 @@ const U2_ASSETS = [
   "el/responsive/responsive.css", "el/responsive/responsive.js", "u2/auto.js",
 ];
 const WISH = 1000; // characters of a wish
+const ABOUT = 12_000; // and of what the website said until now
+const GIST = 1500; // enough of it for a design
 const SITE_CSS = "/* Styles of this site: they come last and win. */\n";
 
 /** The choices sit on the layout page: one design for every page that uses the layout. */
@@ -85,7 +89,7 @@ async function starter(page: Node) {
 /** For the setup bar. Who may write the layout page designs the site and its CSS; the template, which may hold
  *  scripts, is only for ADMIN. */
 async function api(node: Node, vars: Record<string, unknown>) {
-  if (!["get", "save", "open", "suggest"].includes(String(vars.do))) return;
+  if (!["get", "save", "open", "visit", "suggest", "write"].includes(String(vars.do))) return;
   const { app } = node, layout = await node.cms.layoutPage(name), access = await layout.access();
   if (access < WRITE) return;
   const { file, css, shipped } = moduleTemplate(node.module!);
@@ -98,18 +102,32 @@ async function api(node: Node, vars: Record<string, unknown>) {
     await fs.write(files[key], key === "main.css" ? SITE_CSS : shipped.protocol === "file:" ? await fs.text(fileURLToPath(shipped)) : await (await fetch(shipped)).text(), { createNew: true });
     return;
   }
+  const wish = String(vars.wish ?? "").trim().slice(0, WISH), about = String(vars.about ?? "").trim().slice(0, ABOUT);
+  const failed = (e: unknown) => console.error(`[${name}]`, e);
+  if (vars.do === "visit") { // the website in the wish: what it says, and its logo
+    const url = addressIn(wish);
+    return url ? visit(app, url).catch((e) => (failed(e), { failed: new URL(url).hostname })) : {};
+  }
   if (vars.do === "suggest") {
-    const wish = String(vars.wish ?? "").trim().slice(0, WISH), current = design(Object(vars.design), FONTS);
+    const current = design(Object(vars.design), FONTS);
     if (!wish) return;
-    const { content, questions } = ask(wish, current);
-    try { return { suggestions: suggest(await (await import("@qino/qino/ai")).decide(app, { content, questions }), current, !!vars.logo) }; }
-    catch (e) { console.error(`[${name}]`, e); return { suggestions: [] }; }
+    const { content, questions } = ask(about ? `${wish}\n${about.slice(0, GIST)}` : wish, current);
+    try {
+      const answers = await (await import("@qino/qino/ai")).decide(app, { content, questions });
+      if (about) answers.whole.probabilities.yes = 1; // a whole website tells what it is about
+      return { suggestions: suggest(answers, current, !!vars.logo), whole: describes(answers) };
+    } catch (e) { failed(e); return { suggestions: [] }; }
+  }
+  if (vars.do === "write") {
+    if (wish) return { texts: await writeTexts(app, await node.page(), getCtx().lang, { wish, about }).catch(failed) ?? {} };
+    return;
   }
   if (vars.do === "save") {
     const { logo } = vars, brand = Object(vars.brand), colors = app.settings.identity.brand;
     for (const key in COLORS) if (/^#[\da-f]{6}$/i.test(brand[key])) await colors[key](brand[key]);
     if (logo !== undefined) await setLogo(app, logo);
     await layout.settings.design(design(Object(vars.design), FONTS));
+    if (vars.texts) await saveTexts(app, await node.page(), getCtx().lang, Object(vars.texts));
     return { done: true };
   }
   const { primaryColor, accentColor, backgroundColor } = app.settings.identity.brand;

@@ -3,7 +3,7 @@ import { App, Db } from "@qino/qino";
 import * as ai from "@qino/qino/ai";
 import { aiAdapters, aiCapabilities, aiDbSchema, assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
-import { connect, create, overview, renew, setBudgets, setUserBudget, userKey, users } from "../mod.ts";
+import { connect, create, overview, renew, setBudgets, setUserBudget, userKey, users, web } from "../mod.ts";
 import { init } from "../plugin.ts";
 import schema from "../dbschema.json" with { type: "json" };
 
@@ -127,6 +127,17 @@ test("ai.proxy: streams text and tool calls; a failure before the first text kee
   assertEquals((await stream("hi")).text, "Hello"); // the provider is not resting
 });
 
+test("ai.proxy: a client may say which model goes first, and change it", async () => {
+  const model = () => site.db.one`SELECT mp.provider_model FROM ai_model_provider mp JOIN ai_provider p ON p.id = mp.provider_id WHERE p.name = 'qino'`;
+  assertEquals(await model(), "qino");
+  await connect(site, { url: URL_, key, model: "chat" }, "farm");
+  assertEquals([await model(), (await ai.text(site, "hi")).model], ["chat", "qino"]);
+  const { nav } = await ai.decide(site, { content: "x", questions: { nav: { options: ["top", "side"] } } });
+  assertEquals(nav.choice, "side"); // it can't decide: another one does
+  await connect(site, { url: URL_, key }, "farm");
+  assertEquals(await model(), "qino");
+});
+
 test("ai.proxy: embeddings take a model that is here, no other", async () => {
   assertEquals((await post("embeddings", { model: "vec", input: ["ab", "c"] })).data.data.map((d: { embedding: number[] }) => d.embedding), [[2], [1]]);
   assertEquals((await post("embeddings", { model: "qino", input: "ab" })).status, 424);
@@ -179,4 +190,14 @@ test("ai.proxy: only valid keys, and a user's key is no client's", async () => {
   assertEquals((await post("chat/completions", hi, String(await site.settings.core.keys.qino))).status, 200);
   await proxy.db.table("ai_proxy_client").delete(id);
   assertEquals((await overview(proxy, id)).users, {}); // what its users used went with it
+});
+
+test("ai.proxy: reads the web for its clients, but not its own network", async () => {
+  const mine = await create(proxy, "web"), get = (url: string, key = mine) => web({ url: URL_, key }, url);
+  for (const url of ["http://127.0.0.1:1/", "http://169.254.169.254/", "file:///etc/passwd", "x"]) {
+    const res = await get(url);
+    assertEquals([url, res.status], [url, 400]);
+    await res.body?.cancel();
+  }
+  assertEquals((await get("https://example.com/", "no-key")).status, 401);
 });

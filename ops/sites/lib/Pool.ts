@@ -170,6 +170,7 @@ export class Pool {
       editFirst(app);
       await app.settings.core.url(this.url(name));
       await app.settings.core.uploadMaxFileSize(uploadMb * MB);
+      await this.#ai(app, name); // before the site is settled: its first design comes from the model
       if (info.fresh) {
         await settle(app, info);
         delete info.fresh;
@@ -178,7 +179,6 @@ export class Pool {
       await usage.measure(dir);
       limitFiles(app, usage, () => info.mb ?? this.#cfg.mb, texts.full);
       await this.#mail(app, name, info);
-      await this.#ai(app, name);
       app.on("route", ({ ctx }) => {
         const key = ctx.req.query[ENTER];
         if (!key) return;
@@ -235,7 +235,11 @@ export class Pool {
 
   async #ai(app: App, name: string) {
     const { ai } = this.#cfg;
-    if (ai) await (await import("@qino/qino/ai.proxy")).connect(app, ai, name);
+    if (!ai) return;
+    const { connect, web } = await import("@qino/qino/ai.proxy");
+    await connect(app, ai, name);
+    // a site may reach nothing itself: the owner's old website is read through the proxy
+    (await import("@qino/qino/cms.layout.studio.1")).setReader(app, (url, signal) => web(ai, url, { user: name, signal }));
   }
 
   async #withoutAi(db: Db) {

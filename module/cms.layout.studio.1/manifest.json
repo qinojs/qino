@@ -16,6 +16,8 @@
   ],
   "files": [
     "README.md",
+    "lib/texts.ts",
+    "lib/visit.ts",
     "locale/de.json",
     "locale/fr.json",
     "locale/it.json",

@@ -10,8 +10,9 @@ export { userKey } from "./lib/keys.ts";
 
 export const ROUTE = "ai.proxy/";
 
-/** A proxy as its client sees it: the address of the app it runs in, and the client's key. */
-export type Proxy = { url: string; key: string };
+/** A proxy as its client sees it: the address of the app it runs in, the client's key, and which of the proxy's
+ *  models goes first where it can do what is asked; without one the proxy chooses. */
+export type Proxy = { url: string; key: string; model?: string };
 export type Overview = Awaited<ReturnType<typeof overview>>;
 
 const endpoint = (url: string) => url.replace(/\/?$/, "/") + ROUTE;
@@ -29,6 +30,16 @@ export async function users({ url, key }: Proxy, change?: { name: string; budget
   return data;
 }
 
+/** A page or picture on the web, fetched by the proxy, for an app that reaches nothing else. */
+export async function web({ url, key }: Proxy, address: string, { user, signal }: { user?: string; signal?: AbortSignal } = {}): Promise<Response> {
+  return fetch(endpoint(url) + "web", {
+    method: "POST",
+    headers: { authorization: `Bearer ${user ? await userKey(key, user) : key}`, "content-type": "application/json" },
+    body: JSON.stringify({ url: address }),
+    signal,
+  });
+}
+
 const NAME = "qino"; // of the provider, and of its model: the proxy has none of that name, so it chooses ("auto" is one at OpenRouter)
 const CAPABILITIES = ["text", "structured", "tools", "vision", "decide", "image", "speak", "transcribe"];
 
@@ -41,7 +52,7 @@ const OFFERS = [
 
 /** Makes the proxy the app's AI: providers, key and a model for everything. With `user`, on that
  *  user's budget. Writes only what differs. */
-export async function connect(app: App, { url, key }: Proxy, user?: string): Promise<void> {
+export async function connect(app: App, { url, key, model = NAME }: Proxy, user?: string): Promise<void> {
   const { db } = app, keys = app.settings.core.keys;
   if (user) key = await userKey(key, user);
   for (const { name, type, capabilities } of OFFERS) {
@@ -49,14 +60,16 @@ export async function connect(app: App, { url, key }: Proxy, user?: string): Pro
     // its own timeout lets the proxy try more than one model
     const provider = { name, type, endpoint: endpoint(url), timeout_ms: 180_000 };
     const known = await db.row`SELECT id, endpoint FROM ai_provider WHERE name = ${name}`;
+    const provider_model = name === NAME ? model : name;
     if (known) {
       if (known.endpoint !== provider.endpoint) await db.table("ai_provider").update({ id: known.id, ...provider });
+      await db.exec`UPDATE ai_model_provider SET provider_model = ${provider_model} WHERE provider_id = ${known.id} AND (provider_model IS NULL OR provider_model <> ${provider_model})`;
       continue;
     }
     await db.transaction(async () => {
       const provider_id = await db.table("ai_provider").insert(provider);
       const model_id = await db.one`SELECT id FROM ai_model WHERE name = ${name}` ?? await db.table("ai_model").insert({ name });
-      await db.table("ai_model_provider").insert({ model_id, provider_id });
+      await db.table("ai_model_provider").insert({ model_id, provider_id, provider_model });
       for (const capability of capabilities) await db.table("ai_model_capability").ensure({ model_id, capability });
     });
   }

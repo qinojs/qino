@@ -15,7 +15,7 @@ async function setup() {
   state.tourSeen = true;
   if (document.readyState !== "complete") await new Promise((done) => addEventListener("load", done, { once: true })); // the panel is there
   const { open } = await import("./setup.js");
-  const bar = await open(state.nodeId);
+  const bar = await open(state.nodeId, { fresh: true });
   const tour = () => tourSeen || import("@qino/m/cms.frontend/pub/panel/intro.js").then(({ start }) => start());
   if (!bar) return tour();
   bar.addEventListener("close", () => {

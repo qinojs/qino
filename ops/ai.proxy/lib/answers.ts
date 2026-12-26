@@ -1,5 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
-import { unixTime } from "@qino/qino";
+import { errMsg, safeFetch, unixTime } from "@qino/qino";
 import * as ai from "@qino/qino/ai";
 
 import type { App } from "@qino/qino";
@@ -189,7 +189,28 @@ async function translate(job: Job) {
   return answer({ translations: out.map((text) => ({ text })) });
 }
 
-/** What can be called, by path: OpenAI's, OpenRouter's `images`, the decision protocol's two names and DeepL's `translate`. */
+const MAX_PAGE = 5 * 1024 * 1024;
+
+/** A page or picture on the web, for clients that reach no more than this proxy. Never from our own network. */
+async function web({ body, signal }: Job) {
+  const url = string(body.url, "url");
+  try {
+    const res = await safeFetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), headers: { accept: "text/html,image/*;q=.9" } });
+    const type = res.headers.get("content-type") ?? "";
+    const refuse = async (why: string) => { await res.body?.cancel(); throw new Error(why); };
+    if (!res.ok) await refuse(`HTTP ${res.status}`);
+    if (!/^(text\/html|application\/xhtml|image\/)/i.test(type)) await refuse(`neither a page nor a picture: ${type}`);
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    for await (const part of res.body ?? []) {
+      if ((size += part.length) > MAX_PAGE) throw new Error("too large");
+      parts.push(part);
+    }
+    return new Response(new Blob(parts as BlobPart[]), { headers: { ...NO_STORE, "content-type": type } });
+  } catch (e) { throw new BadRequest(`${url}: ${errMsg(e)}`); }
+}
+
+/** What can be called, by path: OpenAI's, OpenRouter's `images`, the decision protocol's two names DeepL's `translate`, and `web`. */
 export const answers: Record<string, (job: Job) => Promise<Response>> = {
   "chat/completions": chat,
   embeddings,
@@ -200,4 +221,5 @@ export const answers: Record<string, (job: Job) => Promise<Response>> = {
   systemone: decisions,
   decisions,
   translate,
+  web,
 };

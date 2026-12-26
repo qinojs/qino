@@ -33,8 +33,8 @@ owner needs other modules or a superuser belongs in a process of its own ([pack]
 set per site. `mail` sends the mails of all sites; without it they send none. `texts` are what a visitor sees
 when there is no site to answer.
 
-`ai: { url, key }` gives every site AI through an [ai.proxy](../ai.proxy/), where the models and the provider keys
-are. Each site gets a key of its own at its start, so there is nothing to set up, and a monthly budget that the proxy
+`ai: { url, key, model? }` gives every site AI through an [ai.proxy](../ai.proxy/), where the models and the provider keys
+are. Each site gets a key of its own at its start, so there is nothing to set up (`model` is the proxy's model that goes first), and a monthly budget that the proxy
 keeps; `set` changes it. A copy has its own budget, a pack leaves without a key.
 
 ## A new site
@@ -57,7 +57,8 @@ Only the operator signs in as one: `enter` with `superuser: true` (the button *S
 [cms.backend.sites](../cms.backend.sites/)) gives such an address; the superuser has no password.
 
 The pages have the layout [cms.layout.studio.1](../../module/cms.layout.studio.1/), which the owner sets up by clicking; no other can be
-chosen. With AI the site starts with a design that suits its title. Its home page holds a little sample content
+chosen. With AI the site starts with a design that suits its title, and the bar writes the texts of a page from a description
+or from the owner's old website, which it reads through the proxy. Its home page holds a little sample content
 ([lib/home.ts](lib/home.ts)). Beside the starter every site has slideshow, map and blog
 (`PARTS` in [lib/owner.ts](lib/owner.ts)), all themes of the CMS (`cms.ui.*`) that qino's store and `stores` offer, and with
 `ai` the assistant in the text editor and translation. A new site's privacy policy then has the section on artificial intelligence. So has one that exists already: modules are linked at each start. The map looks up an address at

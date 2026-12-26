@@ -11,7 +11,13 @@ title, which keeps them open. On a phone they cover the bar.
   and what just happened.
 - **In words:** where the app has a model ([ai](../ai/), optional), the owner describes the website or asks for a change.
   In one call the model weighs the choices that are here, one question per aspect ([pub/wish.js](pub/wish.js)); its
-  likeliest answers become up to three suggestions. It invents nothing, and a logo's colors stay unless others are asked for.
+  likeliest answers become up to three suggestions. It chooses only what is there, and a logo's colors stay unless others are asked for.
+- **An old website:** its address in the wish. Its home page and the first pages it leads to are read
+  ([lib/visit.ts](lib/visit.ts), scripts not run); its logo is taken where there is none yet. `setReader(app, reader)` reads it
+  another way, where the app reaches no other server itself.
+- **Texts:** with the box below the wish, a model also rewrites the texts of the page ([lib/texts.ts](lib/texts.ts)): same HTML, new
+  words, only what it was told. It is on at the first visit, when they are samples, and only for a wish that describes the website.
+  What the owner changes by hand meanwhile stays. *Apply* stores them, and translates them into the site's other languages.
 - **Logo:** uploaded or dropped. Its colors are read in the browser ([pub/colors.js](pub/colors.js)) and become
   suggestions. A dark logo gets a white plate on dark pages.
 - **Colors:** a suggestion, or main color, accent and background one by one. They are the brand of `identity`, so mails

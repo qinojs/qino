@@ -22,9 +22,14 @@ import { connect } from "@qino/qino/ai.proxy";
 await connect(app, { url: "https://ops.example.com/", key }); // providers, key and a model for everything
 ```
 
+With `model` one of the proxy's models goes first, for whatever it can do; without it the proxy chooses.
+
 After that `text(app, …)`, `decide(app, …)` and whatever builds on them work there as with any provider. Translations
 go through a second provider of type `deepl` (`qino.translate`), so the proxy translates with what it has for that, a
 translation service where there is one, not by prompt to a chat model.
+
+A client whose server may reach nothing but the proxy can also read the web through it: `web({ url, key }, address)` gives
+a page or picture (at most 5 MB, never from the proxy's own network). It costs nothing, but stops with the budget.
 
 ## Clients and users
 

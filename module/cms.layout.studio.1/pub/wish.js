@@ -53,6 +53,9 @@ const WHOLE = .6;
 const CLOSE = .2; // a second or third answer is worth showing from this share of the best one on
 const LEADING = ["color", "palette", "fonts"]; // they make the look: the best answer counts, however unsure
 
+/** Whether the wish tells what the website is about, rather than asking for a change. */
+export const describes = (answers) => answers.whole.probabilities.yes >= WHOLE;
+
 /** Up to three different suggestions, the likeliest first: choices that change, and how the colors do.
  * @param {Record<string, { probabilities: Record<string, number> }>} answers @param {Record<string, string>} current
  * @param {boolean} logo with one, its colors stay unless others are asked for
@@ -60,7 +63,7 @@ const LEADING = ["color", "palette", "fonts"]; // they make the look: the best a
 export function suggest(answers, current, logo) {
   current = { ...current, head: current.head || "plain", foot: current.foot || "plain" }; // as the model knows it
   const yes = (name) => answers[name].probabilities.yes, keys = Object.keys(ASPECTS);
-  const whole = yes("whole") >= WHOLE, asked = keys.filter((key) => yes(key + ABOUT) >= ASKED);
+  const whole = describes(answers), asked = keys.filter((key) => yes(key + ABOUT) >= ASKED);
   // a change: only what stands out, for models see a little of everything in a short wish
   const most = Math.max(...keys.map((key) => yes(key + ABOUT)));
   const meant = whole ? keys : keys.filter((key) => yes(key + ABOUT) > most - MARGIN);

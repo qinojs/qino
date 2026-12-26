@@ -68,9 +68,13 @@ const FIRST = {
   back: ["glow", "mist", "silk", "corner", "dots", "grid"],
 };
 
+/** The texts of the page that can be written. */
+const TEXTS = "#content [cmstxt][contenteditable]";
+
 let bar; // one at a time
 
-export async function open(id) {
+/** `fresh`: the first visit, its page holds samples only. */
+export async function open(id, { fresh = false } = {}) {
   if (bar) return;
   const page = document.querySelector("#container.studio"), ui = cms.panelRoot;
   if (!page) return ui.alert(t`Open a page that uses this layout first.`);
@@ -79,7 +83,7 @@ export async function open(id) {
     const node = api.cms.node(id);
     const stored = await node.api.post({ do: "get" });
     if (!stored) return bar = undefined;
-    await show(node, stored, page, ui);
+    await show(node, stored, page, ui, fresh);
     return bar;
   } catch (e) {
     bar.remove();
@@ -91,7 +95,7 @@ export async function open(id) {
 let styled; // once: the root keeps the sheet
 
 /** In the CMS's shadow root: it has the look of the CMS, and the design changed here does not reach it. */
-async function show(node, stored, page, ui) {
+async function show(node, stored, page, ui, fresh) {
   const root = document.documentElement, box = bar;
   styled ??= ui.host.addStyle("cms.layout.studio.1/pub/setup.css");
   const fonts = await fetch(new URL("fonts.json", import.meta.url)).then((r) => r.json());
@@ -128,9 +132,10 @@ async function show(node, stored, page, ui) {
       <section class=-start>
         <h3>${t`Get a design suggested`}</h3>
         ${stored.ai ? html.async`<div class=-wish>
-          <textarea name=wish rows=2 maxlength=1000 aria-label="${t`Describe your website`}" placeholder="${t`Describe your website: a small farm, calm and natural. Or a change: darker, menu on the left.`}"></textarea>
+          <textarea name=wish rows=2 maxlength=1000 aria-label="${t`Describe your website`}" placeholder="${t`Describe your website: a small farm, calm and natural. Or give the address of your old one. Or a change: darker, menu on the left.`}"></textarea>
           <button type=button class=-suggest title="${t`Suggest a design`}" aria-label="${t`Suggest a design`}"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
-        </div>` : ""}
+        </div>
+        ${page.querySelector(TEXTS) ? html.async`<label class="-check -texts"><input type=checkbox name=texts ${fresh ? "checked" : ""}><span>${t`Write the texts of this page too`}</span></label>` : ""}` : ""}
         <div class=-ways>
           <div class=-logo>
             <label class="-drop -tile"><input type=file name=logo accept="image/*"><img alt="" hidden><svg viewBox="0 0 24 24" aria-hidden=true><path d="M12 16V5M7 10l5-5 5 5M5 19h14" /></svg><span>${t`Choose logo`}</span></label>
@@ -194,6 +199,7 @@ async function show(node, stored, page, ui) {
     design: { ...stored.design },
     brand: Object.fromEntries(Object.entries(COLORS).map(([key, name]) => [key, inForce(name)])),
     logo: undefined, // untouched; else a data url, or null for none
+    texts: {}, // new words by text id
   };
   const touched = new Set(); // a color nobody chose stays the layout's
   const untouched = () => !touched.size && !Object.values(stored.brand).some(Boolean);
@@ -284,8 +290,8 @@ async function show(node, stored, page, ui) {
   // ── Back to what was there before
   const past = [];
   let settled; // what is there since the last change
-  const state = () => ({ design: { ...now.design }, brand: { ...now.brand }, touched: [...touched], logo: now.logo, from: source });
-  const same = (a, b) => a.logo === b.logo && JSON.stringify([a.design, a.brand, a.touched.sort()]) === JSON.stringify([b.design, b.brand, b.touched.sort()]);
+  const state = () => ({ design: { ...now.design }, brand: { ...now.brand }, touched: [...touched], logo: now.logo, from: source, texts: now.texts });
+  const same = (a, b) => a.logo === b.logo && JSON.stringify([a.design, a.brand, a.touched.sort(), a.texts]) === JSON.stringify([b.design, b.brand, b.touched.sort(), b.texts]);
   /** After every change: whatever is different now is a step. */
   const keep = () => {
     const is = state();
@@ -297,9 +303,25 @@ async function show(node, stored, page, ui) {
     const last = settled = past.pop();
     $(".-looks").replaceChildren();
     if (last.logo !== now.logo) setLogo(last.logo);
+    write(last.texts);
     now.design.ink = last.design.ink;
     tell();
     return wear(last);
+  };
+
+  // ── Texts: on the page at once, stored with the rest. What the owner writes by hand meanwhile is theirs
+  const written = new Map(); // text id: what was there before, and what was put there
+  const write = (texts) => {
+    now.texts = {};
+    for (const el of page.querySelectorAll(TEXTS)) {
+      const id = el.getAttribute("cmstxt"), known = written.get(id);
+      if (known && el.innerHTML !== known.put) continue;
+      if (!known && !(id in texts)) continue;
+      const before = known?.before ?? el.innerHTML;
+      el.innerHTML = texts[id] ?? before;
+      written.set(id, { before, put: el.innerHTML });
+      if (id in texts) now.texts[id] = texts[id];
+    }
   };
 
   // ── Three ways to a design: described, from the logo, by chance. Each changes many choices at once, and says so
@@ -314,7 +336,11 @@ async function show(node, stored, page, ui) {
   };
   const choose = async (file) => {
     if (!file?.type.startsWith("image/")) return;
-    const src = await dataUrl(file), rgba = await pixels(src), colors = dominant(rgba), kind = untouched() ? "clear" : taken();
+    return wearLogo(await dataUrl(file), untouched() ? "clear" : taken());
+  };
+  /** `kind`: the suggestion to take its colors from, if they shall be the page's. */
+  const wearLogo = async (src, kind) => {
+    const rgba = await pixels(src), colors = dominant(rgba);
     now.logo = src;
     now.design.ink = isDark(rgba) ? "dark" : "any";
     change(() => { logo(src); paint(); });
@@ -355,7 +381,16 @@ async function show(node, stored, page, ui) {
     button.disabled = true;
     await tell(t`One moment …`);
     try {
-      const { suggestions } = await node.api.post({ do: "suggest", wish: text, design: now.design, logo: !$(".-drop img").hidden });
+      let old = {};
+      if (/\p{L}\.[a-z]{2,}/u.test(text)) { // maybe an address, the server knows
+        old = await node.api.post({ do: "visit", wish: text }) ?? {};
+        if (bar !== box) return; // closed meanwhile
+        if (old.failed) return tell(t`This website can't be read. Describe it in your own words.`);
+        if (old.logo && $(".-drop img").hidden) await wearLogo(old.logo, "clear").catch(() => {}); // no picture the browser knows
+        await tell(t`One moment …`);
+      }
+      const { suggestions, whole } = await node.api.post({ do: "suggest", wish: text, about: old.about, design: now.design, logo: !$(".-drop img").hidden });
+      if (bar !== box) return;
       if (!suggestions.length) return tell(t`The AI can't answer right now. Please try again later.`);
       base = { ...state(), palette: taken() };
       looks = suggestions.map(look);
@@ -372,7 +407,14 @@ async function show(node, stored, page, ui) {
       }) : []);
       press($("[data-look]"));
       await wear(looks[0]);
-      await tell(t`The design has changed.`);
+      if (!whole || !$("[name=texts]")?.checked) return tell(t`The design has changed.`);
+      await tell(t`The design has changed. Now the texts are being written …`);
+      const { texts } = await node.api.post({ do: "write", wish: text, about: old.about });
+      if (bar !== box) return;
+      if (!Object.keys(texts).length) return tell(t`The design has changed. The texts could not be written, please try again later.`);
+      change(() => write({ ...now.texts, ...texts }));
+      sync();
+      await tell(t`Design and texts have changed. Read the texts through: only you know whether everything is right.`);
     } catch (e) {
       tell();
       throw e;
@@ -502,6 +544,7 @@ async function show(node, stored, page, ui) {
       now.design = before.design;
       change(() => {
         touched.clear();
+        write({});
         paint();
         for (const [name] of fontVars(now.design, fonts)) root.style.removeProperty(name); // the page's own are back
         if (now.logo !== undefined) page.querySelectorAll(".-brand").forEach((el, i) => {
@@ -571,10 +614,12 @@ async function show(node, stored, page, ui) {
     e.preventDefault();
     const button = $("[type=submit]");
     button.disabled = true;
+    write(now.texts); // without those changed by hand since
     try {
       await node.api.post({
         do: "save", design: now.design, brand: Object.fromEntries([...touched].map((key) => [key, now.brand[key]])),
         ...(now.logo !== undefined && { logo: now.logo }),
+        ...(Object.keys(now.texts).length && { texts: now.texts }),
       });
       close(); // the page is already what was stored
     } finally { button.disabled = false; }

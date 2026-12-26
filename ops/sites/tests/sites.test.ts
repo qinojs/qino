@@ -358,7 +358,8 @@ test("sites: each gets its AI from the proxy, on a budget kept there; a pack lea
     const privacy = await read(sitesDir + "farm/site.sqlite", (db) => db.one`SELECT id FROM page WHERE name = 'privacy'`);
     assertStringIncludes(await (await pool.fetch(new Request(`${pool.url("farm")}?cmspid=${privacy}`))).text(), "Künstliche Intelligenz</h2>");
     const ai = async () => (await pool.list())[0].ai;
-    assertEquals(await ai(), { budget: .5, calls: 0, unpriced: 0, cost: 0 });
+    const design = said.length; // the model was asked for a design that suits the title
+    assertEquals([design > 0, said[0].includes("Farm"), (await ai())?.budget, (await ai())?.calls], [true, true, .5, design]);
     await pool.set({ name: "farm", ai: 3 });
     assertEquals((await ai())?.budget, 3);
     await assertRejects(() => pool.set({ name: "farm", ai: -1, mb: 1 }), Error, "budget");
@@ -370,7 +371,7 @@ test("sites: each gets its AI from the proxy, on a budget kept there; a pack lea
     assertStringIncludes((await me.go(`${me.at}?cmspid=${home}&cms_editmode=1`)).text, "cms.frontend.ai/pub/rte.js");
     assertEquals(JSON.parse((await me.call("ai.api/text", "POST", { messages: [{ role: "user", content: "Correct" }] })).text).text, "<p>Hello</p>");
     const { count } = JSON.parse((await me.call(`cms.text/page/${home}/translate`, "POST", { targetLang: "en", sourceLang: "de", ifNeeded: false })).text);
-    assertEquals([count > 0, said.length, (await ai())?.calls], [true, 1 + count, 1 + count]);
+    assertEquals([count > 0, said.length, (await ai())?.calls], [true, design + 1 + count, design + 1 + count]);
     assertStringIncludes(said.at(-1)!, 'to \\"en\\"');
 
     for await (const _ of await pool.pack({ name: "farm" })) { /* drained */ }

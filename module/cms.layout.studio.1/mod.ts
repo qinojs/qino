@@ -7,6 +7,8 @@ import { ask, suggest } from "./pub/wish.js";
 
 import type { App } from "@qino/qino";
 
+export { setReader } from "./lib/visit.ts";
+
 const NAME = "cms.layout.studio.1";
 
 /** Gives the site the likeliest design for a description, such as its title: what the model is sure of changes,
