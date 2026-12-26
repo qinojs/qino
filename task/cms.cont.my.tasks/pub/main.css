@@ -1,10 +1,11 @@
 :is([qcms-mod="cont.my.tasks"], [qcms-mod="cont.my.tasks.link"]) {
-  ul {
+  /* not the lists written in a description: those keep their bullets */
+  ul:not(:where(.-description, u2-rte) *) {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  ul ul {
+  ul ul:not(:where(.-description, u2-rte) *) {
     margin-inline-start: 1.5rem;
     border-inline-start: 1px solid color-mix(in srgb, currentColor 15%, transparent);
     padding-inline-start: .5rem;
@@ -121,11 +122,18 @@
   .-noted[aria-expanded=true] {
     opacity: 1;
   }
-  /* a description opened to read: below the title, in line with it */
+  /* a description opened to read: a sheet of its own below the title, apart from the tasks */
   .-description {
-    margin-inline-start: 3.25rem;
+    margin-block: .25rem .75rem;
+    margin-inline-start: 2.75rem;
+    border-radius: .25rem;
+    padding: .75rem 1rem;
+    background: color-mix(in srgb, currentColor 6%, transparent);
     > :first-child {
       margin-block-start: 0;
+    }
+    > :last-child {
+      margin-block-end: 0;
     }
   }
   :is(.-repeat, .-shared, .-noted, .-waiting) u2-ico {
