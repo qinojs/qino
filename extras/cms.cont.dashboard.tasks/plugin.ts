@@ -7,15 +7,15 @@ import type { Node } from "@qino/qino/cms";
 import type { Task } from "@qino/qino/task";
 
 const NAME = "cms.cont.dashboard.tasks";
-/** A site is asked at most every half a minute. */
+/** The tasks behind a link are asked for at most every half a minute. */
 const TTL = 30_000;
 
 const settingsSchema = {
   properties: {
-    site: { type: "string", description: "Address of the other qino site, e.g. https://example.com/. Its API key, made there by the user whose tasks these are, belongs in core.keys under the host name." },
-    usr: { type: "integer", minimum: 0, default: 0, description: "Only the tasks this user is responsible for, by their id there; 0: all the key's user sees." },
+    links: { type: "string", "x-multiline": true, description: "Links to tasks of other qino sites, one per line, made there in the details of a task: it and the ones below it show here, to tick off." },
+    usr: { type: "integer", minimum: 0, default: 0, description: "Only the tasks this user is responsible for, by their id there; 0: everyone's." },
     count: { type: "integer", minimum: 1, default: 10, description: "At most this many tasks." },
-    url: { type: "string", description: "Where the heading links to, e.g. the page with all tasks; the site by default." },
+    url: { type: "string", description: "Where the heading links to, e.g. the page with all tasks." },
     title: { type: "string", description: "Heading of the tile." },
   },
 };
@@ -23,31 +23,36 @@ const settingsSchema = {
 const lists = new WeakMap<App, Map<string, { at: number; tasks: Promise<Task[]> }>>();
 const cache = (app: App) => lists.getOrInsertComputed(app, () => new Map());
 
-/** The other site and its key; undefined while one is missing. */
-async function account(node: Node): Promise<{ site: URL; key: string } | undefined> {
-  const site = URL.parse(String(node.settings.site() ?? "").trim());
-  if (!site || !/^https?:$/.test(site.protocol)) return;
-  const key = String(await node.app.settings.core.keys[site.hostname] ?? "");
-  return key ? { site, key } : undefined;
-}
+const linksOf = (node: Node): URL[] => String(node.settings.links() ?? "").split(/\s+/).map((link) => URL.parse(link))
+  .filter((url) => !!url && /^https?:$/.test(url.protocol) && url.pathname.endsWith("/task/link") && url.searchParams.has("token")) as URL[];
 
-/** Call the task API of the other site. */
-async function call({ site, key }: { site: URL; key: string }, path: string, body?: unknown) {
-  const res = await fetch(new URL(`api/task/${path}`, site), {
+/** Call the task API of the site a link leads to, as its guest. */
+async function call(link: URL, path: string, body?: unknown) {
+  const res = await fetch(new URL(`../api/task/${path}`, link), {
     method: body ? "PATCH" : "GET",
-    headers: { authorization: `Bearer ${key}`, ...body ? { "content-type": "application/json" } : {} },
+    headers: { authorization: `Bearer ${link.searchParams.get("token")}`, ...body ? { "content-type": "application/json" } : {} },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(8000),
   });
-  if (!res.ok) throw new Error(`${site.hostname}: ${res.status}`);
+  if (!res.ok) throw new Error(`${link.hostname}: ${res.status}`);
   return res.json();
 }
 
-/** Those to act on, the most urgent first: with nothing open below them (then those are). */
-export function pick(tasks: Task[], usr = 0): Task[] {
+/** The open tasks behind a link. */
+function load(app: App, link: URL): Promise<Task[]> {
+  const map = cache(app), hit = map.get(link.href);
+  if (hit && Date.now() - hit.at < TTL) return hit.tasks;
+  const tasks = call(link, "tasks") as Promise<Task[]>;
+  map.set(link.href, { at: Date.now(), tasks });
+  tasks.catch(() => map.delete(link.href)); // try again on the next render
+  return tasks;
+}
+
+/** Those to act on, how urgent each is and what it is part of: with nothing open below them (then those are). */
+export function pick(tasks: Task[], usr = 0): { task: Task; urgency: number; above?: Task }[] {
   const byId = new Map(tasks.map((task) => [task.id, task])), parents = new Set(tasks.map((task) => task.parent_id));
   return tasks.filter((task) => !parents.has(task.id) && (!usr || task.usr_id === usr))
-    .map((task) => [urgency(task, byId), task] as const).sort(([a], [b]) => b - a).map(([, task]) => task);
+    .map((task) => ({ task, urgency: urgency(task, byId), above: byId.get(task.parent_id) }));
 }
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
@@ -57,28 +62,22 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   // Someone's own tasks: not for every visitor.
   if (!ctx.user?.superuser) return html.async`<article class=u2-card><header class=-head>${title}</header><p>${t`Only for administrators.`}</p></article>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
-  const at = await account(node);
-  if (!at) return html.async`<article class=u2-card><header class=-head>${title}</header><p>${t`Set the address of the other site in this tile's settings, and an API key made there in core.keys, under its host name.`}</p></article>`;
+  const links = linksOf(node), url = String(s.url() || "");
+  if (!links.length) return html.async`<article class=u2-card><header class=-head>${title}</header><p>${t`Add links to tasks of another site in this tile's settings, made there in the details of a task.`}</p></article>`;
 
-  const head = html`<header class=-head><a href="${String(s.url() || at.site)}" target=_blank rel=noopener>${title}</a></header>`;
-  const map = cache(node.app), hit = map.get(at.site.href);
-  let tasks = hit && Date.now() - hit.at < TTL ? hit.tasks : undefined;
-  if (!tasks) {
-    tasks = call(at, "tasks") as Promise<Task[]>;
-    map.set(at.site.href, { at: Date.now(), tasks });
-    tasks.catch(() => map.delete(at.site.href)); // try again on the next render
-  }
-  const all = await tasks.catch((e) => console.warn(NAME, e.message));
-  if (!all) return html.async`<article class=u2-card>${head}<p>${t`The tasks cannot be reached.`}</p></article>`;
-
-  const list = pick(all, Number(s.usr()) || 0), shown = list.slice(0, Number(s.count()) || 10), more = list.length - shown.length;
-  const byId = new Map(all.map((task) => [task.id, task]));
+  const head = html`<header class=-head>${url ? html`<a href="${url}" target=_blank rel=noopener>${title}</a>` : title}</header>`;
+  // ids are those of each site: `from` says behind which link a task is
+  const found = await Promise.all(links.map((link) => load(node.app, link).catch((e) => console.warn(NAME, e.message))));
+  const lost = found.some((tasks) => !tasks), usr = Number(s.usr()) || 0;
+  const list = found.flatMap((tasks, from) => pick(tasks ?? [], usr).map((one) => ({ ...one, from })))
+    .sort((a, b) => b.urgency - a.urgency);
+  const shown = list.slice(0, Number(s.count()) || 10), more = list.length - shown.length;
   const now = Temporal.Now.plainDateISO().toString(), date = new Intl.DateTimeFormat(ctx.lang, { day: "numeric", month: "short" });
   const done = await t`Done`, late = await t`Overdue`;
-  const rows = shown.map((task) => {
-    const above = byId.get(task.parent_id), marks = level(task.priority), day = task.due.slice(0, 10), over = !!day && day < now;
+  const rows = shown.map(({ task, above, from }) => {
+    const marks = level(task.priority), day = task.due.slice(0, 10), over = !!day && day < now;
     return html`<li><label>
-      <input type=checkbox value=${task.id} title="${done}">
+      <input type=checkbox value=${task.id} data-from=${from} title="${done}">
       <span>${above ? html`<small class=-above>${above.title}</small>` : ""}${marks ? html`<span class=-priority>${"!".repeat(marks)}</span> ` : ""}${task.title}</span>
       ${day ? html`<time datetime="${task.due}"${over ? html` class=-late title="${late}"` : ""}>${date.format(new Date(`${day}T12:00:00`))}</time>` : ""}
     </label></li>`;
@@ -86,19 +85,20 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   return html.async`<article class=u2-card>
     ${head}
     <div class=-body>
-      ${rows.length ? html`<ul>${rows}</ul>` : html.async`<p>${t`Nothing to do.`}</p>`}
+      ${lost ? html.async`<p>${t`Not all tasks can be reached.`}</p>` : ""}
+      ${rows.length ? html`<ul>${rows}</ul>` : lost ? "" : html.async`<p>${t`Nothing to do.`}</p>`}
       ${more > 0 ? html.async`<small class=-more>${t`and ${more} more`}</small>` : ""}
     </div>
   </article>`;
 }
 
-/** Tick a task off, over there. */
-async function api(node: Node, { done }: { done?: unknown }): Promise<{ ok: true } | undefined> {
+/** Tick a task off, over there: `from` which link. */
+async function api(node: Node, { done, from }: { done?: unknown; from?: unknown }): Promise<{ ok: true } | undefined> {
   if (!getCtx().user?.superuser) throw new AccessError();
-  const at = await account(node), id = Number(done);
-  if (!at || !Number.isInteger(id) || id < 1) return;
-  await call(at, `task/${id}`, { done: true });
-  cache(node.app).delete(at.site.href);
+  const link = linksOf(node)[Number(from)], id = Number(done);
+  if (!link || !Number.isInteger(id) || id < 1) return;
+  await call(link, `task/${id}`, { done: true });
+  cache(node.app).delete(link.href);
   return { ok: true };
 }
 

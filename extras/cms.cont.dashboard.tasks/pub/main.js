@@ -10,7 +10,7 @@ initNode("cont.dashboard.tasks", (el, { signal }) => {
     const box = e.target.closest("input[type=checkbox]");
     if (!box) return;
     box.disabled = true;
-    await api.cms.node(id).api.post({ done: Number(box.value) }).catch((e) => console.warn("dashboard.tasks", e));
+    await api.cms.node(id).api.post({ done: Number(box.value), from: Number(box.dataset.from) }).catch((e) => console.warn("dashboard.tasks", e));
     reload(); // still there if it failed
   }, { signal });
   const timer = setInterval(() => document.hidden || el.contains(document.activeElement) || reload(), EVERY);

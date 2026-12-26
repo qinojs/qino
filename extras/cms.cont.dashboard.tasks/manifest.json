@@ -1,6 +1,6 @@
 {
   "name": "cms.cont.dashboard.tasks",
-  "description": "The most urgent tasks of a user of another qino site, to tick off; administrators only.",
+  "description": "The most urgent tasks of other qino sites, by links made there, to tick off; administrators only.",
   "dependencies": [
     "cms",
     "task",

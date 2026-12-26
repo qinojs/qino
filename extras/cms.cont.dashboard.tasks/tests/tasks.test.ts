@@ -16,11 +16,10 @@ const TASKS = [
   task({ id: 4, title: "someone else's", usr_id: 6 }),
 ];
 
-const SITE = "https://tasks.example.com/";
-const setup = (settings: Record<string, unknown>, superuser = true, key = "qk_secret") => {
+const LINK = "https://tasks.example.com/sub/task/link?token=tl_secret", OTHER = "https://other.example.com/task/link?token=tl_other";
+const setup = (settings: Record<string, unknown>, superuser = true) => {
   const ctx = { lang: "en", userId: 1, user: superuser ? { superuser: 1 } : null, res: { headers: new Headers(), html: { importMap: new Map([["@u2/", ""]]), styles: new Set(), scripts: new Set() } } };
   const app = {
-    settings: { core: { keys: { "tasks.example.com": Promise.resolve(key) } } },
     t: { in: () => (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((a, b, i) => a + b + (v[i] ?? ""), "") },
   };
   const node = { app, settings: new Proxy({}, { get: (_, key: string) => () => settings[key] }) };
@@ -34,40 +33,45 @@ async function asked(answer: () => Response, fn: () => Promise<unknown>) {
   return calls;
 }
 
-test("pick: only what has nothing open below it, the most urgent first, of one user if asked", () => {
-  assertEquals(pick(TASKS).map((t) => t.id)[0], 3);
-  assertEquals(pick(TASKS).length, 3);
-  assertEquals(pick(TASKS, 2).map((t) => t.id), [3, 2]);
+test("pick: only what has nothing open below it, with what it is part of, of one user if asked", () => {
+  const all = pick(TASKS);
+  assertEquals(all.map((p) => p.task.id), [2, 3, 4]);
+  assertEquals(all[0].above?.title, "Project");
+  assertEquals(pick(TASKS, 2).map((p) => p.task.id), [2, 3]);
 });
 
-test("a visitor sees no tasks, and the other site is not asked", async () => {
-  const calls = await asked(() => Response.json(TASKS), async () => assertStringIncludes(await setup({ site: SITE }, false).render(), "Only for administrators."));
+test("a visitor sees no tasks, and no other site is asked", async () => {
+  const calls = await asked(() => Response.json(TASKS), async () => assertStringIncludes(await setup({ links: LINK }, false).render(), "Only for administrators."));
   assertEquals(calls.length, 0);
 });
 
-test("without a key the tile says what is missing", async () => {
-  assertStringIncludes(await setup({ site: SITE }, true, "").render(), "core.keys");
+test("without a link to a task the tile says what is missing", async () => {
+  for (const links of ["", "nonsense", "https://example.com/", "javascript:alert(1)//task/link?token=x"]) {
+    assertStringIncludes(await setup({ links }).render(), "Add links to tasks");
+  }
 });
 
-test("it lists the tasks escaped, asks the other site once, and never shows the key", async () => {
-  const { render } = setup({ site: SITE, usr: 2, count: 1 });
-  const { render: all } = setup({ site: SITE });
+test("the tasks behind all links, the most urgent first, escaped; each link is asked once and never shown", async () => {
+  const { render } = setup({ links: `${LINK}\n${OTHER}`, usr: 2, count: 3 });
   const calls = await asked(() => Response.json(TASKS), async () => {
     const out = await render();
-    assertStringIncludes(out, "overdue");
+    assertEquals([...out.matchAll(/value=(\d+) data-from=(\d+)/g)].map((m) => m.slice(1).join("@")), ["3@0", "3@1", "2@0"]);
+    assertStringIncludes(out, "&lt;b&gt;later&lt;/b&gt;");
     assertStringIncludes(out, "and 1 more");
-    assertStringIncludes(await all(), "&lt;b&gt;later&lt;/b&gt;");
-    assertEquals((await render()).includes("qk_secret"), false);
+    assertEquals((await render()).includes("tl_"), false);
   });
-  assertEquals(calls.length, 2); // one per app
-  assertEquals(calls[0][0], "https://tasks.example.com/api/task/tasks");
+  assertEquals(calls.map(([url]) => url), ["https://tasks.example.com/sub/api/task/tasks", "https://other.example.com/api/task/tasks"]);
+  assertEquals((calls[0][1]?.headers as Record<string, string>).authorization, "Bearer tl_secret");
 });
 
-test("the other site down: the tile says so, and tries again", async () => {
-  const { render } = setup({ site: SITE });
-  const calls = await asked(() => new Response("", { status: 502 }), async () => {
-    assertStringIncludes(await render(), "cannot be reached");
-    await render();
+test("a link that leads nowhere: the others still show, and it is tried again", async () => {
+  const { render } = setup({ links: `${LINK} ${OTHER}` });
+  let n = 0;
+  const calls = await asked(() => n++ ? Response.json(TASKS) : new Response("", { status: 401 }), async () => {
+    const out = await render();
+    assertStringIncludes(out, "Not all tasks can be reached.");
+    assertStringIncludes(out, "overdue");
+    assertEquals((await render()).includes("Not all"), false);
   });
-  assertEquals(calls.length, 2);
+  assertEquals(calls.length, 3);
 });
