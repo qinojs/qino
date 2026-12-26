@@ -10,8 +10,9 @@ export async function text(page: Node, name: string): Promise<string> {
  *  fitted whole. */
 export const fit = (file: DbFile): "cover" | "contain" => file.mime === "image/svg+xml" ? "contain" : "cover";
 
-/** The page image for a w×h box, by `fit`; SVGs rasterized, since sharing platforms reject them. */
+/** The page image for a w×h box, by `fit`. The format is fixed: sharing platforms reject SVGs, and WhatsApp
+ *  accepts AVIF by its headers but shows none. */
 export async function imageUrl(file: DbFile, w: number, h: number): Promise<string> {
   return file.url(fit(file) === "contain" ? { w, h, max: true, fmt: "png" }
-    : { w, h, hpos: Number(await file.get("hpos") ?? 50), vpos: Number(await file.get("vpos") ?? 50) });
+    : { w, h, hpos: Number(await file.get("hpos") ?? 50), vpos: Number(await file.get("vpos") ?? 50), fmt: "jpg" });
 }
