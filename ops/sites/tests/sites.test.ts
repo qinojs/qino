@@ -355,6 +355,8 @@ test("sites: each gets its AI from the proxy, on a budget kept there; a pack lea
     assertEquals((await pool.fetch(new Request(pool.url("farm")))).status < 400, true);
     const keyOf = (file: string) => read(file, async (db) => (await db.query`SELECT * FROM qg_setting`).find((row) => String(row.value).includes("sites.farm."))?.value);
     assertEquals(!!await keyOf(sitesDir + "farm/site.sqlite"), true);
+    const privacy = await read(sitesDir + "farm/site.sqlite", (db) => db.one`SELECT id FROM page WHERE name = 'privacy'`);
+    assertStringIncludes(await (await pool.fetch(new Request(`${pool.url("farm")}?cmspid=${privacy}`))).text(), "Künstliche Intelligenz</h2>");
     const ai = async () => (await pool.list())[0].ai;
     assertEquals(await ai(), { budget: .5, calls: 0, unpriced: 0, cost: 0 });
     await pool.set({ name: "farm", ai: 3 });

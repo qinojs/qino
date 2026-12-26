@@ -67,6 +67,15 @@ const SECTIONS = [
     },
   },
   {
+    name: "ai", on: false, description: "Artificial intelligence that judges messages, translates or suggests.",
+    initial: {
+      en: "<h2>Artificial intelligence</h2>\n<p>For some functions we use artificial intelligence services, for example to check messages for spam, to translate texts or to suggest wording. The provider receives the content this needs, such as the message you send us, processes it on our behalf and may do so abroad, including in the USA. No decision with legal consequences for you is left to them.</p>",
+      de: "<h2>Künstliche Intelligenz</h2>\n<p>Für einzelne Funktionen nutzen wir Dienste mit künstlicher Intelligenz, etwa um Nachrichten auf Werbung zu prüfen, Texte zu übersetzen oder Formulierungen vorzuschlagen. Der Anbieter erhält den dafür nötigen Inhalt, zum Beispiel die Nachricht, die Sie uns senden, bearbeitet ihn in unserem Auftrag und kann dies auch im Ausland tun, namentlich in den USA. Entscheide mit rechtlichen Folgen für Sie überlassen wir ihnen nicht.</p>",
+      fr: "<h2>Intelligence artificielle</h2>\n<p>Pour certaines fonctions, nous utilisons des services d'intelligence artificielle, par exemple pour détecter les messages indésirables, traduire des textes ou proposer des formulations. Le fournisseur reçoit le contenu nécessaire, comme le message que vous nous envoyez, le traite pour notre compte et peut le faire à l'étranger, notamment aux États-Unis. Nous ne leur confions aucune décision ayant des effets juridiques pour vous.</p>",
+      it: "<h2>Intelligenza artificiale</h2>\n<p>Per alcune funzioni utilizziamo servizi di intelligenza artificiale, ad esempio per riconoscere i messaggi indesiderati, tradurre testi o proporre formulazioni. Il fornitore riceve il contenuto necessario, come il messaggio che ci inviate, lo tratta per nostro conto e può farlo anche all'estero, in particolare negli Stati Uniti. Non affidiamo loro decisioni con effetti giuridici per voi.</p>",
+    },
+  },
+  {
     name: "embeds", on: false, description: "Embedded content of third parties, such as maps or videos.",
     initial: {
       en: "<h2>Embedded content</h2>\n<p>Some pages embed content of third parties, such as maps or videos. When you open such a page, your browser connects to the provider, which receives your IP address and may set cookies. The providers' own privacy policies apply.</p>",

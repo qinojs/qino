@@ -93,6 +93,9 @@ async function build(app: App, { title, email, lang }: Owner) {
   await settings.identity.contact.email(email);
   await settings["messaging.email"].name(title);
 
+  // messages and texts go to the proxy's models: the privacy policy says so
+  if (app.modules.linked("ai")) await (await cms(app).nodeByModule("cms.cont.privacy"))?.settings.ai(true);
+
   await relayout(app);
   await backendFor(app, admin);
   for (const name of DONE) {
