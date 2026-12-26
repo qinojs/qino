@@ -604,6 +604,26 @@ test("ai: gemini makes music through its Interactions API, lyrics and length in 
   });
 });
 
+test("ai: gemini decides through its Decisions API, on text and images", async () => {
+  let asked: [string, any, any] | undefined;
+  const answers = { nav: { type: "choice", choice: "side", probabilities: { top: .2, side: .8 } }, warm: { type: "noul", noul: .9 } };
+  await withFetch((url, init) => (asked = [new URL(url).href, init?.headers, JSON.parse(String(init?.body))],
+    Response.json({ answers, usage: { total_input_tokens: 84, total_output_tokens: 0 } })), async () => {
+    const testApp = await app({ "models/gemini-decision-2": ["decide", "vision"] });
+    await testApp.db.exec`UPDATE ai_provider SET type = 'gemini', endpoint = 'https://gl.test/v1beta/openai'`;
+    (testApp.settings.core.keys as any).fake = "k";
+    const questions = { nav: { question: "Where?", options: ["top", "side"] }, warm: { question: "Warm?" } };
+    const got = await decide(testApp, { content: "a quiet farm", questions });
+    assertEquals([got.nav.choice, got.nav.probabilities.side, got.warm.choice, got.warm.probabilities.yes], ["side", .8, "yes", .9]);
+    const sent = { nav: { type: "choice", instructions: "Where?", criteria: { top: "top", side: "side" } }, warm: { type: "noul", instructions: "Warm?" } };
+    assertEquals(asked, ["https://gl.test/v1beta/decisions", { "x-goog-api-key": "k", "content-type": "application/json" },
+      { model: "gemini-decision-2", input: "a quiet farm", questions: sent }]);
+    assertEquals([fired.at(-1)![1].input, fired.at(-1)![1].output], [84, 0]);
+    await decide(testApp, { content: [{ type: "text", text: "Look:" }, { type: "image", url: "data:image/png;base64,AQID" }, { type: "image", url: "https://x.test/a.png" }], questions });
+    assertEquals(asked![2].input, [{ type: "text", text: "Look:" }, { type: "image", data: "AQID", mime_type: "image/png" }, { type: "image", uri: "https://x.test/a.png" }]);
+  });
+});
+
 test("ai: quality, the default, is a capability's own score, else intelligence", async () => {
   const testApp = await app({ smart: ["image"], painter: ["image"] });
   await testApp.db.table("ai_model_score").insert({ model_id: 1, metric: "intelligence", value: 50 }); // a clever model that draws badly

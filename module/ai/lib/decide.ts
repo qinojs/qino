@@ -1,3 +1,4 @@
+// deno-lint-ignore-file no-explicit-any
 import { AiError } from "./request.ts";
 
 import type { DecideInput, Question } from "../mod.ts";
@@ -14,7 +15,6 @@ const toProtocol = ({ question, options }: Question) => options
   ? { type: "choice", instructions: question ?? "Classify the input.", criteria: options }
   : { type: "noul", instructions: question ?? "Does it hold?", criteria: { true: "yes", false: "no" } };
 
-// deno-lint-ignore no-explicit-any
 function fromProtocol(answer: any = {}, { options }: Question) {
   if (!options) {
     if (!probability(answer.noul)) throw new AiError("Invalid probability in the answer");
@@ -30,19 +30,26 @@ function fromProtocol(answer: any = {}, { options }: Question) {
   return { choice: answer.choice, probabilities };
 }
 
-const each = <T, U>(map: Record<string, T>, fn: (value: T, name: string) => U): Record<string, U> =>
+export const each = <T, U>(map: Record<string, T>, fn: (value: T, name: string) => U): Record<string, U> =>
   Object.fromEntries(Object.entries(map).map(([name, value]) => [name, fn(value, name)]));
 
-const decide = (call: Call, input: DecideInput, path = "/systemone") => asked(input, async (questions) => {
+/** Decides natively: `send` posts the protocol's questions its service's way and returns the `answers`. */
+export const natively = (input: DecideInput, send: (questions: Record<string, ReturnType<typeof toProtocol>>) => Promise<any>) =>
+  asked(input, async (questions) => {
+    const answers = await send(each(questions, toProtocol));
+    return each(questions, (question, name) => fromProtocol(answers?.[name], question));
+  });
+
+const decide = (call: Call, input: DecideInput, path = "/systemone") => natively(input, async (questions) => {
   if (typeof input.content !== "string") throw new AiError("This decision adapter accepts text only");
   const res = await call.fetch(path, {
     method: "POST",
     headers: { "content-type": "application/json", ...call.key && { authorization: "Bearer " + call.key } },
-    body: JSON.stringify({ model: call.model, state: input.content, questions: each(questions, toProtocol) }),
+    body: JSON.stringify({ model: call.model, state: input.content, questions }),
   });
   const data = await res.json();
   call.usage(data.usage?.input_tokens, data.usage?.output_tokens);
-  return each(questions, (question, name) => fromProtocol(data.answers?.[name], question));
+  return data.answers;
 });
 
 /** TypeSafe-compatible state, questions and answers, below the provider's versioned endpoint. */
