@@ -57,3 +57,16 @@ test("backend.locale.geoip: the panel shows source, state and the own address", 
     assertStringIncludes(String(await panel.node.render({ app } as unknown as Node, { ctx })), "Loaded: 0k IPv4, 0k IPv6 ranges");
   });
 });
+
+test("backend.locale.geoip: uninstall removes its page, the parent's with sub-pages stays", async () => {
+  await using app = await app_();
+  await app.stores.add(import.meta.resolve("../../store.json")).install("cms.backend.config.locale.geoip");
+  const { cms } = await import("@qino/qino/cms");
+  const cm = cms(app);
+  const page = await (await cm.nodeByModule("cms.backend.config.locale.geoip"))!.page();
+  const { backend } = await import("@qino/qino/cms.backend");
+  await backend.uninstall(app, "cms.backend.config.locale");
+  assertEquals(!!await cm.nodeByModule("cms.backend.config.locale"), true); // has a sub-page
+  await app.modules.uninstall("cms.backend.config.locale.geoip");
+  assertEquals(await app.db.one`SELECT count(*) FROM page WHERE id = ${page.id}`, 0);
+});

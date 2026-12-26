@@ -114,7 +114,7 @@ export async function toModuleUrl(node: Node, module: string): Promise<(params?:
 export async function uninstall(app: App, module: string): Promise<void> {
   const cm = cms(app);
   const page = await (await cm.nodeByModule(module))?.page();
-  if (!page || (await page.children()).size) return;
+  if (!page || (await page.children({ type: "p" })).size) return;
   await (await page.parent())?.removeChild(page);
 }
 
