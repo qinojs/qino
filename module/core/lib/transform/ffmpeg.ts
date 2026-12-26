@@ -6,8 +6,12 @@ import { limited } from './limit.ts';
 const dec = new TextDecoder();
 export const available = probe('ffmpeg', ['-version']);
 
+/** Containers only. A playlist or manifest (HLS, DASH, concat) names other files and addresses, and ffmpeg
+ *  opens them, also on our own network. FFmpeg goes by the content, so the declared type does not help. */
+const FORMATS = 'mov,matroska,ogg,avi,mp3,flac,wav,aac,mpeg,mpegts';
+
 const run = (args: string[], signal?: AbortSignal) =>
-  limited(() => sys.command('ffmpeg', { args, signal, stdout: 'piped', stderr: 'piped' }));
+  limited(() => sys.command('ffmpeg', { args: ['-protocol_whitelist', 'file', '-format_whitelist', FORMATS, ...args], signal, stdout: 'piped', stderr: 'piped' }));
 
 /** Write an audio file's cover art to `output` in its original format (usually JPEG).
  *  Throws if there is none. */

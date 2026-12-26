@@ -8,7 +8,7 @@ import { cms } from "@qino/qino/cms";
 import { assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
 import { ask, pack, Pool } from "../mod.ts";
-import { limitFiles, Usage } from "../lib/limits.ts";
+import { dropCache, Intake, limitFiles, MB, Usage } from "../lib/limits.ts";
 import { PARTS } from "../lib/owner.ts";
 
 const root = mkdtempSync(tmpdir() + "/sites-");
@@ -322,6 +322,36 @@ test("sites: storage is limited, and a refused file leaves nothing behind", asyn
   const refused = await (await file()).replaceBy(data(1000, "b")).then(() => undefined, (e) => e);
   assertEquals(refused?.status, 507);
   assertEquals(readdirSync(at + "data/core/file").length, 1);
+});
+
+test("sites: big bodies wait for room, half of it is one site's, and small ones pass", async () => {
+  const intake = new Intake(10 * MB), open: (() => void)[] = [], began: string[] = [];
+  const body = (site: string, mb: number) => intake.run(site, mb * MB, () => (began.push(site), new Promise<void>((done) => open.push(done))));
+  const settle = () => new Promise((done) => setTimeout(done, 5));
+  const all = [body("a", 4), body("a", 4), body("b", 5), body("c", 4), body("c", 0.01)];
+  await settle();
+  assertEquals(began, ["a", "b", "c"]); // a's second is over its half, c's big one over the whole
+  assertEquals(await intake.run("d", 3 * MB, () => Promise.resolve("in")), undefined); // 8 of 10 wait already
+  open.shift()!();
+  await settle();
+  assertEquals(began, ["a", "b", "c", "a"]);
+  while (open.length) { open.shift()!(); await settle(); }
+  await Promise.all(all);
+  assertEquals(began.length, 5);
+  assertEquals(await intake.run("a", 99 * MB, () => Promise.resolve("alone")), "alone"); // too big for its half, but nothing else is there
+  await intake.run("a", MB, () => Promise.reject(new Error("no"))).catch(() => {});
+  assertEquals(await intake.run("a", 10 * MB, () => Promise.resolve("free")), "free"); // a failure gives its room back
+});
+
+test("sites: converted pictures are dropped beyond the limit, other caches stay", async () => {
+  const at = root + "/cached/", pictures = at + "cache/core/file/";
+  mkdirSync(pictures, { recursive: true });
+  writeFileSync(at + "cache/other", "x");
+  writeFileSync(pictures + "tf_1", new Uint8Array(2 * MB));
+  await dropCache(at, 3);
+  assertEquals(existsSync(pictures + "tf_1"), true);
+  await dropCache(at, 1);
+  assertEquals([existsSync(pictures + "tf_1"), existsSync(at + "cache/other")], [false, true]);
 });
 
 test("sites: only so many mails a day", () => {

@@ -326,6 +326,10 @@ Schon vorhanden: geteilte laufende Jobs, globale Parallelitätsgrenze ([limit.ts
 
 Offen: Obergrenzen, Cache-Quota mit Eviction, Abbruch mit dem Request, kurzes Negativ-Caching bei Fehlern ([FileTransformer.ts](../../module/core/lib/transform/FileTransformer.ts#L118)) sowie `limited()`-Abdeckung für [tryCommand.ts#L11](../../module/core/lib/transform/tryCommand.ts#L11) (`inkscape`/`rsvg`/`pandoc`/`pdftotext`), `pngquant`, `scour`, `svgo` und `magick.identify`.
 
+Gemessen, 2026-12-26 (zwei Sites in einem Prozess, 1 GB und ein Kern wie auf s4): 30 gleichzeitige anonyme Anfragen nach neuen Grössen eines 12-MP-Fotos beenden den ganzen Dienst. Mit `identify` in der Warteschlange blieb er bei 245 MB. Dort darf es aber nicht einfach hinein: [imageData.ts](../../module/cms.image/imageData.ts#L41) wartet beim Rendern der Seite darauf und stünde hinter laufenden Umwandlungen an. Vorschlag: eine eigene Warteschlange für `identify`.
+
+[ops/sites](../../ops/sites/lib/limits.ts) löscht den Zwischenspeicher einer Site, wenn er zu gross wird; in anderen Apps wächst er weiter.
+
 ### 332. Coupon: Double-Spend + Lost-Update auf `shop_coupon.value`
 
 Der Deckel wird beim Berechnen aus `coupon.value` gelesen ([cms.shop.coupon/plugin.ts#L44](../../shop/cms.shop.coupon/plugin.ts#L44)), der Abzug erfolgt erst bei `shop:ordered` als Read-Modify-Write (`Math.max(0, value - spent)`, [L72-L75](../../shop/cms.shop.coupon/plugin.ts#L72-L75)). Zwei parallele `place()` bekommen beide den vollen Rabatt. Vorschlag: atomarer Abzug im `UPDATE` + Deckelprüfung beim Einfügen (vgl. N11).
@@ -343,6 +347,8 @@ Vorschlag: drei Policies (`assertPublicPath`, `assertEditablePath`, `assertInsta
 `ReqBody` begrenzt die Gesamtgrösse, ruft dann aber `formData()` auf — der ganze Body inklusive Dateien liegt im Speicher ([ReqBody.ts](../../module/core/lib/ctx/ReqBody.ts#L73)). Das spätere Spooling kopiert nur das gepufferte `File` auf Disk.
 
 Vorschlag: Streaming-Multipart-Parser, der Dateien direkt in Tempfiles schreibt. Gesamtgrösse, Einzeldatei, Anzahl Dateien/Felder und Zeit getrennt begrenzen; Cleanup wie bisher pro Request.
+
+Gemessen, 2026-12-26 (gleicher Aufbau): 40 gleichzeitige anonyme Uploads zu 19 MB beenden den Dienst. Umweg im Baukasten: `Intake` in [ops/sites](../../ops/sites/lib/limits.ts) lässt nur eine begrenzte Menge gleichzeitig herein. Andere Apps haben keine solche Grenze.
 
 ### Weitere Einzel-Funde (Sanitizer, Zugriff, OOM)
 

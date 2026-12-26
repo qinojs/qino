@@ -3,7 +3,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, symlink, write
 import process from "node:process";
 import { App, Db, randB64, sql, sys } from "@qino/qino";
 
-import { dropCache, limitFiles, MB, Usage } from "./limits.ts";
+import { dropCache, Intake, limitFiles, MB, Usage } from "./limits.ts";
 import { AI_PARTS, editFirst, enter, isTheme, keepOut, PARTS, settle } from "./owner.ts";
 import { listen } from "./socket.ts";
 
@@ -36,6 +36,7 @@ const DEFAULTS = {
     locked: "This website is locked.",
     down: "This website is not available at the moment.",
     full: "The storage of this website is full.",
+    busy: "Too much is being uploaded at the moment. Please try again.",
   },
 };
 
@@ -49,6 +50,7 @@ const DB = "site.sqlite", INFO = "site.json";
 const DELETED = ".deleted/", DRAFT = ".new-", SHARED = ".uncdn/";
 const RETRY = 30_000; // a site that failed to start is left alone this long
 const TICK = 30_000;
+const BODIES = 60 * MB; // read at once, all sites together
 const ENTER = "sites_enter", ENTER_TTL = 10 * 60_000;
 
 const ROOT = new URL("../../", import.meta.resolve("@qino/qino")).href;
@@ -75,6 +77,7 @@ export class Pool {
   #stopping = new Map<string, Promise<void>>();
   #held = new Set<string>(); // being locked or removed
   #usage = new Map<string, Usage>();
+  #intake = new Intake(BODIES);
   #spare?: Promise<string | undefined>; // the folder of a site built ahead, without an owner
   #tick?: ReturnType<typeof setInterval>;
   #keys = new Map<string, { name: string; expires: number; superuser: boolean }>(); // of `enter`
@@ -138,9 +141,11 @@ export class Pool {
     try {
       const app = await site.app.catch(() => {});
       if (!app) return text(texts.down, 503);
-      // far beyond: the database grew, which no upload limit covers
-      if (req.body && (this.#used(name).bytes ?? 0) > 2 * (info.mb ?? this.#cfg.mb) * MB) return text(texts.full, 507);
-      return await app.handle(req, "/", peer);
+      // far beyond: the database grew, which no upload limit covers; visits alone make it grow too
+      if ((this.#used(name).bytes ?? 0) > (req.body ? 2 : 4) * (info.mb ?? this.#cfg.mb) * MB) return text(texts.full, 507);
+      const max = this.#cfg.uploadMb * MB; // more is refused unread
+      const bytes = req.body ? Math.min(Number(req.headers.get("content-length") ?? max) || 0, max) : 0;
+      return await this.#intake.run(name, bytes, () => app.handle(req, "/", peer)) ?? text(texts.busy, 503);
     } finally {
       site.busy--;
       site.used = Date.now();
@@ -273,7 +278,11 @@ export class Pool {
     const resting = [...this.#awake].filter(([, s]) => !s.busy && !s.failed).sort(([, a], [, b]) => a.used - b.used);
     let over = this.#awake.size - this.#cfg.awake;
     for (const [name, site] of resting) if (over-- > 0 || now - site.used > this.#cfg.idle * 1000) this.#sleep(name, site);
-    for (const name of this.#awake.keys()) this.#used(name).measure(`${this.#cfg.dir}${name}`);
+    for (const name of this.#awake.keys()) {
+      const dir = `${this.#cfg.dir}${name}/`;
+      this.#used(name).measure(dir);
+      dropCache(dir, this.#cfg.mb).catch((e) => console.error(`[${name}] cache:`, e));
+    }
   }
 
   /** Stops every site. */

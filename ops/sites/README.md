@@ -30,7 +30,8 @@ owner needs other modules or a superuser belongs in a process of its own ([pack]
 
 `Pool` takes `starter` (default `starter.cms`; another one has to build on it), `stores`, `idle` seconds, how many may be
 `awake`, how many may exist (`max`), and per site `mb`, `uploadMb` and `mails` a day. `mb` and `mails` can be
-set per site. `mail` sends the mails of all sites; without it they send none. `texts` are what a visitor sees
+set per site. Uploads of all sites share the memory: beyond some 60 MB at once they wait, then get a 503. Converted pictures
+beyond `mb` are dropped. `mail` sends the mails of all sites; without it they send none. `texts` are what a visitor sees
 when there is no site to answer.
 
 `ai: { url, key, model? }` gives every site AI through an [ai.proxy](../ai.proxy/), where the models and the provider keys
