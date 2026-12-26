@@ -135,6 +135,9 @@ html {
   #nav:is(:hover, :focus-within) > ul {
     transform: translateY(0);
   }
-  #content { padding:2.5rem 0 0; }
-
+  #logo { padding-inline-start:3rem; } /* beside the menu button */
+  #content {
+    grid-column:1/-1; /* the menu is out of the grid here */
+    padding:2.5rem 0 0;
+  }
 }

@@ -265,7 +265,6 @@ Vorschlag: `searchable` und den Teilbaum von `startPage` schon im SQL einschrän
 - [hosting.backup](../../ops/cms.backend.hosting.backup/host/helper.ts#L909): „Save & initialize“ schreibt Ziel und Passwort, bevor das Ziel geprüft ist. Schlägt die Prüfung fehl, läuft die tägliche Sicherung ab dann mit der falschen Einstellung.
 - [hosting.backup](../../ops/cms.backend.hosting.backup/host/helper.ts#L793): Startet das Projekt nach dem Wiederherstellen nicht, verschluckt `restore` den Fehler und meldet Erfolg.
 - [hosting.backup](../../ops/cms.backend.hosting.backup/pub/main.js#L144-L163): Die Aufbewahrung lässt sich nicht allein ändern. Das Formular schickt immer das ganze Ziel mit, und [configure](../../ops/cms.backend.hosting.backup/host/helper.ts#L870) verlangt dafür erneut OAuth-Token, FTP-Benutzer oder Repository-URL.
-- **Das Backend nutzt auf dem Handy nur einen Teil der Breite.** Bei 390 px ist `#content` in [cms.layout.backend](../../module/cms.layout.backend/) 245 px breit, der Rest rechts bleibt leer. Gemessen am 26.12.2026 in Chrome auf den Seiten Benutzer, Gruppen und Markt (stehtrum.ch).
 
 ### 345. `wp`-Module: Redirects/Media/Shop/Workflow/SEO
 
