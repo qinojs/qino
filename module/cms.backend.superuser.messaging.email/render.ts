@@ -113,7 +113,7 @@ export async function sending(node: Node): Promise<HtmlString> {
         <div><label>
           <span>${t`transport`}</span>
           <span><select name="transport.type" data-transport-type>
-            ${(root.properties?.transport?.properties?.type?.enum ?? []).map((option) =>
+            ${root.properties?.transport?.properties?.type?.enum?.map((option) =>
               html`<option value="${option}"${option === type ? " selected" : ""}>${option}</option>`)}
           </select></span>
         </label></div>

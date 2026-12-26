@@ -205,7 +205,9 @@ export async function sessions(node: Node, { vars = {} }: { vars?: Vars } = {}):
         <th>${t`Last message`}
         <th>${t`Last active`}
         <th>${t`Started`}
-      <tbody>${rows.length ? rows.map((s) => html`<tr u2-href>
+      <tbody>${rows.length ? rows.map((s) => {
+        const msg = last.get(String(s.last));
+        return html`<tr u2-href>
         <th>${sessionLink(url, s.id)}${now - Number(s.last_time) < ACTIVE ? html` <small class=u2-badge>active</small>` : ""}
         <td>${agentLink(url, s.agent_id)}
         <td>${s.usr_id} ${colored(s.username)}
@@ -214,10 +216,11 @@ export async function sessions(node: Node, { vars = {} }: { vars?: Vars } = {}):
         <td>${count(s.answers)}
         <td>${count(s.calls)}
         <td>${count(s.errors, true)}
-        <td><small>${(models.get(String(s.id)) ?? []).map((r) => html`${by(r)} `)}</small>
-        <td><small>${last.has(String(s.last)) ? html`${last.get(String(s.last))!.role}: ${short(last.get(String(s.last))!.text)}` : "–"}</small>
+        <td><small>${models.get(String(s.id))?.map((r) => html`${by(r)} `)}</small>
+        <td><small>${msg ? html`${msg.role}: ${short(msg.text)}` : "–"}</small>
         <td>${time(s.last_time)}
-        <td>${time(s.time)}`) : html.async`<tr><td colspan=12>${t`No sessions yet`}`}</tbody>`;
+        <td>${time(s.time)}`;
+      }) : html.async`<tr><td colspan=12>${t`No sessions yet`}`}</tbody>`;
 }
 
 /** The memories of agent `vars.agent`, the strongest first, with their strength and whether search finds them. */
