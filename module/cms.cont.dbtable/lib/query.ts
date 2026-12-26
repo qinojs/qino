@@ -193,8 +193,8 @@ export class Query {
       this.#narrow.push(f.type === "text" || f.type === "textarea" ? sqlSearch(String(value), [`${f.from}.${f.column.name}`]).where : sql`${f.sql} = ${value}`);
     }
     const search = user.search ?? String(this.settings.search ?? "");
-    const searched = [...this.fields.values()].filter((f) => f.is("search")).map((f) => `${f.from}.${f.column.name}`);
-    if (search && searched.length) this.#narrow.push(sqlSearch(search, searched).where);
+    const cols = search ? [...this.fields.values()].filter((f) => f.is("search")).map((f) => `${f.from}.${f.column.name}`) : [];
+    if (cols.length) this.#narrow.push(sqlSearch(search, cols).where);
     // the user's choice first, then the configured order
     const order = [user.order, String(this.settings.order ?? "")].join(",").split(",").map((o) => o.trim().split(/\s+/));
     const seen = new Set<string>();
