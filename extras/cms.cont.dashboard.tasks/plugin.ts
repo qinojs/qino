@@ -1,5 +1,5 @@
 import { AccessError, getCtx, html } from "@qino/qino";
-import { level, urgency } from "@qino/qino/task";
+import { level, rests, urgency } from "@qino/qino/task";
 import * as u2 from "@qino/qino/u2";
 
 import type { App, Ctx } from "@qino/qino";
@@ -48,10 +48,10 @@ function load(app: App, link: URL): Promise<Task[]> {
   return tasks;
 }
 
-/** Those to act on, how urgent each is and what it is part of: with nothing open below them (then those are). */
+/** Those to act on, how urgent each is and what it is part of: not blocked nor to start later, with nothing open below them (then those are). */
 export function pick(tasks: Task[], usr = 0): { task: Task; urgency: number; above?: Task }[] {
   const byId = new Map(tasks.map((task) => [task.id, task])), parents = new Set(tasks.map((task) => task.parent_id));
-  return tasks.filter((task) => !parents.has(task.id) && (!usr || task.usr_id === usr))
+  return tasks.filter((task) => !task.blocked && !rests(task) && !parents.has(task.id) && (!usr || task.usr_id === usr))
     .map((task) => ({ task, urgency: urgency(task, byId), above: byId.get(task.parent_id) }));
 }
 

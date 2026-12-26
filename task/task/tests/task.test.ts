@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { App, fs, unixTime } from "@qino/qino";
 import { assertEquals } from "@qino/qino/tests";
 
-import { access, add, claim, depend, dependencies, EDIT, get, grant, grants, level, purge, recent, remove, restore, set, tasks, urgency } from "../mod.ts";
+import { access, add, claim, depend, dependencies, EDIT, get, grant, grants, level, purge, recent, remove, rests, restore, set, tasks, urgency } from "../mod.ts";
 
 import { logged } from "../log.ts";
 
@@ -324,4 +324,29 @@ test("only between tasks one may edit; one no longer seen shows without its titl
   await app.db.table("task").delete(other);
   assertEquals(await dependencies(app, 7, mine), []);
   assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM task_dependency`), 0);
+}));
+
+test("a task rests until its start; without a due that counts, and repeating moves it on", () => withApp(async (app) => {
+  const day = (days: number) => Temporal.Now.plainDateISO().add({ days }).toString();
+  const id = (await add(app, 7, { title: "blog", start: day(10) }))!, now = (await add(app, 7, { title: "now", start: day(0) }))!;
+  const row = async (id: number) => (await get(app, 7, id))!;
+  assertEquals([rests(await row(id)), rests(await row(now)), rests({ start: "" })], [true, false, false]);
+  assertEquals([await add(app, 7, { title: "x", start: "soon" }), await set(app, 7, id, { start: "2026-02-30" })], [undefined, false]);
+
+  await app.db.exec`UPDATE task SET usr_id = 0`;
+  assertEquals([await claim(app, 7, id), await claim(app, 7, now)], [false, false]); // not theirs to see
+  await app.db.table("usr_grp").insert({ usr_id: 7, grp_id: 3 });
+  for (const task_id of [id, now]) await app.db.table("task_access").insert({ task_id, grp_id: 3, access: EDIT });
+  assertEquals([await claim(app, 7, id), await claim(app, 7, now)], [false, true]);
+
+  const u = (task: Partial<Task>) => urgency({ start: "", due: "", created: 0, priority: 0, estimate: 0, ...task } as Task);
+  assertEquals(u({ start: day(3) }), u({ due: day(3) }));
+  assertEquals(u({ start: day(3), due: day(9) }), u({ due: day(9) }));
+
+  // done before its time: the one after; with a due, both, as far apart as before
+  await set(app, 7, id, { repeat: "FREQ=WEEKLY", done: true });
+  assertEquals([(await row(id)).start, (await row(id)).due, Number((await row(id)).done)], [day(17), "", 0]);
+  await set(app, 7, id, { due: day(20) });
+  await set(app, 7, id, { done: true });
+  assertEquals([(await row(id)).start, (await row(id)).due], [day(24), day(27)]);
 }));

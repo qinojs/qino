@@ -11,7 +11,7 @@ const editor = () => Promise.all([import("@qino/u2/el/rte/rte.js").then(({ defau
 }), import("@qino/u2/js/rte/link.js").catch(() => {})]); // the inline editing of the cms may have brought its own
 
 /** What the details form holds of a task, by the task's own names; the due is put together of date and time. */
-const FIELDS = ["description", "repeat", "priority", "estimate", "usr_id", "parent_id"];
+const FIELDS = ["description", "start", "repeat", "priority", "estimate", "usr_id", "parent_id"];
 /** The estimates to pick from, in minutes. */
 const ESTIMATES = [15, 30, 60, 120, 240, 480, 960];
 /** Name the task in the address, or none, keeping whatever else the hash holds; no new history entry. */
@@ -63,11 +63,11 @@ export async function details(el, id, { focus, live, edit, remove }) {
   const title = input("title", task.title);
   const [
     lTitle, lDesc, lDue, lTime, lOnce, lDaily, lWeekly, lMonthly, lYearly, lRepeat,
-    lNone, lLow, lMed, lHigh, lPrio, lEst, lResp, lNoOne, lTop, lBelow, lShared, lTasksBelow, lDone, lClose, lDel,
+    lNone, lLow, lMed, lHigh, lPrio, lEst, lResp, lNoOne, lTop, lBelow, lShared, lTasksBelow, lDone, lClose, lDel, lFrom,
   ] = await Promise.all([
     t`Title`, t`Description`, t`Due`, t`Time`, t`Once`, t`Daily`, t`Weekly`, t`Monthly`, t`Yearly`, t`Repeat`,
     t`None`, t`Low`, t`Medium`, t`High`, t`Priority`, t`Estimate`, t`Responsible`, t`No one`, t`At the top`, t`Below`,
-    t`Shared with`, t`Tasks below`, t`Done`, t`Close`, t`Delete`,
+    t`Shared with`, t`Tasks below`, t`Done`, t`Close`, t`Delete`, t`From`,
   ]);
   title.required = true;
   field(lTitle, title);
@@ -75,6 +75,7 @@ export async function details(el, id, { focus, live, edit, remove }) {
   text.name = "description";
   text.textContent = task.description;
   field(guest ? await t`Description and answer` : lDesc, rte);
+  if (!guest) field(lFrom, input("start", task.start, "date"));
   // a date, and a time if it is to be at one: in the zone it has, else the browser's
   const [date, time, zone] = dueParts(task.due);
   field(lDue, input("due", date, "date"));

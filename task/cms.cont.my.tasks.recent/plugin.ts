@@ -52,6 +52,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     added: () => t`New`,
     title: (old) => t`Renamed, was “${old}”`,
     description: () => t`Description changed`,
+    start: (old, now) => t`From: ${day(old)} → ${day(now)}`,
     due: (old, now) => t`Due: ${day(old)} → ${day(now)}`,
     repeat: () => t`Repeat changed`,
     priority: (old, now) => t`Priority: ${levels[level(Number(old))]} → ${levels[level(Number(now))]}`,

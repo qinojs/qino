@@ -5,6 +5,7 @@
   "New": "Neu",
   "Renamed, was “{0}”": "Umbenannt, vorher «{0}»",
   "Description changed": "Beschreibung geändert",
+  "From: {0} → {1}": "Ab: {0} → {1}",
   "Due: {0} → {1}": "Datum: {0} → {1}",
   "Repeat changed": "Wiederholung geändert",
   "Priority: {0} → {1}": "Priorität: {0} → {1}",

@@ -10,6 +10,7 @@ const id = await task.add(app, usrId, { title: "Renew domain", due: "2026-12-24"
 await task.set(app, usrId, id, { done: true });
 await task.set(app, usrId, id, { parent_id: parentId }); // move it below parentId; 0 is the top
 await task.set(app, usrId, id, { usr_id: otherId });     // hand it to someone who may edit it
+await task.set(app, usrId, id, { start: "2027-01-13" }); // to be done then, not before
 await task.claim(app, usrId, id);          // take one nobody is responsible for; of several at once, one gets it
 await task.set(app, usrId, id, { repeat: "FREQ=YEARLY" }); // done then moves its due a year on
 await task.grant(app, usrId, id, grpId, task.EDIT);      // share it with a group of theirs, and the tasks below it; 0 takes it back
@@ -46,6 +47,10 @@ taken back. The link signs them in for the tasks only, nothing else of the app, 
 has the page it leads to (`task/link?token=…`): plain, with what is for them marked, and nothing of how the work is
 organised (estimates, priorities, when someone last worked on it; the API still tells). What a guest adds is for the one
 responsible for the shared task. The token is stored as a hash, so the url is shown once.
+
+`start` is for what is to be done then and not earlier, a date: until then the task rests (`rests()`), it can't be claimed and
+is not in the lists of what to do now. `due` is by when; without one, `start` counts for the urgency and the calendar. A repeating task
+moves both on, as many days apart as they were.
 
 `due` is a date or a timestamp as the `calendar` module reads them; the open tasks one sees show there as a
 calendar source, a date as a whole day, a timestamp as a moment. A timestamp in a time zone may come without its
@@ -90,4 +95,4 @@ What to tell an agent, e.g. in its `AGENTS.md` or `CLAUDE.md`:
 > `task_task_claim_post`; on a 409 pick another. Add your steps as tasks below it, mark each done as you finish it, with
 > what came out in its description. If you need a decision, add it as a task below and make the person who decides
 > responsible (`usr_id`), and let what waits for it depend on it (`task_task_dependencies_put`); go on once it is done, the answer is in its
-> description. Leave blocked tasks (`blocked` 1). At the end mark the task itself done.
+> description. Leave blocked tasks (`blocked` 1) and those whose `start` is yet to come. At the end mark the task itself done.

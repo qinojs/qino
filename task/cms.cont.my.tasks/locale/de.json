@@ -9,6 +9,8 @@
   "Description": "Beschreibung",
   "Details": "Details",
   "Done": "Erledigt",
+  "From": "Ab",
+  "from {0}": "ab {0}",
   "Due": "Fällig",
   "Due after the task above": "Später fällig als die Aufgabe darüber",
   "Monthly": "Monatlich",

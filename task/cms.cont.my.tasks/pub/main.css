@@ -82,14 +82,15 @@
   }
   .-who,
   .-waiting,
+  .-start,
   .-estimate,
   .-repeat,
   .-shared,
   .-noted {
     opacity: .7;
   }
-  /* blocked by another task: quieter and a little smaller, until that is done */
-  .-blocked > .-row .-title {
+  /* blocked by another task, or to start later: quieter and a little smaller, until it can be done */
+  :is(.-blocked, .-resting) > .-row .-title {
     font-size: .9em;
     opacity: .5;
   }
@@ -114,7 +115,7 @@
   .-through {
     opacity: .35;
   }
-  :is(.-who, .-waiting, .-estimate, .-repeat, .-shared, .-noted):is(:hover, :focus-visible) {
+  :is(.-who, .-waiting, .-start, .-estimate, .-repeat, .-shared, .-noted):is(:hover, :focus-visible) {
     opacity: 1;
   }
   .-noted[aria-expanded=true] {
@@ -309,7 +310,7 @@
     margin-inline: -.5rem auto;
     color: var(--red, #c62828);
   }
-  /* the short fields three to a row (when; how much and who), the rest full width; two on a small screen */
+  /* the short fields three to a row (when; how; who and where), the rest full width; two on a small screen */
   .-details {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -321,8 +322,15 @@
   .-details > * {
     grid-column: 1 / -1;
   }
-  .-details > :has(> [name=due], > [name=time], > [name=repeat], > label > [name=priority], > [name=estimate], > [name=usr_id]) {
+  .-details > :has(> [name=start], > [name=due], > [name=time], > [name=repeat], > label > [name=priority], > [name=estimate], > [name=usr_id]) {
     grid-column: auto;
+  }
+  /* beside the last short one, as wide as is left */
+  .-details > :has(> [name=parent_id]) {
+    grid-column: span 2;
+    @media (width < 36rem) {
+      grid-column: auto;
+    }
   }
   /* a name small above its field or group, all alike */
   .-details > label,

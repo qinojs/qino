@@ -1,6 +1,6 @@
 import { AccessError, getCtx, html, sql, unixTime } from "@qino/qino";
 import { htmlToText } from "@qino/qino/messaging";
-import { add, duration, GROUP, level, PATH, person, tasks } from "@qino/qino/task";
+import { add, duration, GROUP, level, PATH, person, rests, tasks } from "@qino/qino/task";
 import * as u2 from "@qino/qino/u2";
 import { linkPage } from "./lib/link.ts";
 
@@ -124,6 +124,11 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
     return [task.id, html`<small class="${warn(task)?.[0] ?? ""}">${await t`by ${text}`}</small>`] as const;
   };
   const untils = new Map(guest ? await Promise.all(shown.filter((task) => task.due).map(until)) : []);
+  // one that rests: from when, in place of its due
+  const from = new Map(guest ? [] : await Promise.all(shown.filter((task) => !task.done && rests(task)).map(async (task) => {
+    const date = Temporal.PlainDate.from(task.start), year = date.year === Temporal.Now.plainDateISO().year ? undefined : "numeric";
+    return [task.id, await t`from ${date.toLocaleString(ctx.lang, { day: "numeric", month: "short", year })}`] as const;
+  })));
   const forYou = await t`For you`, openIt = await t`Open`;
   const plain = (task: Task) => html`
       <div class=-what>
@@ -153,7 +158,7 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
   const items = (parent: number, above?: Task, sharedAbove = false): HtmlString[] => (children.get(parent) ?? []).map((task) => {
     const sharedHere = sharedIds.has(task.id), next = parent ? nextOf(parent) : undefined;
     const parted = children.has(task.id), shut = parted && !!closed[task.id];
-    const state = [task.done && (showDone ? "-done" : "-leaving"), shut && "-closed", !guest && !task.done && task.blocked && "-blocked"].filter(Boolean).join(" ");
+    const state = [task.done && (showDone ? "-done" : "-leaving"), shut && "-closed", !guest && !task.done && task.blocked && "-blocked", from.has(task.id) && "-resting"].filter(Boolean).join(" ");
     return html`<li data-id=${task.id} data-repeat="${task.repeat}"${state ? html` class="${state}"` : ""}${task.done && !showDone ? html` style="--age:${unixTime() - task.done}s"` : ""}>
     <div class=-row>
       <span class=-check>${parted ? html`<button type=button class="u2-unstyle -fold" data-act=fold aria-expanded=${!shut} title="${l.below}" aria-label="${l.below}"></button>` : ""}<input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id)}</span>
@@ -167,7 +172,7 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
         ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who${task === next ? " -next" : ""}" data-act=edit data-field=usr_id title="${l.responsible}${task === next ? ` · ${l.next}` : ""}"><small>${task.usr_id ? who.get(task.usr_id) : l.nobody}${task.usr_id && !task.done && (task === next || parent === top) ? since(task) : ""}</small></button>`}
         ${sharedHere || sharedAbove ? html`<button type=button class="u2-unstyle -shared${sharedHere ? "" : " -through"}" data-act=edit data-field=shared title="${sharedHere ? l.shared : l.through}" aria-label="${sharedHere ? l.shared : l.through}"><u2-ico icon=group>👥</u2-ico></button>` : ""}
         ${task.repeat ? html`<button type=button class="u2-unstyle -repeat" data-act=edit data-field=repeat title="${often[task.repeat] ?? task.repeat}" aria-label="${often[task.repeat] ?? task.repeat}"><u2-ico icon=repeat>↻</u2-ico></button>` : ""}
-        ${due(task, above)}
+        ${from.has(task.id) ? html`<button type=button class="u2-unstyle -start" data-act=edit data-field=start><small>${from.get(task.id)}</small></button>` : due(task, above)}
         <button type=button data-act=add title="${l.add}" aria-label="${l.add}">+</button>
         <button type=button data-act=edit>${l.details}</button>
       </span>`}

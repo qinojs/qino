@@ -11,6 +11,7 @@ export { calendar } from "./calendar.ts";
 
 export const cron = { purge: { every: "day", at: { hour: 4 }, jitter: 3600, run: purge } } satisfies Jobs;
 
+const start = s.optional(s.string()).describe("Not before: a date (2026-12-24), for what is to be done then and not earlier; empty for any time");
 const due = s.optional(s.string()).describe("By when: a date (2026-12-24) or a timestamp; empty for none");
 const parent_id = s.optional(s.number()).describe("The task it is part of; 0 for the top");
 const ENC = new TextEncoder();
@@ -23,7 +24,7 @@ const notFound = () => new ApiError(404, "Not found");
 export const api: ApiTree = {
   tasks: {
     get: {
-      description: "The open tasks the current user sees: their own, the ones shared with their groups, and the tasks below them; the due first. blocked: 1 if it depends on one still open",
+      description: "The open tasks the current user sees: their own, the ones shared with their groups, and the tasks below them; the due first. blocked: 1 if it depends on one still open; one with a start yet to come rests until then",
       query: s.object({
         done: s.optional(s.boolean()).describe("The done ones instead"),
         parent_id: s.optional(s.number()).describe("Only those right below this task; 0 for the top"),
@@ -34,9 +35,9 @@ export const api: ApiTree = {
     post: {
       description: "Add a task, the current user responsible for it: no need to claim it. The steps of a task go below it. To ask someone something, add it as a task below and make them responsible: the answer is in its description once it is done",
       access: Access.USER,
-      input: s.object({ title: s.string(), due, parent_id }),
-      execute: async ({ title, due, parent_id }: Params, ctx: Ctx) => {
-        const id = await add(ctx.app, ctx.userId, { title: String(title), due: due as string, parent_id: parent_id as number, usr_id: await host(ctx) });
+      input: s.object({ title: s.string(), start, due, parent_id }),
+      execute: async ({ title, start, due, parent_id }: Params, ctx: Ctx) => {
+        const id = await add(ctx.app, ctx.userId, { title: String(title), start: start as string, due: due as string, parent_id: parent_id as number, usr_id: await host(ctx) });
         if (!id) throw notFound();
         return { id };
       },
@@ -82,18 +83,18 @@ export const api: ApiTree = {
         },
       },
       patch: {
-        description: "Change a task; only the given fields. done: true marks it done, or moves a repeating one's due to its next time; false opens it again; parent_id moves it",
+        description: "Change a task; only the given fields. done: true marks it done, or moves a repeating one's due, or start, to its next time; false opens it again; parent_id moves it",
         access: Access.USER,
         input: s.object({
-          title: s.optional(s.string()), due, done: s.optional(s.boolean()), parent_id,
+          title: s.optional(s.string()), start, due, done: s.optional(s.boolean()), parent_id,
           description: s.optional(s.string()).describe("What there is to it, as HTML"),
           repeat: s.optional(s.string()).describe("How it comes back, an RRULE (RFC 5545) such as FREQ=WEEKLY;BYDAY=MO; empty for once"),
           priority: s.optional(s.number()).describe("How much it matters, 0 (not set) to 100: low 33, medium 67, high 100, or any in between"),
           estimate: s.optional(s.number()).describe("How long it takes, in minutes; 0 not estimated"),
           usr_id: s.optional(s.number()).describe("The user responsible for it, one who may edit it; 0 for no one"),
         }),
-        execute: async ({ task, title, description, due, done, parent_id, usr_id, repeat, priority, estimate }: Params, ctx: Ctx) => {
-          const change = Object.fromEntries(Object.entries({ title, description, due, done, parent_id, usr_id, repeat, priority, estimate }).filter(([, v]) => v !== undefined));
+        execute: async ({ task, title, description, start, due, done, parent_id, usr_id, repeat, priority, estimate }: Params, ctx: Ctx) => {
+          const change = Object.fromEntries(Object.entries({ title, description, start, due, done, parent_id, usr_id, repeat, priority, estimate }).filter(([, v]) => v !== undefined));
           if (!await set(ctx.app, ctx.userId, Number(task), change)) throw notFound();
           return { ok: true };
         },
@@ -118,11 +119,11 @@ export const api: ApiTree = {
       },
       claim: {
         post: {
-          description: "Take an open task no one is responsible for (usr_id 0), before working on it: of several asking at once, one gets it. 409 if it isn't free, or is blocked by another task",
+          description: "Take an open task no one is responsible for (usr_id 0), before working on it: of several asking at once, one gets it. 409 if it isn't free, its start is yet to come, or it is blocked by another task",
           access: Access.USER,
           execute: async ({ task }: Params, ctx: Ctx) => {
             if (!await get(ctx.app, ctx.userId, Number(task))) throw notFound();
-            if (!await claim(ctx.app, ctx.userId, Number(task))) throw new ApiError(409, "Not free: done, someone is responsible for it, or blocked by another task");
+            if (!await claim(ctx.app, ctx.userId, Number(task))) throw new ApiError(409, "Not free: done, someone is responsible for it, its start is yet to come, or blocked by another task");
             return { ok: true };
           },
         },

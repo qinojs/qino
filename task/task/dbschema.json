@@ -29,6 +29,12 @@
             "type": "string",
             "description": "What there is to it, as the editor wrote it (HTML); sanitize it to show it"
           },
+          "start": {
+            "type": "string",
+            "maxLength": 10,
+            "default": "",
+            "description": "Not before: a date (2026-12-24), the task rests until then; empty for any time"
+          },
           "due": {
             "type": "string",
             "maxLength": 64,

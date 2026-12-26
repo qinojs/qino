@@ -1,6 +1,6 @@
 import { html, unixTime } from "@qino/qino";
 import * as u2 from "@qino/qino/u2";
-import { duration, level, tasks, urgency } from "@qino/qino/task";
+import { duration, level, rests, tasks, urgency } from "@qino/qino/task";
 
 import type { Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -20,8 +20,8 @@ const settingsSchema = {
   },
 };
 
-/** Whether a task is one to focus on: one's own, not blocked by another, with nothing open below it (then those are). Further reasons join here. */
-const focus = (task: Task, me: number, parents: Set<number>) => task.usr_id === me && !task.blocked && !parents.has(task.id);
+/** Whether a task is one to focus on: one's own, not blocked by another nor to start later, with nothing open below it (then those are). Further reasons join here. */
+const focus = (task: Task, me: number, parents: Set<number>) => task.usr_id === me && !task.blocked && !rests(task) && !parents.has(task.id);
 
 /** The signed-in user's tasks most in need of attention, by `urgency()`; for no one else's eyes. Plain markup, no styles. */
 async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {

@@ -17,6 +17,8 @@ test("calendar: the open tasks one sees, due in the period", async () => {
     await add(app, 7, { title: "moment", due: "2026-12-23T09:30:00+01:00" });
     await add(app, 7, { title: "no zone", due: "2026-12-23T09:30" });
     await add(app, 7, { title: "later", due: "2027-01-10" });
+    await add(app, 7, { title: "start", start: "2026-12-26" });
+    await add(app, 7, { title: "start, due later", start: "2026-12-26", due: "2027-01-10" });
     await add(app, 7, { title: "none" });
     const done = (await add(app, 7, { title: "done", due: "2026-12-24" }))!;
     await set(app, 7, done, { done: true });
@@ -28,6 +30,7 @@ test("calendar: the open tasks one sees, due in the period", async () => {
     assertEquals(found.map(({ title, start, end, source }) => [title, start, end, source]), [
       ["moment", "2026-12-23T09:30:00+01:00", "2026-12-23T09:30:00+01:00", "task"],
       ["day", "2026-12-24", "2026-12-25", "task"],
+      ["start", "2026-12-26", "2026-12-27", "task"],
     ]);
   } finally {
     await app.db.close();

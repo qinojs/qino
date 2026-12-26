@@ -213,3 +213,13 @@ test("a blocked task is quieter and says what for, until that is done", () => wi
   await set(app, 7, other, { done: true });
   assertEquals((await render(app, 7)).includes("-blocked"), false);
 }));
+
+test("a task to start later is quieter and says from when, in place of its due", () => withApp(async (app) => {
+  const id = (await add(app, 7, { title: "blog", start: "2999-01-13", due: "2999-01-20" }))!;
+  const out = await render(app, 7);
+  assertStringIncludes(out, `<li data-id=${id} data-repeat="" class="-resting">`);
+  assertStringIncludes(out, `data-field=start><small>from Jan 13, 2999</small>`);
+  assertEquals(out.includes("2999-01-20"), false);
+  await set(app, 7, id, { start: "2020-01-13" });
+  assertStringIncludes(await render(app, 7), `value="2999-01-20"`);
+}));
