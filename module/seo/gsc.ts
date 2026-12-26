@@ -400,12 +400,8 @@ export async function pageStats(app: App, source?: string): Promise<Map<string, 
 
 /** Lists configured/synced ranking sources (e.g. `["google", "bing"]`). */
 export async function rankingSources(app: App): Promise<{ id: string; label: string; property: string; synced: boolean }[]> {
-  const [gProp, gSum, bUrl, bSum] = await Promise.all([
-    app.settings.seo.gsc.property,
-    app.settings.seo.gsc.summary,
-    app.settings.seo.bing.siteUrl,
-    app.settings.seo.bing.summary,
-  ]);
+  const { gsc, bing } = app.settings.seo;
+  const [gProp, gSum, bUrl, bSum] = await Promise.all([gsc.property, gsc.summary, bing.siteUrl, bing.summary]);
   const out: { id: string; label: string; property: string; synced: boolean }[] = [];
   const gp = String(gProp ?? "").trim(), bp = String(bUrl ?? "").trim();
   if (gp) out.push({ id: "google", label: "Google", property: gp, synced: !!String(gSum ?? "").trim() });

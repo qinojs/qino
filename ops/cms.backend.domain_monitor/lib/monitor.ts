@@ -121,19 +121,19 @@ async function runCheck(app: App, row: DomainRow, opt: { reach?: { silent: numbe
   const dns: Record<string, string> = { dns_cname: check.dnsCname, dns_ds: check.dnsDs, dns_https: check.dnsHttps, dns_ns_parent: check.dnsNsParent };
   for (const [key, list] of Object.entries(check.dns)) dns["dns_" + key] = list.join("\n");
   const checkedAt = unixTime();
-  const mail = check.mail;
+  const { mail, registry } = check;
   // A run that skipped the registry lookup must not wipe what an earlier one found.
-  const registry = check.registry === undefined ? {} : {
-    reg_found: check.registry?.found ?? null,
-    reg_expires: check.registry?.expires ?? null,
-    reg_created: check.registry?.registered ?? null,
-    reg_registrar: check.registry?.registrar ?? "",
-    reg_status: check.registry?.status ?? "",
-    reg_locked: check.registry?.locked ?? null,
+  const regFields = registry === undefined ? {} : {
+    reg_found: registry?.found ?? null,
+    reg_expires: registry?.expires ?? null,
+    reg_created: registry?.registered ?? null,
+    reg_registrar: registry?.registrar ?? "",
+    reg_status: registry?.status ?? "",
+    reg_locked: registry?.locked ?? null,
   };
   const result = {
     ...dns,
-    ...registry,
+    ...regFields,
     online: check.online,
     status_code: check.statusCode,
     response_time: check.responseTime,
