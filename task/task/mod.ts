@@ -27,6 +27,8 @@ export const HIGH = 100;
 export const level = (priority: number): number => Math.round(priority * 3 / HIGH);
 /** An estimate in minutes as a duration to format (`Intl.DurationFormat`): hours and minutes. */
 export const duration = (minutes: number): { hours: number; minutes: number } => ({ hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+/** For how long a task counts as just done, in seconds: lists show it that long, for all to see it is done. */
+export const JUST = 6;
 /** How much a due taken from a task above counts in `urgency()`: less than one of its own. */
 const INHERITED = .8;
 
@@ -51,13 +53,13 @@ export function urgency(task: Task, byId: Map<number, Task> = new Map()): number
 
 /**
  * The tasks `usrId` sees, open ones by default: the due first, then the oldest. `due` keeps those due on these
- * dates, the end exclusive; `parent_id` those right below that task.
+ * dates, the end exclusive; `parent_id` those right below that task; `just` adds those done in the last `JUST` seconds.
  */
-export const tasks = async (app: App, usrId: number, { done = false, due, parent_id }: { done?: boolean; due?: { start: string; end: string }; parent_id?: number } = {}): Promise<Task[]> =>
+export const tasks = async (app: App, usrId: number, { done = false, just = false, due, parent_id }: { done?: boolean; just?: boolean; due?: { start: string; end: string }; parent_id?: number } = {}): Promise<Task[]> =>
   !usrId ? [] : app.db.query<Task>`WITH RECURSIVE seen(id) AS (SELECT id FROM task WHERE usr_id = ${usrId}
       UNION SELECT task_id FROM task_access WHERE grp_id IN (${groups(usrId)})
       UNION SELECT task.id FROM task JOIN seen ON task.parent_id = seen.id)
-    SELECT * FROM task WHERE id IN (SELECT id FROM seen) AND ${done ? sql`done > 0` : sql`done = 0`}
+    SELECT * FROM task WHERE id IN (SELECT id FROM seen) AND ${done ? sql`done > 0` : just ? sql`(done = 0 OR done > ${unixTime() - JUST})` : sql`done = 0`}
       ${due ? sql`AND due >= ${due.start} AND due < ${due.end}` : sql``}
       ${parent_id !== undefined ? sql`AND parent_id = ${parent_id}` : sql``}
     ORDER BY due = '', due, id`;
@@ -121,6 +123,16 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
     if (ids.length) await app.db.exec`UPDATE task SET done = ${now} WHERE done = 0 AND ${sql.in("id", ids)}`;
   }
   return true;
+}
+
+/**
+ * Take an open task no one is responsible for: of several asking at once, one gets it. Resolves false if it isn't
+ * free, or `usrId` may not edit it.
+ */
+export async function claim(app: App, usrId: number, id: number): Promise<boolean> {
+  if (!id || await access(app, usrId, id) < EDIT) return false;
+  const { affectedRows } = await app.db.exec`UPDATE task SET usr_id = ${usrId} WHERE id = ${id} AND usr_id = 0 AND done = 0`;
+  return !!affectedRows && !!await app.db.table("task").update({ id, usr_id: usrId }); // again, for who listens to the table
 }
 
 /** A task, open or done; undefined if `usrId` may not see it. */

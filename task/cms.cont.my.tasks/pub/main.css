@@ -15,7 +15,40 @@
     gap: .5rem;
     align-items: center;
     padding-block: .2rem;
+    padding-inline-start: 1.25rem;
+    position: relative;
     border-radius: .25rem;
+  }
+  /* folds the tasks below in; in the space every row leaves, out of the flow: the checkboxes stay in line */
+  .-fold {
+    position: absolute;
+    inset-inline-start: 0;
+    inline-size: 1rem;
+    min-inline-size: 0;
+    text-align: center;
+    opacity: .6;
+    &::before {
+      content: "▸";
+      display: inline-block;
+    }
+    &[aria-expanded=true]::before {
+      rotate: 90deg;
+    }
+    &:is(:hover, :focus-visible) {
+      opacity: 1;
+    }
+  }
+  .-closed > ul,
+  li:not(.-closed) > .-row .-at {
+    display: none;
+  }
+  /* something in there changed since it was folded in */
+  .-news {
+    opacity: 1;
+    scale: 1.4;
+    &::before {
+      color: var(--color, seagreen);
+    }
   }
   /* the row the pointer or focus is on, tinted in its own text colour: on a wide row, which line "Details" belongs to */
   .-row:is(:hover, :focus-within) {
@@ -49,6 +82,16 @@
   .-noted {
     opacity: .7;
   }
+  /* the step someone is at */
+  .-next,
+  .-at {
+    opacity: 1;
+    font-weight: 700;
+    &::before {
+      content: "● ";
+      color: var(--color, seagreen);
+    }
+  }
   /* what the row shows opens the details there: as text, not as a button */
   .-side > [data-field] {
     white-space: nowrap;
@@ -68,7 +111,7 @@
   }
   /* a description opened to read: below the title, in line with it */
   .-description {
-    margin-inline-start: 2rem;
+    margin-inline-start: 3.25rem;
     > :first-child {
       margin-block-start: 0;
     }
@@ -132,10 +175,28 @@
       opacity: 1;
     }
   }
-  /* just done: struck through, fading, until the list shows without it */
+  /* changed, by anyone: blinks as it was, then as it is; a new one grows into its place, so the others don't jump */
+  .-changed {
+    animation: task-changed .8s ease-out;
+  }
+  .-added {
+    animation: task-gone .4s ease-out reverse, task-changed .8s ease-out 2;
+  }
+  /* just done: struck through, fading, from as long ago as it was done, then closing the gap */
   .-leaving {
-    opacity: .2;
-    transition: opacity 5s ease-in;
+    --leave: calc(-1 * var(--age, 0s));
+    animation: task-leaving 5.5s ease-in var(--leave) forwards;
+    .-row {
+      animation: task-gone .5s ease-in calc(5.5s + var(--leave)) forwards;
+    }
+    .-changed {
+      animation: task-changed .8s ease-out, task-gone .5s ease-in calc(5.5s + var(--leave)) forwards;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .-row:is(.-changed, .-added, .-leaving *) {
+      animation: none;
+    }
   }
   :is(.-done, .-leaving) > .-row .-title {
     text-decoration: line-through;
@@ -257,5 +318,26 @@
   }
   to {
     outline: 2px solid transparent;
+  }
+}
+@keyframes task-changed {
+  from {
+    background: color-mix(in srgb, var(--color, seagreen) 45%, transparent);
+  }
+}
+@keyframes task-gone {
+  from {
+    max-block-size: 4rem;
+    overflow: clip;
+  }
+  to {
+    max-block-size: 0;
+    padding-block: 0;
+    overflow: clip;
+  }
+}
+@keyframes task-leaving {
+  to {
+    opacity: 0;
   }
 }

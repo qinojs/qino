@@ -39,16 +39,16 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const lasts = new Intl.DurationFormat(ctx.lang, { style: "short" });
   // a priority as many marks as its level, named on hover
   const priority = await Promise.all([t`Low`, t`Medium`, t`High`].map((name) => t`Priority: ${name}`));
-  const all = await tasks(node.app, ctx.userId), byId = new Map(all.map((task) => [task.id, task]));
-  const parents = new Set(all.map((task) => task.parent_id));
+  const all = await tasks(node.app, ctx.userId, { just: true }), byId = new Map(all.map((task) => [task.id, task]));
+  const parents = new Set(all.filter((task) => !task.done).map((task) => task.parent_id));
   const list = all.filter((task) => focus(task, ctx.userId, parents)).map((task) => [urgency(task, byId), task] as const)
     .sort(([a], [b]) => b - a).slice(0, Number(node.settings.max()) || MAX);
   const rows = list.map(([, task]) => {
     const above = byId.get(task.parent_id), marks = level(task.priority);
     const day = task.due.slice(0, 10), over = !!day && day < now;
-    const text = html`${above ? html`<small class=-parent>${above.title}</small> ` : ""}${task.created > since ? html`<small class=u2-badge>${fresh}</small> ` : ""}${marks ? html`<abbr class=-priority title="${priority[marks - 1]}">${"!".repeat(marks)}</abbr> ` : ""}${task.title}`;
-    return html`<li data-id=${task.id}${over ? html` class=-late` : ""}>
-      <input type=checkbox aria-label="${task.title}">
+    const text = html`${above ? html`<small class=-parent>${above.title}</small> ` : ""}${task.created > since ? html`<small class=u2-badge>${fresh}</small> ` : ""}${marks ? html`<abbr class=-priority title="${priority[marks - 1]}">${"!".repeat(marks)}</abbr> ` : ""}${task.done ? html`<s>${task.title}</s>` : task.title}`;
+    return html`<li data-id=${task.id}${task.done ? html` class=-leaving` : over ? html` class=-late` : ""}>
+      <input type=checkbox aria-label="${task.title}"${task.done ? html` checked` : ""}>
       ${task.description ? html`<details><summary>${text}</summary></details>` : html`<span>${text}</span>`}
       ${task.estimate ? html`<time class=-estimate datetime=PT${task.estimate}M>${lasts.format(duration(task.estimate))}</time>` : ""}
       ${day ? html`<time datetime="${task.due}"${over ? html` title="${late}"` : ""}>${date.format(new Date(`${day}T12:00:00`))}</time>` : ""}

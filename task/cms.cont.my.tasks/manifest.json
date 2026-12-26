@@ -12,6 +12,7 @@
     "locale/de.json",
     "manifest.json",
     "plugin.ts",
+    "pub/details.js",
     "pub/main.css",
     "pub/main.js",
     "pub/module.svg",

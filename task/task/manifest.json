@@ -13,6 +13,7 @@
     "mod.ts",
     "plugin.ts",
     "pub/module.svg",
+    "pub/watch.js",
     "repeat.ts"
   ]
 }

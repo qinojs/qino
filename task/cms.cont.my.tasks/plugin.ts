@@ -1,4 +1,4 @@
-import { AccessError, getCtx, html, sql } from "@qino/qino";
+import { AccessError, getCtx, html, sql, unixTime } from "@qino/qino";
 import { htmlToText } from "@qino/qino/messaging";
 import { add, duration, level, person, tasks } from "@qino/qino/task";
 import * as u2 from "@qino/qino/u2";
@@ -51,7 +51,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
   const { db } = node.app, me = ctx.userId;
   const showDone = vars?.done === true, root = Number(node.settings.task()) || 0;
   const [open, done, under] = await Promise.all([
-    tasks(node.app, me), showDone ? tasks(node.app, me, { done: true }) : [],
+    tasks(node.app, me, { just: !showDone }), showDone ? tasks(node.app, me, { done: true }) : [],
     root ? db.col`WITH RECURSIVE sub(id) AS (SELECT id FROM task WHERE parent_id = ${root}
       UNION ALL SELECT task.id FROM task JOIN sub ON task.parent_id = sub.id) SELECT id FROM sub` : [],
   ]);
@@ -81,7 +81,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
 
   const l = {
     done: await t`Done`, title: await t`Title`, due: await t`Due`, shared: await t`Shared`, through: await t`Shared with a task above`,
-    add: await t`Add a task below`, overdue: await t`Overdue`, late: await t`Due after the task above`, responsible: await t`Responsible`, estimate: await t`Estimate`, description: await t`Description`, details: await t`Details`, nobody: await t`No one responsible`,
+    add: await t`Add a task below`, overdue: await t`Overdue`, late: await t`Due after the task above`, responsible: await t`Responsible`, estimate: await t`Estimate`, description: await t`Description`, details: await t`Details`, nobody: await t`No one responsible`, next: await t`Up next`, below: await t`Tasks below`,
   };
   // how a priority shows: as many marks as its level, named on hover
   const priority = await Promise.all([t`Low`, t`Medium`, t`High`].map((name) => t`Priority: ${name}`));
@@ -108,18 +108,31 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
     const value = at ? html` type=datetime-local value="${at.toPlainDateTime().toString({ smallestUnit: "minute" })}" data-zone="${at.timeZoneId}"` : html` type=date value="${day(task)}"`;
     return html`<input class="-due${state ? ` ${state}` : ""}"${why ? html` title="${why}"` : ""}${value} aria-label="${l.due}">`;
   };
+  // the step a task is at, if someone does it: the first open one below it
+  const nextOf = (id: number) => children.get(id)?.find((step) => !step.done && step.usr_id);
+  // the same at any depth, if someone else does it: what a task folded in still tells
+  const at = (id: number) => {
+    let step: Task | undefined;
+    for (let next = nextOf(id); next; next = nextOf(next.id)) step = next;
+    return step && step.usr_id !== me ? html`<output class=-at title="${l.next}"><small>${who.get(step.usr_id)}: ${step.title}</small></output>` : "";
+  };
+  const closed: Record<string, unknown> = ctx.settings[NAME].closed() ?? {};
   // `sharedAbove`: a task above is shared, and so this one with it
   const items = (parent: number, above?: Task, sharedAbove = false): HtmlString[] => (children.get(parent) ?? []).map((task) => {
-    const sharedHere = sharedIds.has(task.id);
-    return html`<li data-id=${task.id} data-repeat="${task.repeat}"${task.done ? html` class=-done` : ""}>
+    const sharedHere = sharedIds.has(task.id), next = parent ? nextOf(parent) : undefined;
+    const parted = children.has(task.id), shut = parted && !!closed[task.id];
+    const state = [task.done && (showDone ? "-done" : "-leaving"), shut && "-closed"].filter(Boolean).join(" ");
+    return html`<li data-id=${task.id} data-repeat="${task.repeat}"${state ? html` class="${state}"` : ""}${task.done && !showDone ? html` style="--age:${unixTime() - task.done}s"` : ""}>
     <div class=-row>
+      ${parted ? html`<button type=button class="u2-unstyle -fold" data-act=fold aria-expanded=${!shut} title="${l.below}" aria-label="${l.below}"></button>` : ""}
       <span class=-check><input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id)}</span>
       ${mark(task)}
       <textarea class=-title rows=1 required aria-label="${l.title}">${task.title}</textarea>
       <span class=-side>
+        ${parted ? at(task.id) : ""}
         ${task.description ? html`<button type=button class="u2-unstyle -noted" data-act=note aria-expanded=false title="${gist(task.description)}" aria-label="${l.description}"><u2-ico icon=notes>≡</u2-ico></button>` : ""}
         ${task.estimate ? html`<button type=button class="u2-unstyle -estimate" data-act=edit data-field=estimate title="${l.estimate}"><small>${estimate(task.estimate)}</small></button>` : ""}
-        ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who" data-act=edit data-field=usr_id title="${l.responsible}"><small>${task.usr_id ? who.get(task.usr_id) : l.nobody}</small></button>`}
+        ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who${task === next ? " -next" : ""}" data-act=edit data-field=usr_id title="${l.responsible}${task === next ? ` · ${l.next}` : ""}"><small>${task.usr_id ? who.get(task.usr_id) : l.nobody}</small></button>`}
         ${sharedHere || sharedAbove ? html`<button type=button class="u2-unstyle -shared${sharedHere ? "" : " -through"}" data-act=edit data-field=shared title="${sharedHere ? l.shared : l.through}" aria-label="${sharedHere ? l.shared : l.through}"><u2-ico icon=group>👥</u2-ico></button>` : ""}
         ${task.repeat ? html`<button type=button class="u2-unstyle -repeat" data-act=edit data-field=repeat title="${often[task.repeat] ?? task.repeat}" aria-label="${often[task.repeat] ?? task.repeat}"><u2-ico icon=repeat>↻</u2-ico></button>` : ""}
         ${due(task, above)}
@@ -127,7 +140,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
         <button type=button data-act=edit>${l.details}</button>
       </span>
     </div>
-    ${children.has(task.id) ? html`<ul>${items(task.id, task.due && !task.done ? task : above, sharedAbove || sharedHere)}</ul>` : ""}
+    ${parted ? html`<ul>${items(task.id, task.due && !task.done ? task : above, sharedAbove || sharedHere)}</ul>` : ""}
   </li>`;
   });
 

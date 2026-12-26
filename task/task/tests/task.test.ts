@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { App, fs, unixTime } from "@qino/qino";
 import { assertEquals } from "@qino/qino/tests";
 
-import { access, add, EDIT, grant, grants, level, remove, set, tasks, urgency } from "../mod.ts";
+import { access, add, claim, EDIT, grant, grants, level, remove, set, tasks, urgency } from "../mod.ts";
 
 import type { Task } from "../mod.ts";
 
@@ -193,3 +193,15 @@ test("urgency: each priority up weighs it, none halves; a due not set comes from
   assertEquals(urgency(task(2, 1), byId).toFixed(2), (3 * .75 * .5 + Math.log2(15) * .8).toFixed(2));
   assertEquals(urgency(task(2, 1)), 1.5);
 });
+
+test("of several taking a task no one is responsible for, one gets it", () => withApp(async (app) => {
+  for (const usr_id of [7, 8]) await app.db.table("usr_grp").insert({ usr_id, grp_id: 3 });
+  const id = (await add(app, 7, { title: "a" }))!;
+  await grant(app, 7, id, 3, EDIT);
+  assertEquals(await claim(app, 8, id), false); // someone is responsible
+  await set(app, 7, id, { usr_id: 0 });
+  assertEquals(await claim(app, 9, id), false); // may not edit it
+  assertEquals((await Promise.all([7, 8, 7, 8].map((usr) => claim(app, usr, id)))).filter(Boolean).length, 1);
+  await set(app, 7, id, { usr_id: 0, done: true });
+  assertEquals(await claim(app, 8, id), false);
+}));

@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { App, fs, invoke, requestStorage, toTools } from "@qino/qino";
+import { App, fs, invoke, Output, requestStorage, toTools } from "@qino/qino";
 import { assertEquals, assertRejects, testContext } from "@qino/qino/tests";
 
 import { api } from "../plugin.ts";
@@ -29,6 +29,22 @@ test("api: add, share with a group, hand over, and the group member edits", asyn
     await as(7, "PUT", `/task/${id}/access/3`, { access: 0 });
     assertEquals(await as(7, "GET", "/tasks"), []);
     await assertRejects(() => as(7, "PUT", `/task/${id}/access/4`, { access: 2 }));
+
+    // a browser gets a sign when a task it sees changes, not for another's
+    const out = await as(8, "GET", "/stream").catch((e) => e) as Output;
+    const reader = (out.body as ReadableStream<Uint8Array>).getReader(), signs: string[] = [];
+    const reading = (async () => {
+      for (let r; !(r = await reader.read()).done;) signs.push(new TextDecoder().decode(r.value));
+    })();
+    const secret = await as<{ id: number }>(7, "POST", "/tasks", { title: "secret" });
+    await new Promise((r) => setTimeout(r, 50));
+    assertEquals(signs, [": hi\n\n"]);
+    await as(7, "PATCH", `/task/${secret.id}`, { usr_id: 0 });
+    await as(8, "POST", "/tasks", { title: "own" });
+    await new Promise((r) => setTimeout(r, 50));
+    assertEquals(signs, [": hi\n\n", "data: \n\n"]);
+    await reader.cancel();
+    await reading;
 
     // the tasks right below one, open or done
     const top = await as<{ id: number }>(7, "POST", "/tasks", { title: "list" });

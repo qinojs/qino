@@ -1,14 +1,17 @@
-import { Access, ApiError, s } from "@qino/qino";
+import { Access, ApiError, Output, s } from "@qino/qino";
 
-import { add, forget, get, grant, grants, people, remove, set, tasks } from "./mod.ts";
+import { access, add, claim, EDIT, forget, get, grant, grants, people, remove, set, tasks } from "./mod.ts";
 
-import type { ApiTree, App, Ctx, Params } from "@qino/qino";
+import type { ApiTree, App, Ctx, DbEvents, Params } from "@qino/qino";
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 export { calendar } from "./calendar.ts";
 
 const due = s.optional(s.string()).describe("By when: a date (2026-12-24) or a timestamp; empty for none");
 const parent_id = s.optional(s.number()).describe("The task it is part of; 0 for the top");
+const ENC = new TextEncoder();
+/** How often an idle stream gives a sign of life, in ms: Bun closes a connection idle for 10 s. */
+const KEEPALIVE = 8000;
 const notFound = () => new ApiError(404, "Not found");
 
 export const api: ApiTree = {
@@ -23,13 +26,32 @@ export const api: ApiTree = {
       execute: ({ done, parent_id }: Params, ctx: Ctx) => tasks(ctx.app, ctx.userId, { done: done as boolean, parent_id: parent_id as number }),
     },
     post: {
-      description: "Add a task, the current user responsible for it",
+      description: "Add a task, the current user responsible for it: no need to claim it. The steps of a task go below it. To ask someone something, add it as a task below and make them responsible: the answer is in its description once it is done",
       access: Access.USER,
       input: s.object({ title: s.string(), due, parent_id }),
       execute: async ({ title, due, parent_id }: Params, ctx: Ctx) => {
         const id = await add(ctx.app, ctx.userId, { title: String(title), due: due as string, parent_id: parent_id as number });
         if (!id) throw notFound();
         return { id };
+      },
+    },
+  },
+  stream: {
+    get: {
+      description: "A sign each time a task the current user sees changes (SSE), without saying what",
+      access: (ctx: Ctx) => Access.USER(ctx) && !ctx.statelessAuth, // for the browser: as an agent's tool it would never end
+      execute: ({}: Params, ctx: Ctx) => {
+        const abort = new AbortController();
+        throw new Output(new ReadableStream({
+          start(out) {
+            const send = (text: string) => abort.signal.aborted || out.enqueue(ENC.encode(text));
+            const timer = setInterval(() => send(": ping\n\n"), KEEPALIVE);
+            abort.signal.addEventListener("abort", () => clearInterval(timer));
+            watch(ctx.app, ctx.userId, () => send("data: \n\n"), abort.signal);
+            send(": hi\n\n");
+          },
+          cancel: () => abort.abort(),
+        }), { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-store", "x-accel-buffering": "no" } });
       },
     },
   },
@@ -70,6 +92,17 @@ export const api: ApiTree = {
           return { ok: true };
         },
       },
+      claim: {
+        post: {
+          description: "Take an open task no one is responsible for (usr_id 0), before working on it: of several asking at once, one gets it. 409 if it isn't free",
+          access: Access.USER,
+          execute: async ({ task }: Params, ctx: Ctx) => {
+            if (!await get(ctx.app, ctx.userId, Number(task))) throw notFound();
+            if (!await claim(ctx.app, ctx.userId, Number(task))) throw new ApiError(409, "Not free: done, or someone is responsible for it");
+            return { ok: true };
+          },
+        },
+      },
       people: {
         get: {
           description: "Who may edit a task, and so be responsible for it",
@@ -107,6 +140,18 @@ export const api: ApiTree = {
     },
   },
 };
+
+/** Call `fn` as the tasks `usrId` sees change, or who they are shared with. Who writes doesn't wait for it. */
+function watch(app: App, usrId: number, fn: () => void, signal: AbortSignal) {
+  const changed = ({ table, id, data }: DbEvents["table:update-after"]) => {
+    const taskId = table.name === "task" ? id : table.name === "task_access" ? data.task_id : 0;
+    if (taskId) access(app, usrId, Number(taskId)).then((level) => { level >= EDIT && fn(); }).catch((e) => console.error("[task]", e));
+  };
+  app.db.on("table:insert-after", changed, { signal });
+  app.db.on("table:update-after", changed, { signal });
+  // what is gone no longer tells who saw it
+  app.db.on("table:delete-after", ({ table }) => { if (table.name === "task" || table.name === "task_access") fn(); }, { signal });
+}
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.db.on("table:delete-after", ({ table, data }) => table.name === "usr" ? forget(app, Number(data.id)) : undefined, { signal });

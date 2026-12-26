@@ -20,8 +20,9 @@ async function withApp(fn: (app: App) => Promise<void>) {
   }
 }
 
-const render = async (app: App, userId: number, vars?: Record<string, unknown>, task = 0) => {
-  const ctx = { lang: "en", userId, res: { headers: new Headers(), html: { importMap: new Map([["@u2/", ""]]), styles: new Set(), scripts: new Set() } } };
+const settings = (closed = {}) => ({ "cms.cont.my.tasks": { closed: () => closed } });
+const render = async (app: App, userId: number, vars?: Record<string, unknown>, task = 0, closed = {}) => {
+  const ctx = { lang: "en", userId, settings: settings(closed), res: { headers: new Headers(), html: { importMap: new Map([["@u2/", ""]]), styles: new Set(), scripts: new Set() } } };
   const node = { app, settings: { task: () => task } };
   return String(await cms.node.render(node as never, { ctx, vars } as never));
 };
@@ -53,7 +54,7 @@ test("the tasks one sees, as a tree; shared ones marked, with who is responsible
   const out = await render(app, 7);
   assertStringIncludes(out, `>&lt;b&gt;top&lt;/b&gt;</textarea>`);
   // the list a part, to show anew on its own
-  const ctx = { lang: "en", userId: 7, res: { headers: new Headers() } };
+  const ctx = { lang: "en", userId: 7, settings: settings(), res: { headers: new Headers() } };
   assertStringIncludes(out, `<div cms-part=list>`);
   assertStringIncludes(String(await cms.node.parts.list({ app, settings: { task: () => 0 } } as never, { ctx } as never)), `>&lt;b&gt;top&lt;/b&gt;</textarea>`);
   assertStringIncludes(out, `value="2026-12-24"`);
@@ -64,6 +65,32 @@ test("the tasks one sees, as a tree; shared ones marked, with who is responsible
   // the step stands in a list of its own, below its task
   assertEquals(/>&lt;b&gt;top[\s\S]*?<ul>\s*<li data-id=\d+ data-repeat="">[\s\S]*?>step</.test(out), true);
   assertEquals((await render(app, other)).includes("mine"), false);
+}));
+
+test("the first open step below a task shows who is at it, if that is someone else", () => withApp(async (app) => {
+  const other = Number(await app.db.table("usr").insert({ username: "claude" })), grp = Number(await app.db.table("grp").insert({ name: "Agents" }));
+  for (const usr_id of [7, other]) await app.db.table("usr_grp").insert({ usr_id, grp_id: grp });
+  const top = (await add(app, 7, { title: "top" }))!;
+  await grant(app, 7, top, grp, EDIT);
+  const [first] = [await add(app, other, { title: "first", parent_id: top }), await add(app, other, { title: "second", parent_id: top })];
+  const at = async () => /<textarea[^>]*>(\w+)<\/textarea>(?:(?!<textarea)[\s\S])*?-who -next/.exec(await render(app, 7))?.[1];
+  assertEquals(await at(), "first");
+  await set(app, other, first!, { done: true });
+  assertEquals(await at(), "second");
+}));
+
+test("folded in, a task still tells which step someone else is at, however deep", () => withApp(async (app) => {
+  const other = Number(await app.db.table("usr").insert({ username: "claude" })), grp = Number(await app.db.table("grp").insert({ name: "Agents" }));
+  for (const usr_id of [7, other]) await app.db.table("usr_grp").insert({ usr_id, grp_id: grp });
+  const top = (await add(app, 7, { title: "top" }))!;
+  await grant(app, 7, top, grp, EDIT);
+  const step = (await add(app, other, { title: "step", parent_id: top }))!;
+  await add(app, other, { title: "<deep>", parent_id: step });
+  const out = await render(app, 7, {}, 0, { [top]: 1 });
+  assertStringIncludes(out, `data-id=${top} data-repeat="" class="-closed">`);
+  assertEquals(out.match(/aria-expanded=false title="Tasks below"/g)?.length, 1); // the step below it is not
+  assertEquals(out.match(/<output class=-at [^>]*><small>claude: &lt;deep&gt;<\/small>/g)?.length, 2);
+  assertEquals((await render(app, other)).includes("<output"), false); // one's own step
 }));
 
 test("nothing to do, and no sharing without a group", () => withApp(async (app) => {
@@ -80,9 +107,12 @@ test("done tasks only on demand, ticked and struck through, below their open sib
   const gone = (await add(app, 7, { title: "gone", parent_id: top }))!;
   await add(app, 7, { title: "open", parent_id: top });
   await set(app, 7, gone, { done: true });
+  // just done, it still shows for a moment, marked, for others to see it too
+  assertStringIncludes(await render(app, 7), `data-id=${gone} data-repeat="" class="-leaving" style="--age:`);
+  await app.db.exec`UPDATE task SET done = done - 60 WHERE done > 0`;
   assertEquals((await render(app, 7)).includes("gone"), false);
   const out = await render(app, 7, { done: true });
-  assertStringIncludes(out, `data-id=${gone} data-repeat="" class=-done>`);
+  assertStringIncludes(out, `data-id=${gone} data-repeat="" class="-done">`);
   assertEquals(/>open<[\s\S]*>gone</.test(out), true);
   assertStringIncludes(out, "data-done");
 }));
@@ -144,6 +174,7 @@ test("set to a task, only the tasks below it, under its title; who may not see i
   await add(app, 7, { title: "print", parent_id: step });
   await set(app, 7, (await add(app, 7, { title: "plan", parent_id: top }))!, { done: true });
   await add(app, 7, { title: "elsewhere" });
+  await app.db.exec`UPDATE task SET done = done - 60 WHERE done > 0`; // a while ago
   const out = await render(app, 7, {}, top);
   assertStringIncludes(out, "data-root=" + top);
   assertStringIncludes(out, `<h2 class=-head>fair <small title="1 of 3 done">1 / 3</small></h2>`);

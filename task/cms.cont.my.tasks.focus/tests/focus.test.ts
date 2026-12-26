@@ -73,3 +73,11 @@ test("the heading links where the url setting points", async () => {
   assertStringIncludes(await render(7, [], { url: "9" }), `<h2><a href="/tasks">Tasks</a></h2>`);
   assertStringIncludes(await render(7), `<h2>Tasks</h2>`);
 });
+
+test("a task just done shows so for a moment, and no longer keeps the one above it out", async () => {
+  const out = await render(7, [{ id: 1, usr_id: 7, title: "top", due: "" }, { id: 2, usr_id: 7, parent_id: 1, title: "step", due: "", done: 5 }]);
+  assertStringIncludes(out, `<li data-id=2 class=-leaving>`);
+  assertStringIncludes(out, `<input type=checkbox aria-label="step" checked>`);
+  assertStringIncludes(out, "<s>step</s>");
+  assertStringIncludes(out, `<li data-id=1>`);
+});
