@@ -144,6 +144,36 @@ test("login: a second factor asked for parks the login instead of opening a sess
   });
 });
 
+test("login: a factor that is two by itself is enough where two are asked for, and still completes a password", async () => {
+  await withApp(async (app, ctx) => {
+    await app.db.table("usr").update(7, { pw: await secretHash });
+    await app.settings.core.loginTwoFactor(true);
+    const passkey = { ...totp, name: "webauthn", label: "Passkey", twoFactor: true };
+    linkFactors(app, [passkey, totp]);
+
+    assertEquals(await tryLogin(ctx, "ann@example.test", "secret"), "pending"); // the password alone is not
+    assertEquals(ctx.userId, 0);
+    assertEquals(await loginProof(ctx, passkey, 7), undefined);
+    assertEquals(ctx.userId, 7);
+  });
+  await withApp(async (app, ctx) => {
+    await app.settings.core.loginTwoFactor(true);
+    const passkey = { ...totp, name: "webauthn", label: "Passkey", twoFactor: true };
+    linkFactors(app, [passkey, totp]);
+
+    assertEquals(await loginProof(ctx, passkey, 7), undefined);
+    assertEquals(ctx.userId, 7);
+  });
+  await withApp(async (app, ctx) => {
+    await app.settings.core.loginTwoFactor(true);
+    linkFactors(app, [{ ...totp, second: false }]);
+    await app.db.table("usr").update(7, { pw: await secretHash });
+
+    assertEquals((await loginProof(ctx, totp, 7))?.length, 1); // any other one alone still isn't
+    assertEquals(ctx.userId, 0);
+  });
+});
+
 test("login: whoever has no second factor is let in with one — a demand nobody can meet is no protection", async () => {
   await withApp(async (app, ctx) => {
     await app.db.table("usr").update(7, { pw: await secretHash });

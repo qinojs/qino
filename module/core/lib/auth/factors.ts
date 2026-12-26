@@ -12,6 +12,9 @@ export type AuthFactor = {
   label: string;
   /** Only as second factor of a login, never the first (backup codes, sent codes). */
   second?: boolean;
+  /** Two factors by itself, enough where two are asked for: something one has that opens only by a PIN or biometrics,
+   *  checked on the server (a passkey). */
+  twoFactor?: boolean;
   /** Can also refresh an open session, not just open one. */
   stepUp?: boolean;
   /** Sort order when several are offered, lowest first. Presentation only. */
@@ -100,14 +103,14 @@ export async function parkLogin(ctx: Ctx, factor: AuthFactor, usrId: number): Pr
 /**
  * What a login still needs; empty = the session can open. The only place deciding login strength.
  *
- * One non-`second` factor is enough, unless `core.loginTwoFactor` requires a second. Users without
- * a second factor get in anyway, otherwise they'd be locked out.
+ * One non-`second` factor is enough, unless `core.loginTwoFactor` requires two: a second one, or one
+ * that is `twoFactor` by itself. Users without a second factor get in anyway, otherwise they'd be locked out.
  */
 export async function loginNeeds(ctx: Ctx, usrId: number, via: Record<string, number>): Promise<Offer[]> {
   const factors = authFactors(ctx.app);
   const given = factors.filter((f) => via[f.name]);
   const enough = given.some((f) => !f.second) &&
-    (given.length > 1 || !isOn(await ctx.app.settings.core.loginTwoFactor));
+    (given.length > 1 || given[0].twoFactor || !isOn(await ctx.app.settings.core.loginTwoFactor));
   if (enough) return [];
   return offer(await setUpBy(ctx.app, usrId, factors.filter((f) => !via[f.name])));
 }

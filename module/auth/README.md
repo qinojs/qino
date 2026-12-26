@@ -20,7 +20,7 @@ user, or a factor that isn't allowed here).
 A module exports `authFactors` from its plugin, like [messaging](../messaging/) collects channels:
 
 ```ts
-export const authFactors: Factor[] = [{ name: "webauthn", label: "Passkey", stepUp: true }];
+export const authFactors: Factor[] = [{ name: "webauthn", label: "Passkey", stepUp: true, twoFactor: true }];
 ```
 
 It is a list because a module may bring several ([auth.otp](../auth.otp/) has one per channel), or a
@@ -30,6 +30,8 @@ function of the app if the list is only known at runtime.
   from its own session and says nothing about who is at the keyboard now.
 - `second` — only allowed as second factor. [auth.backup_codes](../auth.backup_codes/) only
   finishes a login, so a stolen code is useless without the password.
+- `twoFactor` — two factors by itself, so enough where two are required. Only for something one has that opens by a
+  PIN or biometrics, checked on the server: [auth.webauthn](../auth.webauthn/).
 - `order` — sort order when several are offered; the dialog opens the first. Presentation only.
 - `has` — optional. Without it, the factor counts as available for every user.
 
@@ -43,7 +45,8 @@ username or any e-mail address of the user in `usr_contact`; a matching username
 
 `core.loginTwoFactor` requires a second factor. The first proof then only stores the identity as
 `core.pending` in the anonymous session for ten minutes; the session rotation on the real login
-removes it. No extra table, nothing to clean up. Users without a second factor get in with one.
+removes it. No extra table, nothing to clean up. Users without a second factor get in with one, and
+a factor that is `twoFactor` by itself (a passkey) is enough.
 
 In the browser this is the step-up dialog again: while a login is pending, core loads
 [`finishLogin.mjs`](../core/pub/js/finishLogin.mjs) on every page, which calls

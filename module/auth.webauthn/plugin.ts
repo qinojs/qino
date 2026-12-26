@@ -12,6 +12,7 @@ export const authFactors: Factor[] = [{
   name: "webauthn",
   label: "Passkey",
   stepUp: true,
+  twoFactor: true, // the device and its PIN or biometrics: userVerification is required below
   order: 10,
   // without it every user would count as having a passkey: a second-factor login would ask them for one
   has: async (app, usrId) => !!await app.db.one`SELECT 1 FROM webauthn_credential WHERE usr_id = ${usrId} LIMIT 1`,

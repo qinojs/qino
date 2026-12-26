@@ -31,6 +31,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     <td>${f.label}
     <td>${f.order ?? 50}
     <td>${yesNo(f.second)}
+    <td>${yesNo(f.twoFactor)}
     <td>${yesNo(f.stepUp)}
     <td>${yesNo(mine.some((m) => m.name === f.name))}`);
 
@@ -74,12 +75,14 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
       <th>label
       <th width=40>order
       <th>second
+      <th>twoFactor
       <th>stepUp
       <th>has(you)
-    <tbody>${factorRows.length ? html.join(factorRows, "\n") : html`<tr><td colspan=6>No module declares a factor.`}
+    <tbody>${factorRows.length ? html.join(factorRows, "\n") : html`<tr><td colspan=7>No module declares a factor.`}
   </table>
   <div>The columns are the fields a module exports as <code>authFactors</code>:
-  <code>second</code> can only finish a login, <code>stepUp</code> also refreshes an open session,
+  <code>second</code> can only finish a login, <code>twoFactor</code> is enough where two are demanded,
+  <code>stepUp</code> also refreshes an open session,
   <code>order</code> sorts the offer, <code>has()</code> is unanswered where a factor cannot tell.
   <p>Second factor demanded: <strong>${twoFactor ? "yes" : "no"}</strong>
   (<code>core.loginTwoFactor</code>). ${twoFactor

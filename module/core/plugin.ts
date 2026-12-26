@@ -47,7 +47,7 @@ export const settingsSchema = {
         loginTwoFactor: {
             type: "boolean",
             default: false,
-            description: "Ask for a second factor when signing in. Users who have none are let in with one.",
+            description: "Ask for a second factor when signing in; a passkey counts as two. Users who have none are let in with one.",
         },
         langs: {
             type: "string",
