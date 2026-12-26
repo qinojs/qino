@@ -49,8 +49,9 @@ async function snippet(node: Node, ctx: Ctx, words: string[], re: RegExp) {
     const plain = unhee(String(raw ?? "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
     if (!plain) continue;
     const lower = plain.toLowerCase();
-    const matches = words.filter((word) => lower.includes(word)).length;
-    if (matches > score) { text = plain; score = matches; }
+    let n = 0;
+    for (const w of words) if (lower.includes(w)) n++;
+    if (n > score) { text = plain; score = n; }
   }
   const match = text.search(re);
   const start = Math.max(0, match - 60), end = start + 180;

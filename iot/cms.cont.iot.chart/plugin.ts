@@ -16,8 +16,8 @@ async function plot(node: Node, { vars: period = {} }: { vars?: { start?: string
   const app = node.app, t = app.t;
   const datapoint = Number(node.settings.datapoint() ?? 0);
   if (!datapoint) return html.async`<p>${t`Configure a datapoint in this chart's settings.`}</p>`;
-  const end = period.end ?? new Date().toISOString();
-  const until = Number.isFinite(Date.parse(end)) ? Date.parse(end) : Date.now();
+  const end = period.end ?? new Date().toISOString(), endMs = Date.parse(end);
+  const until = Number.isFinite(endMs) ? endMs : Date.now();
   const start = period.start ?? new Date(until - Number(node.settings.hours() ?? 24) * 3600_000).toISOString();
   const consumption = !!node.settings.consumption(), maxGap = Number(node.settings.maxGap() ?? 0);
   const span = (seconds: number, label: Promise<string>) => html.async`<button type=button data-span=${seconds}>${label}</button>`;
@@ -36,13 +36,13 @@ async function plot(node: Node, { vars: period = {} }: { vars?: { start?: string
       ...(maxGap ? { maxGap } : {}),
     });
     const label = await (consumption ? t`Counter consumption per chart interval` : t`Measured values`);
-    const discrete = point.type === "state";
+    const discrete = point.type === "state", startMs = Date.parse(start);
     return html.async`<div>
       <h3>${point.name}</h3>
       ${form}
-      ${chart(samples, { start: Date.parse(start), end: Date.parse(end), unit: point.unit, discrete, label })
+      ${chart(samples, { start: startMs, end: endMs, unit: point.unit, discrete, label })
         ?? html.async`<p>${t`No numeric observations in this period.`}</p>`}
-      <p>${time(Date.parse(start))} – ${time(Date.parse(end))}</p>
+      <p>${time(startMs)} – ${time(endMs)}</p>
       ${consumption ? html.async`<p>${t`Consumption sums valid counter differences per chart interval. Incomplete intervals are marked; resets are never counted as consumption.`}</p>` : ""}
       <details><summary>${t`Observations`}</summary>
         <table class=u2-table>

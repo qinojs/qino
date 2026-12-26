@@ -56,9 +56,9 @@ async function gmail(app: App, usrId: number, { user, mailbox }: Account, count:
   const [label, list] = await Promise.all([get(`labels/${encodeURIComponent(mailbox)}`), count ? get(`messages?${q}`) : { messages: [] }]);
   const mails = await Promise.all((list.messages ?? []).map(async ({ id }: { id: string }) => {
     const m = await get(`messages/${id}?${head}`);
-    const header = (name: string) => m.payload?.headers?.find((h: { name: string }) => h.name.toLowerCase() === name.toLowerCase())?.value;
+    const header = (name: Lowercase<string>) => m.payload?.headers?.find((h: { name: string }) => h.name.toLowerCase() === name)?.value;
     const url = `https://mail.google.com/mail/${user ? `?authuser=${encodeURIComponent(user)}` : ""}#all/${id}`;
-    return { from: sender(header("From")), subject: header("Subject") ?? "", date: Number(m.internalDate), url };
+    return { from: sender(header("from")), subject: header("subject") ?? "", date: Number(m.internalDate), url };
   }));
   return { total: Number(label.messagesUnread ?? 0), mails };
 }

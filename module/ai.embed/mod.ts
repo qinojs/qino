@@ -39,9 +39,9 @@ function chunks(text: string, max: number) {
   const out: string[] = [];
   for (let at = 0; at < text.length;) {
     let end = Math.min(at + max, text.length);
-    if (end < text.length) {
-      const cut = ["\n\n", "\n", " "].map((s) => text.lastIndexOf(s, end)).find((i) => i > at + max / 2);
-      if (cut !== undefined) end = cut;
+    if (end < text.length) for (const sep of ["\n\n", "\n", " "]) {
+      const cut = text.lastIndexOf(sep, end);
+      if (cut > at + max / 2) { end = cut; break; }
     }
     out.push(text.slice(at, end).trim());
     at = end;

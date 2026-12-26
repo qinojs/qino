@@ -151,8 +151,8 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
   });
 
   widget.on('click', '.-dbtable .-open', async (el) => {
-    const li = el.closest('li');
-    if (li.querySelector('ul')) return li.querySelector('ul').remove(), el.textContent = '▸';
+    const li = el.closest('li'), ul = li.querySelector('ul');
+    if (ul) return ul.remove(), el.textContent = '▸';
     el.textContent = '▾';
     li.insertAdjacentHTML('beforeend', String(await columns(el.dataset.table, li.dataset.path + '.')));
   });

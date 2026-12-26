@@ -83,8 +83,10 @@ function condition(db: Db, part: Part, terms: string[], term: string) {
   }
   // Postgres needs ILIKE to stay case-insensitive (its index would only serve LIKE with text_pattern_ops), and text for uuid or json.
   const like = sql.raw(db.dialect === "postgres" ? "::text ILIKE" : "LIKE");
-  const pattern = (word: string) => part.mode === "prefix" ? esc(word) + "%" : "%" + esc(word) + "%";
-  return sql.join(terms.map((word) => sql`(${sql.join(ids.map((id) => sql`${id} ${like} ${pattern(word)} ESCAPE '!'`), " OR ")})`), " AND ");
+  return sql.join(terms.map((word) => {
+    const pattern = (part.mode === "prefix" ? "" : "%") + esc(word) + "%";
+    return sql`(${sql.join(ids.map((id) => sql`${id} ${like} ${pattern} ESCAPE '!'`), " OR ")})`;
+  }), " AND ");
 }
 
 /** Search one table; undefined when it has nothing searchable or no hit. */

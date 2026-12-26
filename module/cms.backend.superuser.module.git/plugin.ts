@@ -134,6 +134,7 @@ async function repoCard(repo: Repo<Holds>, t: App["t"]) {
   const local = new Set(branches.map((ref) => ref.slice(11)));
   const remote = available.filter((ref) => ref.startsWith("refs/remotes/") && !local.has(ref.split("/").slice(3).join("/")));
   const tags = available.filter((ref) => ref.startsWith("refs/tags/"));
+  const detached = repo.branch === "(detached)";
   const options = (list: string[], prefix: string) => list.map((ref) => html`<option value="${ref}"${ref === repo.ref ? " selected" : ""}>${ref.slice(prefix.length)}</option>`);
   return html.async`<div class=u2-card data-repo="${repo.root}" style="flex:0 0 auto">
   <div class=-head><code>${repo.root}</code></div>
@@ -156,7 +157,7 @@ async function repoCard(repo: Repo<Holds>, t: App["t"]) {
   }
   </div>
   <div>
-    <button data-act=update u2-confirm="${t`Fetch, pull and restart the server if code changed?`}"${repo.branch === "(detached)" ? " disabled" : ""}>${t`Update`}</button>
+    <button data-act=update u2-confirm="${t`Fetch, pull and restart the server if code changed?`}"${detached ? " disabled" : ""}>${t`Update`}</button>
     <details style="margin-block:.5em"><summary>${t`Advanced`}</summary>
       <label>${t`Version`}<br><select name=ref>
         <option value="">${t`Select version`}</option>
@@ -167,9 +168,9 @@ async function repoCard(repo: Repo<Holds>, t: App["t"]) {
       <button data-act=switch>${t`Switch`}</button>
       <div>
         <button data-act=fetch>${t`Fetch`}</button>
-        <button data-act=push${repo.branch === "(detached)" || !repo.ahead ? " disabled" : ""}>${t`Push`}</button>
-        <button data-act=pull${repo.branch === "(detached)" || !repo.behind ? " disabled" : ""}>${t`Pull`}</button>
-        <button data-act=reset data-confirm="${t`Discard all local changes and reset to the remote?`}"${repo.branch === "(detached)" ? " disabled" : ""}>${t`Reset to remote`}</button>
+        <button data-act=push${detached || !repo.ahead ? " disabled" : ""}>${t`Push`}</button>
+        <button data-act=pull${detached || !repo.behind ? " disabled" : ""}>${t`Pull`}</button>
+        <button data-act=reset data-confirm="${t`Discard all local changes and reset to the remote?`}"${detached ? " disabled" : ""}>${t`Reset to remote`}</button>
       </div>
     </details>
   </div>

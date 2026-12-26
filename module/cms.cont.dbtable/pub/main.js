@@ -38,11 +38,14 @@ export function init(root, { signal } = {}) {
     await call({ do: 'search', value: e.target.value });
     list(1);
   }, 250));
-  const fields = () => [...root.querySelectorAll('[data-filter]')];
+  const fields = () => root.querySelectorAll('[data-filter]');
   const filter = async (...els) => {
-    for (const f of fields()) f.nextElementSibling.hidden = !f.value;
-    const set = fields().filter((f) => f.value).length;
-    root.querySelector('.-tools .-count').textContent = set ? ` (${set})` : '';
+    let n = 0;
+    for (const f of fields()) {
+      f.nextElementSibling.hidden = !f.value;
+      if (f.value) n++;
+    }
+    root.querySelector('.-tools .-count').textContent = n ? ` (${n})` : '';
     for (const el of els) await call({ do: 'filter', field: el.dataset.filter, value: el.value });
     list(1);
   };
@@ -50,8 +53,8 @@ export function init(root, { signal } = {}) {
   root.addEventListener('input', debounce((e) => e.target.matches('input[data-filter]') && filter(e.target), 300));
   // a filter clears with its own button, all of them with reset: iOS's date picker "Reset" leaves the value in place
   root.addEventListener('click', (e) => {
-    const clear = e.target.closest('[data-clear]');
-    const els = clear ? [clear.previousElementSibling] : e.target.closest('[data-reset]') ? fields().filter((f) => f.value) : [];
+    const clear = e.target.closest('[data-clear=""]');
+    const els = clear ? [clear.previousElementSibling] : e.target.closest('[data-reset]') ? [...fields()].filter((f) => f.value) : [];
     if (!els.length) return;
     for (const el of els) el.value = '';
     filter(...els);

@@ -4,7 +4,7 @@ import { html, getCtx } from "@qino/qino";
 import { fieldOriginsByTable, sortTableNames } from "../lib/analyze.ts";
 import { tableStatus } from "../lib/tableStatus.ts";
 
-import type { HtmlString, App } from "@qino/qino";
+import type { App, Db, HtmlString } from "@qino/qino";
 
 function keyBadge(key: string) {
   if (key === "PRI") return html.raw(' <small class=u2-badge style="--color:var(--yellow)">PRI</small>');
@@ -19,11 +19,11 @@ function statusBadge(app: App, inSchema: boolean, uncovered: number) {
   return html`<u2-ico inline icon=check_circle aria-label=ok style="color:var(--green)">✓</u2-ico>`;
 }
 
-export function renderTables(app: App, db: any, modules: Map<string, any>, table: string): Promise<HtmlString> {
+export function renderTables(app: App, db: Db, modules: Map<string, any>, table: string): Promise<HtmlString> {
   return table ? tableDetail(app, db, modules, table) : tableOverview(app, db);
 }
 
-function tableOverview(app: App, db: any) {
+function tableOverview(app: App, db: Db) {
   const t = app.t;
   const tables = sortTableNames(Object.keys(db.tables)).map((name) => db.tables[name]);
   const schemaProps = db.schema.properties;
@@ -31,18 +31,22 @@ function tableOverview(app: App, db: any) {
   const u = getCtx().req.url.toURL();
   u.searchParams.set("view", "tables");
 
-  const rows = tables.map(async (table: any) => {
+  const rows = tables.map(async (table) => {
       const [fields, status] = await Promise.all([table.init(), tableStatus(db, table.name).catch(() => null)]);
-      const schemaFields: Record<string, any> = schemaProps[table.name]?.additionalProperties?.properties ?? {};
-      const uncovered = [...fields.keys()].filter(f => !(f in schemaFields)).length;
+      const schemaFields = schemaProps[table.name]?.additionalProperties?.properties ?? {};
+      const primaries = [];
+      let uncovered = 0;
+      for (const [name, field] of fields) {
+        if (!(name in schemaFields)) uncovered++;
+        if (field.isPrimary()) primaries.push(field);
+      }
 
       const bytes = status?.bytes != null ? html`<u2-bytes>${status.bytes}</u2-bytes>` : "?";
-      const primaries = [...fields.values()].filter((f: any) => f.isPrimary());
       const primaryBadge = !primaries.length
         ? html.async`<small class=u2-badge style="--color:var(--red)">${t`none`}</small>`
         : primaries.length === 1
         ? html`<small class=u2-badge style="--color:var(--yellow)">${primaries[0]}</small>`
-        : html.join(primaries.map((f: any) => html`<small class=u2-badge>${f}</small>`), " ");
+        : html.join(primaries.map((f) => html`<small class=u2-badge>${f}</small>`), " ");
       u.searchParams.set("table", table.name);
       return html.async`<tr data-table-name="${table.name}" u2-href>
         <td><a href="${u.search}">${table.name}</a>
@@ -72,16 +76,16 @@ function tableOverview(app: App, db: any) {
   </div>`;
 }
 
-async function tableDetail(app: App, db: any, modules: Map<string, any>, tableName: string) {
+async function tableDetail(app: App, db: Db, modules: Map<string, any>, tableName: string) {
   const t = app.t;
   const table = db.tables[tableName];
   if (!table) return html.async`<div class=u2-card><div>${t`Table`} <b>${tableName}</b> ${t`not found.`}</div></div>`;
 
   const [fields, status] = await Promise.all([table.init(), tableStatus(db, tableName).catch(() => null)]);
-  const schemaFields: Record<string, any> = table.schema?.additionalProperties?.properties ?? {};
+  const schemaFields = table.schema?.additionalProperties?.properties ?? {};
   const origins = fieldOriginsByTable(modules, tableName);
 
-  const rows = [...fields].map(([fname, field]: [string, any]) => {
+  const rows = [...fields].map(([fname, field]) => {
     const props = schemaFields[fname];
     const schemaCell = props
       ? html.join(Object.entries(props).map(([k, v]) =>

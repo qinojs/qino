@@ -33,14 +33,15 @@ export const policy: Policy = {
 function parse(declared: string, deep = false) {
   if (!declared.trim()) return null;
   const result: Record<string, unknown> = {};
-  for (const group of declared.split(",")) {
-    if (!group.trim()) continue; // a trailing comma
-    const match = group.trim().match(/^([a-z][a-z\d-]*)\s*\((.*)\)$/s);
-    const inner = (match ? match[2] : group).trim();
-    if (!deep) result[match ? match[1] : "*"] = inner ? inner.split(/\s+/) : [];
+  for (const raw of declared.split(",")) {
+    const group = raw.trim();
+    if (!group) continue; // a trailing comma
+    const match = group.match(/^([a-z][a-z\d-]*)\s*\((.*)\)$/s);
+    const inner = match?.[2].trim() ?? group;
+    if (!deep) result[match?.[1] ?? "*"] = inner ? inner.split(/\s+/) : [];
     else {
       const [attribute, ...rest] = inner.split(":");
-      Object.assign(result[match ? match[1] : "*"] ??= {}, { [attribute.trim()]: rest.join(":").split(/\s+/).filter(Boolean) });
+      Object.assign(result[match?.[1] ?? "*"] ??= {}, { [attribute.trim()]: rest.join(":").split(/\s+/).filter(Boolean) });
     }
   }
   return result;

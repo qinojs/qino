@@ -251,7 +251,8 @@ async function importBenchmarks(app: App, told = new Map<number, string>()): Pro
   const since = new Date(Date.now() - RETIRED_DAYS * 86400_000).toISOString().slice(0, 10);
   const measured = new Set(data.filter((m) => String(m.release_date ?? "") >= since)
     .flatMap((m) => indexesOf(m).filter((name) => typeof m.evaluations[name] === "number").map(indexName)));
-  const retired = new Set(data.flatMap(indexesOf).map(indexName).filter((name) => !measured.has(name)));
+  const indexes = [...new Set(data.flatMap(indexesOf))];
+  const retired = new Set(indexes.map(indexName).filter((n) => !measured.has(n)));
   if (retired.size) await db.exec`DELETE FROM ai_model_score WHERE ${sql.in("metric", retired)}`;
   const arenas = await Promise.all(Object.entries(ARENAS).map(async ([metric, path]) => {
     const list = await load(path).catch(() => []);
@@ -267,20 +268,21 @@ async function importBenchmarks(app: App, told = new Map<number, string>()): Pro
     const levels = data.filter((x) => String(x.slug).startsWith(`${m.slug}-`)).map(get).filter((v): v is number => typeof v === "number" && !!v).sort((a, b) => a - b);
     return levels.length ? levels[Math.floor(levels.length / 2)] : undefined;
   };
-  const indexes = [...new Set(data.flatMap(indexesOf))].filter((name) => !retired.has(indexName(name)));
+  const active = indexes.filter((n) => !retired.has(indexName(n)));
   const names = new Map<number, string[]>();
   for (const r of await db.query`SELECT m.id, m.name, mp.provider_model FROM ai_model m LEFT JOIN ai_model_provider mp ON mp.model_id = m.id`) {
-    names.set(r.id, [...names.get(r.id) ?? [String(r.name)], ...r.provider_model ? [String(r.provider_model)] : []]);
+    const list = names.getOrInsertComputed(r.id, () => [key(r.name)]);
+    if (r.provider_model) list.push(key(r.provider_model));
   }
   let found = 0;
   await db.transaction(async () => {
     for (const [model, list] of names) {
-      const find = (map: Map<string, any>) => list.map((name) => map.get(key(name))).find(Boolean);
+      const find = (map: Map<string, any>) => list.map((n) => map.get(n)).find(Boolean);
       const m = find(llms);
       const text = told.get(model);
       const ranked = arenas.map(([metric, map, bare]) => [metric, find(map) ?? (text && bare.find(([re]) => re.test(text))?.[1])] as const);
       const scores = [
-        ...m ? indexes.map((name) => [indexName(name), measure(m, (x) => x.evaluations?.[name])]) : [],
+        ...m ? active.map((name) => [indexName(name), measure(m, (x) => x.evaluations?.[name])]) : [],
         ...m ? [[SPEED, measure(m, (x) => x.performance?.median_output_tokens_per_second)]] : [],
         ...ranked.map(([metric, entry]) => [metric, entry?.elo]),
       ].filter(([, value]) => typeof value === "number");

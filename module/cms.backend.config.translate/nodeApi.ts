@@ -8,9 +8,9 @@ import type { Node } from "@qino/qino/cms";
 
 function matchCase(translated: string, original: string) {
   if (!translated || !original) return translated;
-  const first = original[0];
-  if (first === first.toUpperCase() && first !== first.toLowerCase()) return translated[0].toUpperCase() + translated.slice(1);
-  if (first === first.toLowerCase() && first !== first.toUpperCase()) return translated[0].toLowerCase() + translated.slice(1);
+  const c = original[0], upper = c.toUpperCase(), lower = c.toLowerCase();
+  if (c === upper && c !== lower) return translated[0].toUpperCase() + translated.slice(1);
+  if (c === lower && c !== upper) return translated[0].toLowerCase() + translated.slice(1);
   return translated;
 }
 

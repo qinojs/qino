@@ -162,26 +162,28 @@ export async function detail(node: Node, { vars = {} }: { vars?: Record<string, 
     history(app, point.id, period).catch((error: unknown) => error),
   ]);
   const ok = (result: unknown): result is Awaited<ReturnType<typeof history>> => !(result instanceof Error);
+  const name = provider?.name ?? point.provider;
+  const mapping = Object.entries(point.mapping);
   const live = entity ? at(entity, point.path) : undefined;
   return html.async`<div class=u2-card>
     <div class=-head>${point.name}</div>
     <nav><a href="${link(node, { provider: point.provider })}"><u2-ico icon=arrow_back>←</u2-ico>
-      ${provider?.name ?? point.provider}</a></nav>
+      ${name}</a></nav>
     <table class=u2-table>
       <tr>
         <th>${t`ID`}
         <td>${point.id}
       <tr>
         <th>${t`Provider`}
-        <td style="color:${uniqueColor(provider?.name ?? point.provider)}">${provider?.name ?? point.provider}
+        <td style="color:${uniqueColor(name)}">${name}
       <tr>
         <th>${t`Address`}
         <td><code style="color:${uniqueColor(point.entity)}">${point.entity}${point.path ? `/${point.path}` : ""}</code>
       <tr>
         <th>${t`Datatype`}
         <td>${point.type === "state" ? t`Discrete state` : t`Number`}${point.unit ? ` · ${point.unit}` : ""}
-          ${Object.keys(point.mapping).length ? html`<br><small>${
-            Object.entries(point.mapping).map(([state, code]) => `${state} = ${code}`).join(", ")}</small>` : ""}
+          ${mapping.length ? html`<br><small>${
+            mapping.map(([state, code]) => `${state} = ${code}`).join(", ")}</small>` : ""}
       <tr>
         <th>${t`Live`}
         <td>${live === undefined ? "—" : typeof live === "string" ? live : JSON.stringify(live)}

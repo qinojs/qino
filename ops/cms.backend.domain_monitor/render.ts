@@ -180,7 +180,7 @@ function nsState(row: DomainRow) {
   const sync = nsInSync(answering);
   const parent = nsParentMatch(row, answering);
   // Four nameservers in one /24 fall over together — that is one nameserver wearing four hats.
-  const subnets = new Set(answering.map((s) => s.ip.split(".").slice(0, 3).join("."))).size;
+  const subnets = new Set(answering.map((s) => s.ip.split(".", 3).join("."))).size;
   return { list, answering, sync, parent, subnets, ok: list.length ? answering.length === list.length && sync && !no(parent) : null };
 }
 

@@ -26,7 +26,8 @@ async function render(node: Node) {
     muted: settings.muted(),
     loop: settings.loop(),
   };
-  const attrs = Object.entries(flags).filter(([, on]) => on).map(([k]) => " " + k).join("");
+  let attrs = "";
+  for (const [k, on] of Object.entries(flags)) if (on) attrs += " " + k;
   // without an image of its own, the poster is the video's first frame — if ffmpeg is there to cut it
   const image = first("image/");
   const [src, poster] = await Promise.all([

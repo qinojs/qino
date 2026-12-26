@@ -43,11 +43,11 @@ function suggest(type: string, length: string, key: boolean, primary: boolean, o
 
 /** One field of PHP's settings as cms.cont.dbtable keeps it. Editable means in the list there;
  *  PHP's detail view is gone, so without a detail page its editable fields move to the list. */
-function field(raw: any, path: string[], name: string, detailPage: boolean): Record<string, unknown> {
+function field(raw: any, path: string, name: string, detailPage: boolean): Record<string, unknown> {
   const o = options(String(raw.options ?? ""));
   const handler = String(raw.handler || "default").toLowerCase();
   const out: Record<string, unknown> = {
-    ...path.join(".") !== name ? { path: path.join(".") } : {},
+    ...path !== name ? { path } : {},
     type: TYPES[handler] ?? "text",
     edit: on(raw.editable) && (on(raw.listEdit) || (!detailPage && on(raw.showDetail))),
     insert: on(raw.insertable), search: on(raw.search) && on(raw.searchable), sort: on(raw.orderable), fix: on(raw.fix),
@@ -127,14 +127,14 @@ export async function migrateL1(app: App): Promise<void> {
         dropped.push(before[i]);
         return;
       }
-      const f = fields[now[i]] = field(set, s.path, now[i], !!old.detailLink);
+      const f = fields[now[i]] = field(set, s.path.join("."), now[i], !!old.detailLink);
       // an expression names columns too (`CONCAT(firstname,' ',lastname)`)
       for (const k of ["ref_label", "ref_where"]) {
         if (typeof f[k] === "string") f[k] = renamedColumns.reduce((e, [, o, c]) => e.replace(new RegExp(`\\b${o}\\b`, "g"), c), f[k]);
       }
       if (filter?.fields[before[i]] && filter.fields[before[i]].disable !== "1") f.filter = true;
     });
-    const sort = (json(old.fieldSort) ?? []) as string[];
+    const sorted = ((json(old.fieldSort) ?? []) as string[]).filter((a) => rename.has(a)).map((a) => rename.get(a));
     // PHP: the field ordered last weighs most
     const orders = Object.entries((json(old.orders) ?? {}) as Record<string, string>).reverse()
       .filter(([a]) => rename.has(a)).map(([a, d]) => d === "DESC" ? `${rename.get(a)} DESC` : rename.get(a));
@@ -142,7 +142,7 @@ export async function migrateL1(app: App): Promise<void> {
       table, where: String(old.addWhere ?? ""), limit: Number(old.limit) || 20, order: orders.join(", "),
       search: String(old.searchValue ?? ""), search_reset: on(old["clean search on reload"]),
       delete: on(old.deletable), copy: on(old.copyable), export: on(old["export button"]), detail_page: String(old.detailLink ?? ""),
-      field_order: [...sort.filter((a) => rename.has(a)).map((a) => rename.get(a)), ...[...rename.values()].filter((n) => !sort.some((a) => rename.get(a) === n))].join(","),
+      field_order: [...sorted, ...[...rename.values()].filter((n) => !sorted.includes(n))].join(","),
       fields,
     };
     for (const [a, n] of rename) await app.db.exec`UPDATE page_text SET name = ${`${n}_title`} WHERE page_id = ${node.id} AND name = ${`field_${a}`}`;

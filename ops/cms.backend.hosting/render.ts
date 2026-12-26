@@ -179,13 +179,13 @@ function renderRow(app: App, p: Project, self: boolean, preview: string) {
     <td><small class=u2-badge style="--color:${STATE_COLOR[p.state] ?? "var(--gray)"}">${p.sub}</small>
     <td>${domains(app, p.domains, preview)}
     <td>${listen}
-    <td class=-num data-value="${p.memory ?? ""}">${bytes(p.memory)}
-    <td class=-num data-value="${p.cache ?? ""}">${bytes(p.cache)}
-    <td class=-num data-value="${p.cpu ?? ""}">${p.cpu == null ? "–" : `${p.cpu} %`}
-    <td class=-num data-value="${p.tasks ?? ""}">${p.tasks ?? "–"}
-    <td class=-num data-value="${p.disk ?? ""}">${bytes(p.disk)}
-    <td class=-num data-value="${p.restarts ?? ""}">${p.restarts ?? "–"}
-    <td data-value="${p.since ?? ""}">${p.since ? u2.el.time(p.since) : "–"}
+    <td class=-num data-value="${p.memory}">${bytes(p.memory)}
+    <td class=-num data-value="${p.cache}">${bytes(p.cache)}
+    <td class=-num data-value="${p.cpu}">${p.cpu == null ? "–" : `${p.cpu} %`}
+    <td class=-num data-value="${p.tasks}">${p.tasks ?? "–"}
+    <td class=-num data-value="${p.disk}">${bytes(p.disk)}
+    <td class=-num data-value="${p.restarts}">${p.restarts ?? "–"}
+    <td data-value="${p.since}">${p.since ? u2.el.time(p.since) : "–"}
     <td class=-actions>${actions}${button("log", t`Log`)}${self ? "" : button("delete", t`Delete`,
       t`Stop the project and move it into the archive? Its domain goes offline.`)}`;
 }

@@ -123,10 +123,10 @@ async function feed(node: Node, ctx: Ctx, format: "atom" | "rss") {
       text(post.node, "_description"),
     ]);
     return {
-      image: file && { url: new URL(await file.url(), site).href, type: file.mime, length: Number(file.vs?.size) || 0 },
-      title: post.title,
-      url: new URL(ctx.req.appUrl + postSeo, site).href,
-      summary,
+      image: file && { url: hee(new URL(await file.url(), site).href), type: hee(file.mime), length: Number(file.vs?.size) || 0 },
+      title: hee(post.title),
+      url: hee(new URL(ctx.req.appUrl + postSeo, site).href),
+      summary: hee(summary),
       date: new Date(post.created * 1000).toISOString(),
     };
   }));
@@ -134,9 +134,9 @@ async function feed(node: Node, ctx: Ctx, format: "atom" | "rss") {
   if (format === "atom") {
     const updated = entries[0]?.date ?? new Date(Number(page.vs.online_start) * 1000 || 0).toISOString();
     const items = entries.map((entry) => `<entry>
-      <title>${hee(entry.title)}</title><id>${hee(entry.url)}</id>
-      <link href="${hee(entry.url)}"/>${entry.image ? `<link rel="enclosure" href="${hee(entry.image.url)}" type="${hee(entry.image.type)}" length="${entry.image.length}"/>` : ""}<published>${entry.date}</published><updated>${entry.date}</updated>
-      <summary>${hee(entry.summary)}</summary>
+      <title>${entry.title}</title><id>${entry.url}</id>
+      <link href="${entry.url}"/>${entry.image ? `<link rel="enclosure" href="${entry.image.url}" type="${entry.image.type}" length="${entry.image.length}"/>` : ""}<published>${entry.date}</published><updated>${entry.date}</updated>
+      <summary>${entry.summary}</summary>
     </entry>`).join("");
     body = `<?xml version="1.0" encoding="utf-8"?>
       <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${hee(ctx.lang)}">
@@ -147,11 +147,11 @@ async function feed(node: Node, ctx: Ctx, format: "atom" | "rss") {
       </feed>`;
   } else {
     const items = entries.map((entry) => `<item>
-      <title>${hee(entry.title)}</title><link>${hee(entry.url)}</link>
-      <guid isPermaLink="true">${hee(entry.url)}</guid>
+      <title>${entry.title}</title><link>${entry.url}</link>
+      <guid isPermaLink="true">${entry.url}</guid>
       <pubDate>${new Date(entry.date).toUTCString()}</pubDate>
-      <description>${hee(entry.summary)}</description>${entry.image ? `
-      <enclosure url="${hee(entry.image.url)}" type="${hee(entry.image.type)}" length="${entry.image.length}"/>` : ""}
+      <description>${entry.summary}</description>${entry.image ? `
+      <enclosure url="${entry.image.url}" type="${entry.image.type}" length="${entry.image.length}"/>` : ""}
     </item>`).join("");
     body = `<?xml version="1.0" encoding="utf-8"?>
       <rss version="2.0"><channel>

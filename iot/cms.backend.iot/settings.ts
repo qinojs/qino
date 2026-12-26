@@ -28,16 +28,16 @@ function form(node: Node, adapter: Linked, row?: Provider) {
   const config = fields(adapter.schema ?? {});
   const prefix = `${node.id}-${adapter.name}-${row?.id ?? "new"}`;
   const hidden = config.map(({ schema }) => schema["x-html"]?.type === "hidden");
-  const rows = config.map(({ path, schema }) => {
+  const rows = config.map(({ path, schema }, index) => {
     let value: unknown = row?.config;
     for (const key of path) value = (value as Record<string, unknown> | undefined)?.[key];
-    const id = `${prefix}-config.${path.join(".")}`;
+    const name = path.join("."), id = `${prefix}-config.${name}`;
     const attrs = { ...schema["x-html"], id, autocomplete: schema.writeOnly ? "new-password" : "off" };
     const input = html.raw(toInput({ ...schema, "x-html": attrs }, {
-      name: "config." + path.join("."), value: schema.writeOnly ? "" : value, disabled: schema.readOnly,
+      name: "config." + name, value: schema.writeOnly ? "" : value, disabled: schema.readOnly,
     }));
-    if (schema["x-html"]?.type === "hidden") return input;
-    return field(id, schema.title ?? path.join("."), input);
+    if (hidden[index]) return input;
+    return field(id, schema.title ?? name, input);
   });
   return html.async`<form class=u2-stack data-provider-config data-adapter="${adapter.name}" data-provider="${row?.id}">
     ${rows.filter((_, index) => hidden[index])}

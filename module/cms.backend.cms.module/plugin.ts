@@ -83,18 +83,19 @@ async function renderOverview(node: Node, ctx: Ctx) {
   const trs = [];
   let total = 0;
   for (const modName of [...[...missing.keys()].sort(), ...contentModules(app)]) {
-    const row = missing.get(modName) ?? mods.get(modName);
+    const mod = mods.get(modName), absent = missing.get(modName);
+    const row = absent ?? mod;
     if (!row) continue;
     total++;
     const type = modType(modName);
     types.add(type);
     u.searchParams.set("mod", modName);
     const icon = moduleIcon(app.modules.get(modName));
-    const acc = mods.get(modName)?.cms_access, own = ownAccess(app, modName);
+    const acc = mod?.cms_access, own = ownAccess(app, modName);
     trs.push(html`<tr data-type="${type}" u2-href>
-      <td style="padding-right:0">${missing.has(modName) ? html`<u2-ico icon=warning title="${lMissing}" style="color:var(--red)">⚠</u2-ico>`
+      <td style="padding-right:0">${absent ? html`<u2-ico icon=warning title="${lMissing}" style="color:var(--red)">⚠</u2-ico>`
         : icon ? html`<svg style="display:block" width=16 height=16>${icon}</svg>` : ""}
-      <td><a href="${u.search}">${modName}</a>${missing.has(modName) ? html` <small>${lMissing}</small>` : ""}
+      <td><a href="${u.search}">${modName}</a>${absent ? html` <small>${lMissing}</small>` : ""}
       <td>${type}
       <td style="text-align:right" data-value="${row.used}">${Number(row.used) || ""}
       <td data-value="${acc ?? own}">${stdWord(acc, own)}

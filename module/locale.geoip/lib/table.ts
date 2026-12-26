@@ -160,9 +160,12 @@ export class Table {
    *  (`::ffff:1.2.3.4`) counts as IPv4. */
   country(ip: string): string | undefined {
     if (!this.#ranges) return;
-    const v4 = ip.includes(".") ? ip4(ip.replace(/^(0*:)+ffff:/i, "")) : undefined;
-    if (v4 !== undefined) return this.#codes[this.#ranges.v4.find(v4)];
-    const v6 = ip.includes(":") && !ip.includes(".") ? ip6(ip) : undefined;
-    if (v6 !== undefined) return this.#codes[this.#ranges.v6.find(v6)];
+    if (ip.includes(".")) {
+      const v4 = ip4(ip.replace(/^(0*:)+ffff:/i, ""));
+      if (v4 !== undefined) return this.#codes[this.#ranges.v4.find(v4)];
+    } else if (ip.includes(":")) {
+      const v6 = ip6(ip);
+      if (v6 !== undefined) return this.#codes[this.#ranges.v6.find(v6)];
+    }
   }
 }

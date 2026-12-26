@@ -66,7 +66,7 @@ const withId = (url: string, id: unknown) => {
   const [path, hash] = url.split("#", 2);
   return `${path}${path.includes("?") ? "&" : "?"}id=${encodeURIComponent(String(id ?? ""))}${hash ? "#" + hash : ""}`;
 };
-const width = (v: string) => /^\d+(\.\d+)?$/.test(v.trim()) ? v.trim() + "px" : v.trim().replace(/[;{}<>"]/g, "");
+const width = (v: string) => /^\d+(\.\d+)?$/.test(v) ? v + "px" : v.replace(/[;{}<>"]/g, "");
 const icon = (name: string, title: string) => `<u2-ico icon=${name} title="${hee(title)}">${hee(title)}</u2-ico>`;
 
 /** The query as the current user narrowed it. */
@@ -108,7 +108,8 @@ async function table(node: Node, q: Query, { page, pages, total, limit }: Paging
     if (f.str("link")) linkUrls.set(f, await pageUrl(node, f.str("link")));
     const text = await node.showText(f.name + "_title");
     const sort = f.is("sort") ? ` data-sort aria-sort=${q.sortedBy?.[0] === f.name ? (q.sortedBy[1] === "DESC" ? "descending" : "ascending") : "none"}` : "";
-    const style = f.str("width") ? ` style="width:${width(f.str("width"))}"` : "";
+    const w = f.str("width");
+    const style = w ? ` style="width:${width(w.trim())}"` : "";
     head += `<th data-f="${hee(f.name)}"${sort}${style}>` + (edit ? `<span contenteditable cmstxt=${text.id}>${text.plain().trim() ? text : hee(f.name)}</span>` : hee(text.plain().trim() || f.name));
   }
   if (actions) head += `<th colspan=${actions}>`;

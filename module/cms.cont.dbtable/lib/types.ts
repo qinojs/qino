@@ -54,7 +54,7 @@ const types: Record<string, Type> = {
     edit: (f, v, app) => `<div class=-html data-f="${hee(f.name)}" contenteditable>${sanitizeHtml(str(v), policyOf(app))}</div>`,
   },
   number: {
-    read: (_f, v) => hee(v),
+    read: text.read,
     edit: (f, v) => input(f, v, " type=number step=any"),
     toDb: empty,
   },
@@ -86,12 +86,12 @@ const types: Record<string, Type> = {
     toDb: (f, v) => !v ? (isInt(f) ? 0 : empty(f, "")) : isInt(f) ? Math.floor(Date.parse(v) / 1000) : v.replace("T", " "),
   },
   time: {
-    read: (_f, v) => hee(v),
+    read: text.read,
     edit: (f, v) => input(f, v, " type=time"),
     toDb: empty,
   },
   select: {
-    read: (f, v) => hee(choices(f).find(([k]) => k === str(v))?.[1] ?? str(v)),
+    read: (f, v) => hee(choices(f).find(([k]) => k === str(v))?.[1] ?? v),
     edit: (f, v) => `<select data-f="${hee(f.name)}"><option value="">${choices(f).map(([k, label]) =>
       `<option value="${hee(k)}"${k === str(v) ? " selected" : ""}>${hee(label)}`).join("")}</select>`,
     toDb: empty,

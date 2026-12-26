@@ -15,7 +15,7 @@ const cdata = (value: unknown) => "<![CDATA[" + String(value ?? "").replaceAll("
 /** Export only pages with ACF data. Import as drafts so the destination can review IDs and templates. */
 export async function exportAcfWxr(app: App, lang = app.languages.def) {
   const url = await app.url();
-  const creator = new URL(url).hostname;
+  const { hostname: creator, pathname: appUrl } = new URL(url);
   const defs = await definitions(app);
   const groups = expand(defs);
   const taxonomies = fieldTaxonomies(groups.flatMap(group => group.fields));
@@ -85,7 +85,7 @@ export async function exportAcfWxr(app: App, lang = app.languages.def) {
     const inherited = files.filter(row => row.access == null);
     const readable = new Set<number>();
     if (inherited.length) {
-      const guest = await Ctx.create(app, new Request(url), { appUrl: new URL(url).pathname });
+      const guest = await Ctx.create(app, new Request(url), { appUrl });
       guest.sess = await app.sessions.load();
       guest.lang = lang;
       try {

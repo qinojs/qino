@@ -31,7 +31,10 @@ async function here(node: Node) {
   return (params?: Record<string, unknown>) => backend.toUrl(url, params);
 }
 
-const idOf = (value: unknown) => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 0;
+function idOf(v: unknown) {
+  const id = Number(v);
+  return Number.isSafeInteger(id) && id > 0 ? id : 0;
+}
 
 /** The form fields, if the post is ours. */
 function posted(ctx: Ctx): Record<string, unknown> | undefined {

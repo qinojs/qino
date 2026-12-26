@@ -906,8 +906,8 @@ export class JassHub {
         const baseScore = hoseScore(current.hand);
         let bestMove: { handIdx: number; tableIdx: number; score: number } | null = null;
         for (let hi = 0; hi < current.hand.length; hi++) {
+          const testHand = [...current.hand];
           for (let ti = 0; ti < table.pile.length; ti++) {
-            const testHand = [...current.hand];
             testHand[hi] = table.pile[ti].card;
             const sc = hoseScore(testHand);
             if (sc > (bestMove?.score ?? baseScore)) bestMove = { handIdx: hi, tableIdx: ti, score: sc };
@@ -919,7 +919,7 @@ export class JassHub {
           current.hand = sortHand(current.hand, table.deck);
           table.pile[bestMove.tableIdx] = laid(given, current);
           table.banner = `${current.name} tauscht`;
-          if (hoseScore(current.hand) >= 31) {
+          if (bestMove.score >= 31) {
             this.#finishHoseRound(table, current.id);
             break;
           }

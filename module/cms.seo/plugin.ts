@@ -82,9 +82,10 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       (await Promise.all((await node.children({ type: "c" })).values().map(async (c) => [c, ...await conts(c)]))).flat();
     for await (const page of publicPages(await cms(app).node(1))) {
       const file = await page.cms.image(page, { use: "share" });
-      urls.push({ url: await addresses(page), lastmod: changed.get(page.id), image: file && ctx.req.url.origin + await file.url() });
+      const lastmod = changed.get(page.id);
+      urls.push({ url: await addresses(page), lastmod, image: file && ctx.req.url.origin + await file.url() });
       for (const cont of await conts(page)) {
-        if (await hasOwnUrl(cont) && await cont.isPublic() && await cont.isOnline()) urls.push({ url: await addresses(cont), lastmod: changed.get(page.id) });
+        if (await hasOwnUrl(cont) && await cont.isPublic() && await cont.isOnline()) urls.push({ url: await addresses(cont), lastmod });
       }
     }
   }, { signal });

@@ -217,8 +217,9 @@ export async function install({ app }: { app: App }): Promise<void> {
     // an offer on the product is a discount with its days
     if (await has("shop_discount") && productCols.has("price_special_offer")) {
       for (const p of products) {
-        if (Number(p.price_special_offer) > 0 && Number(p.price_special_offer) < Number(p.price)) { // 0: none
-          await db.table("shop_discount").insert({ node_id: p.id, factor: Number(p.price_special_offer) / Number(p.price), start: time(p.price_special_offer_start), end: time(p.price_special_offer_end) });
+        const offer = Number(p.price_special_offer);
+        if (offer > 0 && offer < Number(p.price)) { // 0: none
+          await db.table("shop_discount").insert({ node_id: p.id, factor: offer / Number(p.price), start: time(p.price_special_offer_start), end: time(p.price_special_offer_end) });
         }
       }
     }
@@ -338,11 +339,12 @@ export async function install({ app }: { app: App }): Promise<void> {
           config.options = config.shp3_opt;
           delete config.shp3_opt;
         }
-        const rate = Number(i.vat_rate ?? oldRate), unit = price(i.price, rate), amount = Math.round(unit * Number(i.quantity));
-        sums.push({ name: "", quantity: Number(i.quantity), price: unit, taxRate: rate });
+        const rate = Number(i.vat_rate ?? oldRate), unit = price(i.price, rate);
+        const quantity = Number(i.quantity), amount = Math.round(unit * quantity);
+        sums.push({ name: "", quantity, price: unit, taxRate: rate });
         await lines.insert({
           id: i.id, order_id: o.id, sort: ++sort, key: "", product_id: i.product_id, variant_id: variant, name: i.title,
-          description: plain(i.description), quantity: Number(i.quantity), price: unit, tax_rate: rate,
+          description: plain(i.description), quantity, price: unit, tax_rate: rate,
           amount, data: Object.keys(config).length ? JSON.stringify(config) : null,
         });
       }
