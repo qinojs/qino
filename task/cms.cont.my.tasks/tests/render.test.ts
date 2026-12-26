@@ -208,7 +208,7 @@ test("a blocked task is quieter and says what for, until that is done", () => wi
   await depend(app, 7, id, other);
   const out = await render(app, 7);
   assertStringIncludes(out, `<li data-id=${id} data-repeat="" class="-blocked">`);
-  assertStringIncludes(out, "waiting for &lt;answer&gt;</small>");
+  assertStringIncludes(out, `title="waiting for &lt;answer&gt;"`);
   assertEquals((await render(app, 7, { guest: true })).includes("-blocked"), false);
   await set(app, 7, other, { done: true });
   assertEquals((await render(app, 7)).includes("-blocked"), false);

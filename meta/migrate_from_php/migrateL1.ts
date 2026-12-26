@@ -142,7 +142,7 @@ export async function migrateL1(app: App): Promise<void> {
       table, where: String(old.addWhere ?? ""), limit: Number(old.limit) || 20, order: orders.join(", "),
       search: String(old.searchValue ?? ""), search_reset: on(old["clean search on reload"]),
       delete: on(old.deletable), copy: on(old.copyable), export: on(old["export button"]), detail_page: String(old.detailLink ?? ""),
-      field_order: [...sorted, ...[...rename.values()].filter((n) => !sorted.includes(n))].join(","),
+      field_order: [...sorted, ...rename.values().filter((n) => !sorted.includes(n))].join(","),
       fields,
     };
     for (const [a, n] of rename) await app.db.exec`UPDATE page_text SET name = ${`${n}_title`} WHERE page_id = ${node.id} AND name = ${`field_${a}`}`;

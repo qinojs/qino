@@ -158,10 +158,10 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
     <div class=-row>
       <span class=-check>${parted ? html`<button type=button class="u2-unstyle -fold" data-act=fold aria-expanded=${!shut} title="${l.below}" aria-label="${l.below}"></button>` : ""}<input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id)}</span>
       ${guest ? plain(task) : html`${mark(task)}
-      <textarea class=-title rows=1 required aria-label="${l.title}">${task.title}</textarea>
+      <textarea class=-title rows=1 required aria-label="${l.title}"${waiting.has(task.id) && !task.done ? html` title="${waiting.get(task.id)}"` : ""}>${task.title}</textarea>
       <span class=-side>
         ${parted ? at(task.id) : ""}
-        ${waiting.has(task.id) && !task.done ? html`<button type=button class="u2-unstyle -waiting" data-act=edit data-field=dependencies title="${waiting.get(task.id)}"><small>${waiting.get(task.id)}</small></button>` : ""}
+        ${waiting.has(task.id) && !task.done ? html`<button type=button class="u2-unstyle -waiting" data-act=edit data-field=dependencies title="${waiting.get(task.id)}" aria-label="${waiting.get(task.id)}"><u2-ico icon=hourglass_empty>⏳</u2-ico></button>` : ""}
         ${task.description ? html`<button type=button class="u2-unstyle -noted" data-act=note aria-expanded=false title="${gist(task.description)}" aria-label="${l.description}"><u2-ico icon=notes>≡</u2-ico></button>` : ""}
         ${task.estimate ? html`<button type=button class="u2-unstyle -estimate" data-act=edit data-field=estimate title="${l.estimate}"><small>${estimate(task.estimate)}</small></button>` : ""}
         ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who${task === next ? " -next" : ""}" data-act=edit data-field=usr_id title="${l.responsible}${task === next ? ` · ${l.next}` : ""}"><small>${task.usr_id ? who.get(task.usr_id) : l.nobody}${task.usr_id && !task.done && (task === next || parent === top) ? since(task) : ""}</small></button>`}

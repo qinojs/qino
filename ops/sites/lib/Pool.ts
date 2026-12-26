@@ -201,7 +201,7 @@ export class Pool {
       await symlink("../../" + SHARED, dir + "cache/uncdn").catch(() => {}); // is there
       for (const store of [ROOT + "module/store.json", ...stores]) app.stores.add(store);
       const offers = await app.stores.offers();
-      for (const module of [starter, ...PARTS, ...ai ? AI_PARTS : [], ...[...offers.keys()].filter(isTheme)]) {
+      for (const module of [starter, ...PARTS, ...ai ? AI_PARTS : [], ...offers.keys().filter(isTheme)]) {
         const store = offers.get(module);
         if (!store) throw new Error(`No store offers "${module}"`);
         store.add(module);

@@ -88,14 +88,10 @@
   .-noted {
     opacity: .7;
   }
-  /* blocked by another task: quieter, until that is done */
+  /* blocked by another task: quieter and a little smaller, until that is done */
   .-blocked > .-row .-title {
+    font-size: .9em;
     opacity: .5;
-  }
-  .-side > .-waiting {
-    max-inline-size: 18rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   /* the step someone is at */
   .-next,
@@ -131,7 +127,7 @@
       margin-block-start: 0;
     }
   }
-  :is(.-repeat, .-shared, .-noted) u2-ico {
+  :is(.-repeat, .-shared, .-noted, .-waiting) u2-ico {
     --size: .85em;
   }
   .-priority {
