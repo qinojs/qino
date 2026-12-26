@@ -1,4 +1,5 @@
 import { html, Output } from "@qino/qino";
+import { file as identityFile } from "@qino/qino/identity";
 import { linkedTask } from "@qino/qino/task";
 import * as u2 from "@qino/qino/u2";
 
@@ -15,12 +16,17 @@ const CSS = "body{min-height:0;margin:0;padding:1rem;box-sizing:border-box}";
  */
 export async function linkPage(ctx: Ctx, name: string, { render, list }: { render: Render; list: Render }): Promise<never> {
   const { app, req, res } = ctx, t = app.t.in(name), task = await linkedTask(ctx);
-  if (!task) return u2.page(ctx, await t`This link is no longer valid`, html``, { status: 404 });
+  if (!task) return u2.page(ctx, await t`This link is no longer valid`, html`<p>${await t`Please ask whoever sent it to you for a new one.`}</p>`, { status: 404 });
   // what the block asks of its node: the app, and the task it is set to
   const node = { app, settings: { task: () => task } } as unknown as Node;
-  if ("list" in req.query) throw new Output(String(await list(node, { ctx, vars: { done: "done" in req.query } })), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store" } });
+  if ("list" in req.query) throw new Output(String(await list(node, { ctx, vars: { done: "done" in req.query, guest: true } })), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store" } });
 
-  await u2.identity(ctx).catch(() => {}); // the look is a nicety
+  // the look is a nicety; in a frame, the site around has its own logo
+  const framed = req.header("sec-fetch-dest") === "iframe";
+  const [logo] = await Promise.all([
+    framed ? undefined : identityFile(app, "logo").then((file) => file?.url({ h: 96 })).catch(() => undefined),
+    u2.identity(ctx).catch(() => {}),
+  ]);
   u2.assets(ctx, ["u2/auto.js", "css/norm/norm.css", "css/base/base.css", "css/classless/variables.css", "css/classless/classless.css"]);
   const doc = res.html, pub = `${req.moduleUrl}${name}/pub/`;
   doc.inlineStyles.add(CSS);
@@ -30,6 +36,6 @@ export async function linkPage(ctx: Ctx, name: string, { render, list }: { rende
   doc.meta.robots = "noindex, nofollow";
   res.headers.set("Referrer-Policy", "no-referrer");
   res.csp["frame-ancestors"] = { "*": true };
-  doc.content = html`<main qcms-mod=cont.my.tasks.link>${await render(node, { ctx })}</main>`.html;
+  doc.content = html`<main qcms-mod=cont.my.tasks.link>${await render(node, { ctx, vars: { guest: true } })}${logo ? html`<img class=-logo src="${logo}" alt="">` : ""}</main>`.html;
   throw new Output();
 }

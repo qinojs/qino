@@ -43,7 +43,7 @@
   "Priority: {0}": "Priorität: {0}",
   "Estimate": "Aufwand",
   "Close": "Schliessen",
-  "Tasks below": "Unter-Tasks",
+  "Tasks below": "Unteraufgaben",
   "Up next": "Als Nächstes",
   "Undo": "Rückgängig",
   "Deleted: {0}": "Gelöscht: {0}",
@@ -53,5 +53,14 @@
   "Take the link back? Who has it can no longer open the task.": "Link zurückziehen? Wer ihn hat, kann die Aufgabe nicht mehr öffnen.",
   "Who is the link for? Anyone who has it can edit this task and the ones below it.": "Für wen ist der Link? Wer ihn hat, kann diese Aufgabe und alle darunter bearbeiten.",
   "Copy it now: it is not shown again.": "Jetzt kopieren: Er wird nicht mehr angezeigt.",
-  "This link is no longer valid": "Dieser Link ist nicht mehr gültig"
+  "This link is no longer valid": "Dieser Link ist nicht mehr gültig",
+  "Please ask whoever sent it to you for a new one.": "Bitte frag die Person, die ihn dir geschickt hat, nach einem neuen.",
+  "by {0}": "bis {0}",
+  "For you": "Für dich",
+  "Open": "Öffnen",
+  "Hello {0}.": "Hallo {0}.",
+  "Nothing waits for you at the moment.": "Im Moment wartet nichts auf dich.",
+  "New task or question": "Neue Aufgabe oder Frage",
+  "Description and answer": "Beschreibung und Antwort",
+  "What is marked “For you” waits for you: open it, write your answer in, and press “Done”.": "Was mit «Für dich» markiert ist, wartet auf dich: Öffne es, schreib deine Antwort hinein und drück «Erledigt»."
 }

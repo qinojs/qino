@@ -73,3 +73,8 @@ export function guest(ctx: Ctx): Promise<void> | undefined {
 /** The task the guest signed in came for; 0 for anyone else. */
 export const linkedTask = async (ctx: Ctx): Promise<number> =>
   ctx.statelessAuth ? Number(await ctx.app.db.one`SELECT task_id FROM task_link WHERE usr_id = ${ctx.userId}` ?? 0) : 0;
+
+/** Who gets what the guest signed in adds: the one responsible for the task they came for, else who made it; undefined for anyone else. */
+export const host = async (ctx: Ctx): Promise<number | undefined> =>
+  ctx.statelessAuth ? Number(await ctx.app.db.one`SELECT CASE WHEN task.usr_id IN (0, ${ctx.userId}) THEN task.created_by ELSE task.usr_id END
+    FROM task_link JOIN task ON task.id = task_link.task_id WHERE task_link.usr_id = ${ctx.userId}` ?? 0) || undefined : undefined;

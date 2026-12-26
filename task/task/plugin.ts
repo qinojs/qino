@@ -1,7 +1,7 @@
 import { Access, ApiError, Output, s } from "@qino/qino";
 
 import { access, add, claim, EDIT, forget, get, grant, grants, people, purge, recent, remove, restore, set, tasks } from "./mod.ts";
-import { dropGuest, guest, link, links, PATH, unlink } from "./links.ts";
+import { dropGuest, guest, host, link, links, PATH, unlink } from "./links.ts";
 
 import type { ApiTree, App, Ctx, DbEvents, Params } from "@qino/qino";
 import type { Jobs } from "@qino/qino/cron";
@@ -36,7 +36,7 @@ export const api: ApiTree = {
       access: Access.USER,
       input: s.object({ title: s.string(), due, parent_id }),
       execute: async ({ title, due, parent_id }: Params, ctx: Ctx) => {
-        const id = await add(ctx.app, ctx.userId, { title: String(title), due: due as string, parent_id: parent_id as number });
+        const id = await add(ctx.app, ctx.userId, { title: String(title), due: due as string, parent_id: parent_id as number, usr_id: await host(ctx) });
         if (!id) throw notFound();
         return { id };
       },

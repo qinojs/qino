@@ -98,6 +98,7 @@ test("a link: its guest works on that task only, nothing else of the app, until 
     assertEquals(await set(app, 7, top, { usr_id: 7 }), true);
     const below = Number(await app.db.one`SELECT id FROM task WHERE title = 'below'`);
     assertEquals(Number((await get(app, 7, below))!.created_by), Number(guest.id));
+    assertEquals(Number((await get(app, 7, below))!.usr_id), 7); // for who is responsible for the shared task, not for the guest
 
     assertEquals([await unlink(app, 99, id), await unlink(app, 7, id)], [false, true]);
     assertEquals((await call("task/tasks"))[0], 401);

@@ -22,7 +22,11 @@
   /* folds the tasks below in; in the space every row leaves, out of the flow: the checkboxes stay in line */
   .-fold {
     position: absolute;
+    inset-block-start: .2rem;
     inset-inline-start: 0;
+    display: grid;
+    place-items: center;
+    block-size: 2rem;
     inline-size: 1rem;
     min-inline-size: 0;
     text-align: center;
@@ -67,6 +71,8 @@
   /* what stands beside the title wraps as one, to the end of the line below */
   .-side {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
     gap: .5rem;
     align-items: center;
     margin-inline-start: auto;
@@ -167,12 +173,17 @@
   }
   /* buttons and an empty date only where the pointer or the focus is; they keep their place, so nothing jumps */
   @media (hover: hover) {
-    .-side > button:not([data-field]),
-    .-due[value=""] {
+    :not([data-guest] *):is(.-side > button:not([data-field], .-noted), .-due[value=""]) {
       opacity: 0;
     }
-    .-row:is(:hover, :focus-within) > .-side > :is(button, .-due) {
+    .-row:is(:hover, :focus-within) > .-side > :is(button:not(.-noted), .-due) {
       opacity: 1;
+    }
+  }
+  /* without a pointer to hover: an empty date is set in the details, a task takes a line less */
+  @media (hover: none) {
+    .-due[value=""] {
+      display: none;
     }
   }
   /* changed, by anyone: blinks as it was, then as it is; a new one grows into its place, so the others don't jump */
@@ -198,9 +209,45 @@
       animation: none;
     }
   }
-  :is(.-done, .-leaving) > .-row .-title {
+  :is(.-done, .-leaving) > .-row :is(.-title, .-name) {
     text-decoration: line-through;
     opacity: .5;
+  }
+  /* for who came by a link: a title to open, what it is about right below */
+  .-what {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+  /* the checkbox beside the title, however much stands below that */
+  .-row:has(> .-what) {
+    align-items: start;
+  }
+  .-name {
+    text-align: start;
+    white-space: normal;
+    font: inherit;
+  }
+  .-gist {
+    margin: 0;
+    white-space: pre-line;
+    opacity: .8;
+  }
+  .-intro {
+    margin-block: .5rem 1rem;
+  }
+  mark {
+    padding: .1rem .5rem;
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--color, seagreen) 15%, transparent);
+    color: inherit;
+    font-size: .85em;
+    font-weight: 700;
+  }
+  .-logo {
+    display: block;
+    block-size: 2rem;
+    inline-size: auto;
+    margin: 3rem auto 0;
   }
   /* the task the block is set to, as its title */
   .-head {
@@ -217,14 +264,53 @@
     font-size: .85em;
     opacity: .7;
   }
-  /* the short fields three to a row (when; how much and who), the rest full width; one column on a small screen */
+  /* the details: a quiet sheet, thin lines, the way out always in sight at its end */
+  dialog:has(.-details) {
+    --color-line: color-mix(in srgb, currentColor 25%, transparent);
+    --gap-sheet: clamp(1rem, 4vw, 1.75rem);
+    box-sizing: border-box;
+    inline-size: min(44rem, 100% - 2rem);
+    padding: var(--gap-sheet) var(--gap-sheet) 0;
+    border: 0;
+    border-radius: .5rem;
+    box-shadow: 0 1rem 4rem rgb(0 0 0 / .3);
+    .-buttons {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 1;
+      margin-block-start: 1.25rem;
+      margin-inline: calc(-1 * var(--gap-sheet));
+      border-block-start: 1px solid var(--color-line);
+      padding: .75rem var(--gap-sheet);
+      background: inherit;
+    }
+    form {
+      background: inherit;
+    }
+  }
+  /* what is not the way out: as text; deleting apart from the rest */
+  .-details .-links button,
+  dialog:has(.-details) [value=delete] {
+    border-color: transparent;
+    padding-inline: .5rem;
+    background: none;
+    color: var(--color);
+    &:is(:hover, :focus-visible) {
+      background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+  }
+  dialog:has(.-details) [value=delete] {
+    order: -1;
+    margin-inline: -.5rem auto;
+    color: var(--red, #c62828);
+  }
+  /* the short fields three to a row (when; how much and who), the rest full width; two on a small screen */
   .-details {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: .75rem;
-    min-inline-size: min(32rem, 80vw);
+    gap: 1rem .75rem;
     @media (width < 36rem) {
-      grid-template-columns: 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   .-details > * {
@@ -233,24 +319,26 @@
   .-details > :has(> [name=due], > [name=time], > [name=repeat], > label > [name=priority], > [name=estimate], > [name=usr_id]) {
     grid-column: auto;
   }
-  /* the priority's choices in a cell like the fields beside it */
-  .-details > fieldset:has([name=priority]) {
-    align-content: start;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    legend {
-      padding: 0;
-      margin-block-end: .25rem;
-    }
+  /* a name small above its field or group, all alike */
+  .-details > label,
+  .-details legend {
+    font-size: .85em;
+    color: color-mix(in srgb, currentColor 70%, transparent);
   }
-  .-details label {
+  .-details > label {
     display: grid;
+    align-content: start;
     gap: .25rem;
+    > * {
+      font-size: 1rem;
+      color: var(--color-text, CanvasText);
+    }
   }
   .-details u2-rte {
     --u2-rte-toolbar: bold italic link bullets numbers;
     min-block-size: 6rem;
+    border-radius: var(--radius, .25rem);
+    background: Field;
   }
   .-details :is(input:not([type=checkbox], [type=radio]), select) {
     inline-size: 100%;
@@ -259,18 +347,29 @@
   .-details .-saved {
     animation: task-saved 1.5s ease-out;
   }
-  /* the groups side by side, as many as fit */
+  /* the groups side by side, as many as fit, without a frame */
   .-details fieldset {
     display: flex;
     flex-wrap: wrap;
+    align-content: start;
     gap: .25rem 1rem;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    legend {
+      margin-block-end: .25rem;
+      padding: 0;
+    }
   }
   .-details fieldset label {
     display: block;
   }
+  .-details fieldset:has([name=priority]) {
+    column-gap: .6rem;
+  }
   /* the title is what the task is: it stands out, like a heading */
   .-details [name=title] {
-    font-size: 1.3em;
+    font-size: 1.3rem;
     font-weight: 600;
   }
   /* the task above, a way up */
@@ -282,25 +381,49 @@
   /* the links: one to a line, a new one with its url */
   .-details .-links {
     flex-direction: column;
-    align-items: start;
+    align-items: stretch;
+    > div {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .25rem .5rem;
+    }
+    [data-unlink] {
+      margin-inline-start: auto;
+    }
+    .-link {
+      align-self: start;
+      margin-inline-start: -.5rem;
+    }
   }
   /* the tasks below: one to a line, the done ones struck through; many scroll */
   .-details .-below {
     flex-direction: column;
     flex-wrap: nowrap;
+    gap: 0;
     max-block-size: 15rem;
     overflow-y: auto;
-    /* the title a link, as it opens it: ticking is the box's */
+    > div {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      border-block-start: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+      padding-block: .35rem;
+    }
+    /* the title opens it: ticking is the box's */
     [data-open] {
+      flex: 1;
+      display: flex;
+      justify-content: space-between;
       font: inherit;
       text-align: start;
-      color: var(--color);
-      text-decoration: underline;
+      white-space: normal;
       &::after {
-        content: " ›";
+        content: "›";
+        opacity: .6;
       }
       &:is(:hover, :focus-visible) {
-        color: var(--color-text);
+        color: var(--color);
       }
     }
     .-done {

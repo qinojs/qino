@@ -32,7 +32,9 @@ marked (`deleted`), with the ones below it, and in no list but `recent()`; a dai
 A link gives whoever has it access to one task and the ones below it, no login needed. Behind it stands a guest, an
 ordinary user in a group of its own: they show by the link's name, can be responsible, and go with the link when it is
 taken back. The link signs them in for the tasks only, nothing else of the app, and without a cookie. `cms.cont.my.tasks`
-has the page it leads to (`task/link?token=…`). The token is stored as a hash, so the url is shown once.
+has the page it leads to (`task/link?token=…`): plain, with what is for them marked, and nothing of how the work is
+organised (estimates, priorities, when someone last worked on it; the API still tells). What a guest adds is for the one
+responsible for the shared task. The token is stored as a hash, so the url is shown once.
 
 `due` is a date or a timestamp as the `calendar` module reads them; the open tasks one sees show there as a
 calendar source, a date as a whole day, a timestamp as a moment. A timestamp in a time zone may come without its

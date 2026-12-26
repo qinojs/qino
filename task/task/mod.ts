@@ -92,12 +92,12 @@ function stored(due: string): string | undefined {
   }
 }
 
-/** A new task, `usrId` responsible for it. Resolves with its id; undefined if they may not edit the parent, or for a due unreadable. */
-export async function add(app: App, usrId: number, { title, due = "", parent_id = 0 }: Change & { title: string }): Promise<number | undefined> {
+/** A new task, `usrId` responsible for it, or `usr_id` if they may edit the parent. Resolves with its id; undefined if they may not edit the parent, or for a due unreadable. */
+export async function add(app: App, usrId: number, { title, due = "", parent_id = 0, usr_id = usrId }: Change & { title: string }): Promise<number | undefined> {
   const at = stored(due);
   if (at === undefined || await access(app, usrId, parent_id) < EDIT) return;
-  const now = unixTime();
-  return Number(await app.db.table("task").insert({ usr_id: usrId, parent_id, title, description: "", due: at, repeat: "", priority: 0, estimate: 0, done: 0, created: now, created_by: usrId, changed: now, changed_by: usrId, deleted: 0 }));
+  const now = unixTime(), to = usr_id === usrId || await access(app, usr_id, parent_id) >= EDIT ? usr_id : usrId;
+  return Number(await app.db.table("task").insert({ usr_id: to, parent_id, title, description: "", due: at, repeat: "", priority: 0, estimate: 0, done: 0, created: now, created_by: usrId, changed: now, changed_by: usrId, deleted: 0 }));
 }
 
 /**

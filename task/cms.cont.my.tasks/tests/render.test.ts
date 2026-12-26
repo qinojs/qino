@@ -185,3 +185,19 @@ test("set to a task, only the tasks below it, under its title; who may not see i
   assertStringIncludes(other, "Nothing to do.");
   assertEquals(other.includes("class=-new"), false);
 }));
+
+test("who came by a link sees what is for them and what it is about, not how the work is organised", () => withApp(async (app) => {
+  const ada = Number(await app.db.table("usr").insert({ username: "ada", given_name: "Ada" }));
+  const guest = Number(await app.db.table("usr").insert({ username: "guest", given_name: "Bob" }));
+  const grp = Number(await app.db.table("grp").insert({ name: "Team" }));
+  for (const usr_id of [ada, guest]) await app.db.table("usr_grp").insert({ usr_id, grp_id: grp });
+  const top = (await add(app, ada, { title: "Site" }))!, ask = (await add(app, ada, { title: "Which <colour>?", parent_id: top, due: "2026-12-24" }))!;
+  await grant(app, ada, top, grp, EDIT);
+  await set(app, ada, ask, { description: "<p>For the head</p>", estimate: 45, priority: 100 });
+  assertStringIncludes(await render(app, guest, { guest: true }, top), "Nothing waits for you");
+
+  await set(app, ada, ask, { usr_id: guest });
+  const out = await render(app, guest, { guest: true }, top);
+  for (const text of ["Hello Bob.", "waits for you: open it", "<mark>For you</mark>", "Which &lt;colour&gt;?</button>", ">For the head</p>", "by Dec 24", "0 of 1 done"]) assertStringIncludes(out, text);
+  for (const text of ["-estimate", "-priority", "-shared", "data-act=add", "u2-time", "<textarea"]) assertEquals(out.includes(text), false, text);
+}));

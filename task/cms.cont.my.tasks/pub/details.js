@@ -10,7 +10,7 @@ const editor = () => Promise.all([import("@qino/u2/el/rte/rte.js").then(({ defau
 }), import("@qino/u2/js/rte/link.js").catch(() => {})]); // the inline editing of the cms may have brought its own
 
 /** What the details form holds of a task, by the task's own names; the due is put together of date and time. */
-const FIELDS = ["title", "description", "repeat", "priority", "estimate", "usr_id", "parent_id"];
+const FIELDS = ["description", "repeat", "priority", "estimate", "usr_id", "parent_id"];
 /** The estimates to pick from, in minutes. */
 const ESTIMATES = [15, 30, 60, 120, 240, 480, 960];
 /** Name the task in the address, or none, keeping whatever else the hash holds; no new history entry. */
@@ -22,7 +22,7 @@ const link = (id) => {
 
 /**
  * All of task `id` in one form over the block `el`, the field named `focus` focused: each change saved at once, or
- * the task deleted. `live` shows the list anew, `edit` opens another task, `remove` deletes one. Resolves false if nothing is left to show.
+ * the task deleted. Who came by a link gets what matters to them, and a button to mark it done. `live` shows the list anew, `edit` opens another task, `remove` deletes one. Resolves false if nothing is left to show.
  */
 export async function details(el, id, { focus, live, edit, remove }) {
   // from the server, not the list: a task done, or not in it, opens as well; one that can't, unlinked
@@ -33,6 +33,7 @@ export async function details(el, id, { focus, live, edit, remove }) {
     api.task.tasks.get({ parent_id: Number(id) }), api.task.tasks.get({ parent_id: Number(id), done: true }),
     parent !== top && parent !== "0" ? api.task.task[parent].get().catch(() => null) : null,
     api.headers.authorization ? null : api.task.task[id].links.get(), editor()]); // who came by a link makes none
+  const { guest } = el.dataset;
   const had = new Set(grants.map((g) => String(g.grp_id)));
   const form = document.createElement("div");
   form.className = "-details";
@@ -72,47 +73,39 @@ export async function details(el, id, { focus, live, edit, remove }) {
   const rte = document.createElement("u2-rte"), text = rte.appendChild(document.createElement("textarea"));
   text.name = "description";
   text.textContent = task.description;
-  field(lDesc, rte);
+  field(guest ? await t`Description and answer` : lDesc, rte);
   // a date, and a time if it is to be at one: in the zone it has, else the browser's
   const [date, time, zone] = dueParts(task.due);
   field(lDue, input("due", date, "date"));
-  field(lTime, input("time", time, "time"));
-  const rules = [["", lOnce], ["FREQ=DAILY", lDaily], ["FREQ=WEEKLY", lWeekly],
-    ["FREQ=MONTHLY", lMonthly], ["FREQ=YEARLY", lYearly]];
-  if (!rules.some(([rule]) => rule === task.repeat)) rules.push([task.repeat, task.repeat]);
-  field(lRepeat, select("repeat", rules, task.repeat));
-  // three levels, one click each, marked as in the list; one set finer elsewhere stays as it is
-  const levels = [["0", lNone, lNone], ["33", "!", lLow], ["67", "!!", lMed], ["100", "!!!", lHigh]];
-  const priority = String(task.priority), choices = group(lPrio);
-  if (!levels.some(([value]) => value === priority)) levels.push([priority, priority, priority]);
-  for (const [value, mark, name] of levels) {
-    const radio = Object.assign(document.createElement("input"), { type: "radio", name: "priority", value, defaultChecked: value === priority });
-    radio.setAttribute("aria-label", name);
-    choices.appendChild(Object.assign(document.createElement("label"), { title: name })).append(radio, " ", mark);
-  }
-  // a few durations to pick; one set otherwise stays as it is
-  const lasts = new Intl.DurationFormat(document.documentElement.lang || undefined, { style: "short" });
-  const spans = [0, ...ESTIMATES, ...task.estimate && !ESTIMATES.includes(task.estimate) ? [task.estimate] : []];
-  field(lEst, select("estimate", spans.map((min) =>
-    [String(min), min ? lasts.format({ hours: Math.floor(min / 60), minutes: min % 60 }) : lNone]), String(task.estimate)));
-  field(lResp, select("usr_id", [["0", lNoOne], ...people.map((p) => [String(p.id), p.name])], String(task.usr_id)));
-  const places = [[top, lTop]];
-  for (const other of el.querySelectorAll(".-tree [data-id]")) {
-    if (other.dataset.id === id || item?.contains(other)) continue; // not below itself
-    places.push([other.dataset.id, " ".repeat(ancestors(other) + 1) + other.querySelector(".-title").value]);
-  }
-  // where it is, even when that is not in the list: a select without it would move it
-  if (!places.some(([value]) => value === parent)) places.push([parent, above?.title ?? parent]);
-  field(lBelow, select("parent_id", places, parent));
-  const groups = el.querySelector("template.-groups").content.cloneNode(true);
-  for (const box of groups.querySelectorAll("input")) box.defaultChecked = had.has(box.name);
-  if (groups.firstElementChild) group(lShared, { name: "shared" }).append(groups);
-  // links for people without a login; one's url shows once, as it is made
-  if (links) {
-    const set = group(await t`Links`, { className: "-links" });
-    for (const link of links) set.append(linkRow(link, await t`Take back`));
-    const add = Object.assign(document.createElement("button"), { type: "button", className: "-link", textContent: await t`Create a link` });
-    set.append(add);
+  if (!guest || time) field(lTime, input("time", time, "time"));
+  if (!guest) {
+    const rules = [["", lOnce], ["FREQ=DAILY", lDaily], ["FREQ=WEEKLY", lWeekly],
+      ["FREQ=MONTHLY", lMonthly], ["FREQ=YEARLY", lYearly]];
+    if (!rules.some(([rule]) => rule === task.repeat)) rules.push([task.repeat, task.repeat]);
+    field(lRepeat, select("repeat", rules, task.repeat));
+    // three levels, one click each, marked as in the list; one set finer elsewhere stays as it is
+    const levels = [["0", "–", lNone], ["33", "!", lLow], ["67", "!!", lMed], ["100", "!!!", lHigh]];
+    const priority = String(task.priority), choices = group(lPrio);
+    if (!levels.some(([value]) => value === priority)) levels.push([priority, priority, priority]);
+    for (const [value, mark, name] of levels) {
+      const radio = Object.assign(document.createElement("input"), { type: "radio", name: "priority", value, defaultChecked: value === priority });
+      radio.setAttribute("aria-label", name);
+      choices.appendChild(Object.assign(document.createElement("label"), { title: name })).append(radio, " ", mark);
+    }
+    // a few durations to pick; one set otherwise stays as it is
+    const lasts = new Intl.DurationFormat(document.documentElement.lang || undefined, { style: "short" });
+    const spans = [0, ...ESTIMATES, ...task.estimate && !ESTIMATES.includes(task.estimate) ? [task.estimate] : []];
+    field(lEst, select("estimate", spans.map((min) =>
+      [String(min), min ? lasts.format({ hours: Math.floor(min / 60), minutes: min % 60 }) : lNone]), String(task.estimate)));
+    field(lResp, select("usr_id", [["0", lNoOne], ...people.map((p) => [String(p.id), p.name])], String(task.usr_id)));
+    const places = [[top, lTop]];
+    for (const other of el.querySelectorAll(".-tree [data-id]")) {
+      if (other.dataset.id === id || item?.contains(other)) continue; // not below itself
+      places.push([other.dataset.id, " ".repeat(ancestors(other) + 1) + other.querySelector(".-title").value]);
+    }
+    // where it is, even when that is not in the list: a select without it would move it
+    if (!places.some(([value]) => value === parent)) places.push([parent, above?.title ?? parent]);
+    field(lBelow, select("parent_id", places, parent));
   }
   // the tasks right below, open and done: ticked off here too, or opened
   if (openBelow.length || doneBelow.length) {
@@ -123,13 +116,23 @@ export async function details(el, id, { focus, live, edit, remove }) {
       below.appendChild(Object.assign(document.createElement("div"), { className: sub.done ? "-done" : "" })).append(box, " ", opener(sub.id, sub.title));
     }
   }
+  const groups = el.querySelector("template.-groups").content.cloneNode(true);
+  for (const box of groups.querySelectorAll("input")) box.defaultChecked = had.has(box.name);
+  if (groups.firstElementChild) group(lShared, { name: "shared" }).append(groups);
+  // links for people without a login; one's url shows once, as it is made
+  if (links) {
+    const set = group(await t`Links`, { className: "-links" });
+    for (const link of links) set.append(linkRow(link, await t`Take back`));
+    const add = Object.assign(document.createElement("button"), { type: "button", className: "-link", textContent: await t`Create a link` });
+    set.append(add);
+  }
 
   // each change is saved as it is made, one after the other, and the list behind shows it at once
   let saved, queue = Promise.resolve(), sheet, goTo;
   const values = (f) => {
-    const data = new FormData(f);
-    return { ...Object.fromEntries(FIELDS.map((key) => [key, data.get(key)])), title: data.get("title").trim(),
-      due: data.get("due") && data.get("time") ? `${data.get("due")}T${data.get("time")}` : data.get("due") };
+    const data = new FormData(f), due = data.get("due"), at = data.get("time");
+    return { title: data.get("title").trim(), ...Object.fromEntries(FIELDS.map((key) => [key, data.get(key)])),
+      due: due && at ? `${due}T${at}` : due };
   };
   const queued = (fn) => queue = queue.then(fn).catch(async (e) => {
     console.warn("task", e);
@@ -201,7 +204,8 @@ export async function details(el, id, { focus, live, edit, remove }) {
     buttons: [
       // the first one has the focus: closing, never deleting
       { title: lClose, type: "button", action() { this.element.close(); } },
-      { title: lDel, type: "button", action() { this.value = "delete"; this.element.close(); } },
+      ...guest && !task.done ? [{ title: lDone, value: "done", type: "button", action() { this.element.close(); } }] : [],
+      ...!guest || String(task.created_by) === guest ? [{ title: lDel, value: "delete", type: "button", action() { this.element.close(); } }] : [],
     ],
   });
   // after the dialog's own focus on its first button
@@ -216,6 +220,7 @@ export async function details(el, id, { focus, live, edit, remove }) {
     return false;
   }
   link(null);
+  if (chosen === "done") return void await api.task.task[id].patch({ done: true });
   if (chosen !== "delete") return false; // shown already
   await remove(id, sheet.elements.title.value);
 }
