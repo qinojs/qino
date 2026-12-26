@@ -1,0 +1,17 @@
+{
+  "name": "cms.cont.dashboard.tasks",
+  "description": "The most urgent tasks of a user of another qino site, to tick off; administrators only.",
+  "dependencies": [
+    "cms",
+    "task",
+    "u2"
+  ],
+  "files": [
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg"
+  ]
+}

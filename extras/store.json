@@ -6,6 +6,7 @@
     "cms.cont.dashboard.mail": {},
     "cms.cont.dashboard.quotes": {},
     "cms.cont.dashboard.system": {},
+    "cms.cont.dashboard.tasks": {},
     "cms.cont.jassen": {},
     "cms.ui.swizzard": {}
   }

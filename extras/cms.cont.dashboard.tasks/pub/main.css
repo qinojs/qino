@@ -1,0 +1,53 @@
+[qcms-mod="cont.dashboard.tasks"] {
+  .-head {
+    padding-block-end: 0;
+    font-size: .8em;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    a {
+      color: inherit;
+      opacity: .7;
+    }
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  label {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: .75em;
+    align-items: start;
+    padding-block: .3em;
+  }
+  input {
+    margin: .15em 0 0;
+  }
+  .-above {
+    display: block;
+    font-size: .8em;
+    opacity: .6;
+  }
+  .-priority {
+    font-weight: 700;
+    color: var(--color-red, firebrick);
+  }
+  time {
+    font-size: .85em;
+    font-variant-numeric: tabular-nums;
+    opacity: .7;
+  }
+  .-late {
+    color: var(--color-red, firebrick);
+    opacity: 1;
+  }
+  /* ticked off, on its way to the other site */
+  label:has(:disabled) {
+    text-decoration: line-through;
+    opacity: .4;
+  }
+  .-more {
+    opacity: .6;
+  }
+}

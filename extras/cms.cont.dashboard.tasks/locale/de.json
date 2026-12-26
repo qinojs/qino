@@ -1,0 +1,10 @@
+{
+  "Tasks": "Aufgaben",
+  "Only for administrators.": "Nur für Administratoren.",
+  "Set the address of the other site in this tile's settings, and an API key made there in core.keys, under its host name.": "Trage in den Einstellungen dieser Kachel die Adresse der anderen Site ein, und einen dort erstellten API-Schlüssel in core.keys, unter ihrem Hostnamen.",
+  "The tasks cannot be reached.": "Die Aufgaben sind nicht erreichbar.",
+  "Nothing to do.": "Nichts zu tun.",
+  "and {0} more": "und {0} weitere",
+  "Done": "Erledigt",
+  "Overdue": "Überfällig"
+}
