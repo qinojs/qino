@@ -61,7 +61,7 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
   const all = [...open, ...done], head = root ? all.find((task) => task.id === root) : undefined, kept = new Set(under.map(Number));
   const shown = root ? head ? all.filter((task) => kept.has(task.id)) : [] : all;
   const ids = [...shown, ...head ? [head] : []].map((task) => task.id), others = [...new Set([...shown.map((task) => task.usr_id), ...guest ? [me] : []])].filter((id) => id && (guest || id !== me));
-  const [shared, names, groups, below] = await Promise.all([
+  const [shared, names, groups, below, blocking] = await Promise.all([
     ids.length ? db.col`SELECT DISTINCT task_id FROM task_access WHERE ${sql.in("task_id", ids)}` : [],
     others.length ? db.query`SELECT id, username, given_name, family_name FROM usr WHERE ${sql.in("id", others)}` : [],
     db.query`SELECT id, name FROM grp WHERE id IN (SELECT grp_id FROM usr_grp WHERE usr_id = ${me}) AND type <> ${GROUP} ORDER BY name, id`,
@@ -70,6 +70,8 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
         SELECT parent_id, id, done, changed FROM task WHERE deleted = 0 AND ${sql.in("parent_id", ids)}
         UNION ALL SELECT sub.above, task.id, task.done, task.changed FROM task JOIN sub ON task.parent_id = sub.id WHERE task.deleted = 0
       ) SELECT above AS id, COUNT(*) AS n, SUM(CASE WHEN done > 0 THEN 1 ELSE 0 END) AS done, MAX(changed) AS changed FROM sub GROUP BY above` : [],
+    shown.some((task) => task.blocked) ? db.query<{ task_id: number; depends_on_id: number }>`SELECT task_id, depends_on_id FROM task_dependency JOIN task ON id = depends_on_id
+      WHERE done = 0 AND deleted = 0 AND ${sql.in("task_id", ids)} ORDER BY depends_on_id` : [],
   ]);
   const progress = new Map(await Promise.all(below.map(async (r) => {
     const id = Number(r.id), done = Number(r.done), n = Number(r.n);
@@ -86,6 +88,10 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
     done: await t`Done`, title: await t`Title`, due: await t`Due`, shared: await t`Shared`, through: await t`Shared with a task above`,
     add: await t`Add a task below`, overdue: await t`Overdue`, late: await t`Due after the task above`, responsible: await t`Responsible`, estimate: await t`Estimate`, description: await t`Description`, details: await t`Details`, nobody: await t`No one responsible`, next: await t`Up next`, below: await t`Tasks below`,
   };
+  // what a blocked task waits for, as far as one sees it
+  const titles = new Map(all.map((task) => [task.id, task.title])), hidden = blocking.length ? await t`a task not shared with you` : "";
+  const waiting = new Map(await Promise.all([...Map.groupBy(blocking, (b) => Number(b.task_id))].map(async ([id, list]) =>
+    [id, await t`waiting for ${list.map((b) => titles.get(Number(b.depends_on_id)) ?? hidden).join(", ")}`] as const)));
   // how a priority shows: as many marks as its level, named on hover
   const priority = await Promise.all([t`Low`, t`Medium`, t`High`].map((name) => t`Priority: ${name}`));
   const mark = (task: Task) => {
@@ -147,7 +153,7 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
   const items = (parent: number, above?: Task, sharedAbove = false): HtmlString[] => (children.get(parent) ?? []).map((task) => {
     const sharedHere = sharedIds.has(task.id), next = parent ? nextOf(parent) : undefined;
     const parted = children.has(task.id), shut = parted && !!closed[task.id];
-    const state = [task.done && (showDone ? "-done" : "-leaving"), shut && "-closed"].filter(Boolean).join(" ");
+    const state = [task.done && (showDone ? "-done" : "-leaving"), shut && "-closed", !guest && !task.done && task.blocked && "-blocked"].filter(Boolean).join(" ");
     return html`<li data-id=${task.id} data-repeat="${task.repeat}"${state ? html` class="${state}"` : ""}${task.done && !showDone ? html` style="--age:${unixTime() - task.done}s"` : ""}>
     <div class=-row>
       <span class=-check>${parted ? html`<button type=button class="u2-unstyle -fold" data-act=fold aria-expanded=${!shut} title="${l.below}" aria-label="${l.below}"></button>` : ""}<input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id)}</span>
@@ -155,6 +161,7 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
       <textarea class=-title rows=1 required aria-label="${l.title}">${task.title}</textarea>
       <span class=-side>
         ${parted ? at(task.id) : ""}
+        ${waiting.has(task.id) && !task.done ? html`<button type=button class="u2-unstyle -waiting" data-act=edit data-field=dependencies title="${waiting.get(task.id)}"><small>${waiting.get(task.id)}</small></button>` : ""}
         ${task.description ? html`<button type=button class="u2-unstyle -noted" data-act=note aria-expanded=false title="${gist(task.description)}" aria-label="${l.description}"><u2-ico icon=notes>≡</u2-ico></button>` : ""}
         ${task.estimate ? html`<button type=button class="u2-unstyle -estimate" data-act=edit data-field=estimate title="${l.estimate}"><small>${estimate(task.estimate)}</small></button>` : ""}
         ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who${task === next ? " -next" : ""}" data-act=edit data-field=usr_id title="${l.responsible}${task === next ? ` · ${l.next}` : ""}"><small>${task.usr_id ? who.get(task.usr_id) : l.nobody}${task.usr_id && !task.done && (task === next || parent === top) ? since(task) : ""}</small></button>`}

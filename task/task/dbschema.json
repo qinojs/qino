@@ -106,6 +106,28 @@
         "required": ["task_id", "grp_id", "access"]
       }
     },
+    "task_dependency": {
+      "description": "Which tasks a task depends on: it is blocked while one of them is open (finish to start)",
+      "additionalProperties": {
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "x-index": "primary",
+            "x-qg-parent": "task",
+            "x-qg-on-parent-delete": "cascade",
+            "description": "The task that depends on the other"
+          },
+          "depends_on_id": {
+            "type": "integer",
+            "x-index": "primary",
+            "x-qg-parent": "task",
+            "x-qg-on-parent-delete": "cascade",
+            "description": "The task to be done first"
+          }
+        },
+        "required": ["task_id", "depends_on_id"]
+      }
+    },
     "task_link": {
       "description": "A link to a task: who has it may edit the task and the tasks below it, as a guest user in a group of its own",
       "additionalProperties": {

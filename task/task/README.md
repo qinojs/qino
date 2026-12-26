@@ -14,6 +14,8 @@ await task.claim(app, usrId, id);          // take one nobody is responsible for
 await task.set(app, usrId, id, { repeat: "FREQ=YEARLY" }); // done then moves its due a year on
 await task.grant(app, usrId, id, grpId, task.EDIT);      // share it with a group of theirs, and the tasks below it; 0 takes it back
 await task.people(app, usrId, id);         // who may edit it, and so be responsible
+await task.depend(app, usrId, id, otherId); // blocked until the other one, anywhere, is done; false as the last takes it back
+await task.dependencies(app, usrId, id);   // the ones it depends on, open or done
 await task.tasks(app, usrId);              // the open ones they see, the due first, then the oldest
 await task.remove(app, usrId, id);         // with the tasks below it
 await task.restore(app, usrId, id);        // and back again, for 30 days
@@ -25,6 +27,11 @@ Access: `usr_id` is who is responsible for a task, they may edit it. Groups get 
 so far only 2 (`EDIT`). Access reaches the tasks below and only adds, so a user's access to a task is the
 highest on it or a task above it. When a user is deleted, the tasks only they saw go, the others stay with
 `usr_id` 0.
+
+A task can depend on others, anywhere (`task_dependency`): it is blocked while one of them is open. That is never stored, `tasks()`
+tells it as `blocked`. It holds for the task itself, not for the ones below it. A blocked one can't be claimed, but still be marked done by hand.
+An answer to wait for is a task too, e.g. one the customer is responsible for. A circle is refused. A deleted task blocks nothing,
+and a repeating one, done once, lets go of what depended on it.
 
 `changed` and `changed_by` tell when a task last changed and by whom, `created_by` who added it. A deleted task is only
 marked (`deleted`), with the ones below it, and in no list but `recent()`; a daily `cron` job deletes it for good after `KEEP`.
@@ -57,7 +64,7 @@ not set comes from the nearest task above.
 `description` is HTML as the editor wrote it, stored as it is: whoever shows it sanitizes it.
 
 API (`/api/task`, signed-in users, the tasks they see): `GET tasks` (`?done`, `?parent_id`), `POST tasks`, `GET task/:task`,
-`PATCH task/:task`, `DELETE task/:task`, `POST task/:task/restore`, `GET tasks/recent`, `GET`/`POST task/:task/links`, `DELETE task/:task/links/:link`, `POST task/:task/claim`, `GET task/:task/people`, `GET task/:task/access`, `PUT task/:task/access/:grp`, `GET stream` (server-sent events: a sign each time one of them
+`PATCH task/:task`, `DELETE task/:task`, `POST task/:task/restore`, `GET tasks/recent`, `GET`/`POST task/:task/links`, `DELETE task/:task/links/:link`, `POST task/:task/claim`, `GET task/:task/dependencies`, `PUT`/`DELETE task/:task/dependencies/:dependency`, `GET task/:task/people`, `GET task/:task/access`, `PUT task/:task/access/:grp`, `GET stream` (server-sent events: a sign each time one of them
 changes, for the browser; `watch(fn, signal)` in `pub/watch.js` listens to it, one connection per page).
 
 The page block `cms.cont.my.tasks` shows them as a tree to work on, `cms.cont.my.tasks.focus` the signed-in user's own,
@@ -82,4 +89,5 @@ What to tell an agent, e.g. in its `AGENTS.md` or `CLAUDE.md`:
 > Your tasks are in the qino MCP server. Work on those you are responsible for, or take one no one is (`usr_id` 0) with
 > `task_task_claim_post`; on a 409 pick another. Add your steps as tasks below it, mark each done as you finish it, with
 > what came out in its description. If you need a decision, add it as a task below and make the person who decides
-> responsible (`usr_id`); go on once it is done, the answer is in its description. At the end mark the task itself done.
+> responsible (`usr_id`), and let what waits for it depend on it (`task_task_dependencies_put`); go on once it is done, the answer is in its
+> description. Leave blocked tasks (`blocked` 1). At the end mark the task itself done.

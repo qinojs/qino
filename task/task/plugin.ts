@@ -1,6 +1,6 @@
 import { Access, ApiError, Output, s } from "@qino/qino";
 
-import { access, add, claim, EDIT, forget, get, grant, grants, people, purge, recent, remove, restore, set, tasks } from "./mod.ts";
+import { access, add, claim, depend, dependencies, EDIT, forget, get, grant, grants, people, purge, recent, remove, restore, set, tasks } from "./mod.ts";
 import { dropGuest, guest, host, link, links, PATH, unlink } from "./links.ts";
 
 import type { ApiTree, App, Ctx, DbEvents, Params } from "@qino/qino";
@@ -23,7 +23,7 @@ const notFound = () => new ApiError(404, "Not found");
 export const api: ApiTree = {
   tasks: {
     get: {
-      description: "The open tasks the current user sees: their own, the ones shared with their groups, and the tasks below them; the due first",
+      description: "The open tasks the current user sees: their own, the ones shared with their groups, and the tasks below them; the due first. blocked: 1 if it depends on one still open",
       query: s.object({
         done: s.optional(s.boolean()).describe("The done ones instead"),
         parent_id: s.optional(s.number()).describe("Only those right below this task; 0 for the top"),
@@ -118,12 +118,43 @@ export const api: ApiTree = {
       },
       claim: {
         post: {
-          description: "Take an open task no one is responsible for (usr_id 0), before working on it: of several asking at once, one gets it. 409 if it isn't free",
+          description: "Take an open task no one is responsible for (usr_id 0), before working on it: of several asking at once, one gets it. 409 if it isn't free, or is blocked by another task",
           access: Access.USER,
           execute: async ({ task }: Params, ctx: Ctx) => {
             if (!await get(ctx.app, ctx.userId, Number(task))) throw notFound();
-            if (!await claim(ctx.app, ctx.userId, Number(task))) throw new ApiError(409, "Not free: done, or someone is responsible for it");
+            if (!await claim(ctx.app, ctx.userId, Number(task))) throw new ApiError(409, "Not free: done, someone is responsible for it, or blocked by another task");
             return { ok: true };
+          },
+        },
+      },
+      dependencies: {
+        get: {
+          description: "The tasks this one depends on, to be done first, open or done (done: when, 0 while open); one without a title the current user may not see",
+          access: Access.USER,
+          execute: async ({ task }: Params, ctx: Ctx) => {
+            const list = await dependencies(ctx.app, ctx.userId, Number(task));
+            if (!list) throw notFound();
+            return list;
+          },
+        },
+        ":dependency": {
+          paramSchema: s.number(),
+          put: {
+            description: "Let the task depend on another one, anywhere: it is blocked until that is done, e.g. a question someone has to answer first. 409 if it would be a circle",
+            access: Access.USER,
+            execute: async ({ task, dependency: other }: Params, ctx: Ctx) => {
+              for (const id of [task, other]) if (!await get(ctx.app, ctx.userId, Number(id))) throw notFound();
+              if (!await depend(ctx.app, ctx.userId, Number(task), Number(other))) throw new ApiError(409, "A circle: that task is above this one, or depends on it itself");
+              return { ok: true };
+            },
+          },
+          delete: {
+            description: "Let the task no longer depend on that one",
+            access: Access.USER,
+            execute: async ({ task, dependency: other }: Params, ctx: Ctx) => {
+              if (!await depend(ctx.app, ctx.userId, Number(task), Number(other), false)) throw notFound();
+              return { ok: true };
+            },
           },
         },
       },
@@ -200,13 +231,13 @@ export const api: ApiTree = {
 /** Call `fn` as the tasks `usrId` sees change, or who they are shared with. Who writes doesn't wait for it. */
 function watch(app: App, usrId: number, fn: () => void, signal: AbortSignal) {
   const changed = ({ table, id, data }: DbEvents["table:update-after"]) => {
-    const taskId = table.name === "task" ? id : table.name === "task_access" ? data.task_id : 0;
+    const taskId = table.name === "task" ? id : table.name === "task_access" || table.name === "task_dependency" ? data.task_id : 0;
     if (taskId) access(app, usrId, Number(taskId), true).then((level) => { level >= EDIT && fn(); }).catch((e) => console.error("[task]", e));
   };
   app.db.on("table:insert-after", changed, { signal });
   app.db.on("table:update-after", changed, { signal });
   // what is gone no longer tells who saw it
-  app.db.on("table:delete-after", ({ table }) => { if (table.name === "task" || table.name === "task_access") fn(); }, { signal });
+  app.db.on("table:delete-after", ({ table }) => { if (["task", "task_access", "task_dependency"].includes(table.name)) fn(); }, { signal });
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {

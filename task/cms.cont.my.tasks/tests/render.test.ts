@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { App, fs } from "@qino/qino";
 import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
-import { add, EDIT, grant, set } from "@qino/qino/task";
+import { add, depend, EDIT, grant, set } from "@qino/qino/task";
 
 import { cms } from "../plugin.ts";
 
@@ -200,4 +200,16 @@ test("who came by a link sees what is for them and what it is about, not how the
   const out = await render(app, guest, { guest: true }, top);
   for (const text of ["Hello Bob.", "waits for you: open it", "<mark>For you</mark>", "Which &lt;colour&gt;?</button>", ">For the head</p>", "by Dec 24", "0 of 1 done"]) assertStringIncludes(out, text);
   for (const text of ["-estimate", "-priority", "-shared", "data-act=add", "u2-time", "<textarea"]) assertEquals(out.includes(text), false, text);
+}));
+
+test("a blocked task is quieter and says what for, until that is done", () => withApp(async (app) => {
+  const id = (await add(app, 7, { title: "build" }))!, other = (await add(app, 7, { title: "<answer>" }))!;
+  assertEquals((await render(app, 7)).includes("-blocked"), false);
+  await depend(app, 7, id, other);
+  const out = await render(app, 7);
+  assertStringIncludes(out, `<li data-id=${id} data-repeat="" class="-blocked">`);
+  assertStringIncludes(out, "waiting for &lt;answer&gt;</small>");
+  assertEquals((await render(app, 7, { guest: true })).includes("-blocked"), false);
+  await set(app, 7, other, { done: true });
+  assertEquals((await render(app, 7)).includes("-blocked"), false);
 }));

@@ -14,6 +14,7 @@
   "Estimate: {0} → {1}": "Aufwand: {0} → {1}",
   "Responsible: {0} → {1}": "Zuständig: {0} → {1}",
   "Moved": "Verschoben",
+  "Dependencies changed": "«Benötigt» geändert",
   "Done": "Erledigt",
   "Done, again {0}": "Erledigt, wieder am {0}",
   "Reopened": "Wieder geöffnet",

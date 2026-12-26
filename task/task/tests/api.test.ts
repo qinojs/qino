@@ -57,6 +57,15 @@ test("api: add, share with a group, hand over, and the group member edits", asyn
     assertEquals(titles(await as(7, "GET", "/tasks", { parent_id: top.id, done: true })), ["step"]);
     assertEquals((await as<{ title: string }>(7, "GET", `/task/${step.id}`)).title, "step");
     await assertRejects(() => as(8, "GET", `/task/${step.id}`));
+
+    // one that depends on another
+    const [build, answer] = [await as<{ id: number }>(7, "POST", "/tasks", { title: "build" }), await as<{ id: number }>(7, "POST", "/tasks", { title: "answer" })];
+    await as(7, "PUT", `/task/${build.id}/dependencies/${answer.id}`);
+    await assertRejects(() => as(7, "PUT", `/task/${answer.id}/dependencies/${build.id}`));
+    await assertRejects(() => as(8, "PUT", `/task/${build.id}/dependencies/${answer.id}`));
+    assertEquals(titles(await as(7, "GET", `/task/${build.id}/dependencies`)), ["answer"]);
+    await as(7, "DELETE", `/task/${build.id}/dependencies/${answer.id}`);
+    assertEquals(await as(7, "GET", `/task/${build.id}/dependencies`), []);
   } finally {
     await app.db.close();
     await fs.remove(dir, { recursive: true });

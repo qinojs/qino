@@ -81,11 +81,21 @@
     border-color: color-mix(in srgb, currentColor 25%, transparent);
   }
   .-who,
+  .-waiting,
   .-estimate,
   .-repeat,
   .-shared,
   .-noted {
     opacity: .7;
+  }
+  /* blocked by another task: quieter, until that is done */
+  .-blocked > .-row .-title {
+    opacity: .5;
+  }
+  .-side > .-waiting {
+    max-inline-size: 18rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   /* the step someone is at */
   .-next,
@@ -108,7 +118,7 @@
   .-through {
     opacity: .35;
   }
-  :is(.-who, .-estimate, .-repeat, .-shared, .-noted):is(:hover, :focus-visible) {
+  :is(.-who, .-waiting, .-estimate, .-repeat, .-shared, .-noted):is(:hover, :focus-visible) {
     opacity: 1;
   }
   .-noted[aria-expanded=true] {
@@ -393,6 +403,54 @@
     .-link {
       align-self: start;
       margin-inline-start: -.5rem;
+    }
+  }
+  /* the tasks it depends on: each to open or take off, then one input to pick or add */
+  .-details .-dependencies {
+    gap: .5rem;
+    > div {
+      position: relative;
+      flex: 1 1 14rem;
+    }
+    ul {
+      position: absolute;
+      z-index: 2;
+      inset-inline: 0;
+      max-block-size: 14rem;
+      overflow-y: auto;
+      border: 1px solid var(--color-line);
+      background: Canvas;
+      box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .2);
+    }
+    li {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: .4rem .6rem;
+      cursor: pointer;
+      &:is(:hover, [aria-selected=true]) {
+        background: color-mix(in srgb, currentColor 10%, transparent);
+      }
+    }
+    small {
+      opacity: .7;
+    }
+  }
+  .-dependency {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    max-inline-size: 100%;
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    padding: .15rem .6rem;
+    button {
+      font: inherit;
+      text-align: start;
+      white-space: normal;
+    }
+    &.-done {
+      opacity: .6;
     }
   }
   /* the tasks below: one to a line, the done ones struck through; many scroll */

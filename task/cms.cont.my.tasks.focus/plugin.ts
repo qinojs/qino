@@ -20,8 +20,8 @@ const settingsSchema = {
   },
 };
 
-/** Whether a task is one to focus on: one's own, with nothing open below it (then those are). Further reasons join here. */
-const focus = (task: Task, me: number, parents: Set<number>) => task.usr_id === me && !parents.has(task.id);
+/** Whether a task is one to focus on: one's own, not blocked by another, with nothing open below it (then those are). Further reasons join here. */
+const focus = (task: Task, me: number, parents: Set<number>) => task.usr_id === me && !task.blocked && !parents.has(task.id);
 
 /** The signed-in user's tasks most in need of attention, by `urgency()`; for no one else's eyes. Plain markup, no styles. */
 async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {

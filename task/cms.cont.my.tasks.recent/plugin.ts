@@ -58,6 +58,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     estimate: (old, now) => t`Estimate: ${old ? lasts.format(duration(Number(old))) : "–"} → ${now ? lasts.format(duration(Number(now))) : "–"}`,
     usr_id: (old, now) => t`Responsible: ${names.get(Number(old)) ?? "–"} → ${names.get(Number(now)) ?? "–"}`,
     parent_id: () => t`Moved`,
+    dependencies: () => t`Dependencies changed`,
     done: (_, now) => now.length > 1 ? t`Done, again ${day(now)}` : now ? t`Done` : t`Reopened`,
     deleted: (_, now) => now ? t`Deleted` : t`Restored`,
   };

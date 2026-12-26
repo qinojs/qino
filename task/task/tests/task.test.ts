@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { App, fs, unixTime } from "@qino/qino";
 import { assertEquals } from "@qino/qino/tests";
 
-import { access, add, claim, EDIT, get, grant, grants, level, purge, recent, remove, restore, set, tasks, urgency } from "../mod.ts";
+import { access, add, claim, depend, dependencies, EDIT, get, grant, grants, level, purge, recent, remove, restore, set, tasks, urgency } from "../mod.ts";
 
 import { logged } from "../log.ts";
 
@@ -272,4 +272,56 @@ test("the log: what one changes about a field within an hour is one entry, none 
   await app.db.exec`UPDATE task_log SET time = 5`;
   await purge(app);
   assertEquals(await told(8), []);
+}));
+
+test("a task is blocked while one it depends on is open; the tasks below it are not", () => withApp(async (app) => {
+  const make = async (title: string, parent_id = 0) => (await add(app, 7, { title, parent_id }))!;
+  const blocked = async () => (await tasks(app, 7)).filter((t) => t.blocked).map((t) => t.title).sort();
+  const site = await make("site"), build = await make("build", site), answer = await make("answer", site), ask = await make("ask", site);
+  const logo = await make("logo"), draft = await make("draft", logo);
+  assertEquals(await blocked(), []);
+  assertEquals([await depend(app, 7, site, answer), await depend(app, 7, answer, ask), await depend(app, 7, build, answer)], [true, true, true]);
+  assertEquals(await blocked(), ["answer", "build", "site"]);
+  await depend(app, 7, build, answer, false);
+  assertEquals(await blocked(), ["answer", "site"]);
+  await depend(app, 7, build, answer);
+  assertEquals((await dependencies(app, 7, site))!.map((n) => [n.title, Number(n.done)]), [["answer", 0]]);
+
+  // no circle: itself, one above, one that depends on it, directly, by way of others or of a task below
+  assertEquals(await depend(app, 7, site, site), false);
+  assertEquals(await depend(app, 7, build, site), false);
+  assertEquals(await depend(app, 7, ask, answer), false);
+  assertEquals(await depend(app, 7, ask, site), false);
+  assertEquals([await depend(app, 7, draft, build), await depend(app, 7, build, logo)], [true, false]);
+  await depend(app, 7, draft, build, false);
+
+  // no one claims it, until the last one it depends on is done, or gone
+  await set(app, 7, build, { usr_id: 0 });
+  assertEquals(await claim(app, 7, build), false);
+  await set(app, 7, answer, { done: true }); // blocked itself, by hand it can be done
+  assertEquals(await blocked(), []);
+  assertEquals(await claim(app, 7, build), true);
+  await set(app, 7, answer, { done: false });
+  assertEquals(await blocked(), ["answer", "build", "site"]);
+  await remove(app, 7, answer);
+  assertEquals(await blocked(), []);
+
+  // a repeating one counts as done each time
+  await set(app, 7, logo, { repeat: "FREQ=YEARLY", due: "2026-12-24" });
+  await depend(app, 7, build, logo);
+  assertEquals(await blocked(), ["build"]);
+  await set(app, 7, logo, { done: true });
+  assertEquals(await blocked(), []);
+  assertEquals((await recent(app, 7)).some((e) => e.field === "dependencies"), true);
+}));
+
+test("only between tasks one may edit; one no longer seen shows without its title", () => withApp(async (app) => {
+  const mine = (await add(app, 7, { title: "mine" }))!, other = (await add(app, 8, { title: "secret" }))!;
+  assertEquals([await depend(app, 7, mine, other), await depend(app, 8, mine, other)], [false, false]);
+  await app.db.table("task_dependency").insert({ task_id: mine, depends_on_id: other });
+  assertEquals((await dependencies(app, 7, mine))!.map((n) => n.title), [""]);
+  assertEquals(await dependencies(app, 8, mine), undefined);
+  await app.db.table("task").delete(other);
+  assertEquals(await dependencies(app, 7, mine), []);
+  assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM task_dependency`), 0);
 }));

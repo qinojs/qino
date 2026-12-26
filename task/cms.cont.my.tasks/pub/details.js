@@ -1,6 +1,7 @@
 import { api } from "@qino/pub/api.js";
 import { t as tAll } from "@qino/pub/t.js";
 import * as dialog from "@qino/u2/js/dialog/dialog.js";
+import { dependencies, dependenciesField } from "./dependencies.js";
 import { dueOf, HASH } from "./main.js";
 
 const t = tAll.in("cms.cont.my.tasks");
@@ -29,11 +30,11 @@ export async function details(el, id, { focus, live, edit, remove }) {
   const task = await api.task.task[id].get().catch((e) => (link(null), Promise.reject(e)));
   link(id);
   const item = el.querySelector(`.-tree [data-id="${id}"]`), top = el.dataset.root ?? "0", parent = String(task.parent_id);
-  const [people, grants, openBelow, doneBelow, above, links] = await Promise.all([api.task.task[id].people.get(), api.task.task[id].access.get(),
+  const { guest } = el.dataset;
+  const [people, grants, openBelow, doneBelow, above, links, needed] = await Promise.all([api.task.task[id].people.get(), api.task.task[id].access.get(),
     api.task.tasks.get({ parent_id: Number(id) }), api.task.tasks.get({ parent_id: Number(id), done: true }),
     parent !== top && parent !== "0" ? api.task.task[parent].get().catch(() => null) : null,
-    api.headers.authorization ? null : api.task.task[id].links.get(), editor()]); // who came by a link makes none
-  const { guest } = el.dataset;
+    api.headers.authorization ? null : api.task.task[id].links.get(), guest ? null : api.task.task[id].dependencies.get(), editor()]); // who came by a link makes none
   const had = new Set(grants.map((g) => String(g.grp_id)));
   const form = document.createElement("div");
   form.className = "-details";
@@ -106,6 +107,7 @@ export async function details(el, id, { focus, live, edit, remove }) {
     // where it is, even when that is not in the list: a select without it would move it
     if (!places.some(([value]) => value === parent)) places.push([parent, above?.title ?? parent]);
     field(lBelow, select("parent_id", places, parent));
+    form.append(await dependenciesField(needed));
   }
   // the tasks right below, open and done: ticked off here too, or opened
   if (openBelow.length || doneBelow.length) {
@@ -185,6 +187,7 @@ export async function details(el, id, { focus, live, edit, remove }) {
     init: (element) => {
       sheet = element.querySelector("form");
       saved = values(sheet);
+      if (needed) dependencies(sheet.querySelector(".-dependencies"), id, { queued, shown });
       element.addEventListener("click", (e) => {
         const made = e.target.closest(".-link"), gone = e.target.closest("[data-unlink]");
         if (made) queued(() => share(made));

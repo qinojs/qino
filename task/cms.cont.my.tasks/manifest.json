@@ -14,6 +14,7 @@
     "locale/de.json",
     "manifest.json",
     "plugin.ts",
+    "pub/dependencies.js",
     "pub/details.js",
     "pub/link.js",
     "pub/main.css",

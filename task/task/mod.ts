@@ -11,7 +11,8 @@ export type { Link } from "./links.ts";
 export { GROUP, link, linkedTask, links, PATH, unlink } from "./links.ts";
 export { next, valid } from "./repeat.ts";
 
-export type Task = { id: number; parent_id: number; usr_id: number; title: string; description: string; due: string; repeat: string; priority: number; estimate: number; done: number; created: number; created_by: number; changed: number; changed_by: number; deleted: number };
+export type Task = { id: number; parent_id: number; usr_id: number; title: string; description: string; due: string; repeat: string; priority: number; estimate: number; done: number; created: number; created_by: number; changed: number; changed_by: number; deleted: number;
+  /** 1 if it depends on one still open; only `tasks()` tells. */ blocked?: number };
 /**
  * What a caller may change. `done` true stamps the time, on the open tasks below it too, false opens only it again;
  * `parent_id` moves it; `usr_id` hands it to who is responsible, someone who may edit it already, or 0 to no one;
@@ -21,6 +22,8 @@ export type Task = { id: number; parent_id: number; usr_id: number; title: strin
 export type Change = { title?: string; description?: string; due?: string; repeat?: string; priority?: number; estimate?: number; done?: boolean; parent_id?: number; usr_id?: number };
 /** A change as `recent()` tells it, with the task as it is now. */
 export type Recent = Entry & Pick<Task, "title" | "deleted"> & { noted: number };
+/** A task another one depends on; no title if the user may not see it. */
+export type Dependency = Pick<Task, "id" | "title" | "done">;
 /** A group's access to a task and the tasks below it. */
 export type Grant = { grp_id: number; access: number };
 /** A user, by the name to show. */
@@ -66,7 +69,7 @@ export function urgency(task: Task, byId: Map<number, Task> = new Map()): number
  */
 export const tasks = async (app: App, usrId: number, { done = false, just = false, due, parent_id }: { done?: boolean; just?: boolean; due?: { start: string; end: string }; parent_id?: number } = {}): Promise<Task[]> =>
   !usrId ? [] : app.db.query<Task>`${seen(usrId)}
-    SELECT * FROM task WHERE id IN (SELECT id FROM seen) AND deleted = 0 AND ${done ? sql`done > 0` : just ? sql`(done = 0 OR done > ${unixTime() - JUST})` : sql`done = 0`}
+    SELECT task.*, CASE WHEN ${BLOCKED} THEN 1 ELSE 0 END AS blocked FROM task WHERE id IN (SELECT id FROM seen) AND deleted = 0 AND ${done ? sql`done > 0` : just ? sql`(done = 0 OR done > ${unixTime() - JUST})` : sql`done = 0`}
       ${due ? sql`AND due >= ${due.start} AND due < ${due.end}` : sql``}
       ${parent_id !== undefined ? sql`AND parent_id = ${parent_id}` : sql``}
     ORDER BY due = '', due, id`;
@@ -139,6 +142,7 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
     }
     if (due) {
       log(app, usrId, id, { done: ["", due] }); // done, and up again then
+      await app.db.exec`DELETE FROM task_dependency WHERE depends_on_id = ${id}`; // what waited for this time can go on
       return !!await app.db.table("task").update({ id, ...change, due, repeat: remaining(from, rule, due), done: 0, ...by });
     }
   }
@@ -156,14 +160,37 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
 
 /**
  * Take an open task no one is responsible for: of several asking at once, one gets it. Resolves false if it isn't
- * free, or `usrId` may not edit it.
+ * free, it is blocked, or `usrId` may not edit it.
  */
 export async function claim(app: App, usrId: number, id: number): Promise<boolean> {
-  if (!id || await access(app, usrId, id) < EDIT) return false;
+  if (!id || await access(app, usrId, id) < EDIT || await app.db.one`SELECT 1 FROM task WHERE id = ${id} AND ${BLOCKED}`) return false;
   const { affectedRows } = await app.db.exec`UPDATE task SET usr_id = ${usrId} WHERE id = ${id} AND usr_id = 0 AND done = 0`;
   if (!affectedRows) return false;
   log(app, usrId, id, { usr_id: [0, usrId] });
   return !!await app.db.table("task").update({ id, usr_id: usrId, changed: unixTime(), changed_by: usrId }); // again, for who listens to the table
+}
+
+/** The tasks a task depends on, open or done; undefined if `usrId` may not edit it. */
+export async function dependencies(app: App, usrId: number, id: number): Promise<Dependency[] | undefined> {
+  if (!id || await access(app, usrId, id) < EDIT) return;
+  return app.db.query<Dependency>`${seen(usrId)} SELECT id, CASE WHEN id IN (SELECT id FROM seen) THEN title ELSE '' END AS title, done
+    FROM task JOIN task_dependency ON depends_on_id = id WHERE task_id = ${id} AND deleted = 0 ORDER BY id`;
+}
+
+/**
+ * Let a task depend on another one, anywhere: it is blocked until that is done. `on` false takes it back. Resolves
+ * false if `usrId` may not edit both, or it would be a circle: the other is above this one, or depends on it, directly or by way of others.
+ */
+export async function depend(app: App, usrId: number, id: number, otherId: number, on = true): Promise<boolean> {
+  if (!id || !otherId || await access(app, usrId, id) < EDIT) return false;
+  if (on && (await access(app, usrId, otherId) < EDIT || await leads(app, otherId, id))) return false;
+  const table = app.db.table("task_dependency"), row = { task_id: id, depends_on_id: otherId };
+  const all = () => app.db.col`SELECT depends_on_id FROM task_dependency WHERE task_id = ${id} ORDER BY depends_on_id`;
+  const was = await all();
+  if (was.map(Number).includes(otherId) === on) return true;
+  await (on ? table.insert(row) : table.delete(row));
+  log(app, usrId, id, { dependencies: [was.join(), (await all()).join()] });
+  return true;
 }
 
 /** A task, open or done; undefined if `usrId` may not see it. */
@@ -264,6 +291,14 @@ async function below(app: App, id: number, ancestor: number): Promise<boolean> {
   return !!id && !!await app.db.one`${up(id)} SELECT 1 FROM up WHERE id = ${ancestor}`;
 }
 
+/** Whether task `id` can only be done after `to`: that is the same, a task below, or one those depend on, and so on. */
+async function leads(app: App, id: number, to: number): Promise<boolean> {
+  return !!await app.db.one`WITH RECURSIVE
+      steps(id, step) AS (SELECT task_id, depends_on_id FROM task_dependency UNION ALL SELECT parent_id, id FROM task WHERE done = 0 AND deleted = 0),
+      reached(id) AS (SELECT id FROM task WHERE id = ${id} UNION SELECT steps.step FROM steps JOIN reached ON steps.id = reached.id)
+    SELECT 1 FROM reached WHERE id = ${to}`;
+}
+
 /** The tasks below task `id`, at any depth, deleted ones too. */
 const under = (app: App, id: number) => app.db.col`WITH RECURSIVE sub(id) AS (SELECT id FROM task WHERE parent_id = ${id}
   UNION ALL SELECT task.id FROM task JOIN sub ON task.parent_id = sub.id) SELECT id FROM sub`;
@@ -272,6 +307,10 @@ const under = (app: App, id: number) => app.db.col`WITH RECURSIVE sub(id) AS (SE
 const seen = (usrId: number) => sql`WITH RECURSIVE seen(id) AS (SELECT id FROM task WHERE usr_id = ${usrId}
   UNION SELECT task_id FROM task_access WHERE grp_id IN (${groups(usrId)})
   UNION SELECT task.id FROM task JOIN seen ON task.parent_id = seen.id)`;
+
+/** Whether a row of `task` depends on one still open, as a condition. */
+const BLOCKED = sql`EXISTS (SELECT 1 FROM task_dependency JOIN task first ON first.id = task_dependency.depends_on_id
+  WHERE task_dependency.task_id = task.id AND first.done = 0 AND first.deleted = 0)`;
 
 /** Task `id` and the tasks above it, as the CTE `up`; none for a deleted one, unless `deleted`. */
 const up = (id: number, deleted = false) => sql`WITH RECURSIVE up(id, parent_id, usr_id) AS (SELECT id, parent_id, usr_id FROM task WHERE id = ${id} ${deleted ? sql`` : sql`AND deleted = 0`}
