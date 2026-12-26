@@ -21,14 +21,15 @@ const FAL = [
   ["fal-ai/ace-step", "ace-step"],
 ].map(([id, name]) => ({ id, name, capabilities: ["music"] }));
 
-/** `list`: where it lists all its models, if not at /models and /embeddings/models. */
+/** `list`: where it lists all its models, if not at /models and /embeddings/models.
+ *  `modelsDev`: its id at models.dev, where the domain doesn't tell, or not which of several (a subscription costs 0). */
 export const CATALOG: {
-  name: string; type: string; endpoint: string; console?: string; plainIds?: boolean; list?: string;
+  name: string; type: string; endpoint: string; console?: string; plainIds?: boolean; list?: string; modelsDev?: string;
   models?: { id: string; name?: string; capabilities: string[]; cost?: { input: number; output: number }; scores?: Record<string, number> }[];
 }[] = [
   { name: "api.openai.com", type: "openai", endpoint: "https://api.openai.com/v1", console: "https://platform.openai.com/api-keys" },
   { name: "api.anthropic.com", type: "openai", endpoint: "https://api.anthropic.com/v1", console: "https://console.anthropic.com/settings/keys" },
-  { name: "generativelanguage.googleapis.com", type: "gemini", endpoint: "https://generativelanguage.googleapis.com/v1beta/openai", console: "https://aistudio.google.com/apikey",
+  { name: "generativelanguage.googleapis.com", type: "gemini", endpoint: "https://generativelanguage.googleapis.com/v1beta/openai", console: "https://aistudio.google.com/apikey", modelsDev: "google",
     models: [{ id: "models/lyria-3.5", capabilities: ["music"] }] }, // its /models doesn't tell what a model does
   { name: "api.groq.com", type: "openai", endpoint: "https://api.groq.com/openai/v1", console: "https://console.groq.com/keys" },
   { name: "openrouter.ai", type: "openrouter", endpoint: "https://openrouter.ai/api/v1", console: "https://openrouter.ai/settings/keys", list: "/models?output_modalities=all" }, // else only text output
@@ -42,11 +43,11 @@ export const CATALOG: {
   { name: "api.deepinfra.com", type: "openai", endpoint: "https://api.deepinfra.com/v1/openai" },
   { name: "api.cerebras.ai", type: "openai", endpoint: "https://api.cerebras.ai/v1" },
   { name: "api.deepseek.com", type: "openai", endpoint: "https://api.deepseek.com/v1", console: "https://platform.deepseek.com/api_keys" },
-  { name: "dashscope-intl.aliyuncs.com", type: "openai", endpoint: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", console: "https://modelstudio.console.alibabacloud.com/" },
+  { name: "dashscope-intl.aliyuncs.com", type: "openai", endpoint: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", console: "https://modelstudio.console.alibabacloud.com/", modelsDev: "alibaba" },
   { name: "api.moonshot.ai", type: "openai", endpoint: "https://api.moonshot.ai/v1", console: "https://platform.moonshot.ai/console/api-keys" },
-  { name: "api.z.ai", type: "openai", endpoint: "https://api.z.ai/api/paas/v4", console: "https://z.ai/manage-apikey/apikey-list" },
+  { name: "api.z.ai", type: "openai", endpoint: "https://api.z.ai/api/paas/v4", console: "https://z.ai/manage-apikey/apikey-list", modelsDev: "zai" },
   { name: "api.cohere.ai", type: "openai", endpoint: "https://api.cohere.ai/compatibility/v1", console: "https://dashboard.cohere.com/api-keys" },
-  { name: "api.perplexity.ai", type: "openai", endpoint: "https://api.perplexity.ai", console: "https://www.perplexity.ai/account/api/keys", list: "/v1/models" }, // chat at /chat/completions
+  { name: "api.perplexity.ai", type: "openai", endpoint: "https://api.perplexity.ai", console: "https://www.perplexity.ai/account/api/keys", modelsDev: "perplexity", list: "/v1/models" }, // chat at /chat/completions
   { name: "router.huggingface.co", type: "openai", endpoint: "https://router.huggingface.co/v1", console: "https://huggingface.co/settings/tokens" },
   { name: "api.jina.ai", type: "jina", endpoint: "https://api.jina.ai/v1", console: "https://jina.ai/api-dashboard/key-manager", plainIds: true }, // jina-ai/jina-embeddings-v3 is jina-embeddings-v3
   { name: "ollama", type: "openai", endpoint: "http://localhost:11434/v1" },

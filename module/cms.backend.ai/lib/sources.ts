@@ -204,9 +204,10 @@ async function importMeta(app: App, priced = new Set<number>()): Promise<number>
     for (const offer of offers) {
       const names = [offer.provider_model, offer.model].filter(Boolean).map((n) => String(n).toLowerCase());
       const find = (map?: Map<string, any>) => map && names.flatMap((n) => [map.get(n), map.get(key(n))]).find(Boolean);
-      // the provider itself: its api or docs on our endpoint's domain, or its id among our name's parts
+      // the provider itself: as the catalog says, else its api or docs on our endpoint's domain, or its id among our name's parts
       const words = String(offer.name).split(".");
-      const own = providers.filter((p) => words.includes(p.id) || [p.api, p.doc].some((url) => url && site(url) === site(offer.endpoint)))
+      const id = CATALOG.find((c) => c.name === offer.name)?.modelsDev;
+      const own = providers.filter((p) => id ? p.id === id : words.includes(p.id) || [p.api, p.doc].some((url) => url && site(url) === site(offer.endpoint)))
         .map((p) => find(byProvider.get(p))).find(Boolean);
       const meta = own ?? find(all);
       if (!meta) continue;

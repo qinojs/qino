@@ -253,6 +253,28 @@ test("cms.backend.ai: names match across spellings", () => {
   assert(key("llama-3.1-8b") !== key("llama-3.3-70b"));
 });
 
+test("cms.backend.ai: the catalog tells a provider's id at models.dev where its domain doesn't", async () => {
+  const { app } = await setup();
+  const offer = async (name: string, endpoint: string, model: string) => {
+    const provider_id = await app.db.table("ai_provider").insert({ name, type: "openai", endpoint, enabled: false });
+    const model_id = await app.db.table("ai_model").insert({ name: model.split("/").pop() });
+    await app.db.table("ai_model_provider").insert({ model_id, provider_id, provider_model: model });
+  };
+  await offer("generativelanguage.googleapis.com", "https://generativelanguage.googleapis.com/v1beta/openai", "models/gemini-4-neon");
+  await offer("api.z.ai", "https://api.z.ai/api/paas/v4", "glm-5");
+  const list = (id: string, model: string, input: number, output: number, doc?: string) => ({ id, doc, models: { [model]: { id: model, cost: { input, output } } } });
+  const listed = {
+    reseller: list("reseller", "gemini-4-neon", 9, 9),
+    google: list("google", "gemini-4-neon", 3, 15, "https://ai.google.dev/gemini-api/docs/models"),
+    plan: list("zai-coding-plan", "glm-5", 0, 0, "https://docs.z.ai"), // a subscription, on the same domain
+    zai: list("zai", "glm-5", 1, 3, "https://docs.z.ai"),
+  };
+  await withFetch((url) => url.includes("models.dev") ? listed : {}, () => evaluate(app).then(() => {}));
+  assertEquals(await app.db.query`SELECT mp.cost_input, mp.cost_output FROM ai_model_provider mp JOIN ai_model m ON m.id = mp.model_id WHERE m.name IN ('gemini-4-neon', 'glm-5') ORDER BY mp.id`, [
+    { cost_input: 3, cost_output: 15 }, { cost_input: 1, cost_output: 3 },
+  ]);
+});
+
 test("cms.backend.ai: models.dev and Artificial Analysis fill prices, capabilities, context and scores", async () => {
   const { app, node } = await llama({ "artificialanalysis.ai": "aa-key" });
   await app.db.table("ai_model_score").insert({ model_id: 1, metric: "math", value: 60 }); // from an earlier import
