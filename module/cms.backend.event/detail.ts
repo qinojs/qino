@@ -20,7 +20,7 @@ export default async function (panel: Node, id: number, picker: () => Promise<{ 
   if (movable && !categories.some((category) => category.node.id === parent.id))
     categories.push({ node: parent, title: (await parent.showTitle()).plain(), write: await parent.access() >= 2 });
   const t = app.t.in("cms.backend.event");
-  const url = ctx.req.url.toURL(), back = new URL(url);
+  const back = ctx.req.url.toURL();
   back.searchParams.delete("id");
   back.searchParams.delete("content_lang");
   const langs = app.languages.all, lang = langs.includes(ctx.lang) ? ctx.lang : app.languages.def;

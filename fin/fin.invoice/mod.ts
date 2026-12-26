@@ -217,7 +217,7 @@ export async function pdfUrl(ctx: Ctx, invoice: Row): Promise<{ name: string; ur
     : invoice.direction === "out" ? await print(ctx.app, Number(invoice.id)) : undefined;
   if (!await file?.exists()) throw new NotFoundError("no file");
   // signed for the session that asked: the download needs no other right; at the address it asked
-  return { name: file!.name, url: new URL(await file!.url({ grant: "session" }), ctx.req.url.toURL()).href };
+  return { name: file!.name, url: new URL(await file!.url({ grant: "session" }), ctx.req.url.href).href };
 }
 
 /** Throw a draft away; it has no number yet, so nothing is skipped. */

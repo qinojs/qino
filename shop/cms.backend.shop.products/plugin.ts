@@ -71,12 +71,12 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
   const categories = new Map(await Promise.all(all.map(async (id) => [Number(id), await categoryOf(await node.cms.node(Number(id)))] as const)));
   const named = new Map<number, Node>();
   for (const c of categories.values()) if (c && !named.has(c.id) && await c.isOnline()) named.set(c.id, c);
-  const inCategory = [...categories].filter(([, c]) => c?.id === Number(q("category"))).map(([id]) => id);
-  const search = sqlSearch(q("search"), ["sku", "gtin", "brand"], { exact: ["id"] });
-  const title = sqlSearch(q("search"), ["tl.text"]).where; // a product's name is its page's title, not every text on it
+  const search = q("search"), category = q("category");
+  const product = sqlSearch(search, ["sku", "gtin", "brand"], { exact: ["id"] }).where;
+  const title = sqlSearch(search, ["tl.text"]).where; // a product's name is its page's title, not every text on it
   const where = [
-    q("search") ? sql`(${search.where} OR id IN (SELECT p.id FROM page p JOIN text_lang tl ON tl.text_id = p.title_id WHERE ${title}))` : null,
-    q("category") ? sql.in("id", inCategory) : null,
+    search ? sql`(${product} OR id IN (SELECT p.id FROM page p JOIN text_lang tl ON tl.text_id = p.title_id WHERE ${title}))` : null,
+    category ? sql.in("id", [...categories].filter(([, c]) => c?.id === Number(category)).map(([id]) => id)) : null,
   ].filter((w) => w != null);
   const filter = where.length ? sql`WHERE ${sql.join(where, " AND ")}` : sql``;
   const [rows, count] = await Promise.all([
@@ -84,7 +84,7 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
     app.db.one<number>`SELECT COUNT(*) FROM shop_product ${filter}`,
   ]);
   const pages = Math.ceil(Number(count) / PER_PAGE);
-  const link = (params: Record<string, unknown>) => backend.toUrl(url.pathname + url.search, { search: q("search"), category: q("category"), ...params });
+  const link = (params: Record<string, unknown>) => backend.toUrl(url.pathname + url.search, { search, category, ...params });
   const columns = await Promise.all(listColumns(app, main?.$id ?? "").map(async (c) => ({ ...c, label: await c.label })));
   const options = await Promise.all(named.values().map(async (c) => [String(c.id), String(await c.title(lang) || c.id)] as const));
   options.sort((a, b) => a[1].localeCompare(b[1]));
@@ -92,8 +92,8 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
   return html.async`<div class=u2-card data-rows=shop_product data-vars="${JSON.stringify({ list: true })}">
   <div class=-head>${t`Products`}</div>
   <form method=get action="${self}">${backend.toFields(self)}
-    <input type=search name=search value="${q("search")}" placeholder="${t`Title, number`}">
-    <select name=category aria-label="${t`Category`}"><option value="">${options.map(([id, name]) => html`<option value="${id}" ${id === q("category") ? "selected" : ""}>${name}`)}</select>
+    <input type=search name=search value="${search}" placeholder="${t`Title, number`}">
+    <select name=category aria-label="${t`Category`}"><option value="">${options.map(([id, name]) => html`<option value="${id}" ${id === category ? "selected" : ""}>${name}`)}</select>
     <button>${t`Filter`}</button>
   </form>
   ${targets.length ? html.async`<form data-create>
