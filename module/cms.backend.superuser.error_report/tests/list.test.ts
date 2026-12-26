@@ -8,8 +8,9 @@ import { cms as errors } from "../plugin.ts";
 async function setup(url = "http://qino.test/") {
   const dir = await fs.tempDir() + "/";
   const app = new App({ db: "sqlite::memory:", dir });
-  app.stores.add(import.meta.resolve("../../store.json")).add("cms").add("cms.backend.superuser.error_report");
+  app.stores.add(import.meta.resolve("../../store.json")).add("cms").add("cms.backend.superuser.error_report").add("cron").add("locale.geoip");
   await app.init();
+  await app.settings["locale.geoip"].source("server"); // without an address: no countries, and no download
   const node = await (await cms(app).node(1)).createCont({ module: "cms.backend.superuser.error_report" });
   const make = async (url: string) => {
     const ctx = await Ctx.create(app, new Request(url), { appUrl: "/" });
@@ -41,6 +42,24 @@ test("error_report: a group without file or source is deleted by its button", as
     await run({ deleteGroup: group });
     assertEquals(Number(await app.db.one`SELECT count(*) FROM m_error_report`), 0);
   } finally {
+    await close();
+  }
+});
+
+test("error_report: list and detail show the country of the ip", async () => {
+  const { app, run, close, setUrl } = await setup();
+  const { fetch } = globalThis;
+  globalThis.fetch = ((_url: string, { body }: { body: string }) => Promise.resolve(Response.json(JSON.parse(body).map(() => "NL")))) as unknown as typeof fetch;
+  try {
+    await app.settings["locale.geoip"].server("http://errors.test");
+    const id = Number(await app.db.table("m_error_report").insert({ message: "boom", source: "js", ip: "203.0.113.7", time: "2026-11-26 10:00:00" }));
+    for (const search of ["show=entries&source=js", `id=${id}`]) {
+      await setUrl(`http://qino.test/?${search}`);
+      const out = await run();
+      assertEquals(/203\.0\.113\.7(<\/a>)?<\/span> <small class=u2-badge>NL<\/small>/.test(out), true, search);
+    }
+  } finally {
+    globalThis.fetch = fetch;
     await close();
   }
 });

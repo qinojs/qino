@@ -1,5 +1,6 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
+import { geoip } from "@qino/qino/locale.geoip";
 import { BLOCK, HALF_LIFE, ipKey, release, reports, suspects } from "@qino/qino/security";
 import * as u2 from "@qino/qino/u2";
 
@@ -80,13 +81,21 @@ async function recentRows(node: Node, { ctx, link = ipLink(node, ctx) }: { ctx: 
     <tbody>${rows.length ? rows : html.async`<tr><td colspan=4>${t`No reports yet.`}`}`;
 }
 
-/** IP → request log of that IP, the own one badged; plain text for an IPv6 network or without the log page. */
+/** IP → request log of that IP, badged with its country and if it is the own one; plain text for an IPv6 network or without the log page. */
 async function ipLink(node: Node, ctx: Ctx) {
+  const { app } = node;
   const me = ctx.req.clientIp;
-  const [logUrl, myIp] = await Promise.all([backend.toModuleUrl(node, "cms.backend.superuser.requests.log"), node.app.t`my IP`]);
+  const address = (key: string) => key.split("/")[0]; // of an IPv6 network
+  const ips = [...suspects(app).map((s) => address(s.key)), ...reports(app).map((r) => r.ip)];
+  const [logUrl, myIp, country] = await Promise.all([
+    backend.toModuleUrl(node, "cms.backend.superuser.requests.log"),
+    app.t`my IP`,
+    app.modules.linked("locale.geoip") ? geoip.lookup(app, ips) : undefined,
+  ]);
   return (value: string) => {
     const code = html`<code style="color:${uniqueColor(value)}">${value}</code>`;
-    const badge = me && (value === me || value === ipKey(me)) ? html` <small class=u2-badge>${myIp}</small>` : "";
+    const cc = country?.(address(value));
+    const badge = html`${cc ? html` <small class=u2-badge>${cc}</small>` : ""}${me && (value === me || value === ipKey(me)) ? html` <small class=u2-badge>${myIp}</small>` : ""}`;
     const href = value.includes("/") ? "" : logUrl({ search: `ip:${value}` });
     if (!href) return html`${code}${badge}`;
     return html`<a href="${href}">${code}</a>${badge}`;

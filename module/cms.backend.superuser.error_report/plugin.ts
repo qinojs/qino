@@ -1,5 +1,6 @@
 import { html, sql, sqlSearch } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
+import { ipBadges } from "@qino/qino/cms.backend.superuser.requests";
 import * as u2 from "@qino/qino/u2";
 import { editorUrl } from "@qino/qino/fileEditor";
 
@@ -257,6 +258,7 @@ async function renderEntryList(node: Node, ctx: Ctx, get: Record<string, string>
       WHERE ${where} ORDER BY e.time DESC LIMIT 200`,
     logLinks(node),
   ]);
+  const badges = await ipBadges(node.app, rows.map((row) => row.ip));
 
   const trs = [];
   const u = ctx.req.url.toURL();
@@ -291,7 +293,7 @@ async function renderEntryList(node: Node, ctx: Ctx, get: Record<string, string>
     ${backend.link(row.request)}<br>
     ${backend.link(row.referer)}<br>
     <small>${row.browser}</small>
-    <br><span style="color:${backend.uniqueColor(row.ip)}">${logLink(row.ip, "ip")}</span>
+    <br><span style="color:${backend.uniqueColor(row.ip)}">${logLink(row.ip, "ip")}</span>${badges(row.ip)}
     <br>${backend.colored(row.username)}
   <td>${fileCell}
   <td>${bt.length ? html`<table>${btTrs}</table>` : ""}`);
@@ -316,6 +318,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
     logLinks(node),
   ]);
   if (!error) return html`<div>${await t`Error entry not found`}</div>`;
+  const badges = await ipBadges(node.app, [error.ip]);
 
   const log  = error.log_id ? await db.row`SELECT * FROM log WHERE id = ${error.log_id}` : null;
   const sess = log?.sess_id  ? await db.row`SELECT * FROM sess WHERE id = ${log.sess_id}` : null;
@@ -407,7 +410,7 @@ ${log ? html`<a href="${histHref("sess")}">Session</a> | <a href="${histHref("cl
         <small>${t`Referer`} ${backend.link(error.referer)}</small>
       <tr><th>${t`Browser`}<td><small>${error.browser}</small>
       <tr><th>${t`Time`}<td>${u2.el.time(error.time)} <small>(Log-ID ${logLink(error.log_id)})</small>
-      <tr><th>${t`IP`}<td style="color:${backend.uniqueColor(error.ip)}">${logLink(error.ip, "ip")}
+      <tr><th>${t`IP`}<td><span style="color:${backend.uniqueColor(error.ip)}">${logLink(error.ip, "ip")}</span>${badges(error.ip)}
     </table>
     <div>
       ${sess ? html`<b>Sess</b><pre>${JSON.stringify(sess, null, 2)}</pre>` : ""}
