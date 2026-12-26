@@ -35,12 +35,12 @@ export async function link(node: Node, params: Vars = {}): Promise<string> {
 
 export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const app = node.app, t = app.t, vars = ctx.req.query as Vars;
-  const point = Number(vars.datapoint)
-    ? await datapoint(app, Number(vars.datapoint)).catch(() => undefined) : undefined;
+  const pointId = Number(vars.datapoint);
+  const point = pointId ? await datapoint(app, pointId).catch(() => undefined) : undefined;
   const id = point?.provider ?? (Number(vars.provider) || 0);
   const row = id ? (await providers(app)).find((row) => row.id === id) : undefined;
   const show = String(vars.show ?? "");
-  const current: keyof typeof views = Number(vars.datapoint) ? "datapoint"
+  const current: keyof typeof views = pointId ? "datapoint"
     : !row ? "providers" : (tabs as readonly string[]).includes(show) ? show as typeof tabs[number] : "live";
   const labels = { live: t`Live`, datapoints: t`Datapoints`, actions: t`Actions` };
   const part = { ...vars, ...row ? { provider: row.id } : {} };

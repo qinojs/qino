@@ -5,7 +5,7 @@ import type { App, Row, Sql } from "@qino/qino";
 /** Counts what uses the file `f`: the rows linking to it, without its metadata and old versions. */
 export const fileUses = (app: App): Sql => sql.join(app.db.table("file").children
   .filter(({ table }) => table.name !== "wp_file_meta" && !table.name.startsWith("_vers_"))
-  .map(({ table, name }) => sql`(SELECT COUNT(*) FROM ${sql.id(table.name)} u WHERE u.${sql.id(name)} = f.id)`), " + ");
+  .map(({ table, name }) => sql`(SELECT COUNT(*) FROM ${sql.id(table)} u WHERE u.${sql.id(name)} = f.id)`), " + ");
 
 /** Files with their metadata and use count, best match then newest first. `type` is a mime prefix;
  *  `unused` keeps files nothing uses, `empty` also lists files without content. */

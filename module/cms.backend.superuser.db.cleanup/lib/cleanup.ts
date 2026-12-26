@@ -17,13 +17,13 @@ function relation(db: Db, tableName: string, fieldName: string) {
 }
 
 function orphanWhere(field: DbField, parentField: DbField) {
-  const child = sql`${sql.id("child")}.${sql.id(field.name)}`;
-  const parent = sql`${sql.id("parent")}.${sql.id(parentField.name)}`;
+  const child = sql`child.${sql.id(field)}`;
+  const parent = sql`parent.${sql.id(parentField)}`;
   const equal = field.db.dialect === "mysql" && field.collate && parentField.collate && field.collate !== parentField.collate
     ? sql`BINARY ${parent} = BINARY ${child}`
     : sql`${parent} = ${child}`;
   return sql`${child} IS NOT NULL AND NOT EXISTS (
-    SELECT 1 FROM ${sql.id(parentField.table)} ${sql.id("parent")}
+    SELECT 1 FROM ${sql.id(parentField.table)} parent
     WHERE ${equal}
   )`;
 }
@@ -41,10 +41,10 @@ export async function findOrphans(db: Db, tableName?: string) {
   }
   const issues = await Promise.all(relations.map(async ({ table, field, parent, parentField }) => {
     const where = orphanWhere(field, parentField);
-    const count = Number(await db.one`SELECT COUNT(*) FROM ${sql.id(table)} ${sql.id("child")} WHERE ${where}`);
+    const count = Number(await db.one`SELECT COUNT(*) FROM ${sql.id(table)} child WHERE ${where}`);
     if (!count) return null;
     const [rows, parentExists] = await Promise.all([
-      db.query`SELECT ${sql.id("child")}.* FROM ${sql.id(table)} ${sql.id("child")} WHERE ${where} LIMIT 5`,
+      db.query`SELECT child.* FROM ${sql.id(table)} child WHERE ${where} LIMIT 5`,
       db.one`SELECT 1 FROM ${sql.id(parent)} LIMIT 1`,
     ]);
     const blocked = !table.primaries.length
@@ -76,7 +76,7 @@ export async function cleanOrphans(db: Db, tableName: string, fieldName: string)
   if (r.field.onParentDelete !== "cascade" && r.field.onParentDelete !== "setnull") throw new Error("relation has no cleanup rule");
   if (r.field.onParentDelete === "setnull" && !r.field.null) throw new Error("field cannot be set to null");
   const where = orphanWhere(r.field, r.parentField);
-  const rows = await db.query`SELECT ${sql.id("child")}.* FROM ${sql.id(r.table)} ${sql.id("child")} WHERE ${where} LIMIT ${sql.raw(String(DELETE_BATCH))}`;
+  const rows = await db.query`SELECT child.* FROM ${sql.id(r.table)} child WHERE ${where} LIMIT ${DELETE_BATCH}`;
   let cleaned = 0;
   await db.transaction(async () => {
     for (const row of rows) {
@@ -86,7 +86,7 @@ export async function cleanOrphans(db: Db, tableName: string, fieldName: string)
       if (done) cleaned++;
     }
   });
-  const remaining = Number(await db.one`SELECT COUNT(*) FROM ${sql.id(r.table)} ${sql.id("child")} WHERE ${where}`);
+  const remaining = Number(await db.one`SELECT COUNT(*) FROM ${sql.id(r.table)} child WHERE ${where}`);
   return { cleaned, remaining, action: r.field.onParentDelete };
 }
 

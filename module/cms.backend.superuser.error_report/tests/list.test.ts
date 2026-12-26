@@ -33,7 +33,7 @@ async function setup(url = "http://qino.test/") {
 test("error_report: a group without file or source is deleted by its button", async () => {
   const { app, run, close } = await setup();
   try {
-    await app.db.table("m_error_report").insert({ message: "boom", time: "2026-11-26 10:00:00", prio: "error" });
+    await app.db.table("m_error_report").insert({ message: "boom", time: new Date().toISOString().slice(0, 19).replace("T", " "), prio: "error" });
     const out = await run();
     // what the button sends: its data attributes
     const group = Object.fromEntries([...out.matchAll(/data-(source|file|line|col)="([^"]*)"/g)].map((m) => [m[1], m[2]]));

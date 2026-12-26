@@ -9,9 +9,13 @@ import type { Provider } from "@qino/qino/social";
 type Account = any;
 const ACCOUNT = "/api/v1/accounts/verify_credentials";
 
-async function config(app: App) {
+async function credentials(app: App) {
   const settings = app.settings["social.mastodon"];
-  const [url, token] = (await Promise.all([settings.url, settings.accessToken])).map((v) => String(v ?? "").trim());
+  return (await Promise.all([settings.url, settings.accessToken])).map((v) => String(v ?? "").trim());
+}
+
+async function config(app: App) {
+  const [url, token] = await credentials(app);
   if (!url || !token) throw new Error("social.mastodon: configure url and accessToken");
   const base = new URL(url);
   if (base.protocol !== "https:") throw new Error("social.mastodon: url must use HTTPS");
@@ -29,8 +33,7 @@ const targetId = (account: Account) => String(account.uri ?? account.url ?? acco
 
 /** The account belonging to the configured Mastodon user token. */
 async function targets(app: App) {
-  const settings = app.settings["social.mastodon"];
-  const [url, token] = (await Promise.all([settings.url, settings.accessToken])).map((v) => String(v ?? "").trim());
+  const [url, token] = await credentials(app);
   if (!url && !token) return [];
   const cfg = await config(app), user = await call(cfg, ACCOUNT);
   return [{

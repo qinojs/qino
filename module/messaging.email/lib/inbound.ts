@@ -109,8 +109,8 @@ async function journal(app: App, mail: ParsedMail, to: string) {
     channel: "email",
     direction: "in",
     msg: {
-      title: String(mail.subject ?? ""),
-      text: String(mail.text ?? ""),
+      title: mail.subject ?? "",
+      text: mail.text ?? "",
       attachments: mail.attachments?.map((file) => ({
         name: file.filename || "attachment",
         type: file.contentType,

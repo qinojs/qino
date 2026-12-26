@@ -53,8 +53,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     sitePages(node.app, 500),
   ]);
   const origin = originRaw.replace(/\/$/, "");
-  const filter = ctx.req.query.level ?? "all";
-  const search = (ctx.req.query.q ?? "").trim().toLowerCase();
+  const query = ctx.req.query;
+  const filter = query.level ?? "all";
+  const search = (query.q ?? "").trim().toLowerCase();
 
   const counts = { good: 0, warn: 0, bad: 0, muted: 0 };
   const audited = await Promise.all(pages.map(async (p) => {
@@ -83,7 +84,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     matched.push(item);
   }
 
-  const { visible: shown, pager } = paginate(matched, ctx.req.query.p);
+  const { visible: shown, pager } = paginate(matched, query.p);
   const visible = await Promise.all(
     shown.map(async (item) => ({ ...item, url: await item.p.url() })),
   );
@@ -146,7 +147,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       ${tabs}
       <form method=get>${backend.toFields(url)}
         <input type=hidden name=level value="${filter}">
-        <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search pages`}…">
+        <input type=search name=q value="${query.q}" placeholder="${t`Search pages`}…">
         <button>${t`Search`}</button>
       </form>
     </div>

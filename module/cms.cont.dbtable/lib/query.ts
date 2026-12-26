@@ -223,7 +223,7 @@ export class Query {
     const list = sql.join([sql`${this.#key()} AS ${sql.id("__id")}`, ...this.fields.values().map((f) => sql`${f.sql} AS ${sql.id(f.name)}`)]);
     const byId = id !== undefined && this.primary ? [sql`${this.#key()} = ${id}`] : [];
     const order = this.#order.length ? sql`ORDER BY ${sql.join(this.#order)}` : sql``;
-    const page = limit ? sql`LIMIT ${sql.raw(String(Math.max(0, Math.floor(limit))))} OFFSET ${sql.raw(String(Math.max(0, Math.floor(offset))))}` : sql``;
+    const page = limit ? sql`LIMIT ${Math.max(0, Math.floor(limit))} OFFSET ${Math.max(0, Math.floor(offset))}` : sql``;
     return sql`SELECT ${list} FROM ${sql.join(this.#from, " ")} ${this.#where(byId)} ${order} ${page}`;
   }
 
@@ -242,7 +242,7 @@ export class Query {
 
   /** The values a field takes within the list's bounds, up to `max`; undefined when it takes more. */
   async values(db: App["db"], f: Field, max: number): Promise<unknown[] | undefined> {
-    const values = await db.col`SELECT DISTINCT ${f.sql} AS v FROM ${sql.join(this.#from, " ")} ${this.#where([], false)} ORDER BY v LIMIT ${sql.raw(String(max + 1))}`;
+    const values = await db.col`SELECT DISTINCT ${f.sql} AS v FROM ${sql.join(this.#from, " ")} ${this.#where([], false)} ORDER BY v LIMIT ${max + 1}`;
     return values.length > max ? undefined : values;
   }
 }

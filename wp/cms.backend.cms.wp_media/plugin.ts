@@ -62,12 +62,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const url = await (await node.page()).url();
-  const q = (ctx.req.query.q ?? "").trim().toLowerCase();
-  const type = (ctx.req.query.type ?? "").trim().toLowerCase();
-  const folder = (ctx.req.query.folder ?? "").trim().toLowerCase();
-  const view = ctx.req.query.view === "list" ? "list" : "grid";
-  const unusedOnly = ctx.req.query.unused === "1";
-  const showEmpty = ctx.req.query.empty === "1";
+  const query = ctx.req.query;
+  const q = (query.q ?? "").trim().toLowerCase();
+  const type = (query.type ?? "").trim().toLowerCase();
+  const folder = (query.folder ?? "").trim().toLowerCase();
+  const view = query.view === "list" ? "list" : "grid";
+  const unusedOnly = query.unused === "1";
+  const showEmpty = query.empty === "1";
 
   const [files, total, unusedCount, folderRows] = await Promise.all([
     listFiles(app, { q, type, folder, unused: unusedOnly, empty: showEmpty, limit: 200 }),
@@ -166,7 +167,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </nav>
       <form method=get>${backend.toFields(url)}
         <input type=hidden name=view value="${view}">
-        <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search media`}…">
+        <input type=search name=q value="${query.q}" placeholder="${t`Search media`}…">
         <select name=type>
           <option value="">All types</option>
           <option value="image/"${type === "image/" ? " selected" : ""}>Images</option>

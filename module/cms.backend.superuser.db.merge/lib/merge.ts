@@ -25,7 +25,7 @@ export async function duplicates(db: Db, table: string, same: string[], where = 
   const filled = same.map((c) => text(c) ? sql`${sql.id(c)} IS NOT NULL AND ${sql.id(c)} <> ''` : sql`${sql.id(c)} IS NOT NULL`);
   const scope = where.trim() ? [sql.raw(`(${where})`)] : [];
   const groups = await db.query`SELECT ${cols} FROM ${t} WHERE ${sql.join([...filled, ...scope], " AND ")}
-    GROUP BY ${cols} HAVING COUNT(*) > 1 LIMIT ${sql.raw(String(Math.max(1, Math.floor(limit))))}`;
+    GROUP BY ${cols} HAVING COUNT(*) > 1 LIMIT ${Math.max(1, Math.floor(limit))}`;
   return Promise.all(groups.map((group) => {
     const match = same.map((c) => is(c, group[c]));
     return db.query`SELECT * FROM ${t} WHERE ${sql.join([...match, ...scope], " AND ")} ORDER BY ${sql.id(key)}`;

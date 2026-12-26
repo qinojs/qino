@@ -75,7 +75,7 @@ export const recent = async (app: App, usrId: number, max = 20): Promise<Task[]>
     SELECT task.* FROM task LEFT JOIN task above ON above.id = task.parent_id
     WHERE task.id IN (SELECT id FROM seen) AND task.changed > 0 AND (above.id IS NULL
       OR above.deleted = 0 AND (task.deleted > 0 OR task.done = 0 OR task.done <> above.done))
-    ORDER BY task.changed DESC, task.id DESC LIMIT ${sql.raw(String(Math.trunc(max)))}`;
+    ORDER BY task.changed DESC, task.id DESC LIMIT ${Math.trunc(max)}`;
 
 /**
  * A due as stored: a timestamp in a time zone gets its offset, `2026-12-24T09:00[Europe/Zurich]` →

@@ -30,11 +30,11 @@ export async function reported(app: App, mail: ParsedMail): Promise<boolean> {
  *  bounce has; its first refusal (550–554, then a status code or words — not a phone number) is the
  *  reason. Auto-replies use the null sender too. */
 export function bounces(mail: ParsedMail): Failed[] {
-  const type = reportType(mail);
-  if (type === "delivery-status") return statuses(String(mail.text ?? ""));
+  const type = reportType(mail), text = mail.text ?? "";
+  if (type === "delivery-status") return statuses(text);
   const sender = mail.headers.get("return-path") as { text?: string } | undefined;
   if (type || sender?.text !== "") return [];
-  const reply = String(mail.text ?? "").match(/\b55[0-4][ -](?:(5\.\d{1,3}\.\d{1,3})\s)?[A-Za-z<][^\r\n]*/);
+  const reply = text.match(/\b55[0-4][ -](?:(5\.\d{1,3}\.\d{1,3})\s)?[A-Za-z<][^\r\n]*/);
   if (!reply) return [];
   const reason = reply[0].trim().slice(0, 255);
   return [{ reason, status: reply[1] ?? (failure(reason) === "refused" ? "5.7.0" : "5.0.0") }];

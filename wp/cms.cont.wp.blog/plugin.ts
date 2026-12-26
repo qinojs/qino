@@ -211,15 +211,16 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const layout = node.settings.layout() === "grid" ? "grid" : "list";
   const showReading = node.settings.showReadingTime() ?? true;
   const showFilters = node.settings.showFilters() ?? true;
-  const pageNo = Math.max(1, Number(ctx.req.query.wp_blog_page) | 0);
+  const query = ctx.req.query;
+  const pageNo = Math.max(1, Number(query.wp_blog_page) | 0);
 
   const filters = {
-    cat: (ctx.req.query.wp_cat ?? "").trim() || undefined,
-    tag: (ctx.req.query.wp_tag ?? "").trim() || undefined,
-    author: Number(ctx.req.query.wp_author) || undefined,
-    year: Number(ctx.req.query.wp_year) || undefined,
-    month: Number(ctx.req.query.wp_month) || undefined,
-    q: (ctx.req.query.wp_q ?? "").trim().toLowerCase() || undefined,
+    cat: (query.wp_cat ?? "").trim() || undefined,
+    tag: (query.wp_tag ?? "").trim() || undefined,
+    author: Number(query.wp_author) || undefined,
+    year: Number(query.wp_year) || undefined,
+    month: Number(query.wp_month) || undefined,
+    q: (query.wp_q ?? "").trim().toLowerCase() || undefined,
   };
 
   // Expose JSON Feed & RSS discovery links in <head>.
@@ -286,8 +287,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const filterBar = showFilters ? html.async`<form method=get class=-filters>
-    ${ctx.req.query.cmspid ? html`<input type=hidden name=cmspid value="${ctx.req.query.cmspid}">` : ""}
-    <input type=search name=wp_q value="${ctx.req.query.wp_q}" placeholder="${t`Search posts`}…">
+    ${query.cmspid ? html`<input type=hidden name=cmspid value="${query.cmspid}">` : ""}
+    <input type=search name=wp_q value="${query.wp_q}" placeholder="${t`Search posts`}…">
     ${categories.length ? html.async`<select name=wp_cat aria-label="${t`Category`}">
       <option value="">${t`All categories`}</option>
       ${categories.map((c) => html`<option value="${c.slug}"${filters.cat === c.slug ? " selected" : ""}>${c.name} (${c.count})</option>`)}

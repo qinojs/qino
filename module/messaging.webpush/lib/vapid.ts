@@ -1,5 +1,3 @@
-import { generateVAPIDKeys } from "web-push-neo";
-
 import type { App } from "@qino/qino";
 
 // Module-internal: these details carry the private key. mod.ts exposes only the public half.
@@ -22,6 +20,7 @@ async function load(app: App) {
   const publicKey = String(pub ?? ""), privateKey = String(priv ?? "");
   if (publicKey && privateKey) return { publicKey, privateKey };
 
+  const { generateVAPIDKeys } = await import("web-push-neo");
   const fresh = await generateVAPIDKeys();
   await Promise.all([settings.publicKey(fresh.publicKey), settings.privateKey(fresh.privateKey)]);
   return fresh;

@@ -1,4 +1,3 @@
-import { sendNotification } from "web-push-neo";
 import { errMsg, sql } from "@qino/qino";
 import { ChannelError, delivered, send as dispatch, selectors, titled } from "@qino/qino/messaging";
 
@@ -69,6 +68,7 @@ async function deliver(app: App, rows: Row[], msg: Msg, { render }: Rendering) {
     vapid(app),
   ]);
   const known = new Map(subs.map((sub) => [String(sub.endpoint_hash), sub]));
+  const { sendNotification } = await import("web-push-neo"); // only for who sends
   const gone: number[] = [];
   let sent = 0;
   await Promise.all(rows.map(async (row) => {

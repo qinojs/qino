@@ -26,7 +26,7 @@ initNode("backend.superuser.db.cleanup", (el) => {
       }
       apply();
     } catch (e) {
-      result = { error: e instanceof Error ? e.message : String(e) };
+      result = { error: e?.message || String(e) };
     }
     const { alert } = await dialogs();
     await alert(result.error ?? result.message ?? "Done");

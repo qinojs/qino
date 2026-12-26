@@ -74,7 +74,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
   const order  = String(vars.order  ?? "newest");
 
   const relSubs = sql.join(children.map((dbFile, i) =>
-    sql`,(SELECT COUNT(*) FROM ${sql.id(dbFile.table.name)} WHERE ${sql.id(dbFile.name)}=f.id) AS ${sql.id("r" + i)}`), "");
+    sql`,(SELECT COUNT(*) FROM ${sql.id(dbFile.table)} WHERE ${sql.id(dbFile)}=f.id) AS ${sql.id("r" + i)}`), "");
 
   const orderSql: Record<string, Sql> = {
     newest:sql`f.log_id DESC`,
@@ -223,7 +223,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
 
   // one row per link, the linking column itself left out — it is this file on every one of them
   const linkRows = (await Promise.all(fileChildren(node).map(async (field) => {
-    const rows = await db.query`SELECT * FROM ${sql.id(field.table.name)} WHERE ${sql.id(field.name)}=${id}`;
+    const rows = await db.query`SELECT * FROM ${sql.id(field.table)} WHERE ${sql.id(field)}=${id}`;
     return rows.map((lr) => html`<tr>
       <th>${field.table.name}
       <td>${Object.entries(lr).filter(([k]) => k !== field.name).map(([k, v]) => `${k}: ${v}`).join(", ")}`);

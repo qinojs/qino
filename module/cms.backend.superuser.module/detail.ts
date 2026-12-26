@@ -7,7 +7,8 @@ import * as u2 from "@qino/qino/u2";
 import type { HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
-const SKIP = new Set(["cms", "install", "uninstall", "init", "dbSchema", "settingsSchema", "ctxSettingsSchema", "api"]);
+const KNOWN = ["settingsSchema", "ctxSettingsSchema", "dbSchema", "api", "cms", "init", "install", "uninstall"]; // shown first
+const HOOKS = ["init", "install", "uninstall"];
 
 // dir ends with a slash (like Module.dir)
 async function* walkDir(dir: string, base = dir): AsyncGenerator<{ filePath: string; rel: string }> {
@@ -52,19 +53,7 @@ async function renderModule(node: Node, modName: string) {
   const modPath = modDir ? fileURLToPath(modSource) : null;
 
   // --- Exports ---
-  const extraExports = Object.keys(mod).filter(k => !SKIP.has(k));
-  const knownKeys = [
-    { key: "settingsSchema",    label: "settingsSchema" },
-    { key: "ctxSettingsSchema", label: "ctxSettingsSchema" },
-    { key: "dbSchema",          label: "dbSchema" },
-    { key: "api",               label: "api" },
-    { key: "cms",               label: "cms" },
-    { key: "init",              label: "init()" },
-    { key: "install",           label: "install()" },
-    { key: "uninstall",         label: "uninstall()" },
-    ...extraExports.map(k => ({ key: k, label: k })),
-  ];
-  const presentExports = knownKeys.filter(({ key }) => mod[key] !== undefined);
+  const presentExports = [...KNOWN, ...Object.keys(mod).filter((k) => !KNOWN.includes(k))].filter((key) => mod[key] !== undefined);
 
   // the members an export contributes, shown next to its badge
   const members = (key: string) => {
@@ -73,9 +62,9 @@ async function renderModule(node: Node, modName: string) {
     const props = (mod[key] as { properties?: unknown })?.properties;
     return props && typeof props === "object" ? Object.keys(props) : [];
   };
-  const exportBadges = presentExports.map(({ key, label }) => {
+  const exportBadges = presentExports.map((key) => {
     const list = members(key);
-    return html`${label}${list.length ? html` <small>(${list.join(", ")})</small>` : ""} `;
+    return html`${key}${HOOKS.includes(key) ? "()" : ""}${list.length ? html` <small>(${list.join(", ")})</small>` : ""} `;
   });
 
   // --- Dependencies ---

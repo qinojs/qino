@@ -40,7 +40,7 @@ export async function healthChecks(app: App) {
     if (!url) return; // covered by the check above
     // any answer, even a redirect or 404, proves the app is reachable there
     const reason = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(5000) })
-      .then((res) => res.status >= 500 ? `answers ${res.status}` : "", (e) => String(e));
+      .then((res) => res.status >= 500 ? `answers ${res.status}` : "", String);
     if (!reason) return;
     const current = here();
     return { info: `${hee(url)} — ${hee(reason)}`, solutions: current && current !== url ? setTo(current) : {} };
@@ -319,7 +319,7 @@ const notLinked = (db: Db, table: string, except: string[] = []) => {
   if (!refs.length) return sql`${false}`; // no references; an empty condition would mean "all unused"
   return sql.join(
     refs.map((f) =>
-      sql`id NOT IN (SELECT DISTINCT ${sql.id(f.name)} FROM ${sql.id(f.table.name)} WHERE ${sql.id(f.name)} IS NOT NULL)`
+      sql`id NOT IN (SELECT DISTINCT ${sql.id(f)} FROM ${sql.id(f.table)} WHERE ${sql.id(f)} IS NOT NULL)`
     ),
     " AND ",
   );

@@ -136,15 +136,15 @@ export const api: ApiTree = {
             db.col`SELECT credential_id FROM webauthn_credential WHERE usr_id = ${ctx.userId}`,
             storeChallenge(db, challenge, ctx.userId, "register"),
           ]);
-          const usr = ctx.user; // loaded with the request
+          const usr = ctx.user, name = String(usr?.username ?? ctx.userId); // loaded with the request
           return {
             token,
             publicKey: {
               rp: { id: rpId, name: rpId },
               user: {
                 id: b64url(new TextEncoder().encode(String(ctx.userId))),
-                name: String(usr?.username ?? ctx.userId),
-                displayName: [usr?.given_name, usr?.family_name].filter(Boolean).join(" ") || String(usr?.username ?? ctx.userId),
+                name,
+                displayName: [usr?.given_name, usr?.family_name].filter(Boolean).join(" ") || name,
               },
               challenge,
               pubKeyCredParams: [{ alg: -7, type: "public-key" }, { alg: -257, type: "public-key" }],

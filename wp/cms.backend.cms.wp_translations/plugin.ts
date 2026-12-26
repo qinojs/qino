@@ -35,8 +35,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
   }
 
-  const filter = ctx.req.query.show ?? "all";
-  const search = (ctx.req.query.q ?? "").trim().toLowerCase();
+  const query = ctx.req.query;
+  const filter = query.show ?? "all";
+  const search = (query.q ?? "").trim().toLowerCase();
   const pages = await sitePages(node.app, 500);
 
   const langCounts = new Map<string, number>(langs.map((l) => [l, 0]));
@@ -64,7 +65,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     matched.push(item);
   }
 
-  const { visible: shown, pager } = paginate(matched, ctx.req.query.p);
+  const { visible: shown, pager } = paginate(matched, query.p);
   const visible = await Promise.all(
     shown.map(async (item) => ({
       ...item,
@@ -109,7 +110,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       ${tabs}
       <form method=get>${backend.toFields(url)}
         <input type=hidden name=show value="${filter}">
-        <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search pages`}…">
+        <input type=search name=q value="${query.q}" placeholder="${t`Search pages`}…">
         <button>${t`Search`}</button>
       </form>
     </div>

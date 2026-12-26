@@ -182,9 +182,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     if (tr.taxonomy === "category") catsByPage.getOrInsertComputed(pid, () => new Set()).add(String(tr.slug));
   }
 
-  const filter = ctx.req.query.status ?? "all";
-  const catFilter = (ctx.req.query.cat ?? "").trim();
-  const search = (ctx.req.query.q ?? "").trim().toLowerCase();
+  const query = ctx.req.query;
+  const filter = query.status ?? "all";
+  const catFilter = (query.cat ?? "").trim();
+  const search = (query.q ?? "").trim().toLowerCase();
 
   const counts = { all: 0, published: 0, draft: 0, pending: 0, sticky: 0 };
   const candidates = allPages.filter((p) => !p.vs.name || p.vs.searchable);
@@ -209,7 +210,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     const titles = await Promise.all(matched.map((m) => m.p.showTitle().then((t) => t.plain() || String(m.p.vs.name || `#${m.p.id}`))));
     pageSlice = matched.filter((_, i) => titles[i].toLowerCase().includes(search));
   }
-  const { visible: visibleRows, pager } = paginate(pageSlice, ctx.req.query.p);
+  const { visible: visibleRows, pager } = paginate(pageSlice, query.p);
 
   const resolvedRows = await Promise.all(visibleRows.map(async (row) => {
     const [titleObj, url] = await Promise.all([row.p.showTitle(), row.p.url()]);
@@ -298,7 +299,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
             <option value="">${t`All categories`}</option>
             ${allCategories.map((c) => html`<option value="${c.slug}"${catFilter === String(c.slug) ? " selected" : ""}>${c.name}</option>`)}
           </select>` : ""}
-          <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search posts & pages`}…">
+          <input type=search name=q value="${query.q}" placeholder="${t`Search posts & pages`}…">
           <button>${t`Filter`}</button>
         </form>
       </div>

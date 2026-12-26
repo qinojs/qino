@@ -61,7 +61,7 @@ async function plan(db: Db, table: string, numeric: boolean) {
 
 /** Cheap in every dialect: stop counting at SMALL_ROWS instead of scanning the whole table. */
 async function isSmall(db: Db, table: string) {
-  const rows = await db.one`SELECT COUNT(*) FROM (SELECT 1 FROM ${sql.id(table)} LIMIT ${sql.raw(String(SMALL_ROWS))}) small`
+  const rows = await db.one`SELECT COUNT(*) FROM (SELECT 1 FROM ${sql.id(table)} LIMIT ${SMALL_ROWS}) small`
     .catch(() => SMALL_ROWS);
   return Number(rows) < SMALL_ROWS;
 }
@@ -97,10 +97,10 @@ async function searchTable(db: Db, table: string, input: string): Promise<TableS
   const parts = await plan(db, table, /^-?\d+$/.test(term));
   const conditions = parts.map((part) => [part, condition(db, part, terms, term)] as const).filter(([, cond]) => cond);
   if (!conditions.length) return;
-  const where = sql.join(conditions.map(([, cond]) => sql`(${cond!})`), " OR ");
+  const where = sql.join(conditions.map(([, cond]) => sql`(${cond})`), " OR ");
 
   const t0 = performance.now();
-  const rows = await db.query`SELECT * FROM ${sql.id(table)} WHERE ${where} LIMIT ${sql.raw(String(LIMIT + 1))}`
+  const rows = await db.query`SELECT * FROM ${sql.id(table)} WHERE ${where} LIMIT ${LIMIT + 1}`
     .catch((e) => e as Error);
   const ms = performance.now() - t0;
   const used = conditions.map(([part]) => part);

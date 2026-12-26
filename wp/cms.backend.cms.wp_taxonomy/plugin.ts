@@ -69,15 +69,16 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const all = await db.query`SELECT t.*, (SELECT COUNT(*) FROM wp_term_node tn WHERE tn.term_id = t.id) AS count
     FROM wp_term t ORDER BY t.taxonomy, t.sort, t.name`;
 
-  const taxFilter = ctx.req.query.tax ?? "all";
-  const search = (ctx.req.query.q ?? "").trim().toLowerCase();
+  const query = ctx.req.query;
+  const taxFilter = query.tax ?? "all";
+  const search = (query.q ?? "").trim().toLowerCase();
 
   const filtered = all.filter((r) =>
     (taxFilter === "all" || String(r.taxonomy) === taxFilter) &&
     (!search || `${r.name ?? ""} ${r.slug ?? ""} ${r.description ?? ""}`.toLowerCase().includes(search))
   );
   const ordered = orderHierarchical(filtered);
-  const { visible, pager } = paginate(ordered, ctx.req.query.p, 30);
+  const { visible, pager } = paginate(ordered, query.p, 30);
 
   const blogNode = await node.cms.nodeByModule("cms.cont.wp.blog").catch(() => undefined);
   const blogUrl = blogNode ? await (await blogNode.page()).url() : "";
@@ -159,7 +160,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         ${tabs}
         <form method=get>${backend.toFields(url)}
           <input type=hidden name=tax value="${taxFilter}">
-          <input type=search name=q value="${ctx.req.query.q}" placeholder="${t`Search terms`}…">
+          <input type=search name=q value="${query.q}" placeholder="${t`Search terms`}…">
           <button>${t`Search`}</button>
         </form>
       </div>

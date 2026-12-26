@@ -45,24 +45,14 @@ async function cacheStats(dir: string) {
 }
 
 async function clearCache(dir: string, olderThanDays?: number) {
-  const cutoff = olderThanDays ? Date.now() - olderThanDays * 86_400_000 : Infinity;
+  const cutoff = olderThanDays && Date.now() - olderThanDays * 86_400_000;
   try {
     for (const entry of await fs.list(dir)) {
       if (!entry.name.startsWith("tf_")) continue;
-      if (olderThanDays) {
-        const mtime = await fs.mtime(dir + entry.name, { ttl: 0 }) ?? 0;
-        if (mtime > cutoff) continue;
-      }
+      if (cutoff && (await fs.mtime(dir + entry.name, { ttl: 0 }) ?? 0) > cutoff) continue;
       await fs.remove(dir + entry.name).catch(() => {});
     }
   } catch { /* ignore */ }
-}
-
-function fmtBytes(n: number) {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 ** 2) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
-  return `${(n / 1024 ** 3).toFixed(1)} GB`;
 }
 
 // --- Binaries ---
@@ -319,7 +309,7 @@ async function renderCache(app: App) {
   <table class="u2-table -Fields">
     <tr><th>${t`Directory`}<td><code>${dir}</code>
     <tr><th>${t`Files`}<td>${stats.count}
-    <tr><th>${t`Size`}<td>${fmtBytes(stats.size)}
+    <tr><th>${t`Size`}<td><u2-bytes>${stats.size}</u2-bytes>
   </table>
   <div>
     <u2-menubutton>

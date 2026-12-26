@@ -19,7 +19,7 @@ export async function deleteUnlinkedDbFiles(app: App): Promise<{ deleted: number
   const { db, dbFiles: fm } = app;
   const ago = unixTime() - 60 * 60 * 24 * 7;
   const notLinked = db.table("file").children.map((dbFile) =>
-    sql`NOT EXISTS (SELECT 1 FROM ${sql.id(dbFile.table.name)} c WHERE c.${sql.id(dbFile.name)}=file.id)`);
+    sql`NOT EXISTS (SELECT 1 FROM ${sql.id(dbFile.table)} c WHERE c.${sql.id(dbFile)}=file.id)`);
   const ids = await db.col<number>`SELECT file.id FROM file
     LEFT JOIN log log_i ON file.log_id=log_i.id LEFT JOIN log log_e ON file.log_id_ch=log_e.id
     WHERE (log_i.id IS NULL OR log_i.time<${ago}) AND (log_e.id IS NULL OR log_e.time<${ago})${notLinked.length ? sql` AND ${sql.join(notLinked, " AND ")}` : sql``}`;
@@ -223,7 +223,7 @@ export class DbFile extends File {
 
   async used(): Promise<boolean> {
     for (const field of this.#manager.db.table("file").children) {
-      if (await this.#manager.db.one`SELECT 1 FROM ${sql.id(field.table.name)} WHERE ${sql.id(field.name)} = ${this.id} LIMIT 1`) return true;
+      if (await this.#manager.db.one`SELECT 1 FROM ${sql.id(field.table)} WHERE ${sql.id(field)} = ${this.id} LIMIT 1`) return true;
     }
     return false;
   }

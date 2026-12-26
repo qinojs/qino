@@ -19,7 +19,7 @@ export function healthChecks(app: App) {
       "embedding model without a key": async () => {
         const rows = (await offers()).filter((r) => r.provider);
         const keyed = new Set<string>();
-        for (const r of rows) if (await app.settings.core.keys[r.provider!]) keyed.add(r.model);
+        for (const r of rows) if (await app.settings.core.keys[r.provider]) keyed.add(r.model);
         const none = models(rows).filter((model) => !keyed.has(model));
         if (none.length) return { info: `${none.join(", ")}: none of its providers has a key in core.keys` };
       },
