@@ -17,7 +17,7 @@ await task.people(app, usrId, id);         // who may edit it, and so be respons
 await task.tasks(app, usrId);              // the open ones they see, the due first, then the oldest
 await task.remove(app, usrId, id);         // with the tasks below it
 await task.restore(app, usrId, id);        // and back again, for 30 days
-await task.recent(app, usrId);             // what changed last: done, deleted and all, the latest first
+await task.recent(app, usrId);             // what changed last, by whom, from what to what: added, done, deleted and all, the latest first
 await task.link(app, usrId, id, "Ada");    // a link for someone without a login: { id, token }
 ```
 
@@ -28,6 +28,10 @@ highest on it or a task above it. When a user is deleted, the tasks only they sa
 
 `changed` and `changed_by` tell when a task last changed and by whom, `created_by` who added it. A deleted task is only
 marked (`deleted`), with the ones below it, and in no list but `recent()`; a daily `cron` job deletes it for good after `KEEP`.
+
+`task_log` holds what was changed: a row per field, with its old and new value (of a description only a hash). What one user
+changes about a field within an hour is one row, and none if it is back to what it was; what the maker of a task fills in
+within an hour is part of adding it. It is written in the background and kept for 90 days.
 
 A link gives whoever has it access to one task and the ones below it, no login needed. Behind it stands a guest, an
 ordinary user in a group of its own: they show by the link's name, can be responsible, and go with the link when it is

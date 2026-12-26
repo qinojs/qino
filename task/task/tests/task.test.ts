@@ -4,6 +4,8 @@ import { assertEquals } from "@qino/qino/tests";
 
 import { access, add, claim, EDIT, get, grant, grants, level, purge, recent, remove, restore, set, tasks, urgency } from "../mod.ts";
 
+import { logged } from "../log.ts";
+
 import type { Task } from "../mod.ts";
 
 async function withApp(fn: (app: App) => Promise<void>) {
@@ -16,6 +18,7 @@ async function withApp(fn: (app: App) => Promise<void>) {
     await store.install("task");
     await fn(app);
   } finally {
+    await logged(app);
     await app.db.close();
     await fs.remove(dir, { recursive: true });
   }
@@ -214,16 +217,15 @@ test("deleted tasks are gone everywhere, come back together, and go for good aft
   await app.db.exec`UPDATE task SET deleted = 5 WHERE id = ${a}`; // deleted earlier, by itself
   assertEquals([await remove(app, 8, top), await remove(app, 7, top)], [false, true]);
   assertEquals([await titles(), await get(app, 7, c), await access(app, 7, top), await add(app, 7, { title: "x", parent_id: b })], ["", undefined, 0, undefined]);
-  assertEquals((await recent(app, 7)).map((t) => t.title), ["top"]);
+  assertEquals((await recent(app, 7)).map((t) => [t.title, t.field])[0], ["top", "deleted"]); // told once
   // not one below a deleted one, not another's; what was deleted before stays deleted
   assertEquals([await restore(app, 7, b), await restore(app, 8, top), await restore(app, 7, top)], [false, false, true]);
   assertEquals(await titles(), "b,c,top");
   assertEquals([await restore(app, 7, a), await restore(app, 7, a), await titles()], [true, false, "a,b,c,top"]);
 
   // done along with the one above: told once, by who did it
-  await app.db.exec`UPDATE task SET changed = 1`;
   await set(app, 7, top, { done: true });
-  assertEquals((await recent(app, 7)).map((t) => [t.title, Number(t.changed_by), Number(t.created_by)]), [["top", 7, 7]]);
+  assertEquals((await recent(app, 7)).filter((t) => t.field === "done").map((t) => [t.title, t.usr_id]), [["top", 7]]);
 
   await remove(app, 7, b);
   await purge(app);
@@ -231,4 +233,43 @@ test("deleted tasks are gone everywhere, come back together, and go for good aft
   await app.db.exec`UPDATE task SET deleted = 5 WHERE deleted > 0`;
   await purge(app);
   assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM task`), 2);
+}));
+
+test("the log: what one changes about a field within an hour is one entry, none if it is back as it was", () => withApp(async (app) => {
+  const told = async (usrId = 7) => (await recent(app, usrId)).map((e) => [e.field, e.old, e.new, e.usr_id]);
+  const id = (await add(app, 7, { title: "a" }))!;
+  await set(app, 7, id, { title: "b", due: "2026-12-24" }); // still part of adding it
+  assertEquals(await told(), [["added", "", "1", 7]]);
+  await app.db.exec`UPDATE task SET created = created - 7200`;
+  await app.db.exec`UPDATE task_log SET time = time - 7200`;
+
+  await set(app, 7, id, { title: "c", priority: 0 }); // no change to the priority
+  await set(app, 7, id, { title: "d" });
+  await set(app, 7, id, { description: "<p>secret</p>" });
+  assertEquals((await told()).slice(1, 2), [["title", "b", "d", 7]]);
+  assertEquals((await told())[0].slice(1).includes("<p>secret</p>"), false);
+  await set(app, 7, id, { title: "b", description: "" });
+  assertEquals(await told(), [["added", "", "1", 7]]);
+
+  // done and open again: as if nothing happened; by someone else, or later: told
+  await set(app, 7, id, { done: true });
+  await set(app, 7, id, { done: false });
+  assertEquals((await told()).length, 1);
+  await set(app, 7, id, { usr_id: 0 });
+  assertEquals((await told()).length, 0); // no longer theirs to see
+  await app.db.exec`UPDATE task SET usr_id = 8`;
+  await set(app, 8, id, { due: "2027-01-04" });
+  await logged(app);
+  await app.db.exec`UPDATE task_log SET time = time - 7200`;
+  await set(app, 8, id, { due: "2026-12-24" });
+  assertEquals((await told(8)).filter(([field]) => field === "due"), [["due", "2027-01-04", "2026-12-24", 8], ["due", "2026-12-24", "2027-01-04", 8]]);
+
+  // a repeating one done: when it is due next; what is old goes
+  await set(app, 8, id, { repeat: "FREQ=YEARLY" });
+  await set(app, 8, id, { done: true });
+  assertEquals((await told(8))[0].slice(0, 3), ["done", "", "2027-12-24"]);
+  await logged(app);
+  await app.db.exec`UPDATE task_log SET time = 5`;
+  await purge(app);
+  assertEquals(await told(8), []);
 }));

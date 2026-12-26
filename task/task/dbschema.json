@@ -135,6 +135,50 @@
         },
         "required": ["usr_id", "task_id", "hash", "created"]
       }
+    },
+    "task_log": {
+      "description": "What was changed about a task, by whom: a row per field, kept for a while",
+      "additionalProperties": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "x-index": "primary",
+            "x-autoincrement": true
+          },
+          "task_id": {
+            "type": "integer",
+            "x-index": true,
+            "x-qg-parent": "task",
+            "x-qg-on-parent-delete": "cascade"
+          },
+          "usr_id": {
+            "type": "integer",
+            "x-qg-parent": "usr",
+            "description": "Who changed it"
+          },
+          "time": {
+            "type": "integer",
+            "x-index": true,
+            "description": "When, the last time if several changes became one (unix time)"
+          },
+          "field": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "The field of the task, or added"
+          },
+          "old": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Its value before, as text; of a description only the hash"
+          },
+          "new": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Its value since; of a repeating task done, when it is due next"
+          }
+        },
+        "required": ["id", "task_id", "usr_id", "time", "field"]
+      }
     }
   }
 }

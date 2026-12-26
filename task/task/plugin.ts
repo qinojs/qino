@@ -43,8 +43,8 @@ export const api: ApiTree = {
     },
     recent: {
       get: {
-        description: "The tasks the current user sees that changed last, the latest first: when (changed) and by whom (changed_by), done and deleted ones too",
-        query: s.object({ max: s.optional(s.number()).describe("At most this many, up to 100; 20 by default") }),
+        description: "What last changed about the tasks the current user sees, the latest first: of which task (task_id, title), when (time), by whom (usr_id), which field, from old to new; added, done and deleted too. Of a description only that it changed",
+        query: s.object({ max: s.optional(s.number()).describe("At most this many changes, up to 100; 20 by default") }),
         access: Access.USER,
         execute: ({ max }: Params, ctx: Ctx) => recent(ctx.app, ctx.userId, Math.min(Math.max(Number(max) || 20, 1), 100)),
       },

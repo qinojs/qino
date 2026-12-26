@@ -1,9 +1,12 @@
 import { sql, unixTime } from "@qino/qino";
 
+import { KEPT, log, logged, WITHIN } from "./log.ts";
 import { next, remaining, valid } from "./repeat.ts";
 
 import type { App } from "@qino/qino";
+import type { Entry } from "./log.ts";
 
+export type { Entry } from "./log.ts";
 export type { Link } from "./links.ts";
 export { GROUP, link, linkedTask, links, PATH, unlink } from "./links.ts";
 export { next, valid } from "./repeat.ts";
@@ -16,6 +19,8 @@ export type Task = { id: number; parent_id: number; usr_id: number; title: strin
  * `description` is HTML as the editor wrote it, stored as it is: sanitize it to show it. `priority` 0 to `HIGH`, `estimate` minutes.
  */
 export type Change = { title?: string; description?: string; due?: string; repeat?: string; priority?: number; estimate?: number; done?: boolean; parent_id?: number; usr_id?: number };
+/** A change as `recent()` tells it, with the task as it is now. */
+export type Recent = Entry & Pick<Task, "title" | "deleted"> & { noted: number };
 /** A group's access to a task and the tasks below it. */
 export type Grant = { grp_id: number; access: number };
 /** A user, by the name to show. */
@@ -67,15 +72,17 @@ export const tasks = async (app: App, usrId: number, { done = false, just = fals
     ORDER BY due = '', due, id`;
 
 /**
- * The tasks `usrId` sees that changed last, whatever it was, the latest first. Of tasks done or deleted along with
- * the one above them, only that one.
+ * What last changed about the tasks `usrId` sees, by anyone, the latest first: each field on its own, `noted` if the
+ * task has a description. Of tasks done or deleted along with the one above them, only that one.
  */
-export const recent = async (app: App, usrId: number, max = 20): Promise<Task[]> =>
-  !usrId ? [] : app.db.query<Task>`${seen(usrId)}
-    SELECT task.* FROM task LEFT JOIN task above ON above.id = task.parent_id
-    WHERE task.id IN (SELECT id FROM seen) AND task.changed > 0 AND (above.id IS NULL
-      OR above.deleted = 0 AND (task.deleted > 0 OR task.done = 0 OR task.done <> above.done))
-    ORDER BY task.changed DESC, task.id DESC LIMIT ${Math.trunc(max)}`;
+export async function recent(app: App, usrId: number, max = 20): Promise<Recent[]> {
+  if (!usrId) return [];
+  await logged(app);
+  return app.db.query<Recent>`${seen(usrId)}
+    SELECT task_log.*, task.title, task.deleted, CASE WHEN task.description <> '' THEN 1 ELSE 0 END AS noted
+    FROM task_log JOIN task ON task.id = task_log.task_id WHERE task.id IN (SELECT id FROM seen)
+    ORDER BY task_log.time DESC, task_log.id DESC LIMIT ${Math.trunc(max)}`;
+}
 
 /**
  * A due as stored: a timestamp in a time zone gets its offset, `2026-12-24T09:00[Europe/Zurich]` →
@@ -97,7 +104,9 @@ export async function add(app: App, usrId: number, { title, due = "", parent_id 
   const at = stored(due);
   if (at === undefined || await access(app, usrId, parent_id) < EDIT) return;
   const now = unixTime(), to = usr_id === usrId || await access(app, usr_id, parent_id) >= EDIT ? usr_id : usrId;
-  return Number(await app.db.table("task").insert({ usr_id: to, parent_id, title, description: "", due: at, repeat: "", priority: 0, estimate: 0, done: 0, created: now, created_by: usrId, changed: now, changed_by: usrId, deleted: 0 }));
+  const id = Number(await app.db.table("task").insert({ usr_id: to, parent_id, title, description: "", due: at, repeat: "", priority: 0, estimate: 0, done: 0, created: now, created_by: usrId, changed: now, changed_by: usrId, deleted: 0 }));
+  log(app, usrId, id, { added: ["", 1] });
+  return id;
 }
 
 /**
@@ -105,7 +114,8 @@ export async function add(app: App, usrId: number, { title, due = "", parent_id 
  * below it, if the one it is handed to may not edit it, for a due unreadable, a rule the calendar can't repeat by, a priority beyond, or an estimate not in whole minutes.
  */
 export async function set(app: App, usrId: number, id: number, { done, ...change }: Change): Promise<boolean> {
-  if (!id || await access(app, usrId, id) < EDIT) return false;
+  const was = await get(app, usrId, id);
+  if (!was) return false;
   if (change.due !== undefined) {
     const at = stored(change.due);
     if (at === undefined) return false;
@@ -120,17 +130,23 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
   const now = unixTime(), by = { changed: now, changed_by: usrId };
   if (done) {
     // a repeating task comes back at its next time; once its rule ends, it is done
-    const row = await app.db.row`SELECT due, repeat FROM task WHERE id = ${id}`;
-    const rule = repeat ?? String(row?.repeat ?? ""), from = change.due ?? String(row?.due ?? "");
+    const rule = repeat ?? was.repeat ?? "", from = change.due ?? was.due ?? "";
     let due;
     try {
       due = rule && next(from, rule);
     } catch {
       return false;
     }
-    if (due) return !!await app.db.table("task").update({ id, ...change, due, repeat: remaining(from, rule, due), done: 0, ...by });
+    if (due) {
+      log(app, usrId, id, { done: ["", due] }); // done, and up again then
+      return !!await app.db.table("task").update({ id, ...change, due, repeat: remaining(from, rule, due), done: 0, ...by });
+    }
   }
   await app.db.table("task").update({ id, ...change, ...(done !== undefined && { done: done ? now : 0 }), ...by });
+  // what its maker fills in right after is still part of adding it
+  const fields = was.created_by === usrId && was.created > now - WITHIN ? {} : Object.fromEntries(Object.entries(change)
+    .filter(([, to]) => to !== undefined).map(([field, to]) => [field, [was[field as keyof Task], to]]));
+  log(app, usrId, id, { ...fields, ...(done !== undefined && { done: [was.done && 1, done && 1] }) });
   if (done) {
     const ids = await under(app, id);
     if (ids.length) await app.db.exec`UPDATE task SET done = ${now}, changed = ${now}, changed_by = ${usrId} WHERE done = 0 AND deleted = 0 AND ${sql.in("id", ids)}`;
@@ -145,13 +161,15 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
 export async function claim(app: App, usrId: number, id: number): Promise<boolean> {
   if (!id || await access(app, usrId, id) < EDIT) return false;
   const { affectedRows } = await app.db.exec`UPDATE task SET usr_id = ${usrId} WHERE id = ${id} AND usr_id = 0 AND done = 0`;
-  return !!affectedRows && !!await app.db.table("task").update({ id, usr_id: usrId, changed: unixTime(), changed_by: usrId }); // again, for who listens to the table
+  if (!affectedRows) return false;
+  log(app, usrId, id, { usr_id: [0, usrId] });
+  return !!await app.db.table("task").update({ id, usr_id: usrId, changed: unixTime(), changed_by: usrId }); // again, for who listens to the table
 }
 
 /** A task, open or done; undefined if `usrId` may not see it. */
 export async function get(app: App, usrId: number, id: number): Promise<Task | undefined> {
-  if (!id || await access(app, usrId, id) < EDIT) return;
-  return app.db.row<Task>`SELECT * FROM task WHERE id = ${id}`;
+  if (!id || !usrId) return;
+  return app.db.row<Task>`${up(id)} SELECT * FROM task WHERE id = ${id} AND ${highest(usrId)} >= ${EDIT}`;
 }
 
 /** Delete a task and the tasks below it: gone from every list, to `restore()` for `KEEP`. Resolves false if `usrId` may not edit it. */
@@ -160,6 +178,7 @@ export async function remove(app: App, usrId: number, id: number): Promise<boole
   const now = unixTime(), ids = await under(app, id);
   if (ids.length) await app.db.exec`UPDATE task SET deleted = ${now} WHERE deleted = 0 AND ${sql.in("id", ids)}`;
   await app.db.table("task").update({ id, deleted: now, changed: now, changed_by: usrId });
+  log(app, usrId, id, { deleted: ["", 1] });
   return true;
 }
 
@@ -171,11 +190,13 @@ export async function restore(app: App, usrId: number, id: number): Promise<bool
   const ids = await under(app, id);
   if (ids.length) await app.db.exec`UPDATE task SET deleted = 0 WHERE deleted = ${at} AND ${sql.in("id", ids)}`;
   await app.db.table("task").update({ id, deleted: 0, changed: unixTime(), changed_by: usrId });
+  log(app, usrId, id, { deleted: [1, ""] });
   return true;
 }
 
-/** Delete for good what was deleted more than `KEEP` ago. */
+/** Delete for good what was deleted more than `KEEP` ago, and what the log no longer keeps. */
 export async function purge(app: App): Promise<void> {
+  await app.db.exec`DELETE FROM task_log WHERE time < ${unixTime() - KEPT}`;
   const ids = await app.db.col`SELECT id FROM task WHERE deleted > 0 AND deleted < ${unixTime() - KEEP}`;
   for (const id of ids) await app.db.table("task").delete(id);
 }
@@ -187,9 +208,7 @@ export async function purge(app: App): Promise<void> {
 export async function access(app: App, usrId: number, id: number, deleted = false): Promise<number> {
   if (!id) return EDIT;
   if (!usrId) return 0;
-  return Number(await app.db.one`${up(id, deleted)} SELECT MAX(a) FROM (SELECT ${sql.raw(String(EDIT))} AS a FROM up WHERE usr_id = ${usrId}
-    UNION ALL SELECT task_access.access FROM task_access JOIN up ON task_access.task_id = up.id
-      WHERE task_access.grp_id IN (${groups(usrId)})) x` ?? 0);
+  return Number(await app.db.one`${up(id, deleted)} SELECT ${highest(usrId)}` ?? 0);
 }
 
 /** The groups given access to a task itself, not the inherited ones; undefined if `usrId` may not edit it. */
@@ -257,6 +276,11 @@ const seen = (usrId: number) => sql`WITH RECURSIVE seen(id) AS (SELECT id FROM t
 /** Task `id` and the tasks above it, as the CTE `up`; none for a deleted one, unless `deleted`. */
 const up = (id: number, deleted = false) => sql`WITH RECURSIVE up(id, parent_id, usr_id) AS (SELECT id, parent_id, usr_id FROM task WHERE id = ${id} ${deleted ? sql`` : sql`AND deleted = 0`}
   UNION ALL SELECT task.id, task.parent_id, task.usr_id FROM task JOIN up ON task.id = up.parent_id)`;
+
+/** The highest access of `usrId` to the tasks in `up`, as a subquery; null for none. */
+const highest = (usrId: number) => sql`(SELECT MAX(a) FROM (SELECT ${sql.raw(String(EDIT))} AS a FROM up WHERE usr_id = ${usrId}
+  UNION ALL SELECT task_access.access FROM task_access JOIN up ON task_access.task_id = up.id
+    WHERE task_access.grp_id IN (${groups(usrId)})) x)`;
 
 /** The groups of `usrId`, as a subquery. */
 const groups = (usrId: number) => sql`SELECT grp_id FROM usr_grp WHERE usr_id = ${usrId}`;
