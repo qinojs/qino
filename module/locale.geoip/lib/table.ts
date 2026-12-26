@@ -35,6 +35,10 @@ export function ip6(ip: string): bigint | undefined {
   return BigInt("0x" + groups.slice(0, 4).map((g) => g.padStart(4, "0")).join(""));
 }
 
+/** Either kind, told apart by the type of the result. IPv4-mapped IPv6 (`::ffff:1.2.3.4`) counts as IPv4. */
+export const parseIp = (ip: string): number | bigint | undefined =>
+  ip.includes(".") ? ip4(ip.replace(/^(0*:)+ffff:/i, "")) : ip.includes(":") ? ip6(ip) : undefined;
+
 type Typed = Uint32Array | BigUint64Array;
 
 /** Collects ranges in any order, then packs them. Typed arrays from the start: 700k ranges as plain
@@ -156,16 +160,10 @@ export class Table {
     return { v4: this.#ranges?.v4.length ?? 0, v6: this.#ranges?.v6.length ?? 0 };
   }
 
-  /** ISO 3166-1 alpha-2 code, undefined if the address is unknown or invalid. IPv4-mapped IPv6
-   *  (`::ffff:1.2.3.4`) counts as IPv4. */
+  /** ISO 3166-1 alpha-2 code, undefined if the address is unknown or invalid. */
   country(ip: string): string | undefined {
-    if (!this.#ranges) return;
-    if (ip.includes(".")) {
-      const v4 = ip4(ip.replace(/^(0*:)+ffff:/i, ""));
-      if (v4 !== undefined) return this.#codes[this.#ranges.v4.find(v4)];
-    } else if (ip.includes(":")) {
-      const v6 = ip6(ip);
-      if (v6 !== undefined) return this.#codes[this.#ranges.v6.find(v6)];
-    }
+    const n = parseIp(ip);
+    if (!this.#ranges || n === undefined) return;
+    return this.#codes[typeof n === "number" ? this.#ranges.v4.find(n) : this.#ranges.v6.find(n)];
   }
 }

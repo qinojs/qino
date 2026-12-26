@@ -1,0 +1,13 @@
+{
+  "name": "locale.geoip.server",
+  "description": "Answers other apps which country an IP address is in, so that only this app holds the table.",
+  "dependencies": [
+    "locale.geoip"
+  ],
+  "files": [
+    "README.md",
+    "manifest.json",
+    "plugin.ts",
+    "pub/module.svg"
+  ]
+}

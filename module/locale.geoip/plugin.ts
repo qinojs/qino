@@ -5,11 +5,13 @@ import type { Jobs } from "@qino/qino/cron";
 
 export const settingsSchema = {
   properties: {
-    source: { type: "string", enum: NAMES, default: "dbip", description: "Where the ranges come from: dbip (DB-IP Lite, CC BY 4.0) or rir (registries, public)." },
+    source: { type: "string", enum: NAMES, default: "dbip", description: "Where the ranges come from: dbip (DB-IP Lite, CC BY 4.0), rir (registries, public), or server (another app answers, no table here)." },
+    server: { type: "string", description: "Address of the app with the module locale.geoip.server, for the source server." },
   },
 };
 
-/** DB-IP publishes monthly; a table older than four weeks is fetched anew. */
+/** DB-IP publishes monthly; a table older than four weeks is fetched anew. A server's answers are
+ *  forgotten every week, they are cheap to ask again. */
 const MAX_AGE = 28 * 86400_000;
 
 export const cron = {

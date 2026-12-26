@@ -135,7 +135,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
   const u = ctx.req.url.toURL();
   const searchLink = searchLinks(ctx);
   const ownHost = ctx.req.url.host;
-  const badges = await ipBadges(node.app);
+  const badges = await ipBadges(node.app, rows.map((row) => row.ip));
   const trs = [];
   for (const row of rows) {
     u.searchParams.set("id", String(row.id));
@@ -296,7 +296,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
         LEFT JOIN log_user_agent ua ON log.user_agent_id = ua.id
      WHERE log.id = ${id}`;
   if (!log) return html`<div>${await t`Not found.`}</div>`;
-  const badges = await ipBadges(node.app);
+  const badges = await ipBadges(node.app, [log.ip]);
 
   const sess = log.sess_id ? await db.row`SELECT * FROM sess WHERE id = ${log.sess_id}` : null;
   const usr = sess?.usr_id ? await db.row`SELECT * FROM usr WHERE id = ${sess.usr_id}` : null;
@@ -390,8 +390,7 @@ async function renderDetail(node: Node, ctx: Ctx, id: number) {
 // latest requests of other clients, newest first
 export async function backendDashboardWidget(app: App, page?: Node): Promise<HtmlString> {
   const own = getCtx().clientId;
-  const [badges, rows, pageUrl] = await Promise.all([
-    ipBadges(app),
+  const [rows, pageUrl] = await Promise.all([
     app.db.query`
       SELECT log.id, log.time, url.url AS url, ip.ip, ua.user_agent, usr.id AS usr_id, usr.username, usr.given_name, usr.family_name
        FROM log
@@ -405,6 +404,7 @@ export async function backendDashboardWidget(app: App, page?: Node): Promise<Htm
     page?.url() ?? "",
   ]);
   if (!rows.length) return html``;
+  const badges = await ipBadges(app, rows.map((row) => row.ip));
   const link = logLinks(pageUrl);
   const href = (id: unknown) => backend.toUrl(pageUrl, { id });
   return html`<div style="overflow:auto; padding:0"><table class=u2-table>${rows.map((row) => {

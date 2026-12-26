@@ -9,6 +9,7 @@
     "cms.backend.reporting_server": {},
     "cms.backend.sites": {},
     "cms.cont.sites.signup": {},
+    "locale.geoip.server": {},
     "reporting": {},
     "sites": {}
   }

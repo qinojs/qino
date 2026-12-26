@@ -1,26 +1,35 @@
-// Country of an IP address, from a table held in memory. Lookups never wait: until the table is
-// loaded they answer undefined and start loading it in the background.
+// Country of an IP address, from a table held in memory or from another app that holds one. A table
+// is never waited for: until it is loaded lookups answer undefined and start loading it in the background.
 import { errMsg, fs } from "@qino/qino";
 
+import { Remote } from "./lib/remote.ts";
 import { SOURCES } from "./lib/sources.ts";
 import { slices, Table } from "./lib/table.ts";
 
 import type { App } from "@qino/qino";
 
+export { MAX as SERVER_MAX, ROUTE as SERVER_ROUTE } from "./lib/remote.ts";
+
 type Name = keyof typeof SOURCES;
 
-/** Values of the `source` setting. */
-export const NAMES = Object.keys(SOURCES) as Name[];
+/** Values of the `source` setting: a table of its own, or the one of another app (`server`). */
+export const NAMES: (Name | "server")[] = [...Object.keys(SOURCES) as Name[], "server"];
 
 const HOUR = 3600_000;
 
 // The tables are the same for every app: one per source and process.
 const tables = new Map<Name, Table>();
 const tried = new Map<Name, number>();
+const remotes = new Map<string, Remote>(); // by address
 
-const sourceOf = async (app: App): Promise<Name> => {
-  const name = String(await app.settings["locale.geoip"].source ?? "dbip");
-  if (name in SOURCES) return name as Name;
+const sourceOf = async (app: App): Promise<Name | Remote> => {
+  const settings = app.settings["locale.geoip"];
+  const name = String(await settings.source ?? "dbip");
+  if (name === "server") {
+    const url = String(await settings.server ?? "");
+    return remotes.getOrInsertComputed(url, () => new Remote(url));
+  }
+  if (Object.hasOwn(SOURCES, name)) return name as Name;
   throw new Error(`locale.geoip: unknown source "${name}"`);
 };
 const dirOf = (app: App, name: Name) => `${app.dir}cache/locale.geoip/${name}/`;
@@ -67,12 +76,13 @@ async function* lines(path: string) {
 export const geoip = {
   /** "CH" — undefined if unknown, or while the table is still loading. IPv6 counts by its /64 prefix. */
   async country(app: App, ip: string): Promise<string | undefined> {
-    return (await geoip.lookup(app))(ip);
+    return (await geoip.lookup(app, [ip]))(ip);
   },
 
-  /** `country()` without waiting, for many addresses at once — e.g. while rendering a list. */
-  async lookup(app: App): Promise<(ip: string) => string | undefined> {
+  /** `country()` for many addresses at once, e.g. of a list: `ips` are the ones it will be asked for. */
+  async lookup(app: App, ips: Iterable<string>): Promise<(ip: string) => string | undefined> {
     const name = await sourceOf(app);
+    if (name instanceof Remote) return name.lookup(ips);
     const table = tables.get(name);
     if (table) return (ip) => table.country(ip);
     // a failed load is tried again after an hour, not on every request
@@ -83,9 +93,10 @@ export const geoip = {
     return () => undefined;
   },
 
-  /** Fetch the source's files anew and swap the table. */
-  async update(app: App): Promise<{ v4: number; v6: number }> {
+  /** Fetch the source's files anew and swap the table. With a server: forget its answers. */
+  async update(app: App): Promise<{ v4: number; v6: number } | undefined> {
     const name = await sourceOf(app);
+    if (name instanceof Remote) return void name.clear();
     const dir = dirOf(app, name);
     for (const [file, download] of Object.entries(SOURCES[name].files)) await store(dir + file, await download());
     const table = await load(app, name);
@@ -93,14 +104,16 @@ export const geoip = {
     return table.size;
   },
 
-  /** Ranges in memory, undefined while not loaded. */
+  /** Ranges in memory, undefined while not loaded or with a server. */
   async size(app: App): Promise<{ v4: number; v6: number } | undefined> {
-    return tables.get(await sourceOf(app))?.size;
+    const name = await sourceOf(app);
+    return name instanceof Remote ? undefined : tables.get(name)?.size;
   },
 
-  /** When the cached files were fetched (ms), undefined if not yet. */
+  /** When the cached files were fetched (ms), undefined if not yet or with a server. */
   async fetched(app: App): Promise<number | undefined> {
     const name = await sourceOf(app);
+    if (name instanceof Remote) return;
     return fs.mtime(dirOf(app, name) + Object.keys(SOURCES[name].files)[0]);
   },
 };

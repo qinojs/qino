@@ -12,6 +12,12 @@ export default async function (node: Node, vars: Record<string, unknown>): Promi
     return { source };
   }
 
+  if ("server" in vars) {
+    const server = String(vars.server).trim();
+    await app.settings["locale.geoip"].server(server);
+    return { server };
+  }
+
   if ("ip" in vars) return { country: await geoip.country(app, String(vars.ip).trim()) ?? null };
 
   // Fetching reaches outside — say why it failed, do not swallow it.

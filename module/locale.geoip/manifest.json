@@ -7,6 +7,7 @@
   ],
   "files": [
     "README.md",
+    "lib/remote.ts",
     "lib/sources.ts",
     "lib/table.ts",
     "manifest.json",

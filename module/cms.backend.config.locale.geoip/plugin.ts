@@ -17,7 +17,7 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
   await backend.uninstall(app, name);
 }
 
-const LABELS: Record<string, string> = { dbip: "DB-IP Lite", rir: "Regional Internet Registries" };
+const LABELS: Record<string, string> = { dbip: "DB-IP Lite", rir: "Regional Internet Registries", server: "Server" };
 
 const showTime = (ms?: number) => ms ? new Date(ms).toISOString().slice(0, 16).replace("T", " ") : "";
 
@@ -34,6 +34,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const ip = ctx.req.clientIp;
   const own = countryName(await geoip.country(app, ip), ctx.lang);
   const size = await geoip.size(app);
+  const ownTable = source !== "server"; // a table of its own
   const count = (n: number) => `${Math.round(n / 1000)}k`;
 
   return html.async`<div class=u2-card>
@@ -45,6 +46,10 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
       ${t`Source`}
       <select class=-source>${options}</select>
     </label>
+    ${ownTable ? "" : html.async`<form class=-server>
+      <input name=server type=url value="${app.settings["locale.geoip"].server}" placeholder="https://ops.example.com/" aria-label="${t`Address`}" required>
+      <button>${t`Save`}</button>
+    </form>`}
   </div>
   <table class=u2-table>
     <thead>
@@ -52,26 +57,31 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
         <th>
         <th> DB-IP Lite
         <th> ${t`Registries`}
+        <th> ${t`Server`}
     <tbody>
       <tr>
         <th> ${t`Accuracy`}
         <td> ${t`where addresses are used`}
         <td> ${t`where blocks were handed out; less exact for blocks used in several countries`}
+        <td> ${t`as the source of the server`}
       <tr>
         <th> ${t`Memory`}
         <td> ~6 MB
         <td> ~3 MB
+        <td> ${t`below`} 1 MB
       <tr>
         <th> ${t`Download`}
         <td> ~5 MB, ${t`published monthly`}
         <td> ~45 MB, ${t`published daily`}
+        <td> ${t`none`}
       <tr>
         <th> ${t`Licence`}
         <td> CC BY 4.0: ${t`pages using the result should credit`} <a href="https://db-ip.com" target=_blank>db-ip.com</a>
         <td> ${t`public, no credit needed`}
+        <td> ${t`as the source of the server`}
   </table>
   <div>
-    <p>
+    ${ownTable ? html.async`<p>
       <small>${t`Held in memory, so a lookup takes microseconds and never touches the disk. Building the table (at start and after an update) takes up to ~80 MB more for about half a minute.`}</small>
     </p>
     <p>
@@ -80,7 +90,9 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     </p>
     <p>
       ${size ? html.async`${t`Loaded`}: ${count(size.v4)} IPv4, ${count(size.v6)} IPv6 ${t`ranges`}` : t`Loading…`}
-    </p>
+    </p>` : html.async`<p>
+      <small>${t`Another app with the module locale.geoip.server answers. Its answers are remembered, and only shortened addresses are sent.`}</small>
+    </p>`}
     <p>
       ${t`Your address`}: ${ip} → ${own ?? t`unknown`}
     </p>
@@ -98,7 +110,7 @@ export async function backendDashboardWidget(app: App): Promise<HtmlString> {
   const fetched = await geoip.fetched(app);
   return html.async`<div>
   ${LABELS[source] ?? source}<br>
-  <small>${fetched ? showTime(fetched) : app.t`never fetched`}</small>
+  <small>${fetched ? showTime(fetched) : source === "server" ? app.settings["locale.geoip"].server : app.t`never fetched`}</small>
 </div>`;
 }
 

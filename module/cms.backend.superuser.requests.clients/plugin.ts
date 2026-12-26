@@ -51,10 +51,8 @@ async function latest(app: App, limit: number, { window = WINDOW, returning = fa
 async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const { t } = node.app;
   const f = (vars.filter ?? {}) as Record<string, string>;
-  const [rows, badges] = await Promise.all([
-    latest(node.app, LIMIT, { returning: !!f.returning, exclude: f.not_me ? Number(ctx.clientId) : 0 }),
-    ipBadges(node.app),
-  ]);
+  const rows = await latest(node.app, LIMIT, { returning: !!f.returning, exclude: f.not_me ? Number(ctx.clientId) : 0 });
+  const badges = await ipBadges(node.app, rows.map((row) => row.ip));
   const u = ctx.req.url.toURL();
   const href = (client: unknown) => (u.searchParams.set("id", String(client)), u.search);
 
@@ -176,7 +174,7 @@ async function renderDetail(node: Node, id: number) {
   const info = uaInfo(last?.user_agent ?? "");
   const now = unixTime();
   const active = sessions.some((s) => Number(s.access) >= now - ACTIVE);
-  const [lastLabel, activeLabel, mobileLabel, desktopLabel, badges] = await Promise.all([t`last`, t`active`, t`mobile`, t`desktop`, ipBadges(node.app)]);
+  const [lastLabel, activeLabel, mobileLabel, desktopLabel, badges] = await Promise.all([t`last`, t`active`, t`mobile`, t`desktop`, ipBadges(node.app, [last?.ip, ...ips.map((row) => row.ip)])]);
   const link = (href: string, label: unknown) => href ? html`<a href="${href}">${label}</a>` : label;
   const ipLink = (ip: unknown) => link(ip ? logUrl({ search: `ip:${ip}` }) : "", ip ?? "-");
   const user = (row: Row) => link(logUrl({ search: `user:${row.usr_id}` }), html`<span style="color:${uniqueColor(row.usr_id)}">${userName(row)}</span>`);
@@ -264,12 +262,12 @@ async function renderDetail(node: Node, id: number) {
 // newest other clients with more than one request
 export async function backendDashboardWidget(app: App, page?: Node): Promise<HtmlString> {
   if (!page) return html``;
-  const [rows, badges, pageUrl] = await Promise.all([
+  const [rows, pageUrl] = await Promise.all([
     latest(app, 35, { window: 10000, returning: true, exclude: Number(getCtx().clientId) }),
-    ipBadges(app),
     page.url(),
   ]);
   if (!rows.length) return html``;
+  const badges = await ipBadges(app, rows.map((row) => row.ip));
   const link = logLinks(await dashboardLogUrl(await page.parent()));
   const href = (client: unknown) => backend.toUrl(pageUrl, { id: client });
   return html`<div style="overflow:auto; padding:0"><table class=u2-table>${rows.map((row) => {

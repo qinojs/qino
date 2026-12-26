@@ -10,6 +10,13 @@ initNode("backend.config.locale.geoip", (el) => {
     if (source) node.api.post({ source: source.value }).then(() => cms.reloadNode(nid));
   });
 
+  el.addEventListener("submit", (e) => {
+    const form = e.target.closest("form.-server");
+    if (!form) return;
+    e.preventDefault();
+    node.api.post({ server: form.server.value }).then(() => cms.reloadNode(nid));
+  });
+
   // The name in the page's language; "—" for an address no range knows.
   el.addEventListener("submit", async (e) => {
     const form = e.target.closest("form.-test");
