@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { App, fs, unixTime } from "@qino/qino";
 import { assertEquals } from "@qino/qino/tests";
 
-import { access, add, claim, EDIT, grant, grants, level, remove, set, tasks, urgency } from "../mod.ts";
+import { access, add, claim, EDIT, get, grant, grants, level, purge, recent, remove, restore, set, tasks, urgency } from "../mod.ts";
 
 import type { Task } from "../mod.ts";
 
@@ -204,4 +204,31 @@ test("of several taking a task no one is responsible for, one gets it", () => wi
   assertEquals((await Promise.all([7, 8, 7, 8].map((usr) => claim(app, usr, id)))).filter(Boolean).length, 1);
   await set(app, 7, id, { usr_id: 0, done: true });
   assertEquals(await claim(app, 8, id), false);
+}));
+
+test("deleted tasks are gone everywhere, come back together, and go for good after a while", () => withApp(async (app) => {
+  const top = (await add(app, 7, { title: "top" }))!, a = (await add(app, 7, { title: "a", parent_id: top }))!;
+  const b = (await add(app, 7, { title: "b", parent_id: top }))!, c = (await add(app, 7, { title: "c", parent_id: b }))!;
+  const titles = async () => (await tasks(app, 7)).map((t) => t.title).sort().join();
+
+  await app.db.exec`UPDATE task SET deleted = 5 WHERE id = ${a}`; // deleted earlier, by itself
+  assertEquals([await remove(app, 8, top), await remove(app, 7, top)], [false, true]);
+  assertEquals([await titles(), await get(app, 7, c), await access(app, 7, top), await add(app, 7, { title: "x", parent_id: b })], ["", undefined, 0, undefined]);
+  assertEquals((await recent(app, 7)).map((t) => t.title), ["top"]);
+  // not one below a deleted one, not another's; what was deleted before stays deleted
+  assertEquals([await restore(app, 7, b), await restore(app, 8, top), await restore(app, 7, top)], [false, false, true]);
+  assertEquals(await titles(), "b,c,top");
+  assertEquals([await restore(app, 7, a), await restore(app, 7, a), await titles()], [true, false, "a,b,c,top"]);
+
+  // done along with the one above: told once, by who did it
+  await app.db.exec`UPDATE task SET changed = 1`;
+  await set(app, 7, top, { done: true });
+  assertEquals((await recent(app, 7)).map((t) => [t.title, Number(t.changed_by), Number(t.created_by)]), [["top", 7, 7]]);
+
+  await remove(app, 7, b);
+  await purge(app);
+  assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM task`), 4);
+  await app.db.exec`UPDATE task SET deleted = 5 WHERE deleted > 0`;
+  await purge(app);
+  assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM task`), 2);
 }));

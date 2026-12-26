@@ -89,7 +89,7 @@ test("folded in, a task still tells which step someone else is at, however deep"
   const out = await render(app, 7, {}, 0, { [top]: 1 });
   assertStringIncludes(out, `data-id=${top} data-repeat="" class="-closed">`);
   assertEquals(out.match(/aria-expanded=false title="Tasks below"/g)?.length, 1); // the step below it is not
-  assertEquals(out.match(/<output class=-at [^>]*><small>claude: &lt;deep&gt;<\/small>/g)?.length, 2);
+  assertEquals(out.match(/<output class=-at [^>]*><small>claude: &lt;deep&gt; <u2-time [^>]*>[^<]*<\/u2-time><\/small>/g)?.length, 2);
   assertEquals((await render(app, other)).includes("<output"), false); // one's own step
 }));
 

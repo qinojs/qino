@@ -6,7 +6,6 @@
   "Below": "Unter",
   "Daily": "Täglich",
   "Delete": "Löschen",
-  "Delete this task and the tasks below it?": "Diese Aufgabe und alle darunter löschen?",
   "Description": "Beschreibung",
   "Details": "Details",
   "Done": "Erledigt",
@@ -45,5 +44,14 @@
   "Estimate": "Aufwand",
   "Close": "Schliessen",
   "Tasks below": "Unter-Tasks",
-  "Up next": "Als Nächstes"
+  "Up next": "Als Nächstes",
+  "Undo": "Rückgängig",
+  "Deleted: {0}": "Gelöscht: {0}",
+  "Links": "Links",
+  "Create a link": "Link erstellen",
+  "Take back": "Zurückziehen",
+  "Take the link back? Who has it can no longer open the task.": "Link zurückziehen? Wer ihn hat, kann die Aufgabe nicht mehr öffnen.",
+  "Who is the link for? Anyone who has it can edit this task and the ones below it.": "Für wen ist der Link? Wer ihn hat, kann diese Aufgabe und alle darunter bearbeiten.",
+  "Copy it now: it is not shown again.": "Jetzt kopieren: Er wird nicht mehr angezeigt.",
+  "This link is no longer valid": "Dieser Link ist nicht mehr gültig"
 }

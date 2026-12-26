@@ -1,4 +1,4 @@
-[qcms-mod="cont.my.tasks"] {
+:is([qcms-mod="cont.my.tasks"], [qcms-mod="cont.my.tasks.link"]) {
   ul {
     margin: 0;
     padding: 0;
@@ -278,6 +278,11 @@
     justify-self: start;
     font: inherit;
     opacity: .7;
+  }
+  /* the links: one to a line, a new one with its url */
+  .-details .-links {
+    flex-direction: column;
+    align-items: start;
   }
   /* the tasks below: one to a line, the done ones struck through; many scroll */
   .-details .-below {

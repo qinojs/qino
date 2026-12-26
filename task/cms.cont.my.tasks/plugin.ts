@@ -1,9 +1,10 @@
 import { AccessError, getCtx, html, sql, unixTime } from "@qino/qino";
 import { htmlToText } from "@qino/qino/messaging";
-import { add, duration, level, person, tasks } from "@qino/qino/task";
+import { add, duration, GROUP, level, PATH, person, tasks } from "@qino/qino/task";
 import * as u2 from "@qino/qino/u2";
+import { linkPage } from "./lib/link.ts";
 
-import type { Ctx, HtmlString } from "@qino/qino";
+import type { App, Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 import type { Task } from "@qino/qino/task";
 
@@ -32,10 +33,10 @@ const gist = (html: string) => {
  * With the setting `task`, only the tasks below that one, under its title: a page for it. It grants nothing: who may
  * not see that task sees nothing.
  */
-async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string, unknown> }): Promise<HtmlString> {
+export async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string, unknown> }): Promise<HtmlString> {
   const t = node.app.t.in(NAME);
   if (!ctx.userId) return html.async`<div class=u2-width><p>${t`Please sign in to see your tasks.`}</p></div>`;
-  u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css", "el/rte/rte.css", "class/unstyle/unstyle.css"]);
+  u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css", "el/rte/rte.css", "el/time/time.js", "class/unstyle/unstyle.css"]);
   const root = Number(node.settings.task()) || 0;
   // the list a part of its own: shown anew, a dialog over it stays
   return html.async`<div class=u2-width${vars?.done === true ? html` data-done` : ""}${root ? html` data-root=${root}` : ""}>
@@ -44,7 +45,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<strin
 }
 
 /** The tasks, the form for a new one and what goes with them: `vars.done` shows the done ones too. */
-async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string, unknown> }): Promise<HtmlString> {
+export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string, unknown> }): Promise<HtmlString> {
   const t = node.app.t.in(NAME);
   if (!ctx.userId) return html``;
   ctx.res.headers.set("Cache-Control", "private, no-store");
@@ -62,12 +63,12 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
   const [shared, names, groups, below] = await Promise.all([
     ids.length ? db.col`SELECT DISTINCT task_id FROM task_access WHERE ${sql.in("task_id", ids)}` : [],
     others.length ? db.query`SELECT id, username, given_name, family_name FROM usr WHERE ${sql.in("id", others)}` : [],
-    db.query`SELECT id, name FROM grp WHERE id IN (SELECT grp_id FROM usr_grp WHERE usr_id = ${me}) ORDER BY name, id`,
-    // how many tasks stand below each one, at any depth, and how many of them are done
-    ids.length ? db.query<{ id: number; n: number; done: number }>`WITH RECURSIVE sub (above, id, done) AS (
-        SELECT parent_id, id, done FROM task WHERE ${sql.in("parent_id", ids)}
-        UNION ALL SELECT sub.above, task.id, task.done FROM task JOIN sub ON task.parent_id = sub.id
-      ) SELECT above AS id, COUNT(*) AS n, SUM(CASE WHEN done > 0 THEN 1 ELSE 0 END) AS done FROM sub GROUP BY above` : [],
+    db.query`SELECT id, name FROM grp WHERE id IN (SELECT grp_id FROM usr_grp WHERE usr_id = ${me}) AND type <> ${GROUP} ORDER BY name, id`,
+    // how many tasks stand below each one, at any depth, how many of them are done, and when one last changed
+    ids.length ? db.query<{ id: number; n: number; done: number; changed: number }>`WITH RECURSIVE sub (above, id, done, changed) AS (
+        SELECT parent_id, id, done, changed FROM task WHERE deleted = 0 AND ${sql.in("parent_id", ids)}
+        UNION ALL SELECT sub.above, task.id, task.done, task.changed FROM task JOIN sub ON task.parent_id = sub.id WHERE task.deleted = 0
+      ) SELECT above AS id, COUNT(*) AS n, SUM(CASE WHEN done > 0 THEN 1 ELSE 0 END) AS done, MAX(changed) AS changed FROM sub GROUP BY above` : [],
   ]);
   const progress = new Map(await Promise.all(below.map(async (r) => {
     const id = Number(r.id), done = Number(r.done), n = Number(r.n);
@@ -76,6 +77,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
       ? html`<small title="${title}">${done} / ${n}</small>`
       : html`<progress class=-progress value=${done} max=${n} title="${title}"></progress>`] as const;
   })));
+  const latest = new Map(below.map((r) => [Number(r.id), Number(r.changed)]));
   const sharedIds = new Set(shared.map(Number));
   const who = new Map(names.map((u) => [Number(u.id), person(u).name]));
 
@@ -110,11 +112,16 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
   };
   // the step a task is at, if someone does it: the first open one below it
   const nextOf = (id: number) => children.get(id)?.find((step) => !step.done && step.usr_id);
+  // when something last happened on a task or below it: an old time tells that who is at it is stuck
+  const since = (task: Task) => {
+    const at = Math.max(Number(task.changed), latest.get(task.id) ?? 0);
+    return at ? html` ${u2.el.time(at, { narrow: true })}` : "";
+  };
   // the same at any depth, if someone else does it: what a task folded in still tells
   const at = (id: number) => {
     let step: Task | undefined;
     for (let next = nextOf(id); next; next = nextOf(next.id)) step = next;
-    return step && step.usr_id !== me ? html`<output class=-at title="${l.next}"><small>${who.get(step.usr_id)}: ${step.title}</small></output>` : "";
+    return step && step.usr_id !== me ? html`<output class=-at title="${l.next}"><small>${who.get(step.usr_id)}: ${step.title}${since(step)}</small></output>` : "";
   };
   const closed: Record<string, unknown> = ctx.settings[NAME].closed() ?? {};
   // `sharedAbove`: a task above is shared, and so this one with it
@@ -132,7 +139,7 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
         ${parted ? at(task.id) : ""}
         ${task.description ? html`<button type=button class="u2-unstyle -noted" data-act=note aria-expanded=false title="${gist(task.description)}" aria-label="${l.description}"><u2-ico icon=notes>≡</u2-ico></button>` : ""}
         ${task.estimate ? html`<button type=button class="u2-unstyle -estimate" data-act=edit data-field=estimate title="${l.estimate}"><small>${estimate(task.estimate)}</small></button>` : ""}
-        ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who${task === next ? " -next" : ""}" data-act=edit data-field=usr_id title="${l.responsible}${task === next ? ` · ${l.next}` : ""}"><small>${task.usr_id ? who.get(task.usr_id) : l.nobody}</small></button>`}
+        ${task.usr_id === me ? "" : html`<button type=button class="u2-unstyle -who${task === next ? " -next" : ""}" data-act=edit data-field=usr_id title="${l.responsible}${task === next ? ` · ${l.next}` : ""}"><small>${task.usr_id ? who.get(task.usr_id) : l.nobody}${task.usr_id && !task.done && (task === next || parent === top) ? since(task) : ""}</small></button>`}
         ${sharedHere || sharedAbove ? html`<button type=button class="u2-unstyle -shared${sharedHere ? "" : " -through"}" data-act=edit data-field=shared title="${sharedHere ? l.shared : l.through}" aria-label="${sharedHere ? l.shared : l.through}"><u2-ico icon=group>👥</u2-ico></button>` : ""}
         ${task.repeat ? html`<button type=button class="u2-unstyle -repeat" data-act=edit data-field=repeat title="${often[task.repeat] ?? task.repeat}" aria-label="${often[task.repeat] ?? task.repeat}"><u2-ico icon=repeat>↻</u2-ico></button>` : ""}
         ${due(task, above)}
@@ -152,6 +159,10 @@ async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string,
   </form>`}
   <label class=-show><input type=checkbox${showDone ? html` checked` : ""}> ${t`Show done tasks`}</label>
   <template class=-groups>${groups.map((g) => html`<label><input type=checkbox name=${g.id}> ${g.name}</label>`)}</template>`;
+}
+
+export function init(app: App, { signal }: { signal: AbortSignal }): void {
+  app.on("route", ({ ctx }) => ctx.req.appPath === PATH ? linkPage(ctx, NAME, { render, list }) : undefined, { signal });
 }
 
 /** The page's own: a new task, titled as the page, for the block to show what goes below it. */

@@ -22,16 +22,17 @@ const link = (id) => {
 
 /**
  * All of task `id` in one form over the block `el`, the field named `focus` focused: each change saved at once, or
- * the task deleted. `live` shows the list anew, `edit` opens another task. Resolves false if nothing is left to show.
+ * the task deleted. `live` shows the list anew, `edit` opens another task, `remove` deletes one. Resolves false if nothing is left to show.
  */
-export async function details(el, id, { focus, live, edit }) {
+export async function details(el, id, { focus, live, edit, remove }) {
   // from the server, not the list: a task done, or not in it, opens as well; one that can't, unlinked
   const task = await api.task.task[id].get().catch((e) => (link(null), Promise.reject(e)));
   link(id);
   const item = el.querySelector(`.-tree [data-id="${id}"]`), top = el.dataset.root ?? "0", parent = String(task.parent_id);
-  const [people, grants, openBelow, doneBelow, above] = await Promise.all([api.task.task[id].people.get(), api.task.task[id].access.get(),
+  const [people, grants, openBelow, doneBelow, above, links] = await Promise.all([api.task.task[id].people.get(), api.task.task[id].access.get(),
     api.task.tasks.get({ parent_id: Number(id) }), api.task.tasks.get({ parent_id: Number(id), done: true }),
-    parent !== top && parent !== "0" ? api.task.task[parent].get().catch(() => null) : null, editor()]);
+    parent !== top && parent !== "0" ? api.task.task[parent].get().catch(() => null) : null,
+    api.headers.authorization ? null : api.task.task[id].links.get(), editor()]); // who came by a link makes none
   const had = new Set(grants.map((g) => String(g.grp_id)));
   const form = document.createElement("div");
   form.className = "-details";
@@ -106,6 +107,13 @@ export async function details(el, id, { focus, live, edit }) {
   const groups = el.querySelector("template.-groups").content.cloneNode(true);
   for (const box of groups.querySelectorAll("input")) box.defaultChecked = had.has(box.name);
   if (groups.firstElementChild) group(lShared, { name: "shared" }).append(groups);
+  // links for people without a login; one's url shows once, as it is made
+  if (links) {
+    const set = group(await t`Links`, { className: "-links" });
+    for (const link of links) set.append(linkRow(link, await t`Take back`));
+    const add = Object.assign(document.createElement("button"), { type: "button", className: "-link", textContent: await t`Create a link` });
+    set.append(add);
+  }
   // the tasks right below, open and done: ticked off here too, or opened
   if (openBelow.length || doneBelow.length) {
     const below = group(lTasksBelow, { className: "-below" });
@@ -156,12 +164,33 @@ export async function details(el, id, { focus, live, edit }) {
     box.parentElement.classList.toggle("-done", box.checked);
     shown([box]);
   });
+  /** Make a link, for someone by name, and show it to copy. */
+  const share = async (button) => {
+    const name = (await dialog.prompt(await t`Who is the link for? Anyone who has it can edit this task and the ones below it.`))?.trim();
+    if (!name) return;
+    const { id: made, url } = await api.task.task[id].links.post({ name });
+    const row = linkRow({ id: made, name }, await t`Take back`);
+    const box = Object.assign(document.createElement("input"), { readOnly: true, value: url });
+    box.setAttribute("aria-label", name);
+    row.append(box, Object.assign(document.createElement("small"), { textContent: await t`Copy it now: it is not shown again.` }));
+    button.before(row);
+    box.select();
+  };
   const open = dialog.modal({
     root: el, // in the block: its styles reach the form
     body: form.outerHTML,
     init: (element) => {
       sheet = element.querySelector("form");
       saved = values(sheet);
+      element.addEventListener("click", (e) => {
+        const made = e.target.closest(".-link"), gone = e.target.closest("[data-unlink]");
+        if (made) queued(() => share(made));
+        else if (gone) queued(async () => {
+          if (!await dialog.confirm(await t`Take the link back? Who has it can no longer open the task.`)) return;
+          await api.task.task[id].links[gone.dataset.unlink].delete();
+          gone.parentElement.remove();
+        });
+      });
       element.addEventListener("change", (e) => e.target.closest(".-below") ? tick(e.target) : save(sheet));
       // another task opens in place of this one
       element.addEventListener("click", (e) => {
@@ -187,8 +216,8 @@ export async function details(el, id, { focus, live, edit }) {
     return false;
   }
   link(null);
-  if (chosen !== "delete" || !await dialog.confirm(await t`Delete this task and the tasks below it?`)) return false; // shown already
-  return api.task.task[id].delete();
+  if (chosen !== "delete") return false; // shown already
+  await remove(id, sheet.elements.title.value);
 }
 
 /** Show a field saved for a moment: the field, its editor, or the group it is one choice of. */
@@ -197,6 +226,13 @@ const flash = (field) => {
   at?.classList.remove("-saved");
   void at?.offsetWidth; // to start it again
   at?.classList.add("-saved");
+};
+/** A link by its name, with the button to take it back. */
+const linkRow = ({ id, name }, label) => {
+  const row = document.createElement("div"), button = Object.assign(document.createElement("button"), { type: "button", textContent: label });
+  button.dataset.unlink = id;
+  row.append(name, " ", button);
+  return row;
 };
 /** A button that opens a task's details in place of the ones shown. */
 const opener = (id, text, className = "") => {

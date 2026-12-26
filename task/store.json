@@ -2,6 +2,9 @@
   "modules": {
     "cms.cont.my.tasks": {},
     "cms.cont.my.tasks.focus": {},
-    "task": {}
+    "cms.cont.my.tasks.recent": {},
+    "cms.cont.tasks.remote": {},
+    "task": {},
+    "task.notify": {}
   }
 }

@@ -55,6 +55,28 @@
           },
           "created": {
             "type": "integer"
+          },
+          "created_by": {
+            "type": "integer",
+            "default": 0,
+            "description": "The user who added it, told when someone else has done it; 0 not known"
+          },
+          "changed": {
+            "type": "integer",
+            "default": 0,
+            "x-index": true,
+            "description": "When it last changed (unix time); 0 not known"
+          },
+          "changed_by": {
+            "type": "integer",
+            "default": 0,
+            "description": "The user who last changed it; 0 not known"
+          },
+          "deleted": {
+            "type": "integer",
+            "default": 0,
+            "x-index": true,
+            "description": "When it was deleted (unix time), the same for the tasks deleted with it; 0 if it is not. Kept for a while, to restore"
           }
         },
         "required": ["id", "title", "created"]
@@ -82,6 +104,36 @@
           }
         },
         "required": ["task_id", "grp_id", "access"]
+      }
+    },
+    "task_link": {
+      "description": "A link to a task: who has it may edit the task and the tasks below it, as a guest user in a group of its own",
+      "additionalProperties": {
+        "properties": {
+          "usr_id": {
+            "type": "integer",
+            "x-index": "primary",
+            "x-qg-parent": "usr",
+            "x-qg-on-parent-delete": "cascade",
+            "description": "The guest, named as the link; goes with it, as their group does (grp.usr_id), which has the access"
+          },
+          "task_id": {
+            "type": "integer",
+            "x-index": true,
+            "x-qg-parent": "task",
+            "x-qg-on-parent-delete": "cascade"
+          },
+          "hash": {
+            "type": "string",
+            "maxLength": 64,
+            "x-index": "unique",
+            "description": "SHA-256 of the token; the token itself is not kept"
+          },
+          "created": {
+            "type": "integer"
+          }
+        },
+        "required": ["usr_id", "task_id", "hash", "created"]
       }
     }
   }

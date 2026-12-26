@@ -1,0 +1,7 @@
+[qcms-mod="cont.tasks.remote"] iframe {
+  display: block;
+  inline-size: 100%;
+  /* room for the details of a task */
+  min-block-size: 40rem;
+  border: 0;
+}

@@ -8,6 +8,7 @@ const EVERY = 60_000;
 const LEAVE = 6000;
 
 initNode("cont.my.tasks.focus", (el, { signal }) => {
+  if (el.hasAttribute("data-out")) return; // signed out: nothing to watch
   const reload = () => cms.reloadNode(el.getAttribute("qcms-id"));
 
   el.addEventListener("change", async (e) => {

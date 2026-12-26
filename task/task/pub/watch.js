@@ -1,3 +1,4 @@
+import { api } from "@qino/pub/api.js";
 import { ctx } from "@qino/pub/qino.js";
 
 /** How long to wait before connecting again, where the browser gives up, in ms. */
@@ -25,7 +26,10 @@ const close = () => {
 const connect = () => {
   if (stream || document.hidden || !watching.size) return;
   let lost = false;
-  const source = stream = new EventSource(new URL("api/task/stream", location.origin + ctx.appUrl));
+  const url = new URL("api/task/stream", location.origin + ctx.appUrl);
+  const token = api.headers.authorization?.split(" ")[1]; // on a link's page; an EventSource sends no headers
+  if (token) url.searchParams.set("token", token);
+  const source = stream = new EventSource(url);
   source.onmessage = changed;
   source.onopen = () => {
     if (lost) changed(); // what came meanwhile

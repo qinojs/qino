@@ -16,12 +16,23 @@ await task.grant(app, usrId, id, grpId, task.EDIT);      // share it with a grou
 await task.people(app, usrId, id);         // who may edit it, and so be responsible
 await task.tasks(app, usrId);              // the open ones they see, the due first, then the oldest
 await task.remove(app, usrId, id);         // with the tasks below it
+await task.restore(app, usrId, id);        // and back again, for 30 days
+await task.recent(app, usrId);             // what changed last: done, deleted and all, the latest first
+await task.link(app, usrId, id, "Ada");    // a link for someone without a login: { id, token }
 ```
 
 Access: `usr_id` is who is responsible for a task, they may edit it. Groups get access in `task_access`,
 so far only 2 (`EDIT`). Access reaches the tasks below and only adds, so a user's access to a task is the
 highest on it or a task above it. When a user is deleted, the tasks only they saw go, the others stay with
 `usr_id` 0.
+
+`changed` and `changed_by` tell when a task last changed and by whom, `created_by` who added it. A deleted task is only
+marked (`deleted`), with the ones below it, and in no list but `recent()`; a daily `cron` job deletes it for good after `KEEP`.
+
+A link gives whoever has it access to one task and the ones below it, no login needed. Behind it stands a guest, an
+ordinary user in a group of its own: they show by the link's name, can be responsible, and go with the link when it is
+taken back. The link signs them in for the tasks only, nothing else of the app, and without a cookie. `cms.cont.my.tasks`
+has the page it leads to (`task/link?token=…`). The token is stored as a hash, so the url is shown once.
 
 `due` is a date or a timestamp as the `calendar` module reads them; the open tasks one sees show there as a
 calendar source, a date as a whole day, a timestamp as a moment. A timestamp in a time zone may come without its
@@ -40,11 +51,13 @@ not set comes from the nearest task above.
 `description` is HTML as the editor wrote it, stored as it is: whoever shows it sanitizes it.
 
 API (`/api/task`, signed-in users, the tasks they see): `GET tasks` (`?done`, `?parent_id`), `POST tasks`, `GET task/:task`,
-`PATCH task/:task`, `DELETE task/:task`, `POST task/:task/claim`, `GET task/:task/people`, `GET task/:task/access`, `PUT task/:task/access/:grp`, `GET stream` (server-sent events: a sign each time one of them
+`PATCH task/:task`, `DELETE task/:task`, `POST task/:task/restore`, `GET tasks/recent`, `GET`/`POST task/:task/links`, `DELETE task/:task/links/:link`, `POST task/:task/claim`, `GET task/:task/people`, `GET task/:task/access`, `PUT task/:task/access/:grp`, `GET stream` (server-sent events: a sign each time one of them
 changes, for the browser; `watch(fn, signal)` in `pub/watch.js` listens to it, one connection per page).
 
 The page block `cms.cont.my.tasks` shows them as a tree to work on, `cms.cont.my.tasks.focus` the signed-in user's own,
-the most urgent first, in plain markup.
+the most urgent first, in plain markup, `cms.cont.my.tasks.recent` what last happened, with deleted ones to restore.
+`cms.cont.tasks.remote` shows a task of another site by its link, in a frame: the tasks stay there, nothing is copied.
+[task.notify](../task.notify/) tells users when they are made responsible, or a task they added is done.
 
 ## AI agents
 
@@ -53,6 +66,7 @@ Agents need nothing of their own here: a task has all it takes to follow what th
 - **What is done now** is the first open step below a task, **how far** it is the steps done, **what came out** a step's description.
 - **A question** is a task below, with the one to answer responsible for it: it shows in their `cms.cont.my.tasks.focus`.
   They write the answer in its description and mark it done.
+- **Stuck?** Beside who is at a step stands when something last happened there.
 - **Who** is the user responsible. An agent outside (Claude Code, Codex, …) works through [mcp](../../module/mcp/USAGE.md)
   as a user of its own, with its own API key, in a group the tasks are shared with. One that acts with someone's
   rights, as [ai.agent](../../module/ai.agent/) does, shows as them.

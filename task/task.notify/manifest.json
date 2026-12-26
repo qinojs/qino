@@ -1,0 +1,14 @@
+{
+  "name": "task.notify",
+  "description": "Tells a user when someone else makes them responsible for a task, or has done one they added: by push, Telegram or e-mail.",
+  "dependencies": [
+    "messaging",
+    "task"
+  ],
+  "files": [
+    "README.md",
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts"
+  ]
+}

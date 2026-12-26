@@ -29,7 +29,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const title = String(node.settings.title() || "") || await t`Tasks`;
   const link: { target?: string } = {}, url = await node.cms.url(String(node.settings.url() ?? ""), link);
   const head = html`<h2>${url ? html`<a href="${url}"${link.target === "_blank" ? html` target=_blank rel=noopener` : ""}>${title}</a>` : title}</h2>`;
-  if (!ctx.userId) return html.async`<section>${head}<p>${t`Sign in to see your tasks.`}</p></section>`;
+  if (!ctx.userId) return html.async`<section data-out>${head}<p>${t`Sign in to see your tasks.`}</p></section>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
   u2.assets(ctx, ["class/badge/badge.css"]);
 

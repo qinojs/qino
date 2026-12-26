@@ -1,0 +1,16 @@
+{
+  "name": "cms.cont.my.tasks.recent",
+  "description": "What last happened to the tasks the signed-in user sees: added, changed, done or deleted, by whom; a deleted one can be restored. Plain markup, no styles.",
+  "dependencies": [
+    "cms",
+    "task",
+    "u2"
+  ],
+  "files": [
+    "locale/de.json",
+    "manifest.json",
+    "plugin.ts",
+    "pub/main.js",
+    "pub/module.svg"
+  ]
+}

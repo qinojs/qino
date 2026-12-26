@@ -1,6 +1,6 @@
 import { api } from "@qino/pub/api.js";
 import { t as tAll } from "@qino/pub/t.js";
-import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
+import { initNode } from "@qino/m/cms/pub/js/cms.js";
 import { watch } from "../../task/pub/watch.js";
 
 const NAME = "cms.cont.my.tasks";
@@ -17,14 +17,18 @@ const BLINK = 800;
 /** How long a change waits, while one is typing, before it tries again to show, in ms. */
 const BUSY = 1000;
 
-initNode("cont.my.tasks", (el, { signal }) => {
+initNode("cont.my.tasks", (el, { signal }) => tree(el, { signal,
+  load: (done) => api.cms.node(el.getAttribute("qcms-id")).html.part("list").post({ vars: { done } }) }));
+
+/** Make the block `el` one to work on, until `signal` aborts; `load(done)` resolves with its list anew, the done ones too if so. */
+export function tree(el, { signal, load }) {
   const taskOf = (target) => target.closest("[data-id]")?.dataset.id;
   const list = el.querySelector("[cms-part=list]");
   if (!list) return; // signed out
   const row = (id) => list.querySelector(`[data-id="${id}"] > .-row`);
   /** What the row of each task says, as the server gave it; not what it tells of the tasks below: those blink themselves. */
   const says = (root) => new Map(Array.from(root.querySelectorAll(".-tree .-row"), (row) =>
-    [taskOf(row), row.innerHTML.replace(/<(progress|output|u2-ico)[^]*?<\/\1>|<button[^>]* -fold\b[^>]*><\/button>/g, "")]));
+    [taskOf(row), row.innerHTML.replace(/<(progress|output|u2-ico|u2-time)[^]*?<\/\1>|<button[^>]* -fold\b[^>]*><\/button>/g, "")]));
   let said = says(list), last, later, running, again;
   signal.addEventListener("abort", () => clearTimeout(later));
 
@@ -56,7 +60,7 @@ initNode("cont.my.tasks", (el, { signal }) => {
   const typing = () => list.querySelector(".-new input")?.value || list.querySelector(":is(.-title, .-due):focus");
   /** The list anew, if it changed: what changed blinks as it was, then as it is, what is new grows into its place. The same for who did it and who watches. */
   const refresh = async () => {
-    const html = String(await api.cms.node(el.getAttribute("qcms-id")).html.part("list").post({ vars: { done: el.hasAttribute("data-done") } }));
+    const html = String(await load(el.hasAttribute("data-done")));
     const now = html.replace(/--age:\d+s/g, "");
     if (now === last) return;
     const next = document.createElement("template");
@@ -127,7 +131,13 @@ initNode("cont.my.tasks", (el, { signal }) => {
   // unless the done ones are shown: there, unticking opens it again
   el.addEventListener("change", (e) => {
     const id = taskOf(e.target), input = e.target;
-    if (input.closest(".-show")) return cms.reloadNode(el.getAttribute("qcms-id"), { done: input.checked });
+    if (input.closest(".-show")) return run(async () => {
+      el.toggleAttribute("data-done", input.checked);
+      const html = String(await load(input.checked));
+      list.innerHTML = html; // another list, not one changed: nothing blinks
+      [said, last] = [says(list), html.replace(/--age:\d+s/g, "")];
+      return false;
+    });
     if (!id) return;
     if (input.type === "checkbox") return run(async () => {
       // done takes the open tasks below along, unless it repeats: ask first
@@ -199,17 +209,33 @@ initNode("cont.my.tasks", (el, { signal }) => {
   });
 
   /** All of a task in one form, the field named `focus` focused: loaded once it first opens. */
-  const edit = (id, focus) => run(async () => (await import("./details.js")).details(el, id, { focus, live, edit }));
+  const edit = (id, focus) => run(async () => (await import("./details.js")).details(el, id, { focus, live, edit, remove }));
+
+  /** Delete a task, with a line to bring it back: until the next one, or the page is left. */
+  const remove = async (id, title) => {
+    await api.task.task[id].delete();
+    el.querySelector(":scope > .-gone")?.remove();
+    const line = Object.assign(document.createElement("p"), { className: "-gone", role: "status" });
+    const button = Object.assign(document.createElement("button"), { type: "button", textContent: await t`Undo` });
+    line.append(await t`Deleted: ${title}`, " ", button);
+    button.addEventListener("click", () => run(async () => {
+      await api.task.task[id].restore.post();
+      line.remove();
+    }));
+    list.before(line);
+  };
+
 
   // a linked task opens in the first such block on the page: on load, and when the hash changes
   const follow = async () => {
     const id = linked();
-    if (!id || el !== document.querySelector('[qcms-mod="cont.my.tasks"]') || el.querySelector("dialog[open]")) return;
+    const first = document.querySelector('[qcms-mod="cont.my.tasks"]'); // none on a link's page
+    if (!id || first && el !== first || el.querySelector("dialog[open]")) return;
     edit(id);
   };
   follow();
   addEventListener("hashchange", follow, { signal });
-});
+}
 
 /** A due as the server takes it: a date as it is, a time with its `zone`. */
 export const dueOf = (value, zone) => value.includes("T") ? `${value}[${zone}]` : value;

@@ -570,6 +570,14 @@ Vorschlag: pro Nachricht abwählbar, etwa für Anmelde-Links und persönliche Be
 
 Vorschlag: ein Modul kann Felder nennen, die nicht ins Protokoll gehören.
 
+### Tasks: abhaken, ohne dass der Kunde die Arbeitszeit sieht
+
+Wer einen Task mit einem Kunden teilt, will ihn manchmal abhaken, ohne dass sichtbar wird, wie lange daran gearbeitet wurde. Heute zeigt [task](../../task/task/) allen, die ihn sehen, dasselbe: Unter-Tasks, Zeitpunkte (`created`, `done`) und wer woran ist, live und über die API. Offen: was genau verborgen sein soll (Zeitpunkte, Zwischenschritte, der Moment des Abhakens) und ob pro Task oder pro Freigabe.
+
+### Tasks aus eingehenden Mails
+
+Eine KI arbeitet eingehende Mails in die Tasks ein: am passenden Ort, als neuer Task oder als Ergänzung. Ist keine KI verfügbar, kommt die ganze Mail als Task hinein. Der Eingang besteht schon ([messaging.email](../../module/messaging.email/README.md#receiving), `direction: "in"` samt Spam-Wert). Zu bedenken: Der Mailtext ist fremd und darf der KI nichts auftragen können.
+
 ### Gemeinsamer `extractText`-Helfer für `string | Part[]` in `@qino/qino/ai`
 
 Text aus `string | Part[]` zu extrahieren ist viermal dupliziert ([openai.ts#L57](../../module/ai/lib/openai.ts#L57), [ai.agent/lib/search.ts#L12](../../module/ai.agent/lib/search.ts#L12), [ai.agent.sleep/lib/sleep.ts#L86](../../module/ai.agent.sleep/lib/sleep.ts#L86), [ai.chatgpt/lib/response.ts#L28](../../module/ai.chatgpt/lib/response.ts#L28)). Ein kleiner Helfer in `module/ai` räumt die vier Kopien weg.

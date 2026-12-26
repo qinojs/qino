@@ -1,17 +1,23 @@
 import { Access, ApiError, Output, s } from "@qino/qino";
 
-import { access, add, claim, EDIT, forget, get, grant, grants, people, remove, set, tasks } from "./mod.ts";
+import { access, add, claim, EDIT, forget, get, grant, grants, people, purge, recent, remove, restore, set, tasks } from "./mod.ts";
+import { dropGuest, guest, link, links, PATH, unlink } from "./links.ts";
 
 import type { ApiTree, App, Ctx, DbEvents, Params } from "@qino/qino";
+import type { Jobs } from "@qino/qino/cron";
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 export { calendar } from "./calendar.ts";
+
+export const cron = { purge: { every: "day", at: { hour: 4 }, jitter: 3600, run: purge } } satisfies Jobs;
 
 const due = s.optional(s.string()).describe("By when: a date (2026-12-24) or a timestamp; empty for none");
 const parent_id = s.optional(s.number()).describe("The task it is part of; 0 for the top");
 const ENC = new TextEncoder();
 /** How often an idle stream gives a sign of life, in ms: Bun closes a connection idle for 10 s. */
 const KEEPALIVE = 8000;
+/** Only by hand: a link gives access away, so neither a guest nor an agent makes one. */
+const byHand = (ctx: Ctx) => Access.USER(ctx) && !ctx.statelessAuth;
 const notFound = () => new ApiError(404, "Not found");
 
 export const api: ApiTree = {
@@ -35,11 +41,19 @@ export const api: ApiTree = {
         return { id };
       },
     },
+    recent: {
+      get: {
+        description: "The tasks the current user sees that changed last, the latest first: when (changed) and by whom (changed_by), done and deleted ones too",
+        query: s.object({ max: s.optional(s.number()).describe("At most this many, up to 100; 20 by default") }),
+        access: Access.USER,
+        execute: ({ max }: Params, ctx: Ctx) => recent(ctx.app, ctx.userId, Math.min(Math.max(Number(max) || 20, 1), 100)),
+      },
+    },
   },
   stream: {
     get: {
       description: "A sign each time a task the current user sees changes (SSE), without saying what",
-      access: (ctx: Ctx) => Access.USER(ctx) && !ctx.statelessAuth, // for the browser: as an agent's tool it would never end
+      access: (ctx: Ctx) => Access.USER(ctx) && (!ctx.statelessAuth || ctx.req.appPath === "api/task/stream"), // for the browser: as an agent's tool it would never end
       execute: ({}: Params, ctx: Ctx) => {
         const abort = new AbortController();
         throw new Output(new ReadableStream({
@@ -85,11 +99,21 @@ export const api: ApiTree = {
         },
       },
       delete: {
-        description: "Delete a task and the tasks below it",
+        description: "Delete a task and the tasks below it; for 30 days it can be restored",
         access: Access.USER,
         execute: async ({ task }: Params, ctx: Ctx) => {
           if (!await remove(ctx.app, ctx.userId, Number(task))) throw notFound();
           return { ok: true };
+        },
+      },
+      restore: {
+        post: {
+          description: "Bring a deleted task back, with the tasks deleted along with it",
+          access: Access.USER,
+          execute: async ({ task }: Params, ctx: Ctx) => {
+            if (!await restore(ctx.app, ctx.userId, Number(task))) throw notFound();
+            return { ok: true };
+          },
         },
       },
       claim: {
@@ -111,6 +135,38 @@ export const api: ApiTree = {
             const list = await people(ctx.app, ctx.userId, Number(task));
             if (!list) throw notFound();
             return list;
+          },
+        },
+      },
+      links: {
+        get: {
+          description: "The links to a task itself: who has one may edit it and the tasks below it",
+          access: byHand,
+          execute: async ({ task }: Params, ctx: Ctx) => {
+            const list = await links(ctx.app, ctx.userId, Number(task));
+            if (!list) throw notFound();
+            return list;
+          },
+        },
+        post: {
+          description: "Make a link to a task, for whoever has it to edit the task and the tasks below it. Its url is told only now",
+          access: byHand,
+          input: s.object({ name: s.string().describe("Who it is for: they show under this name") }),
+          execute: async ({ task, name }: Params, ctx: Ctx) => {
+            const made = await link(ctx.app, ctx.userId, Number(task), String(name));
+            if (!made) throw notFound();
+            return { id: made.id, url: `${ctx.req.url.origin}${ctx.req.appUrl}${PATH}?token=${made.token}` };
+          },
+        },
+        ":link": {
+          paramSchema: s.number(),
+          delete: {
+            description: "Take a link back: it leads nowhere from now on",
+            access: byHand,
+            execute: async ({ link }: Params, ctx: Ctx) => {
+              if (!await unlink(ctx.app, ctx.userId, Number(link))) throw notFound();
+              return { ok: true };
+            },
           },
         },
       },
@@ -145,7 +201,7 @@ export const api: ApiTree = {
 function watch(app: App, usrId: number, fn: () => void, signal: AbortSignal) {
   const changed = ({ table, id, data }: DbEvents["table:update-after"]) => {
     const taskId = table.name === "task" ? id : table.name === "task_access" ? data.task_id : 0;
-    if (taskId) access(app, usrId, Number(taskId)).then((level) => { level >= EDIT && fn(); }).catch((e) => console.error("[task]", e));
+    if (taskId) access(app, usrId, Number(taskId), true).then((level) => { level >= EDIT && fn(); }).catch((e) => console.error("[task]", e));
   };
   app.db.on("table:insert-after", changed, { signal });
   app.db.on("table:update-after", changed, { signal });
@@ -155,4 +211,6 @@ function watch(app: App, usrId: number, fn: () => void, signal: AbortSignal) {
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.db.on("table:delete-after", ({ table, data }) => table.name === "usr" ? forget(app, Number(data.id)) : undefined, { signal });
+  app.on("authenticate", ({ ctx }) => guest(ctx), { signal });
+  app.db.on("table:delete-after", ({ table, data }) => table.name === "task_link" ? dropGuest(app, Number(data.usr_id)) : undefined, { signal });
 }

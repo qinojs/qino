@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { App, fs, invoke, Output, requestStorage, toTools } from "@qino/qino";
 import { assertEquals, assertRejects, testContext } from "@qino/qino/tests";
 
+import { add, get, link, links, set, unlink } from "../mod.ts";
 import { api } from "../plugin.ts";
 
 test("api: add, share with a group, hand over, and the group member edits", async () => {
@@ -65,4 +66,50 @@ test("api: add, share with a group, hand over, and the group member edits", asyn
 test("api: every route is a tool of its own name, the list and a task too", () => {
   const names = toTools({ task: api }).map((t) => t.name);
   assertEquals(names.includes("task_tasks_get") && names.includes("task_task_get"), true);
+});
+
+test("a link: its guest works on that task only, nothing else of the app, until it is taken back", async () => {
+  const dir = await fs.tempDir() + "/";
+  const app = new App({ db: "sqlite::memory:", dir });
+  app.stores.add(new URL("../../../module/store.json", import.meta.url));
+  const store = app.stores.add(new URL("../../store.json", import.meta.url));
+  try {
+    await app.init();
+    await store.install("task");
+    await app.db.table("usr").insert({ id: 7, username: "u7", active: true });
+    const top = (await add(app, 7, { title: "top" }))!, secret = (await add(app, 7, { title: "secret" }))!;
+    assertEquals(await link(app, 99, top, "x"), undefined);
+    const { id, token } = (await link(app, 7, top, "Life"))!;
+    const call = async (path: string, method = "GET", body?: unknown, bearer = token) => {
+      const res = await app.handle(new Request(`https://site.test/api/${path}`, {
+        method, headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined,
+      }));
+      return [res.status, await res.json().catch(() => null), res.headers.get("set-cookie")] as const;
+    };
+    const [status, list, cookie] = await call("task/tasks");
+    assertEquals([status, list.map((t: { title: string }) => t.title), cookie], [200, ["top"], null]);
+    assertEquals((await call("task/tasks", "POST", { title: "below", parent_id: top }))[0], 200);
+    assertEquals((await call(`task/task/${secret}`))[0], 404);
+    assertEquals((await call(`task/task/${top}/links`, "POST", { name: "y" }))[0] >= 401, true); // gives no access on
+    assertEquals((await call("core/usrs"))[0] >= 401, true);
+    assertEquals((await call("task/tasks", "GET", undefined, "tl_wrong"))[0], 401);
+    const [guest] = (await links(app, 7, top))!;
+    assertEquals(guest.name, "Life");
+    assertEquals(await set(app, 7, top, { usr_id: 7 }), true);
+    const below = Number(await app.db.one`SELECT id FROM task WHERE title = 'below'`);
+    assertEquals(Number((await get(app, 7, below))!.created_by), Number(guest.id));
+
+    assertEquals([await unlink(app, 99, id), await unlink(app, 7, id)], [false, true]);
+    assertEquals((await call("task/tasks"))[0], 401);
+    assertEquals(await app.db.col`SELECT id FROM usr WHERE id = ${guest.id}`, []);
+    assertEquals(await app.db.col`SELECT id FROM grp WHERE type = ${"task.link"}`, []);
+    assertEquals((await get(app, 7, below))?.title, "below"); // what the guest did stays
+    // gone with its task
+    await link(app, 7, secret, "z");
+    await app.db.table("task").delete(secret);
+    assertEquals(await app.db.col`SELECT id FROM usr WHERE username LIKE 'task.link%'`, []);
+  } finally {
+    await app.db.close();
+    await fs.remove(dir, { recursive: true });
+  }
 });
