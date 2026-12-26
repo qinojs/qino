@@ -19,14 +19,13 @@
     position: relative;
     border-radius: .25rem;
   }
-  /* folds the tasks below in; in the space every row leaves, out of the flow: the checkboxes stay in line */
+  /* folds the tasks below in; beside the checkbox at any type size, in the space every row leaves: the checkboxes stay in line */
   .-fold {
     position: absolute;
-    inset-block-start: .2rem;
-    inset-inline-start: 0;
+    inset-block: -.4rem;
+    inset-inline-end: calc(100% + .25rem);
     display: grid;
     place-items: center;
-    block-size: 2rem;
     inline-size: 1rem;
     min-inline-size: 0;
     text-align: center;
