@@ -41,7 +41,7 @@ function parse(declared: string, deep = false) {
     if (!deep) result[match?.[1] ?? "*"] = inner ? inner.split(/\s+/) : [];
     else {
       const [attribute, ...rest] = inner.split(":");
-      Object.assign(result[match?.[1] ?? "*"] ??= {}, { [attribute.trim()]: rest.join(":").split(/\s+/).filter(Boolean) });
+      Object.assign(result[match?.[1] ?? "*"] ??= {}, { [attribute.trim()]: rest.join(":").match(/\S+/g) ?? [] });
     }
   }
   return result;
@@ -67,7 +67,7 @@ async function refresh(app: App) {
   const site = app.settings.cms.sanitize;
   const [elements, attributes, protocols] = await Promise.all([site.elements, site.attributes, site.protocols]);
   const use: Policy = { ...policy };
-  const list = String(elements ?? "").split(/[\s,]+/).filter(Boolean);
+  const list = String(elements ?? "").match(/[^\s,]+/g) ?? [];
   const attributeGroups = parse(String(attributes ?? ""));
   const protocolGroups = parse(String(protocols ?? ""), true);
   if (list.length) use.elements = list;

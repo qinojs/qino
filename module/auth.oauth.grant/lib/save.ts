@@ -4,7 +4,7 @@ import { unixTime } from "@qino/qino";
 import type { App } from "@qino/qino";
 
 /** Scopes as a provider writes them: space-separated, GitHub comma-separated. */
-export const scopesOf = (value: unknown): string[] => [...new Set(String(value ?? "").split(/[\s,]+/).filter(Boolean))];
+export const scopesOf = (value: unknown): string[] => [...new Set(String(value ?? "").match(/[^\s,]+/g) ?? [])];
 
 /** Store what a token endpoint answered. A provider that rotates its refresh token sends a new one;
  *  one that doesn't keeps the old one valid. No `expires_in` = no known end. */

@@ -277,7 +277,7 @@ export async function install({ app }: { app: App }): Promise<void> {
     if (app.modules.linked("cms.shop.mail")) {
       const receivers = await setting(db, ["shp3.messages2", "on order", "receivers"]);
       const client = await setting(db, ["shp3.messages2", "on order", "to client"]);
-      if (receivers) await app.settings["cms.shop.mail"].receivers(receivers.value.split(/[\s,;]+/).filter(Boolean).join(", "));
+      if (receivers) await app.settings["cms.shop.mail"].receivers((receivers.value.match(/[^\s,;]+/g) ?? []).join(", "));
       if (client) await app.settings["cms.shop.mail"].toCustomer(client.value === "1");
     }
 

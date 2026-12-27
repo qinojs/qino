@@ -47,7 +47,7 @@ export function parseCaddy(text: string): { domains: string[]; ports: number[] }
     const line = raw.replace(/(^|\s)#.*/, "").trim();
     if (!line) continue;
     if (!depth && line.endsWith("{")) {
-      const domains = line.slice(0, -1).split(/[\s,]+/).filter(Boolean);
+      const domains = line.slice(0, -1).match(/[^\s,]+/g) ?? [];
       site = domains.length && !line.startsWith("(") ? { domains, ports: [] as number[] } : undefined;
       if (site) sites.push(site);
     }

@@ -83,7 +83,7 @@ function indexAll(app: App, kind: Kind, every: Entry[]) {
 /** Of `among`, those that contain the most of the words of `query` (none for a vector). */
 function byWords(query: string | number[], among: Entry[], limit: number) {
   if (typeof query !== "string") return [];
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = query.toLowerCase().match(/\S+/g) ?? [];
   return among.map((e) => {
     const text = e.text.toLowerCase();
     return { e, n: words.filter((w) => text.includes(w)).length };

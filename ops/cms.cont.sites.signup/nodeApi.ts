@@ -20,7 +20,7 @@ type Wish = { title: string; name: string; email: string; lang: string };
 export async function terms(app: App) {
   const set = app.settings[NAME];
   const [codes, open, address] = await Promise.all([set.invites, set.open, app.settings["messaging.email"].address]);
-  const invites = String(codes ?? "").split(/[\s,]+/).filter(Boolean);
+  const invites = String(codes ?? "").match(/[^\s,]+/g) ?? [];
   const confirm = !!address, invited = !(open && confirm);
   return { confirm, invited, invites, closed: invited && !invites.length };
 }

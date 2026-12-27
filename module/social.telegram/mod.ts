@@ -9,7 +9,7 @@ import type { Post, Provider, Target } from "@qino/qino/social";
 /** The ids and @usernames listed in the setting. */
 async function listed(app: App) {
   const source = String(await app.settings["social.telegram"].targets ?? "");
-  return [...new Set(source.split(/[\s,]+/).filter(Boolean))];
+  return [...new Set(source.match(/[^\s,]+/g) ?? [])];
 }
 
 async function configured(app: App) {

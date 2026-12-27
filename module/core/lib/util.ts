@@ -157,7 +157,7 @@ export function sqlSearch(input: string, like: string[], opt: { exact?: string[]
   const words = term.split(/\s+/, 4).map((w) => w.replace(/[!%_]/g, "!$&"));
   const cols = like.map(f => sql`LOWER(${id(f)})`);
   const int = /^\d+$/.test(trimmed) && Number(trimmed) <= 2147483647 ? Number(trimmed) : null;
-  const ors = exact.flatMap((f) => /(?:^|\.)id$/.test(f) ? (int == null ? [] : sql`${id(f)} = ${int}`) : sql`${id(f)} = ${trimmed}`);
+  const ors = exact.flatMap((f) => /(?:^|\.)id$/.test(f) ? (int == null ? [] : [sql`${id(f)} = ${int}`]) : [sql`${id(f)} = ${trimmed}`]);
   if (!cols.length && !ors.length) return { where: sql`${false}`, order: sql.raw("(SELECT NULL)") };
 
   const orders = [

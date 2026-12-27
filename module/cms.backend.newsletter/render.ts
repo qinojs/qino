@@ -620,7 +620,7 @@ export async function subscribe(app: App, grpId: number, input: string): Promise
       result.known.push(address);
       continue;
     }
-    const [given, ...rest] = (line.match(/^\s*"?([^"<]*?)"?\s*</)?.[1] ?? "").split(/\s+/).filter(Boolean);
+    const [given, ...rest] = (line.match(/^\s*"?([^"<]*?)"?\s*</)?.[1] ?? "").match(/\S+/g) ?? [];
     await db.transaction(async () => {
       const usrId = Number(await db.table("usr").insert({
         active: false,

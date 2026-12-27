@@ -373,7 +373,7 @@ function input(f, data, redraw, children, pages, closed, userSearch) {
   if (type === "select") return control(label, data, name, f.allow_null ? { "": "—", ...f.choices } : f.choices ?? {}, { multiple: !!+f.multiple, required });
   if (type === "user" && (Array.isArray(value) || +f.multiple)) {
     const list = control(label + " · IDs", { ids: [value].flat().filter(Boolean).join(", ") }, "ids", "text", { required });
-    list.oninput = e => data[name] = e.target.value.split(/[,\s]+/).filter(Boolean);
+    list.oninput = e => data[name] = e.target.value.match(/[^\s,]+/g) ?? [];
     return list;
   }
   const props = { required, placeholder: f.placeholder ?? "" };

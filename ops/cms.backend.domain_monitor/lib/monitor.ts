@@ -222,7 +222,7 @@ export async function runChecks(app: App, rows: DomainRow[], signal?: AbortSigna
 export async function addDomains(app: App, list: string): Promise<string[]> {
   const added: DomainRow[] = [];
   const skipped: string[] = [];
-  for (const raw of new Set(list.split(/[\s,]+/).filter(Boolean))) {
+  for (const raw of new Set(list.match(/[^\s,]+/g) ?? [])) {
     const domain = normalizeDomain(raw);
     if (!domain) { skipped.push(raw); continue; }
     if (await app.db.one`SELECT domain FROM monitor_domain WHERE domain = ${domain}`) continue; // skip duplicates

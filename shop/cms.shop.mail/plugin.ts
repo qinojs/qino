@@ -51,7 +51,7 @@ async function mail(app: App, order: Order): Promise<void> {
     await app.fire("shop:mail", e);
     await send(app, { email }, { title, format: "html", text, attachments: e.attachments });
   }
-  const receivers = String(await settings.receivers ?? "").split(/[\s,;]+/).filter(Boolean);
+  const receivers = String(await settings.receivers ?? "").match(/[^\s,;]+/g) ?? [];
   if (!receivers.length) return;
   const e = { order, copy: true, attachments: [] as Attachment[] };
   await app.fire("shop:mail", e);
