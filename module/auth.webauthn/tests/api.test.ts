@@ -144,6 +144,29 @@ test("auth.webauthn: a user has the factor only with a passkey of their own", as
   }
 });
 
+test("auth.webauthn: a rejected passkey is suspicious, at the login and at a confirmation", async () => {
+  const db = new Db("sqlite::memory:");
+  await db.migrate(dbSchema);
+  await db.exec`CREATE TABLE usr (id INTEGER PRIMARY KEY)`;
+  await db.exec`INSERT INTO usr (id) VALUES (7)`;
+  await db.loadTables();
+  try {
+    const fired: string[] = [];
+    const app = { db, settings: { core: {}, "auth.webauthn": { rpId: "localhost" } }, fire: async (name: string) => void fired.push(name) };
+    const c = await testContext({ app, userId: 7, sess: { data: { core: { userId: () => 7, via: () => ({}) } } } });
+    await requestStorage.run(c, async () => {
+      for (const path of ["/login", "/confirm"]) {
+        const { token } = await invoke(api, "POST", `${path}/challenge`) as any;
+        const input = { token, credentialId: "unknown", clientDataJSON: "", authenticatorData: "", signature: "" };
+        assertEquals(await invoke(api, "POST", `${path}/verify`, { input }), { ok: false, error: "credential_not_found" });
+      }
+    });
+    assertEquals(fired, ["suspicious", "suspicious"]);
+  } finally {
+    await db.close();
+  }
+});
+
 test("auth.webauthn: the request origin passes under rpId or in core.hosts", async () => {
   const app = { settings: { core: { hosts: "polarity.se", url: "https://schwups.ch/" } } };
   const at = (url: string) => expectedOrigins({ app, req: { url: new URL(url) } } as any, "polarity.ch");

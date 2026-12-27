@@ -87,13 +87,18 @@ const assertionInput = s.object({
   signature:         s.string(),
 });
 
+function rejected(ctx: Ctx, error: string) {
+  ctx.app.fire("suspicious", { ctx, weight: 2, reason: "webauthn verification failed" }).catch(() => {});
+  return { ok: false as const, error };
+}
+
 async function verifyAssertion(
   ctx: Ctx,
   { credentialId, clientDataJSON, authenticatorData, signature }: any,
   expectedChallenge: string,
 ): Promise<{ ok: false; error: string } | { ok: true; cred: any; newCounter: number }> {
   const cred = await ctx.app.db.row`SELECT * FROM webauthn_credential WHERE credential_id = ${credentialId}`;
-  if (!cred) return { ok: false, error: "credential_not_found" };
+  if (!cred) return rejected(ctx, "credential_not_found");
 
   const rpId = await getRpId(ctx.app);
   const expectedOrigin = await expectedOrigins(ctx, rpId);
@@ -115,7 +120,7 @@ async function verifyAssertion(
     },
     requireUserVerification: true,
   }).catch(() => undefined);
-  if (!res?.verified) return { ok: false, error: "verification_failed" };
+  if (!res?.verified) return rejected(ctx, "verification_failed");
   return { ok: true, cred, newCounter: res.authenticationInfo.newCounter };
 }
 
@@ -249,10 +254,7 @@ export const api: ApiTree = {
           if (!stored) return { ok: false, error: "challenge_expired" };
 
           const r = await verifyAssertion(ctx, assertion, stored.challenge);
-          if (!r.ok) {
-            ctx.app.fire("suspicious", { ctx, weight: 2, reason: "webauthn login verification failed" }).catch(() => {});
-            return r;
-          }
+          if (!r.ok) return r;
 
           const usrId = Number(r.cred.usr_id);
           await db.table("webauthn_credential").update(r.cred.id, { sign_count: r.newCounter, last_used: unixTime() });

@@ -203,8 +203,8 @@ export const sources = (app: App): Promise<Row[]> => app.db.query`SELECT * FROM 
 /** Add a source, or change one by its name; an empty secret keeps the present one. */
 export async function saveSource(app: App, values: { name: string; type: string; url?: string; user?: string; secret?: string }): Promise<string> {
   const name = values.name.trim();
-  if (!name) throw new Error("fin.hosting: a source needs a name");
-  if (!sourceTypes(app)[values.type]) throw new Error(`fin.hosting: no source type ${values.type}`);
+  if (!name) throw new ApiError(400, "fin.hosting: a source needs a name");
+  if (!sourceTypes(app)[values.type]) throw new ApiError(400, `fin.hosting: no source type ${values.type}`);
   const fields = {
     type: values.type,
     url: values.url?.trim() || null,

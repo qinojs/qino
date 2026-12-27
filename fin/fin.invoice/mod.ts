@@ -1,4 +1,4 @@
-import { ConflictError, NotFoundError, requestStorage, unixTime } from "@qino/qino";
+import { ApiError, ConflictError, NotFoundError, requestStorage, unixTime } from "@qino/qino";
 import { addDays, today } from "@qino/qino/fin";
 import { cancel as cancelPayment, create as createPayment, methods, sample, slip } from "@qino/qino/fin.payment";
 import { render } from "@qino/qino/pdf";
@@ -110,7 +110,7 @@ export async function update(app: App, id: number, values: Partial<Values>): Pro
     const invoice = await get(app, id);
     // an internal note is no part of the document: it changes any time
     const internal = Object.keys(values).every((key) => key === "internalNote");
-    if (invoice?.status !== "draft" && !internal) throw new Error("fin.invoice: only drafts can be changed");
+    if (invoice?.status !== "draft" && !internal) throw new ApiError(400, "fin.invoice: only drafts can be changed");
     await write(app, id, values, invoice);
   });
 }
@@ -137,10 +137,10 @@ export async function issue(app: App, id: number): Promise<Row | undefined> {
     // claimed first: issued twice at once, the second would draw a number too and leave a gap
     const claimed = await app.db.exec`UPDATE invoice SET changed = ${unixTime()} WHERE id = ${id} AND status = 'draft'`;
     const invoice = claimed.affectedRows ? await get(app, id) : undefined;
-    if (!invoice) throw new Error("fin.invoice: only drafts can be issued");
+    if (!invoice) throw new ApiError(400, "fin.invoice: only drafts can be issued");
     const credit = invoice.type === "credit_note";
     if (credit && Number(invoice.total) >= 0) {
-      throw new Error("fin.invoice: a credit note gives back — its total is below zero");
+      throw new ApiError(400, "fin.invoice: a credit note gives back — its total is below zero");
     }
     const date = String(invoice.date ?? today());
     const term = invoice.term ?? Number(await app.settings["fin.invoice"].term ?? 30);
@@ -223,7 +223,7 @@ export async function pdfUrl(ctx: Ctx, invoice: Row): Promise<{ name: string; ur
 /** Throw a draft away; it has no number yet, so nothing is skipped. */
 export async function remove(app: App, id: number): Promise<void> {
   const invoice = await get(app, id);
-  if (invoice?.status !== "draft") throw new Error("fin.invoice: only drafts can be removed");
+  if (invoice?.status !== "draft") throw new ApiError(400, "fin.invoice: only drafts can be removed");
   // through the table: what hangs on it by schema (its lines, a subscription's periods) goes with it
   await app.db.table("invoice").delete(id);
 }
@@ -236,7 +236,7 @@ export async function remove(app: App, id: number): Promise<void> {
 export async function revise(app: App, id: number): Promise<number> {
   const invoice = await get(app, id);
   if (invoice?.status !== "open" || Number(invoice.paid)) {
-    throw new Error("fin.invoice: only open invoices nothing was paid on can be revised");
+    throw new ApiError(400, "fin.invoice: only open invoices nothing was paid on can be revised");
   }
   // one transaction: the draft, its copy of the original and the cancel, or nothing
   return app.db.transaction(async () => {
@@ -272,7 +272,7 @@ export async function cancel(app: App, id: number): Promise<Row | undefined> {
   if (revoked) {
     const credited = await app.db.one`SELECT 1 FROM invoice
       WHERE preceding = ${id} AND type = 'credit_note' AND status IN ('open', 'paid') LIMIT 1`;
-    if (credited) throw new Error("fin.invoice: partly credited already — take back the rest by a credit note");
+    if (credited) throw new ApiError(400, "fin.invoice: partly credited already — take back the rest by a credit note");
     await issue(app, await creditNote(app, id));
     return get(app, id);
   }
@@ -291,7 +291,7 @@ export async function writeOff(app: App, id: number): Promise<Row | undefined> {
   const invoice = await get(app, id);
   const claims = ["invoice", "reminder"].includes(String(invoice?.type));
   if (invoice?.status !== "open" || invoice.direction !== "out" || !claims) {
-    throw new Error("fin.invoice: only open invoices of ours are written off");
+    throw new ApiError(400, "fin.invoice: only open invoices of ours are written off");
   }
   return status(app, invoice, "uncollectible");
 }
@@ -301,7 +301,7 @@ export async function writeOff(app: App, id: number): Promise<Row | undefined> {
 export async function finalize(app: App, id: number, { date }: { date?: string } = {}): Promise<number> {
   const proforma = await get(app, id);
   if (proforma?.type !== "proforma" || proforma.status === "draft" || proforma.status === "canceled") {
-    throw new Error("fin.invoice: only issued pro forma invoices are finalized");
+    throw new ApiError(400, "fin.invoice: only issued pro forma invoices are finalized");
   }
   const made = await successor(app, id);
   if (made) return made;
@@ -330,7 +330,7 @@ const successor = async (app: App, id: number) => {
  *  to `print`. The slip of each open payment for it (a QR bill) is appended. */
 export async function document(app: App, id: number): Promise<string> {
   const invoice = await get(app, id);
-  if (!invoice) throw new Error(`fin.invoice: no invoice ${id}`);
+  if (!invoice) throw new NotFoundError(`fin.invoice: no invoice ${id}`);
   const open = await app.db.col`
     SELECT id FROM payment WHERE ref = ${refOf(id)} AND status IN ('pending', 'processing') ORDER BY id`;
   const method = String(await app.settings["fin.invoice"].method ?? "");
@@ -364,10 +364,10 @@ export const listedOf = (app: App, id: number): Promise<Row[]> => app.db.query`
  *  Only its user (`usr_id`) may download it. */
 export async function print(app: App, id: number, { html }: { html?: string } = {}): Promise<DbFile> {
   const invoice = await get(app, id);
-  if (!invoice || invoice.status === "draft") throw new Error("fin.invoice: only issued invoices are printed");
+  if (!invoice || invoice.status === "draft") throw new ApiError(400, "fin.invoice: only issued invoices are printed");
   // a received invoice's file is the original, the receipt: it is never replaced by a print
-  if (invoice.direction === "in") throw new Error("fin.invoice: a received invoice keeps its original");
-  if (invoice.sent && invoice.file_id) throw new Error("fin.invoice: it went out — its PDF stays as sent");
+  if (invoice.direction === "in") throw new ApiError(400, "fin.invoice: a received invoice keeps its original");
+  if (invoice.sent && invoice.file_id) throw new ApiError(400, "fin.invoice: it went out — its PDF stays as sent");
   const bytes = await render(app, html ?? await document(app, id));
   const name = `${String(invoice.number || id).replace(/[^\w.-]+/g, "_")}.pdf`;
   const pdf = await app.dbFiles.add(new File([bytes], name, { type: "application/pdf" }));
@@ -382,7 +382,7 @@ export async function creditNote(app: App, id: number): Promise<number> {
   const invoice = await get(app, id);
   const issued = ["open", "paid", "uncollectible"].includes(String(invoice?.status));
   if (!["invoice", "reminder"].includes(String(invoice?.type)) || invoice?.direction !== "out" || !issued) {
-    throw new Error("fin.invoice: credit notes are for issued invoices of ours");
+    throw new ApiError(400, "fin.invoice: credit notes are for issued invoices of ours");
   }
   // what it gives back: the lines negative, to be cut down
   const given = (await lines(app, id)).map((row) => ({ ...lineOf(row), quantity: -Number(row.quantity) }));
@@ -407,7 +407,7 @@ const copyOf = (invoice: Row, lines: Line[]) => ({
 export async function mail(app: App, id: number) {
   const invoice = await get(app, id);
   if (!invoice || invoice.status === "draft" || invoice.direction !== "out") {
-    throw new Error("fin.invoice: only issued invoices are sent");
+    throw new ApiError(400, "fin.invoice: only issued invoices are sent");
   }
   const pdf = invoice.file_id ? await app.dbFiles.file(Number(invoice.file_id)) : await print(app, id);
   return mailOf(app, { ...invoice, owed: await owed(app, invoice) }, pdf, await listedOf(app, id));
@@ -430,7 +430,7 @@ export async function send(app: App, id: number, { email }: { email?: string } =
 
 /** Say when it was sent — by post, from elsewhere — or `null`: not yet. */
 export async function setSent(app: App, id: number, date: string | null): Promise<void> {
-  if (date != null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("dates are YYYY-MM-DD");
+  if (date != null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ApiError(400, "dates are YYYY-MM-DD");
   await app.db.exec`UPDATE invoice SET sent = ${date}, changed = ${unixTime()} WHERE id = ${id}`;
 }
 
@@ -440,8 +440,8 @@ export async function setSent(app: App, id: number, date: string | null): Promis
  */
 export async function attach(app: App, id: number, file: DbFile): Promise<Row | undefined> {
   const invoice = await get(app, id);
-  if (!invoice) throw new Error(`fin.invoice: no invoice ${id}`);
-  if (invoice.status !== "draft" && invoice.file_id) throw new Error("fin.invoice: an issued invoice keeps its file");
+  if (!invoice) throw new NotFoundError(`fin.invoice: no invoice ${id}`);
+  if (invoice.status !== "draft" && invoice.file_id) throw new ApiError(400, "fin.invoice: an issued invoice keeps its file");
   await app.db.table("invoice").update(id, { file_id: file.id, changed: unixTime() });
   await release(app, invoice.file_id);
   return get(app, id);
@@ -563,10 +563,10 @@ async function status(app: App, invoice: Row, to: string): Promise<Row | undefin
 /** Store the fields given and, with lines, the lines and the totals. */
 async function write(app: App, id: number, values: Partial<Values>, invoice?: Row) {
   if (values.currency != null && !/^[A-Z]{3}$/.test(values.currency)) {
-    throw new Error("currency must be an ISO 4217 code");
+    throw new ApiError(400, "currency must be an ISO 4217 code");
   }
   for (const date of [values.date, values.due]) {
-    if (date != null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("dates are YYYY-MM-DD");
+    if (date != null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ApiError(400, "dates are YYYY-MM-DD");
   }
   const fields: Record<string, unknown> = { changed: unixTime() };
   if (values.currency != null) fields.currency = values.currency;
@@ -590,9 +590,9 @@ async function write(app: App, id: number, values: Partial<Values>, invoice?: Ro
   if (given) {
     for (const line of given) {
       if (![line.price, line.quantity ?? 1, line.taxRate].every(Number.isFinite)) {
-        throw new Error("price, quantity and taxRate must be numbers");
+        throw new ApiError(400, "price, quantity and taxRate must be numbers");
       }
-      if (!CATEGORIES.includes(line.taxCategory)) throw new Error(`taxCategory is one of ${CATEGORIES.join(", ")}`);
+      if (!CATEGORIES.includes(line.taxCategory)) throw new ApiError(400, `taxCategory is one of ${CATEGORIES.join(", ")}`);
     }
     const sum = totals(given, taxIncluded);
     Object.assign(fields, { net: sum.net, tax: sum.tax, total: sum.total });

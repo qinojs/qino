@@ -22,7 +22,8 @@ export async function indexIssues(db: Db, tableName: string) {
   for (const [field, dbField] of fields) {
     const schemaKind = dbField.schema["x-index"];
     const wanted = schemaKind === "unique" ? "unique" : schemaKind === "fulltext" ? "fulltext" : schemaKind === true || dbField.schema["x-qg-parent"] ? "index" : "";
-    if (!wanted || wanted === "fulltext" && db.dialect !== "mysql") continue;
+    if (!wanted || wanted === "fulltext" && db.dialect !== "mysql" || dbField.schema["x-vector"] && db.dialect === "sqlite") continue;
+    if (wanted === "index" && actualPrimary[0] === field) continue; // SQLite lists no index for its INTEGER PRIMARY KEY
     const found = indexes.some((index) => {
       if (wanted === "unique") return index.unique && same(index.fields, [field]);
       if (wanted === "fulltext") return index.type === "fulltext" && index.fields.includes(field);

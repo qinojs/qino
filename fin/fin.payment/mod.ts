@@ -1,4 +1,4 @@
-import { errMsg, unixTime } from "@qino/qino";
+import { ApiError, errMsg, unixTime } from "@qino/qino";
 import { today } from "@qino/qino/fin";
 import qrcode from "nayuki-qr-code-generator";
 
@@ -101,7 +101,7 @@ export async function create(
 ): Promise<{ id: number; redirect: string }> {
   const [name, method] = opt.method.split(/\.(.*)/);
   const selected = provider(app, name);
-  if (!selected) throw new Error(`payment provider not available: ${name}`);
+  if (!selected) throw new ApiError(400, `payment provider not available: ${name}`);
   const waiting = selected.slip && opt.ref ? await app.db.one`SELECT id FROM payment
     WHERE ref = ${opt.ref} AND provider = ${name} AND COALESCE(method, '') = ${method ?? ""}
       AND status IN ('pending', 'processing') ORDER BY id DESC LIMIT 1` : undefined;
@@ -132,8 +132,8 @@ export async function record(
   opt: Base & { direction: "in" | "out"; provider: string; method?: string; paid?: number; date?: string },
 ): Promise<number> {
   const paid = opt.paid ?? opt.amount;
-  if (!Number.isSafeInteger(paid) || paid < 0) throw new Error("paid must be an integer in minor units");
-  if (opt.date != null && !/^\d{4}-\d\d-\d\d$/.test(opt.date)) throw new Error("date must be YYYY-MM-DD");
+  if (!Number.isSafeInteger(paid) || paid < 0) throw new ApiError(400, "paid must be an integer in minor units");
+  if (opt.date != null && !/^\d{4}-\d\d-\d\d$/.test(opt.date)) throw new ApiError(400, "date must be YYYY-MM-DD");
   const id = await insert(app, opt, {
     direction: opt.direction,
     provider: opt.provider,
@@ -179,10 +179,10 @@ export async function refund(app: App, id: number, amount?: number): Promise<Row
   const left = Number(payment.paid) - Number(payment.refunded);
   amount ??= left;
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount > left) {
-    throw new Error("nothing to refund, or more than was paid");
+    throw new ApiError(400, "nothing to refund, or more than was paid");
   }
   const refunder = provider(app, String(payment.provider))?.refund;
-  if (!refunder) throw new Error(`${payment.provider} cannot refund`);
+  if (!refunder) throw new ApiError(400, `${payment.provider} cannot refund`);
   const refunded = Number(payment.refunded) + amount;
   const status = refunded >= Number(payment.paid) ? "refunded" : undefined;
   return apply(app, payment, { refunded, status, ...await refunder(app, payment, amount) });
@@ -230,9 +230,9 @@ const get = (app: App, id: number): Promise<Row | undefined> => app.db.row`SELEC
 
 async function insert(app: App, opt: Base, values: Record<string, unknown>) {
   if (!Number.isSafeInteger(opt.amount) || opt.amount <= 0) {
-    throw new Error("amount must be a positive integer in minor units");
+    throw new ApiError(400, "amount must be a positive integer in minor units");
   }
-  if (!/^[A-Z]{3}$/.test(opt.currency)) throw new Error("currency must be an ISO 4217 code");
+  if (!/^[A-Z]{3}$/.test(opt.currency)) throw new ApiError(400, "currency must be an ISO 4217 code");
   const time = unixTime();
   return Number(await app.db.table("payment").insert({
     ...values,

@@ -1,4 +1,4 @@
-import { isOn, sql } from "@qino/qino";
+import { ApiError, isOn, sql } from "@qino/qino";
 import { addDays, today, toMinor } from "@qino/qino/fin";
 import { create, inLanguage, issue, lines, round, send } from "@qino/qino/fin.invoice";
 
@@ -68,11 +68,11 @@ export async function remind(app: App, ids: number[]): Promise<number> {
   const settings = await settingsOf(app);
   const items = await candidates(app, sql.in("i.id", ids));
   if (!items.length || items.length !== new Set(ids).size) {
-    throw new Error("fin.invoice.reminder: only open invoices of ours");
+    throw new ApiError(400, "fin.invoice.reminder: only open invoices of ours");
   }
   const last = items.at(-1)!;
   if (items.some((item) => item.currency !== last.currency || item.usr_id !== last.usr_id)) {
-    throw new Error("fin.invoice.reminder: one reminder is for one debtor, in one currency");
+    throw new ApiError(400, "fin.invoice.reminder: one reminder is for one debtor, in one currency");
   }
   const level = Math.max(...items.map((item) => Number(item.level) + 1));
   const date = today();

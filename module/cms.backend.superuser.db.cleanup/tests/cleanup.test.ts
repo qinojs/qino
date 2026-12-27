@@ -109,6 +109,22 @@ test("cms.backend.superuser.db.cleanup: names the fulltext indexes SQLite does n
   await db.close();
 });
 
+test("cms.backend.superuser.db.cleanup: a primary key needs no index of its own, a vector gets none in SQLite", async () => {
+  const db = new Db("sqlite:");
+  await db.exec`CREATE TABLE parent (id INTEGER PRIMARY KEY)`;
+  await db.exec`CREATE TABLE meta (parent_id INTEGER PRIMARY KEY, embedding VECTOR)`;
+  db.schema = { properties: {
+    parent: { additionalProperties: { properties: { id: { type: "integer", "x-index": "primary" } } } },
+    meta: { additionalProperties: { properties: {
+      parent_id: { type: "integer", "x-index": "primary", "x-qg-parent": "parent" },
+      embedding: { type: "array", items: { type: "number" }, "x-vector": true, "x-index": true },
+    } } },
+  } };
+  await db.loadTables();
+  assertEquals(await indexIssues(db, "meta"), []);
+  await db.close();
+});
+
 test("cms.backend.superuser.db.cleanup: exposes supported SQLite maintenance", async () => {
   await using db = await testDb();
   const status = await tableStatus(db, "child");

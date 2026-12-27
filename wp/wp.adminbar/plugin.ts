@@ -51,9 +51,9 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       urlOf("cms.backend.cms.wp_comments"),
       urlOf("cms.backend.cms.wp_seo_audit"),
       urlOf("cms.backend.config.wp_customizer"),
-      app.db.one`SELECT count(*) FROM wp_comment WHERE status = ${"pending"}`.catch(() => 0),
+      app.modules.linked("wp.comments") ? app.db.one`SELECT count(*) FROM wp_comment WHERE status = ${"pending"}` : 0,
       page.isPublic(),
-      app.db.one`SELECT status FROM wp_page_meta WHERE page_id = ${page.id}`.catch(() => null),
+      app.modules.linked("wp.workflow") ? app.db.one`SELECT status FROM wp_page_meta WHERE page_id = ${page.id}` : null,
     ]);
     const status = metaStatus === "pending_review" ? "Pending Review" : isPublic ? "Published" : "Draft";
     const t = app.t.in("wp.adminbar");

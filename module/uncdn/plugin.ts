@@ -32,16 +32,11 @@ const MEDIA_TYPES: Record<string, string> = {
   svg: SVG,
 };
 
-async function directorySize(path: string) {
-  let size = 0;
-  try {
-    for (const e of await fs.list(path)) {
-      const file = path + e.name;
-      if (e.isDirectory) size += await directorySize(file + "/");
-      else if (e.isFile) size += await fs.size(file) ?? 0;
-    }
-  } catch { /* cache dir may not exist yet */ }
-  return size;
+async function directorySize(path: string): Promise<number> {
+  const entries = await fs.list(path).catch(() => []); // cache dir may not exist yet
+  const sizes = await Promise.all(entries.map((e) =>
+    e.isDirectory ? directorySize(`${path}${e.name}/`) : e.isFile ? fs.size(path + e.name) : 0));
+  return sizes.reduce<number>((sum, size) => sum + (size ?? 0), 0);
 }
 
 // Set the media type ourselves and cache forever (a proxy url is one immutable asset). `from` passes

@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { Db, Output, Redirect, unixTime } from "@qino/qino";
+import { ApiError, Db, Output, Redirect, unixTime } from "@qino/qino";
 import { assertEquals, assertRejects, assertStringIncludes, fakeT, testContext } from "@qino/qino/tests";
 
 import dbSchema from "../dbschema.json" with { type: "json" };
@@ -125,7 +125,7 @@ test("a slip still waiting for the same thing is that payment: one QR bill, not 
 
 test("create rejects amounts that are not minor units and unknown providers", async () => {
   const { app } = await setup();
-  for (const amount of [0, -1, 49.9]) await assertRejects(() => create(app, { ...order, amount }));
+  for (const amount of [0, -1, 49.9]) await assertRejects(() => create(app, { ...order, amount }), ApiError);
   await assertRejects(() => create(app, { ...order, currency: "chf" }));
   await assertRejects(() => create(app, { ...order, method: "missing.card" }));
   assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM payment`), 0);

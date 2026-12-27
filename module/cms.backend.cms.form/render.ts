@@ -16,12 +16,11 @@ const SHORT = 100;
 export async function forms(app: App): Promise<Node[]> {
   const ids = await app.db.col<number>`
     SELECT id FROM ${sql.id(tableRef("page"))} WHERE module = ${"cms.cont.form"} ORDER BY id`;
-  const mine = [];
-  for (const id of ids) {
+  const mine = await Promise.all(ids.map(async (id) => {
     const node = await cms(app).node(id);
-    if (node.exists() && await node.access() >= 2) mine.push(node);
-  }
-  return mine;
+    return node.exists() && await node.access() >= 2 ? node : [];
+  }));
+  return mine.flat();
 }
 
 /**

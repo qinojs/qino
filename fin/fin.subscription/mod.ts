@@ -1,4 +1,4 @@
-import { hee, isEmptyObject, isOn, sql, unixTime } from "@qino/qino";
+import { ApiError, hee, isEmptyObject, isOn, NotFoundError, sql, unixTime } from "@qino/qino";
 import { addDays, addMonths, partyOf, today } from "@qino/qino/fin";
 import { create as invoice, issue, send as sendInvoice } from "@qino/qino/fin.invoice";
 
@@ -22,7 +22,7 @@ export async function plan(app: App, values: {
   unit?: "month" | "year";
   count?: number;
 }): Promise<number> {
-  if (!Number.isFinite(values.price)) throw new Error("fin.subscription: price in minor units");
+  if (!Number.isFinite(values.price)) throw new ApiError(400, "fin.subscription: price in minor units");
   const fields = {
     name: values.name,
     description: values.description || null,
@@ -78,7 +78,7 @@ async function withNext(app: App, where: Record<string, unknown> = {}): Promise<
 
 async function existing(app: App, id: number): Promise<Row> {
   const [s] = await withNext(app, { id });
-  if (!s) throw new Error(`fin.subscription: no subscription ${id}`);
+  if (!s) throw new NotFoundError(`fin.subscription: no subscription ${id}`);
   return s;
 }
 
@@ -104,9 +104,9 @@ type Values = {
 /** The columns for `values`, as far as given. */
 function fieldsOf(values: Values): Record<string, unknown> {
   for (const date of [values.start, values.end]) {
-    if (date && !DATE.test(date)) throw new Error("fin.subscription: dates are YYYY-MM-DD");
+    if (date && !DATE.test(date)) throw new ApiError(400, "fin.subscription: dates are YYYY-MM-DD");
   }
-  if (values.price != null && !Number.isFinite(values.price)) throw new Error("fin.subscription: price in minor units");
+  if (values.price != null && !Number.isFinite(values.price)) throw new ApiError(400, "fin.subscription: price in minor units");
   const map: [keyof Values, string, (v: unknown) => unknown][] = [
     ["planId", "plan_id", (v) => v || null],
     ["name", "name", (v) => v],
@@ -127,7 +127,7 @@ function fieldsOf(values: Values): Record<string, unknown> {
 /** A new subscription: a plan, or what it is and costs; it begins on `start`. */
 export async function subscribe(app: App, values: Values & { usrId: number; start: string }): Promise<number> {
   if (!values.planId && (!values.name || values.price == null || !values.currency)) {
-    throw new Error("fin.subscription: a plan, or a name, price and currency");
+    throw new ApiError(400, "fin.subscription: a plan, or a name, price and currency");
   }
   const id = Number(await app.db.table("subscription").insert({
     ...fieldsOf(values),
@@ -151,7 +151,7 @@ async function saved(app: App, id: number) {
 export async function update(app: App, id: number, values: Values): Promise<void> {
   const s = await existing(app, id);
   if (values.start != null && s.billed && values.start !== day(s.start_date)) {
-    throw new Error("fin.subscription: billed already — the start stays");
+    throw new ApiError(400, "fin.subscription: billed already — the start stays");
   }
   const fields = fieldsOf(values);
   if (isEmptyObject(fields)) return;
@@ -195,7 +195,7 @@ export async function bill(
   app: App,
   { until, signal }: { until?: string; signal?: AbortSignal } = {},
 ): Promise<number[]> {
-  if (until && !DATE.test(until)) throw new Error("fin.subscription: dates are YYYY-MM-DD"); // else the periods below never end
+  if (until && !DATE.test(until)) throw new ApiError(400, "fin.subscription: dates are YYYY-MM-DD"); // else the periods below never end
   const settings = app.settings["fin.subscription"];
   const last = until ?? await horizon(app);
   const groups = new Map<string, { usrId: number; currency: string; periods: Row[] }>();
