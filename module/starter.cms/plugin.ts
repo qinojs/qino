@@ -43,7 +43,7 @@ async function build(app: App) {
   const service = await page(root, "service", TITLES.service, { access: 1, visible: false, searchable: false });
   const listed = { access: 1, visible: true, searchable: false };
   await page(service, "search", TITLES.search, listed, (p) => section(p, "cms.cont.search"));
-  const imprint = await page(service, "imprint", TITLES.imprint, listed, (p) => section(p, "cms.cont.imprint"));
+  const imprint = await page(service, "imprint", TITLES.imprint, { ...listed, searchable: true }, (p) => section(p, "cms.cont.imprint"));
   const privacy = await page(service, "privacy", TITLES.privacy, listed, (p) => section(p, "cms.cont.privacy"));
 
   // The footer belongs to the layout, so every page shows it
