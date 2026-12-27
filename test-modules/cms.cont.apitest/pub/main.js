@@ -49,7 +49,8 @@ initNode("cont.apitest", (root) => {
     let path = tr.dataset.path;
     for (const inp of tr.querySelectorAll("[data-param]")) {
       if (!inp.value) return null;
-      path = path.replace(":" + inp.dataset.param + "*", encodeURIComponent(inp.value)).replace(":" + inp.dataset.param, encodeURIComponent(inp.value));
+      const key = ":" + inp.dataset.param, value = encodeURIComponent(inp.value);
+      path = path.replace(key + "*", value).replace(key, value);
     }
     return path;
   }

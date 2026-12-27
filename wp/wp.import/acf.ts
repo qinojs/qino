@@ -149,7 +149,7 @@ export async function exportAcfWxr(app: App, lang = app.languages.def) {
     const meta = metadataByPage.get(page.id) ?? {};
     const type = types.get(page.id) ?? (page.vs.visible ? "page" : "post");
     const title = await (await page.title()).lang(lang).get();
-    const slug = (await page.urlSeo(lang)).split("/").filter(Boolean).at(-1);
+    const slug = (await page.urlSeo(lang)).split("/").findLast(Boolean);
     const metadata = Object.entries(meta).map(([key, v]) => {
       const raw = v && typeof v === "object" ? serialize(v) : v;
       return `<wp:postmeta><wp:meta_key>${cdata(key)}</wp:meta_key><wp:meta_value>${cdata(raw)}</wp:meta_value></wp:postmeta>`;

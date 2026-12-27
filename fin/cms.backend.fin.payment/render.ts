@@ -133,8 +133,8 @@ async function providerTable(app: App) {
   return html.async`${mods.map(async (mod) => {
     const p = mod.plugin.paymentProvider as Provider;
     const can = await Promise.all([p.refund && t`refund`, p.slip && t`slip`].filter(Boolean));
-    const own = (list: readonly string[]) => list.filter((m) => m.split(".")[0] === p.name);
-    const offers = offered.map(([currency, list]) => [currency, own(list)] as const).filter(([, list]) => list.length);
+    const own = (method: string) => method.split(".", 1)[0] === p.name;
+    const offers = offered.map(([currency, list]) => [currency, list.filter(own)] as const).filter(([, list]) => list.length);
     return html.async`<details>
       <summary><b>${p.label}</b> <code>${p.name}</code> <small>${mod.name}</small></summary>
       <table class=u2-table>

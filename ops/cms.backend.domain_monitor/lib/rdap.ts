@@ -41,7 +41,7 @@ export async function lookup(domain: string, signal?: AbortSignal) {
   const data = await res.json().catch(() => null);
   if (!data) return null;
   // Registries write the codes with spaces ("client transfer prohibited"); keep them as they come.
-  const status = (Array.isArray(data.status) ? data.status : []).map(String);
+  const status = Array.isArray(data.status) ? data.status.map(String) : [];
   return {
     found: true,
     expires: eventDate(data.events, "expiration"),

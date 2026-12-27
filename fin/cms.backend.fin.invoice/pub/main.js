@@ -12,12 +12,9 @@ initNode("backend.fin.invoice", (el) => {
   if (filterForm) filter(filterForm, el.querySelector("[data-list]"));
 
   el.addEventListener("submit", (e) => {
-    const form = e.target;
+    const form = e.target, action = ["request", "record", "send", "sent"].find((name) => form.dataset[name]);
     if (form.matches("[data-create]")) execute(e.submitter, { create: fields(form) });
-    else if (form.dataset.request) execute(e.submitter, { request: { ...fields(form), id: form.dataset.request } });
-    else if (form.dataset.record) execute(e.submitter, { record: { ...fields(form), id: form.dataset.record } });
-    else if (form.dataset.send) execute(e.submitter, { send: { ...fields(form), id: form.dataset.send } });
-    else if (form.dataset.sent) execute(e.submitter, { sent: { ...fields(form), id: form.dataset.sent } });
+    else if (action) execute(e.submitter, { [action]: { ...fields(form), id: form.dataset[action] } });
     else if (form.dataset.attach) {
       e.preventDefault();
       files(form.elements.file).then(([file]) => execute(e.submitter, { attach: { id: form.dataset.attach, file } }));

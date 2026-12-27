@@ -44,7 +44,7 @@ export async function cart(ctx: Ctx, create = true): Promise<Order | undefined> 
     });
     memo.cart = order;
     await app.fire("shop:cart", { order: order!, ctx }); // a fresh cart: a module may know the country better
-    if (ctx.userId) await billFromUser(app, order!, Number(ctx.userId));
+    if (ctx.userId) await billFromUser(app, order!, ctx.userId);
   }
   const session = ctx.sess.data["cms.shop"];
   if (order!.$id !== String(session.cart() ?? "")) session.cart(order!.$id);

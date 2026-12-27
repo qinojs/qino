@@ -161,7 +161,7 @@ export async function close(app: App, until: string): Promise<number | undefined
     .filter((a) => (a.type === "income" || a.type === "expense") && Number(a.balance));
   // each account back to zero, the difference — profit as credit, loss as debit — onto equity
   const lines = flows.map((a) => ({ account: String(a.number), amount: -Number(a.balance) }));
-  lines.push({ account: result, amount: flows.reduce((sum, a) => sum + Number(a.balance), 0) });
+  lines.push({ account: result, amount: lines.reduce((sum, line) => sum - line.amount, 0) });
   const id = lines.length > 1
     ? await book(app, { date: until, text: `Closing ${until}`, ref: `${CLOSING}${until}`, lines })
     : undefined;

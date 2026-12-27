@@ -388,11 +388,11 @@ export async function conversation(node: Node, { vars = {} }: { vars?: Vars } = 
   const session = new Session(node.app, Number(vars.session)), running = session.running;
   // what its model is no longer sent (compacted, failures) is faded; what follows along is always sent
   const sent = vars.after ? undefined : await session.known().catch(() => undefined);
-  const unsent = (id: unknown) => sent?.size && !sent.has(`#${id}`) ? "data-unsent" : "";
   return html`<div class=u2-stack ${running ? "data-running" : ""}>${rows.map((row) => { // one message below the other: then align-self puts them left and right
     const m = JSON.parse(String(row.message)), text = textOf(m.content);
-    const head = html`<small>${time(row.time)} · ${row.model ? by(row) : m.role}${unsent(row.id) ? " · not sent" : ""}</small>`;
-    const box = html`data-message=${row.id} data-role=${m.role} ${unsent(row.id)}`;
+    const unsent = sent?.size && !sent.has(`#${row.id}`) ? "data-unsent" : "";
+    const head = html`<small>${time(row.time)} · ${row.model ? by(row) : m.role}${unsent ? " · not sent" : ""}</small>`;
+    const box = html`data-message=${row.id} data-role=${m.role} ${unsent}`;
     // what the model was given as it started (its role with memories, its tools, prefer), or a note
     const known = [...m.tools?.map((tool: { name: string }) => tool.name) ?? [], ...m.known ?? []];
     if (m.role === "start" || m.role === "system") return html`<div ${box}>${head}${m.prefer ? html` <small>prefer ${JSON.stringify(m.prefer)}</small>` : ""}

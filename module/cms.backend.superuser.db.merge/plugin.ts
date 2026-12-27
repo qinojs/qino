@@ -41,7 +41,7 @@ async function group(node: Node, table: string, rows: Row[], same: string[], n: 
     <tbody>
       ${columns.map((c) => {
         // a field the rows disagree on: whichever row is kept, its value wins, an empty one is filled
-        const differs = new Set(rows.map((r) => empty(r[c]) ? "" : String(r[c]))).size > 1;
+        const differs = new Set(rows.map((r) => String(r[c] ?? ""))).size > 1;
         return html`<tr>
         <th${same.includes(c) ? html` style="font-weight:bold"` : ""}>${c}
         ${rows.map((r) => html`<td>${differs && !empty(r[c]) ? html`<mark>${show(r[c])}</mark>` : show(r[c])}`)}`;

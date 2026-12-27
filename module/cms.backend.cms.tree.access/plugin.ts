@@ -72,7 +72,7 @@ async function list(node: Node, args: { ctx: Ctx; vars?: Record<string, unknown>
     // one cell per group
     const grpAccess = editable ? await grpCache.getOrInsertComputed(accessPage.id, () => pageGroupAccess(db, accessPage, groups)) : {};
     const grpCells = groups.map((g) => editable
-      ? html`<td class=-cell data-pid="${accessPage.id}" data-gid="${g.id}" v="${grpAccess[String(g.id)] ?? 0}" title="${g.name} (${g.id})">`
+      ? html`<td class=-cell data-pid="${accessPage.id}" data-gid="${g.id}" v="${grpAccess[g.id] ?? 0}" title="${g.name} (${g.id})">`
       : html`<td>`);
 
     return html.async`
@@ -88,7 +88,7 @@ async function pageGroupAccess(db: App["db"], page: Node, groups: Record<string,
   const ret: Record<string, number> = {};
   if (!groups.length) return ret;
   const rows = await db.query`SELECT grp_id, access FROM page_access_grp WHERE page_id = ${page.id}`;
-  for (const r of rows) ret[String(r.grp_id)] = Number(r.access) || 0;
+  for (const r of rows) ret[r.grp_id] = Number(r.access) || 0;
   return ret;
 }
 

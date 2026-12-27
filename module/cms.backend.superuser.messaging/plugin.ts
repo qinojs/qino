@@ -310,7 +310,7 @@ async function renderConversation(node: Node, usrId: number, url: URL) {
     labels(app),
   ]);
   const selected = selectedChannel(rows, reachable);
-  const messages = await Promise.all(rows.toReversed().map((row) => chatMessage(app, row, view)));
+  const messages = await Promise.all(rows.reverse().map((row) => chatMessage(app, row, view)));
 
   return html.async`<div class=u2-flex>
     ${userCard(node, url, usrId)}

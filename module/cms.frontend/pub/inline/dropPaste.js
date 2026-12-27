@@ -54,8 +54,9 @@ function cleanElement(el, tid) {
       else el.addEventListener('load', () => requestAnimationFrame(dim), { once: true });
     }
   }
-  if (el.src?.includes('dbFile/')  && el.src .includes(location.host)) { el.src  = ctx.appUrl+el.src .replace(/.*dbFile\//,'dbFile/'); }
-  if (el.href?.includes('dbFile/') && el.href.includes(location.host)) { el.href = ctx.appUrl+el.href.replace(/.*dbFile\//,'dbFile/'); }
+  for (const a of ['src', 'href']) {
+    if (el[a]?.includes('dbFile/') && el[a].includes(location.host)) el[a] = ctx.appUrl+el[a].replace(/.*dbFile\//,'dbFile/');
+  }
   for (const a of ['cmstxt', 'qcms-id', 'qcms-mod', 'qcms-edit', 'qcms-drop', 'qcms-offline', 'qcms-name']) el.removeAttribute(a);
 }
 function cleanText(el, tid) {

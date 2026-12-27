@@ -6,7 +6,6 @@ import type { Node } from "@qino/qino/cms";
 
 const LIMIT = 20;
 const CANDIDATES = 500;
-const idOf = (query: string) => /^\d+$/.test(query) && Number.isSafeInteger(Number(query)) ? Number(query) : 0;
 
 /** The search is an editing tool; a login alone does not grant access. */
 export async function allowed(ctx: Ctx, pid: number): Promise<boolean> {
@@ -52,6 +51,7 @@ async function snippet(node: Node, ctx: Ctx, words: string[], re: RegExp) {
     let n = 0;
     for (const w of words) if (lower.includes(w)) n++;
     if (n > score) { text = plain; score = n; }
+    if (n === words.length) break;
   }
   const match = text.search(re);
   const start = Math.max(0, match - 60), end = start + 180;
@@ -59,7 +59,7 @@ async function snippet(node: Node, ctx: Ctx, words: string[], re: RegExp) {
 }
 
 /** Node metadata and texts are searched together, so "cont.text lemon" also works. */
-async function nodes(ctx: Ctx, query: string) {
+async function nodes(ctx: Ctx, query: string, id: number) {
   const cm = cms(ctx.app);
   const meta = sqlSearch(query, ["p.module", "p.name"]);
   const text = sqlSearch(query, ["p.module", "p.name", "t.text"]);
@@ -68,7 +68,6 @@ async function nodes(ctx: Ctx, query: string) {
   const words = lower.split(/\s+/, 4), re = new RegExp(words.map(RegExp.escape).join("|"), "i");
   const exactTitle = sql`EXISTS (SELECT 1 FROM text_lang t WHERE t.text_id = p.title_id AND t.lang = ${ctx.lang} AND LOWER(t.text) = ${lower})`;
   const titleMatch = sql`EXISTS (SELECT 1 FROM text_lang t WHERE t.text_id = p.title_id AND t.lang = ${ctx.lang} AND ${text.where})`;
-  const id = idOf(query);
   const ids = await ctx.app.db.col`
     SELECT p.id FROM page p WHERE p.id = ${id} OR ${meta.where}
       OR ${titleMatch}
@@ -91,11 +90,10 @@ async function nodes(ctx: Ctx, query: string) {
   return { pages, contents };
 }
 
-async function files(ctx: Ctx, query: string) {
+async function files(ctx: Ctx, query: string, id: number) {
   const { db, dbFiles } = ctx.app;
   const cm = cms(ctx.app);
   const { where, order } = sqlSearch(query, ["name", "text", "mime"]);
-  const id = idOf(query);
   const rows = await db.query`SELECT * FROM file WHERE id = ${id} OR ${where}
     ORDER BY id = ${id} DESC, ${order}, id DESC LIMIT ${CANDIDATES}`;
   const found = [];
@@ -117,12 +115,11 @@ async function files(ctx: Ctx, query: string) {
   return found;
 }
 
-async function users(ctx: Ctx, query: string) {
+async function users(ctx: Ctx, query: string, id: number) {
   const node = await cms(ctx.app).nodeByModule("cms.backend.users");
   if (!node || !await isReadable(node)) return [];
   const { where, order } = sqlSearch(query, ["u.given_name", "u.family_name", "u.username", "u.organization"]);
   const contact = sqlSearch(query, ["c.address"]);
-  const id = idOf(query);
   const superuser = ctx.user?.superuser ? sql`` : sql`AND u.superuser = ${false}`;
   const rows = await ctx.app.db.query`
     SELECT u.id, u.given_name, u.family_name, u.username, u.organization FROM usr u
@@ -142,6 +139,7 @@ async function users(ctx: Ctx, query: string) {
 export async function search(ctx: Ctx, query: string) {
   query = query.trim();
   if (!query) return { pages: [], contents: [], files: [], users: [], limit: LIMIT };
-  const [found, fileHits, userHits] = await Promise.all([nodes(ctx, query), files(ctx, query), users(ctx, query)]);
+  const id = /^\d+$/.test(query) && Number.isSafeInteger(Number(query)) ? Number(query) : 0;
+  const [found, fileHits, userHits] = await Promise.all([nodes(ctx, query, id), files(ctx, query, id), users(ctx, query, id)]);
   return { ...found, files: fileHits, users: userHits, limit: LIMIT };
 }

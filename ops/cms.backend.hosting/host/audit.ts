@@ -18,7 +18,7 @@ const run = (cmd: string, args: string[], opts = {}) => new Promise<string>((res
   execFile(cmd, args, { timeout: 60_000, maxBuffer: 1 << 24, ...opts }, (_err, stdout) => resolve(String(stdout))));
 
 const runtimes = (await readdir(BIN)).filter((name) => /^(bun|deno)(-[\d.]+)?$/.test(name)).sort();
-const bun = `${BIN}/${runtimes.filter((name) => name.startsWith("bun")).at(-1)}`;
+const bun = `${BIN}/${runtimes.findLast((name) => name.startsWith("bun"))}`;
 
 /** The packages of a project, asked as its owner: root runs nothing with a project's configuration. */
 async function packages(name: string): Promise<Finding[]> {

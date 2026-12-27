@@ -42,7 +42,7 @@ export function collectConflicts(modules: Map<string, any>): FieldConflict[] {
     const first = JSON.stringify(entries[0].value);
     if (entries.every(e => JSON.stringify(e.value) === first)) return [];
     const [table, field, prop] = key.split("\0");
-    return [{ table, field, prop, values: entries }];
+    return { table, field, prop, values: entries };
   });
 }
 

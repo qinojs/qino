@@ -87,7 +87,7 @@ export async function book(node: Node, input: { dateId: number; start: string; n
     });
     return { id: Number(id), token, start: slot.start, end: slot.end };
   });
-  const saved = ctx.sess.data[NAME][String(node.id)];
+  const saved = ctx.sess.data[NAME][node.id];
   await saved({ ...(saved() as Record<string, string> | undefined), [booking.id]: booking.token });
   return { id: booking.id, start: booking.start, end: booking.end };
 }
@@ -96,7 +96,7 @@ export async function book(node: Node, input: { dateId: number; start: string; n
 export async function bookings(node: Node, id?: number) {
   await readable(node);
   const ctx = getCtx(), editor = await node.access() >= 2;
-  const saved = ctx.sess.data[NAME][String(node.id)]() as Record<string, string> | undefined;
+  const saved = ctx.sess.data[NAME][node.id]() as Record<string, string> | undefined;
   const ids = Object.keys(saved ?? {}).map(Number).filter(Number.isSafeInteger);
   if (!editor && !ctx.userId && !ids.length) return [];
   const rows = await node.db.query`SELECT id, ${START}, ${END}, name, email, usr_id, token FROM cms_booking
@@ -104,7 +104,7 @@ export async function bookings(node: Node, id?: number) {
       ${id === undefined ? sql`` : sql`AND id = ${id}`}
       AND ${editor ? sql`${true}` : sql`(usr_id = ${ctx.userId || null} OR ${sql.in("id", ids)})`}
     ORDER BY ${START}, id`;
-  return rows.filter((row) => editor || ctx.userId && Number(row.usr_id) === ctx.userId || safeEqual(saved?.[String(row.id)], row.token))
+  return rows.filter((row) => editor || ctx.userId && Number(row.usr_id) === ctx.userId || safeEqual(saved?.[row.id], row.token))
     .map(({ token: _token, usr_id: _usr, ...row }) => row);
 }
 

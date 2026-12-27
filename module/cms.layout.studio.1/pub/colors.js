@@ -68,7 +68,7 @@ export function isDark(rgba) {
 }
 /** The same to the eye: pictures are read a little differently by every browser. */
 export const alike = (a, b) => [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) < 8);
-const hex = (...rgb) => "#" + rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+export const hex = (...rgb) => "#" + rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
 
 /** Palettes around one color or two. Text and links are not in them: the CSS derives readable ones. */
 export function palettes(main, second) {

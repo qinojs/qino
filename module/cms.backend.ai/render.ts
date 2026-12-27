@@ -23,18 +23,21 @@ const USABLE = sql`EXISTS (SELECT 1 FROM ai_model_provider o WHERE o.model_id = 
 
 type Vars = Record<string, any>;
 
+const definitions = (app: App) => app.modules.linked().flatMap((mod) => Object.entries<any>(mod.plugin.aiCapabilities ?? {}));
+
 /** The capability columns: what adapters serve and capabilities define, the needs, and whatever is in use. */
 export async function capabilities(app: App): Promise<string[]> {
-  const defs = app.modules.linked().flatMap((mod) => Object.entries<any>(mod.plugin.aiCapabilities ?? {}));
   return [...new Set([
     ...Object.values(adapters(app)).flatMap(Object.keys),
-    ...defs.flatMap(([capability, def]) => [capability, ...Object.keys(def.via ?? {})]),
+    ...definitions(app).flatMap(([capability, def]) => [capability, ...Object.keys(def.via ?? {})]),
     ...NEEDS,
     ...(await app.db.col`SELECT DISTINCT capability FROM ai_model_capability`).map(String),
   ])];
 }
 
 const value = (v: unknown, digits = 1) => v == null ? "–" : Number(v).toLocaleString("en-US", { maximumFractionDigits: digits });
+/** Intelligence first, then by name. */
+const byMetric = (a: string, b: string) => Number(b === INTELLIGENCE) - Number(a === INTELLIGENCE) || a.localeCompare(b);
 const label = (metric: string) => metric.replaceAll("_", " ");
 const checkbox = (on: unknown) => html`<input type=checkbox name=enabled ${on ? "checked" : ""}>`;
 const options = (list: { value: unknown; label: unknown }[], selected: unknown) =>
@@ -91,10 +94,9 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
  *  cost (decide by a text model, say), or none at all (embed). */
 async function gaps(app: App) {
   const t = app.t;
-  const defs = app.modules.linked().flatMap((mod) => Object.entries<any>(mod.plugin.aiCapabilities ?? {}));
   const served = new Set((await app.db.col`SELECT DISTINCT c.capability FROM ai_model_capability c
     JOIN ai_model m ON m.id = c.model_id WHERE ${USABLE}`).map(String));
-  const lines = defs.filter(([capability]) => !served.has(capability)).map(([capability, def]) => {
+  const lines = definitions(app).filter(([capability]) => !served.has(capability)).map(([capability, def]) => {
     const via = Object.keys(def.via ?? {}).join(", ");
     return html.async`<div><b>${capability}</b>: ${via ? t`no model of its own, ${via} models answer instead` : t`no model, not available`}</div>`;
   });
@@ -199,8 +201,7 @@ async function modelList(node: Node, vars: Vars) {
     return Number(x == null) - Number(y == null) || (sort === "cost" ? x - y : y - x) || byName(a, b);
   });
   const shown = rows.slice(0, LIMIT);
-  const indexes = [...new Set(scores.map((s) => String(s.metric)).filter((m) => m !== SPEED))]
-    .sort((a, b) => Number(b === INTELLIGENCE) - Number(a === INTELLIGENCE) || a.localeCompare(b));
+  const indexes = [...new Set(scores.map((s) => String(s.metric)).filter((m) => m !== SPEED))].sort(byMetric);
   const providerList = providerRows.map((p) => ({ value: p.id, label: p.name }));
   const span = 7 + caps.length + indexes.length;
 
@@ -312,7 +313,7 @@ async function model(node: Node, id: number) {
   const has = new Set(abilities.map(String));
   const score = new Map(scores.map((s) => [String(s.metric), s.value]));
   // every score known, as in the list: intelligence first, the arenas' named "… quality"
-  const known = metrics.map(String).sort((a, b) => Number(b === INTELLIGENCE) - Number(a === INTELLIGENCE) || a.localeCompare(b));
+  const known = metrics.map(String).sort(byMetric);
   const usable = offers.filter((o) => o.enabled);
   const card = (title: unknown, body: unknown) => html.async`<div class=u2-card><div class=-head>${title}</div>${body}</div>`;
   return html.async`<div class=u2-flex data-row=ai_model data-id="${m.id}" data-name="${m.name}" ${m.enabled ? "" : "data-off"}>

@@ -34,7 +34,7 @@ export async function intake(app: App, auth: string, body: unknown, ip: string, 
     qino: str(report.qino, 32),
     commit: str(report.commit, 64),
     runtime: str(report.runtime, 64),
-    modules: (Array.isArray(report.modules) ? report.modules : []).map((m) => str(m, 100)).join(","),
+    modules: Array.isArray(report.modules) ? report.modules.map((m) => str(m, 100)).join(",") : "",
     ip: str(ip, 39),
     last_seen: now(),
   };

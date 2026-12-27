@@ -48,7 +48,7 @@ function statuses(text: string): Failed[] {
     const address = addressOf(field("Final-Recipient")?.replace(/^rfc822;/i, "") ?? "")?.address;
     const status = field("Status") ?? "";
     if (!address || field("Action")?.toLowerCase() !== "failed" || !status.startsWith("5.")) return []; // 5.x.x: permanent
-    return [{ address, status, reason: (field("Diagnostic-Code")?.replace(/^smtp;\s*/i, "") || status).slice(0, 255) }];
+    return { address, status, reason: (field("Diagnostic-Code")?.replace(/^smtp;\s*/i, "") || status).slice(0, 255) };
   });
 }
 

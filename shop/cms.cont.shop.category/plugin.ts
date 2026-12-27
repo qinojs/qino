@@ -7,7 +7,7 @@ import type { Node } from "@qino/qino/cms";
 async function render(node: Node) {
   const child = node.cms.requestedChild(node);
   if (child) return html.async`<div>${child}</div>`;
-  const conts = [...(await node.children()).values()].filter((c) => c.vs.type === "c");
+  const conts = await node.conts();
   const ids = new Set(conts.length
     ? (await node.app.db.col`SELECT id FROM shop_product WHERE ${sql.in("id", conts.map((c) => c.id))}`).map(Number)
     : []);

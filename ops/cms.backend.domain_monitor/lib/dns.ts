@@ -181,7 +181,7 @@ async function exchange(
 export async function resolve(servers: string | string[], questions: { name: string; type: Type }[], signal?: AbortSignal) {
   const answers = new Map<number, ReturnType<typeof parse>>();
   const limit = timedSignal(signal, 15000); // whole call, however many connections it takes
-  const open = () => questions.flatMap((question, at) => answers.has(at) ? [] : [{ ...question, at }]);
+  const open = () => questions.flatMap((question, at) => answers.has(at) ? [] : { ...question, at });
   // Three servers is plenty of redundancy; walking a ten-address NS set would only buy timeouts.
   for (const server of [servers].flat().slice(0, 3)) {
     signal?.throwIfAborted();

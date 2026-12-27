@@ -203,18 +203,18 @@ function storeRow(store: Store, error: string, l: Labels, label: (url: string) =
  *  manifests, no import. Same lookup as install(). */
 async function alsoNeeded(app: App, from: Store, mod: string) {
   const offers = await app.stores.offers();
-  const found: string[] = [];
-  for (const queue = [[mod, from] as const]; queue.length;) {
-    const [name, store] = queue.shift()!;
+  const found = new Set<string>();
+  const queue = [[mod, from] as const];
+  for (const [name, store] of queue) {
     const manifest = await store.manifest(name).catch(() => undefined);
     for (const need of manifest?.dependencies ?? []) {
-      if (app.modules.get(need) || found.includes(need)) continue;
-      found.push(need);
+      if (app.modules.get(need) || found.has(need)) continue;
+      found.add(need);
       const offered = offers.get(need);
       if (offered) queue.push([need, offered]); // unresolvable; install() is where that becomes an error
     }
   }
-  return found;
+  return [...found];
 }
 
 // --- node API -------------------------------------------------------------

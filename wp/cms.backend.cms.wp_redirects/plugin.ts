@@ -55,29 +55,30 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
     db.query`SELECT * FROM wp_404_log ORDER BY hits DESC, last_seen DESC LIMIT 100`,
   ]);
 
+  const fields = node.cms.formFields(node);
   const ruleRows = rules.map((r) => html`<tr>
     <td><code>${r.pattern}</code>${r.is_regex ? html` <small>(regex)</small>` : ""}
     <td>${r.target || "—"}
     <td><small class=u2-badge style="--color:var(--${Number(r.status) === 410 ? "red" : "green"})">${r.status}</small>
     <td>${r.hits}
-    <td><form method=post>${node.cms.formFields(node)}<button name=delete_rule value="${r.id}" class="u2-unstyle -danger" title="Delete rule">×</button></form>
+    <td><form method=post>${fields}<button name=delete_rule value="${r.id}" class="u2-unstyle -danger" title="Delete rule">×</button></form>
   </tr>`);
 
   const logRows = logs.map((l) => html`<tr>
     <td><code>${l.path}</code><br><small>${l.last_seen ? el.time(l.last_seen, { narrow: true }) : ""}${l.referer ? ` · ${l.referer}` : ""}</small>
     <td>${l.hits}
-    <td><form method=post style="display:flex;gap:.35rem;align-items:center">${node.cms.formFields(node)}
+    <td><form method=post style="display:flex;gap:.35rem;align-items:center">${fields}
       <input type=hidden name=promote_id value="${l.id}">
       <input type=qgcms-page name=promote_target size=20 placeholder="/target-url" required>
       <button>301</button>
     </form>
-    <td><form method=post>${node.cms.formFields(node)}<button name=delete_404 value="${l.id}" class="u2-unstyle -danger" title="Dismiss 404">×</button></form>
+    <td><form method=post>${fields}<button name=delete_404 value="${l.id}" class="u2-unstyle -danger" title="Dismiss 404">×</button></form>
   </tr>`);
 
   return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -side">
       <div class=-head>${t`New Redirect Rule`}</div>
-      <form method=post class=wp-form>${node.cms.formFields(node)}
+      <form method=post class=wp-form>${fields}
         <label>${t`Pattern`} <input name=pattern required placeholder="old/*"></label>
         <label>${t`Target`} <input name=target placeholder="new/$1"></label>
         <label>${t`Status`} <select name=status><option value=301>301 Permanent</option><option value=302>302 Temporary</option><option value=307>307 Temporary</option><option value=308>308 Permanent</option><option value=410>410 Gone</option></select></label>
@@ -98,7 +99,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
       <div class=u2-card>
         <div class=-head style="display:flex">
           <span>${t`404 Error Log`} (${logs.length})</span>
-          <form method=post>${node.cms.formFields(node)}<button name=clear_404 value=1>${t`Clear Log`}</button></form>
+          <form method=post>${fields}<button name=clear_404 value=1>${t`Clear Log`}</button></form>
         </div>
         <table class=u2-table>
           <thead><tr><th>${t`Path & Last Seen`}<th>${t`Hits`}<th>${t`Create 301 Redirect`}<th></tr></thead>

@@ -190,7 +190,7 @@ export type Source = {
  *  whether it registers or hosts, and how to read a source of it (`fin_hosting_source`). */
 export type SourceType = {
   kind: "registrar" | "host";
-  domains(source: Row): Promise<{ name: string; expires?: string | null; aliases?: string[] }[]>;
+  domains(source: Row): ReturnType<Source["domains"]>;
 };
 
 /** The source types of the linked modules, by name. */

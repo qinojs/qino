@@ -41,18 +41,18 @@ export const TRANSITIONS = [
   { type: "zoom-in", label: "Zoom Cross", short: "Zoom", desc: "Dynamic punch", grad: "radial-gradient(circle,#60a5fa 0%,#1e3a8a 65%,#0f172a 100%)" },
 ];
 
+export const DEFAULT_COLOR = () => ({ exposure: 0, shadows: 0, highlights: 0, brightness: 100, contrast: 100, saturation: 100, hue: 0, temperature: 0, tint: 0, sharpen: 0, blur: 0, vignette: 0 });
 export const COLOR_PRESETS = {
   cinematic: { label: "Cinematic", swatch: "linear-gradient(135deg,#0f172a,#1e3a5f,#d97706)", color: { exposure: 0, shadows: -12, highlights: 8, brightness: 96, contrast: 118, saturation: 88, hue: -4, temperature: -8, tint: 4, sharpen: 15, blur: 0, vignette: 35 } },
   warm: { label: "Warm", swatch: "linear-gradient(135deg,#7c2d12,#ea580c,#fde047)", color: { exposure: 4, shadows: 8, highlights: 0, brightness: 104, contrast: 106, saturation: 116, hue: 0, temperature: 28, tint: 4, sharpen: 5, blur: 0, vignette: 15 } },
   cool: { label: "Cool", swatch: "linear-gradient(135deg,#0f172a,#0284c7,#7dd3fc)", color: { exposure: 0, shadows: -6, highlights: 6, brightness: 98, contrast: 108, saturation: 92, hue: 0, temperature: -28, tint: -4, sharpen: 5, blur: 0, vignette: 15 } },
   bw: { label: "B&W", swatch: "linear-gradient(135deg,#09090b,#52525b,#f4f4f5)", color: { exposure: 0, shadows: -15, highlights: 12, brightness: 102, contrast: 125, saturation: 0, hue: 0, temperature: 0, tint: 0, sharpen: 20, blur: 0, vignette: 28 } },
   vivid: { label: "Vivid", swatch: "linear-gradient(135deg,#db2777,#7c3aed,#06b6d4)", color: { exposure: 6, shadows: 10, highlights: 6, brightness: 105, contrast: 115, saturation: 145, hue: 0, temperature: 6, tint: 0, sharpen: 15, blur: 0, vignette: 0 } },
-  normal: { label: "Normal", swatch: "linear-gradient(135deg,#334155,#64748b)", color: { exposure: 0, shadows: 0, highlights: 0, brightness: 100, contrast: 100, saturation: 100, hue: 0, temperature: 0, tint: 0, sharpen: 0, blur: 0, vignette: 0 } },
+  normal: { label: "Normal", swatch: "linear-gradient(135deg,#334155,#64748b)", color: DEFAULT_COLOR() },
 };
 
 export const DEFAULT_TRANSFORM = () => ({ x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 });
 export const DEFAULT_CROP = () => ({ top: 0, right: 0, bottom: 0, left: 0 });
-export const DEFAULT_COLOR = () => ({ exposure: 0, shadows: 0, highlights: 0, brightness: 100, contrast: 100, saturation: 100, hue: 0, temperature: 0, tint: 0, sharpen: 0, blur: 0, vignette: 0 });
 export const DEFAULT_CHROMA = () => ({ enabled: false, color: "#00b140", similarity: 0.32, smoothness: 0.12 });
 const DEFAULT_TEXT = () => ({
   content: "Title",

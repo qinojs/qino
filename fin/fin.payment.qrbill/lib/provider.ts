@@ -67,11 +67,10 @@ async function billOf(app: App, payment: Row) {
     o.legalName, o.name, a.streetAddress, a.postalCode, a.addressLocality, a.addressCountry, iban(app),
   ]).then((values) => values.map((v) => String(v ?? "")));
   const currency = String(payment.currency);
+  const due = Number(payment.amount) - Number(payment.paid);
   return {
     // nothing (left) to ask for: the amount is left blank, for the payer to fill in
-    amount: Number(payment.amount) > Number(payment.paid)
-      ? fromMinor(Number(payment.amount) - Number(payment.paid), currency)
-      : undefined,
+    amount: due > 0 ? fromMinor(due, currency) : undefined,
     currency: currency as "CHF" | "EUR",
     creditor: {
       account,

@@ -411,7 +411,7 @@ export async function verifyLive(app: App, base: string) {
     check("sitemap.xml"),
     check("llms.txt"),
   ]);
-  const sitemapUrls = (sitemapRes.text.match(/<loc>/g) ?? []).length;
+  const sitemapUrls = sitemapRes.text.match(/<loc>/g)?.length ?? 0;
 
   const key = String(indexnow ?? "").trim();
   const indexnowCheck = isValidIndexNowKey(key) ? await check(`${key}.txt`) : undefined;

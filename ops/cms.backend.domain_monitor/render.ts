@@ -160,8 +160,8 @@ const nsServers = (row: DomainRow) => lines(row.ns_servers).map((line) => {
 // have the same version. An empty NS set is "unknown", not drift.
 function nsInSync(list: NsServer[]) {
   const zones = new Set(list.map((s) => s.zone.join(",")).filter(Boolean));
-  const groups = [...Map.groupBy(list, (s) => s.primary).values()];
-  return zones.size <= 1 && groups.every((g) => new Set(g.map((s) => s.serial)).size === 1);
+  const groups = Map.groupBy(list, (s) => s.primary).values();
+  return zones.size <= 1 && groups.every((g) => g.every((s) => s.serial === g[0].serial));
 }
 
 // Long names would push the column wide; the tail carries the zone, which is what tells them apart.

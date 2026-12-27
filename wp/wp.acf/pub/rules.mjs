@@ -8,18 +8,18 @@ export function matches(rules, context) {
   return !rules || !rules.length || rules.some(and => and.every(rule => {
     const key = rule.field ?? rule.param ?? "";
     if (!Object.hasOwn(context, key)) return false;
-    const value = context[key];
-    const list = (Array.isArray(value) ? value : [value ?? ""]).map(String);
+    const value = context[key], isArray = Array.isArray(value);
+    const list = (isArray ? value : [value ?? ""]).map(String);
     const target = String(rule.value);
-    const number = Array.isArray(value) ? value.length : Number.parseFloat(value);
+    const number = isArray ? value.length : Number.parseFloat(value);
     switch (rule.operator) {
       case "==": return list.includes(target);
       case "!==":
       case "!=": return !list.includes(target);
       case "==empty": return !list.some(Boolean);
       case "!=empty": return list.some(Boolean);
-      case "==contains": return Array.isArray(value) ? list.includes(target) : list[0].includes(target);
-      case "!=contains": return Array.isArray(value) ? !list.includes(target) : !list[0].includes(target);
+      case "==contains": return isArray ? list.includes(target) : list[0].includes(target);
+      case "!=contains": return isArray ? !list.includes(target) : !list[0].includes(target);
       case "==pattern":
         try { return new RegExp(target, "i").test(list[0]); }
         catch { return false; }

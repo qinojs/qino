@@ -42,7 +42,7 @@ const routesOf = (ctx: Ctx): Route[] => [...walk(ctx.app.apiTree)].map(({ method
   input: verb.input,
   query: verb.query,
   output: verb.output,
-  pathParams: segments.flatMap((s, i) => s.startsWith(":") ? [{ name: s.slice(1), schema: nodes[i]?.paramSchema }] : []),
+  pathParams: segments.flatMap((s, i) => s.startsWith(":") ? { name: s.slice(1), schema: nodes[i]?.paramSchema } : []),
   accessLevel: accessLevel(verb, ctx),
 }));
 

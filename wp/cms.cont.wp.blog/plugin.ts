@@ -215,12 +215,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const pageNo = Math.max(1, Number(query.wp_blog_page) | 0);
 
   const filters = {
-    cat: (query.wp_cat ?? "").trim() || undefined,
-    tag: (query.wp_tag ?? "").trim() || undefined,
+    cat: query.wp_cat?.trim() || undefined,
+    tag: query.wp_tag?.trim() || undefined,
     author: Number(query.wp_author) || undefined,
     year: Number(query.wp_year) || undefined,
     month: Number(query.wp_month) || undefined,
-    q: (query.wp_q ?? "").trim().toLowerCase() || undefined,
+    q: query.wp_q?.trim().toLowerCase() || undefined,
   };
 
   // Expose JSON Feed & RSS discovery links in <head>.

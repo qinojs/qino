@@ -66,7 +66,7 @@ export async function healthChecks(app: App) {
     // only complete mirrors are stamped with their source, so a missing/other stamp = incomplete
     const partial = [];
     for (const mod of app.modules.all().values()) {
-      if (mod.dir || !(mod.manifest.files ?? []).some((file: string) => file.startsWith("pub/"))) continue;
+      if (mod.dir || !mod.manifest.files?.some((file: string) => file.startsWith("pub/"))) continue;
       if (await fs.text(`${mod.cache}remote/.source`).catch(() => "") !== mod.source) partial.push(mod.name);
     }
     if (!partial.length) return;

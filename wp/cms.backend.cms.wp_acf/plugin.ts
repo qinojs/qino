@@ -55,7 +55,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
       const selected = JSON.parse(String(enabled ? vars.activate : vars.deactivate));
       if (!Array.isArray(selected)) throw new Error("Invalid selection");
       const keys = new Set(selected);
-      const changes = items.flatMap((item, i) => keys.has(item.key) && (item.active !== false) !== enabled ? [{ item, id: rows[i].id }] : []);
+      const changes = items.flatMap((item, i) => keys.has(item.key) && (item.active !== false) !== enabled ? { item, id: rows[i].id } : []);
       await db.transaction(async () => {
         for (const { item, id } of changes) {
           await db.table("wp_field_group").update(id, {

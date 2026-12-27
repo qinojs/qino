@@ -24,6 +24,7 @@ function validTimeZone(tz?: string): string | undefined {
 export function format(date: Date, lang?: string, { seconds = false, timeZone }: { seconds?: boolean; timeZone?: string } = {}) {
   const tz = validTimeZone(timeZone);
   return {
+    tz,
     time: new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}), timeZone: tz }).format(date),
     date: new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: tz }).format(date),
   };
@@ -33,10 +34,9 @@ function render(node: Node, { ctx }: { ctx: Ctx }) {
   u2.assets(ctx, ["class/card/card.css"]);
   const s = node.settings;
   const seconds = !!s.seconds();
-  const tz = validTimeZone(String(s.timeZone() || "").trim());
   const title = String(s.title() || "");
   const now = new Date();
-  const { time, date } = format(now, ctx.lang, { seconds, timeZone: tz });
+  const { tz, time, date } = format(now, ctx.lang, { seconds, timeZone: String(s.timeZone() || "").trim() });
   return html`<article class=u2-card${seconds ? html` data-seconds` : ""}${tz ? html` data-tz=${tz}` : ""}>
     ${title ? html`<header class=-head>${title}</header>` : ""}
     <div class=-body>

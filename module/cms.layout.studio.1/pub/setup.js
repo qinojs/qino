@@ -3,7 +3,7 @@ import { api } from "@qino/pub/api.js";
 import { html } from "@qino/pub/html.js";
 import { t as tAll } from "@qino/pub/t.js";
 
-import { alike, dominant, isDark, palettes, toOklch } from "./colors.js";
+import { alike, dominant, hex, isDark, palettes, toOklch } from "./colors.js";
 import { backVars, isPattern } from "./backs.js";
 import { add, chance, CHOICES, COLORS, family, fontVars, HUES, MANY, PAIRS, samples, words } from "./design.js";
 
@@ -193,7 +193,7 @@ async function show(node, stored, page, ui, fresh) {
     c.fillStyle = getComputedStyle(probe).color;
     c.fillRect(0, 0, 1, 1);
     probe.remove();
-    return "#" + [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join("");
+    return hex(...c.getImageData(0, 0, 1, 1).data.slice(0, 3));
   };
   const now = {
     design: { ...stored.design },

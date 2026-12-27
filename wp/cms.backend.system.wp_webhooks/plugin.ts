@@ -70,6 +70,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
     db.query`SELECT * FROM wp_webhook_log ORDER BY id DESC LIMIT 50`,
   ]);
 
+  const fields = node.cms.formFields(node);
   const hookRows = hooks.map((h) => {
     const status = Number(h.last_status || 0);
     return html`<tr>
@@ -82,7 +83,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
         ${h.last_at ? html` <small>${el.time(h.last_at, { narrow: true })}</small>` : ""}
         ${h.last_error ? html`<br><small>${h.last_error}</small>` : ""}
       <td style="white-space:nowrap">
-        <form method=post style="display:inline-flex;gap:.35rem;align-items:center">${node.cms.formFields(node)}
+        <form method=post style="display:inline-flex;gap:.35rem;align-items:center">${fields}
           <button name=ping_hook value="${h.id}">Ping</button>
           <button name=toggle_hook value="${h.id}" class=u2-unstyle>${h.active ? "Pause" : "Resume"}</button>
           <button name=delete_hook value="${h.id}" class="u2-unstyle -danger" aria-label=Delete>×</button>
@@ -104,7 +105,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
     <div class="u2-card -side">
       <div class=-head>${t`New Webhook`}</div>
       ${notice ? html`<u2-alert open variant=${variant}>${notice}</u2-alert>` : ""}
-      <form method=post class=wp-form>${node.cms.formFields(node)}
+      <form method=post class=wp-form>${fields}
         <label>${t`Name`} <input name=name required placeholder="Zapier / n8n"></label>
         <label>URL <input type=url name=url required placeholder="https://hooks.example.com/..."></label>
         <label>${t`Events`} <input name=events value="page.*,form_entry.created"></label>
@@ -125,7 +126,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
       <div class=u2-card>
         <div class=-head style="display:flex">
           <span>${t`Recent Deliveries`} (${logs.length})</span>
-          ${logs.length ? html.async`<form method=post>${node.cms.formFields(node)}<button name=clear_logs value=1>${t`Clear Log`}</button></form>` : ""}
+          ${logs.length ? html.async`<form method=post>${fields}<button name=clear_logs value=1>${t`Clear Log`}</button></form>` : ""}
         </div>
         <table class=u2-table>
           <thead><tr><th>ID<th>${t`Event`}<th>${t`Status`}<th>${t`Result`}</tr></thead>

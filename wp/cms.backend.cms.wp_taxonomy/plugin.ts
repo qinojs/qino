@@ -94,6 +94,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ["tag", "Tags", tagCount],
   ]);
 
+  const fields = node.cms.formFields(node);
   const dialogs: Promise<HtmlString>[] = [];
   const rows = visible.map(({ term, depth }) => {
     const tid = Number(term.id);
@@ -106,7 +107,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       ? html`<a href="${backend.toUrl(blogUrl, { [filterParam]: term.slug })}" target=_blank>${countNum}</a>`
       : html`${countNum}`;
 
-    dialogs.push(renderDialog(dlgId, html.async`${t`Edit`} · ${term.name}`, html.async`<form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
+    dialogs.push(renderDialog(dlgId, html.async`${t`Edit`} · ${term.name}`, html.async`<form id="${dlgId}-f" method=post class=wp-form>${fields}
         <div class=u2-grid style="--u2-Gap:.75rem">
           <label>${t`Name`} <input name=edit_name value="${term.name}" required autofocus></label>
           <label>${t`Slug`} <input name=edit_slug value="${term.slug}" required></label>
@@ -123,7 +124,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     return html.async`<tr>
       <td>
         <b>${"— ".repeat(depth)}${term.name}</b>
-        <form method=post class=wp-row-actions>${node.cms.formFields(node)}
+        <form method=post class=wp-row-actions>${fields}
           <button type=button class=u2-unstyle command=show-modal commandfor="${dlgId}">${t`Edit`}</button>
           <button name=delete_term value="${tid}" class="u2-unstyle -danger">Delete</button>
         </form>
@@ -138,7 +139,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <div class="u2-card -side">
       <div class=-head>${t`Add New Term`}</div>
       ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
-      <form method=post class=wp-form>${node.cms.formFields(node)}
+      <form method=post class=wp-form>${fields}
         <label>${t`Taxonomy`} <input name=taxonomy value="${taxFilter === "tag" ? "tag" : "category"}" list=wp-tax-list required></label>
         <datalist id=wp-tax-list><option value=category><option value=tag></datalist>
         <label>${t`Name`} <input name=name required placeholder="e.g. Tutorials"></label>

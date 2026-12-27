@@ -37,10 +37,13 @@ function requireLocal(ctx: Ctx) {
 
 async function page(ctx: Ctx): Promise<never> {
   const id = user(ctx), value = await accounts(ctx.app, id), root = base(ctx);
-  const rows = value.accounts.map((a) => `<li>${hee(a.email || a.subject)} ${a.client_id === value.active ? "(active)" : ""}
+  const rows = value.accounts.map((a) => {
+    const fields = `<input type=hidden name=csrf value="${ctx.csrfToken}"><input type=hidden name=client_id value="${hee(a.client_id)}">`;
+    return `<li>${hee(a.email || a.subject)} ${a.client_id === value.active ? "(active)" : ""}
     <a href="${root}/start?client_id=${encodeURIComponent(a.client_id)}">Reconnect</a>
-    <form method=post action="${root}/select"><input type=hidden name=csrf value="${ctx.csrfToken}"><input type=hidden name=client_id value="${hee(a.client_id)}"><button>Select</button></form>
-    <form method=post action="${root}/disconnect"><input type=hidden name=csrf value="${ctx.csrfToken}"><input type=hidden name=client_id value="${hee(a.client_id)}"><button>Disconnect</button></form></li>`).join("");
+    <form method=post action="${root}/select">${fields}<button>Select</button></form>
+    <form method=post action="${root}/disconnect">${fields}<button>Disconnect</button></form></li>`;
+  }).join("");
   const localUrl = ctx.req.url.toURL();
   localUrl.hostname = "127.0.0.1";
   const message = local(ctx) ? `<a href="${root}/start">Continue with ChatGPT</a>`

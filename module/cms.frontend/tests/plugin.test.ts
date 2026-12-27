@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { fs, invoke, requestStorage, unixTime } from "@qino/qino";
-import { assertEquals, fakeCms } from "@qino/qino/tests";
+import { fs, invoke, NotFoundError, requestStorage, unixTime } from "@qino/qino";
+import { assertEquals, assertRejects, fakeCms } from "@qino/qino/tests";
 
 import { api, init } from "../plugin.ts";
 
@@ -134,4 +134,11 @@ test("cms.frontend: backend pages that edit a node give the panel a link each", 
   assertEquals(await requestStorage.run(ctx, () => invoke(api, "GET", "/edits/7")), [
     { title: "Edit event in the backend", url: "/de/backend/events?cmspid=9&id=7" },
   ]);
+});
+
+test("cms.frontend: a node that does not exist has no widgets", async () => {
+  const app = {};
+  fakeCms(app, { node: () => ({ exists: () => false, access: () => 3 }) });
+  const ctx = { app, user: { id: 1 }, userId: 1 } as unknown as Ctx;
+  await assertRejects(() => requestStorage.run(ctx, () => invoke(api, "GET", "/widgets/7")), NotFoundError);
 });

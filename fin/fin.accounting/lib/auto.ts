@@ -30,19 +30,21 @@ const sumOn = (app: App, ref: string, number: string) => app.db.one`
 /** The ref of an invoice's write-off entry. */
 const lossRef = (id: number) => `fin.accounting:loss:${id}`;
 
+/** Reverse what is booked for `ref`, if anything. */
+async function takeBack(app: App, ref: string) {
+  const entry = await booked(app, ref);
+  if (entry) await reverse(app, Number(entry));
+}
+
 /** An issued invoice books a claim, a received one a debt; canceled it is taken back, written off its
  *  loss is booked until paid after all. A pro forma books nothing. */
 export async function onInvoice(app: App, invoice: Row, previous: string): Promise<void> {
   if (invoice.type === "proforma") return;
   const ref = invoiceRef(Number(invoice.id));
-  const taken = async (ref: string) => {
-    const entry = await booked(app, ref);
-    if (entry) await reverse(app, Number(entry));
-  };
   if (invoice.status === "uncollectible") return writeOff(app, invoice);
   // given up no more — paid after all, or canceled: its loss goes with it
-  if (previous === "uncollectible") await taken(lossRef(Number(invoice.id)));
-  if (invoice.status === "canceled") return taken(ref);
+  if (previous === "uncollectible") await takeBack(app, lossRef(Number(invoice.id)));
+  if (invoice.status === "canceled") return takeBack(app, ref);
   if (previous !== "draft" || await booked(app, ref)) return;
   const { roles, currency, closed } = await setup(app);
   if (invoice.currency !== currency) return; // another currency: booked by hand (see README)
@@ -140,30 +142,24 @@ export async function onPayment(app: App, payment: Row): Promise<void> {
   if (!invoice) return;
   // the claim is ours or theirs; the money comes in or goes out — a credit note's refund goes out
   const counter = invoice.direction === "out" ? roles.receivable : roles.payable;
-  const incoming = payment.direction === "in";
+  const sign = payment.direction === "in" ? 1 : -1;
   const money = moneyBy.get(String(payment.provider)) ?? roles.money;
   if (!counter || !money) return;
   const ref = refOf(Number(payment.id));
   const moved = Number(payment.paid) - Number(payment.refunded);
   const fee = Number(payment.fee);
-  const dMoved = moved - (incoming ? -1 : 1) * await sumOn(app, ref, counter);
+  const dMoved = moved + sign * await sumOn(app, ref, counter);
   // what the provider kept needs its account: without one, nothing rather than half of it — the
   // money account would show more than arrived
   if (fee && !roles.fees) return;
   const dFee = roles.fees ? fee - await sumOn(app, ref, roles.fees) : 0;
   if (!dMoved && !dFee) return;
   // in: the provider passes on what it did not keep; out: the bank takes its fee on top
-  const lines: Line[] = incoming
-    ? [
-      { account: counter, amount: -dMoved },
-      { account: money, amount: dMoved - dFee },
-      { account: roles.fees, amount: dFee },
-    ]
-    : [
-      { account: counter, amount: dMoved },
-      { account: money, amount: -dMoved - dFee },
-      { account: roles.fees, amount: dFee },
-    ];
+  const lines: Line[] = [
+    { account: counter, amount: -sign * dMoved },
+    { account: money, amount: sign * dMoved - dFee },
+    { account: roles.fees, amount: dFee },
+  ];
   // on the day the money moved, where known and still open; a closed period is not booked into
   const date = payment.date && !(closed && String(payment.date) <= closed) ? String(payment.date) : today();
   await book(app, {
@@ -174,8 +170,7 @@ export async function onPayment(app: App, payment: Row): Promise<void> {
   });
   // money on a claim given up: the loss is only what is still missing, its tax owed again (MWSTG 41 I)
   if (invoice.status === "uncollectible") {
-    const loss = await booked(app, lossRef(id));
-    if (loss) await reverse(app, Number(loss));
+    await takeBack(app, lossRef(id));
     await writeOff(app, invoice);
   }
 }

@@ -1,5 +1,5 @@
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import { $item, Access, AccessError, ValidationError, fs, hee, s, unixTime } from "@qino/qino";
+import { $item, Access, AccessError, NotFoundError, ValidationError, fs, hee, s, unixTime } from "@qino/qino";
 import { addUiStyles, cms, cmsCtx, policyCss, policyOf, uiModule } from "@qino/qino/cms";
 import { editorUrl } from "@qino/qino/fileEditor";
 import { send } from "@qino/qino/messaging.email";
@@ -45,6 +45,7 @@ export const ctxSettingsSchema = {
   * (`cms.node.widget = "pub/widget.js"` in its plugin). */
 async function settingsWidgets(ctx: Ctx, pid: number) {
   const node = await cms(ctx.app).node(pid);
+  if (!node.exists()) throw new NotFoundError(`Node ${pid} not found`);
   const access = await node.access();
   if (access < 2) throw new AccessError();
   const list = [];

@@ -17,6 +17,14 @@ const kept = (row?: Product | Variant): row is Product | Variant => row?.stock !
 /** Where the stock of a line is kept: its variant, else its product. */
 const holder = async (line: Line): Promise<Product | Variant | undefined> => await line.variant() ?? line.product();
 
+/** Add an order's amounts to the stock (1), or take them from it (-1). */
+async function move(order: Order, sign: 1 | -1) {
+  for (const line of await order.lines()) {
+    const row = await holder(line);
+    if (kept(row)) row.stock = Number(row.stock) + sign * Number(line.quantity);
+  }
+}
+
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   const t = shopT(app);
   const on = listen(app, signal);
@@ -42,19 +50,11 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (left > 0) solutions["set quantity"] = { label: await t`Adjust quantity`, solve: () => line.setQuantity(left) };
   });
 
-  on("shop:ordered", async ({ order }: { order: Order }) => {
-    for (const line of await order.lines()) {
-      const row = await holder(line);
-      if (kept(row)) row.stock = Number(row.stock) - Number(line.quantity);
-    }
-  });
+  on("shop:ordered", ({ order }: { order: Order }) => move(order, -1));
 
   // a canceled order puts its amounts back
   on("shop:status", async ({ order, previous }: { order: Order; previous: Status }) => {
     if (order.status !== "canceled" || previous === "cart") return; // a cart never took any
-    for (const line of await order.lines()) {
-      const row = await holder(line);
-      if (kept(row)) row.stock = Number(row.stock) + Number(line.quantity);
-    }
+    await move(order, 1);
   });
 }

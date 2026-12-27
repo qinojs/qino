@@ -7,7 +7,7 @@ import { imageData } from "./imageData.ts";
 import type { HtmlString, DbFile, Module } from "@qino/qino";
 
 const { name } = manifest;
-const SKIP = new Set(["quality", "alt", "width", "height", "css", "style", "editable"]);
+const SKIP = new Set(["if", "quality", "alt", "width", "height", "css", "style", "editable"]);
 
 export async function cms_image(dbFile: DbFile, options: Record<string, any>): Promise<HtmlString> {
   // a file row without content (PHP's migration leaves some) is no image either
@@ -17,7 +17,6 @@ export async function cms_image(dbFile: DbFile, options: Record<string, any>): P
   ctx.res.html.legacyScripts.add(moduleUrl + "cms.image/pub/cms-image.js");
   ctx.res.html.styles.add(moduleUrl + "cms.image/pub/cms-image.css");
   options.quality ||= "85";
-  delete options.if;
   return html.raw(await imageHtml(dbFile, options, ctx.app.modules.get(name)!));
 }
 

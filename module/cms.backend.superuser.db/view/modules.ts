@@ -7,36 +7,24 @@ import type { HtmlString, App } from "@qino/qino";
 
 type FieldOrigins = Record<string, Record<string, string[]>>;
 
-function tableOrigins(index: ReturnType<typeof buildModuleTableIndex>) {
-  const origins: Record<string, Set<string>> = {};
-  for (const [modName, tables] of Object.entries(index)) {
-    for (const table in tables) (origins[table] ??= new Set()).add(modName);
-  }
-  return Object.fromEntries(Object.entries(origins).map(([table, mods]) => [table, [...mods].sort()]));
-}
-
-function fieldOrigins(index: ReturnType<typeof buildModuleTableIndex>) {
-  const origins: FieldOrigins = {};
-  for (const [modName, tables] of Object.entries(index)) {
-    for (const [table, fields] of Object.entries(tables)) {
-      for (const field of fields) ((origins[table] ??= {})[field] ??= []).push(modName);
-    }
-  }
-  return origins;
-}
-
 function chip(kind: "table" | "field", name: string, mods: string[], definedByLabel: string) {
   const cls = `-${kind}-chip`;
   if (mods.length < 2) return html`<span class="${cls}">${name}</span>`;
-  const title = `${definedByLabel}: ${mods.toSorted().join(", ")}`;
+  const title = `${definedByLabel}: ${mods.join(", ")}`;
   return html`<span class="${cls} -shared" title="${title}">${name}</span>`;
 }
 
 export async function renderModules(app: App, modules: Map<string, any>): Promise<HtmlString> {
   const t = app.t;
   const index = buildModuleTableIndex(modules);
-  const tableMods = tableOrigins(index);
-  const origins = fieldOrigins(index);
+  const tableMods: Record<string, string[]> = {};
+  const origins: FieldOrigins = {};
+  for (const modName of Object.keys(index).sort()) {
+    for (const [table, fields] of Object.entries(index[modName])) {
+      (tableMods[table] ??= []).push(modName);
+      for (const field of fields) ((origins[table] ??= {})[field] ??= []).push(modName);
+    }
+  }
   const [tablesLabel, fieldsLabel, definedByLabel] = await Promise.all([t`tables`, t`fields`, t`defined by`]);
   const moduleRows = [...modules.keys()].sort().flatMap((modName) => {
     const tables = index[modName];
@@ -50,7 +38,7 @@ export async function renderModules(app: App, modules: Map<string, any>): Promis
       <td style="font-family:monospace">${chip("table", table, tableMods[table] ?? [], definedByLabel)}
       <td style="text-align:right">${fields.length}
       <td style="font-family:monospace;font-size:.9em">${
-        fields.toSorted().map(field => chip("field", field, origins[table]?.[field] ?? [], definedByLabel))
+        fields.sort().map(field => chip("field", field, origins[table]?.[field] ?? [], definedByLabel))
       }`);
   });
 

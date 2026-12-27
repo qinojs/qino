@@ -3,7 +3,7 @@ export async function qgfileUpload(file, name, options) {
   // a gif may move, a canvas holds one picture
   const img = isImage(file) && file.type !== 'image/gif' && file.size > qgfileUpload.clientResizeSize && await toImage(file);
   if (img) {
-    const scaled = await scaleToArea(img, 3000 * 3000, file.type, 1);
+    const scaled = await toBlob(img, file.type, 1, Math.min(3000 / Math.sqrt(img.width * img.height), 1));
     upload(scaled.size < file.size ? scaled : file);
   } else {
     upload(file);
@@ -41,15 +41,9 @@ export function toImage(blob, img = document.createElement('img')) {
   });
 }
 
-export function toBlob(img, type, quality) {
-  const canvas = new OffscreenCanvas(img.width, img.height);
-  canvas.getContext('2d').drawImage(img, 0, 0);
-  return canvas.convertToBlob({ type, quality });
-}
-
-function scaleToArea(img, area, type, quality) {
-  const factor = Math.min(Math.sqrt(area / (img.width * img.height)), 1);
-  const canvas = new OffscreenCanvas(Math.floor(img.width * factor), Math.floor(img.height * factor));
+/** The whole picture, however small it is shown; `scale` makes it smaller. */
+export function toBlob(img, type, quality, scale = 1) {
+  const canvas = new OffscreenCanvas(Math.floor(img.naturalWidth * scale), Math.floor(img.naturalHeight * scale));
   canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
   return canvas.convertToBlob({ type, quality });
 }

@@ -54,7 +54,8 @@ test("a new invoice opens in the editor, saves as one types, is issued, asked fo
     const { name5, quantity5, unit5, price5, taxRate5, ...rest } = edited;
     await as(base, () => api(node, { save: { name5, quantity5, unit5, price5, taxRate5, ...rest, id: String(id) } }));
     assertEquals(await app.db.col`SELECT name FROM invoice_line WHERE invoice_id = ${id} ORDER BY sort`, ["Hosting", "Design"]);
-    const viewed = await as(base, () => api(node, { pdf: String(id) })) as { pdf: string };
+    const viewed = await as(base, () => api(node, { pdf: String(id) })) as Answer & { pdf: string };
+    assertEquals(viewed.ok, true, viewed.message);
     assertEquals(atob(viewed.pdf).slice(0, 5), "%PDF-"); // the draft as PDF, not kept
     assertEquals((await app.db.row`SELECT file_id FROM invoice WHERE id = ${id}`)?.file_id, null);
     await as(base, () => api(node, { save: { ...edited, id: String(id) } }));

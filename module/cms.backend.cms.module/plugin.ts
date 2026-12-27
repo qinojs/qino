@@ -174,7 +174,7 @@ async function historyRows(node: Node, ids: number[]) {
   }
 
   const guest = await t`guest`;
-  return Promise.all([...events.values()].map(async ({ row: r, labels }) => {
+  return Promise.all(events.values().map(async ({ row: r, labels }) => {
     const who = r.usr_id ? (`${r.given_name ?? ""} ${r.family_name ?? ""}`.trim() || r.username || "#" + r.usr_id) : guest;
     return html`<tr>
       <td data-value="${r.time}">${u2.el.time(r.time)}

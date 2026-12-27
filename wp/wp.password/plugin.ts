@@ -32,7 +32,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (!protectedIds.has(page.id)) return;
 
     // Editors/admins and already-unlocked sessions bypass the visitor password gate.
-    if (ctx.sess.data.wpPassword[String(page.id)]() || await page.access() >= 2) return;
+    if (ctx.sess.data.wpPassword[page.id]() || await page.access() >= 2) return;
 
     const lock = await app.db.row`SELECT password_hash, hint FROM wp_page_password WHERE page_id = ${page.id}`;
     if (!lock) return;
@@ -44,7 +44,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       const attempt = String(body.wp_page_password ?? "");
       const valid = isTrustedOrigin(ctx.req) && safeEqual(body.csrfToken, ctx.csrfToken);
       if (valid && await pwVerify(attempt, String(lock.password_hash))) {
-        ctx.sess.data.wpPassword[String(page.id)](true);
+        ctx.sess.data.wpPassword[page.id](true);
         throw new Redirect(ctx.req.url.pathname + ctx.req.url.search, 303);
       }
       app.fire("suspicious", { ctx, weight: 2, reason: "wp.password: wrong password" }).catch(() => {});

@@ -103,12 +103,9 @@ export class TimelineUI {
         this.#playback.seek(Math.max(0, ev.clientX - rect.left) / this.#pxPerSec);
       };
       scrub(e);
-      const up = () => {
-        this.#rulerCanvas.removeEventListener("pointermove", scrub);
-        this.#rulerCanvas.removeEventListener("pointerup", up);
-      };
-      this.#rulerCanvas.addEventListener("pointermove", scrub);
-      this.#rulerCanvas.addEventListener("pointerup", up);
+      const drag = new AbortController();
+      this.#rulerCanvas.addEventListener("pointermove", scrub, { signal: drag.signal });
+      for (const end of ["pointerup", "pointercancel"]) this.#rulerCanvas.addEventListener(end, () => drag.abort(), { signal: drag.signal });
     });
 
     this.#tracksWrap.addEventListener("pointerdown", (e) => {
@@ -378,6 +375,7 @@ export class TimelineUI {
     const origStart = clip.start;
     const origEnd = clip.start + clip.duration;
     const snapSec = 8 / this.#pxPerSec;
+    const drag = new AbortController();
     let curTrackId = track.id;
     this.#dragging = true;
     this.#model.beginBatch();
@@ -415,11 +413,10 @@ export class TimelineUI {
       this.#showSnapLine(null);
       this.#model.endBatch();
       this.render();
-      removeEventListener("pointermove", onMove);
-      removeEventListener("pointerup", onUp);
+      drag.abort();
     };
-    addEventListener("pointermove", onMove);
-    addEventListener("pointerup", onUp);
+    addEventListener("pointermove", onMove, { signal: drag.signal });
+    for (const end of ["pointerup", "pointercancel"]) addEventListener(end, onUp, { signal: drag.signal });
   }
 
   #showSnapLine(timeSec) {

@@ -16,7 +16,7 @@ export async function submitComment(
 
   const set = app.settings["wp.comments"];
   const maxLinks = Number(await set.maxLinks) || 0;
-  const linkCount = (cleanBody.match(/https?:\/\/|www\./gi) ?? []).length;
+  const linkCount = cleanBody.match(/https?:\/\/|www\./gi)?.length ?? 0;
   const isSpam = !ctx.user && maxLinks > 0 && linkCount > maxLinks;
   const autoApprove = (ctx.user && await set.autoApproveLoggedIn) || !await set.requireModeration;
   const status = isSpam ? "spam" : autoApprove ? "approved" : "pending";

@@ -97,20 +97,19 @@ const NO_PAGE = /\.(jpe?g|png|gif|webp|avif|svg|ico|bmp|mp[34]|webm|ogg|wav|zip|
 /** Read the pages below `url`, following their links that start with it, at most `max`; the pages
  *  younger than `maxAge` are taken from the cache. What was read can be searched with `pages`. */
 export async function crawl(app: App, url: string, { max = 100, maxAge }: { max?: number; maxAge?: number } = {}) {
-  const todo = [url], seen = new Set(todo), failed: string[] = [];
+  const seen = new Set([url]), failed: string[] = [];
   let done = 0;
-  while (todo.length && done < max) {
-    const at = todo.shift()!;
+  for (const at of seen) {
+    if (!(done < max)) break;
     const page = await read(app, at, { maxAge }).catch((e) => void failed.push(`${at}: ${errMsg(e)}`));
     if (!page) continue;
     done++;
     for (const link of links(String(page.content ?? ""), at)) {
       if (!link.startsWith(url) || seen.has(link) || NO_PAGE.test(new URL(link).pathname)) continue;
       seen.add(link);
-      todo.push(link);
     }
   }
-  return { read: done, failed, left: todo.length };
+  return { read: done, failed, left: seen.size - done - failed.length };
 }
 
 /** The pages read, the latest first; with `query` those nearest to it by meaning, with the closest part
@@ -127,14 +126,15 @@ export async function pages(app: App, query?: string, { root, limit = 20 }: { ro
     const { where, order } = sqlSearch(query, ["title", "content"]);
     return db.query`SELECT id, url, title, reader, time FROM ai_web_page WHERE ${where} AND ${within} ORDER BY ${order} LIMIT ${limit}`;
   }
+  if (!hits.length) return [];
   const rows = new Map((await db.query`SELECT id, url, title, reader, time FROM ai_web_page
     WHERE ${sql.in("id", hits.map((h) => h.key.page_id))}`).map((r) => [Number(r.id), r]));
   // a page once, at its closest part
-  const seen = new Set<number>();
   return hits.flatMap(({ key, content, score }) => {
-    const row = rows.get(Number(key.page_id));
-    if (!row || seen.has(Number(row.id))) return [];
-    seen.add(Number(row.id));
+    const id = Number(key.page_id);
+    const row = rows.get(id);
+    if (!row) return [];
+    rows.delete(id);
     return [{ ...row, part: content, score }];
   });
 }

@@ -27,7 +27,7 @@ export const words = (term: string): string[] => term.toLowerCase().split(/\s+/,
 async function plan(db: Db, table: string, numeric: boolean) {
   const fields = [...(await db.tables[table].init()).values()];
   const text = fields.filter((field) => TEXT_TYPES.has(field.type)).map(String);
-  const num = fields.filter((field) => NUM_TYPES.has(field.type)).map(String);
+  const num = numeric ? fields.filter((field) => NUM_TYPES.has(field.type)).map(String) : [];
   const indexes = await tableIndexes(db, table).catch(() => []);
 
   const parts: Part[] = [];
@@ -43,15 +43,15 @@ async function plan(db: Db, table: string, numeric: boolean) {
   const primaries = db.tables[table].primaries.map(String);
   if (numeric) add("exact", free(primaries, num));
   add("prefix", free(primaries, text));
-  for (const index of indexes) {
+  for (const { type, fields: cols } of indexes) {
     // A fulltext index answers all of its columns at once; a b-tree only its leading one.
-    const group = index.type === "fulltext" ? index.fields : index.fields.slice(0, 1);
-    add(index.type === "fulltext" ? "fulltext" : "prefix", free(group, text));
-    if (numeric) add("exact", free(index.fields.slice(0, 1), num));
+    const group = type === "fulltext" ? cols : cols.slice(0, 1);
+    add(type === "fulltext" ? "fulltext" : "prefix", free(group, text));
+    if (numeric) add("exact", free(cols.slice(0, 1), num));
   }
   // Whatever no index answers is still worth a scan as long as the table stays small.
   const restText = text.filter((field) => !covered.has(field));
-  const restNum = numeric ? num.filter((field) => !covered.has(field)) : [];
+  const restNum = num.filter((field) => !covered.has(field));
   if ((restText.length || restNum.length) && await isSmall(db, table)) {
     add("scan", restText);
     add("exact", restNum);
@@ -89,31 +89,31 @@ function condition(db: Db, part: Part, terms: string[], term: string) {
   }), " AND ");
 }
 
-/** Search one table; undefined when it has nothing searchable or no hit. */
-async function searchTable(db: Db, table: string, input: string): Promise<TableSearch | undefined> {
-  const term = input.trim();
-  const terms = words(term);
-  if (!terms.length) return;
-  const parts = await plan(db, table, /^-?\d+$/.test(term));
-  const conditions = parts.map((part) => [part, condition(db, part, terms, term)] as const).filter(([, cond]) => cond);
-  if (!conditions.length) return;
-  const where = sql.join(conditions.map(([, cond]) => sql`(${cond})`), " OR ");
-
-  const t0 = performance.now();
-  const rows = await db.query`SELECT * FROM ${sql.id(table)} WHERE ${where} LIMIT ${LIMIT + 1}`
-    .catch((e) => e as Error);
-  const ms = performance.now() - t0;
-  const used = conditions.map(([part]) => part);
-  if (rows instanceof Error) return { table, parts: used, rows: [], more: false, ms, error: rows.message };
-  if (!rows.length) return;
-  return { table, parts: used, rows: rows.slice(0, LIMIT), more: rows.length > LIMIT, ms };
-}
-
 /** Every searchable table; tables without a hit are left out. */
-export async function search(db: Db, term: string): Promise<TableSearch[]> {
+export async function search(db: Db, input: string): Promise<TableSearch[]> {
+  const term = input.trim(), terms = words(term);
+  if (!terms.length) return [];
+  const numeric = /^-?\d+$/.test(term);
   const tables = Object.keys(db.tables).filter((table) => !table.startsWith("_")).sort();
-  const results = await Promise.all(tables.map((table) => searchTable(db, table, term)));
+  const results = await Promise.all(tables.map(searchTable));
   return results.filter((result) => result != null);
+
+  /** Search one table; undefined when it has nothing searchable or no hit. */
+  async function searchTable(table: string) {
+    const parts = await plan(db, table, numeric);
+    const conditions = parts.map((part) => [part, condition(db, part, terms, term)] as const).filter(([, cond]) => cond);
+    if (!conditions.length) return;
+    const where = sql.join(conditions.map(([, cond]) => sql`(${cond})`), " OR ");
+
+    const t0 = performance.now();
+    const rows = await db.query`SELECT * FROM ${sql.id(table)} WHERE ${where} LIMIT ${LIMIT + 1}`
+      .catch((e) => e as Error);
+    const ms = performance.now() - t0;
+    const used = conditions.map(([part]) => part);
+    if (rows instanceof Error) return { table, parts: used, rows: [], more: false, ms, error: rows.message };
+    if (!rows.length) return;
+    return { table, parts: used, rows: rows.slice(0, LIMIT), more: rows.length > LIMIT, ms };
+  }
 }
 
 export { LIMIT, SMALL_ROWS };

@@ -386,19 +386,11 @@ export async function runSeoInsights(
       }
     }
 
-    for (const [path, v] of nfMap) {
-      const intRef = pickTop(v.internalRefs);
-      const topReferer = intRef || pickTop(v.externalRefs);
+    for (const [path, { internalRefs, externalRefs, ...stats }] of nfMap) {
+      const intRef = pickTop(internalRefs);
+      const topReferer = intRef || pickTop(externalRefs);
       const kind = intRef ? "internal" : topReferer ? "external" : "direct";
-      notFound.push({
-        path,
-        hits: v.hits,
-        humanHits: v.humanHits,
-        botHits: v.botHits,
-        kind,
-        topReferer,
-        lastSeen: v.lastSeen,
-      });
+      notFound.push({ path, ...stats, kind, topReferer });
     }
     // Prioritize internal broken links & external broken backlinks, then human hits
     const kindRank = { internal: 0, external: 1, direct: 2 };

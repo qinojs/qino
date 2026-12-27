@@ -143,9 +143,9 @@ initNode("backend.cms.seo", (el) => {
   });
 
   el.addEventListener("submit", async (event) => {
+    event.preventDefault();
     const form = event.target;
     if (form.matches("[data-quick-paste]")) {
-      event.preventDefault();
       const snippet = form.elements.snippet.value.trim();
       if (!snippet) return;
       const res = await run(form, { quickPaste: snippet });
@@ -156,7 +156,6 @@ initNode("backend.cms.seo", (el) => {
       return;
     }
     if (form.matches("[data-add-meta]")) {
-      event.preventDefault();
       const preset = form.elements.preset.value;
       const key = (preset === "__custom__" ? form.elements.key.value : preset).trim();
       if (!key) return;
@@ -170,7 +169,6 @@ initNode("backend.cms.seo", (el) => {
       return;
     }
     if (form.matches("[data-add-service]")) {
-      event.preventDefault();
       const id = form.elements.id.value;
       const value = form.elements.value.value;
       if (!id) return;
@@ -181,7 +179,6 @@ initNode("backend.cms.seo", (el) => {
       return;
     }
     if (form.matches("[data-gsc-form]")) {
-      event.preventDefault();
       const account = form.elements.account.value;
       const property = form.elements.property.value.trim();
       const days = Number(form.elements.days.value) || 28;
@@ -192,7 +189,6 @@ initNode("backend.cms.seo", (el) => {
       return;
     }
     if (form.matches("[data-bing-form]")) {
-      event.preventDefault();
       const apiKey = form.elements.apiKey.value.trim();
       const siteUrl = form.elements.siteUrl.value.trim();
       if (await run(form, { bingSave: { ...(apiKey && { apiKey }), siteUrl } })) {
@@ -207,7 +203,6 @@ initNode("backend.cms.seo", (el) => {
       return;
     }
     if (form.matches("[data-add-file]")) {
-      event.preventDefault();
       const path = form.elements.path.value.trim();
       const content = form.elements.content.value;
       if (await run(form, { file: { path, content } })) {

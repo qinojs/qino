@@ -40,7 +40,7 @@ initNode("backend.cms.form", (el) => {
           const value = cell.dataset.value;
           const input = document.createElement(value.includes("\n") || value.length > 60 ? "textarea" : "input");
           Object.assign(input, { name: cell.dataset.field, value });
-          if (input.localName === "textarea") input.rows = Math.min(12, value.split("\n").length + 2);
+          if (input.localName === "textarea") input.rows = value.split("\n", 10).length + 2;
           fields.append(label(cell.dataset.field) ?? cell.dataset.field, input);
         }
       },

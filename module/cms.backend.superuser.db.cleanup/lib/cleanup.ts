@@ -143,12 +143,7 @@ export async function maintain(db: Db, action: string, tableName: string, status
   if (!db.tables[tableName]) throw new Error("table no longer exists");
   if (!maintenanceActions(db, status).includes(action)) throw new Error("action is not supported for this table");
 
-  if (db.dialect === "mysql") {
-    if (action === "check") return resultText(await db.query`CHECK TABLE ${sql.id(tableName)}`);
-    if (action === "analyze") return resultText(await db.query`ANALYZE TABLE ${sql.id(tableName)}`);
-    if (action === "optimize") return resultText(await db.query`OPTIMIZE TABLE ${sql.id(tableName)}`);
-    return resultText(await db.query`REPAIR TABLE ${sql.id(tableName)}`);
-  }
+  if (db.dialect === "mysql") return resultText(await db.query`${sql.raw(action.toUpperCase())} TABLE ${sql.id(tableName)}`);
   if (db.dialect === "postgres") {
     if (action === "analyze") await db.exec`ANALYZE ${sql.id(tableName)}`;
     else if (action === "optimize") await db.exec`VACUUM (ANALYZE) ${sql.id(tableName)}`;

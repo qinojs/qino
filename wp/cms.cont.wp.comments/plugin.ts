@@ -10,7 +10,7 @@ import type { Node } from "@qino/qino/cms";
 const MAX_DEPTH = 4;
 
 function initialsOf(name: unknown): string {
-  return String(name ?? "G").trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]?.toUpperCase() ?? "").join("") || "G";
+  return String(name ?? "G").trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]?.toUpperCase()).join("") || "G";
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {

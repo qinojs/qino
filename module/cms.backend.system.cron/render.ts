@@ -110,12 +110,11 @@ function atText(job: JobStatus) {
 }
 
 function duration(seconds: number) {
-  if (!seconds) return "0s";
   const parts = [];
   for (const [unit, size] of [["d", 86400], ["h", 3600], ["m", 60], ["s", 1]] as const) {
     const value = Math.floor(seconds / size);
     if (value) parts.push(`${value}${unit}`);
     seconds %= size;
   }
-  return parts.join(" ");
+  return parts.join(" ") || "0s";
 }

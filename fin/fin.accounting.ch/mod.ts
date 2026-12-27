@@ -42,7 +42,7 @@ export async function vatReturn(app: App, { from, to }: { from: string; to: stri
     .sort((a, b) => b - a);
   const rates = taxed.map((rate) => ({
     rate,
-    figure: FIGURES[String(rate)] ?? "",
+    figure: FIGURES[rate] ?? "",
     turnover: -sum((r) => sold(r) && r.category === "S" && r.rate === rate),
     tax: -sum((r) => r.number === due && r.category === "S" && r.rate === rate),
   }));

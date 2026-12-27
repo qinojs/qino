@@ -2,7 +2,7 @@ import { errMsg, sql, sqlSearch } from "@qino/qino";
 import { collection, embedded, index, search } from "@qino/qino/ai.embed";
 import { hit } from "@qino/qino/score";
 
-import type { App } from "@qino/qino";
+import type { App, Row } from "@qino/qino";
 import type { Part } from "@qino/qino/ai";
 
 // What an agent keeps is findable by meaning: its memories and the messages of all its sessions.
@@ -41,14 +41,17 @@ export async function role(app: App, agent: number, text: string): Promise<numbe
   return chunks.length ? chunks[0].map((_, i) => chunks.reduce((sum, v) => sum + v[i], 0) / chunks.length) : undefined;
 }
 
+const roleOf = (row: Row) => String(row.system ?? "").split("\n", 1)[0];
+const agentOf = (row: Row) => ({ id: Number(row.id), role: roleOf(row) });
+
 /** The agents, the latest first; with `query` those whose role is nearest to it by meaning (without an
  *  embedding collection, or while embedding fails: with most of its words). */
 export async function agents(app: App, query?: string, limit = 10): Promise<{ id: number; role: string; score?: number }[]> {
-  const db = app.db, first = (system: unknown) => String(system ?? "").split("\n")[0];
-  if (!query) return (await db.query`SELECT id, system FROM ai_agent ORDER BY id DESC LIMIT ${limit}`).map((a) => ({ id: Number(a.id), role: first(a.system) }));
+  const db = app.db;
+  if (!query) return (await db.query`SELECT id, system FROM ai_agent ORDER BY id DESC LIMIT ${limit}`).map(agentOf);
   const words = async () => {
     const { where, order } = sqlSearch(query, ["system"]);
-    return (await db.query`SELECT id, system FROM ai_agent WHERE ${where} ORDER BY ${order} LIMIT ${limit}`).map((a) => ({ id: Number(a.id), role: first(a.system) }));
+    return (await db.query`SELECT id, system FROM ai_agent WHERE ${where} ORDER BY ${order} LIMIT ${limit}`).map(agentOf);
   };
   if (!await collection(app)) return words();
   // the roles not embedded yet, before they are searched
@@ -62,6 +65,6 @@ export async function agents(app: App, query?: string, limit = 10): Promise<{ id
     best.getOrInsert(Number(key.agent_id), score); // its nearest chunk
   }
   const ids = [...best.keys()].slice(0, limit);
-  const roles = new Map((await db.query`SELECT id, system FROM ai_agent WHERE ${sql.in("id", ids)}`).map((a) => [Number(a.id), first(a.system)]));
+  const roles = new Map((await db.query`SELECT id, system FROM ai_agent WHERE ${sql.in("id", ids)}`).map((a) => [Number(a.id), roleOf(a)]));
   return ids.filter((id) => roles.has(id)).map((id) => ({ id, role: roles.get(id)!, score: best.get(id) }));
 }

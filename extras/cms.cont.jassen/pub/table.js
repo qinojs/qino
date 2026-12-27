@@ -623,7 +623,7 @@ export class CardTableCanvas {
       if (dealP < 1) animating = true;
 
       let x = w * 0.5 + (i - (count - 1) / 2) * step;
-      let y = baseY + Math.abs(t) * Math.abs(t) * 34;
+      let y = baseY + t * t * 34;
       let rot = t * maxAngle * 2;
       let scale = 1;
 

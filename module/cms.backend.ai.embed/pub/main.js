@@ -10,8 +10,7 @@ initNode("backend.ai.embed", (el) => {
   };
   el.addEventListener("change", async (event) => {
     const input = event.target;
-    if (input.matches("[data-auto]") && !(await post({ auto: input.checked }))?.ok) input.checked = !input.checked;
-    if (input.matches("[data-files]") && !(await post({ files: input.checked }))?.ok) input.checked = !input.checked;
+    for (const key of ["auto", "files"]) if (key in input.dataset && !(await post({ [key]: input.checked }))?.ok) input.checked = !input.checked;
     if (input.matches("[data-primary]") && !(await post({ primary: input.closest("[data-id]").dataset.id }))?.ok) location.reload();
   });
   el.addEventListener("click", async (event) => {

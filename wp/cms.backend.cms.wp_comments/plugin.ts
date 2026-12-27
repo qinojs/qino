@@ -92,6 +92,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ["trash", t`Trash`, countOf("trash")],
   ]);
 
+  const fields = cm.formFields(node);
   const dialogs: Promise<HtmlString>[] = [];
   const trs = rows.map((c) => {
     const info = pageInfo.get(Number(c.page_id));
@@ -100,7 +101,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <blockquote style="margin:0 0 .85rem;padding:.5rem .75rem;border-inline-start:.2rem solid var(--color,currentColor);background:var(--color-area,color-mix(in srgb,currentColor 6%,transparent));border-radius:0 var(--radius,.25rem) var(--radius,.25rem) 0">
           ${c.body}
         </blockquote>
-        <form id="${dlgId}-f" method=post class=wp-form>${cm.formFields(node)}
+        <form id="${dlgId}-f" method=post class=wp-form>${fields}
           <label>${t`Your Reply`} <textarea name=reply_body rows=4 required autofocus placeholder="${t`Write a reply`}…"></textarea></label>
         </form>
       </div>`, html.async`<button form="${dlgId}-f" name=reply_to value="${c.id}">${c.status === "pending" ? t`Approve & Reply` : t`Send Reply`}</button>`, t));
@@ -111,7 +112,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <td>
         <div>${c.body}</div>
         ${Number(c.parent_id) ? html`<small style="opacity:.7">In reply to #${c.parent_id}</small>` : ""}
-        <form method=post class=wp-row-actions>${cm.formFields(node)}
+        <form method=post class=wp-row-actions>${fields}
           <input type=hidden name=comment_id value="${c.id}">
           ${c.status !== "approved" ? html.async`<button class=u2-unstyle name=set_status value=approved>${t`Approve`}</button>` : ""}
           ${c.status !== "pending" ? html.async`<button class=u2-unstyle name=set_status value=pending>${t`Unapprove`}</button>` : ""}
@@ -129,7 +130,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     <div class=wp-toolbar>
       ${tabs}
-      <form id=wp-comment-bulk method=post class=u2-flex style="--u2-Gap:.4rem; align-items:center">${cm.formFields(node)}
+      <form id=wp-comment-bulk method=post class=u2-flex style="--u2-Gap:.4rem; align-items:center">${fields}
         <select name=bulk_action aria-label="${t`Bulk actions`}">
           <option value="">${t`Bulk actions`}</option>
           <option value=approved>${t`Approve`}</option>

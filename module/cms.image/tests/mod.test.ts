@@ -190,6 +190,9 @@ test("cms.image: with `if`, a file row without content renders nothing", async (
 test("cms.image: editable, an empty slot shows without asking for a file", async () => {
   const ctx = await testContext({ app: { modules: { get: () => ({ cache: "/nonexistent/" }) } } });
   const empty = { exists: () => Promise.resolve(true), ensureVs: () => Promise.resolve({ md5: "" }), vs: { md5: "" }, name: "", url: () => "/dbFile/1/u-/" };
-  const out = String(await requestStorage.run(ctx, () => cms_image(empty as any, { if: 1, editable: "/dbFile/1/" })));
+  const options = { if: 1, editable: "/dbFile/1/" };
+  const out = String(await requestStorage.run(ctx, () => cms_image(empty as any, options)));
+  assertEquals(options.if, 1); // the caller may use them again
+  assert(!out.includes(" if="));
   assert(out.includes('dbfile-editable="/dbFile/1/"') && out.includes('src="data:image/gif') && !out.includes("/dbFile/1/u-/"));
 });

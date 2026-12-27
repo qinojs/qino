@@ -24,7 +24,7 @@ const CONSOLES: Record<string, string> = {
 /** The services with a key: the search engines, then the readers. */
 const services = () => [
   ...Object.keys(ENGINES).map((key) => ({ key, use: "search" })),
-  ...Object.entries(READERS).flatMap(([reader, { key }]) => key ? [{ key, use: `reader ${reader}` }] : []),
+  ...Object.entries(READERS).flatMap(([reader, { key }]) => key ? { key, use: `reader ${reader}` } : []),
 ];
 
 export async function install({ app }: { app: App }): Promise<void> {

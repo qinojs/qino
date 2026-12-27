@@ -54,7 +54,7 @@ export async function ensureReusableBlock(
 async function listBlocks(cm: CMS): Promise<{ id: number; slug: string; title: string; url: string }[]> {
   const lib = await cm.nodeByPath(["system", "reusable"]);
   if (!lib) return [];
-  const blocks = await Promise.all([...(await lib.children()).values()].map(async (child) => {
+  const blocks = await Promise.all((await lib.children()).values().map(async (child) => {
     const slug = String(child.vs.name ?? "").trim();
     const [title, url] = slug ? await Promise.all([child.title().then((text) => text.string()), child.url()]) : ["", ""];
     return { id: child.id, slug, title: title || slug, url };

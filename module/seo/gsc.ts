@@ -20,6 +20,12 @@ export function tally(map: Tallies, key: string, { clicks, impressions }: Counts
   sum.clicks += clicks; sum.impressions += impressions; sum.posSum += position * (impressions || 1);
 }
 
+/** Add to the counts of `key`. */
+function add(map: Map<string, Counts>, key: string, { clicks, impressions }: Counts) {
+  const sum = map.getOrInsertComputed(key, () => ({ clicks: 0, impressions: 0 }));
+  sum.clicks += clicks; sum.impressions += impressions;
+}
+
 const byClicks = (a: Counts, b: Counts) => b.clicks - a.clicks || b.impressions - a.impressions;
 
 /** Totals by query as a list, most clicks first. */
@@ -225,8 +231,7 @@ export async function syncSearchConsole(
     const { clicks, impressions } = counts(r);
     totalPrevClicks += clicks;
     totalPrevImpressions += impressions;
-    const prev = prevMap.getOrInsertComputed(url, () => ({ clicks: 0, impressions: 0 }));
-    prev.clicks += clicks; prev.impressions += impressions;
+    add(prevMap, url, { clicks, impressions });
   }
 
   // Group top queries per page AND globally
@@ -429,10 +434,6 @@ export async function rankingSummary(app: App, source?: string): Promise<GscSumm
   const ctryMap = new Map<string, Counts>();
   const sitemaps: GscSummary["sitemaps"] = [];
 
-  const addCount = (map: Map<string, Counts>, key: string, c: number, imp: number) => {
-    const p = map.get(key);
-    p ? (p.clicks += c, p.impressions += imp) : map.set(key, { clicks: c, impressions: imp });
-  };
   for (const s of list) {
     clicks += s.clicks;
     impressions += s.impressions;
@@ -442,9 +443,9 @@ export async function rankingSummary(app: App, source?: string): Promise<GscSumm
     updated = Math.max(updated, s.updated);
     backlinks += s.backlinks ?? 0;
     topQueries = mergeQueries(topQueries, s.topQueries, 20);
-    for (const d of s.daily) addCount(dailyMap, d.date, d.clicks, d.impressions);
-    for (const d of s.devices) addCount(devMap, d.device, d.clicks, d.impressions);
-    for (const c of s.countries) addCount(ctryMap, c.country, c.clicks, c.impressions);
+    for (const d of s.daily) add(dailyMap, d.date, d);
+    for (const d of s.devices) add(devMap, d.device, d);
+    for (const c of s.countries) add(ctryMap, c.country, c);
     sitemaps.push(...s.sitemaps);
   }
 

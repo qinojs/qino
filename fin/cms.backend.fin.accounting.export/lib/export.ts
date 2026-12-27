@@ -57,7 +57,7 @@ export async function exportBooks(app: App, { from, to }: { from: string; to: st
       row.date, row.id, row.text, row.number, row.name,
       amount(Math.max(Number(row.amount), 0), String(row.currency)),
       amount(Math.max(-Number(row.amount), 0), String(row.currency)),
-      row.tax_code, row.currency, row.ref, row.reverses, (receipts.get(Number(row.id)) ?? []).join(" "),
+      row.tax_code, row.currency, row.ref, row.reverses, receipts.get(Number(row.id))?.join(" ") ?? "",
     ]),
   ]));
   files["balances.csv"] = ENCODER.encode(csv([

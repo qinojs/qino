@@ -135,7 +135,7 @@ export async function register(ctx: Ctx): Promise<never> {
   if (!await dynamicRegistration(ctx.app)) throw fail("invalid_request", "dynamic registration is disabled", 403);
   if (ctx.req.method !== "POST") throw fail("invalid_request", "POST required", 405);
   const b = (ctx.req.body ?? {}) as Record<string, unknown>;
-  const uris = (Array.isArray(b.redirect_uris) ? b.redirect_uris : []).map(validRedirectUri).filter(Boolean) as string[];
+  const uris = Array.isArray(b.redirect_uris) ? b.redirect_uris.map(validRedirectUri).filter(Boolean) as string[] : [];
   if (!uris.length) throw fail("invalid_redirect_uri", "need at least one https (or loopback http) redirect_uri");
   if (uris.length > 10) throw fail("invalid_redirect_uri", "too many redirect_uris");
   const id = "c_" + randB64(16);

@@ -62,7 +62,7 @@ export async function tryLogin(ctx: Ctx, email: string, pw = ""): Promise<LoginE
   const usr = ctx.app.db.table("usr").row<Usr>(user.id).$receive(user); // loaded by the SELECT above
   const usrId = Number(user.id);
   const rehash = pwNeedsRehash(usr.pw);
-  const known = (await ctx.client.users())[String(usrId)];
+  const known = (await ctx.client.users())[usrId];
   // remember-me: no password asked, so this records the way in, not a proof
   if (!rehash && known?.save_login) return await login(ctx, usrId, "remember") ? "" : "username";
   // Only a typed password is a guess; remembered clients must not count as attempts.

@@ -14,7 +14,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const [noTitle, deleted, by, from, moduleLabel, restore, remove] = await Promise.all([
     app.t`(no title)`, app.t`Deleted`, app.t`By`, app.t`From`, app.t`Module`, app.t`Restore`, app.t`Delete permanently`,
   ]);
-  const cards = (await Promise.all([...items].map(async (page) => {
+  const cards = (await Promise.all(items.map(async (page) => {
     if (await node.in(page)) return;
     const id          = page.id;
     const deletedTime = Number(page.settings.__deleted.time());

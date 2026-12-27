@@ -73,10 +73,8 @@ async function boot(el) {
 
   const textGrid = el.querySelector("[data-grid=text]");
   for (const tpl of TEXT_TEMPLATES) {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "-asset-card -text-card";
-    card.innerHTML = `<span class=-card-thumb>${hee(tpl.preview)}</span><span class=-card-title>${hee(tpl.name)}</span>`;
+    const card = assetCard(`<span class=-card-thumb>${hee(tpl.preview)}</span><span class=-card-title>${hee(tpl.name)}</span>`);
+    card.classList.add("-text-card");
     card.onclick = () => {
       const tr = model.tracks.find((t) => t.kind === "text") || model.addTrack("text");
       model.addClip(tr.id, { name: tpl.name, kind: "text", start: playback.time, duration: 4, text: tpl.text, transform: tpl.transform });
@@ -86,12 +84,7 @@ async function boot(el) {
 
   const trGrid = el.querySelector("[data-grid=transitions]");
   for (const tc of TRANSITION_CARDS) {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "-asset-card";
-    card.draggable = true;
-    card.innerHTML = `<span class=-card-thumb style="background:${tc.grad}"></span><span class=-card-title>${hee(tc.label)}</span><span class=-card-sub>${hee(tc.desc)}</span>`;
-    card.addEventListener("dragstart", (e) => e.dataTransfer.setData("application/x-ve-transition", tc.type));
+    const card = assetCard(`<span class=-card-thumb style="background:${tc.grad}"></span><span class=-card-title>${hee(tc.label)}</span><span class=-card-sub>${hee(tc.desc)}</span>`, "transition", tc.type);
     card.onclick = () => {
       const sel = model.selected;
       if (sel && sel.clip.kind !== "audio") {
@@ -111,12 +104,7 @@ async function boot(el) {
 
   const fxGrid = el.querySelector("[data-grid=effects]");
   for (const [key, fx] of Object.entries(COLOR_PRESETS)) {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "-asset-card";
-    card.draggable = true;
-    card.innerHTML = `<span class=-card-thumb style="background:${fx.swatch}"></span><span class=-card-title>${hee(fx.label)}</span>`;
-    card.addEventListener("dragstart", (e) => e.dataTransfer.setData("application/x-ve-effect", key));
+    const card = assetCard(`<span class=-card-thumb style="background:${fx.swatch}"></span><span class=-card-title>${hee(fx.label)}</span>`, "effect", key);
     card.onclick = () => {
       const sel = model.selected;
       if (sel && (sel.clip.kind === "video" || sel.clip.kind === "image")) model.updateClip(sel.clip.id, { color: fx.color });
@@ -252,13 +240,10 @@ async function boot(el) {
         setProp("y", Math.round((curTr.y || 0) + (ev.clientY - startY) * scaleY));
       }
     };
-    const up = () => {
-      model.endBatch();
-      removeEventListener("pointermove", move);
-      removeEventListener("pointerup", up);
-    };
-    addEventListener("pointermove", move);
-    addEventListener("pointerup", up);
+    const drag = new AbortController();
+    const up = () => { model.endBatch(); drag.abort(); };
+    addEventListener("pointermove", move, { signal: drag.signal });
+    for (const end of ["pointerup", "pointercancel"]) addEventListener(end, up, { signal: drag.signal });
   });
 
   // ── Media Bin & local file import ──────────────────────────────────────────
@@ -556,6 +541,16 @@ async function boot(el) {
       };
     });
   }
+}
+
+/** A library card; with `drag` it can be dropped on the timeline. */
+function assetCard(html, drag, value) {
+  const card = Object.assign(document.createElement("button"), { type: "button", className: "-asset-card", innerHTML: html });
+  if (drag) {
+    card.draggable = true;
+    card.addEventListener("dragstart", (e) => e.dataTransfer.setData("application/x-ve-" + drag, value));
+  }
+  return card;
 }
 
 function downloadBlob(blob, filename) {

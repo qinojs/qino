@@ -135,9 +135,9 @@ export async function importModels(app: App, priced = new Set<number>(), told = 
       await db.table("ai_provider").update(provider.id, { type: known.type });
       provider.type = known.type;
     }
-    const extra = known?.models ?? [];
-    if (!listing(app, provider.type) && !extra.length) continue;
-    const listed = listing(app, provider.type) ? await offered(app, provider as any, known?.list).catch((e) => (done.push(`${provider.name}: ${errMsg(e)}`), [])) : [];
+    const extra = known?.models ?? [], canList = listing(app, provider.type);
+    if (!canList && !extra.length) continue;
+    const listed = canList ? await offered(app, provider as any, known?.list).catch((e) => (done.push(`${provider.name}: ${errMsg(e)}`), [])) : [];
     // :batch variants answer only through the asynchronous Batch API (OpenRouter), not a call
     const idOf = (m: any) => known?.plainIds ? String(m.id).split("/").pop()! : String(m.id);
     // Jina lists rerankers, ReaderLM and beta VLMs as text-output models, although this endpoint

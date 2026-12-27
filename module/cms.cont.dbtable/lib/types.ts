@@ -148,12 +148,12 @@ async function fileTile(f: Field, app: App, shown: string, [w, h]: number[], lin
   const name = hee(f.name);
   const t = app.t.in("cms.cont.dbtable");
   const [upload, replace, remove] = await Promise.all([t`upload`, t`replace`, t`remove`]);
-  const pick = shown ? replace : upload;
+  const pick = hee(shown ? replace : upload);
   const inner = shown
-    ? `${shown}<span class=-hint><u2-ico icon=upload>⤒</u2-ico>${hee(replace)}</span>`
-    : `<u2-ico icon=upload>⤒</u2-ico><span>${hee(upload)}</span>`;
-  const tile = `<button type=button class="-tile${shown ? "" : " -empty"}" data-upload="${name}" title="${hee(pick)}" ` +
-    `aria-label="${hee(pick)}" style="width:${w}px; height:${h}px">${inner}</button>`;
+    ? `${shown}<span class=-hint><u2-ico icon=upload>⤒</u2-ico>${pick}</span>`
+    : `<u2-ico icon=upload>⤒</u2-ico><span>${pick}</span>`;
+  const tile = `<button type=button class="-tile${shown ? "" : " -empty"}" data-upload="${name}" title="${pick}" ` +
+    `aria-label="${pick}" style="width:${w}px; height:${h}px">${inner}</button>`;
   const badge = shown
     ? `<button type=button class=-remove data-clear="${name}" title="${hee(remove)}" aria-label="${hee(remove)}"><u2-ico icon=close>✕</u2-ico></button>`
     : "";

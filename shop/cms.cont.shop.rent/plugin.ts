@@ -23,7 +23,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: { week?: unk
   if (!product) return html`<div></div>`;
   const week = Math.max(0, Number(vars?.week) | 0);
   const seconds = Math.min(step(product), DAY), capacity = Number(product.rent_capacity) || 1;
-  const days = weekOf(week), from = days[0].getTime() / 1000, to = days[7].getTime() / 1000;
+  const days = weekOf(week), from = days[0].getTime() / 1000, to = days.pop()!.getTime() / 1000;
   const [all, booked, order] = await Promise.all([rules(app, product.$id), rentals(app, product.$id, { begin: from, end: to }), cart(ctx, false)]);
   const currency = await order?.currencyRow() ?? await mainCurrency(app);
 
@@ -39,7 +39,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: { week?: unk
     product.prices({ order, currency, data: { rent: [range] } }).then(({ gross }) => String(currency?.show(gross) ?? gross)));
 
   const now = unixTime(), lang = ctx.lang;
-  const slots = [...Array(Math.ceil(DAY / seconds))].map((_, i) => days.slice(0, 7).map((day) => {
+  const slots = [...Array(Math.ceil(DAY / seconds))].map((_, i) => days.map((day) => {
     const begin = day.getTime() / 1000 + i * seconds, range = { begin, end: begin + seconds };
     return { range, factor: factorAt(all, new Date(begin * 1000)), left: capacity - busy(booked, range) };
   })).filter((row) => row.some((s) => s.factor != null)); // a time closed all week is no row
@@ -63,7 +63,7 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: { week?: unk
     <button type=button data-to=${week + 1}>${t`Later`}</button>
   </div>
   <div class=-slots><table class=u2-table>
-    <thead><tr>${seconds < DAY ? html`<th>` : ""}${days.slice(0, 7).map((d) => html`<th>${day.format(d)}`)}
+    <thead><tr>${seconds < DAY ? html`<th>` : ""}${days.map((d) => html`<th>${day.format(d)}`)}
     <tbody>${slots.map((row) => html.async`<tr>${seconds < DAY ? html`<th>${time.format(new Date(row[0].range.begin * 1000))}` : ""}${
       row.map((s) => html.async`<td>${cell(s)}`)}`)}
   </table></div>

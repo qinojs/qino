@@ -246,6 +246,7 @@ async function issueView(node: Node, ctx: Ctx, id: number) {
   const post = posted(ctx);
   const isDraft = !Number(row.recipients);
   let notice: unknown = "";
+  const warn = (text: Promise<string>) => html.async`<u2-alert open variant=warning>${text}</u2-alert>`;
 
   if (post && isDraft) {
     if ("delete" in post) {
@@ -258,13 +259,13 @@ async function issueView(node: Node, ctx: Ctx, id: number) {
     if ("test" in post) notice = await test(app, row, str(post.address));
     if ("send" in post || "schedule" in post) {
       const at = "schedule" in post ? Number(post.at) : unixTime();
-      if (!(at > 0)) notice = html.async`<u2-alert open variant=warning>${t`Choose when to send it.`}</u2-alert>`;
-      else if ("schedule" in post && at <= unixTime()) notice = html.async`<u2-alert open variant=warning>${t`Choose a time in the future.`}</u2-alert>`;
-      else if (!str(row.title)) notice = html.async`<u2-alert open variant=warning>${t`The newsletter needs a subject.`}</u2-alert>`;
+      if (!(at > 0)) notice = warn(t`Choose when to send it.`);
+      else if ("schedule" in post && at <= unixTime()) notice = warn(t`Choose a time in the future.`);
+      else if (!str(row.title)) notice = warn(t`The newsletter needs a subject.`);
       else {
         await release(app, id, at);
         [row] = await issueRows(app, id);
-        if (!Number(row.recipients)) notice = html.async`<u2-alert open variant=warning>${t`Nobody on this list has an address.`}</u2-alert>`;
+        if (!Number(row.recipients)) notice = warn(t`Nobody on this list has an address.`);
         else return redirect(to({ issue: id }));
       }
     }

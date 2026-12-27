@@ -144,10 +144,12 @@ export function elementorHtml(json: string): string {
   return out.join("\n");
 }
 
+const itemsOf = (xml: string) => xml.matchAll(/<item>([\s\S]*?)<\/item>/gi);
+
 /** Menu entries (`nav_menu_item`) that point at a post or page, with their position. */
 function parseWxrMenu(xml: string) {
   const out: { order: number; objectId: number }[] = [];
-  for (const [, block] of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+  for (const [, block] of itemsOf(xml)) {
     if (tagValue(block, "wp:post_type") !== "nav_menu_item") continue;
     const meta = postMeta(block);
     if (meta._menu_item_type !== "post_type") continue;
@@ -190,7 +192,7 @@ export function cf7Fields(template: string): { fields: FormField[]; submit: stri
 /** Extract attachment items (`<wp:post_type>attachment</wp:post_type>`) from WXR XML. */
 function parseWxrAttachments(xml: string) {
   const out = new Map<number, { url: string; title: string; alt: string; caption: string; description: string }>();
-  for (const [, block] of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+  for (const [, block] of itemsOf(xml)) {
     if (tagValue(block, "wp:post_type") !== "attachment") continue;
     const url = tagValue(block, "wp:attachment_url");
     const id = Number(tagValue(block, "wp:post_id")) || 0;
@@ -219,7 +221,7 @@ function parseWxrAuthors(xml: string): Map<string, { id: number; name: string }>
 /** Parse a WordPress WXR XML export into structured post/page items (including terms, sticky flag, and threaded comments). */
 export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrItem[] {
   const items: WxrItem[] = [];
-  for (const [, block] of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+  for (const [, block] of itemsOf(xml)) {
     const type = tagValue(block, "wp:post_type") || "post";
     if (!types.has(type)) continue;
     const status = tagValue(block, "wp:status") || "draft";
@@ -323,7 +325,7 @@ export async function importWxr(
   // Contact Form 7 templates, by id and by hash (the shortcode names either)
   const forms = new Map<string, string>();
   if (app.modules.get("cms.cont.form")) {
-    for (const [, block] of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+    for (const [, block] of itemsOf(xml)) {
       if (tagValue(block, "wp:post_type") !== "wpcf7_contact_form") continue;
       const meta = postMeta(block);
       const template = meta._form || tagValue(block, "content:encoded");

@@ -93,10 +93,12 @@ ${rows.length ? html.async`<table class=u2-table style="white-space:nowrap; marg
   <tbody>${rows.map((point) => html.async`<tr u2-href>
     <td><a href="${link(page, { datapoint: point.id })}">${point.name}</a>
     <td>${shown(point, point.value)}
-    <td style="color:${point.time === null ? "" : ageColor(point.time / 1000)}">${u2.el.time(point.time === null ? null : new Date(point.time))}`)}
+    <td style="color:${point.time === null ? "" : ageColor(point.time / 1000)}">${seen(point)}`)}
 </table>` : ""}
 </div>`;
 }
+
+const seen = ({ time }: Datapoint) => u2.el.time(time === null ? null : new Date(time));
 
 /** A recorded value as read: state codes by their text. */
 const shown = (point: Datapoint, value: number | null) => value === null ? "—" : point.type === "state"
@@ -132,7 +134,7 @@ export async function measurements(
             ${point.entity}${point.path ? `/${point.path}` : ""}</code></td>
         <td>${shown(point, point.value)}<br>
           <span style="color:${point.time === null ? "" : ageColor(point.time / 1000)}">
-            ${u2.el.time(point.time === null ? null : new Date(point.time))}</span></td>
+            ${seen(point)}</span></td>
         <td><input type=checkbox data-record data-id="${point.id}" aria-label="${t`Record`} ${point.name}"
           ${point.record ? "checked" : ""}></td>
         <td>
@@ -190,7 +192,7 @@ export async function detail(node: Node, { vars = {} }: { vars?: Record<string, 
           ${entity && !entity.available ? html.async` (${t`Unavailable`})` : ""}
       <tr>
         <th>${t`Last recorded`}
-        <td>${shown(point, point.value)} ${u2.el.time(point.time === null ? null : new Date(point.time))}
+        <td>${shown(point, point.value)} ${seen(point)}
       <tr>
         <th>${t`Expected interval`}
         <td>${point.interval ? `${point.interval} s` : "—"}

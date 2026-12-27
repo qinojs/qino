@@ -19,7 +19,7 @@ const SHORT = 80;
 function firstMessage(value: unknown): string {
   if (!value) return "–";
   const content = JSON.parse(String(value)).content;
-  const text = typeof content === "string" ? content : (content ?? []).map((part: { text?: string }) => part.text ?? "").join(" ");
+  const text = typeof content === "string" ? content : (content ?? []).map((part: { text?: string }) => part.text).join(" ");
   const line = text.replace(/\s+/g, " ").trim();
   return line.length > SHORT ? line.slice(0, SHORT) + " …" : line || "–";
 }

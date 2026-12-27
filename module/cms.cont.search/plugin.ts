@@ -85,8 +85,8 @@ async function hits(node: Node, ctx: Ctx, search: string, words: string[]) {
   ]);
 
   // checked all at once: each hit loads its node, page and access
-  const rows = [...titles.map((row) => ({ row, isTitle: true })), ...texts.map((row) => ({ row, isTitle: false }))];
-  const pages = await Promise.all(rows.map(async ({ row }) => {
+  const rows = [...titles, ...texts];
+  const pages = await Promise.all(rows.map(async (row) => {
     const hit = await node.cms.node(row.id);
     const page = await hit.page();
     if (!page.vs.searchable || !await hit.isReadable()) return;
@@ -96,12 +96,12 @@ async function hits(node: Node, ctx: Ctx, search: string, words: string[]) {
   }));
 
   const found = new Map<number, { page: Node; text: string; score: number }>();
-  rows.forEach(({ row, isTitle }, i) => {
+  rows.forEach((row, i) => {
     const page = pages[i];
     if (!page) return;
     const group = found.getOrInsertComputed(page.id, () => ({ page, text: "", score: 0 }));
     const text = String(row.text ?? "");
-    if (isTitle) group.score += 3;
+    if (i < titles.length) group.score += 3;
     else {
       const plain = text.replace(/<[^>]*>/g, " ").toLowerCase();
       const count = words.reduce((n, w) => n + plain.split(w).length - 1, 0);
