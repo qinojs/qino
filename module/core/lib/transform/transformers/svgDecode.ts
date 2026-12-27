@@ -13,7 +13,7 @@ const MAX = 9000;
 
 /** Intrinsic aspect ratio from viewBox, else width/height; 1 when unknown. */
 async function ratio(path: string) {
-  const head = (await fs.text(path)).slice(0, 4000);
+  const head = (await new Response(await fs.stream(path, { end: 11_999 })).text()).slice(0, 4000);
   const box = head.match(/viewBox\s*=\s*["']\s*[-\d.eE]+[,\s]+[-\d.eE]+[,\s]+([\d.eE]+)[,\s]+([\d.eE]+)/);
   const size = !box && head.match(/\swidth\s*=\s*["']([\d.]+)[a-z%]*["'][^>]*?\sheight\s*=\s*["']([\d.]+)/);
   const [w, h] = box ? [+box[1], +box[2]] : size ? [+size[1], +size[2]] : [0, 0];

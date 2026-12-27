@@ -16,10 +16,10 @@ async function posts(node: Node, publicOnly: boolean, { offset = 0, limit = LIMI
   const out = [];
   let skipped = 0;
   for (const child of children) {
-    const isPublic = await child.isPublic() && await child.isOnline();
-    if (publicOnly ? !isPublic : !await child.isReadable()) continue;
     const created = Number(child.vs.online_start) || 0;
     if (dated && !created) continue;
+    const isPublic = await child.isPublic() && await child.isOnline();
+    if (publicOnly ? !isPublic : !await child.isReadable()) continue;
     const title = (await child.showTitle()).plain();
     if (!title) continue;
     if (skipped++ < offset) continue;

@@ -18,12 +18,15 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const authorId = Number(await db.one`SELECT author_id FROM wp_page_meta WHERE page_id = ${page.id}`) || 0;
   if (!authorId) return html``;
 
-  const user = await db.row`SELECT * FROM usr WHERE id = ${authorId}`;
+  const [user, posts] = await Promise.all([
+    db.row`SELECT * FROM usr WHERE id = ${authorId}`,
+    db.one`SELECT COUNT(*) FROM wp_page_meta WHERE author_id = ${authorId}`,
+  ]);
   if (!user) return html``;
 
   const fullName = publicAuthorName(user);
   const initials = fullName.split(/\s+/).map((w) => w[0]?.toUpperCase() ?? "").join("").slice(0, 2) || "A";
-  const count = Number(await db.one`SELECT COUNT(*) FROM wp_page_meta WHERE author_id = ${authorId}`);
+  const count = Number(posts);
   const blogUrl = String(node.settings.blogUrl() || "");
 
   let avatarUrl = "";

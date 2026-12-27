@@ -14,11 +14,12 @@ initNode("cont.trash", (el) => {
     } catch { /* cross-origin */ }
   });
 
-  /** Dims the card while `action` runs; it stays usable if that fails. */
+  /** Dims and blocks the card while `action` runs; it is usable again if that fails. */
   const dim = async (item, action) => {
     item.style.opacity = '.4';
+    item.inert = true;
     try { return await action(api.cms.node(Number(item.dataset.id))); }
-    catch (e) { item.style.opacity = ''; throw e; }
+    catch (e) { item.style.opacity = ''; item.inert = false; throw e; }
   };
   const remove = async (item) => { await dim(item, (node) => node.delete()); item.remove(); };
 
@@ -38,7 +39,7 @@ initNode("cont.trash", (el) => {
 
   el.querySelector('.-removeAll')?.addEventListener('click', async function () {
     this.disabled = true;
-    try { for (const item of el.querySelectorAll('.-item')) await remove(item); }
+    try { for (const item of el.querySelectorAll('.-item')) if (!item.inert) await remove(item); }
     finally { this.disabled = false; }
   });
 

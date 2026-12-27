@@ -41,14 +41,14 @@ export const parseIp = (ip: string): number | bigint | undefined =>
 
 type Typed = Uint32Array | BigUint64Array;
 
-/** Collects ranges in any order, then packs them. Typed arrays from the start: 700k ranges as plain
- *  arrays of numbers and BigInts would cost the process ~100 MB while loading. */
 function grow<A extends Typed | Uint8Array>(a: A, New: new (length: number) => A): A {
   const b = new New(a.length * 2);
   b.set(a as never);
   return b;
 }
 
+/** Collects ranges in any order, then packs them. Typed arrays from the start: 700k ranges as plain
+ *  arrays of numbers and BigInts would cost the process ~100 MB while loading. */
 class Builder<T extends number | bigint> {
   #Typed: new (length: number) => Typed;
   #starts: Typed;

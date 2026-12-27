@@ -1,8 +1,8 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { addDays, today } from "@qino/qino/fin";
 import { create, issue, lines, owed } from "@qino/qino/fin.invoice";
 import { setTransport } from "@qino/qino/messaging.email";
+import { assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
 import { withFinApp } from "../../tests/app.ts";
 import { remind, remindDue } from "../mod.ts";

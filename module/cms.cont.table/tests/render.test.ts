@@ -69,6 +69,11 @@ test("cms.cont.table: rows go and come where they are shown, bottom-up too", asy
         assertEquals(await act({ do: "rowAddAfter", row: 0 }), ["|", "|"]);
         assertEquals((await act({ do: "rowRem", row: 0 }), await act({ do: "rowRem", row: 0 })), ["|"]);
       }
+      // at the maximum nothing is pushed out of the table
+      const full = await page.createCont({ module: "cms.cont.table", settings: { cols: 15, rows: 1 } });
+      await full.text("0_14", lang, "last");
+      await api(full, { do: "colAddRight", col: 0 });
+      assertEquals([full.settings.cols(), await (await full.text("0_14", lang)).get()], [15, "last"]);
     });
   } finally {
     await new Promise((resolve) => setTimeout(resolve, 100));

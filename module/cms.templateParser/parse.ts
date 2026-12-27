@@ -21,9 +21,10 @@ function tokenize(html: string) {
   let i = 0;
   while (i < html.length) {
     if (html[i] !== "<") {
-      const start = i;
-      while (i < html.length && html[i] !== "<") i++;
-      tokens.push({ t: "text", value: html.slice(start, i) });
+      const at = i;
+      i = html.indexOf("<", i);
+      if (i < 0) i = html.length;
+      tokens.push({ t: "text", value: html.slice(at, i) });
       continue;
     }
     if (html.startsWith("<!--", i)) { i = html.indexOf("-->", i + 4) + 3; if (i < 3) break; continue; }
@@ -34,9 +35,9 @@ function tokenize(html: string) {
       i = end + 1; continue;
     }
     const end = findTagEnd(html, i + 1);
-    const raw = html.slice(i + 1, end);
-    const self = raw.trimEnd().endsWith("/");
-    const { tag, attrs } = parseTagContent(self ? raw.trimEnd().slice(0, -1) : raw);
+    const raw = html.slice(i + 1, end).trimEnd();
+    const self = raw.endsWith("/");
+    const { tag, attrs } = parseTagContent(self ? raw.slice(0, -1) : raw);
     const name = tag.toLowerCase();
     i = end + 1;
     tokens.push({ t: "open", tag: name, attrs, self: self || VOID.has(name) });

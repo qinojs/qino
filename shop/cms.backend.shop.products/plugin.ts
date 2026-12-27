@@ -234,11 +234,11 @@ function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string
 /** A new product, in a category, of the kind that lives there. */
 async function create(app: App, category: number, title: string) {
   const parent = await cmsOf(app).node(category);
-  if (!title.trim() || !parent.module?.plugin.cms?.node?.childUrls || await parent.access() < WRITE) return { ok: false };
+  if (!title || !parent.module?.plugin.cms?.node?.childUrls || await parent.access() < WRITE) return { ok: false };
   const kind = await app.db.one<string>`SELECT p.module FROM page p JOIN shop_product s ON s.id = p.id WHERE p.basis = ${category} LIMIT 1`;
   const child = await parent.createCont({ module: kind ?? "cms.cont.shop.product", visible: true });
   await app.db.table("shop_product").ensure({ id: child.id });
-  await child.title(app.languages.def, title.trim());
+  await child.title(app.languages.def, title);
   return { ok: true, id: child.id };
 }
 
@@ -252,7 +252,7 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
   const app = node.app;
   if (vars.create) {
     const { category, title } = vars.create as Record<string, unknown>;
-    return create(app, Number(category), String(title ?? ""));
+    return create(app, Number(category), String(title ?? "").trim());
   }
   if (vars.list) {
     if (!await editable(app, Number(vars.row))) return { ok: false };

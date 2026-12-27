@@ -271,7 +271,7 @@ export async function cancel(app: App, id: number): Promise<Row | undefined> {
     && ["invoice", "reminder"].includes(String(invoice.type)) && invoice.status !== "draft";
   if (revoked) {
     const credited = await app.db.one`SELECT 1 FROM invoice
-      WHERE preceding = ${id} AND type = 'credit_note' AND status IN ('open', 'paid')`;
+      WHERE preceding = ${id} AND type = 'credit_note' AND status IN ('open', 'paid') LIMIT 1`;
     if (credited) throw new Error("fin.invoice: partly credited already — take back the rest by a credit note");
     await issue(app, await creditNote(app, id));
     return get(app, id);
@@ -322,7 +322,7 @@ export async function finalize(app: App, id: number, { date }: { date?: string }
 /** The invoice a pro forma became. */
 const successor = async (app: App, id: number) => {
   const found = await app.db.one`SELECT id FROM invoice
-    WHERE preceding = ${id} AND type = 'invoice' AND status <> 'canceled' ORDER BY id`;
+    WHERE preceding = ${id} AND type = 'invoice' AND status <> 'canceled' ORDER BY id LIMIT 1`;
   return found == null ? undefined : Number(found);
 };
 

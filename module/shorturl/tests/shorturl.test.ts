@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assertEquals, assertNotEquals } from "@std/assert";
 import { Db } from "@qino/qino";
+import { assertEquals, assertNotEquals } from "@qino/qino/tests";
 
 import dbSchema from "../dbschema.json" with { type: "json" };
 import { valid } from "../lib/code.ts";

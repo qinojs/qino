@@ -1,7 +1,8 @@
 import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
 import { t } from "@qino/pub/t.js";
-import { dataOf, describe, fill, read } from "./action.js";
 import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
+
+import { dataOf, describe, fill, read } from "./action.js";
 
 initNode("backend.iot", (el) => {
   // The current view is the page's one cms-part, reloaded with the filter in the address.

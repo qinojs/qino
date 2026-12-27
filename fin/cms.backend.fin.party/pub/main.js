@@ -1,5 +1,6 @@
-import { finPanel } from "../../cms.backend.fin/pub/panel.js";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
+
+import { finPanel } from "../../cms.backend.fin/pub/panel.js";
 
 initNode("backend.fin.party", (el) => {
   const { execute, fields } = finPanel(el);

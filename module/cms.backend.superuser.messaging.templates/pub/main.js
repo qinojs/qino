@@ -1,7 +1,8 @@
 import { t } from "@qino/pub/t.js";
 import { nodePanel } from "@qino/m/cms.backend/pub/js/node.mjs";
-import { EmailClientSimulator, clients } from "./emailClientSimulator.js";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
+
+import { EmailClientSimulator, clients } from "./emailClientSimulator.js";
 
 const rank = { error: 0, warn: 1, info: 2 };
 const store = "qino.mailClient";

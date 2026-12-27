@@ -11,7 +11,7 @@ export const available = probe('ffmpeg', ['-version']);
 const FORMATS = 'mov,matroska,ogg,avi,mp3,flac,wav,aac,mpeg,mpegts';
 
 const run = (args: string[], signal?: AbortSignal) =>
-  limited(() => sys.command('ffmpeg', { args: ['-protocol_whitelist', 'file', '-format_whitelist', FORMATS, ...args], signal, stdout: 'piped', stderr: 'piped' }));
+  limited(() => sys.command('ffmpeg', { args: ['-protocol_whitelist', 'file', '-format_whitelist', FORMATS, ...args], signal }));
 
 /** Write an audio file's cover art to `output` in its original format (usually JPEG).
  *  Throws if there is none. */

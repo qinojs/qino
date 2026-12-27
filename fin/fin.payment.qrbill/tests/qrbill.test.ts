@@ -1,8 +1,8 @@
 import { test } from "node:test";
-import { assertEquals, assertStringIncludes } from "@std/assert";
 import { ingest } from "@qino/qino/fin.bank.camt";
 import { create as invoice, document, issue, payerOf, refOf } from "@qino/qino/fin.invoice";
 import { create, methods, slip } from "@qino/qino/fin.payment";
+import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
 
 import { withFinApp } from "../../tests/app.ts";
 import { isQrIban, qrr, scor } from "../lib/reference.ts";

@@ -47,7 +47,7 @@ async function render(node: Node) {
       <td>${u2.el.time(r.created)}
       <td>${u2.el.time(r.last_used)}
       <td><form data-delete=${r.id} style="display:inline">
-        <button class=u2-unstyle u2-confirm="Really delete ${r.name ?? r.id}?"><u2-ico icon=delete>✕</u2-ico></button>
+        <button class=u2-unstyle aria-label=Delete u2-confirm="Really delete ${r.name ?? r.id}?"><u2-ico icon=delete>✕</u2-ico></button>
       </form>`;
   });
 

@@ -13,7 +13,7 @@ available.reset = () => { _resetAvailable(); _langs = null; };
 /** All installed languages joined for -l (e.g. "deu+eng"), 'osd' excluded */
 function tesseractLangs() {
   return _langs ??= (async () => {
-    const { stdout } = await sys.command('tesseract', { args: ['--list-langs'], stdout: 'piped', stderr: 'piped' });
+    const { stdout } = await sys.command('tesseract', { args: ['--list-langs'] });
     return dec.decode(stdout).split('\n')
       .map((l) => l.trim()).filter((l) => l && l !== 'osd' && !l.includes(' ')).join('+');
   })().catch((e) => { _langs = null; throw e; });
@@ -25,8 +25,6 @@ export async function run(input: string, signal?: AbortSignal): Promise<string> 
   const { code, stdout, stderr } = await limited(() => sys.command('tesseract', {
     args: [input, 'stdout', ...(langs ? ['-l', langs] : [])],
     signal,
-    stdout: 'piped',
-    stderr: 'piped',
   }));
   if (code !== 0) throw new Error(`tesseract error: ${dec.decode(stderr).trim() || `exit code ${code}`}`);
   return dec.decode(stdout);

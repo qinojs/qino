@@ -34,11 +34,13 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     if (vars.save) {
       const v = vars.save as Record<string, string>;
       const values = valuesOf(v);
+      const row = await app.db.row`SELECT type, direction FROM invoice WHERE id = ${Number(v.id)}`;
       // a credit note is typed as what it gives back, stored negative
-      if (await app.db.one`SELECT type FROM invoice WHERE id = ${Number(v.id)}` === "credit_note")
+      if (row?.type === "credit_note")
         for (const line of values.lines) line.quantity = -line.quantity;
       await update(app, Number(v.id), values);
-      return { ok: true, html: await document(app, Number(v.id)) };
+      // a received one has no preview
+      return { ok: true, html: row?.direction === "in" ? "" : await document(app, Number(v.id)) };
     }
     // a draft as PDF, to look at: made on request, not kept
     if (vars.pdf) return { ok: true, pdf: (await render(app, await document(app, Number(vars.pdf)))).toBase64() };

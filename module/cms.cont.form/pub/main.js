@@ -22,5 +22,5 @@ document.addEventListener('submit', e => {
 
   api.cms.node(node.getAttribute('qcms-id')).html.post({vars})
     .then(html => node.outerHTML = html)
-    .catch(() => { form.inert = false; form.submit(); });
+    .catch(() => { form.inert = false; HTMLFormElement.prototype.submit.call(form); });
 });

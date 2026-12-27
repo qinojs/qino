@@ -1,7 +1,6 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { Db, Output, Redirect, unixTime } from "@qino/qino";
-import { fakeT, testContext } from "@qino/qino/tests";
+import { assertEquals, assertRejects, assertStringIncludes, fakeT, testContext } from "@qino/qino/tests";
 
 import dbSchema from "../dbschema.json" with { type: "json" };
 import { create, methods, record, refund, sync } from "../mod.ts";

@@ -28,7 +28,8 @@ export async function document(
     const party = JSON.parse(String(invoice.party || "{}")) ?? {};
     // a credit note asks for no payment: no due date
     const asks = invoice.type !== "credit_note";
-    const locale = localeOf(lang, sender);
+    const from = country(sender), to = country(party);
+    const locale = localeOf(lang, from);
     const money = moneyFormat(locale, String(invoice.currency));
     const day = dayFormat(locale);
     const qty = new Intl.NumberFormat(locale);
@@ -43,13 +44,13 @@ export async function document(
     // the site's own CSS is outside the layer, so it wins over every rule here; it must not close the style element
     const css = String(await app.settings["fin.invoice"].css ?? "").replaceAll("</", "<\\/");
     // the country only counts across a border, as on any letter
-    const country = (o: Record<string, any>) => String(o.address?.addressCountry ?? "").toUpperCase();
     // (no border to cross where one side's country is not known)
-    const abroad = !!country(party) && !!country(sender) && country(party) !== country(sender);
+    const abroad = !!to && !!from && to !== from;
     // a country written out in capitals on the last line, in the document's language (UPU)
     const regions = new Intl.DisplayNames([lang], { type: "region" });
     const land = (code: string) => (regions.of(code) ?? code).toUpperCase();
-    const foot = await footOf(app, sender, abroad && land(country(sender)));
+    const origin = abroad && land(from);
+    const foot = await footOf(app, sender, origin);
     const vat = (o: Record<string, any>) => o.vatID ? html.async`\n${t`VAT ID`} ${o.vatID}` : "";
     // a reminder lists what is overdue, and asks for that and its own lines
     const due = sum.total + listed.reduce((total, row) => total + Number(row.open), 0);
@@ -156,8 +157,8 @@ export async function document(
 <header>${logo ? html`<img class=logo src="${logo}" alt="">` : ""}</header>
 <div class=head>
   <div class=to>
-    <p class=return>${returnLine(sender, abroad && land(country(sender)))}</p>
-    <address>${addressBlock(party, abroad && land(country(party)))}${vat(party)}</address>
+    <p class=return>${returnLine(sender, origin)}</p>
+    <address>${addressBlock(party, abroad && land(to))}${vat(party)}</address>
   </div>
   <dl class=meta>
     <div class=date><dt>${t`Date`}<dd>${day(invoice.date)}</div>
@@ -321,7 +322,7 @@ export async function mail(app: App, invoice: Row, pdf: DbFile, listed: Row[] = 
   return inLang(app, lang, async () => {
     const t = app.t;
     const sender = await organization(app);
-    const locale = localeOf(lang, sender);
+    const locale = localeOf(lang, country(sender));
     const currency = String(invoice.currency);
     const format = new Intl.NumberFormat(locale, { style: "currency", currency });
     const money = (minor: number) => format.format(fromMinor(minor, currency));
@@ -358,9 +359,10 @@ export async function mail(app: App, invoice: Row, pdf: DbFile, listed: Row[] = 
 export const languageOf = (app: App, invoice: Row): string =>
   app.languages.all.includes(String(invoice.lang)) ? String(invoice.lang) : app.languages.def;
 
+const country = (o: Record<string, any>) => String(o.address?.addressCountry ?? "").toUpperCase();
+
 /** The invoice's language, in the sender's country: `de-CH`. */
-const localeOf = (lang: string, sender: Record<string, any>) =>
-  `${lang}-${String(sender.address?.addressCountry ?? "").toUpperCase()}`.replace(/-$/, "");
+const localeOf = (lang: string, region: string) => region ? `${lang}-${region}` : lang;
 
 /** Run `fn` with translations in `lang`: a context of its own, without a request. */
 export async function inLang<T>(app: App, lang: string, fn: () => Promise<T>) {

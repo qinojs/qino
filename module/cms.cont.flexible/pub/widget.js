@@ -1,8 +1,9 @@
 /* Flexible's panel: the shared list, plus "replace by content" for a container with one block. */
-import list, { css as listCss } from './list.js';
 import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '@qino/pub/t.js';
+
+import list, { css as listCss } from './list.js';
 
 export const css = listCss + `
 qcms-widget > .-items {

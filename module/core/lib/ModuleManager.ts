@@ -301,9 +301,9 @@ export class ModuleManager {
    *  module depends on it. The row is written last, so a failed import keeps the old source. */
   async relocate(name: string, url: string): Promise<void> {
     if (this.#declared.has(name)) throw new Error(`Cannot relocate "${name}": the application declares it`);
-    if (!this.#modules.has(name)) throw new Error(`Cannot relocate "${name}": not imported`); // not an install
+    const old = this.#modules.get(name);
+    if (!old) throw new Error(`Cannot relocate "${name}": not imported`); // not an install
     const linked = this.#linked.has(name); // unlink() clears it; an inactive module stays inactive
-    const old = this.#modules.get(name)!;
     this.unlink(name);
     this.#modules.delete(name); // import() refuses known names
     await this.import(url, name).catch(async (e) => {

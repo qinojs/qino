@@ -46,7 +46,7 @@ function snapshot(app: App) {
 
 /** The cache as a u2-tree, and the bytes below `path`. */
 async function buildTree(app: App, path: string) {
-  const { folders, totalSize } = await snapshot(app);
+  const [{ folders, totalSize }, tDelete] = await Promise.all([snapshot(app), app.t`Delete`]);
   const entries = folders.get(path) ?? [];
   entries.sort((a, b) =>
     a.isDirectory === b.isDirectory ? a.name.localeCompare(b.name) : a.isDirectory ? -1 : 1
@@ -58,7 +58,7 @@ async function buildTree(app: App, path: string) {
       <u2-ico slot=icon icon=${isDirectory ? "folder" : "description"}>${isDirectory ? "🗀" : "🗎"}</u2-ico>
       ${isDirectory ? name : html`<code>${name}</code>`}
       <small style="margin-left:auto"><u2-bytes>${size}</u2-bytes></small>
-      <button data-delete="${file}" class=u2-unstyle u2-confirm><u2-ico icon=delete>✕</u2-ico></button>
+      <button data-delete="${file}" class=u2-unstyle aria-label="${tDelete}" u2-confirm><u2-ico icon=delete>✕</u2-ico></button>
     </u2-tree>`;
   }));
   return { tree, totalSize };

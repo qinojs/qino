@@ -30,7 +30,7 @@ test("cms.cont.iframe: a ratio needs no height, but may have a least one", async
 });
 
 test("cms.cont.iframe: only web addresses, and only editors see a hint", async () => {
-  for (const url of [undefined, "", "javascript:alert(1)", "data:text/html,x", "<iframe src=x>"]) {
+  for (const url of [undefined, "", "javascript:alert(1)", "data:text/html,x", "httpx://example.com", "<iframe src=x>"]) {
     assertEquals(await render({ url }), { out: "<div></div>", csp: [] });
   }
   assert((await render({}, true)).out.includes("Set the address"));

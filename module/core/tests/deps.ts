@@ -7,7 +7,7 @@ import { Output } from "../lib/util.ts";
 
 import type { ApiTree } from "../lib/api/mod.ts";
 
-export { assert, assertEquals, assertRejects, assertStringIncludes, assertThrows } from "@std/assert";
+export { assert, assertEquals, assertFalse, assertMatch, assertNotEquals, assertRejects, assertStringIncludes, assertThrows } from "@std/assert";
 
 /** The core table that holds what a wrong proof costs the next one — a factor's tests migrate it
  *  next to their own schema, because the count belongs to the account and not to the method. */

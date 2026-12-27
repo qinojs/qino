@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertRejects } from "@qino/qino/tests";
 import { Client } from "@kage0x3b/ebics-client";
 import { downloadSafely, requireKeys } from "../client.ts";
 

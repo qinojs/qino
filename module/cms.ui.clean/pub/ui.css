@@ -176,7 +176,7 @@ html.qgCMS {
     & .-item:hover { background: rgb(255 255 255 / .07); color: #f8fafc; }
     & .-item:focus-visible { outline: 2px solid var(--edge); outline-offset: -2px; }
     & .-item.-active { background: var(--color); color: var(--cms-on-color, #fff); font-weight: 600; }
-    & .-item.-active.-hasSub { background: rgb(255 255 255 / .1); }
+    & .-item.-active.-hasSub { background: rgb(255 255 255 / .1); color: #fff; }
     & .-item:is(.-active, :hover) > svg { opacity: 1; }
   }
 

@@ -72,5 +72,5 @@ async function asset(node: Node, name: string, label: string | Promise<string>, 
   <td>
     ${existing ? html.async`<a href="${existing.url()}" target=_blank>${shown}</a> ` : ""}
     <input type=file accept="${accept}">
-    ${existing ? html.async`<button type=button data-remove u2-confirm="${node.app.t`Remove this file?`}">×</button>` : ""}`;
+    ${existing ? html.async`<button type=button data-remove aria-label="${node.app.t`Remove`}" u2-confirm="${node.app.t`Remove this file?`}">×</button>` : ""}`;
 }

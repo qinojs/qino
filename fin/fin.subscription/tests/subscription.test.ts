@@ -1,7 +1,7 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
 import { lines, remove } from "@qino/qino/fin.invoice";
 import { setTransport } from "@qino/qino/messaging.email";
+import { assertEquals, assertRejects } from "@qino/qino/tests";
 
 import { withFinApp } from "../../tests/app.ts";
 import { bill, cancel, plan, subscribe, subscriptions } from "../mod.ts";

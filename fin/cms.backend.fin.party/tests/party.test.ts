@@ -1,7 +1,7 @@
 import { test } from "node:test";
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { today } from "@qino/qino/fin";
 import { create, issue } from "@qino/qino/fin.invoice";
+import { assert, assertEquals, assertStringIncludes } from "@qino/qino/tests";
 
 import api from "../nodeApi.ts";
 import { backendNode, inRequest, withFinApp } from "../../tests/app.ts";

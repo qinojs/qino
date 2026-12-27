@@ -1,9 +1,8 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
 import { Db } from "@qino/qino";
 import { addDays, today } from "@qino/qino/fin";
 import { record } from "@qino/qino/fin.payment";
-import { fakeSettings, paymentDbSchema } from "@qino/qino/tests";
+import { assertEquals, assertRejects, fakeSettings, paymentDbSchema } from "@qino/qino/tests";
 
 import dbSchema from "../dbschema.json" with { type: "json" };
 import { totals } from "../lib/totals.ts";

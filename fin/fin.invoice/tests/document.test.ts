@@ -1,7 +1,7 @@
 import { test } from "node:test";
-import { assert, assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { fs } from "@qino/qino";
 import { record } from "@qino/qino/fin.payment";
+import { assert, assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
 import { users, withFinApp } from "../../tests/app.ts";
 

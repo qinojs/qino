@@ -572,10 +572,10 @@ export class Node {
         const page = await this.cms.node(Number(id ?? 0));
         if (!id) return page;
 
-        const accessUsrs = await this.db.query`SELECT * FROM page_access_usr WHERE page_id = ${this.id}`;
-        for (const data of accessUsrs) await this.db.table("page_access_usr").insert({ ...data, page_id: String(page) });
-        const accessGrps = await this.db.query`SELECT * FROM page_access_grp WHERE page_id = ${this.id}`;
-        for (const data of accessGrps) await this.db.table("page_access_grp").insert({ ...data, page_id: String(page) });
+        for (const table of ["page_access_usr", "page_access_grp"]) {
+            const rows = await this.db.query`SELECT * FROM ${sql.id(table)} WHERE page_id = ${this.id}`;
+            for (const row of rows) await this.db.table(table).insert({ ...row, page_id: String(page) });
+        }
 
         await page.texts();
         await page.files();

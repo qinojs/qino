@@ -32,9 +32,10 @@ async function renderOverview(node: Node, ctx: Ctx) {
     return "";
   }
 
-  const [usersUrl, self, rows] = await Promise.all([
+  const [usersUrl, self, tDelete, rows] = await Promise.all([
     backend.toModuleUrl(node, "cms.backend.users"),
     node.page().then((p) => p.url()),
+    t`Delete`,
     db.query`
       SELECT grp.*, (SELECT count(*) FROM usr_grp WHERE usr_grp.grp_id = grp.id) AS members
       FROM grp ORDER BY grp.type, grp.name`,
@@ -49,7 +50,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
       <td style="text-align:right">${
         membersUrl ? html`<a href="${membersUrl}">${Number(vs.members)}</a>` : Number(vs.members)
       }
-      <td class=-delete><button class=u2-unstyle u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`;
+      <td class=-delete><button class=u2-unstyle aria-label="${tDelete}" u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`;
   });
 
   return html.async`<div class=u2-flex>
@@ -93,9 +94,10 @@ async function renderDetail(node: Node, id: number) {
   const vs = await db.row`SELECT * FROM grp WHERE id = ${id}`;
   if (!vs) return html.async`<div class=u2-card><div>${t`Group not found.`}</div></div>`;
 
-  const [usersUrl, canManage, members] = await Promise.all([
+  const [usersUrl, canManage, tRemove, members] = await Promise.all([
     backend.toModuleUrl(node, "cms.backend.users"),
     canManageMembers(id),
+    t`Remove`,
     db.query`
       SELECT usr.id, usr.username, usr.given_name, usr.family_name
       FROM usr JOIN usr_grp ON usr.id = usr_grp.usr_id
@@ -108,7 +110,7 @@ async function renderDetail(node: Node, id: number) {
     return html`<tr u2-href>
       <td>${userUrl ? html`<a href="${userUrl}">${label}</a>` : label}
       <td>${m.username}
-      <td>${canManage ? html`<button class="u2-unstyle -remove" data-usr=${m.id} u2-confirm><u2-ico icon=delete>✕</u2-ico></button>` : ""}`;
+      <td>${canManage ? html`<button class="u2-unstyle -remove" data-usr=${m.id} aria-label="${tRemove}" u2-confirm><u2-ico icon=delete>✕</u2-ico></button>` : ""}`;
   });
 
   return html.async`<div class=u2-flex itemid="${id}">

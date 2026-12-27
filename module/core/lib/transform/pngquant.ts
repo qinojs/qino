@@ -9,7 +9,6 @@ export async function run(input: string, output: string, quality: string, signal
   const { code } = await sys.command('pngquant', {
     args: ['--quality', quality, '--strip', '--output', output, input],
     signal,
-    stdout: 'piped', stderr: 'piped',
   });
   return code === 0;
 }

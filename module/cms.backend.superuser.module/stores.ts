@@ -116,11 +116,11 @@ function labeller(app: App) {
 // Keyed by action and by state, so a row picks its texts by what it is.
 async function labels(app: App) {
   const t = app.t;
-  const [install, uninstall, link, unlink, repair, reset, useSource, addStore, writeIndex, active, inactive, available, broken, elsewhere, noStore] = await Promise.all([
+  const [install, uninstall, link, unlink, repair, reset, useSource, addStore, writeIndex, active, inactive, available, broken, elsewhere, noStore, remove] = await Promise.all([
     t`Install`, t`Uninstall`, t`Activate`, t`Deactivate`, t`Repair`, t`Reset`, t`Use this source`, t`Add store`, t`Write index`,
-    t`active`, t`inactive`, t`available`, t`broken`, t`installed from another store`, t`leftover entry, no store offers it`,
+    t`active`, t`inactive`, t`available`, t`broken`, t`installed from another store`, t`leftover entry, no store offers it`, t`Remove`,
   ]);
-  return { install, uninstall, link, unlink, repair, reset, useSource, addStore, writeIndex, active, inactive, available, broken, elsewhere, noStore };
+  return { install, uninstall, link, unlink, repair, reset, useSource, addStore, writeIndex, active, inactive, available, broken, elsewhere, noStore, remove };
 }
 type Labels = Awaited<ReturnType<typeof labels>>;
 type ModAct = "install" | "uninstall" | "link" | "unlink" | "repair" | "reset" | "useSource";
@@ -195,7 +195,7 @@ function storeRow(store: Store, error: string, l: Labels, label: (url: string) =
     <td style="text-align:right">${
     store.declared || !su
       ? ""
-      : html`<button data-act=removeStore data-store="${store.url}" class=u2-unstyle u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`
+      : html`<button data-act=removeStore data-store="${store.url}" class=u2-unstyle aria-label="${l.remove}" u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`
   }`;
 }
 

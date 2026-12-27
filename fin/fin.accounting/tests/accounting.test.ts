@@ -1,9 +1,9 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
 import { ApiError } from "@qino/qino";
 import { attach, cancel, create, creditNote, finalize, issue, refOf, setSent, update, writeOff } from "@qino/qino/fin.invoice";
 import { today } from "@qino/qino/fin";
 import { cancel as cancelPayment, record } from "@qino/qino/fin.payment";
+import { assertEquals, assertRejects } from "@qino/qino/tests";
 
 import { withFinApp } from "../../tests/app.ts";
 import { balances, book, businessYear, close, reopen, reverse } from "../mod.ts";

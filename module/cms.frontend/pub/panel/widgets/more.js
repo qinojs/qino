@@ -1,9 +1,10 @@
 /* The panel's "more" sidebar: who is logged in, feedback, password, cms settings. */
 import { hee, html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
-import { t } from '../../js/t.js';
 import { forget } from '@qino/pub/t.js';
 import { ctx } from '@qino/pub/qino.js';
+
+import { t } from '../../js/t.js';
 
 export const css = `
 .-moreWidget .-feedbackform textarea { width:100%; height:calc(var(--rem) * 12.5); margin-bottom:.5em; }

@@ -57,7 +57,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       ${lock.hint ? html`<p><small>${lock.hint}</small></p>` : ""}
       ${error ? html`<u2-alert open variant=warning>${error}</u2-alert>` : ""}
       <input type=hidden name=csrfToken value="${ctx.csrfToken}">
-      <input type=password name=wp_page_password required autofocus placeholder="${t`Password`}">
+      <input type=password name=wp_page_password required autofocus aria-label="${t`Password`}" placeholder="${t`Password`}">
       <button>${t`Unlock`}</button>
     </form>`;
     ctx.res.headers.set("Cache-Control", "no-store");

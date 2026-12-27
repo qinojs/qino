@@ -171,11 +171,10 @@ export const api: ApiTree = {
           await scan(root);
 
           const userUrl = await backend.toModuleUrl(root, "cms.backend.users");
-          const { where, order } = sqlSearch(q, ["username"], { exact: ["id"] });
-          const users = await ctx.app.db.query`SELECT id, username FROM usr WHERE ${where} ORDER BY ${order}, id DESC LIMIT 10`;
-          for (const u of users) {
-            const url = userUrl({ id: u.id });
-            if (url) results.push({ kind: "user", title: String(u.username), url });
+          if (userUrl()) {
+            const { where, order } = sqlSearch(q, ["username"], { exact: ["id"] });
+            const users = await ctx.app.db.query`SELECT id, username FROM usr WHERE ${where} ORDER BY ${order}, id DESC LIMIT 10`;
+            for (const u of users) results.push({ kind: "user", title: String(u.username), url: userUrl({ id: u.id }) });
           }
         }
 

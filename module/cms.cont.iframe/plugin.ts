@@ -25,7 +25,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const { settings } = node;
   const address = String(settings.url() ?? "").trim();
   const url = URL.parse(address) ?? URL.parse("https://" + address);
-  if (!url?.protocol.startsWith("http")) {
+  if (!url || !/^https?:$/.test(url.protocol)) {
     return html.async`<div>${await node.edit() ? html.async`<p>${node.app.t.in("cms.cont.iframe")`Set the address of the page to show in the settings of this content.`}</p>` : ""}</div>`;
   }
   ctx.res.csp["frame-src"][url.origin] = true;

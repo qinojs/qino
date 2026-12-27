@@ -240,7 +240,7 @@ async function editor(node: Node, row: Row) {
     app.settings["fin.invoice"].term,
     app.db.query`SELECT id, given_name, family_name, organization FROM usr ORDER BY family_name, given_name`,
     lines(app, id),
-    document(app, id).catch((e) => `<p>${hee(e.message)}</p>`),
+    row.direction === "in" ? "" : document(app, id).catch((e) => `<p>${hee(e.message)}</p>`),
     node.page().then((page) => page.url()),
     app.settings["fin.invoice"].taxRate,
     app.settings.identity.organization.vatID,

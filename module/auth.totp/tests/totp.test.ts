@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { assert, assertEquals, assertFalse } from "@qino/qino/tests";
 
 import { at, secret, uri, valid } from "../lib/totp.ts";
 

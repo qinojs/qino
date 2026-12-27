@@ -129,7 +129,7 @@ async function list(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<st
   <td>${used ? "◼" : ""}
   <td>${row.access?"◼":""}
   <td>
-    <button data-delete="${row.id}" class=u2-unstyle u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`;
+    <button data-delete="${row.id}" class=u2-unstyle aria-label="${t`Delete`}" u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`;
   });
 
   return html.async`

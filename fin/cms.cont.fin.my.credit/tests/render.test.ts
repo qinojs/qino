@@ -1,6 +1,5 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
-import { assertStringIncludes, fakeT, testContext } from "@qino/qino/tests";
+import { assertEquals, assertRejects, assertStringIncludes, fakeT, testContext } from "@qino/qino/tests";
 import { add } from "@qino/qino/fin.payment.credit";
 
 import { asUser, users, withFinApp } from "../../tests/app.ts";

@@ -121,7 +121,7 @@ function phone(p: Row, labels: Record<string, string>) {
     <td>
       ${p.main ? "" : html`<button type=button class=u2-unstyle data-main="${p.address}" title="${labels.main}">★</button>`}
       <button type=button class=u2-unstyle data-test="${p.address}" title="${labels.test}"><u2-ico icon=send>➤</u2-ico></button>
-      <button type=button class=u2-unstyle data-delete="${p.address}" u2-confirm="${labels.del}"><u2-ico icon=delete>✕</u2-ico></button>`;
+      <button type=button class=u2-unstyle data-delete="${p.address}" aria-label="${labels.del}" u2-confirm="${labels.del}"><u2-ico icon=delete>✕</u2-ico></button>`;
 }
 
 /** A number someone claimed but has not proven yet — it belongs to no user until they do. */

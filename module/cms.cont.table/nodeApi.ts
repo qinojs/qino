@@ -27,7 +27,7 @@ export default async function (node: Node, vars: Record<string, unknown>): Promi
     node.settings.rows(Math.max(1, rows - 1));
   }
 
-  if ($do === "rowAddAfter") {
+  if ($do === "rowAddAfter" && rows < 300) { // at the maximum the last row would drop out of sight
     const after = reverse ? rows - 2 - row : row;
     for (let r = rows - 1; r > after; r--)
       for (let c = 0; c < cols; c++) await move(`${r}_${c}`, `${r + 1}_${c}`, true);
@@ -40,7 +40,7 @@ export default async function (node: Node, vars: Record<string, unknown>): Promi
     node.settings.cols(Math.max(1, cols - 1));
   }
 
-  if ($do === "colAddRight") {
+  if ($do === "colAddRight" && cols < 15) {
     for (let r = 0; r < rows; r++)
       for (let c = cols - 1; c > col; c--) await move(`${r}_${c}`, `${r}_${c + 1}`, true);
     node.settings.cols(cols + 1);

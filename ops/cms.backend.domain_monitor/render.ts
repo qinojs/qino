@@ -369,7 +369,7 @@ export function rowHtml(row: DomainRow, pageUrl: URL): HtmlString {
         ><button class=u2-unstyle data-action=expect data-domain="${domain}" data-expect="${row.expect}" title="${
     row.expect ? `Expected in body: ${row.expect}` : "Expect text in the body"
   }"><u2-ico icon=edit>✎</u2-ico></button
-        ><button class=u2-unstyle data-action=delete data-domain="${domain}" u2-confirm="Delete ${domain}?"><u2-ico icon=delete>✕</u2-ico></button>`;
+        ><button class=u2-unstyle data-action=delete data-domain="${domain}" title=Delete u2-confirm="Delete ${domain}?"><u2-ico icon=delete>✕</u2-ico></button>`;
 }
 
 async function renderDetail(node: Node, ctx: Ctx, domain: string) {

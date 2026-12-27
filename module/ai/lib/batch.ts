@@ -61,7 +61,11 @@ function* chunks(items: BatchItem[]) {
 export async function batch(app: App, capability: string, { owner, items }: { owner: string; items: BatchItem[] }, opts: Opts = {}): Promise<void> {
   let rest = items;
   const usr = requestStorage.getStore()?.userId ?? 0;
-  const largest = items.reduce((a, b) => size(a) >= size(b) ? a : b, items[0]);
+  let largest = items[0], most = 0;
+  for (const item of items) {
+    const n = size(item);
+    if (n > most) largest = item, most = n;
+  }
   for (const candidate of largest ? await candidates(app, capability, largest.input, opts) : []) {
     const api = apis(app)[candidate.type];
     if (!api || !adapters(app)[candidate.type]?.[capability]) continue;

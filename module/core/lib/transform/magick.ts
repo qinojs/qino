@@ -33,8 +33,6 @@ export async function avifSupported(): Promise<boolean> {
   if (!await available()) return _avifSupported = false;
   _avifSupported = await sys.command(_convertCmd, {
     args: ['-list', 'format'],
-    stdout: 'piped',
-    stderr: 'piped',
   }).then(({ stdout }) => dec.decode(stdout).toUpperCase().includes('AVIF'), () => false);
   return _avifSupported;
 }
@@ -72,8 +70,6 @@ export async function run(input: string, args: string[], output: string, opts: {
   const { code, stderr, stdout } = await limited(() => sys.command(_convertCmd, {
     args: [...opts.preArgs ?? [], input, '-auto-orient', ...args, output],
     signal: opts.signal,
-    stdout: 'piped',
-    stderr: 'piped',
   }));
   if (code !== 0) {
     const msg = dec.decode(stderr).trim() || dec.decode(stdout).trim() || `exit code ${code}`;
@@ -87,8 +83,6 @@ export async function identify(input: string, format: string, signal?: AbortSign
   const { code, stdout, stderr } = await sys.command(_identifyCmd, {
     args: [..._identifyArgs, '-format', format, await typed(`${input}[0]`)],
     signal,
-    stdout: 'piped',
-    stderr: 'piped',
   });
   const out = dec.decode(stdout).trim();
   if (code !== 0 && !out) throw new Error(`ImageMagick error: ${dec.decode(stderr).trim() || `exit code ${code}`}`);

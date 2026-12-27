@@ -78,12 +78,12 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
 
   // Replace an existing image with the edited version (keeps the filename).
   app.on("route", ({ ctx }) => {
-    if (ctx.req.method !== "POST" || !ctx.req.url.search) return;
+    if (ctx.req.method !== "POST" || !ctx.req.query.file_id) return;
     return (async () => {
       const upload = await ctx.req.files.editedImage;
       if (!upload) return;
 
-      const fileId = Number(ctx.req.query.file_id ?? 0);
+      const fileId = Number(ctx.req.query.file_id);
       const page = isTrustedOrigin(ctx.req) && await writablePage(ctx, fileId);
       if (!page) { ctx.res.status = 403; throw new Output({ error: "not allowed" }); }
 

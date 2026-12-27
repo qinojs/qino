@@ -43,7 +43,7 @@ export async function report(app: App, since: number, last: number) {
     LIMIT ${MAX}`;
   const deno = await import(qinoUrl + "deno.json", { with: { type: "json" } }).catch(() => ({ default: {} }));
   const git = qinoUrl.startsWith("file:")
-    ? await sys.command("git", { args: ["rev-parse", "HEAD"], cwd: fileURLToPath(qinoUrl), stdout: "piped", stderr: "null" }).catch(() => null)
+    ? await sys.command("git", { args: ["rev-parse", "HEAD"], cwd: fileURLToPath(qinoUrl), stderr: "null" }).catch(() => null)
     : null;
   return {
     url: await app.url().catch(() => ""),

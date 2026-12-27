@@ -94,7 +94,7 @@ export function renderRows(rows: Row[], labels: Record<"root" | "orphan" | "shad
       <td>${row.root ? badge(labels.root) : ""}${row.kind === "orphan" ? badge(labels.orphan, true) : ""}${
     row.shadowed ? badge(labels.shadowed, true) : ""}${row.kind === "external" ? badge(labels.external) : ""}${
     row.href ? html`<a href="${row.href}" target=_blank>${row.title || row.href}</a>` : ""}
-      <td>${row.root ? "" : html`<button data-delete="${row.request}" class=u2-unstyle u2-confirm="${labels.confirm}"><u2-ico icon=delete>✕</u2-ico></button>`}`)}`;
+      <td>${row.root ? "" : html`<button data-delete="${row.request}" class=u2-unstyle aria-label="${labels.confirm}" u2-confirm="${labels.confirm}"><u2-ico icon=delete>✕</u2-ico></button>`}`)}`;
 }
 
 /** The list part. Search, sort, filter and writes come from the browser as vars (like

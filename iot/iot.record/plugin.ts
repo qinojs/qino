@@ -38,8 +38,9 @@ export async function init(app: App, { signal }: { signal: AbortSignal }): Promi
     for (const [provider, group] of Map.groupBy(points, (point) => point.provider)) {
       if (!enabled.has(provider)) continue;
       entities(app, provider).then((current) => {
+        const byId = new Map(current.map((entity) => [entity.id, entity]));
         for (const point of group) {
-          const entity = current.find((entity) => entity.id === point.entity) ?? null;
+          const entity = byId.get(point.entity) ?? null;
           capture(point, entity, updated(entity));
         }
       }).catch(fail);

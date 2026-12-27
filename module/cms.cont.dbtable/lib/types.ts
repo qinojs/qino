@@ -5,7 +5,7 @@ import { policyOf, sanitizeHtml } from "@qino/qino/cms";
 
 import { parentOf } from "./query.ts";
 
-import type { App } from "@qino/qino";
+import type { App, DbFile } from "@qino/qino";
 import type { Field } from "./query.ts";
 
 type Type = {
@@ -37,6 +37,7 @@ const asDate = (f: Field, v: unknown) =>
 
 /** The file a field points at, undefined if there is none. */
 const fileOf = async (v: unknown, app: App) => Number(v) ? (await app.dbFiles.file(Number(v))).exists() : undefined;
+const fileLink = async (file: DbFile) => `<a href="${hee(await file.url())}" target=_blank>${hee(file.name)}</a>`;
 
 const text: Type = { read: (_f, v) => hee(v), edit: (f, v) => input(f, v) };
 
@@ -128,14 +129,14 @@ const types: Record<string, Type> = {
   file: {
     async read(_f, v, app) {
       const file = await fileOf(v, app);
-      return file ? `<a href="${hee(await file.url())}" target=_blank>${hee(file.name)}</a>` : "";
+      return file ? fileLink(file) : "";
     },
     async edit(f, v, app) {
       const file = await fileOf(v, app);
       if (!file) return fileTile(f, app, "", [72, 48]);
       const ext = file.name.match(/\.(\w{1,5})$/)?.[1] ?? "";
       const doc = `<u2-ico icon=description>📄</u2-ico>${ext ? `<span class=-ext>${hee(ext)}</span>` : ""}`;
-      return fileTile(f, app, doc, [72, 48], await types.file.read(f, v, app));
+      return fileTile(f, app, doc, [72, 48], await fileLink(file));
     },
   },
 };

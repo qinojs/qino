@@ -99,7 +99,7 @@ function ranges(app: App, font: DbFile): string | null {
   fs.bytes(font.path).then((bytes) => {
     const { wght, wdth } = fontAxes(bytes);
     files.set(font.path, (wght ? `font-weight:${wght.join(" ")};` : "") + (wdth ? `font-stretch:${wdth.join("% ")}%;` : ""));
-  }).catch(() => {});
+  }).catch(() => files.set(font.path, "")); // unreadable: as a static font
   return null;
 }
 

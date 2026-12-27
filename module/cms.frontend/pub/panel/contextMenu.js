@@ -1,9 +1,9 @@
 /* Context menu on the page tree (panel shadow root). Block-level items live in inline/contextMenu.js. */
 import { globalContextMenu } from '@qino/pub/c1/contextMenu.mjs';
 import { api } from '@qino/pub/api.js';
-import { t } from '../js/t.js';
 import { ctx } from '@qino/pub/qino.js';
 
+import { t } from '../js/t.js';
 import { dialog } from '../inline/inline.js';
 import { showSettings } from './contentMenu.js';
 
@@ -36,19 +36,14 @@ addItem(t`Rename`, 'pencil', {
 addItem(t`Copy`, 'copy', {
   async onclick() {
     const node = cms.Tree.getNodeById(this.lastPid);
+    const copy = (vars) => api.cms.node(node.data.id).copy.post(vars).then(() => {
+      cms.Tree.reloadChildren(cms.Tree.parent(node));
+    });
     dialog(await t`Copy page "${node.data.title}"?`,'',[
       {
-        title:t`Copy page`,action(){
-          api.cms.node(node.data.id).copy.post().then(() => {
-            cms.Tree.reloadChildren(cms.Tree.parent(node));
-          });
-        }
+        title:t`Copy page`,action(){ copy(); }
       },{
-        title:t`including subpages`,action(){
-          api.cms.node(node.data.id).copy.post({ deep: true }).then(() => {
-            cms.Tree.reloadChildren(cms.Tree.parent(node));
-          });
-        }
+        title:t`including subpages`,action(){ copy({ deep: true }); }
       },{
         title:t`Cancel`
       }

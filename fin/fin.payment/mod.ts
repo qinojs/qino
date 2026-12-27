@@ -104,7 +104,7 @@ export async function create(
   if (!selected) throw new Error(`payment provider not available: ${name}`);
   const waiting = selected.slip && opt.ref ? await app.db.one`SELECT id FROM payment
     WHERE ref = ${opt.ref} AND provider = ${name} AND COALESCE(method, '') = ${method ?? ""}
-      AND status IN ('pending', 'processing') ORDER BY id DESC` : undefined;
+      AND status IN ('pending', 'processing') ORDER BY id DESC LIMIT 1` : undefined;
   if (waiting != null) return { id: Number(waiting), redirect: (await urls(app, Number(waiting))).pay };
   const id = await insert(app, opt, {
     direction: "in",

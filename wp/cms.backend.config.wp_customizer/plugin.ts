@@ -113,7 +113,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <a href="${previewUrl}" target=_blank style="color:inherit;font-size:.85em">Open ↗</a>
         </span>
       </div>
-      <iframe id=wp-customizer-frame class=wp-preview-frame src="${previewUrl}"></iframe>
+      <iframe id=wp-customizer-frame class=wp-preview-frame title="${t`Live Preview`}" src="${previewUrl}"></iframe>
     </div>
   </div>`;
 }

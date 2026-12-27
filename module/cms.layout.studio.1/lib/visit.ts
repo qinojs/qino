@@ -77,9 +77,9 @@ async function get(app: App, url: string, kind: RegExp) {
 async function page(app: App, url: string) {
   const { type, bytes } = await get(app, url, /html/);
   const [, charset] = `${type} ${new TextDecoder("latin1").decode(bytes.subarray(0, 2048))}`.match(/charset\s*=\s*["']?([\w-]+)/i) ?? [];
-  let decoder = new TextDecoder();
-  try { decoder = new TextDecoder(charset); } catch { /* a charset nobody knows */ }
-  return scan(decoder.decode(bytes), url);
+  let dec;
+  try { dec = new TextDecoder(charset); } catch { /* a charset nobody knows */ dec = new TextDecoder(); }
+  return scan(dec.decode(bytes), url);
 }
 
 /** What a website is about, from its page at `url` and the first ones it leads to, and its logo as a data url. */

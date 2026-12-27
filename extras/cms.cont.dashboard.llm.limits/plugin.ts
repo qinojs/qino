@@ -88,7 +88,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     const tip = html.async`${Math.round(p)} % ${t`used`}${time === undefined ? "" : html.async` · ${Math.round(time)} % ${t`of the time passed`}`}${w.resets > 0 ? html.async` · ${t`resets`} ${until(w.resets)}` : ""}`;
     return html.async`${heading ? html`<li class=-group>${w.group}</li>` : ""}<li class=${pace(p, time)} title="${tip}">
       <span class=-label>${w.label}</span>
-      <div class=-bar role=meter aria-valuemin=0 aria-valuemax=100 aria-valuenow=${p} aria-valuetext="${tip}" style="--used:${p}%${time === undefined ? "" : `;--time:${time}%`}">${time === undefined ? "" : html`<small class=-left aria-hidden=true>${left(w.resets)}</small>`}</div>
+      <div class=-bar role=meter aria-label="${w.label}" aria-valuemin=0 aria-valuemax=100 aria-valuenow=${p} aria-valuetext="${tip}" style="--used:${p}%${time === undefined ? "" : `;--time:${time}%`}">${time === undefined ? "" : html`<small class=-left aria-hidden=true>${left(w.resets)}</small>`}</div>
     </li>`;
   };
   return html.async`<article class=u2-card>

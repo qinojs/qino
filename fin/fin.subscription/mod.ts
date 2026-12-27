@@ -42,7 +42,7 @@ export async function plan(app: App, values: {
 
 /** Take a plan from the catalog — only one no subscription is on. Resolves whether it went. */
 export async function removePlan(app: App, id: number): Promise<boolean> {
-  if (await app.db.one`SELECT 1 FROM subscription WHERE plan_id = ${id}`) return false;
+  if (await app.db.one`SELECT 1 FROM subscription WHERE plan_id = ${id} LIMIT 1`) return false;
   await app.db.table("subscription_plan").delete(id);
   return true;
 }
@@ -161,7 +161,7 @@ export async function update(app: App, id: number, values: Values): Promise<void
 
 /** Throw away a subscription never billed: a mistake; one billed is canceled instead. Resolves whether it went. */
 export async function remove(app: App, id: number): Promise<boolean> {
-  if (await app.db.one`SELECT 1 FROM subscription_invoice WHERE subscription_id = ${id}`) return false;
+  if (await app.db.one`SELECT 1 FROM subscription_invoice WHERE subscription_id = ${id} LIMIT 1`) return false;
   await app.db.table("subscription").delete(id);
   return true;
 }

@@ -58,7 +58,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const s = await stats(node.app);
   const row = (label: unknown, usedPct: number, cls: string, val: string, tip: unknown) => html.async`<li class=${cls} title="${tip}">
     <span class=-label>${label}</span>
-    <div class=-bar role=meter aria-valuemin=0 aria-valuemax=100 aria-valuenow=${Math.round(usedPct)} aria-valuetext="${tip}" style="--used:${usedPct.toFixed(1)}%"></div>
+    <div class=-bar role=meter aria-label="${label}" aria-valuemin=0 aria-valuemax=100 aria-valuenow=${Math.round(usedPct)} aria-valuetext="${tip}" style="--used:${usedPct.toFixed(1)}%"></div>
     <span class=-val>${val}</span>
   </li>`;
 

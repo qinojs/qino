@@ -8,7 +8,7 @@ export const available = probe('scour', ['--version']);
 export async function run(input: string, output: string, precision: number, signal?: AbortSignal): Promise<boolean> {
   const { code } = await sys.command('scour', {
     args: ['-i', input, '-o', output, `--set-precision=${precision}`, '--enable-comment-stripping', '--indent=none', '--quiet'],
-    signal, stdout: 'piped', stderr: 'piped',
+    signal,
   });
   return code === 0;
 }

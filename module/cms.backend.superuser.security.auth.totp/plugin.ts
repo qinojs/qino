@@ -60,7 +60,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     <td>${u2.el.time(r.created)}
     <td>${u2.el.time(r.last_used)}
     <td><form data-forget=${r.id} data-usr=${r.usr_id}>
-      <button class=u2-unstyle u2-confirm="Remove this authenticator app?"><u2-ico icon=delete>✕</u2-ico></button>
+      <button class=u2-unstyle aria-label=Remove u2-confirm="Remove this authenticator app?"><u2-ico icon=delete>✕</u2-ico></button>
     </form>`);
 
   const setup = started

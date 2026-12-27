@@ -107,11 +107,11 @@ export function init(app: App, { signal }: { signal: AbortSignal }) {
     // Replace an existing video with the rendered export (keeps the filename).
     if (ctx.req.method === "POST" && ctx.req.appPath === name && ctx.req.url.search) {
       return (async () => {
-        const upload = await ctx.req.files.editedVideo;
-        if (!upload) return;
-
         const fileId = Number(ctx.req.query.file_id ?? 0);
         if (!isTrustedOrigin(ctx.req) || !await isWritable(ctx, fileId)) throw new Output({ error: "not allowed" }, { status: 403 });
+
+        const upload = await ctx.req.files.editedVideo;
+        if (!upload) return;
 
         const dbFile = await app.dbFiles.file(fileId);
         upload.name = dbFile.name || upload.name; // preserve file name

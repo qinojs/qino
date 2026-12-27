@@ -7,8 +7,6 @@ export function git(dir: string, args: string[], timeout = 30_000): Promise<{ ok
   return sys.command("git", {
     args: ["-C", dir, ...args],
     env: { GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "true", GIT_OPTIONAL_LOCKS: "0" },
-    stdout: "piped",
-    stderr: "piped",
     signal: AbortSignal.timeout(timeout),
   }).then(({ success, stdout, stderr }) => ({ ok: success, out: (DEC.decode(stdout) + DEC.decode(stderr)).trim() }),
     (e) => ({ ok: false, out: errMsg(e) }));

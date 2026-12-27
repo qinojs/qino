@@ -1,7 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
 import { App, Ctx, fs, requestStorage, sql } from "@qino/qino";
+import { assertEquals, assertRejects } from "@qino/qino/tests";
 
 import { tableEntriesCopyTo } from "../lib/Spaces.ts";
 import { ensureView, historicalViews, versedTables } from "../lib/Vers.ts";

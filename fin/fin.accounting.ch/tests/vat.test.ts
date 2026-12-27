@@ -1,7 +1,7 @@
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
 import { today } from "@qino/qino/fin";
 import { cancel, create, issue, writeOff } from "@qino/qino/fin.invoice";
+import { assertEquals } from "@qino/qino/tests";
 
 import { withFinApp } from "../../tests/app.ts";
 import { vatReturn } from "../mod.ts";

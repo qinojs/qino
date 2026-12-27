@@ -28,7 +28,8 @@ export default async function (widget, { node, signal }) {
   const now = Number(settings.task ?? 0);
   // to choose from: the open tasks one sees that have tasks below, as a tree, the one set even if it isn't among them;
   // mostly a page gets a branch of its own, so making one comes first
-  const below = Map.groupBy(list, (task) => list.some((up) => up.id === task.parent_id) ? task.parent_id : 0);
+  const ids = new Set(list.map((task) => task.id));
+  const below = Map.groupBy(list, (task) => ids.has(task.parent_id) ? task.parent_id : 0);
   const options = [], current = list.find((task) => task.id === now);
   const walk = (parent, depth) => {
     for (const task of below.get(parent) ?? []) {

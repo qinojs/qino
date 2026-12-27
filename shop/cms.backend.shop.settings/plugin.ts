@@ -82,7 +82,7 @@ async function general(node: Node, ctx: Ctx): Promise<HtmlString> {
       <td><select name=country><option>${ids.map((id) => html`<option value="${id}" ${id === here ? "selected" : ""}>${name(id)}`)}</select>
     <tr><th>${t`Prices include VAT`}
       <td><input type=checkbox name=taxIncluded ${taxIncl !== false ? "checked" : ""}>
-    ${identity ? html.async`<tr><th>${t`Address`}<td><a href="${identity.url()}">${identity.showTitle()}</a>` : ""}
+    ${identity ? html.async`<tr><th>${t`Address`}<td><a href="${identity.url()}">${identity.page().then((page) => page.showTitle())}</a>` : ""}
   </table>
 </div>`;
 }

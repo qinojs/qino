@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "@qino/qino/tests";
 
 import { withFinApp } from "../../tests/app.ts";
 import { addDays, addMonths, fromMinor, mainCurrency, nameOf, partyOf, toMinor } from "../mod.ts";

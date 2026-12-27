@@ -25,7 +25,7 @@ export async function renderList(app: App, rows: Listed[]): Promise<HtmlString> 
       <td>${row.last ? last(row.last) : "–"}
       <td><input type=checkbox data-set=active${row.active ? " checked" : ""}>
       <td><input type=checkbox data-set=test${row.test ? " checked" : ""}>
-      <td><button data-delete class=u2-unstyle u2-confirm="${tConfirm}"><u2-ico icon=delete>✕</u2-ico></button>`);
+      <td><button data-delete class=u2-unstyle aria-label="${tConfirm}" u2-confirm="${tConfirm}"><u2-ico icon=delete>✕</u2-ico></button>`);
   return html`<thead><tr>${labels.map((label) => html`<th>${label}`)}<th width=40>
 <tbody>${trs.length ? trs : html`<tr><td colspan=8>${tNone}`}`;
 }

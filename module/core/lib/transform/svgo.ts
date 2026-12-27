@@ -8,7 +8,7 @@ export const available = probe('svgo', ['--version']);
 export async function run(input: string, output: string, precision: number, signal?: AbortSignal): Promise<boolean> {
   const { code } = await sys.command('svgo', {
     args: ['-q', '-i', input, '-o', output, '-p', String(precision), '--multipass'],
-    signal, stdout: 'piped', stderr: 'piped',
+    signal,
   });
   return code === 0;
 }

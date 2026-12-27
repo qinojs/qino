@@ -52,7 +52,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
     mainCurrency(app),
   ]);
   const names = new Map(users.map((u) => [Number(u.id), nameOf(u)]));
-  const due = all.filter((s) => renews(s, until));
+  const due = all.filter((s) => renews(s, until)), byPlan = Map.groupBy(all, (s) => Number(s.plan_id));
   return html.async`<div class=u2-flex>
   <div class=u2-card>
     <div class=-head>${t`Subscriptions`}</div>
@@ -114,7 +114,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
       <td><a href="${backend.toUrl(pageUrl, { plan: p.id })}">${p.name}</a>
       <td style="text-align:end">${money(p.price, p.currency)}
       <td>${every(app, p.interval_unit, p.interval_count)}
-      <td>${all.filter((s) => Number(s.plan_id) === Number(p.id)).length}×`)}</table>` : ""}
+      <td>${byPlan.get(Number(p.id))?.length ?? 0}×`)}</table>` : ""}
     <form class=u2-stack data-plan>
       <u2-fields>
         ${t`Name`} <input name=name required placeholder="Hosting Light">

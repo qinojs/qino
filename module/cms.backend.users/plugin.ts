@@ -193,7 +193,7 @@ function mailAddressOf(username: string) {
 async function contactsCard(node: Node, usrId: number) {
   const { db, t } = node.app;
   const types = contactTypes();
-  const [rows, makeMain] = await Promise.all([contacts(db, usrId), t`Make main`]);
+  const [rows, makeMain, tDelete] = await Promise.all([contacts(db, usrId), t`Make main`, t`Delete`]);
 
   return html.async`
     <div class=-head>${t`Contacts`}</div>
@@ -210,7 +210,7 @@ async function contactsCard(node: Node, usrId: number) {
           <td>${row.main
             ? "★"
             : html`<button class=u2-unstyle data-main="${row.type}:${row.address}" title="${makeMain}">☆</button>`}
-          <td><button class=u2-unstyle data-contact-delete="${row.type}:${row.address}" u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`)
+          <td><button class=u2-unstyle data-contact-delete="${row.type}:${row.address}" aria-label="${tDelete}" u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`)
         : html.async`<tr><td colspan=4>${t`No contact yet — this user cannot be reached.`}`}
     </table>
     <form class="-body u2-stack" data-contact-add>

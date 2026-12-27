@@ -129,5 +129,5 @@ function chat(c: Row, labels: Record<string, string>) {
     <td>
       <button type=button class=u2-unstyle data-test="${c.id}" title="${labels.test}"><u2-ico icon=send>➤</u2-ico></button>
       <button type=button class=u2-unstyle data-delete="${c.id}"
-        u2-confirm="${labels.del}"><u2-ico icon=delete>✕</u2-ico></button>`;
+        aria-label="${labels.del}" u2-confirm="${labels.del}"><u2-ico icon=delete>✕</u2-ico></button>`;
 }

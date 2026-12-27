@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assert } from "@std/assert";
 import { toTools } from "@qino/qino";
+import { assert } from "@qino/qino/tests";
 
 import { withFinApp } from "./app.ts";
 

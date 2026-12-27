@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { create, document } from "@qino/qino/fin.invoice";
+import { assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
 import { backendNode, inRequest, withFinApp } from "../../tests/app.ts";
 import { cms } from "../plugin.ts";

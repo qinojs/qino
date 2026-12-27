@@ -40,7 +40,7 @@ export function limitFiles(app: App, usage: Usage, mb: () => number, full: strin
     const bytes = (usage.bytes ?? 0) + Number(size);
     if (bytes <= mb() * MB) return void (usage.bytes = bytes);
     // the bytes are already in place; no row will name them
-    if (!await app.db.one`SELECT 1 FROM file WHERE md5 = ${md5}`) await rm(`${app.dir}data/core/file/${md5}`, { force: true });
+    if (!await app.db.one`SELECT 1 FROM file WHERE md5 = ${md5} LIMIT 1`) await rm(`${app.dir}data/core/file/${md5}`, { force: true });
     throw new Output({ error: full }, { status: 507 });
   };
   app.db.on("table:insert-before", check);

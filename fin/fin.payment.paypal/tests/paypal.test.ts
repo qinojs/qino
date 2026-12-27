@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
 import { create, refund, sync } from "@qino/qino/fin.payment";
+import { assertEquals } from "@qino/qino/tests";
 
 import { withFinApp } from "../../tests/app.ts";
 import { withFetch } from "../../tests/fetch.ts";

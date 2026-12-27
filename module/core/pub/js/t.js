@@ -96,10 +96,14 @@ function adopt(saved) {
 }
 
 function refresh() {
-  const entries = Object.entries(stored).filter(([, m]) => Object.keys(m).length);
-  if (!entries.length) return;
-  Promise.all(entries.map(([ns, m]) => fetchTexts(ns, Object.keys(m)).then((map) => [ns, map]))).then((all) => {
-    for (const [ns, map] of all) Object.assign(stored[ns] ??= Object.create(null), map);
+  const calls = [];
+  for (const ns in stored) {
+    const texts = Object.keys(stored[ns]);
+    if (texts.length) calls.push(fetchTexts(ns, texts).then((map) => [ns, map]));
+  }
+  if (!calls.length) return;
+  Promise.all(calls).then((all) => {
+    for (const [ns, map] of all) Object.assign(stored[ns], map);
     at = Date.now();
     save();
   }).catch(() => {});

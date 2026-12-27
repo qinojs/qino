@@ -36,14 +36,14 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   ${email}
   <input name=email type=text value="${email}" autocomplete=username readonly hidden>
   <input type=hidden name=csrfToken value="${csrfToken}">
-  ${saveLogin ? "" : html`<input name=pw type=password autocomplete=current-password>`}
+  ${saveLogin ? "" : html.async`<input name=pw type=password aria-label="${t`Password`}" autocomplete=current-password>`}
   <button name=core_login>${t`Log in`}</button>
 </form>\n`);
   }
 
   if (!out.length) return html.raw("");
   return html.async`<div>
-    ${ctx.loginError && ctx.loginError !== "pending" ? html.async`<div class=loginError>${t`Your login attempt failed`}</div>` : ""}
+    ${ctx.loginError && ctx.loginError !== "pending" ? html.async`<div class=loginError role=alert>${t`Your login attempt failed`}</div>` : ""}
     ${out}
   </div>`;
 }

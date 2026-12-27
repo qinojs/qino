@@ -154,7 +154,7 @@ export async function list(node: Node, { vars = {} }: { vars?: Record<string, un
         <td class=-num>${mark(row)}
         ${cells(row)}
         <td><button class=u2-unstyle data-edit title="${t`Edit`}"><u2-ico icon=edit>✎</u2-ico></button>
-          <button class=u2-unstyle data-delete="${row.id}" u2-confirm="${t`Delete entry?`}"><u2-ico icon=delete>✕</u2-ico></button>`
+          <button class=u2-unstyle data-delete="${row.id}" aria-label="${t`Delete`}" u2-confirm="${t`Delete entry?`}"><u2-ico icon=delete>✕</u2-ico></button>`
   )}
       ${!rows.length ? html.async`<tr><td colspan="${names.length + 3}">${t`No entries.`}` : ""}
     </tbody>

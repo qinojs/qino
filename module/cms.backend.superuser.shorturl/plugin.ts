@@ -67,7 +67,7 @@ async function table(node: Node, { rows, sort, dir, page, pages, total }: Awaite
       <td style="text-align:right">${Number(row.hits)}
       <td>${u2.el.time(row.last, { narrow: true })}
       <td>${row.expires == null ? html`<small>${tNever}</small>` : u2.el.time(row.expires, { narrow: true })}
-      <td><button data-delete="${row.code}" class=u2-unstyle u2-confirm="${tConfirm}"><u2-ico icon=delete>✕</u2-ico></button>`;
+      <td><button data-delete="${row.code}" class=u2-unstyle aria-label="${tConfirm}" u2-confirm="${tConfirm}"><u2-ico icon=delete>✕</u2-ico></button>`;
   });
 
   // clicking a column sorts by it; clicking the sorted one turns it around

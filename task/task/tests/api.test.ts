@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { App, fs, invoke, Output, requestStorage, toTools } from "@qino/qino";
+import { App, fs, invoke, type Output, requestStorage, toTools } from "@qino/qino";
 import { assertEquals, assertRejects, testContext } from "@qino/qino/tests";
 
 import { add, get, link, links, set, unlink } from "../mod.ts";

@@ -85,7 +85,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
         <form method=post style="display:inline-flex;gap:.35rem;align-items:center">${node.cms.formFields(node)}
           <button name=ping_hook value="${h.id}">Ping</button>
           <button name=toggle_hook value="${h.id}" class=u2-unstyle>${h.active ? "Pause" : "Resume"}</button>
-          <button name=delete_hook value="${h.id}" class="u2-unstyle -danger">×</button>
+          <button name=delete_hook value="${h.id}" class="u2-unstyle -danger" aria-label=Delete>×</button>
         </form>
     </tr>`;
   });

@@ -1,6 +1,5 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
-import { fakeSettings } from "@qino/qino/tests";
+import { assertEquals, assertRejects, fakeSettings } from "@qino/qino/tests";
 
 import { paymentProvider as saferpay } from "../plugin.ts";
 

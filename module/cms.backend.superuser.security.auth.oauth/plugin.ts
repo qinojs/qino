@@ -221,7 +221,7 @@ async function links(app: App, csrf: string) {
       <input type=hidden name=csrfToken value="${csrf}">
       <input type=hidden name=provider value="${r.provider}">
       <input type=hidden name=sub value="${r.sub}">
-      <button class=u2-unstyle name=oauth_unlink value=1 u2-confirm="Unlink ${r.username ?? r.provider}?"><u2-ico icon=delete>✕</u2-ico></button>
+      <button class=u2-unstyle name=oauth_unlink value=1 aria-label=Unlink u2-confirm="Unlink ${r.username ?? r.provider}?"><u2-ico icon=delete>✕</u2-ico></button>
     </form>`);
 
   return html`<div class=u2-card style="flex:1 1 100%">

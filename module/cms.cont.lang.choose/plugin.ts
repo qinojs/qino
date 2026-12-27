@@ -52,7 +52,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const label = (l: string) => longText ? (LANG_NAMES[l] ?? l) : l;
 
   if (type === "select") {
-    return html.async`<select aria-label="Languages">${langs.map((l) =>
+    return html.async`<select aria-label="${node.app.t`Languages`}">${langs.map((l) =>
       html.async`<option${l === ctx.lang ? " selected" : ""} value="${page.url(l)}" lang="${l}" class="-${l}">${label(l)}`
     )}</select>`;
   }
@@ -68,7 +68,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     return html`<li><a href="${await page.url(l)}" class="${cls}" lang="${l}" hreflang="${l}"${ariaLabel}${ariaCurrent}><span>${label(l)}</span></a>`;
   }));
 
-  return html`<nav aria-label=Languages><ul>${items}</ul></nav>`;
+  return html.async`<nav aria-label="${node.app.t`Languages`}"><ul>${items}</ul></nav>`;
 }
 
 export const cms = {

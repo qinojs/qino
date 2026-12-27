@@ -41,6 +41,7 @@ export async function list(node: Node | null, { ctx, vars }: { ctx: Ctx; vars?: 
     FROM usr WHERE (${sh.where}${byContact})${grpFilter}${superFilter} ORDER BY ${sh.order}, id LIMIT 200`;
 
   const pageUrl = node ? await (await node.page()).url() : "";
+  const [tEdit, tDelete] = await Promise.all([ctx.app.t`Edit`, ctx.app.t`Delete`]);
   const loginAsTd = canLoginAs
     ? html.raw('<td class=-loginAs><button class=u2-unstyle aria-label="Login as user"><u2-ico icon=switch_account>⇄</u2-ico></button>')
     : "";
@@ -62,11 +63,11 @@ export async function list(node: Node | null, { ctx, vars }: { ctx: Ctx; vars?: 
   <td> ${u2.el.time(vs.last_online)}
     ${loginAsTd}
   <td>
-    <a href="${detailUrl}">
+    <a href="${detailUrl}" aria-label="${tEdit}">
       <u2-ico icon=edit>🖉</u2-ico>
     </a>
   <td class=-delete>
-    <button class=u2-unstyle u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`);
+    <button class=u2-unstyle aria-label="${tDelete}" u2-confirm><u2-ico icon=delete>✕</u2-ico></button>`);
   }
 
   if (rows.length === 200) parts.push(html.async`\n<tr><td colspan=11>${ctx.app.t`Only the first 200 results are shown.`}`);

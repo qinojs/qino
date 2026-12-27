@@ -203,8 +203,6 @@ async function runInstall(platform: Platform, bin: Binary) {
   try {
     const { stdout, stderr, code } = await sys.command(prog, {
       args,
-      stdout: "piped",
-      stderr: "piped",
     });
     const out = DECODER.decode(stdout).trim();
     const err = DECODER.decode(stderr).trim()
@@ -241,8 +239,6 @@ async function resolveVersion(bin: Binary) {
     try {
       const { code, stdout, stderr } = await sys.command(entry.cmd, {
         args: entry.args,
-        stdout: "piped",
-        stderr: "piped",
       });
       if (code !== 0) continue;
       const out = DECODER.decode(stdout).trim() || DECODER.decode(stderr).trim(); // pdftotext -v prints to stderr

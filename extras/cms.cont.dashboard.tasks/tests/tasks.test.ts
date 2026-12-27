@@ -6,7 +6,7 @@ import { cms, pick } from "../plugin.ts";
 import type { Task } from "@qino/qino/task";
 
 const task = (o: Partial<Task>): Task => ({
-  id: 1, parent_id: 0, usr_id: 2, title: "", description: "", due: "", repeat: "", priority: 0, estimate: 0,
+  id: 1, parent_id: 0, usr_id: 2, title: "", description: "", start: "", due: "", repeat: "", priority: 0, estimate: 0,
   done: 0, created: 0, created_by: 2, changed: 0, changed_by: 2, deleted: 0, ...o,
 });
 const TASKS = [

@@ -1,7 +1,6 @@
 import { test } from "node:test";
-import { assertEquals, assertNotEquals } from "@std/assert";
 import { Db, pwVerify, requestStorage } from "@qino/qino";
-import { fakeT, ticketDbSchema as ticketSchema } from "@qino/qino/tests";
+import { assertEquals, assertNotEquals, fakeT, ticketDbSchema as ticketSchema } from "@qino/qino/tests";
 import { issue } from "@qino/qino/ticket";
 
 import * as plugin from "../plugin.ts";

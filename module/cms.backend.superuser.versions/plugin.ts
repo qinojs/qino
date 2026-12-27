@@ -59,7 +59,7 @@ async function render(node: Node) {
     .map((s) => html.async`<tr>
         <td>${s.space}
         <td>${s.time_created}
-        <td><button class=-del-space data-space="${s.space}" u2-confirm="${t`Delete space ${s.space} (draft + its history)?`}">✕</button>`);
+        <td><button class=-del-space data-space="${s.space}" aria-label="${t`Delete`}" u2-confirm="${t`Delete space ${s.space} (draft + its history)?`}">✕</button>`);
   const spacesBox = html.async`
 <div class=u2-card>
   <div class=-head>${t`Spaces`}</div>

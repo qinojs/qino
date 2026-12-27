@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { assertEquals, assertStringIncludes } from "@std/assert";
 import { book } from "@qino/qino/fin.accounting";
+import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
 import { strFromU8, unzipSync } from "fflate";
 
 import { backendNode, inRequest, withFinApp } from "../../tests/app.ts";

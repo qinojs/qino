@@ -6,7 +6,7 @@ import type { Order } from "@qino/qino/cms.shop";
 
 /** The invoice of an order, if it has one. */
 const invoiceOf = async (app: App, order: Order): Promise<number | undefined> => {
-  const id = await app.db.one`SELECT id FROM invoice WHERE ref = ${refOf(Number(order.$id))} AND type = ${"invoice"} ORDER BY id DESC`;
+  const id = await app.db.one`SELECT id FROM invoice WHERE ref = ${refOf(Number(order.$id))} AND type = ${"invoice"} ORDER BY id DESC LIMIT 1`;
   return id == null ? undefined : Number(id);
 };
 

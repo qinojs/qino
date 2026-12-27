@@ -114,7 +114,7 @@ export async function save(app: App, name: string, values: Values = {}): Promise
     const of = await get(app, main);
     if (!of) throw new NotFoundError(`fin.hosting: no domain ${main}`);
     if (of.alias_of) throw new ConflictError(`fin.hosting: ${main} is an alias itself`);
-    if (await app.db.one`SELECT 1 FROM fin_hosting_domain WHERE alias_of = ${domain}`) {
+    if (await app.db.one`SELECT 1 FROM fin_hosting_domain WHERE alias_of = ${domain} LIMIT 1`) {
       throw new ConflictError(`fin.hosting: ${domain} has aliases of its own`);
     }
     fields.usr_id = of.usr_id;
@@ -300,10 +300,10 @@ export async function blockers(app: App, name: string): Promise<("synced" | "ali
   const subs = (await subscriptionsBy(app)).get(domain) ?? [];
   const ids = subs.map((s) => Number(s.id));
   const unpaid = ids.length && await app.db.one`SELECT 1 FROM subscription_invoice si
-    JOIN invoice i ON i.id = si.invoice_id WHERE ${sql.in("si.subscription_id", ids)} AND i.status = 'open'`;
+    JOIN invoice i ON i.id = si.invoice_id WHERE ${sql.in("si.subscription_id", ids)} AND i.status = 'open' LIMIT 1`;
   return [
     ...row && await synced(app, row) ? ["synced" as const] : [],
-    ...await app.db.one`SELECT 1 FROM fin_hosting_domain WHERE alias_of = ${domain}` ? ["aliases" as const] : [],
+    ...await app.db.one`SELECT 1 FROM fin_hosting_domain WHERE alias_of = ${domain} LIMIT 1` ? ["aliases" as const] : [],
     ...subs.some(running) ? ["running" as const] : [],
     ...unpaid ? ["unpaid" as const] : [],
   ];

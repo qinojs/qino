@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assertEquals, assertMatch, assertNotEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertMatch, assertNotEquals, assertRejects } from "@qino/qino/tests";
 
 import { tid } from "../lib/tid.ts";
 import { socialProvider } from "../mod.ts";

@@ -1,7 +1,7 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
 import { create, issue } from "@qino/qino/fin.invoice";
 import { cancel, plan, subscribe, update } from "@qino/qino/fin.subscription";
+import { assertEquals, assertRejects } from "@qino/qino/tests";
 
 import { withFinApp } from "../../tests/app.ts";
 import { adopt, billable, OURS, removeSource, saveSource, sources, blockers, domains, get, kindOf, link, normalize, open, parseRef, prune, refOf, remove, save, subscriptionsBy, sync, unlink } from "../mod.ts";

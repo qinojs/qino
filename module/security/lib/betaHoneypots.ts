@@ -26,10 +26,10 @@ export function betaHoneypots(app: App, signal: AbortSignal): void {
   // On route, not request-start: the user is known then, and superusers do not lock themselves out.
   app.on("route", async ({ ctx }) => {
     const { appPath, url } = ctx.req;
-    let query: string;
+    let query = "";
     // "+" in a query means a space, as forms encode it
     try { query = decodeURIComponent(url.search.replaceAll("+", " ")); }
-    catch { return; }
+    catch { /* malformed: the path still tells */ }
     if (!TRAVERSAL_RE.test(appPath) && !EXPLOIT_RE.test(appPath + query)) return;
     if (!await enabled()) return;
     app.fire("suspicious", { ctx, weight: 20, reason: `suspicious pattern: ${(appPath + query).slice(0, 100)}` }).catch(() => {});

@@ -1,5 +1,6 @@
-import { t } from "../js/t.js";
 import { settings } from "@qino/pub/settings.js";
+
+import { t } from "../js/t.js";
 
 const root = cms.panelRoot;
 const find = selector => root.querySelector(selector);

@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { assertEquals, assertRejects, assertThrows } from "@qino/qino/tests";
 import { zipSync } from "fflate";
 
 import { parse, ingestZip } from "../mod.ts";

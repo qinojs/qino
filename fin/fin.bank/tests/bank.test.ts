@@ -1,8 +1,7 @@
 import { test } from "node:test";
-import { assertEquals, assertRejects } from "@std/assert";
 import { ConflictError, Db, NotFoundError } from "@qino/qino";
 import { create } from "@qino/qino/fin.payment";
-import { paymentDbSchema } from "@qino/qino/tests";
+import { assertEquals, assertRejects, paymentDbSchema } from "@qino/qino/tests";
 
 import dbSchema from "../dbschema.json" with { type: "json" };
 import { assign, ingest, paid } from "../mod.ts";

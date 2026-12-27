@@ -86,7 +86,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       isImage && mime !== "image/svg+xml" ? dbFile.url({ w: 320, h: 220, fit: "cover" }) : "",
     ]);
     const thumb = isImage ? html`<img src="${thumbUrl || url}" alt="${f.alt || f.name}" loading=lazy>` : FILE_SVG;
-    const preview = isImage ? html`<img src="${url}" alt="${f.alt || f.name}">` : FILE_SVG;
+    const preview = isImage ? html`<img src="${url}" alt="${f.alt || f.name}" loading=lazy>` : FILE_SVG;
     const kb = Math.max(1, Math.round(Number(f.size || 0) / 1024));
     return { f, url, thumb, preview, kb };
   }));

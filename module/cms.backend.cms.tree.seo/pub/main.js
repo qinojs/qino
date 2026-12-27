@@ -1,9 +1,9 @@
 import { api } from "@qino/pub/api.js";
 import { unhee } from "@qino/pub/html.js";
 import { t } from "@qino/pub/t.js";
+import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 import { qgfileUpload } from "../../cms/pub/js/fileHelpers.mjs";
-import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 
 // the edited texts, in column order (their labels are the column heads); the image follows them
 const NAMES = ["_title", "_description", "_share_title", "_share_description"];
