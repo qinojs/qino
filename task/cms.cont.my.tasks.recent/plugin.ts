@@ -31,13 +31,21 @@ function lines(changes: Recent[]): Recent[][] {
   return list;
 }
 
+/** A change as its icon, named by its words; those that tell a value stay beside it. */
+async function sign(icon: string, fallback: string, words: Promise<string>, value = false): Promise<HtmlString> {
+  const text = await words;
+  return value
+    ? html`<u2-ico inline icon=${icon} aria-hidden=true>${fallback}</u2-ico> ${text}`
+    : html`<u2-ico inline icon=${icon} role=img title="${text}" aria-label="${text}">${fallback}</u2-ico>`;
+}
+
 /** What last changed about the tasks the signed-in user sees: what, from what to what, when and by whom; for no one else's eyes. */
 async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const t = node.app.t.in(NAME);
   const head = html`<h2>${String(node.settings.title() || "") || await t`Recently`}</h2>`;
   if (!ctx.userId) return html.async`<section data-out>${head}<p>${t`Sign in to see your tasks.`}</p></section>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
-  u2.assets(ctx, ["el/time/time.js"]);
+  u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css", "el/time/time.js"]);
   const max = Number(node.settings.max()) || MAX;
   const list = lines(await recent(node.app, ctx.userId, max * 4)).slice(0, max);
   const ids = [...new Set(list.flat().flatMap((one) => [one.usr_id, ...one.field === "usr_id" ? [Number(one.old), Number(one.new)] : []]))].filter(Boolean);
@@ -48,27 +56,27 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const levels = ["–", await t`low`, await t`medium`, await t`high`];
   const day = (due: string) => !due ? "–" : Temporal.PlainDateTime.from(due.replace(/z$/i, ""))
     .toLocaleString(ctx.lang, { day: "numeric", month: "short", ...due.includes("T") && { hour: "numeric", minute: "2-digit" } as const });
-  const tell: Record<string, (old: string, now: string) => Promise<string>> = {
-    added: () => t`New`,
-    title: (old) => t`Renamed, was “${old}”`,
-    description: () => t`Description changed`,
-    start: (old, now) => t`From: ${day(old)} → ${day(now)}`,
-    due: (old, now) => t`Due: ${day(old)} → ${day(now)}`,
-    repeat: () => t`Repeat changed`,
-    priority: (old, now) => t`Priority: ${levels[level(Number(old))]} → ${levels[level(Number(now))]}`,
-    estimate: (old, now) => t`Estimate: ${old ? lasts.format(duration(Number(old))) : "–"} → ${now ? lasts.format(duration(Number(now))) : "–"}`,
-    usr_id: (old, now) => t`Responsible: ${names.get(Number(old)) ?? "–"} → ${names.get(Number(now)) ?? "–"}`,
-    parent_id: () => t`Moved`,
-    dependencies: () => t`Dependencies changed`,
-    done: (_, now) => now.length > 1 ? t`Done, again ${day(now)}` : now ? t`Done` : t`Reopened`,
-    deleted: (_, now) => now ? t`Deleted` : t`Restored`,
+  const tell: Record<string, (old: string, now: string) => Promise<HtmlString>> = {
+    added: () => sign("add_circle", "+", t`New`),
+    title: (old) => sign("edit", "✎", t`Renamed, was “${old}”`, true),
+    description: () => sign("notes", "≡", t`Description changed`),
+    start: (old, now) => sign("start", "↦", t`From: ${day(old)} → ${day(now)}`, true),
+    due: (old, now) => sign("event", "📅", t`Due: ${day(old)} → ${day(now)}`, true),
+    repeat: () => sign("repeat", "↻", t`Repeat changed`),
+    priority: (old, now) => sign("flag", "⚑", t`Priority: ${levels[level(Number(old))]} → ${levels[level(Number(now))]}`, true),
+    estimate: (old, now) => sign("schedule", "◷", t`Estimate: ${old ? lasts.format(duration(Number(old))) : "–"} → ${now ? lasts.format(duration(Number(now))) : "–"}`, true),
+    usr_id: (old, now) => sign("person", "👤", t`Responsible: ${names.get(Number(old)) ?? "–"} → ${names.get(Number(now)) ?? "–"}`, true),
+    parent_id: () => sign("drive_file_move", "→", t`Moved`),
+    dependencies: () => sign("hourglass_empty", "⏳", t`Dependencies changed`),
+    done: (_, now) => now.length > 1 ? sign("check_circle", "✓", t`Done, again ${day(now)}`, true) : now ? sign("check_circle", "✓", t`Done`) : sign("replay", "↺", t`Reopened`),
+    deleted: (_, now) => now ? sign("delete", "✕", t`Deleted`) : sign("restore_from_trash", "↶", t`Restored`),
   };
   const again = await t`Restore`;
   const rows = await Promise.all(list.map(async (changes) => {
     const [{ task_id, usr_id, time, title, deleted, noted }] = changes;
     const what = await Promise.all(changes.toReversed().map((one) => tell[one.field]?.(one.old, one.new)));
     const gone = !!deleted && changes.some((one) => one.field === "deleted" && one.new);
-    const text = html`${deleted ? html`<s>${title}</s>` : title} <small>${what.filter(Boolean).join(" · ")}</small>`;
+    const text = html`${deleted ? html`<s>${title}</s>` : title} <small>${what.filter(Boolean).map((one) => html`${one} `)}</small>`;
     return html`<li data-id=${task_id}>
       ${noted && !deleted ? html`<details><summary>${text}</summary></details>` : html`<span>${text}</span>`}
       <small>${names.get(usr_id)} ${u2.el.time(time)}</small>

@@ -25,14 +25,14 @@ test("what last changed, what belongs together in one line, a deleted one to res
     await remove(app, 7, c!);
     await add(app, 7, { title: "d" });
     const out = await render(7);
-    for (const text of ["&lt;a&gt; <small>Done</small>", "Due: Dec 10 → Dec 24", "Priority: – → high", "Renamed, was “b”", "<s>c</s> <small>Deleted</small>", "d <small>New</small>", "ada <u2-time"]) assertStringIncludes(out, text);
+    for (const text of ["&lt;a&gt; <small><u2-ico inline icon=check_circle role=img title=\"Done\" aria-label=\"Done\">", "Due: Dec 10 → Dec 24", "Priority: – → high", "Renamed, was “b”", "<s>c</s> <small><u2-ico inline icon=delete ", "d <small><u2-ico inline icon=add_circle ", "ada <u2-time"]) assertStringIncludes(out, text);
     assertEquals([out.split("<li").length - 1, out.split("<button").length - 1], [7, 1]); // 4 now, 3 were new before
     // two changes by one user are one line, also with a later one by someone else
     await app.db.exec`DELETE FROM task_log`;
     const time = Math.floor(Date.now() / 1000);
     for (const [usr_id, field] of [[8, "description"], [8, "parent_id"], [7, "repeat"]]) await app.db.table("task_log").insert({ task_id: b, usr_id, time, field, old: "", new: "1" });
     const both = await render(7);
-    assertEquals([both.split("<li").length - 1, both.includes("Description changed · Moved")], [2, true]);
+    assertEquals([both.split("<li").length - 1, /"Description changed".*"Moved"/.test(both)], [2, true]);
     assertStringIncludes(await render(8), "Nothing yet.");
     assertStringIncludes(await render(0), "Sign in");
   } finally {
