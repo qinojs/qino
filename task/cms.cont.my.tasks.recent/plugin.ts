@@ -31,12 +31,15 @@ function lines(changes: Recent[]): Recent[][] {
   return list;
 }
 
+/** u2's color of an icon; the others stay in that of the text. */
+const COLORS: Record<string, string> = { add_circle: "blue", check_circle: "green", replay: "orange", delete: "red", restore_from_trash: "orange" };
+
 /** A change as its icon, named by its words; those that tell a value stay beside it. */
 async function sign(icon: string, fallback: string, words: Promise<string>, value = false): Promise<HtmlString> {
-  const text = await words;
+  const text = await words, color = COLORS[icon] ? html` style="color:var(--${COLORS[icon]})"` : "";
   return value
-    ? html`<u2-ico inline icon=${icon} aria-hidden=true>${fallback}</u2-ico> ${text}`
-    : html`<u2-ico inline icon=${icon} role=img title="${text}" aria-label="${text}">${fallback}</u2-ico>`;
+    ? html`<u2-ico inline icon=${icon}${color} aria-hidden=true>${fallback}</u2-ico> <small>${text}</small>`
+    : html`<u2-ico inline icon=${icon}${color} role=img title="${text}" aria-label="${text}">${fallback}</u2-ico>`;
 }
 
 /** What last changed about the tasks the signed-in user sees: what, from what to what, when and by whom; for no one else's eyes. */
@@ -76,7 +79,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     const [{ task_id, usr_id, time, title, deleted, noted }] = changes;
     const what = await Promise.all(changes.toReversed().map((one) => tell[one.field]?.(one.old, one.new)));
     const gone = !!deleted && changes.some((one) => one.field === "deleted" && one.new);
-    const text = html`${deleted ? html`<s>${title}</s>` : title} <small>${what.filter(Boolean).map((one) => html`${one} `)}</small>`;
+    const text = html`${deleted ? html`<s>${title}</s>` : title} ${what.filter(Boolean).map((one) => html`${one} `)}`;
     return html`<li data-id=${task_id}>
       ${noted && !deleted ? html`<details><summary>${text}</summary></details>` : html`<span>${text}</span>`}
       <small>${names.get(usr_id)} ${u2.el.time(time)}</small>
