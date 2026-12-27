@@ -10,19 +10,15 @@ import type { Size } from "../lib/sizeTable.ts";
 /** Bytes below `root`, and those of each folder on the second level (`cache/core`, `data/cms` …). */
 export async function diskUsage(root: string): Promise<{ total: number; folders: Size[] }> {
   const folders: Size[] = [];
-  async function walk(path: string, depth: number) {
-    let total = 0;
-    for (const entry of await fs.list(root + path).catch(() => [])) {
+  async function walk(path: string, depth: number): Promise<number> {
+    const sizes = await Promise.all((await fs.list(root + path).catch(() => [])).map(async (entry) => {
       const rel = path + entry.name;
-      if (!entry.isDirectory) {
-        total += await fs.size(root + rel, { ttl: 0 }) ?? 0;
-        continue;
-      }
+      if (!entry.isDirectory) return await fs.size(root + rel, { ttl: 0 }) ?? 0;
       const size = await walk(rel + "/", depth + 1);
       if (depth === 1) folders.push([rel, size]);
-      total += size;
-    }
-    return total;
+      return size;
+    }));
+    return sizes.reduce((sum, size) => sum + size, 0);
   }
   return { total: await walk("", 0), folders };
 }

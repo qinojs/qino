@@ -48,7 +48,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const head = html`<h2>${String(node.settings.title() || "") || await t`Recently`}</h2>`;
   if (!ctx.userId) return html.async`<section data-out>${head}<p>${t`Sign in to see your tasks.`}</p></section>`;
   ctx.res.headers.set("Cache-Control", "private, no-store");
-  u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css", "el/time/time.js"]);
+  u2.assets(ctx, ["el/ico/ico.js", "el/ico/ico.css", "el/time/time.js", "class/unstyle/unstyle.css"]);
   const max = Number(node.settings.max()) || MAX;
   const list = lines(await recent(node.app, ctx.userId, max * 4)).slice(0, max);
   const ids = [...new Set(list.flat().flatMap((one) => [one.usr_id, ...one.field === "usr_id" ? [Number(one.old), Number(one.new)] : []]))].filter(Boolean);
@@ -75,15 +75,15 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     deleted: (_, now) => now ? sign("delete", "✕", t`Deleted`) : sign("restore_from_trash", "↶", t`Restored`),
   };
   const again = await t`Restore`;
+  const undo = html`<button type=button class=u2-unstyle title="${again}" aria-label="${again}"><u2-ico inline icon=restore_from_trash>↶</u2-ico></button>`;
   const rows = await Promise.all(list.map(async (changes) => {
     const [{ task_id, usr_id, time, title, deleted, noted }] = changes;
     const what = await Promise.all(changes.toReversed().map((one) => tell[one.field]?.(one.old, one.new)));
     const gone = !!deleted && changes.some((one) => one.field === "deleted" && one.new);
     const text = html`${deleted ? html`<s>${title}</s>` : title} ${what.filter(Boolean).map((one) => html`${one} `)}`;
     return html`<li data-id=${task_id}>
-      ${noted && !deleted ? html`<details><summary>${text}</summary></details>` : html`<span>${text}</span>`}
+      ${noted && !deleted ? html`<details><summary>${text}</summary></details>` : html`<span>${text}${gone ? undo : ""}</span>`}
       <small>${names.get(usr_id)} ${u2.el.time(time)}</small>
-      ${gone ? html`<button type=button>${again}</button>` : ""}
     </li>`;
   }));
   return html.async`<section>
