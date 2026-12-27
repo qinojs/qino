@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { App, fs } from "@qino/qino";
+import { ApiError, App, fs } from "@qino/qino";
 import { assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
 import api from "../nodeApi.ts";
@@ -70,7 +70,7 @@ test("cms.backend.cms.seo: nodeApi validates and persists settings, meta, files 
     await api(node, { file: { path: "/.well-known/security.txt", content: "Contact: mailto:sec@qino.test" } }, ctx);
     assertEquals(await app.settings.seo.files[".well-known/security.txt"], "Contact: mailto:sec@qino.test");
     await assertRejects(() => api(node, { file: { path: "../secret.txt", content: "no" } }, ctx), Error, "Invalid file path");
-    await assertRejects(() => api(node, { file: { path: "ads.txt", content: "   " } }, ctx), Error, "must not be empty");
+    await assertRejects(() => api(node, { file: { path: "ads.txt", content: "   " } }, ctx), ApiError, "must not be empty");
     await api(node, { deleteFile: ".well-known/security.txt" }, ctx);
     assertEquals(await app.settings.seo.files[".well-known/security.txt"], undefined);
 
@@ -92,7 +92,7 @@ test("cms.backend.cms.seo: nodeApi validates and persists settings, meta, files 
     await assertRejects(() => api(node, { service: { unknown_svc: "123" } }, ctx), Error, "Unknown service");
 
     // IndexNow key generation & validation
-    await assertRejects(() => api(node, { save: { indexnow: "short" } }, ctx), Error, "IndexNow key");
+    await assertRejects(() => api(node, { save: { indexnow: "short" } }, ctx), ApiError, "IndexNow key");
     const gen = await api(node, { generateIndexNow: true }, ctx) as { done: boolean; key: string };
     assertEquals(gen.done, true);
     assertEquals(gen.key.length, 32);

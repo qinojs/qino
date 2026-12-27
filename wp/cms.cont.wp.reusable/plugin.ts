@@ -54,15 +54,12 @@ export async function ensureReusableBlock(
 async function listBlocks(cm: CMS): Promise<{ id: number; slug: string; title: string; url: string }[]> {
   const lib = await cm.nodeByPath(["system", "reusable"]);
   if (!lib) return [];
-  const out: { id: number; slug: string; title: string; url: string }[] = [];
-  for (const child of (await lib.children()).values()) {
+  const blocks = await Promise.all([...(await lib.children()).values()].map(async (child) => {
     const slug = String(child.vs.name ?? "").trim();
-    if (!slug) continue;
-    const title = (await (await child.title()).string()) || slug;
-    const url = await child.url();
-    out.push({ id: child.id, slug, title, url });
-  }
-  return out.sort((a, b) => a.title.localeCompare(b.title));
+    const [title, url] = slug ? await Promise.all([child.title().then((text) => text.string()), child.url()]) : ["", ""];
+    return { id: child.id, slug, title: title || slug, url };
+  }));
+  return blocks.filter((block) => block.slug).sort((a, b) => a.title.localeCompare(b.title));
 }
 
 async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {

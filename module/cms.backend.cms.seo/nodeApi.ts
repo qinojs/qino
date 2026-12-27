@@ -65,7 +65,7 @@ export default async function api(node: Node, vars: Record<string, unknown>, ctx
       }
       const val = String(raw ?? "").trim();
       if (field === "indexnow" && val && !isValidIndexNowKey(val)) {
-        throw new Error("IndexNow key must be 8–128 alphanumeric or hyphen characters.");
+        throw new ApiError(422, "IndexNow key must be 8–128 alphanumeric or hyphen characters.");
       }
       await set[field](field === "titlePrefix" || field === "titleSuffix" ? String(raw ?? "") : val);
       if (field === "robots" || field === "llms") invalidateCache(app);
@@ -92,7 +92,7 @@ export default async function api(node: Node, vars: Record<string, unknown>, ctx
   if (vars.file && typeof vars.file === "object") {
     const { path, content } = vars.file as { path?: string; content?: string };
     const body = String(content ?? "");
-    if (!body.trim()) throw new Error("File content must not be empty.");
+    if (!body.trim()) throw new ApiError(422, "File content must not be empty.");
     return { done: true, ...await saveFile(app, String(path ?? ""), body) };
   }
 

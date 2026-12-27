@@ -105,17 +105,16 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     }));
 
   const entry = async (row: { id: number; created: number; released: boolean; data: Record<string, unknown> }) => {
-    const lines = [];
-    for (const name of shown) {
+    const lines = await Promise.all(shown.map(async (name) => {
       const images = await pictures(row.id, name);
       const value = [row.data[name] ?? ""].flat().join(", ").trim();
-      if (!value && !images.length) continue; // a field nobody filled in says nothing
+      if (!value && !images.length) return; // a field nobody filled in says nothing
       // explicit `</div>`: a `<div>` doesn't close a `<dd>`, fields would nest otherwise
-      lines.push(html`<div class="-field-${name}">
+      return html`<div class="-field-${name}">
         <dt>${all.get(name)}
         <dd>${images.length ? images : value}
-      </div>`);
-    }
+      </div>`;
+    }));
     const when = new Date(row.created * 1000);
     const waiting = moderated && !row.released;
     /* `<u2-time>` shows "three days ago"; without JS the localized date inside stays.

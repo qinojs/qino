@@ -114,19 +114,19 @@ async function table(node: Node, q: Query, { page, pages, total, limit }: Paging
   }
   if (actions) head += `<th colspan=${actions}>`;
 
-  let body = "";
-  for (const row of await q.rows(node.db, { limit, offset: (page - 1) * limit })) {
+  const rows = await q.rows(node.db, { limit, offset: (page - 1) * limit });
+  const body = (await Promise.all(rows.map(async (row) => {
     // the whole row leads to its detail page; the link in its last cell says so to screen readers
     const href = detailUrl ? withId(detailUrl, row.__id) : "";
-    body += `<tr data-row="${hee(row.__id)}"${href ? ` u2-href="${hee(href)}"` : ""}>`;
+    let tr = `<tr data-row="${hee(row.__id)}"${href ? ` u2-href="${hee(href)}"` : ""}>`;
     for (const f of fields) {
       const cell = await show(f, row[f.name], node.app, f.is("edit"));
       const link = linkUrls.get(f);
-      body += "<td>" + (link ? `<a href="${hee(withId(link, row[f.name]))}">${cell}</a>` : cell);
+      tr += "<td>" + (link ? `<a href="${hee(withId(link, row[f.name]))}">${cell}</a>` : cell);
     }
     // buttons: a click on them is not one on the row's link
-    body += del + copy + (href ? `<td class=-action><a href="${hee(href)}">${open}</a>` : "");
-  }
+    return tr + del + copy + (href ? `<td class=-action><a href="${hee(href)}">${open}</a>` : "");
+  }))).join("");
   return html.raw(`<div class=-scroll data-page=${page} data-pages=${pages} data-total=${total}><table class=u2-table>
 	<thead><tr>${head}
 	<tbody>${body}
@@ -155,9 +155,9 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
 
   // the filters sit in a popover behind one button, which counts the set ones
   let filters = "", set = 0;
-  for (const f of q.shown("filter")) {
-    const value = user.filters?.[f.name] ?? "";
-    const values = await q.values(node.db, f, 30);
+  const filtered = q.shown("filter"), lists = await Promise.all(filtered.map((f) => q.values(node.db, f, 30)));
+  for (const [i, f] of filtered.entries()) {
+    const value = user.filters?.[f.name] ?? "", values = lists[i];
     const attrs = `data-filter="${hee(f.name)}"`;
     if (value) set++;
     filters += `<label><span>${hee(await label(node, f))}</span><span class=-in>${values

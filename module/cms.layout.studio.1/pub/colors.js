@@ -1,9 +1,10 @@
 // Colors out of a logo, and palettes out of colors. In oklch, where equal numbers look equally light.
 
 /** "#rrggbb" → [lightness 0–1, chroma, hue in degrees] */
-export function toOklch(hex) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-    .map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+export const toOklch = (hex) => oklch(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+
+function oklch(...rgb) {
+  const [r, g, b] = rgb.map((v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
   const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b);
   const m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b);
   const s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
@@ -44,7 +45,7 @@ export function dominant(rgba) {
   for (let i = 0; i < rgba.length; i += 4) {
     if (rgba[i + 3] < 128) continue;
     const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
-    const [l, c, h] = toOklch(hex(r, g, b));
+    const [l, c, h] = oklch(r, g, b);
     if (c > .05) add(hues[Math.floor(h / 15) % 24], c, r, g, b);
     else if (l < .6) add(ink, 1, r, g, b);
   }
@@ -61,7 +62,7 @@ export function isDark(rgba) {
   for (let i = 0; i < rgba.length; i += 4) {
     if (rgba[i + 3] < 128) continue;
     all++;
-    if (toOklch(hex(rgba[i], rgba[i + 1], rgba[i + 2]))[0] < .5) dark++;
+    if (oklch(rgba[i], rgba[i + 1], rgba[i + 2])[0] < .5) dark++;
   }
   return dark > all / 3;
 }

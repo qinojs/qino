@@ -62,7 +62,7 @@ initNode("backend.system.api", (el) => {
 
       for (const field of form.elements) {
         if (!field.name) continue;
-        let val = field.value;
+        let val = field.type === "checkbox" ? field.checked : field.value;
         if (val === "") continue;
         if (field.dataset.json) val = JSON.parse(val);
         else if (val === "true") val = true;

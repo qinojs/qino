@@ -174,16 +174,14 @@ async function historyRows(node: Node, ids: number[]) {
   }
 
   const guest = await t`guest`;
-  const out = [];
-  for (const { row: r, labels } of events.values()) {
+  return Promise.all([...events.values()].map(async ({ row: r, labels }) => {
     const who = r.usr_id ? (`${r.given_name ?? ""} ${r.family_name ?? ""}`.trim() || r.username || "#" + r.usr_id) : guest;
-    out.push(html`<tr>
+    return html`<tr>
       <td data-value="${r.time}">${u2.el.time(r.time)}
       <td>${who}
       <td class=-where>${await backend.breadcrumb(node, Number(r.node_id))}
-      <td>${[...labels].map((l) => html`<div>${html.raw(l)}</div>`)}`);
-  }
-  return out;
+      <td>${[...labels].map((l) => html`<div>${html.raw(l)}</div>`)}`;
+  }));
 }
 
 async function renderDetail(node: Node, ctx: Ctx, modName: string, message: string) {
@@ -211,23 +209,22 @@ async function renderDetail(node: Node, ctx: Ctx, modName: string, message: stri
     : Number(await app.db.one`SELECT COUNT(*) FROM page WHERE module = ${modName}`);
 
   const [lCont, lPage, accessWord, stdWord] = await Promise.all([t`content`, t`page`, accessWords(t), stdWords(t)]); // plain html`` does not await
-  const trs = [];
-  const visible = [];
+  const visible: number[] = [];
   let editable = 0;
-  for (const row of rows) {
+  const trs = await Promise.all(rows.map(async (row) => {
     const n = (await node.cms.node(row.id)).exists();
-    if (!n) continue;
+    if (!n) return;
     const nodeAccess = await n.access();
-    if (nodeAccess < 1) continue;
+    if (nodeAccess < 1) return;
     visible.push(n.id);
     if (nodeAccess >= WRITE) editable++;
-    trs.push(html`<tr>
+    return html.async`<tr>
       <td>${nodeAccess >= WRITE ? html`<input type=checkbox data-check value="${n.id}">` : ""}
-      <td><a href="${await n.url()}">${n.id}</a>
+      <td><a href="${n.url()}">${n.id}</a>
       <td>${row.type === "c" ? lCont : lPage}
-      <td class=-where>${await backend.breadcrumb(node, n.id)}
-      <td data-value="${nodeAccess}">${accessWord(nodeAccess)}`);
-  }
+      <td class=-where>${backend.breadcrumb(node, n.id)}
+      <td data-value="${nodeAccess}">${accessWord(nodeAccess)}`;
+  }));
 
   // Only modules the user may assign (module axis = admin) are swap targets.
   const targets = [];
@@ -238,8 +235,8 @@ async function renderDetail(node: Node, ctx: Ctx, modName: string, message: stri
 
   const canReplace = access >= ADMIN && editable > 0 && !!targets.length;
   // the code/plugin view of the same module, if that backend page is installed and readable
-  const codeUrl = (await backend.toModuleUrl(node, "cms.backend.superuser.module"))({ mod: modName });
-  const history = await historyRows(node, visible);
+  const [toUrl, history] = await Promise.all([backend.toModuleUrl(node, "cms.backend.superuser.module"), historyRows(node, visible)]);
+  const codeUrl = toUrl({ mod: modName });
 
   return html.async`<div class="u2-flex cmsBackendCmsModule" data-mod="${modName}">
   <div class=u2-card style="flex:0 0 auto">
@@ -302,9 +299,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
 export async function backendDashboardWidget(app: App, page?: Node): Promise<HtmlString> {
   const t = app.t;
-  const rows = (await moduleStats(app)).filter((r) => isContent(app, String(r.name)));
-  const missing = (await missingModules(app)).length;
-  const base = page ? await page.url() : "";
+  const [stats, { length: missing }, base] = await Promise.all([moduleStats(app), missingModules(app), page?.url() ?? ""]);
+  const rows = stats.filter((r) => isContent(app, String(r.name)));
   // detail link of a module list page (this one or cms.backend.superuser.module)
   const link = (r: Record<string, unknown>, extra: HtmlString | string) =>
     html`<div><a href="${backend.toUrl(base, { mod: String(r.name) })}">${r.name}</a> ${extra}</div>`;

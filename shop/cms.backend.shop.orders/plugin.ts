@@ -43,7 +43,7 @@ async function list(node: Node, url: URL): Promise<HtmlString> {
   const start = Date.parse(from) / 1000, end = Date.parse(to) / 1000; // NaN without a date
   const where = [
     carts ? sql`status = ${"cart"}` : sql`status <> ${"cart"}`, party, status && !carts ? sql`status = ${status}` : null,
-    start ? sql`${time} >= ${start}` : null, end ? sql`${time} < ${end + 86400}` : null,
+    isNaN(start) ? null : sql`${time} >= ${start}`, isNaN(end) ? null : sql`${time} < ${end + 86400}`,
   ].filter(w => w != null);
   const page = Math.max(0, Number(q("page")) | 0);
   const orders = await app.db.table("shop_order").all<Order>`WHERE ${sql.join(where, " AND ")} ORDER BY id DESC LIMIT ${PER_PAGE + 1} OFFSET ${page * PER_PAGE}`;

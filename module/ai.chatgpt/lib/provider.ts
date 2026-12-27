@@ -20,6 +20,7 @@ export async function syncModels(app: App, names: string[]): Promise<void> {
     const offers = new Set((await db.query`SELECT mp.provider_model, m.name FROM ai_model_provider mp
       JOIN ai_model m ON m.id = mp.model_id WHERE mp.provider_id = ${provider}`)
       .map((row) => String(row.provider_model || row.name)));
+    const able = new Set((await db.query`SELECT model_id, capability FROM ai_model_capability`).map((row) => `${row.model_id}:${row.capability}`));
     for (const name of new Set(names)) {
       if (!name || name.length > 191) continue;
       let model = models.get(name);
@@ -29,8 +30,7 @@ export async function syncModels(app: App, names: string[]): Promise<void> {
         offers.add(name);
       }
       for (const capability of ["text", "tools"]) {
-        if (!await db.one`SELECT 1 FROM ai_model_capability WHERE model_id = ${model} AND capability = ${capability}`)
-          await db.table("ai_model_capability").insert({ model_id: model, capability });
+        if (!able.has(`${model}:${capability}`)) await db.table("ai_model_capability").insert({ model_id: model, capability });
       }
     }
   });

@@ -56,8 +56,8 @@ export function publicAuthorName(
   const full = [u?.given_name, u?.family_name].map((v) => String(v ?? "").trim()).filter(Boolean).join(" ");
   if (full) return full;
   const raw = String(u?.username ?? "").trim();
-  if (!raw) return fallback;
-  return raw.includes("@") ? raw.split("@")[0] || fallback : raw;
+  const at = raw.indexOf("@");
+  return (at < 0 ? raw : raw.slice(0, at)) || fallback;
 }
 
 type T = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<string>;

@@ -125,8 +125,8 @@ export async function live(node: Node, { vars = {} }: { vars?: Vars } = {}): Pro
 
 /** Per enabled provider (`provider`: one): its stored commands and a form to call an action or store one. */
 export async function control(node: Node, { vars = {} }: { vars?: Vars } = {}): Promise<HtmlString> {
-  const app = node.app, stored = await commands(app);
-  const rows = select(await enabled(app), vars);
+  const app = node.app, [stored, all] = await Promise.all([commands(app), enabled(app)]);
+  const rows = select(all, vars);
   if (!rows.length) return html.async`<p>${app.t`No provider is enabled.`}</p>`;
   return html.async`${rows.map(async (row) => {
     const [endpoints, list] = await Promise.allSettled([entities(app, row.id), actions(app, row.id)]);

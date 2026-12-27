@@ -53,7 +53,10 @@ export const moves = (app: App, usrId: number): Promise<Row[]> =>
 
 /** A user's credit: the balance per currency, and what moved, newest first. */
 export async function credit(app: App, usrId: number): Promise<{ balances: Row[]; moves: Row[] }> {
-  const balances = await app.db.query`SELECT currency, SUM(amount) AS amount FROM payment_credit
-    WHERE usr_id = ${usrId} GROUP BY currency HAVING SUM(amount) <> 0 ORDER BY currency`;
-  return { balances, moves: await moves(app, usrId) };
+  const [balances, moved] = await Promise.all([
+    app.db.query`SELECT currency, SUM(amount) AS amount FROM payment_credit
+      WHERE usr_id = ${usrId} GROUP BY currency HAVING SUM(amount) <> 0 ORDER BY currency`,
+    moves(app, usrId),
+  ]);
+  return { balances, moves: moved };
 }

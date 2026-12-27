@@ -1,3 +1,5 @@
+import { ApiError } from "@qino/qino";
+
 import { isDraft, preview, save } from "./render.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
@@ -11,7 +13,7 @@ export default async function api(node: Node, vars: Record<string, unknown> | nu
     const { id, ...fields } = vars.save as Record<string, unknown>;
     const issue = Number(id);
     // sent meanwhile, e.g. from another tab: the report shows what went out
-    if (!await isDraft(app, issue)) throw new Error(await app.t.with(manifest.name, () => app.t`Only a draft can be changed.`));
+    if (!await isDraft(app, issue)) throw new ApiError(422, await app.t.with(manifest.name, () => app.t`Only a draft can be changed.`));
     await save(app, issue, fields);
     return { saved: true };
   }

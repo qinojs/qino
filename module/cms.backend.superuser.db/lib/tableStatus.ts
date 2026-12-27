@@ -12,7 +12,7 @@ export function tableStatus(db: Db, table: string): Promise<TableStatus> {
 }
 
 async function mysqlStatus(db: Db, table: string): Promise<TableStatus> {
-  const s = await db.row`SHOW TABLE STATUS LIKE ${table}`;
+  const s = await db.row`SHOW TABLE STATUS LIKE ${table.replace(/[\\%_]/g, "\\$&")}`;
   return {
     rows: s?.Rows != null ? Number(s.Rows) : null,
     bytes: s?.Data_length != null ? Number(s.Data_length) + Number(s.Index_length ?? 0) : null,

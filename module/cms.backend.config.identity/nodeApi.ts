@@ -1,4 +1,4 @@
-import { $item } from "@qino/qino";
+import { $item, ApiError } from "@qino/qino";
 import * as identity from "@qino/qino/identity";
 
 import type { Node } from "@qino/qino/cms";
@@ -17,7 +17,7 @@ const FONT_EXTENSIONS = new Set(["woff2", "woff", "ttf", "otf"]);
 
 function assetName(value: unknown) {
   const name = String(value ?? "");
-  if (!ASSETS.has(name)) throw new Error("Unknown identity file");
+  if (!ASSETS.has(name)) throw new ApiError(422, "Unknown identity file");
   return name;
 }
 
@@ -30,7 +30,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
       const normalized = path === "organization.address.addressCountry" ? text.toUpperCase() : text;
       const item = set.sub(path.split("."));
       const maxLength = Number(item.schema?.maxLength ?? Infinity);
-      if (normalized.length > maxLength) throw new Error(`${path} must not exceed ${maxLength} characters`);
+      if (normalized.length > maxLength) throw new ApiError(422, `${path} must not exceed ${maxLength} characters`);
       await item.set(normalized);
     }
     return { done: true };
@@ -39,12 +39,12 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
     const asset = vars.asset as Record<string, unknown>;
     const name = assetName(asset.name);
     const source = String(asset.dataUrl ?? "");
-    if (!source.startsWith("data:")) throw new Error("Missing identity file");
+    if (!source.startsWith("data:")) throw new ApiError(422, "Missing identity file");
     const old = await identity.file(node.app, name);
     const fresh = await node.app.dbFiles.add(source);
     try {
       const valid = name === "font" ? FONT_EXTENSIONS.has(fresh.extension) : fresh.mime.startsWith("image/");
-      if (!valid) throw new Error(name === "font" ? "Choose a web font" : "Choose an image");
+      if (!valid) throw new ApiError(422, name === "font" ? "Choose a web font" : "Choose an image");
       await fresh.access(true);
       await node.app.db.table("identity_file").ensure({ name, file_id: fresh.id });
     } catch (e) {

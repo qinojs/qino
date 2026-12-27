@@ -111,10 +111,12 @@ async function store(app: App, rates: Rates) {
   const known = new Set(await app.db.col<string>`SELECT id FROM currency`);
   const table = app.db.table("currency");
   let written = 0;
-  for (const [id, rate] of rates) {
-    if (!known.has(id) || !rate) continue;
-    await table.update({ id, rate_to_usd: rate / usd });
-    written++;
-  }
+  await app.db.transaction(async () => { // one commit, not one per currency
+    for (const [id, rate] of rates) {
+      if (!known.has(id) || !rate) continue;
+      await table.update({ id, rate_to_usd: rate / usd });
+      written++;
+    }
+  });
   return written;
 }

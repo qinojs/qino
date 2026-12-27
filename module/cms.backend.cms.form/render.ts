@@ -77,16 +77,14 @@ export async function entries(app: App, node: Node, opt: {
  * session only — uploads are not public.
  */
 async function uploads(app: App, ids: number[]) {
-  const out = new Map<string, HtmlString[]>();
-  for (const [key, files] of await uploadsOf(app, ids)) {
-    out.set(key, await Promise.all(files.map(async ({ id, name }) => {
-      const file = await app.dbFiles.file(id);
-      const download = await file.url({ dl: true, grant: "session" });
-      const preview = await thumb(file, { alt: name, grant: "session" });
-      return html`<a href="${download}" download title="${name}">${preview || html`<u2-ico inline icon=download>↓</u2-ico> ${name}`}</a> `;
-    })));
-  }
-  return out;
+  const link = async ({ id, name }: { id: number; name: string }) => {
+    const file = await app.dbFiles.file(id);
+    const download = await file.url({ dl: true, grant: "session" });
+    const preview = await thumb(file, { alt: name, grant: "session" });
+    return html`<a href="${download}" download title="${name}">${preview || html`<u2-ico inline icon=download>↓</u2-ico> ${name}`}</a> `;
+  };
+  return new Map(await Promise.all([...await uploadsOf(app, ids)].map(async ([key, files]) =>
+    [key, await Promise.all(files.map(link))] as const)));
 }
 
 const percent = (score: number) => Math.round(score * 100) + "%";

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { assertEquals, assertRejects } from "@qino/qino/tests";
-import { App, fs } from "@qino/qino";
+import { ApiError, App, fs } from "@qino/qino";
 import { file } from "@qino/qino/identity";
 
 import api from "../nodeApi.ts";
@@ -18,7 +18,7 @@ test("cms.backend.config.identity saves settings and owns its DbFiles", async ()
   await api(node, { save: { name: " Portal ", "organization.address.addressCountry": " ch " } });
   assertEquals(await app.settings.identity.name, "Portal");
   assertEquals(await app.settings.identity.organization.address.addressCountry, "CH");
-  await assertRejects(() => api(node, { save: { alternateName: "x".repeat(65) } }));
+  await assertRejects(() => api(node, { save: { alternateName: "x".repeat(65) } }), ApiError);
 
   await api(node, { asset: { name: "logo", dataUrl: "data:image/png;name=logo.png;base64,aGVsbG8=" } });
   const first = Number(await app.db.one`SELECT file_id FROM identity_file WHERE name = ${"logo"}`);

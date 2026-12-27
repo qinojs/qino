@@ -267,8 +267,10 @@ export async function backendDashboardWidget(app: App, page?: Node): Promise<Htm
     page.url(),
   ]);
   if (!rows.length) return html``;
-  const badges = await ipBadges(app, rows.map((row) => row.ip));
-  const link = logLinks(await dashboardLogUrl(await page.parent()));
+  const [badges, link] = await Promise.all([
+    ipBadges(app, rows.map((row) => row.ip)),
+    page.parent().then(dashboardLogUrl).then(logLinks),
+  ]);
   const href = (client: unknown) => backend.toUrl(pageUrl, { id: client });
   return html`<div style="overflow:auto; padding:0"><table class=u2-table>${rows.map((row) => {
     const info = uaInfo(row.user_agent ?? "");

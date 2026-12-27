@@ -57,9 +57,11 @@ function setup(el, editor, vocab) {
   const close = () => { box.hidden = true; items = []; active = -1; };
 
   const open = () => {
-    const word = wordBefore();
-    const low = word.toLowerCase();
-    items = word ? vocab.filter(v => v.toLowerCase().startsWith(low) && v.toLowerCase() !== low).slice(0, 10) : [];
+    const low = wordBefore().toLowerCase();
+    items = low ? vocab.filter(v => {
+      v = v.toLowerCase();
+      return v.startsWith(low) && v !== low;
+    }).slice(0, 10) : [];
     if (!items.length) return close();
     active = 0;
     box.innerHTML = items.map((v, i) => `<button type=button class="-opt${i === 0 ? " -on" : ""}" data-i="${i}">${hee(v)}</button>`).join("");

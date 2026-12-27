@@ -86,7 +86,7 @@ export default async function (widget, { node, signal }) {
     form.elements.namedItem(field.key).placeholder = root.getPropertyValue(`--${field.key}`).trim() || field.hint;
   const palette = document.createElement('canvas');
   palette.width = palette.height = 1;
-  const context = palette.getContext('2d');
+  const context = palette.getContext('2d', { willReadFrequently: true });
   const probe = document.createElement('span');
   probe.hidden = true;
   probe.setAttribute('aria-hidden', 'true');

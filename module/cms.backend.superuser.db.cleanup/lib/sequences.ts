@@ -10,7 +10,7 @@ export async function sequenceIssue(db: Db, tableName: string) {
   if (!max) return null;
   let current: number | null = null;
   if (db.dialect === "mysql") {
-    const status = await db.row`SHOW TABLE STATUS LIKE ${tableName}`;
+    const status = await db.row`SHOW TABLE STATUS LIKE ${tableName.replace(/[\\%_]/g, "\\$&")}`;
     current = status?.Auto_increment != null ? Number(status.Auto_increment) - 1 : null;
   } else if (db.dialect === "postgres") {
     // null until its first use

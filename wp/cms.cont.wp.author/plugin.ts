@@ -25,7 +25,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (!user) return html``;
 
   const fullName = publicAuthorName(user);
-  const initials = fullName.split(/\s+/).map((w) => w[0]?.toUpperCase() ?? "").join("").slice(0, 2) || "A";
+  const initials = fullName.split(/\s+/).slice(0, 2).map((w) => [...w][0]?.toUpperCase() ?? "").join("") || "A";
   const count = Number(posts);
   const blogUrl = String(node.settings.blogUrl() || "");
 

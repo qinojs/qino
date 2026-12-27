@@ -1,4 +1,4 @@
-import { Output } from "@qino/qino";
+import { errMsg, Output } from "@qino/qino";
 import { AiError } from "@qino/qino/ai";
 
 import { answers, BadRequest } from "./lib/answers.ts";
@@ -63,7 +63,7 @@ async function users(app: App, { client, user }: Caller, request: Request): Prom
   if (request.method === "POST") {
     const { name, budget } = await request.json().catch(() => ({}));
     try { await setUserBudget(app, client, String(name ?? ""), budget); }
-    catch (e) { return fail(400, (e as Error).message); }
+    catch (e) { return fail(400, errMsg(e)); }
   }
   return Response.json(await overview(app, client));
 }

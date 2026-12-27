@@ -351,8 +351,8 @@ export class ModuleManager {
       if (!this.#installed.has(mod.name)) await this.#runInstall(mod);
       if (plugin.api) this.#app.apiTree[mod.name] = plugin.api;
       // Asset URLs carry the newest file time, so after install or update clients load the new files.
-      for (const dir of [mod.pubDir, mod.data + "pub"])
-        this.#app.assetRev = Math.max(this.#app.assetRev, await newestMtime(dir));
+      const revs = await Promise.all([mod.pubDir, mod.data + "pub"].map(newestMtime));
+      this.#app.assetRev = Math.max(this.#app.assetRev, ...revs);
       this.#linked.add(mod.name);
       this.#linkedList = undefined;
     } catch (e) { mod.abort(); throw e; } // undo what init() registered with the signal

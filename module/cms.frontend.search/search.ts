@@ -84,13 +84,8 @@ async function nodes(ctx: Ctx, query: string) {
     if (group.length >= LIMIT || !await isReadable(node)) continue;
     const module = String(node.vs.module ?? "");
     const title = (await node.showTitle()).plain() || (await (await node.page()).showTitle()).plain() || module;
-    group.push({
-      id: node.id, title,
-      info: `${module} · #${node.id}`,
-      url: await nodeUrl(node, ctx),
-      breadcrumb: await breadcrumb(node, ctx),
-      snippet: await snippet(node, ctx, words, re),
-    });
+    const [url, path, text] = await Promise.all([nodeUrl(node, ctx), breadcrumb(node, ctx), snippet(node, ctx, words, re)]);
+    group.push({ id: node.id, title, info: `${module} · #${node.id}`, url, breadcrumb: path, snippet: text });
     if (pages.length >= LIMIT && contents.length >= LIMIT) break;
   }
   return { pages, contents };
