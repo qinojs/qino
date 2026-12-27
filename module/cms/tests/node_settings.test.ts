@@ -32,3 +32,12 @@ test("Node settings read schema defaults without storing them", async () => {
   const wide = await node('{"width":""}').init();
   assertEquals(wide.settings.width(), "");
 });
+
+test("Node settings set one after the other are all kept", async () => {
+  const cont = await node("{}").init();
+  await cont.settings.a(1);
+  await cont.settings.b(2);
+  assertEquals(cont.settings.b(), 2);
+  await cont.settings.c(3);
+  assertEquals(cont.vs.settings, '{"a":1,"b":2,"c":3}');
+});

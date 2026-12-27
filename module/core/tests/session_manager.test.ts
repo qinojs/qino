@@ -232,3 +232,13 @@ test("SessionManager: regenerateId ends the old token", async () => {
   db.setRow(null);
   assertEquals((await sessions.load("old-token")).isNew, true);
 });
+
+test("Session: values set one after the other are all kept", async () => {
+  const db = fakeDb();
+  const sess = new Session(db as any, 1, "tok", "{}", false);
+  await sess.data.a(1);
+  await sess.data.b(2);
+  assertEquals(sess.data.b(), 2);
+  await sess.data.c(3);
+  assertEquals(db.calls.at(-1), ["UPDATE sess", ["1", { data: '{"a":1,"b":2,"c":3}' }]]);
+});
