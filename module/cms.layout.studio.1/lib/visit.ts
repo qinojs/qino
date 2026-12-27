@@ -85,10 +85,10 @@ async function page(app: App, url: string) {
 /** What a website is about, from its page at `url` and the first ones it leads to, and its logo as a data url. */
 export async function visit(app: App, url: string): Promise<{ about: string; logo?: string }> {
   const first = await page(app, url), paths = new Set([path(url)]);
-  const next = first.links.filter((link) => {
+  const next = first.links.values().filter((link) => {
     if (host(link) !== host(url) || NO_PAGE.test(path(link)) || DULL.test(link) || paths.has(path(link))) return false;
     return paths.add(path(link));
-  }).slice(0, MAX_PAGES).map((link) => new URL(path(link) || "/", link).href);
+  }).take(MAX_PAGES).map((link) => new URL(path(link) || "/", link).href);
   const [logo, ...others] = await Promise.all([
     first.logo ? logoOf(app, first.logo).catch(() => undefined) : undefined,
     ...next.map((link) => page(app, link).catch(() => undefined)),

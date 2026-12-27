@@ -230,7 +230,7 @@ export async function filesSetOrder(node: any, by: string): Promise<void> {
         const rows = await db.query`SELECT pf.name, f.name AS fname FROM file f, page_file pf WHERE f.id = pf.file_id AND pf.page_id = ${node.id} ORDER BY f.name`;
         const vs: Record<string, string> = {};
         for (const row of rows) vs[row.name] = row.fname;
-        if (by === "name_reverse") for (const n in vs) vs[n] = String(vs[n] ?? '').split("").reverse().join("");
+        if (by === "name_reverse") for (const n in vs) vs[n] = [...String(vs[n] ?? "")].reverse().join("");
         const { compare } = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
         sorted = Object.keys(vs).sort((a, b) => compare(vs[a], vs[b]));
     } else {

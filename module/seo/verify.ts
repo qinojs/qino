@@ -1,3 +1,5 @@
+import { ApiError } from "@qino/qino";
+
 /** Known meta-tag verifications and platform ownership tags. */
 export const META_PRESETS = [
   // Search engines & webmaster tools
@@ -88,7 +90,7 @@ export function extractMetaContent(input: string): string {
 export function normalizeFilePath(raw: string): string {
   const path = raw.trim().replace(/^\/+/, "");
   if (!path || !FILE_PATH.test(path) || path.includes("..") || path.includes("//") || path.endsWith("/")) {
-    throw new Error(`Invalid file path: "${raw}"`);
+    throw new ApiError(422, `Invalid file path: "${raw}"`);
   }
   return path;
 }

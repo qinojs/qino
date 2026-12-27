@@ -1,4 +1,4 @@
-import { html } from "@qino/qino";
+import { ApiError, html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import { inFin } from "@qino/qino/cms.backend.fin";
 
@@ -93,9 +93,9 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
   const checked = new Map<string, unknown>();
   for (const f of list) {
     const raw = String(values[f.key] ?? "").trim();
-    if (f.required && !raw && f.type !== "check") throw new Error(`${await f.label}: ${await app.t`required`}`);
-    if (f.type === "list" && !/^[0-9., ]*$/.test(raw)) throw new Error(`${await f.label}: ${await app.t`numbers separated by commas`}`);
-    if (f.type === "number" && raw && !(Number(raw) >= 0)) throw new Error(`${await f.label}: ${await app.t`a number`}`);
+    if (f.required && !raw && f.type !== "check") throw new ApiError(422, `${await f.label}: ${await app.t`required`}`);
+    if (f.type === "list" && !/^[0-9., ]*$/.test(raw)) throw new ApiError(422, `${await f.label}: ${await app.t`numbers separated by commas`}`);
+    if (f.type === "number" && raw && !(Number(raw) >= 0)) throw new ApiError(422, `${await f.label}: ${await app.t`a number`}`);
     checked.set(f.key, f.type === "check" ? !!raw : f.type === "number" ? (raw ? Number(raw) : undefined) : raw);
   }
   for (const [key, value] of checked) await app.settings[module][key](value);

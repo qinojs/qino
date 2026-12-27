@@ -1,6 +1,6 @@
 import { html, sql, sqlSearch } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { badge, money, option, pager, refLink, rowLink } from "@qino/qino/cms.backend.fin";
+import { badge, money, option, pager, refLink, rowLinks } from "@qino/qino/cms.backend.fin";
 import * as u2 from "@qino/qino/u2";
 
 import type { App, HtmlString, Row, Ctx } from "@qino/qino";
@@ -109,10 +109,11 @@ async function lines(node: Node, url: URL, pageUrl: string) {
   ]);
   if (!rows.length) return html.async`<p>${t`No lines`}`;
   const paid = rows.map((row) => Number(row.payment_id)).filter(Boolean);
-  const [guesses, refs] = await Promise.all([
+  const [guesses, refs, paymentLink] = await Promise.all([
     suggestions(app, rows.filter((row) => !row.payment_id)),
     // what each payment is for (an invoice): shown with it
     paid.length ? app.db.indexCol`SELECT id, ref FROM payment WHERE ${sql.in("id", paid)}` : new Map(),
+    rowLinks(node, "cms.backend.fin.payment"),
   ]);
   return html.async`<table class=u2-table>
     <thead><tr>
@@ -131,7 +132,7 @@ async function lines(node: Node, url: URL, pageUrl: string) {
       <td>${row.reference ? html`<code style="white-space:nowrap">${readable(String(row.reference))}</code>` : ""}
       <td style="white-space:pre-line">${row.text}
       <td>${row.payment_id
-        ? html.async`${rowLink(node, "cms.backend.fin.payment", row.payment_id)}
+        ? html.async`${paymentLink(row.payment_id)}
           ${refs.get(String(row.payment_id)) ? html.async`<br><small>${refLink(node, refs.get(String(row.payment_id)))}</small>` : ""}`
         : assignForm(app, row, guesses.get(Number(row.id)) ?? [])}`)}
     ${pager(pageUrl, url, { page, shown: rows.length, total, per: PER_PAGE, span: 7 })}

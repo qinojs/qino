@@ -1,4 +1,4 @@
-import { getCtx, requireStepUp } from "@qino/qino";
+import { ApiError, getCtx, requireStepUp } from "@qino/qino";
 import { call } from "@qino/qino/cms.backend.hosting";
 
 import manifest from "./manifest.json" with { type: "json" };
@@ -18,7 +18,7 @@ export default async function api(node: Node, vars: Record<string, unknown>): Pr
   if (verb === "check") return { message: ((await call(socket, "check", {}, LONG)) as { log: string }).log || "OK" };
   if (verb === "authStart") return call(socket, "authStart", { type: vars.type }, 30_000);
   if (verb === "authFinish") return call(socket, "authFinish", { callbackUrl: vars.callbackUrl }, 60_000);
-  if (Array.isArray(paths) && !paths.length) throw new Error(await t`Select at least one file or folder first.`);
+  if (Array.isArray(paths) && !paths.length) throw new ApiError(422, await t`Select at least one file or folder first.`);
   if (STEP_UP.has(String(verb))) await requireStepUp(getCtx());
   if (verb === "dump") return call(socket, "dump", { id, name, path, isDir: vars.isDir === true }, LONG);
   if (verb === "restore") {

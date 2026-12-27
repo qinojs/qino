@@ -240,5 +240,8 @@ function addEngine<T extends { priority: number }>(list: T[], engine: T, signal?
   if (signal?.aborted) return;
   list.push(engine);
   list.sort((a, b) => b.priority - a.priority);
-  signal?.addEventListener('abort', () => list.includes(engine) && list.splice(list.indexOf(engine), 1), { once: true });
+  signal?.addEventListener('abort', () => {
+    const i = list.indexOf(engine);
+    if (i >= 0) list.splice(i, 1);
+  }, { once: true });
 }

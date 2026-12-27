@@ -177,11 +177,19 @@ export function pager(
     <small>${from + 1}–${from + shown} / ${total}</small>`;
 }
 
-/** A link to a row in another fin backend page (`?id=`), as text where that page is not installed. */
-export async function rowLink(node: Node, module: string, id: unknown, label = `#${id}`): Promise<HtmlString> {
-  const url = (await backend.toModuleUrl(node, module))({ id });
-  return url ? html`<a href="${url}">${label}</a>` : html`${label}`;
+/** Links to rows of another fin backend page (`?id=`), as text where that page is not installed.
+ *  Looks the page up once: for a table, get it before the rows. */
+export async function rowLinks(node: Node, module: string): Promise<(id: unknown, label?: string) => HtmlString> {
+  const toUrl = await backend.toModuleUrl(node, module);
+  return (id, label = `#${id}`) => {
+    const url = toUrl({ id });
+    return url ? html`<a href="${url}">${label}</a>` : html`${label}`;
+  };
 }
+
+/** A single link of `rowLinks`. */
+export const rowLink = async (node: Node, module: string, id: unknown, label?: string): Promise<HtmlString> =>
+  (await rowLinks(node, module))(id, label);
 
 /** Where a `ref` of a fin module is shown: its backend page and the word for it. */
 const REFS: Record<string, [string, string]> = {

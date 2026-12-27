@@ -1,6 +1,6 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { every, badge, money, rowLink, WIDGET_ROWS, widgetList } from "@qino/qino/cms.backend.fin";
+import { every, badge, money, rowLink, rowLinks, WIDGET_ROWS, widgetList } from "@qino/qino/cms.backend.fin";
 import { nameOf } from "@qino/qino/fin";
 import { billable, blockers, domains, get, hosts, KINDS, kindOf, open, OURS, ours, overbilled, registrars, running, sources, sourceTypes, subscriptionsBy } from "@qino/qino/fin.hosting";
 import { subscriptions } from "@qino/qino/fin.subscription";
@@ -28,8 +28,8 @@ function customerSelect(app: App, users: Row[], current: unknown, empty: string 
 }
 
 /** Whose a domain is: its customer, linked; "Ours"; or nothing yet. */
-const ownerCell = (node: Node, d: Row, names: Map<number, string>) =>
-  ours(d) ? node.app.t`Ours` : d.usr_id == null ? "" : rowLink(node, "cms.backend.fin.party", d.usr_id, names.get(Number(d.usr_id)));
+const ownerCell = (app: App, d: Row, names: Map<number, string>, partyLink: Awaited<ReturnType<typeof rowLinks>>) =>
+  ours(d) ? app.t`Ours` : d.usr_id == null ? "" : partyLink(d.usr_id, names.get(Number(d.usr_id)));
 
 function aliasSelect(all: Row[], current: unknown, except = "") {
   return html`<select name=aliasOf><option value="">—${all.filter((d) => !d.alias_of && d.name !== except).map((d) =>
@@ -132,8 +132,9 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
   const app = node.app, { t } = app;
   const id = url.searchParams.get("usr"), usr = id ? Number(id) : undefined;
   const search = (url.searchParams.get("search") ?? "").trim().toLowerCase();
-  const [pageUrl, all, subs, users] = await Promise.all([
+  const [pageUrl, all, subs, users, partyLink] = await Promise.all([
     node.page().then((p) => p.url()), domains(app, usr), subscriptionsBy(app, usr), customers(app),
+    rowLinks(node, "cms.backend.fin.party"),
   ]);
   const names = new Map(users.map((u) => [Number(u.id), nameOf(u)]));
   const rows = search ? all.filter((d) => String(d.name).includes(search)) : all;
@@ -163,7 +164,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
       <tbody>${rows.map((d) => html.async`<tr${folds(d) ? html` data-alias-of="${d.alias_of}" hidden` : ""}>
         <td style="white-space:nowrap">${nameCell(pageUrl, d)}${aliasesOf.has(d.name)
           ? html` <button data-aliases="${d.name}" class=u2-unstyle>+${aliasesOf.get(d.name)?.length}</button>` : ""}
-        <td>${ownerCell(node, d, names)}
+        <td>${ownerCell(app, d, names, partyLink)}
         <td>${d.registrar}
         <td style="white-space:nowrap">${d.expires ? String(d.expires).slice(0, 10) : ""}
         <td>${d.host}

@@ -175,7 +175,7 @@ async function setSeoMapEntry(app: App, map: "meta" | "files" | "services", key:
 /** Validates, extracts and saves (or removes when empty) a site-wide `<meta>` tag. */
 export async function saveMeta(app: App, rawKey: string, rawValue: string): Promise<{ name: string; value: string }> {
   const name = rawKey.trim();
-  if (!isValidMetaName(name)) throw new Error(`Invalid meta name: "${name}"`);
+  if (!isValidMetaName(name)) throw new ApiError(422, `Invalid meta name: "${name}"`);
   const value = extractMetaContent(rawValue);
   await setSeoMapEntry(app, "meta", name, value);
   return { name, value };
@@ -191,10 +191,10 @@ export async function saveFile(app: App, rawPath: string, content: string): Prom
 /** Validates, extracts and saves (or removes when empty) an analytics/heatmap/marketing service. */
 export async function saveService(app: App, id: string, rawValue: string): Promise<{ id: string; value: string }> {
   const def = serviceById(app, id);
-  if (!def) throw new Error(`Unknown service: "${id}"`);
+  if (!def) throw new ApiError(422, `Unknown service: "${id}"`);
   const value = extractServiceValue(app, id, rawValue);
   if (value && !def.validate(value)) {
-    throw new Error(`Invalid value for ${def.label}${def.hint ? ` (${def.hint})` : ""}.`);
+    throw new ApiError(422, `Invalid value for ${def.label}${def.hint ? ` (${def.hint})` : ""}.`);
   }
   await setSeoMapEntry(app, "services", id, value);
   return { id, value };
@@ -203,7 +203,7 @@ export async function saveService(app: App, id: string, rawValue: string): Promi
 /** Detects a pasted verification tag, file, link or service snippet and persists it. */
 export async function applyQuickPaste(app: App, snippet: string) {
   const detected = detectVerificationSnippet(snippet) ?? detectServiceSnippet(app, snippet);
-  if (!detected) throw new Error("Could not recognize a supported verification tag, file, link or service snippet.");
+  if (!detected) throw new ApiError(422, "Could not recognize a supported verification tag, file, link or service snippet.");
   if (detected.kind === "meta") await setSeoMapEntry(app, "meta", detected.key, detected.value);
   else if (detected.kind === "file") await setSeoMapEntry(app, "files", normalizeFilePath(detected.path), detected.content);
   else if (detected.kind === "service") await setSeoMapEntry(app, "services", detected.id, detected.value);

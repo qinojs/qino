@@ -62,9 +62,9 @@ test("ai.user_memory: what is about the user is theirs, with every agent, in the
 
 test("ai.user_memory: what the user says strengthens their memories close to it, in the background", () => withApp(async (app) => {
   const session = await (await Agent.create(app, { system: "lead" })).start(7);
-  for (const content of ["always apples", "always a round logo"]) {
+  for (const [content, strength] of [["always apples", 1.5], ["always a round logo", 1]] as const) {
     const id = Number(await app.db.table("ai_user_memory").insert({ usr_id: 7, content }));
-    await hit(app.db, "ai_user_memory_use", { memory_id: id });
+    await hit(app.db, "ai_user_memory_use", { memory_id: id }, strength);
     await index(app, "ai_user_memory", { usr_id: 7, memory_id: id }, content);
   }
   const order = async () => (await runAs(app, 7, "test", () => app.api["ai.user_memory"].memories.get()) as { id: number }[]).map((m) => Number(m.id));

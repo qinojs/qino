@@ -107,7 +107,7 @@ test("cms.backend.cms.seo: nodeApi validates and persists settings, meta, files 
     assertStringIncludes(String(await app.settings.seo.links), "me https://mastodon.social/@test");
     await api(node, { quickPaste: "GTM-QUICK99" }, ctx);
     assertEquals(await app.settings.seo.services.gtm, "GTM-QUICK99");
-    await assertRejects(() => api(node, { quickPaste: "unrecognized noise" }, ctx), Error, "Could not recognize");
+    await assertRejects(() => api(node, { quickPaste: "unrecognized noise" }, ctx), ApiError, "Could not recognize");
 
     // llms.txt template generator
     app.on("seo:sitemap", ({ base, urls }) => { urls.push(base + "docs"); });

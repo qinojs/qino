@@ -1,7 +1,9 @@
 import { test } from "node:test";
-import { App, fs } from "@qino/qino";
+import { App, fs, requestStorage } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
-import { assertEquals } from "@qino/qino/tests";
+import { assertEquals, testContext } from "@qino/qino/tests";
+
+import { filesSetOrder } from "../api-exports.ts";
 
 test("cms: new children append, also past sort gaps and from xml", async () => {
   const dir = await fs.tempDir() + "/";
@@ -43,6 +45,27 @@ test("cms: child finds the page of that name, creates it with defaults otherwise
     assertEquals((await cms(app).layoutPage("cms.layout.system")).id, layoutPage.id);
     assertEquals((await cms(app).nodeByPath(["system", "layout"]))?.id, layouts.id);
     assertEquals(await cms(app).nodeByPath(["system", "nowhere"]), undefined); // finds, never makes
+  } finally {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await app.db.close();
+    await fs.remove(dir, { recursive: true });
+  }
+});
+
+test("cms: files sort by their reversed name, whole characters kept", async () => {
+  const dir = await fs.tempDir() + "/";
+  const app = new App({ db: "sqlite::memory:", dir });
+  app.stores.add(import.meta.resolve("../../store.json")).add("cms");
+  await app.init();
+  try {
+    const page = await (await cms(app).node(1)).createChild();
+    for (const name of ["b.jpg", "a.jpg", "😀.jpg", "z.gif"]) {
+      await page.addFile(await app.dbFiles.add(`data:text/plain,${encodeURIComponent(name)}`), name);
+      await app.db.exec`UPDATE file SET name = ${name} WHERE id = (SELECT file_id FROM page_file WHERE page_id = ${page.id} AND name = ${name})`;
+    }
+    const ctx = await testContext({ app: { db: app.db, modules: app.modules } });
+    await requestStorage.run(ctx, () => filesSetOrder(page, "name_reverse"));
+    assertEquals([...(await page.files()).keys()], ["z.gif", "😀.jpg", "a.jpg", "b.jpg"]);
   } finally {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await app.db.close();

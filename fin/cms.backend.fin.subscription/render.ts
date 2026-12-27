@@ -1,6 +1,6 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { every, badge, inputAmount, money, refLink, rowLink } from "@qino/qino/cms.backend.fin";
+import { every, badge, inputAmount, money, refLink, rowLink, rowLinks } from "@qino/qino/cms.backend.fin";
 import { mainCurrency, nameOf, today } from "@qino/qino/fin";
 import { horizon, periods, plans, renews, subscriptions } from "@qino/qino/fin.subscription";
 
@@ -43,13 +43,14 @@ function terms(app: App, row: Row, catalog: Row[], placeholder: Row = {}) {
 async function overview(node: Node, url: URL): Promise<HtmlString> {
   const app = node.app, { t, db } = app;
   const usrFilter = Number(url.searchParams.get("usr")) || undefined;
-  const [pageUrl, all, catalog, users, until, currency] = await Promise.all([
+  const [pageUrl, all, catalog, users, until, currency, partyLink] = await Promise.all([
     node.page().then((p) => p.url()),
     subscriptions(app, usrFilter),
     plans(app),
     db.query`SELECT id, given_name, family_name, organization FROM usr ORDER BY family_name, given_name`,
     horizon(app),
     mainCurrency(app),
+    rowLinks(node, "cms.backend.fin.party"),
   ]);
   const names = new Map(users.map((u) => [Number(u.id), nameOf(u)]));
   const due = all.filter((s) => renews(s, until)), byPlan = Map.groupBy(all, (s) => Number(s.plan_id));
@@ -69,7 +70,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
         <tbody>${all.map((s) => html.async`<tr u2-href>
           <td><a href="${backend.toUrl(pageUrl, { id: s.id })}">${s.label}</a>
             ${s.detail ? html`<small>${s.detail}</small>` : ""}
-          <td>${rowLink(node, "cms.backend.fin.party", s.usr_id, names.get(Number(s.usr_id)))}
+          <td>${partyLink(s.usr_id, names.get(Number(s.usr_id)))}
           <td style="text-align:end">${money(s.amount, s.currencyCode)}
           <td>${every(app, s.unit, s.count)}
           <td>${ended(s) ? badge(t`ended`) : s.next}
