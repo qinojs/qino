@@ -6,6 +6,8 @@ import { exportPagesJson, importWxr } from "./mod.ts";
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
 
+export { default as dbSchema } from "./dbschema.json" with { type: "json" };
+
 /** Functional responsive layout rules for imported WordPress Gutenberg blocks. */
 const WP_BLOCK_CSS = `.wp-block-columns{display:flex;flex-wrap:wrap;gap:1.5rem}
 .wp-block-column{flex:1 1 16rem;min-width:0}
@@ -25,7 +27,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   app.on("html-ready", ({ ctx }) => {
     const { mainNode } = cmsCtx(ctx);
     if (!mainNode || mainNode.vs.module === "cms.layout.backend") return;
-    ctx.res.html.inlineStyles.add(WP_BLOCK_CSS);
+    if (ctx.res.html.content.includes("wp-block-")) ctx.res.html.inlineStyles.add(WP_BLOCK_CSS);
   }, { signal });
 }
 
@@ -44,9 +46,10 @@ export const api: ApiTree = {
         parentPageId: s.optional(s.number()),
         lang: s.optional(s.string()),
         downloadMedia: s.optional(s.boolean()),
+        productCategoryBase: s.optional(s.string()),
         userMapping: s.optional(s.record(s.string())),
       }),
-      execute: ({ xml, ...options }: { xml: string; parentPageId?: number; lang?: string; downloadMedia?: boolean; userMapping?: Record<string, string> }, ctx: Ctx) =>
+      execute: ({ xml, ...options }: { xml: string; parentPageId?: number; lang?: string; downloadMedia?: boolean; productCategoryBase?: string; userMapping?: Record<string, string> }, ctx: Ctx) =>
         importWxr(ctx.app, xml, options),
     },
   },

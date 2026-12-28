@@ -19,12 +19,11 @@ const settingsSchema = {
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const { db } = node.app;
   const t = node.app.t.in("cms.cont.wp.taxonomy");
-  const page = await node.page();
+  const [page, edit] = await Promise.all([node.page(), node.edit()]);
   const mode = String(node.settings.mode() || "page-terms");
   const taxonomy = slugify(String(node.settings.taxonomy() || "category"));
   const archiveUrl = String(node.settings.archiveUrl() || "");
   const limit = Math.max(1, Number(node.settings.limit()) || 12);
-  const edit = await node.edit();
 
   const query = ctx.req.query;
   const activeSlug = (query.wp_term ?? "").trim();
@@ -41,11 +40,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       await unassignTerm(node.app, page.id, Number(vars.wp_remove_term));
     }
     const terms = await termsOfPage(node.app, page.id, taxonomy);
+    const fields = edit ? node.cms.formFields(node) : "";
     const items = terms.map((term) => html`<li>
       <a class=-chip href="${termHref(String(term.slug))}">${term.name}</a>
-      ${edit ? html`<form method=post style="display:inline">${node.cms.formFields(node)}<button name=wp_remove_term value="${term.id}" class=u2-unstyle aria-label="Remove">×</button></form>` : ""}
+      ${edit ? html`<form method=post style="display:inline">${fields}<button name=wp_remove_term value="${term.id}" class=u2-unstyle aria-label="Remove">×</button></form>` : ""}
     </li>`);
-    const form = edit ? html.async`<form method=post class=-add>${node.cms.formFields(node)}
+    const form = edit ? html.async`<form method=post class=-add>${fields}
       <input name=term_name required placeholder="${t`Add term`}">
       <button name=wp_add_term value=1>+</button>
     </form>` : "";
@@ -89,14 +89,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const pageNo = Math.max(1, Number(query.wp_page) | 0);
   const offset = (pageNo - 1) * limit;
 
-  const activeTerm = activeSlug
-    ? await db.row`SELECT name, description FROM wp_term WHERE taxonomy = ${activeTax} AND slug = ${activeSlug}`
-    : null;
-
-  const pageIds = await db.col`SELECT DISTINCT tn.page_id FROM wp_term_node tn
-    JOIN wp_term t ON t.id = tn.term_id
-    WHERE t.taxonomy = ${activeTax}${activeSlug ? sql` AND t.slug = ${activeSlug}` : sql``}
-    ORDER BY tn.page_id DESC LIMIT ${limit + 1} OFFSET ${offset}`;
+  const [activeTerm, pageIds] = await Promise.all([
+    activeSlug ? db.row`SELECT name, description FROM wp_term WHERE taxonomy = ${activeTax} AND slug = ${activeSlug}` : null,
+    db.col`SELECT DISTINCT tn.page_id FROM wp_term_node tn
+      JOIN wp_term t ON t.id = tn.term_id
+      WHERE t.taxonomy = ${activeTax}${activeSlug ? sql` AND t.slug = ${activeSlug}` : sql``}
+      ORDER BY tn.page_id DESC LIMIT ${limit + 1} OFFSET ${offset}`,
+  ]);
 
   const hasNext = pageIds.length > limit;
   const articles = (await Promise.all(pageIds.slice(0, limit).map(async (pid) => {

@@ -48,9 +48,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
   }
 
-  const [originRaw, pages] = await Promise.all([
+  const [originRaw, pages, url] = await Promise.all([
     node.app.url().catch(() => ctx.req.url.origin + "/"),
     sitePages(node.app, 500),
+    node.page().then((p) => p.url()),
   ]);
   const origin = originRaw.replace(/\/$/, "");
   const query = ctx.req.query;
@@ -89,6 +90,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     shown.map(async (item) => ({ ...item, url: await item.p.url() })),
   );
 
+  const fields = node.cms.formFields(node);
   const rows = [];
   const dialogs = [];
   for (const { p, customTitle, pageTitle, title, desc, url, seoUrl, searchable, level, issues } of visible) {
@@ -111,7 +113,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <div class=-title>${title}</div>
           <div class=-desc>${desc || "No meta description set yet."}</div>
         </div>
-        <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
+        <form id="${dlgId}-f" method=post class=wp-form>${fields}
           <label>${t`SEO Title`} <small data-seo-ct>(${title.length}/60)</small>
             <input name=seo_title value="${customTitle}" placeholder="${pageTitle}" maxlength=120 autofocus>
           </label>
@@ -125,7 +127,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </div>`, html.async`<button form="${dlgId}-f" name=save_seo value="${p.id}">${t`Save SEO`}</button>`, t));
   }
 
-  const url = await (await node.page()).url();
   const link = (level: string, p?: number) => backend.toUrl(url, { level, ...search && { q: search }, ...p && { p } });
   const tabs = renderTabs(filter, link, [
     ["all", "All", counts.good + counts.warn + counts.bad + counts.muted],

@@ -1,6 +1,6 @@
 # Qino `wp` Store
 
-46 standalone WordPress-parity modules for Qino — built cleanly on Qino's native CMS, `u2`, `seo`, `identity`, and `dbFiles` primitives without modifying any core Qino file.
+45 standalone WordPress-parity modules for Qino — built cleanly on Qino's native CMS, `u2`, `seo`, `identity`, and `dbFiles` primitives without modifying any core Qino file.
 
 ## Usage
 

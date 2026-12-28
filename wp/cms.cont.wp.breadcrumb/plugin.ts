@@ -27,19 +27,17 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (!crumbs.length) return html`<nav aria-label="Breadcrumb"></nav>`;
 
   const t = node.app.t.in("cms.cont.wp.breadcrumb");
-  const homeLabel = await t`Home`;
-  const root = await node.app.url().catch(() => ctx.req.url.origin + ctx.req.appUrl);
+  const [homeLabel, root] = await Promise.all([
+    t`Home`,
+    emitSchema ? node.app.url().catch(() => ctx.req.url.origin + ctx.req.appUrl) : "",
+  ]);
   const items = await Promise.all(crumbs.map(async (n, idx) => {
-    const raw = (await n.showTitle()).plain();
+    const [rawObj, url, seoUrl] = await Promise.all([n.showTitle(), n.url(), emitSchema ? n.urlSeo(ctx.lang) : ""]);
+    const raw = rawObj.plain();
     const title = n.id === 1
       ? (raw && raw.toLowerCase() !== "root" ? raw : homeLabel)
       : (raw || n.vs.name || `#${n.id}`);
-    return {
-      title,
-      url: await n.url(),
-      absUrl: root + await n.urlSeo(ctx.lang),
-      current: idx === crumbs.length - 1 && n.id === page.id,
-    };
+    return { title, url, absUrl: root + seoUrl, current: idx === crumbs.length - 1 && n.id === page.id };
   }));
 
   if (emitSchema) {

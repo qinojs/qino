@@ -1,12 +1,12 @@
-import { AccessError, hee, html, unixTime } from "@qino/qino";
+import { AccessError, hee, html, sql, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
 import { setPagePassword } from "../wp.password/mod.ts";
 import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
-import { createPreviewToken, paginate, renderDialog, renderTabs, sitePages, upsertPageMeta as upsertMeta } from "../wp.workflow/mod.ts";
+import { createPreviewToken, pagerFor, renderDialog, renderTabs, upsertPageMeta as upsertMeta } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
-import type { App, Ctx, HtmlString, Row } from "@qino/qino";
+import type { App, Ctx, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const { name } = manifest;
@@ -163,60 +163,89 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     }
   }
 
-  const [metaRows, pwRows, userRows, termRows, allCategories, allPages] = await Promise.all([
-    db.query`SELECT * FROM wp_page_meta`,
-    db.query`SELECT page_id, hint FROM wp_page_password`.catch(() => []),
-    db.query`SELECT id, username FROM usr ORDER BY username`,
-    db.query`SELECT tn.page_id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id ORDER BY t.taxonomy, t.name`,
-    db.query`SELECT slug, name FROM wp_term WHERE taxonomy = ${"category"} ORDER BY name`,
-    sitePages(app, 500),
-  ]);
-  const metas = new Map(metaRows.map((r) => [Number(r.page_id), r]));
-  const pwHints = new Map(pwRows.map((r) => [Number(r.page_id), String(r.hint ?? "")]));
-  const users = new Map(userRows.map((u) => [Number(u.id), String(u.username)]));
-  const termsByPage = new Map<number, string[]>();
-  const catsByPage = new Map<number, Set<string>>();
-  for (const tr of termRows) {
-    const pid = Number(tr.page_id);
-    termsByPage.getOrInsertComputed(pid, () => []).push(String(tr.name));
-    if (tr.taxonomy === "category") catsByPage.getOrInsertComputed(pid, () => new Set()).add(String(tr.slug));
-  }
+  // backend and system are no site pages; a page without its own access inherits it
+  const internal = sql`SELECT id FROM (WITH RECURSIVE internal(id) AS (
+      SELECT id FROM page WHERE basis = ${1} AND type = ${"p"} AND name IN (${"backend"}, ${"system"})
+      UNION ALL SELECT c.id FROM page c JOIN internal i ON c.basis = i.id
+    ) SELECT id FROM internal) internal_pages`;
+  const isPublic = sql`(COALESCE(p.access, 0) > 0 OR p.id IN (SELECT id FROM (WITH RECURSIVE up(id, parent) AS (
+      SELECT id, basis FROM page WHERE type = ${"p"} AND access IS NULL
+      UNION ALL SELECT up.id, above.basis FROM up JOIN page above ON above.id = up.parent WHERE above.access IS NULL
+    ) SELECT up.id FROM up JOIN page above ON above.id = up.parent WHERE above.access > 0) inherited))`;
 
   const query = ctx.req.query;
   const filter = query.status ?? "all";
   const catFilter = (query.cat ?? "").trim();
   const search = (query.q ?? "").trim().toLowerCase();
 
-  const counts = { all: 0, published: 0, draft: 0, pending: 0, sticky: 0 };
-  const candidates = allPages.filter((p) => !p.vs.name || p.vs.searchable);
-  const publics = await Promise.all(candidates.map((p) => p.isPublic()));
-  const matched: { p: Node; meta?: Row; sticky: boolean; status: "published" | "draft" | "pending" }[] = [];
-  for (const [i, p] of candidates.entries()) {
-    const meta = metas.get(p.id), sticky = !!meta?.sticky;
-    const status = meta?.status === "pending_review" ? "pending" : publics[i] ? "published" : "draft";
-    counts.all++;
-    counts[status]++;
-    if (sticky) counts.sticky++;
+  const baseWhere = sql`p.type = ${"p"} AND p.id != ${1} AND p.id NOT IN (${internal}) AND (p.name IS NULL OR p.name = ${""} OR p.searchable = ${true})`;
+  const statusCond = filter === "pending"
+    ? sql`AND m.status = ${"pending_review"}`
+    : filter === "published"
+    ? sql`AND COALESCE(m.status, ${""}) != ${"pending_review"} AND ${isPublic}`
+    : filter === "draft"
+    ? sql`AND COALESCE(m.status, ${""}) != ${"pending_review"} AND NOT ${isPublic}`
+    : filter === "sticky"
+    ? sql`AND m.sticky = ${true}`
+    : sql``;
+  const catCond = catFilter
+    ? sql`AND EXISTS (SELECT 1 FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id WHERE tn.page_id = p.id AND t.taxonomy = ${"category"} AND t.slug = ${catFilter})`
+    : sql``;
+  const searchLike = search ? `%${search.replace(/[!%_]/g, "!$&")}%` : "";
+  const searchCond = search
+    ? sql`AND (LOWER(COALESCE(p.name, ${""})) LIKE ${searchLike} ESCAPE '!' OR EXISTS (SELECT 1 FROM text_lang tl WHERE tl.text_id = p.title_id AND LOWER(tl.text) LIKE ${searchLike} ESCAPE '!'))`
+    : sql``;
 
-    if ((filter === "published" || filter === "draft" || filter === "pending") && status !== filter) continue;
-    if (filter === "sticky" && !sticky) continue;
-    if (catFilter && !catsByPage.get(p.id)?.has(catFilter)) continue;
-    matched.push({ p, meta, sticky, status });
-  }
+  const [countRow, filteredTotal, userRows, allCategories, url] = await Promise.all([
+    db.row`SELECT
+        COUNT(*) AS all_n,
+        SUM(CASE WHEN m.status = ${"pending_review"} THEN 1 ELSE 0 END) AS pending_n,
+        SUM(CASE WHEN COALESCE(m.status, ${""}) != ${"pending_review"} AND ${isPublic} THEN 1 ELSE 0 END) AS published_n,
+        SUM(CASE WHEN COALESCE(m.status, ${""}) != ${"pending_review"} AND NOT ${isPublic} THEN 1 ELSE 0 END) AS draft_n,
+        SUM(CASE WHEN m.sticky = ${true} THEN 1 ELSE 0 END) AS sticky_n
+      FROM page p LEFT JOIN wp_page_meta m ON m.page_id = p.id
+      WHERE ${baseWhere}`,
+    db.one`SELECT COUNT(*) FROM page p LEFT JOIN wp_page_meta m ON m.page_id = p.id
+      WHERE ${baseWhere} ${statusCond} ${catCond} ${searchCond}`,
+    db.query`SELECT id, username FROM usr ORDER BY username`,
+    db.query`SELECT slug, name FROM wp_term WHERE taxonomy = ${"category"} ORDER BY name`,
+    node.page().then((p) => p.url()),
+  ]);
+  const counts = {
+    all: Number(countRow?.all_n ?? 0),
+    published: Number(countRow?.published_n ?? 0),
+    draft: Number(countRow?.draft_n ?? 0),
+    pending: Number(countRow?.pending_n ?? 0),
+    sticky: Number(countRow?.sticky_n ?? 0),
+  };
+  const users = new Map(userRows.map((u) => [Number(u.id), String(u.username)]));
+  const { offset, perPage, pager } = pagerFor(Number(filteredTotal ?? 0), query.p, 25);
 
-  // Filter by search if present, otherwise paginate directly before resolving titles/URLs.
-  let pageSlice = matched;
-  if (search) {
-    const titles = await Promise.all(matched.map((m) => m.p.showTitle().then((t) => t.plain() || String(m.p.vs.name || `#${m.p.id}`))));
-    pageSlice = matched.filter((_, i) => titles[i].toLowerCase().includes(search));
-  }
-  const { visible: visibleRows, pager } = paginate(pageSlice, query.p);
+  const pageRows = await db.query`SELECT p.id, p.access, m.author_id, m.status AS meta_status, m.sticky
+    FROM page p LEFT JOIN wp_page_meta m ON m.page_id = p.id
+    WHERE ${baseWhere} ${statusCond} ${catCond} ${searchCond}
+    ORDER BY COALESCE(m.sticky, ${false}) DESC, p.id DESC
+    LIMIT ${perPage} OFFSET ${offset}`;
 
-  const resolvedRows = await Promise.all(visibleRows.map(async (row) => {
-    const [titleObj, url] = await Promise.all([row.p.showTitle(), row.p.url()]);
-    return { ...row, title: titleObj.plain() || String(row.p.vs.name || `#${row.p.id}`), url };
+  const visibleIds = pageRows.map((r) => Number(r.id));
+  const [termRows, pwRows] = visibleIds.length
+    ? await Promise.all([
+      db.query`SELECT tn.page_id, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id WHERE ${sql.in("tn.page_id", visibleIds)} ORDER BY t.taxonomy, t.name`,
+      db.query`SELECT page_id, hint FROM wp_page_password WHERE ${sql.in("page_id", visibleIds)}`.catch(() => []),
+    ])
+    : [[], []];
+  const pwHints = new Map(pwRows.map((r) => [Number(r.page_id), String(r.hint ?? "")]));
+  const termsByPage = new Map<number, string[]>();
+  for (const tr of termRows) termsByPage.getOrInsertComputed(Number(tr.page_id), () => []).push(String(tr.name));
+
+  const resolvedRows = await Promise.all(pageRows.map(async (r) => {
+    const p = await cm.node(Number(r.id));
+    const [titleObj, pageUrl, isPub] = await Promise.all([p.showTitle(), p.url(), p.isPublic()]);
+    const status: "published" | "draft" | "pending" = r.meta_status === "pending_review" ? "pending" : isPub ? "published" : "draft";
+    return { p, meta: r, sticky: !!r.sticky, status, title: titleObj.plain() || String(p.vs.name || `#${p.id}`), url: pageUrl };
   }));
 
+  const fields = cm.formFields(node);
   const items = [];
   const dialogs = [];
   for (const { p, meta, sticky, status, title, url } of resolvedRows) {
@@ -234,7 +263,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <td style="width:1.75rem"><input type=checkbox name=ids value="${p.id}" form=wp-bulk-form aria-label="${t`Select`} ${title}">
       <td>
         ${sticky ? html.async`<small class=u2-badge>${t`Pinned`}</small> ` : ""}${isProtected ? html.async`<small class=u2-badge style="--color:var(--gray)">${t`Protected`}</small> ` : ""}<b><a href="${backend.toUrl(url, { cms_editmode: 1 })}">${title}</a></b>
-        <form method=post class=wp-row-actions>${cm.formFields(node)}
+        <form method=post class=wp-row-actions>${fields}
           <a href="${backend.toUrl(url, { cms_editmode: 1 })}">${t`Edit`}</a>
           <button type=button class=u2-unstyle command=show-modal commandfor="${dlgId}">${t`Quick Edit`}</button>
           <a href="${url}" target=_blank>${t`View`}</a>
@@ -248,7 +277,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <td><small class=u2-badge style="--color:var(--${status === "published" ? "green" : status === "pending" ? "orange" : "gray"})">${statusLabel}</small>
     </tr>`);
 
-    dialogs.push(renderDialog(dlgId, html.async`${t`Quick Edit`} · ${title}`, html.async`<form id="${dlgId}-f" method=post class=wp-form>${cm.formFields(node)}
+    dialogs.push(renderDialog(dlgId, html.async`${t`Quick Edit`} · ${title}`, html.async`<form id="${dlgId}-f" method=post class=wp-form>${fields}
         <label>${t`Title`} <input name=qe_title value="${title}" required autofocus></label>
         <div class=u2-grid style="--u2-Gap:.75rem">
           <label>${t`Status`}
@@ -277,7 +306,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </form>`, html.async`<button form="${dlgId}-f" name=quick_edit value="${p.id}">${t`Update`}</button>`, t));
   }
 
-  const url = await (await node.page()).url();
   const qs = (status: string, p?: number) => backend.toUrl(url, { status, ...catFilter && { cat: catFilter }, ...search && { q: search }, ...p && { p } });
   const tabs = renderTabs(filter, qs, [
     ["all", t`All`, counts.all],
@@ -303,7 +331,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <button>${t`Filter`}</button>
         </form>
       </div>
-      <form id=wp-bulk-form method=post class=wp-toolbar style="padding-top:0">${cm.formFields(node)}
+      <form id=wp-bulk-form method=post class=wp-toolbar style="padding-top:0">${fields}
         <div class=u2-flex style="--u2-Gap:.4rem; align-items:center">
           <select name=bulk_action aria-label="${t`Bulk actions`}">
             <option value="">${t`Bulk actions`}</option>
@@ -329,7 +357,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
     <div class="u2-card -side">
       <div class=-head>${t`Quick Draft`}</div>
-      <form method=post class=wp-form>${cm.formFields(node)}
+      <form method=post class=wp-form>${fields}
         <label>${t`Title`} <input name=title required placeholder="${t`What's on your mind?`}"></label>
         <label>${t`Category`} <input name=category placeholder="${t`News`}"></label>
         <label>${t`Content`} <textarea name=body rows=5 placeholder="${t`Write a quick note…`}"></textarea></label>

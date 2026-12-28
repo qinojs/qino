@@ -1,9 +1,9 @@
-import { html, unixTime } from "@qino/qino";
+import { html, sql, unixTime } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 import { el } from "@qino/qino/u2";
 
 import { STATUSES } from "../wp.comments/mod.ts";
-import { publicAuthorName, renderDialog, renderTabs } from "../wp.workflow/mod.ts";
+import { pagerFor, publicAuthorName, renderDialog, renderTabs } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString } from "@qino/qino";
@@ -26,10 +26,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   if (vars.bulk_apply && typeof vars.bulk_action === "string" && STATUSES.has(vars.bulk_action)) {
     const ids = [vars.cids ?? []].flat().map(Number).filter((n) => n > 0);
-    for (const id of ids) {
-      await db.table("wp_comment").update(id, { status: vars.bulk_action });
+    if (ids.length) {
+      await db.exec`UPDATE wp_comment SET status = ${vars.bulk_action} WHERE ${sql.in("id", ids)}`;
+      notice = `Updated ${ids.length} comment(s) to "${vars.bulk_action}".`;
     }
-    if (ids.length) notice = `Updated ${ids.length} comment(s) to "${vars.bulk_action}".`;
   }
   if (vars.comment_id && STATUSES.has(String(vars.set_status))) {
     await db.table("wp_comment").update(Number(vars.comment_id), { status: String(vars.set_status) });
@@ -63,16 +63,18 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   const filter = ctx.req.query.status ?? "all";
-  const [rows, counts, url] = await Promise.all([
-    filter === "all"
-      ? db.query`SELECT * FROM wp_comment ORDER BY created DESC, id DESC LIMIT 100`
-      : db.query`SELECT * FROM wp_comment WHERE status = ${filter} ORDER BY created DESC, id DESC LIMIT 100`,
+  const [counts, url] = await Promise.all([
     db.indexCol<number>`SELECT status, COUNT(*) AS n FROM wp_comment GROUP BY status`,
     node.page().then((p) => p.url()),
   ]);
   const countOf = (st: string) => Number(counts.get(st) ?? 0);
   let total = 0;
   for (const n of counts.values()) total += Number(n);
+  const filteredTotal = filter === "all" ? total : countOf(filter);
+  const { offset, perPage, pager } = pagerFor(filteredTotal, ctx.req.query.p, 50);
+  const rows = filter === "all"
+    ? await db.query`SELECT * FROM wp_comment ORDER BY created DESC, id DESC LIMIT ${perPage} OFFSET ${offset}`
+    : await db.query`SELECT * FROM wp_comment WHERE status = ${filter} ORDER BY created DESC, id DESC LIMIT ${perPage} OFFSET ${offset}`;
 
   // Resolve real page titles & URLs in parallel instead of showing raw "Page #12"
   const cm = node.cms;
@@ -151,6 +153,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </tr></thead>
       <tbody>${trs}</tbody>
     </table>
+    ${pager((p) => backend.toUrl(url, { status: filter, p }), t)}
     ${dialogs}
   </div>`;
 }

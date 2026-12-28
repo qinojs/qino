@@ -16,9 +16,12 @@ const settingsSchema = {
 
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const page = await node.page();
-  const title = (await page.showTitle()).plain();
-  const root = await node.app.url().catch(() => ctx.req.url.origin + ctx.req.appUrl);
-  const url = root + await page.urlSeo(ctx.lang);
+  const [titleObj, root, seoUrl] = await Promise.all([
+    page.showTitle(),
+    node.app.url().catch(() => ctx.req.url.origin + ctx.req.appUrl),
+    page.urlSeo(ctx.lang),
+  ]);
+  const title = titleObj.plain(), url = root + seoUrl;
   const encUrl = encodeURIComponent(url);
   const encTitle = encodeURIComponent(title);
 

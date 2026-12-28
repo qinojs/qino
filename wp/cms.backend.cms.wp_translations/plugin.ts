@@ -38,7 +38,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const query = ctx.req.query;
   const filter = query.show ?? "all";
   const search = (query.q ?? "").trim().toLowerCase();
-  const pages = await sitePages(node.app, 500);
+  const [pages, url] = await Promise.all([sitePages(node.app, 500), node.page().then((p) => p.url())]);
 
   const langCounts = new Map<string, number>(langs.map((l) => [l, 0]));
   let missingPages = 0;
@@ -73,13 +73,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     })),
   );
 
+  const fields = node.cms.formFields(node);
   const rows = visible.map(({ p, label, values }) => {
     const cells = values.map((v) => html.async`<td>
       <div style="display:flex;align-items:center;gap:.4rem">
         ${v.val ? CHECK_SVG : MISS_SVG}
         ${v.val
           ? html.async`<a href="${backend.toUrl(v.url, { cms_editmode: 1 })}" title="${t`Edit page in`} ${v.lang.toUpperCase()}">${v.val}</a>`
-          : html.async`<form method=post style="display:inline-flex;gap:.25rem;align-items:center">${node.cms.formFields(node)}
+          : html.async`<form method=post style="display:inline-flex;gap:.25rem;align-items:center">${fields}
               <input type=hidden name=page_id value="${p.id}">
               <input type=hidden name=lang value="${v.lang}">
               <input name=title_val size=16 placeholder="${v.lang.toUpperCase()} title…" required>
@@ -90,7 +91,6 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     return html.async`<tr><td><b>${label}</b> <small>#${p.id}</small>${cells}</tr>`;
   });
 
-  const url = await (await node.page()).url();
   const link = (show: string, p?: number) => backend.toUrl(url, { show, ...search && { q: search }, ...p && { p } });
   const tabs = renderTabs(filter, link, [
     ["all", "All", pages.length],

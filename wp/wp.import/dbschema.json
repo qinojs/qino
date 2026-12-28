@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "wp_import_map": {
+      "additionalProperties": {
+        "properties": {
+          "source": { "type": "string", "maxLength": 255, "x-index": "primary" },
+          "kind": { "type": "string", "maxLength": 20, "x-index": "primary" },
+          "orig_id": { "type": "integer", "x-index": "primary" },
+          "target_id": { "type": "integer" }
+        },
+        "required": ["source", "kind", "orig_id", "target_id"]
+      }
+    }
+  }
+}

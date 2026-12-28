@@ -115,11 +115,12 @@ async function renderEditor(node: Node, items: MenuItem[]) {
   }));
   const groupOptions = items.map((it, i) => html`<option value="${i}">${it.label || `#${i + 1}`}</option>`);
 
+  const fields = node.cms.formFields(node);
   const row = (it: MenuItem, key: string, sub = false) => {
     const target = it.pageId ? `Page #${it.pageId}` : (it.href || (sub ? t`Label` : t`Group`));
     return html.async`<li class="wp-menu-row${sub ? " -sub" : ""}">
       <span>${sub ? html`↳ ${it.label}` : html`<b>${it.label}</b>`} <small style="opacity:.7">(${target}${it.target === "_blank" ? " · new tab" : ""})</small></span>
-      <form method=post style="display:flex;gap:.35rem">${node.cms.formFields(node)}
+      <form method=post style="display:flex;gap:.35rem">${fields}
         <button name=menu_move value="up|${key}" class=u2-unstyle title="${t`Move up`}">↑</button>
         <button name=menu_move value="down|${key}" class=u2-unstyle title="${t`Move down`}">↓</button>
         <button name=menu_del value="${key}" class=u2-unstyle title="${t`Remove`}">×</button>
@@ -138,7 +139,7 @@ async function renderEditor(node: Node, items: MenuItem[]) {
       <button type=button class=u2-unstyle command=close commandfor="${dlgId}" aria-label="${t`Close`}">×</button>
     </div>
     ${rows.length ? html.async`<ul class=wp-menu-list>${rows}</ul>` : html.async`<p><small>${t`No menu items yet.`}</small></p>`}
-    <form method=post class=wp-menu-add>${node.cms.formFields(node)}
+    <form method=post class=wp-menu-add>${fields}
       <label>${t`Label`} <input name=item_label required placeholder="${t`Documentation`}"></label>
       <label>${t`Link to Page`} <select name=item_page><option value="">— ${t`Custom URL / Group`} —</option>${pageOptions}</select></label>
       <label>${t`Or Custom URL`} <input name=item_href placeholder="https://… or /en/…"></label>

@@ -81,16 +81,23 @@ export const renderDialog = (id: string, title: unknown, body: unknown, button: 
     </footer>
   </dialog>`;
 
-/** The rows of one page of a WP admin table, and the pagination bar for it. */
-export function paginate<Item>(items: Item[], page: unknown, perPage = 25) {
-  const totalPages = Math.max(1, Math.ceil(items.length / perPage));
+/** Pagination metadata and bar for a known total count (for SQL LIMIT/OFFSET queries). */
+export function pagerFor(total: number, page: unknown, perPage = 25) {
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
   const curPage = Math.min(Math.max(1, Number(page) | 0), totalPages);
+  const offset = (curPage - 1) * perPage;
   const pager = (link: (page: number) => string, t: T): Promise<HtmlString> | "" => totalPages <= 1 ? "" : html.async`<div class="wp-toolbar wp-pager">
-    <small>${t`Page`} ${curPage} / ${totalPages} (${items.length})</small>
+    <small>${t`Page`} ${curPage} / ${totalPages} (${total})</small>
     <div class=u2-flex style="--u2-Gap:.4rem; align-items:center">
       ${curPage > 1 ? html.async`<a href="${link(curPage - 1)}">← ${t`Previous`}</a>` : ""}
       ${curPage < totalPages ? html.async`<a href="${link(curPage + 1)}">${t`Next`} →</a>` : ""}
     </div>
   </div>`;
-  return { visible: items.slice((curPage - 1) * perPage, curPage * perPage), pager };
+  return { curPage, totalPages, offset, perPage, pager };
+}
+
+/** The rows of one page of a WP admin table, and the pagination bar for it. */
+export function paginate<Item>(items: Item[], page: unknown, perPage = 25) {
+  const { offset, pager } = pagerFor(items.length, page, perPage);
+  return { visible: items.slice(offset, offset + perPage), pager };
 }

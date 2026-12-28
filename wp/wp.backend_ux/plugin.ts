@@ -77,7 +77,8 @@ export const api: ApiTree = {
           return n ? (await n.page()).url() : "";
         };
 
-        const [pages, drafts, comments, pendingComments, terms, files, errors404, pendingList] = await Promise.all([
+        const [pages, drafts, comments, pendingComments, terms, files, errors404, pendingList,
+          postsUrl, commentsUrl, taxUrl, mediaUrl, redirectsUrl, seoUrl, customizerUrl] = await Promise.all([
           // the site's pages: the backend's own pages are not content
           db.one`SELECT count(*) FROM page WHERE type = ${"p"} AND access = ${1} AND module NOT IN (${"cms.layout.backend"}, ${"cms.layout.system"})`,
           db.one`SELECT count(*) FROM page WHERE type = ${"p"} AND access = ${0} AND module NOT IN (${"cms.layout.backend"}, ${"cms.layout.system"})`,
@@ -87,9 +88,6 @@ export const api: ApiTree = {
           db.one`SELECT count(*) FROM file WHERE size > 0`,
           has("wp_404_log") ? db.one`SELECT count(*) FROM wp_404_log` : 0,
           has("wp_comment") ? db.query`SELECT id, author_name, body, page_id FROM wp_comment WHERE status = ${"pending"} ORDER BY created DESC LIMIT 3` : [],
-        ]);
-
-        const [postsUrl, commentsUrl, taxUrl, mediaUrl, redirectsUrl, seoUrl, customizerUrl] = await Promise.all([
           urlOf("cms.backend.cms.wp_posts"),
           urlOf("cms.backend.cms.wp_comments"),
           urlOf("cms.backend.cms.wp_taxonomy"),

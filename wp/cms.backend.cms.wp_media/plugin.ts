@@ -1,7 +1,8 @@
 import { html } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
-import { fileUses, listFiles, upsertFileMeta } from "../wp.media/mod.ts";
+import { countFiles, fileUses, listFiles, upsertFileMeta } from "../wp.media/mod.ts";
+import { pagerFor } from "../wp.workflow/mod.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
 import type { App, Ctx, HtmlString } from "@qino/qino";
@@ -70,12 +71,16 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const unusedOnly = query.unused === "1";
   const showEmpty = query.empty === "1";
 
-  const [files, total, unusedCount, folderRows] = await Promise.all([
-    listFiles(app, { q, type, folder, unused: unusedOnly, empty: showEmpty, limit: 200 }),
-    db.one`SELECT COUNT(*) FROM file WHERE size > 0`,
-    db.one`SELECT COUNT(*) FROM file f WHERE size > 0 AND ${fileUses(app)} = 0`,
+  const hasFilter = !!(q || type || folder || showEmpty);
+  const [total, unusedCount, folderRows, filteredCount] = await Promise.all([
+    db.one`SELECT COUNT(*) FROM file WHERE size > 0 AND name != ${""}`,
+    db.one`SELECT COUNT(*) FROM file f WHERE size > 0 AND name != ${""} AND ${fileUses(app)} = 0`,
     db.col`SELECT DISTINCT folder FROM wp_file_meta WHERE folder != ${""} ORDER BY folder`,
+    hasFilter ? countFiles(app, { q, type, folder, unused: unusedOnly, empty: showEmpty }) : Promise.resolve(-1),
   ]);
+  const matchedTotal = filteredCount >= 0 ? filteredCount : Number(unusedOnly ? unusedCount : total);
+  const { offset, perPage, pager } = pagerFor(matchedTotal, query.p, 48);
+  const files = await listFiles(app, { q, type, folder, unused: unusedOnly, empty: showEmpty, limit: perPage, offset });
   const folders = folderRows.map(String);
 
   const resolved = await Promise.all(files.map(async (f) => {
@@ -91,6 +96,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     return { f, url, thumb, preview, kb };
   }));
 
+  const fields = node.cms.formFields(node);
   const dialogs = resolved.map(({ f, url, preview, kb }) => {
     const dlgId = `wp-media-${f.id}`;
     return html.async`<dialog id="${dlgId}" closedby=any aria-labelledby="${dlgId}-t" style="width:min(36rem, 92vw)">
@@ -107,7 +113,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
             <a href="${url}" target=_blank>Open ↗</a>
           </span>
         </div>
-        <form id="${dlgId}-f" method=post class=wp-form>${node.cms.formFields(node)}
+        <form id="${dlgId}-f" method=post class=wp-form>${fields}
           <input type=hidden name=file_id value="${f.id}">
           <div class=u2-grid style="--u2-Gap:.75rem">
             <label>${t`Alt text`} <input name=alt value="${f.alt}" placeholder="Describe image…" autofocus></label>
@@ -152,9 +158,10 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         </tr>`)}</tbody>
       </table>`;
 
+  const pageLink = (p: number) => backend.toUrl(url, { view, ...unusedOnly && { unused: 1 }, ...q && { q: query.q }, ...type && { type }, ...folder && { folder }, ...showEmpty && { empty: 1 }, p });
   return html.async`<div class=u2-card style="flex:1 1 auto">
     <div class="-head u2-flex">
-      <span>${t`Media Library`} (${resolved.length})</span>
+      <span>${t`Media Library`} (${matchedTotal})</span>
       <button type=button class=wp-head-btn command=show-modal commandfor=wp-media-upload>${t`+ Upload Media`}</button>
     </div>
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
@@ -182,13 +189,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       </form>
     </div>
     <div>${content}</div>
+    ${pager(pageLink, t)}
 
     <dialog id=wp-media-upload closedby=any aria-labelledby=wp-media-upload-t style="width:min(36rem, 92vw)">
       <header>
         <strong id=wp-media-upload-t>${t`Upload New Media`}</strong>
         <button type=button class=u2-unstyle command=close commandfor=wp-media-upload aria-label="${t`Close`}">×</button>
       </header>
-      <form id=wp-media-upload-f method=post enctype="multipart/form-data" class=wp-form>${node.cms.formFields(node)}
+      <form id=wp-media-upload-f method=post enctype="multipart/form-data" class=wp-form>${fields}
         <label>${t`Select file`} <input type=file name=media_file required autofocus></label>
         <div class=u2-grid style="--u2-Gap:.75rem">
           <label>${t`Alt text (optional)`} <input name=upload_alt placeholder="Describe image…"></label>

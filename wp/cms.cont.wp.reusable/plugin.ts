@@ -108,6 +108,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
   const options = blocks.map((b) =>
     html`<option value="${b.slug}"${b.slug === slug ? " selected" : ""}>${b.title} (${b.slug})</option>`
   );
+  const fields = node.cms.formFields(node);
   const dlgId = `wp-reusable-${node.id}`;
 
   return html.async`<div class="wp-reusable u2-width" data-slug="${slug}">
@@ -123,11 +124,11 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
       </div>
       <div style="display:grid;gap:.85rem">
         ${blockUrl ? html.async`<div><a href="${blockUrl}">${t`Open synced block in visual editor`} →</a></div>` : ""}
-        ${blocks.length ? html.async`<form method=post style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">${node.cms.formFields(node)}
-          <select name=target_slug style="flex:1">${options}</select>
+        ${blocks.length ? html.async`<form method=post style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">${fields}
+          <select name=target_slug style="flex:1 1 auto">${options}</select>
           <button name=select_reusable value=1>${t`Use Selected`}</button>
         </form>` : ""}
-        <form method=post style="display:grid;gap:.5rem">${node.cms.formFields(node)}
+        <form method=post style="display:grid;gap:.5rem">${fields}
           <input name=new_title required placeholder="${t`New synced block title`}">
           <input name=new_slug placeholder="${t`slug (optional)`}">
           <div><button name=create_reusable value=1>${t`Create & Embed`}</button></div>

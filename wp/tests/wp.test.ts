@@ -13,7 +13,7 @@ import { fromMeta, serialize, toMeta, unserialize } from "../wp.acf/meta.ts";
 import { taxonomySlug } from "../wp.acf/pub/rules.mjs";
 import { definitions, getPageFields, importDefinitions, setPageFields } from "../wp.acf/mod.ts";
 import { exportAcfWxr } from "../wp.import/acf.ts";
-import { cf7Fields, exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
+import { builderShortcodes, cf7Fields, elementorHtml, exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
 import { listFiles, upsertFileMeta } from "../wp.media/mod.ts";
 import { setPagePassword } from "../wp.password/mod.ts";
 import { cms as registerPage } from "../cms.cont.wp.register/plugin.ts";
@@ -2033,4 +2033,538 @@ test("wp.seo: does not duplicate hreflang x-default when cms.seo already emits i
     const matches = html.match(/hreflang=["']?x-default["']?/gi) ?? [];
     assertEquals(matches.length, 1);
   });
+});
+
+test("wp.import: block layout CSS is only injected on pages containing wp-block-*", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    const wxr = `<rss><channel><title>Site</title><link>http://old.test</link>
+      <item><title>Plain</title><wp:post_id>1</wp:post_id><wp:post_name>plain</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>No blocks here.</p>]]></content:encoded>
+      </item>
+      <item><title>Columns</title><wp:post_id>2</wp:post_id><wp:post_name>columns</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<div class="wp-block-columns"><div class="wp-block-column"><p>Col 1</p></div></div>]]></content:encoded>
+      </item>
+    </channel></rss>`;
+    const { pageIds: [plainId, colsId] } = await importWxr(app, wxr, { lang: "en" });
+    const plainHtml = await (await app.fetch(new Request(`https://new.test/${await (await cms(app).node(plainId)).urlSeo("en")}`))).text();
+    const colsHtml = await (await app.fetch(new Request(`https://new.test/${await (await cms(app).node(colsId)).urlSeo("en")}`))).text();
+    assert(!plainHtml.includes(".wp-block-columns{"));
+    assertStringIncludes(colsHtml, ".wp-block-columns{");
+  });
+});
+
+test("wp.import: keeps unknown shortcodes visible and lists them by page", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    const wxr = `<rss><channel><title>Site</title><link>http://old.test</link>
+      <item><title>Hours</title><wp:post_id>1</wp:post_id><wp:post_name>hours</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Open: [bistro_hours]</p><p>[special_menu day="mon"] and <code>[ignored_code]</code></p>]]></content:encoded>
+      </item>
+      <item><title>Clean</title><wp:post_id>2</wp:post_id><wp:post_name>clean</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Plain text [1] [Note].</p>]]></content:encoded>
+      </item>
+    </channel></rss>`;
+    const res = await importWxr(app, wxr, { lang: "en" });
+    const [hoursId] = res.pageIds;
+    assertEquals(res.unknownShortcodes, [{ pageId: hoursId, title: "Hours", shortcodes: ["[bistro_hours]", "[special_menu]"] }]);
+    const flex = await (await cms(app).node(hoursId)).cont("main", "cms.cont.flexible");
+    const [section] = [...(await flex.conts()).values()];
+    const html = String(await (await (await section.cont("main", "cms.cont.text")).text("main")).lang("en").get());
+    assertStringIncludes(html, "[bistro_hours]");
+    assertStringIncludes(html, '[special_menu day="mon"]');
+  });
+});
+
+test("wp.import: reports unconfigured export languages without enabling them", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.langs("de");
+    const wxr = `<rss><channel><title>Site</title><link>http://old.test</link>
+      <item><title>Start</title><wp:post_id>1</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Hallo</p>]]></content:encoded>
+        <category domain="language" nicename="de"><![CDATA[de]]></category>
+      </item>
+      <item><title>Accueil</title><wp:post_id>2</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Bonjour</p>]]></content:encoded>
+        <category domain="language" nicename="fr"><![CDATA[fr]]></category>
+      </item>
+      <item><title>Home</title><wp:post_id>3</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Hello</p>]]></content:encoded>
+        <category domain="language" nicename="en"><![CDATA[en]]></category>
+      </item>
+    </channel></rss>`;
+    const res = await importWxr(app, wxr, { lang: "de" });
+    assertEquals(res.unconfiguredLangs, ["en", "fr"]);
+    assertEquals(app.languages.all, ["de"]);
+  });
+});
+
+test("wp.import: WooCommerce draft/hidden products, replaceSite, gallery, stock, reviews, category hierarchy, checkout redirect, and custom tax classes", async () => {
+  await withWpApp(["wp.import", "wp.shop_extras", "cms.cont.wp.reviews"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de");
+    const root = await cms(app).node(1);
+    const shopPage = await root.createChild({ access: 1, visible: true });
+    await shopPage.title("de", "Shop");
+    const cat = await (await (await shopPage.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.shop.category");
+    const sample = await cat.createCont({ module: "cms.cont.shop.product", access: 1, visible: true });
+    await sample.title("de", "Beispielprodukt");
+    await app.db.table("shop_product").ensure({ id: sample.id, price: 1900 });
+
+    const cartPage = await root.createChild({ access: 1, visible: true });
+    await cartPage.title("de", "Warenkorb");
+    await (await (await cartPage.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.shop.cart");
+    const checkoutPage = await cartPage.createChild({ access: 1, visible: false });
+    await checkoutPage.title("de", "Kasse");
+    await (await (await checkoutPage.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.shop.address");
+
+    const dir = await fs.tempDir();
+    try {
+      await fs.write(`${dir}/main.png`, "\x89PNG\r\n\x1a\n");
+      await fs.write(`${dir}/gal.png`, "\x89PNG\r\n\x1a\n");
+      const meta = (pairs: Record<string, string>) => Object.entries(pairs)
+        .map(([k, v]) => `<wp:postmeta><wp:meta_key>${k}</wp:meta_key><wp:meta_value><![CDATA[${v}]]></wp:meta_value></wp:postmeta>`).join("");
+      const wxr = `<rss><channel><title>Alpenwerk</title><link>https://old.test</link>
+        <wp:term><wp:term_id>10</wp:term_id><wp:term_taxonomy>product_cat</wp:term_taxonomy><wp:term_slug>gear</wp:term_slug><wp:term_parent/><wp:term_name><![CDATA[Ausrüstung]]></wp:term_name><wp:term_description><![CDATA[Alle Geräte]]></wp:term_description></wp:term>
+        <wp:term><wp:term_id>11</wp:term_id><wp:term_taxonomy>product_cat</wp:term_taxonomy><wp:term_slug>bottles</wp:term_slug><wp:term_parent>gear</wp:term_parent><wp:term_name><![CDATA[Flaschen]]></wp:term_name><wp:term_description><![CDATA[Trinkflaschen]]></wp:term_description></wp:term>
+        <item><title>Main</title><wp:post_id>100</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+          <wp:attachment_url>https://old.test/wp-content/uploads/main.png</wp:attachment_url>
+          ${meta({ _wp_attached_file: "main.png", _wp_attachment_image_alt: "Main alt" })}
+        </item>
+        <item><title>Gal</title><wp:post_id>101</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+          <wp:attachment_url>https://old.test/wp-content/uploads/gal.png</wp:attachment_url>
+          <excerpt:encoded><![CDATA[Detail shot]]></excerpt:encoded>
+          ${meta({ _wp_attached_file: "gal.png", _wp_attachment_image_alt: "Gal alt" })}
+        </item>
+        <item><title>Kasse</title><link>https://old.test/kasse/</link><wp:post_id>2</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+          <content:encoded><![CDATA[[woocommerce_checkout]]]></content:encoded>
+        </item>
+        <item><title>Flasche</title><link>https://old.test/produkt/flasche/</link><wp:post_id>20</wp:post_id><wp:post_name>flasche</wp:post_name><wp:post_type>product</wp:post_type><wp:status>publish</wp:status>
+          <category domain="product_cat" nicename="bottles"><![CDATA[Flaschen]]></category>
+          ${meta({ _price: "29.50", _thumbnail_id: "100", _product_image_gallery: "101", _tax_class: "reduzierter-satz", _manage_stock: "no", _stock_status: "outofstock" })}
+          <wp:comment><wp:comment_id>1</wp:comment_id><wp:comment_author>Lukas</wp:comment_author><wp:comment_content>Top!</wp:comment_content><wp:comment_approved>1</wp:comment_approved><wp:comment_type>review</wp:comment_type>
+            <wp:commentmeta><wp:meta_key>rating</wp:meta_key><wp:meta_value>5</wp:meta_value></wp:commentmeta>
+          </wp:comment>
+          <wp:comment><wp:comment_id>2</wp:comment_id><wp:comment_author>Spammer</wp:comment_author><wp:comment_content>Hidden</wp:comment_content><wp:comment_approved>0</wp:comment_approved><wp:comment_type>review</wp:comment_type>
+            <wp:commentmeta><wp:meta_key>rating</wp:meta_key><wp:meta_value>1</wp:meta_value></wp:commentmeta>
+          </wp:comment>
+        </item>
+        <item><title>Geheim</title><link>https://old.test/produkt/geheim/</link><wp:post_id>21</wp:post_id><wp:post_name>geheim</wp:post_name><wp:post_type>product</wp:post_type><wp:status>draft</wp:status>
+          ${meta({ _price: "99" })}
+        </item>
+        <item><title>Prototyp</title><link>https://old.test/produkt/prototyp/</link><wp:post_id>22</wp:post_id><wp:post_name>prototyp</wp:post_name><wp:post_type>product</wp:post_type><wp:status>publish</wp:status>
+          <category domain="product_visibility" nicename="exclude-from-catalog"><![CDATA[exclude-from-catalog]]></category>
+          <category domain="product_visibility" nicename="exclude-from-search"><![CDATA[exclude-from-search]]></category>
+          ${meta({ _price: "240" })}
+        </item>
+      </channel></rss>`;
+
+      const res = await importWxr(app, wxr, { lang: "de", uploadsDir: dir, replaceSite: true });
+      assertEquals(res.products, 3);
+      assertEquals(res.comments, 2);
+      assertEquals(res.customTaxClasses, ["reduzierter-satz"]);
+
+      // Hierarchical product_cat preserved
+      const gear = await app.db.row`SELECT id, parent_id, description FROM wp_term WHERE taxonomy = ${"product-cat"} AND slug = ${"gear"}`;
+      const bottles = await app.db.row`SELECT id, parent_id, description FROM wp_term WHERE taxonomy = ${"product-cat"} AND slug = ${"bottles"}`;
+      assertEquals(Number(bottles?.parent_id), Number(gear?.id));
+      assertEquals(String(bottles?.description), "Trinkflaschen");
+
+      // Checkout redirect works even when nested under Cart
+      assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${"kasse/"}`, String(checkoutPage.id));
+
+      // Shop listing shows Flasche, hides starter sample, draft, and catalog-hidden product; no reviews box on listing
+      const shopHtml = await (await app.fetch(new Request(`https://new.test/${await shopPage.urlSeo("de")}`))).text();
+      assertStringIncludes(shopHtml, "Flasche");
+      assert(!shopHtml.includes("Beispielprodukt"));
+      assert(!shopHtml.includes("Geheim"));
+      assert(!shopHtml.includes("Prototyp"));
+      assert(!shopHtml.includes("wp-reviews"));
+
+      // Single product page shows gallery, approved review (not pending), and out-of-stock (stock=0)
+      const flascheRes = await app.fetch(new Request("https://new.test/produkt/flasche/"));
+      assertEquals(flascheRes.status, 301);
+      const flascheHtml = await (await app.fetch(new Request(new URL(flascheRes.headers.get("location")!, "https://new.test/").href))).text();
+      assertStringIncludes(flascheHtml, 'class="wp-block-gallery has-nested-images"');
+      assertStringIncludes(flascheHtml, "Detail shot");
+      assertStringIncludes(flascheHtml, "Lukas");
+      assert(!flascheHtml.includes("Spammer"));
+      const flascheId = Number(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${"produkt/flasche/"}`);
+      assertEquals(Number(await app.db.one`SELECT stock FROM shop_product WHERE id = ${flascheId}`), 0);
+
+      // Catalog-hidden product is still reachable by its old URL
+      const protoRes = await app.fetch(new Request("https://new.test/produkt/prototyp/"));
+      assertEquals(protoRes.status, 301);
+      const protoPage = await app.fetch(new Request(new URL(protoRes.headers.get("location")!, "https://new.test/").href));
+      assertEquals(protoPage.status, 200);
+      assertStringIncludes(await protoPage.text(), "Prototyp");
+    } finally {
+      await fs.remove(dir, { recursive: true });
+    }
+  }, ["cms.shop", "cms.shop.stock", "cms.cont.shop.category", "cms.cont.shop.product", "cms.cont.shop.cart", "cms.cont.shop.address"]);
+});
+
+test("wp.import: optional productCategoryBase redirects old category URLs to the shop", async () => {
+  await withWpApp(["wp.import", "wp.redirects"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de");
+    const wxr = `<rss><channel><title>Shop</title><link>https://old.test</link>
+      <item><title>Mütze</title><link>https://old.test/produkt/muetze/</link><wp:post_id>10</wp:post_id><wp:post_name>muetze</wp:post_name><wp:post_type>product</wp:post_type><wp:status>publish</wp:status>
+        <wp:postmeta><wp:meta_key>_price</wp:meta_key><wp:meta_value><![CDATA[25]]></wp:meta_value></wp:postmeta>
+      </item>
+    </channel></rss>`;
+
+    // Empty base → no redirect rule created
+    await importWxr(app, wxr, { lang: "de", productCategoryBase: "  " });
+    assertEquals(Number(await app.db.one`SELECT count(*) FROM wp_redirect_rule`), 0);
+
+    // Configured base → old category and subcategory URLs redirect 301 to the shop page
+    await importWxr(app, wxr, { lang: "de", productCategoryBase: "/produkt-kategorie/" });
+    const shopCat = await cms(app).nodeByModule("cms.cont.shop.category");
+    const shopUrl = await (await shopCat!.page()).urlSeo("de");
+    const r1 = await app.fetch(new Request("https://new.test/produkt-kategorie/bekleidung/"));
+    assertEquals(r1.status, 301);
+    assertEquals(r1.headers.get("location"), `/${shopUrl}`);
+    const r2 = await app.fetch(new Request("https://new.test/produkt-kategorie/bekleidung/muetzen/"));
+    assertEquals(r2.status, 301);
+    assertEquals(r2.headers.get("location"), `/${shopUrl}`);
+  }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
+});
+
+test("wp.import: Elementor widgets (accordions, tabs, icon-list, cards, galleries, CF7 shortcode, columns) and skippedWidgets", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de");
+    const dir = await fs.tempDir();
+    try {
+      await fs.write(`${dir}/a.png`, "\x89PNG\r\n\x1a\n");
+      await fs.write(`${dir}/b.png`, "\x89PNG\r\n\x1a\n");
+      const elData = JSON.stringify([
+        {
+          id: "s1", elType: "section", settings: {}, elements: [
+            {
+              id: "c1", elType: "column", settings: {}, elements: [
+                { id: "w1", elType: "widget", widgetType: "image-box", settings: { image: { id: 10, url: "https://old.test/wp-content/uploads/a.png" }, title_text: "Küchen", description_text: "Massgefertigt", link: { url: "https://old.test/kontakt/" }, title_size: "h3" } },
+              ],
+            },
+            {
+              id: "c2", elType: "column", settings: {}, elements: [
+                { id: "w2", elType: "widget", widgetType: "icon-box", settings: { title_text: "Service", description_text: "Schnelle Hilfe", link: { url: "https://old.test/kontakt/" } } },
+              ],
+            },
+          ],
+        },
+        {
+          id: "s2", elType: "container", settings: { flex_direction: "row" }, elements: [
+            { id: "k1", elType: "container", settings: {}, elements: [{ id: "w3", elType: "widget", widgetType: "icon-list", settings: { icon_list: [{ text: "30 Jahre" }, { text: "Holz", link: { url: "https://old.test/kontakt/" } }] } }] },
+            { id: "k2", elType: "container", settings: {}, elements: [{ id: "w4", elType: "widget", widgetType: "counter", settings: { ending_number: 480, suffix: "+", title: "Projekte" } }] },
+          ],
+        },
+        {
+          id: "s3", elType: "section", settings: {}, elements: [{
+            id: "c3", elType: "column", settings: {}, elements: [
+              { id: "w5", elType: "widget", widgetType: "accordion", settings: { tabs: [{ tab_title: "Dauer?", tab_content: "<p>6 Wochen</p>" }] } },
+              { id: "w6", elType: "widget", widgetType: "tabs", settings: { tabs: [{ tab_title: "Eiche", tab_content: "<p>Geölt</p>" }] } },
+              { id: "w7", elType: "widget", widgetType: "image-gallery", settings: { wp_gallery: [{ id: 10, url: "https://old.test/wp-content/uploads/a.png" }, { id: 11, url: "https://old.test/wp-content/uploads/b.png" }] } },
+              { id: "w8", elType: "widget", widgetType: "testimonial", settings: { testimonial_content: "Super!", testimonial_name: "Meier", testimonial_job: "Murten" } },
+              { id: "w9", elType: "widget", widgetType: "alert", settings: { alert_title: "Ferien", alert_description: "August" } },
+              { id: "w10", elType: "widget", widgetType: "shortcode", settings: { shortcode: '[contact-form-7 id="50" title="Anfrage"]' } },
+              { id: "w11", elType: "widget", widgetType: "google_maps", settings: { address: "Bahnhofstrasse 12" } },
+              { id: "w12", elType: "widget", widgetType: "spacer", settings: {} },
+            ],
+          }],
+        },
+      ]);
+      const wxr = `<rss><channel><title>Keller</title><link>https://old.test</link>
+        <item><title>A</title><wp:post_id>10</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+          <wp:attachment_url>https://old.test/wp-content/uploads/a.png</wp:attachment_url>
+          <excerpt:encoded><![CDATA[Caption A]]></excerpt:encoded>
+          <wp:postmeta><wp:meta_key>_wp_attached_file</wp:meta_key><wp:meta_value><![CDATA[a.png]]></wp:meta_value></wp:postmeta>
+          <wp:postmeta><wp:meta_key>_wp_attachment_image_alt</wp:meta_key><wp:meta_value><![CDATA[Alt A]]></wp:meta_value></wp:postmeta>
+        </item>
+        <item><title>B</title><wp:post_id>11</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+          <wp:attachment_url>https://old.test/wp-content/uploads/b.png</wp:attachment_url>
+          <wp:postmeta><wp:meta_key>_wp_attached_file</wp:meta_key><wp:meta_value><![CDATA[b.png]]></wp:meta_value></wp:postmeta>
+        </item>
+        <item><title>Anfrage</title><wp:post_id>50</wp:post_id><wp:post_type>wpcf7_contact_form</wp:post_type><wp:status>publish</wp:status>
+          <wp:postmeta><wp:meta_key>_form</wp:meta_key><wp:meta_value><![CDATA[Name [text* your-name] [submit "Senden"]]]></wp:meta_value></wp:postmeta>
+        </item>
+        <item><title>Baukasten</title><link>https://old.test/baukasten/</link><wp:post_id>1</wp:post_id><wp:post_name>baukasten</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+          <wp:postmeta><wp:meta_key>_elementor_edit_mode</wp:meta_key><wp:meta_value><![CDATA[builder]]></wp:meta_value></wp:postmeta>
+          <wp:postmeta><wp:meta_key>_elementor_data</wp:meta_key><wp:meta_value><![CDATA[${elData}]]></wp:meta_value></wp:postmeta>
+        </item>
+      </channel></rss>`;
+
+      const res = await importWxr(app, wxr, { lang: "de", uploadsDir: dir });
+      assertEquals(res.skippedWidgets, [{ pageId: res.pageIds[0], title: "Baukasten", widgets: ["google_maps"] }]);
+      assertEquals(res.unknownShortcodes, []);
+      const html = await (await app.fetch(new Request("https://new.test/de/baukasten"))).text();
+      for (const expected of [
+        'class="wp-block-columns"', 'class="wp-block-gallery has-nested-images"',
+        "Küchen", "Massgefertigt", "Service", "30 Jahre", "480+", "Projekte",
+        "<h3>Dauer?</h3>", "6 Wochen", "<h3>Eiche</h3>", "Geölt", "Caption A", "Alt A",
+        "Super!", "Meier — Murten", "Ferien", "August", "<form", "Senden", 'href="/kontakt/"',
+      ]) assertStringIncludes(html, expected);
+      assert(!html.includes("https://old.test"));
+      assertEquals(elementorHtml("not json"), "");
+    } finally {
+      await fs.remove(dir, { recursive: true });
+    }
+  }, [], ["cms.cont.form", "cms.cont.form.fields"]);
+});
+
+test("wp.import: classic builder shortcodes ([vc_*], [su_*]) convert cleanly while unknown shortcodes stay reported", async () => {
+  const att = new Map([[9, { url: "https://old.test/pic.png", alt: "Foto", caption: "Bildtext" }]]);
+  const converted = builderShortcodes(
+    '[vc_row][vc_column width="1/2"][vc_column_text]<p>Links</p>[/vc_column_text][vc_btn title="Mehr" link="url:https%3A%2F%2Fold.test%2Fkontakt%2F"][/vc_column]'
+    + '[vc_column width="1/2"][vc_single_image image="9" add_caption="yes"][/vc_column][/vc_row][vc_separator]'
+    + '[su_tabs][su_tab title="Holz"]<p>Eiche</p>[/su_tab][/su_tabs]'
+    + '[su_accordion][su_spoiler title="Pflege"]<p>Ölen</p>[/su_spoiler][/su_accordion]'
+    + '[su_note]Hinweis[/su_note][su_button url="https://old.test/kontakt/"]Los[/su_button][keller_rechner]',
+    att,
+  );
+  assertStringIncludes(converted, '<div class="wp-block-columns"><div class="wp-block-column"><p>Links</p>');
+  assertStringIncludes(converted, '<a class=btn href="https://old.test/kontakt/">Mehr</a>');
+  assertStringIncludes(converted, '<img src="https://old.test/pic.png" alt="Foto"><figcaption>Bildtext</figcaption>');
+  assertStringIncludes(converted, "<hr>");
+  assertStringIncludes(converted, "<h3>Holz</h3><p>Eiche</p>");
+  assertStringIncludes(converted, "<h3>Pflege</h3><p>Ölen</p>");
+  assertStringIncludes(converted, "<blockquote><p>Hinweis</p></blockquote>");
+  assertStringIncludes(converted, '<a class=btn href="https://old.test/kontakt/">Los</a>');
+  assertStringIncludes(converted, "[keller_rechner]");
+  assert(!/\[(?:vc|su)_/.test(converted));
+});
+
+test("wp.import: custom WordPress menu nests flat subpages under their menu parent", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de");
+    const wxr = `<rss><channel><title>Site</title><link>https://old.test</link>
+      <item><title>Leistungen</title><link>https://old.test/leistungen/</link><wp:post_id>10</wp:post_id><wp:post_name>leistungen</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status><content:encoded><![CDATA[<p>Top</p>]]></content:encoded></item>
+      <item><title>Innenausbau</title><link>https://old.test/innenausbau/</link><wp:post_id>11</wp:post_id><wp:post_name>innenausbau</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status><content:encoded><![CDATA[<p>Sub</p>]]></content:encoded></item>
+      <item><title>M1</title><wp:post_id>100</wp:post_id><wp:menu_order>1</wp:menu_order><wp:post_type>nav_menu_item</wp:post_type><wp:status>publish</wp:status>
+        <wp:postmeta><wp:meta_key>_menu_item_type</wp:meta_key><wp:meta_value>post_type</wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_menu_item_object_id</wp:meta_key><wp:meta_value>10</wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_menu_item_menu_item_parent</wp:meta_key><wp:meta_value>0</wp:meta_value></wp:postmeta>
+      </item>
+      <item><title>M2</title><wp:post_id>101</wp:post_id><wp:menu_order>2</wp:menu_order><wp:post_type>nav_menu_item</wp:post_type><wp:status>publish</wp:status>
+        <wp:postmeta><wp:meta_key>_menu_item_type</wp:meta_key><wp:meta_value>post_type</wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_menu_item_object_id</wp:meta_key><wp:meta_value>11</wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_menu_item_menu_item_parent</wp:meta_key><wp:meta_value>100</wp:meta_value></wp:postmeta>
+      </item>
+    </channel></rss>`;
+    const res = await importWxr(app, wxr, { lang: "de" });
+    const [topId, subId] = res.pageIds;
+    const sub = await cms(app).node(subId);
+    assertEquals(Number(sub.vs.basis), topId);
+  });
+});
+
+test("wp.import: resuming after a mid-import abort creates no duplicate pages, media, products, or comments", async () => {
+  await withWpApp(["wp.import", "wp.comments", "wp.media", "wp.taxonomy"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de");
+    const dir = await fs.tempDir({ prefix: "qino-wp-resume-" });
+    try {
+      await fs.write(`${dir}/a.png`, new Uint8Array([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+        0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+        0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+        0x42, 0x60, 0x82,
+      ]));
+      const wxr = `<rss xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+        <title>Resume</title><link>https://resume.test/</link>
+        <item><title>Img A</title><wp:post_id>1</wp:post_id><wp:post_type>attachment</wp:post_type><wp:attachment_url>https://resume.test/wp-content/uploads/a.png</wp:attachment_url>
+          <wp:postmeta><wp:meta_key>_wp_attached_file</wp:meta_key><wp:meta_value>a.png</wp:meta_value></wp:postmeta></item>
+        <item><title>Post One</title><link>https://resume.test/post-one/</link><wp:post_id>10</wp:post_id><wp:post_name>post-one</wp:post_name><wp:post_type>post</wp:post_type><wp:status>publish</wp:status>
+          <content:encoded><![CDATA[<p><img src="https://resume.test/wp-content/uploads/a.png?w=300"> https://resume.test/wp-content/uploads/a.png.</p>]]></content:encoded>
+          <wp:comment><wp:comment_id>50</wp:comment_id><wp:comment_author>Ada</wp:comment_author><wp:comment_content>Hi</wp:comment_content><wp:comment_approved>1</wp:comment_approved><wp:comment_type>comment</wp:comment_type><wp:comment_parent>0</wp:comment_parent></wp:comment></item>
+        <item><title>Prod One</title><link>https://resume.test/produkt/prod-one/</link><wp:post_id>20</wp:post_id><wp:post_name>prod-one</wp:post_name><wp:post_type>product</wp:post_type><wp:status>publish</wp:status>
+          <wp:postmeta><wp:meta_key>_price</wp:meta_key><wp:meta_value>19.90</wp:meta_value></wp:postmeta></item>
+      </channel></rss>`;
+
+      // Simulate abort after media + posts commit, before products commit
+      const origTx = app.db.transaction.bind(app.db);
+      let n = 0;
+      (app.db as unknown as { transaction: typeof origTx }).transaction = (fn) => {
+        if (++n === 4) throw new Error("Simulated mid-import crash");
+        return origTx(fn);
+      };
+      await assertRejects(() => importWxr(app, wxr, { lang: "de", uploadsDir: dir }), Error, "Simulated mid-import crash");
+      (app.db as unknown as { transaction: typeof origTx }).transaction = origTx;
+
+      // Resume with the exact same WXR: finishes remaining items without duplicating already-committed media, pages, or comments
+      const resumed = await importWxr(app, wxr, { lang: "de", uploadsDir: dir });
+      assertEquals(resumed.media, 0);
+      assertEquals(resumed.products, 1);
+      assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM file WHERE size > 0`), 1);
+      assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM wp_comment`), 1);
+      assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM shop_product`), 1);
+      assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM wp_import_map WHERE kind = ${"page"}`), 1);
+
+      // known media addresses are replaced with a query or a full stop behind them, too
+      assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM text_lang WHERE text LIKE ${"%resume.test/wp-content%"}`), 0);
+
+      // Re-running a completed import adds nothing
+      const repeat = await importWxr(app, wxr, { lang: "de", uploadsDir: dir });
+      assertEquals([repeat.imported, repeat.products, repeat.media, repeat.comments], [0, 0, 0, 0]);
+
+      // what was moved to the trash is imported again
+      const trash = await cms(app).nodeByPath(["system", "trash"]) ?? await (async () => {
+        const root = await cms(app).node(1);
+        const system = await cms(app).nodeByPath(["system"]) ?? await root.createChild({ name: "system", access: 0 });
+        return system.createChild({ name: "trash", access: 0 });
+      })();
+      await trash.insertBefore(await cms(app).node(repeat.pageIds[0]));
+      assertEquals((await importWxr(app, wxr, { lang: "de", uploadsDir: dir })).imported, 1);
+      assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM shop_product`), 1);
+    } finally {
+      await fs.remove(dir, { recursive: true });
+    }
+  }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
+});
+
+test("wp_media & wp_comments & wp_posts: SQL pagination and bulk comment update", async () => {
+  await withWpApp(["cms.backend.cms.wp_posts", "cms.backend.cms.wp_media", "cms.backend.cms.wp_comments", "wp.comments", "wp.media", "wp.taxonomy"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const root = await cms(app).node(1);
+    const p1 = await root.createChild({ access: 1, visible: true, searchable: true });
+    await p1.title("en", "Alpha Searchable");
+    const p2 = await root.createChild({ access: 0, visible: false, searchable: false });
+    await p2.title("en", "Beta Draft");
+    const c1 = Number(await app.db.table("wp_comment").insert({ page_id: p1.id, parent_id: 0, usr_id: 0, author_name: "U1", author_email: "", body: "First", status: "pending", created: 100 }));
+    const c2 = Number(await app.db.table("wp_comment").insert({ page_id: p1.id, parent_id: 0, usr_id: 0, author_name: "U2", author_email: "", body: "Second", status: "pending", created: 200 }));
+    const admin = Number(await app.db.table("usr").insert({ username: "admin@example.test", active: true, superuser: true }));
+
+    // wp_posts SQL search finds matching title and excludes non-matching
+    const postsNode = await cms(app).nodeByModule("cms.backend.cms.wp_posts");
+    const postsHtml = await runAs(app, admin, "test", async () => {
+      const ctx = getCtx();
+      const fakeReq = Object.create(ctx.req, { query: { value: { q: "Alpha" } } });
+      return String(await postsBlock.node.render(postsNode!, { ctx: Object.create(ctx, { req: { value: fakeReq } }) }));
+    });
+    assertStringIncludes(postsHtml, "Alpha Searchable");
+    assert(!postsHtml.includes("Beta Draft"));
+
+    // a page that inherits its access from a public one is published, not a draft
+    const p3 = await p1.createChild({ access: null, visible: true, searchable: true });
+    await p3.title("en", "Gamma Inherited");
+    const listed = (status: string) => runAs(app, admin, "test", async () => {
+      const ctx = getCtx();
+      const fakeReq = Object.create(ctx.req, { query: { value: { status } } });
+      return String(await postsBlock.node.render(postsNode!, { ctx: Object.create(ctx, { req: { value: fakeReq } }) }));
+    });
+    assertStringIncludes(await listed("published"), "Gamma Inherited");
+    assert(!(await listed("draft")).includes("Gamma Inherited"));
+    // ... and below a locked page it is a draft
+    const p4 = await p2.createChild({ access: null, visible: true, searchable: true });
+    await p4.title("en", "Delta Locked");
+    assertStringIncludes(await listed("draft"), "Delta Locked");
+    assert(!(await listed("published")).includes("Delta Locked"));
+
+    // wp_comments bulk update updates all selected IDs in one query
+    const commentsNode = await cms(app).nodeByModule("cms.backend.cms.wp_comments");
+    const { cms: commentsMod } = await import("../cms.backend.cms.wp_comments/plugin.ts");
+    await runAs(app, admin, "test", async () => {
+      await commentsMod.node.render(commentsNode!, { ctx: getCtx(), vars: { bulk_apply: 1, bulk_action: "approved", cids: [c1, c2] } });
+    });
+    assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM wp_comment WHERE status = ${"approved"}`), 2);
+
+    // wp.media listFiles offset pagination
+    const f1 = await app.dbFiles.add();
+    await f1.replaceBy("data:text/plain;name=one.txt;base64,MQ==");
+    const f2 = await app.dbFiles.add();
+    await f2.replaceBy("data:text/plain;name=two.txt;base64,Mg==");
+    assertEquals((await listFiles(app, { limit: 1, offset: 0 })).map((r) => Number(r.id)), [f2.id]);
+    assertEquals((await listFiles(app, { limit: 1, offset: 1 })).map((r) => Number(r.id)), [f1.id]);
+
+    // wp_media header count excludes unnamed files, matching listFiles()
+    const unnamed = await app.dbFiles.add();
+    await app.db.exec`UPDATE file SET size = 42, name = ${""} WHERE id = ${unnamed.id}`;
+    const mediaNode = await cms(app).nodeByModule("cms.backend.cms.wp_media");
+    const { cms: mediaMod } = await import("../cms.backend.cms.wp_media/plugin.ts");
+    const mediaHtml = await runAs(app, admin, "test", () => mediaMod.node.render(mediaNode!, { ctx: getCtx() }).then(String));
+    assertStringIncludes(mediaHtml, "Media Library (2)");
+  });
+});
+
+test("wp.import: batch rollback clears CMS cache so retry does not corrupt titles", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.db.exec`CREATE TRIGGER fail_second_map BEFORE INSERT ON wp_import_map
+      WHEN NEW.orig_id = 2
+      BEGIN SELECT RAISE(ABORT, 'simulated mid-batch failure'); END`;
+    const wxr = `<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+      <channel><title>RB</title><link>https://rb.test/</link>
+        <item><title>First</title><link>https://rb.test/first/</link><wp:post_id>1</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status><wp:post_name>first</wp:post_name><content:encoded><![CDATA[<p>Hello</p>]]></content:encoded></item>
+        <item><title>Second</title><link>https://rb.test/second/</link><wp:post_id>2</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status><wp:post_name>second</wp:post_name><content:encoded><![CDATA[<p>World</p>]]></content:encoded></item>
+      </channel>
+    </rss>`;
+    const maxBefore = Number(await app.db.one`SELECT max(id) FROM page`);
+    await assertRejects(() => importWxr(app, wxr));
+    assertEquals(Boolean((await cms(app).node(maxBefore + 1)).exists()), false);
+    await app.db.exec`DROP TRIGGER fail_second_map`;
+    const r2 = await importWxr(app, wxr.replace("First", "RealFirst"));
+    assertEquals(String(await (await cms(app).node(r2.pageIds[0])).title(app.languages.def) ?? ""), "RealFirst");
+  });
+});
+
+test("wp.import: Polylang resume fills existing blocks instead of duplicating them", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.langs("de,en");
+    const wxrPart1 = `<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+      <channel><title>PLL</title><link>https://pll.test/</link>
+        <item><title>Über uns</title><link>https://pll.test/de/ueber-uns/</link><wp:post_id>10</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status><wp:post_name>ueber-uns</wp:post_name>
+          <category domain="language" nicename="de">Deutsch</category><category domain="post_translations" nicename="pll_about">pll_about</category>
+          <content:encoded><![CDATA[<p>Hallo Welt</p>]]></content:encoded></item>
+      </channel>
+    </rss>`;
+    const wxrFull = wxrPart1.replace("</channel>", `
+        <item><title>About us</title><link>https://pll.test/en/about-us/</link><wp:post_id>11</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status><wp:post_name>about-us</wp:post_name>
+          <category domain="language" nicename="en">English</category><category domain="post_translations" nicename="pll_about">pll_about</category>
+          <content:encoded><![CDATA[<p>Hello World</p>]]></content:encoded></item>
+      </channel>`);
+    const r1 = await importWxr(app, wxrPart1, { lang: "de" });
+    await importWxr(app, wxrFull, { lang: "de" });
+    const flex = await (await cms(app).node(r1.pageIds[0])).cont("main", "cms.cont.flexible");
+    const sections = [...(await flex.conts()).values()];
+    assertEquals(sections.length, 1);
+    const textBlock = [...(await sections[0].conts()).values()].find((c) => c.vs.module === "cms.cont.text")!;
+    assertStringIncludes(String(await (await textBlock.text("main", "de")).get() ?? ""), "Hallo Welt");
+    assertStringIncludes(String(await (await textBlock.text("main", "en")).get() ?? ""), "Hello World");
+  });
+});
+
+test("wp.import: titled() sees pages created earlier in the same import", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await (await cms(app).node(1)).children();
+    const wxr = `<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+      <channel><title>Cache</title><link>https://cache.test/</link>
+        <item><title>News</title><link>https://cache.test/news/</link><wp:post_id>20</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status><wp:post_name>news</wp:post_name><content:encoded><![CDATA[<p>Intro</p>]]></content:encoded></item>
+        <item><title>News</title><link>https://cache.test/news-empty/</link><wp:post_id>21</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status><wp:post_name>news-empty</wp:post_name><content:encoded><![CDATA[]]></content:encoded></item>
+      </channel>
+    </rss>`;
+    const res = await importWxr(app, wxr);
+    assertEquals(res.pageIds.length, 1);
+  });
+});
+
+test("wp.import: variation resume continues sort order", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    const mk = (vars: string) => `<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+      <channel><title>Shop</title><link>https://shop.test/</link>
+        <item><title>Shirt</title><link>https://shop.test/product/shirt/</link><wp:post_id>100</wp:post_id><wp:post_type>product</wp:post_type><wp:status>publish</wp:status><wp:post_name>shirt</wp:post_name><content:encoded><![CDATA[<p>Shirt</p>]]></content:encoded><wp:postmeta><wp:meta_key>_price</wp:meta_key><wp:meta_value>20</wp:meta_value></wp:postmeta></item>
+        ${vars}
+      </channel>
+    </rss>`;
+    const v = (id: number, label: string) =>
+      `<item><title>Shirt - ${label}</title><wp:post_id>${id}</wp:post_id><wp:post_parent>100</wp:post_parent><wp:post_type>product_variation</wp:post_type><wp:status>publish</wp:status><wp:postmeta><wp:meta_key>_price</wp:meta_key><wp:meta_value>20</wp:meta_value></wp:postmeta></item>`;
+    await importWxr(app, mk(v(101, "S") + v(102, "M")));
+    await importWxr(app, mk(v(101, "S") + v(102, "M") + v(103, "L")));
+    const sorts = (await app.db.query`SELECT sort FROM shop_variant ORDER BY id`).map((r) => Number(r.sort));
+    assertEquals(sorts, [1, 2, 3]);
+  }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
 });

@@ -24,6 +24,8 @@ type WxrComment = {
   body: string;
   approved: boolean;
   created: number;
+  type: string;
+  rating: number;
 };
 
 type WxrItem = {
@@ -44,16 +46,24 @@ type WxrItem = {
   pubDate: number;
   author: string;
   terms: { taxonomy: string; slug: string; name: string }[];
+  visibility: string[];
   comments: WxrComment[];
   /** Polylang: the item's language and the group of its translations */
   lang: string;
   translations: string;
+  skippedWidgets: string[];
 };
 
 const stripCdata = (s: string) => s.replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1").replaceAll("]]]]><![CDATA[>", "]]>").trim();
 
+const TAG_RE = new Map<string, RegExp>();
+
 function tagValue(xml: string, tag: string): string {
-  const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i");
+  let re = TAG_RE.get(tag);
+  if (!re) {
+    re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i");
+    TAG_RE.set(tag, re);
+  }
   const m = xml.match(re);
   if (!m) return "";
   const raw = m[1].trim();
@@ -72,8 +82,10 @@ function cleanGutenbergHtml(html: string): string {
 export const captions = (html: string) => html.replace(/\[caption[^\]]*\]\s*((?:<a\b[^>]*>\s*)?<img\b[^>]*>(?:\s*<\/a>)?)([\s\S]*?)\[\/caption\]/g,
   (_, img, text) => `<figure>${img}${text.trim() ? `<figcaption>${text.trim()}</figcaption>` : ""}</figure>`);
 
+type AttachmentInfo = { url: string; alt: string; caption: string };
+
 /** `[gallery ids="1,2,3"]` (classic editor) as a Gutenberg-style figure gallery using parsed attachments. */
-function galleries(html: string, attachments: Map<number, { url: string; alt: string; caption: string }>, rewrites: Map<string, string>) {
+function galleries(html: string, attachments: Map<number, AttachmentInfo>, rewrites: Map<string, string>) {
   return html.replace(/\[gallery\b([^\]]*)\]/gi, (whole, attrs: string) => {
     const ids = attrs.match(/\bids=["']?([\d,\s]+)["']?/i)?.[1];
     if (!ids) return whole;
@@ -86,6 +98,64 @@ function galleries(html: string, attachments: Map<number, { url: string; alt: st
     }
     return figures.length ? `<figure class="wp-block-gallery has-nested-images">${figures.join("")}</figure>` : whole;
   });
+}
+
+function scAttr(attrs: string, name: string): string {
+  const m = attrs.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s\\]]+))`, "i"));
+  return m ? unhee(m[1] ?? m[2] ?? m[3] ?? "") : "";
+}
+
+/** General rules for classic page-builder shortcodes (WPBakery `[vc_*]` and Shortcodes Ultimate `[su_*]`):
+ *  unwrap layout containers, turn accordions/tabs/boxes/buttons/images into plain HTML, leave unknown ones intact. */
+export function builderShortcodes(html: string, attachments = new Map<number, AttachmentInfo>(), rewrites = new Map<string, string>()): string {
+  if (!/\[(?:vc|su)_/i.test(html)) return html;
+  let out = html
+    .replace(/\[(?:vc_separator|su_divider)\b[^\]]*\/?\]/gi, "<hr>")
+    .replace(/\[vc_single_image\b([^\]]*)\/?\]/gi, (whole, attrs: string) => {
+      const att = attachments.get(Number(scAttr(attrs, "image")));
+      if (!att) return whole;
+      const src = rewrites.get(att.url) ?? att.url;
+      const cap = scAttr(attrs, "add_caption") === "yes" && att.caption ? `<figcaption>${hee(att.caption)}</figcaption>` : "";
+      return `<figure class="wp-block-image"><img src="${hee(src)}" alt="${hee(att.alt)}">${cap}</figure>`;
+    })
+    .replace(/\[vc_btn\b([^\]]*)\/?\]/gi, (_, attrs: string) => {
+      const title = scAttr(attrs, "title") || "Link";
+      const rawUrl = scAttr(attrs, "link").match(/(?:^|\|)url:([^|]*)/)?.[1] ?? "";
+      const url = rawUrl ? decodePath(rawUrl) : "#";
+      return `<p><a class=btn href="${hee(url)}">${hee(title)}</a></p>`;
+    });
+
+  // Inside-out pass for paired shortcodes (handles nested rows/columns/tabs/accordions)
+  const paired = /\[(vc_row|vc_row_inner|vc_column|vc_column_inner|vc_column_text|vc_tta_accordion|vc_tta_tabs|vc_tta_tour|vc_tta_section|vc_message|su_row|su_column|su_accordion|su_tabs|su_tab|su_spoiler|su_box|su_note|su_list|su_button)\b([^\]]*)\]((?:(?!\[(?:\/)?\1\b)[\s\S])*?)\[\/\1\]/gi;
+  for (let pass = 0; pass < 8; pass++) {
+    const next = out.replace(paired, (_, rawTag: string, attrs: string, inner: string) => {
+      const tag = rawTag.toLowerCase();
+      const title = scAttr(attrs, "title");
+      if (tag === "su_spoiler" || tag === "vc_tta_section" || tag === "su_tab") return `<div>${title ? `<h3>${hee(title)}</h3>` : ""}${inner}</div>`;
+      if (tag === "su_box") return `<blockquote>${title ? `<p><strong>${hee(title)}</strong></p>` : ""}${inner}</blockquote>`;
+      if (tag === "su_note" || tag === "vc_message") return `<blockquote>${/^\s*<(?:p|h[1-6]|ul|ol|div)\b/i.test(inner) ? inner : `<p>${inner}</p>`}</blockquote>`;
+      if (tag === "su_button") return `<a class=btn href="${hee(scAttr(attrs, "url") || "#")}">${inner}</a>`;
+      if (tag === "vc_row" || tag === "vc_row_inner" || tag === "su_row") {
+        return !/\[contact-form-7\b|\[embed\b/i.test(inner) && (inner.includes('class="wp-block-column"') || /\[(?:vc|su)_column\b/i.test(inner))
+          ? `<div class="wp-block-columns">${inner}</div>` : inner;
+      }
+      if (tag === "vc_column" || tag === "vc_column_inner" || tag === "su_column") {
+        return !/\[contact-form-7\b|\[embed\b/i.test(inner) ? `<div class="wp-block-column">${inner}</div>` : inner;
+      }
+      return inner;
+    });
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+/** Unhandled WordPress shortcodes left in rendered HTML (outside tags and code blocks). */
+function findShortcodes(html: string): string[] {
+  const plain = html.replace(/<(code|pre)\b[\s\S]*?<\/\1>|<[^>]+>/gi, " ");
+  const out = new Set<string>();
+  for (const m of plain.matchAll(/\[([a-z][a-z0-9_-]*)(?:\s[^\]\n]*)?\/?\]/g)) out.add(`[${m[1]}]`);
+  return [...out];
 }
 
 /** The first embed in it: a block (`wp:embed`, older `wp:core-embed/…`), an `[embed]` shortcode or a video link on its own line. */
@@ -113,7 +183,7 @@ function seoMeta(meta: Record<string, string>) {
 
 /** Taxonomies WordPress and its plugins keep for themselves: the menu, the theme, Polylang's languages and
  *  translation groups, WooCommerce's product types and visibility. */
-const bookkeeping = new Set(["nav_menu", "wp_theme", "wp_template_part_area", "language", "post_translations",
+const BOOKKEEPING = new Set(["nav_menu", "wp_theme", "wp_template_part_area", "language", "post_translations",
   "term_language", "term_translations", "product_type", "product_visibility"]);
 
 /** Without what WooCommerce renders itself: its shortcodes and blocks (cart, checkout, my account). */
@@ -132,47 +202,141 @@ function postMeta(block: string) {
   return Object.fromEntries(pairs);
 }
 
-/** HTML of an Elementor layout (`_elementor_data`): its common widgets in document order, the
- *  sections and columns around them dropped. Unknown widgets are left out. */
-export function elementorHtml(json: string): string {
+/** HTML of an Elementor layout (`_elementor_data`): common widgets as plain semantic HTML in document order,
+ *  multi-column sections as responsive columns. Unhandled widget types are collected in `skipped` so nothing is lost silently. */
+export function elementorHtml(json: string, { attachments, skipped }: { attachments?: Map<number, AttachmentInfo>; skipped?: Set<string> } = {}): string {
   let tree: unknown;
   try { tree = JSON.parse(json); }
   catch { return ""; }
-  const out: string[] = [];
-  const walk = (els: unknown) => {
-    if (!Array.isArray(els)) return;
-    for (const el of els) {
-      const s = el?.settings ?? {};
-      switch (el?.elType === "widget" && el.widgetType) {
+  const linkWrap = (inner: string, url?: string) => url ? `<a href="${hee(url)}">${inner}</a>` : inner;
+  const imgMeta = (img: { id?: unknown; url?: string; alt?: string } | undefined) => {
+    const att = attachments?.get(Number(img?.id) || 0);
+    return { url: img?.url || att?.url || "", alt: img?.alt || att?.alt || "", caption: att?.caption || "" };
+  };
+  const renderEl = (el: any): string => {
+    if (!el || typeof el !== "object") return "";
+    if (el.elType === "widget") {
+      const s = el.settings ?? {};
+      const type = String(el.widgetType ?? "");
+      switch (type) {
         case "heading": {
           const tag = /^h[1-6]$/.test(s.header_size) ? s.header_size : "h2";
-          if (s.title) out.push(`<${tag}>${s.title}</${tag}>`);
-          break;
+          return s.title ? `<${tag}>${linkWrap(s.title, s.link?.url)}</${tag}>` : "";
         }
-        case "text-editor": if (s.editor) out.push(s.editor); break;
-        case "html": if (s.html) out.push(s.html); break;
-        case "image": if (s.image?.url) out.push(`<p><img src="${hee(s.image.url)}" alt="${hee(s.image.alt)}"></p>`); break;
-        case "button": if (s.text) out.push(`<p><a class=btn href="${hee(s.link?.url || "#")}">${hee(s.text)}</a></p>`); break;
-        case "divider": out.push("<hr>"); break;
-        case "video": { const url = s.youtube_url || s.vimeo_url; if (url) out.push(`[embed]${url}[/embed]`); break; }
+        case "text-editor": return s.editor || "";
+        case "html": return s.html || "";
+        case "shortcode": return s.shortcode || "";
+        case "image": {
+          const img = imgMeta(s.image);
+          if (!img.url) return "";
+          const caption = s.caption_source === "custom" ? s.caption : s.caption_source === "attachment" ? img.caption : "";
+          const tag = linkWrap(`<img src="${hee(img.url)}" alt="${hee(img.alt)}">`, s.link?.url);
+          return caption ? `<figure>${tag}<figcaption>${hee(caption)}</figcaption></figure>` : `<p>${tag}</p>`;
+        }
+        case "button": return s.text ? `<p><a class=btn href="${hee(s.link?.url || "#")}">${hee(s.text)}</a></p>` : "";
+        case "divider": return "<hr>";
+        case "video": { const url = s.youtube_url || s.vimeo_url; return url ? `[embed]${url}[/embed]` : ""; }
+        case "accordion":
+        case "toggle":
+        case "tabs": {
+          const items = Array.isArray(s.tabs) ? s.tabs : [];
+          return items.map((t: any) => `<div>${t.tab_title ? `<h3>${hee(t.tab_title)}</h3>` : ""}${t.tab_content ?? ""}</div>`).join("\n");
+        }
+        case "icon-list": {
+          const items = (Array.isArray(s.icon_list) ? s.icon_list : []).filter((it: any) => it?.text);
+          return items.length ? `<ul>${items.map((it: any) => `<li>${linkWrap(hee(it.text), it.link?.url)}</li>`).join("")}</ul>` : "";
+        }
+        case "icon-box":
+        case "image-box": {
+          const parts: string[] = [];
+          const img = imgMeta(s.image);
+          if (img.url) parts.push(`<p>${linkWrap(`<img src="${hee(img.url)}" alt="${hee(img.alt)}">`, s.link?.url)}</p>`);
+          const tag = /^h[1-6]$/.test(s.title_size) ? s.title_size : "h3";
+          if (s.title_text) parts.push(`<${tag}>${linkWrap(hee(s.title_text), s.link?.url)}</${tag}>`);
+          if (s.description_text) parts.push(`<p>${s.description_text}</p>`);
+          return parts.length ? `<div>${parts.join("\n")}</div>` : "";
+        }
+        case "image-gallery":
+        case "image-carousel": {
+          const list = Array.isArray(s.wp_gallery) ? s.wp_gallery : Array.isArray(s.carousel) ? s.carousel : [];
+          const figs = list.map((raw: any) => imgMeta(raw)).filter((img: { url: string }) => img.url)
+            .map((img: { url: string; alt: string; caption: string }) =>
+              `<figure class="wp-block-image"><img src="${hee(img.url)}" alt="${hee(img.alt)}">${img.caption ? `<figcaption>${hee(img.caption)}</figcaption>` : ""}</figure>`);
+          return figs.length ? `<figure class="wp-block-gallery has-nested-images">${figs.join("")}</figure>` : "";
+        }
+        case "testimonial": {
+          const parts: string[] = [];
+          if (s.testimonial_content) parts.push(`<p>${s.testimonial_content}</p>`);
+          const who = [s.testimonial_name, s.testimonial_job].filter(Boolean).map((v) => hee(v)).join(" — ");
+          const img = imgMeta(s.testimonial_image);
+          if (img.url || who) parts.push(`<p>${img.url ? `<img src="${hee(img.url)}" alt="${hee(img.alt)}"> ` : ""}${who ? `<strong>${who}</strong>` : ""}</p>`);
+          return parts.length ? `<blockquote>${parts.join("\n")}</blockquote>` : "";
+        }
+        case "alert": {
+          const parts = [s.alert_title ? `<p><strong>${hee(s.alert_title)}</strong></p>` : "", s.alert_description ? `<p>${s.alert_description}</p>` : ""].filter(Boolean);
+          return parts.length ? `<blockquote>${parts.join("\n")}</blockquote>` : "";
+        }
+        case "counter": {
+          const val = `${s.prefix ?? ""}${s.ending_number ?? ""}${s.suffix ?? ""}`;
+          return val || s.title ? `<p><strong>${hee(val)}</strong>${s.title ? ` ${hee(s.title)}` : ""}</p>` : "";
+        }
+        case "progress": {
+          const pct = s.percent?.size ?? s.percent;
+          return s.title || pct ? `<p><strong>${hee(s.title)}</strong>${pct != null ? ` (${hee(pct)}%)` : ""}</p>` : "";
+        }
+        case "social-icons": {
+          const items = (Array.isArray(s.social_icon_list) ? s.social_icon_list : []).filter((it: any) => it?.link?.url);
+          return items.length ? `<ul>${items.map((it: any) => `<li><a href="${hee(it.link.url)}">${hee(it.link.url)}</a></li>`).join("")}</ul>` : "";
+        }
+        case "menu-anchor":
+        case "spacer": return "";
+        default:
+          if (type && skipped) skipped.add(type);
+          return "";
       }
-      walk(el?.elements);
     }
+    const children = Array.isArray(el.elements) ? el.elements : [];
+    const rendered = children.map(renderEl).filter(Boolean);
+    if (!rendered.length) return "";
+    // Preserve multi-column sections / horizontal containers as responsive columns unless a column contains a split-triggering shortcode/embed
+    const isRow = (el.elType === "section" && children.every((c: any) => c?.elType === "column"))
+      || (el.elType === "container" && el.settings?.flex_direction === "row" && children.every((c: any) => c?.elType === "container"));
+    if (isRow && rendered.length > 1 && !rendered.some((chunk: string) => /\[contact-form-7\b|\[embed\b/i.test(chunk))) {
+      return `<div class="wp-block-columns">${rendered.map((chunk: string) => `<div class="wp-block-column">${chunk}</div>`).join("\n")}</div>`;
+    }
+    return rendered.join("\n");
   };
-  walk(tree);
-  return out.join("\n");
+  return Array.isArray(tree) ? tree.map(renderEl).filter(Boolean).join("\n") : "";
 }
 
-const itemsOf = (xml: string) => xml.matchAll(/<item>([\s\S]*?)<\/item>/gi);
+function* itemsOf(xml: string): Generator<[string, string]> {
+  let pos = xml.indexOf("<item>");
+  if (pos < 0) {
+    for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) yield [m[0], m[1]];
+    return;
+  }
+  while (pos >= 0) {
+    const start = pos + 6;
+    const end = xml.indexOf("</item>", start);
+    if (end < 0) break;
+    yield ["", xml.slice(start, end)];
+    pos = xml.indexOf("<item>", end + 7);
+  }
+}
 
-/** Menu entries (`nav_menu_item`) that point at a post or page, with their position. */
+/** Menu entries (`nav_menu_item`) that point at a post or page, with their position and optional parent menu item. */
 function parseWxrMenu(xml: string) {
-  const out: { order: number; objectId: number }[] = [];
+  const out: { id: number; order: number; objectId: number; menuParent: number }[] = [];
   for (const [, block] of itemsOf(xml)) {
     if (tagValue(block, "wp:post_type") !== "nav_menu_item") continue;
     const meta = postMeta(block);
     if (meta._menu_item_type !== "post_type") continue;
-    out.push({ order: Number(tagValue(block, "wp:menu_order")) || 0, objectId: Number(meta._menu_item_object_id) || 0 });
+    out.push({
+      id: Number(tagValue(block, "wp:post_id")) || 0,
+      order: Number(tagValue(block, "wp:menu_order")) || 0,
+      objectId: Number(meta._menu_item_object_id) || 0,
+      menuParent: Number(meta._menu_item_menu_item_parent) || 0,
+    });
   }
   return out.sort((a, b) => a.order - b.order);
 }
@@ -245,7 +409,7 @@ function parseWxrAuthors(xml: string): Map<string, { id: number; name: string }>
 }
 
 /** Parse a WordPress WXR XML export into structured post/page items (including terms, sticky flag, and threaded comments). */
-export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrItem[] {
+export function parseWxr(xml: string, types = new Set(["post", "page"]), attachments?: Map<number, AttachmentInfo>): WxrItem[] {
   const items: WxrItem[] = [];
   for (const [, block] of itemsOf(xml)) {
     const type = tagValue(block, "wp:post_type") || "post";
@@ -254,21 +418,27 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
     if (status === "trash" || status === "auto-draft") continue;
 
     const terms: WxrItem["terms"] = [];
+    const visibility: string[] = [];
     let lang = "", translations = "";
     for (const [, domain, slug, name] of block.matchAll(/<category\s+domain="([^"]+)"\s+nicename="([^"]+)"[^>]*>([\s\S]*?)<\/category>/gi)) {
       if (domain === "language") lang = slug;
       if (domain === "post_translations") translations = slug;
-      if (bookkeeping.has(domain)) continue;
+      if (domain === "product_visibility") visibility.push(slug);
+      if (BOOKKEEPING.has(domain)) continue;
       terms.push({ taxonomy: domain === "post_tag" ? "tag" : domain, slug, name: unhee(stripCdata(name.trim())) });
     }
 
     const comments: WxrComment[] = [];
     for (const [, cb] of block.matchAll(/<wp:comment>([\s\S]*?)<\/wp:comment>/gi)) {
-      const cType = tagValue(cb, "wp:comment_type");
-      if (cType && cType !== "comment") continue; // skip pingbacks/trackbacks
+      const cType = tagValue(cb, "wp:comment_type") || "comment";
+      if (cType !== "comment" && cType !== "review") continue; // skip pingbacks/trackbacks
       const body = tagValue(cb, "wp:comment_content");
       if (!body) continue;
       const cDate = parseTime(tagValue(cb, "wp:comment_date_gmt"), tagValue(cb, "wp:comment_date"));
+      let rating = 5;
+      for (const [, cmBlock] of cb.matchAll(/<wp:commentmeta>([\s\S]*?)<\/wp:commentmeta>/gi)) {
+        if (tagValue(cmBlock, "wp:meta_key") === "rating") rating = Math.min(5, Math.max(1, Math.round(Number(tagValue(cmBlock, "wp:meta_value")) || 5)));
+      }
       comments.push({
         origId: Number(tagValue(cb, "wp:comment_id")) || 0,
         origParent: Number(tagValue(cb, "wp:comment_parent")) || 0,
@@ -277,14 +447,17 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
         body,
         approved: tagValue(cb, "wp:comment_approved") === "1",
         created: Number.isFinite(cDate) ? Math.floor(cDate / 1000) : unixTime(),
+        type: cType,
+        rating,
       });
     }
 
     const parsedDate = parseTime(tagValue(block, "wp:post_date_gmt"), tagValue(block, "pubDate"));
     const meta = postMeta(block);
+    const skipped = new Set<string>();
     // a page built with Elementor keeps its layout in postmeta, post_content is only a fallback
     const rawContent = meta._elementor_edit_mode === "builder" && meta._elementor_data
-      ? elementorHtml(meta._elementor_data) || tagValue(block, "content:encoded")
+      ? elementorHtml(meta._elementor_data, { attachments, skipped }) || tagValue(block, "content:encoded")
       : tagValue(block, "content:encoded");
     items.push({
       origId: Number(tagValue(block, "wp:post_id")) || 0,
@@ -304,9 +477,11 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
       pubDate: Number.isFinite(parsedDate) ? Math.floor(parsedDate / 1000) : 0,
       author: tagValue(block, "dc:creator"),
       terms,
+      visibility,
       comments,
       lang,
       translations,
+      skippedWidgets: [...skipped],
     });
   }
   return items;
@@ -316,10 +491,17 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
 export async function importWxr(
   app: App,
   xml: string,
-  { parentPageId = 1, lang, downloadMedia = false, uploadsDir, replaceSite = false, userMapping = {} }: {
-    parentPageId?: number; lang?: string; downloadMedia?: boolean; uploadsDir?: string; replaceSite?: boolean; userMapping?: Record<string, string>;
+  { parentPageId = 1, lang, downloadMedia = false, uploadsDir, replaceSite = false, productCategoryBase = "", userMapping = {} }: {
+    parentPageId?: number; lang?: string; downloadMedia?: boolean; uploadsDir?: string; replaceSite?: boolean; productCategoryBase?: string; userMapping?: Record<string, string>;
   } = {},
-): Promise<{ imported: number; products: number; comments: number; terms: number; media: number; pageIds: number[]; missingPages: number[]; missingMedia: number[]; missingUsers: number[] }> {
+): Promise<{
+  imported: number; products: number; comments: number; terms: number; media: number;
+  pageIds: number[]; missingPages: number[]; missingMedia: number[]; missingUsers: number[];
+  unknownShortcodes: { pageId: number; title: string; shortcodes: string[] }[];
+  skippedWidgets: { pageId: number; title: string; widgets: string[] }[];
+  unconfiguredLangs: string[];
+  customTaxClasses: string[];
+}> {
   const acf = app.modules.get("wp.acf");
   const defs = acf ? await definitions(app) : [];
   const groups = expand(defs);
@@ -341,11 +523,12 @@ export async function importWxr(
   if (shop) types.add("product").add("product_variation");
   const isProduct = (item: WxrItem) => item.type === "product" || item.type === "product_variation";
   const authors = parseWxrAuthors(xml);
-  const all = parseWxr(xml, types);
+  const attachments = parseWxrAttachments(xml);
+  const all = parseWxr(xml, types, attachments);
   const items = all.filter((item) => !isProduct(item));
   const blocks = new Map<Node, { assigned: typeof groups; data: Record<string, unknown> }>();
   const cm = cms(app);
-  const parent = await cm.node(parentPageId);
+  let parent = await cm.node(parentPageId);
   const targetLang = lang || app.languages.def;
   const hasComments = !!app.modules.get("wp.comments");
   // Contact Form 7 templates, by id and by hash (the shortcode names either)
@@ -370,89 +553,205 @@ export async function importWxr(
   const channel = xml.split("<item>", 1)[0];
   const siteName = tagValue(channel, "title");
   const siteDesc = tagValue(channel, "description");
+  const base = tagValue(channel, "link").replace(/\/*$/, "/");
+  const isBaseHttp = base.startsWith("http://") || base.startsWith("https://");
+  const baseNoSlash = isBaseHttp ? base.slice(0, -1) : "";
   if (app.modules.get("identity")) {
     if (siteName && !await app.settings.identity.name) await app.settings.identity.name(siteName);
     if (siteDesc && !await app.settings.identity.description) await app.settings.identity.description(siteDesc);
   }
 
+  // Resume / idempotency map: skip already-imported items if a previous run with the same WXR aborted mid-way.
+  const importSource = (isBaseHttp ? base : siteName || "default").slice(0, 255);
+  const prevMedia = new Map<number, number>();
+  const prevPage = new Map<number, number>();
+  const prevProduct = new Map<number, number>();
+  const prevVariation = new Map<number, number>();
+  const prev: Record<string, Map<number, number>> = { media: prevMedia, page: prevPage, product: prevProduct, variation: prevVariation };
+  // what was deleted since, or lies in the trash, is imported again
+  const trashId = (await cm.nodeByPath(["system", "trash"]))?.id ?? 0;
+  const prevRows = await app.db.query`WITH RECURSIVE trashed(id) AS (
+      SELECT id FROM page WHERE basis = ${trashId} AND basis != 0
+      UNION ALL SELECT p.id FROM page p JOIN trashed t ON p.basis = t.id
+    )
+    SELECT m.kind, m.orig_id, m.target_id FROM wp_import_map m WHERE m.source = ${importSource} AND (
+      m.kind = ${"media"} AND EXISTS (SELECT 1 FROM file f WHERE f.id = m.target_id)
+      OR m.kind IN (${"page"}, ${"product"}) AND EXISTS (SELECT 1 FROM page p WHERE p.id = m.target_id) AND m.target_id NOT IN (SELECT id FROM trashed)
+      ${shop ? sql`OR m.kind = ${"variation"} AND EXISTS (SELECT 1 FROM shop_variant v WHERE v.id = m.target_id AND v.product_id NOT IN (SELECT id FROM trashed))` : sql``})`;
+  for (const r of prevRows) prev[String(r.kind)]?.set(Number(r.orig_id), Number(r.target_id));
+  const remember = (kind: string, origId: number, targetId: number) =>
+    origId ? app.db.table("wp_import_map").ensure({ source: importSource, kind, orig_id: origId, target_id: targetId }) : Promise.resolve();
+
+  // Fast bulk node creation: avoids Node.createChild's O(N^2) sibling re-sorting on large parents.
+  const sortSeq = new Map<string, number>();
+  const accessCache = new Map<number, { usr: Record<string, unknown>[]; grp: Record<string, unknown>[] }>();
+  const dirtyParents = new Set<number>();
+  const clearDirtyParents = async () => {
+    for (const id of dirtyParents) {
+      let cur = id;
+      while (cur > 0) {
+        const n = await cm.node(cur);
+        const basis = Number(n.vs.basis ?? 0);
+        cm.clearCache(cur);
+        cur = basis;
+      }
+    }
+    dirtyParents.clear();
+  };
+  const createNode = async (owner: Node, fields: Record<string, unknown> = {}): Promise<Node> => {
+    const type = String(fields.type ?? "p");
+    if (type === "p" && "childXML" in owner.settings) return owner.createChild(fields);
+    dirtyParents.add(owner.id);
+    const key = `${owner.id}:${type}`;
+    let nextSort = sortSeq.get(key);
+    if (nextSort === undefined) {
+      nextSort = Number(await app.db.one`SELECT max(sort) FROM page WHERE basis = ${owner.id} AND type = ${type}`) || 0;
+    }
+    sortSeq.set(key, ++nextSort);
+    const row: Record<string, unknown> = {
+      basis: owner.id,
+      online_start: unixTime(),
+      access: owner.vs.access,
+      module: owner.vs.module,
+      type,
+      searchable: owner.vs.searchable,
+      visible: true,
+      ...fields,
+      sort: nextSort,
+    };
+    if (row.settings && typeof row.settings === "object") row.settings = JSON.stringify(row.settings);
+    const id = Number(await app.db.table("page").insert(row) ?? 0);
+    const node = await cm.node(id);
+    if (!id) return node;
+    let acc = accessCache.get(owner.id);
+    if (!acc) {
+      acc = {
+        usr: await app.db.query`SELECT * FROM page_access_usr WHERE page_id = ${owner.id}`,
+        grp: await app.db.query`SELECT * FROM page_access_grp WHERE page_id = ${owner.id}`,
+      };
+      accessCache.set(owner.id, acc);
+    }
+    for (const r of acc.usr) await app.db.table("page_access_usr").insert({ ...r, page_id: String(node) });
+    for (const r of acc.grp) await app.db.table("page_access_grp").insert({ ...r, page_id: String(node) });
+    await node.urlsGen();
+    return node;
+  };
+  const createContFast = (owner: Node, fields: Record<string, unknown> = {}) =>
+    createNode(owner, { type: "c", module: "cms.cont.flexible", visible: "", online_start: null, access: null, ...fields });
+
   // Optional attachment import into Qino dbFiles (from local `uploadsDir` or remote `downloadMedia`).
-  const attachments = parseWxrAttachments(xml);
   const urlRewrites = new Map<string, string>();
   const fileByOrigId = new Map<number, number>();
   let mediaCount = 0;
   const uploadsRoot = uploadsDir ? resolve(uploadsDir) : "";
   if (downloadMedia || uploadsRoot) {
-    for (const [origId, att] of attachments) {
-      let source = "";
-      if (uploadsRoot && att.file) {
-        const candidate = resolve(uploadsRoot, att.file);
-        if (candidate.startsWith(uploadsRoot + sep)) source = candidate;
-      }
-      if (!source && downloadMedia) source = new URL(att.url).href;
-      if (!source) continue;
-      const stored = await app.dbFiles.add();
-      try {
-        await stored.replaceBy(source);
-        if (!stored.vs?.size) throw new Error("Empty attachment");
-      } catch {
-        await stored.remove();
-        continue;
-      }
-      await stored.setVs({ access: 1 });
-      if (app.modules.get("wp.media")) {
-        await upsertFileMeta(app, stored.id, {
-          title: att.title.slice(0, 200), alt: att.alt.slice(0, 300), caption: att.caption, description: att.description,
-        });
-      }
-      urlRewrites.set(att.url, await stored.url());
-      fileByOrigId.set(origId, stored.id);
-      mediaCount++;
+    const attList = [...attachments];
+    const hasWpMedia = !!app.modules.get("wp.media");
+    const MEDIA_BATCH = 100;
+    // no transaction around downloads: with SQLite it would block the whole site meanwhile
+    const inBatch = (fn: () => Promise<void>) => downloadMedia ? fn() : app.db.transaction(fn);
+    for (let i = 0; i < attList.length; i += MEDIA_BATCH) {
+      const slice = attList.slice(i, i + MEDIA_BATCH);
+      await inBatch(async () => {
+        for (const [origId, att] of slice) {
+          const existingFileId = prevMedia.get(origId);
+          if (existingFileId) {
+            const stored = await app.dbFiles.file(existingFileId);
+            urlRewrites.set(att.url, await stored.url());
+            fileByOrigId.set(origId, existingFileId);
+            continue;
+          }
+          let source = "";
+          if (uploadsRoot && att.file) {
+            const candidate = resolve(uploadsRoot, att.file);
+            if (candidate.startsWith(uploadsRoot + sep)) source = candidate;
+          }
+          if (!source && downloadMedia) source = new URL(att.url).href;
+          if (!source) continue;
+          const stored = await app.dbFiles.add();
+          try {
+            await stored.replaceBy(source);
+            if (!stored.vs?.size) throw new Error("Empty attachment");
+          } catch {
+            await stored.remove();
+            continue;
+          }
+          await stored.setVs({ access: 1 });
+          if (hasWpMedia) {
+            await upsertFileMeta(app, stored.id, {
+              title: att.title.slice(0, 200), alt: att.alt.slice(0, 300), caption: att.caption, description: att.description,
+            });
+          }
+          await remember("media", origId, stored.id);
+          urlRewrites.set(att.url, await stored.url());
+          fileByOrigId.set(origId, stored.id);
+          mediaCount++;
+        }
+      });
     }
   }
 
   // Order parent items before their children so nested WordPress page trees survive import.
-  const remaining = [...items];
+  let remaining = items;
   const ordered: WxrItem[] = [];
   const placed = new Set<number>([0]);
   while (remaining.length) {
-    let progressed = false;
-    for (let i = 0; i < remaining.length; ) {
-      const it = remaining[i];
+    const next: WxrItem[] = [];
+    for (const it of remaining) {
       if (!it.origParent || placed.has(it.origParent)) {
         ordered.push(it);
         if (it.origId) placed.add(it.origId);
-        remaining.splice(i, 1);
-        progressed = true;
       } else {
-        i++;
+        next.push(it);
       }
     }
-    if (!progressed) {
+    if (next.length === remaining.length) {
       ordered.push(...remaining);
       break;
     }
+    remaining = next;
   }
 
   const taxonomies = fieldTaxonomies(groups.flatMap(group => group.fields));
+  const channelTaxonomies = new Set(["category", "tag", "product-cat", "product-tag", ...taxonomies]);
   const bySlug = new Map<string, number>();
   const terms = new Map<string, number>();
-  if (taxonomies.size) {
-    for (const [, kind, block] of channel.matchAll(/<wp:(category|tag|term)>([\s\S]*?)<\/wp:\1>/g)) {
-      const id = Number(tagValue(block, "wp:term_id"));
-      const tax = kind === "term" ? slugify(tagValue(block, "wp:term_taxonomy")) : kind;
-      if (!taxonomies.has(tax) || !id) continue;
-      const slug = tagValue(block, kind === "category" ? "wp:category_nicename" : "wp:" + kind + "_slug");
-      if (!slug) continue;
-      const name = unhee(tagValue(block, kind === "category" ? "wp:cat_name" : "wp:" + kind + "_name"));
-      const term = await ensureTerm(app, tax, name, { slug, description: tagValue(block, "wp:" + kind + "_description") });
-      bySlug.set(tax + ":" + slugify(slug), term);
-      terms.set(tax + ":" + id, term);
-    }
+  const rawTerms: { id: number; tax: string; slug: string; parentSlug: string; name: string; description: string }[] = [];
+  for (const [, kind, block] of channel.matchAll(/<wp:(category|tag|term)>([\s\S]*?)<\/wp:\1>/g)) {
+    const id = Number(tagValue(block, "wp:term_id"));
+    const tax = kind === "term" ? slugify(tagValue(block, "wp:term_taxonomy")) : kind;
+    if (!channelTaxonomies.has(tax)) continue;
+    const slug = tagValue(block, kind === "category" ? "wp:category_nicename" : "wp:" + kind + "_slug");
+    if (!slug) continue;
+    const parentSlug = tagValue(block, kind === "category" ? "wp:category_parent" : "wp:" + kind + "_parent");
+    const name = unhee(tagValue(block, kind === "category" ? "wp:cat_name" : "wp:" + kind + "_name"));
+    const description = unhee(tagValue(block, kind === "category" ? "wp:category_description" : "wp:" + kind + "_description"));
+    rawTerms.push({ id, tax, slug, parentSlug, name, description });
   }
+  await app.db.transaction(async () => {
+    let pendingTerms = rawTerms;
+    while (pendingTerms.length) {
+      const next: typeof rawTerms = [];
+      for (const t of pendingTerms) {
+        const parentKey = t.parentSlug ? `${t.tax}:${slugify(t.parentSlug)}` : "";
+        if (!parentKey || bySlug.has(parentKey)) {
+          const termId = await ensureTerm(app, t.tax, t.name, { slug: t.slug, description: t.description, parentId: parentKey ? bySlug.get(parentKey) : 0 });
+          bySlug.set(`${t.tax}:${slugify(t.slug)}`, termId);
+          if (t.id) terms.set(`${t.tax}:${t.id}`, termId);
+        } else next.push(t);
+      }
+      if (next.length === pendingTerms.length) {
+        for (const t of pendingTerms) {
+          const termId = await ensureTerm(app, t.tax, t.name, { slug: t.slug, description: t.description });
+          bySlug.set(`${t.tax}:${slugify(t.slug)}`, termId);
+          if (t.id) terms.set(`${t.tax}:${t.id}`, termId);
+        }
+        break;
+      }
+      pendingTerms = next;
+    }
+  });
   // old links keep working: the address WordPress published leads to the imported node, unless the site uses it
-  const base = tagValue(channel, "link").replace(/\/*$/, "/");
-  const isBaseHttp = base.startsWith("http://") || base.startsWith("https://");
-  const baseNoSlash = isBaseHttp ? base.slice(0, -1) : "";
   const keepLink = async (item: WxrItem, node: Node) => {
     if (item.status !== "publish" || !isBaseHttp || !item.link.startsWith(base)) return;
     const request = decodePath(item.link.slice(base.length));
@@ -473,27 +772,79 @@ export async function importWxr(
   const pageOf = new Map<WxrItem, Node>();
   const taken = new Map<Node, { lang: string; url: string; holder: number }[]>();
   const pageIds = new Set<number>();
+  const unknownShortcodes = new Map<number, { title: string; shortcodes: Set<string> }>();
+  const skippedWidgets = new Map<number, { title: string; widgets: Set<string> }>();
+  const recordShortcodes = (pageId: number, title: string, html: string) => {
+    const found = findShortcodes(html);
+    if (!found.length) return;
+    const entry = unknownShortcodes.getOrInsertComputed(pageId, () => ({ title, shortcodes: new Set() }));
+    for (const sc of found) entry.shortcodes.add(sc);
+  };
+  const unconfiguredLangs = [...new Set(all.map((it) => it.lang).filter((l) => l && !app.languages.all.includes(l)))].sort();
+  let importedCount = 0;
   let commentCount = 0;
   let termCount = 0;
 
+  // the longest known address at the start of a URL: "?w=300", a full stop or "[/embed]" may follow it
+  const localUrl = (found: string) => {
+    for (let end = found.length; end > 8; end--) {
+      const local = urlRewrites.get(found.slice(0, end));
+      if (local) return local + found.slice(end);
+    }
+    return found;
+  };
+  const baseHrefRe = isBaseHttp
+    ? new RegExp(`(href=["'])${RegExp.escape(baseNoSlash)}(?:/(?!wp-content/)([^"'#?]*)|(?=["'#?]))`, "g")
+    : null;
   const rewriteUrls = (html: string) => {
     let out = html;
-    for (const [oldUrl, localUrl] of urlRewrites) out = out.replaceAll(oldUrl, localUrl);
-    if (isBaseHttp) {
-      out = out.replace(
-        new RegExp(`(href=["'])${RegExp.escape(baseNoSlash)}(?:/(?!wp-content/)([^"'#?]*)|(?=["'#?]))`, "g"),
-        (_, attr, path) => `${attr}/${path ?? ""}`,
-      );
-    }
+    if (urlRewrites.size && out.includes("http")) out = out.replace(/https?:\/\/[^\s"'<>]+/gi, localUrl);
+    if (baseHrefRe) out = out.replace(baseHrefRe, (_, attr, path) => `${attr}/${path ?? ""}`);
     return out;
   };
 
-  for (const item of ordered) {
+  const ITEM_BATCH = 50;
+  const runBatch = async (fn: () => Promise<void>) => {
+    try { await app.db.transaction(fn); }
+    catch (e) { cm.clearCache(); dirtyParents.clear(); throw e; }
+  };
+  for (let batchStart = 0; batchStart < ordered.length; batchStart += ITEM_BATCH) {
+    const batch = ordered.slice(batchStart, batchStart + ITEM_BATCH);
+    await runBatch(async () => {
+      for (const item of batch) {
     const isPublishedOrFuture = item.status === "publish" || item.status === "future";
     const visible = isPublishedOrFuture && item.type !== "post";
     const targetParent = (item.origParent && pageByOrigId.get(item.origParent)) || parent;
     const lang = app.languages.all.includes(item.lang) ? item.lang : targetLang;
     const group = lang === item.lang && item.translations;
+    const existingId = item.origId ? prevPage.get(item.origId) : undefined;
+    if (existingId) {
+      const existing = await cm.node(existingId);
+      if (group && !translated.has(group)) {
+        translated.set(group, existing);
+        const flex = await existing.cont("main", "cms.cont.flexible");
+        const texts = textsOf.getOrInsertComputed(existing, () => []);
+        const forms = formsOf.getOrInsertComputed(existing, () => []);
+        const pageReusables = reusablesOf.getOrInsertComputed(existing, () => []);
+        const collectBlocks = async (container: Node) => {
+          for (const child of (await container.conts()).values()) {
+            if (child.vs.module === "cms.cont.text") texts.push(child);
+            else if (child.vs.module === "cms.cont.form") forms.push(child);
+            else if (child.vs.module === "cms.cont.wp.reusable") pageReusables.push(child);
+            else await collectBlocks(child);
+          }
+        };
+        await collectBlocks(flex);
+      }
+      pageByOrigId.set(item.origId, existing);
+      pageOf.set(item, existing);
+      pageLangs.getOrInsertComputed(existing, () => new Set()).add(lang);
+      pageIds.add(existing.id);
+      if (!frontPage && item.type === "page" && item.status === "publish" && isBaseHttp && item.link.replace(/\/*$/, "/") === base) {
+        frontPage = { item, page: existing };
+      }
+      continue;
+    }
     const original = group ? translated.get(group) : undefined;
     const seo = seoMeta(item.meta);
     // a page WordPress leaves to a plugin (the shop, the posts page, the cart) is empty or only the plugin's
@@ -501,7 +852,17 @@ export async function importWxr(
     // title is it; one that only a plugin fills, Qino has no use for
     const fields = Object.values(item.meta).some((value) => value.startsWith("field_"));
     if (!original && item.type === "page" && !fields && !withoutWoo(item.rawContent).replace(/<!--\s*\/?wp:shortcode\s*-->/g, "").trim()) {
-      const same = await titled(targetParent, item.title, lang);
+      const wooMod = /\[woocommerce_cart\b|wp:woocommerce\/cart\b/.test(item.rawContent) ? "cms.cont.shop.cart"
+        : /\[woocommerce_checkout\b|wp:woocommerce\/checkout\b/.test(item.rawContent) ? "cms.cont.shop.address"
+        : /\[woocommerce_my_account\b/.test(item.rawContent) ? "cms.cont.shop.my.orders" : "";
+      let same = wooMod ? await (await cm.nodeByModule(wooMod))?.page() : undefined;
+      if (!same) {
+        if (dirtyParents.has(targetParent.id)) {
+          await clearDirtyParents();
+          parent = await cm.node(parentPageId);
+        }
+        same = await titled(await cm.node(targetParent.id), item.title, lang);
+      }
       if (same) {
         if (group) translated.set(group, same);
         if (item.origId) pageByOrigId.set(item.origId, same);
@@ -512,7 +873,7 @@ export async function importWxr(
       if (item.rawContent.trim()) continue;
       empty.push(item);
     }
-    const page = original ?? await targetParent.createChild({
+    const page = original ?? await createNode(targetParent, {
       access: isPublishedOrFuture ? 1 : 0,
       visible,
       online_start: item.pubDate || 0,
@@ -522,6 +883,10 @@ export async function importWxr(
     if (item.origId) pageByOrigId.set(item.origId, page);
     if (!original) pageOf.set(item, page);
     pageLangs.getOrInsertComputed(page, () => new Set()).add(lang);
+    if (item.skippedWidgets.length) {
+      const entry = skippedWidgets.getOrInsertComputed(page.id, () => ({ title: item.title, widgets: new Set() }));
+      for (const w of item.skippedWidgets) entry.widgets.add(w);
+    }
     if (item.password && !original) await setPagePassword(app, page.id, item.password);
     await page.title(lang, item.title);
     if (item.slug) {
@@ -543,9 +908,11 @@ export async function importWxr(
     if (seo.shareTitle) await page.text("_share_title", lang, seo.shareTitle);
     if (seo.shareDescription) await page.text("_share_description", lang, seo.shareDescription);
     if (!original && acf && item.type !== (visible ? "page" : "post")) await app.db.table("wp_acf_post").insert({ page_id: page.id, post_type: item.type });
+    let pageFlex: Node | undefined;
     {
       const flex = await page.cont("main", "cms.cont.flexible");
-      await flex.settings.__inited(true); // the flexible would add a starter of its own
+      pageFlex = flex;
+      if (!flex.settings.__inited()) await flex.set("settings", JSON.stringify({ ...flex.vs.settings ? JSON.parse(String(flex.vs.settings)) : {}, __inited: true })); // the flexible would add a starter of its own
       const parents = [{ node: flex, name: "" }];
       // the original's text, form, and reusable blocks, in order; a translation fills them first
       const texts = textsOf.getOrInsertComputed(page, () => []);
@@ -566,7 +933,7 @@ export async function importWxr(
       const addReusable = async (refId: number) => {
         const src = reusables.get(refId);
         if (!src) return;
-        const html = rewriteUrls(galleries(captions(cleanGutenbergHtml(src.rawContent)), attachments, urlRewrites));
+        const html = rewriteUrls(galleries(captions(builderShortcodes(cleanGutenbergHtml(src.rawContent), attachments, urlRewrites)), attachments, urlRewrites));
         if (!hasReusable) return addText(html);
         if (original) {
           const existing = pageReusables[reusableNext++];
@@ -618,10 +985,11 @@ export async function importWxr(
           else if (/^https?:\/\//.test(embed.url)) await addText(`<p><a href="${hee(embed.url)}">${hee(embed.url)}</a></p>`);
           return addText(raw.slice(embed.index + embed.length));
         }
-        let body = heading + galleries(captions(cleanGutenbergHtml(raw)), attachments, urlRewrites).replace(heading ? own : /^$/, "");
+        let body = heading + galleries(captions(builderShortcodes(cleanGutenbergHtml(raw), attachments, urlRewrites)), attachments, urlRewrites).replace(heading ? own : /^$/, "");
         if (!body.replace(/<p>\s*<\/p>/g, "").trim()) return;
         heading = "";
         body = rewriteUrls(body);
+        recordShortcodes(page.id, item.title, body);
         // top level: a section, the shape of a page in cms.layout.standard.2 (gives the content its width)
         let textBlock = original && texts[next++];
         if (!textBlock) {
@@ -690,7 +1058,7 @@ export async function importWxr(
     }
     const thumbFileId = item.thumbnailId ? fileByOrigId.get(item.thumbnailId) : undefined;
     if (thumbFileId && !original) {
-      await app.db.table("page_file").insert({ page_id: page.id, name: "img", file_id: thumbFileId });
+      await page.addFile(await app.dbFiles.file(thumbFileId), "img");
     }
     const authorId = item.author ? users.get(authors.get(item.author)?.id ?? 0) : undefined;
     if (item.sticky || authorId) {
@@ -719,13 +1087,18 @@ export async function importWxr(
         if (c.origId) idMap.set(c.origId, newId);
         commentCount++;
       }
-      const flex = await page.cont("main", "cms.cont.flexible");
+      const flex = pageFlex ?? await page.cont("main", "cms.cont.flexible");
       if (app.modules.get("cms.cont.wp.comments") && !(await flex.conts()).values().some((c) => c.vs.module === "cms.cont.wp.comments")) {
         await flex.createCont({ module: "cms.cont.wp.comments" });
       }
     }
-    if (!original) pageIds.add(page.id);
+    if (!original) { pageIds.add(page.id); importedCount++; }
+    await remember("page", item.origId, page.id);
+      }
+    });
   }
+  await clearDirtyParents();
+  parent = await cm.node(parentPageId);
   const reclaimUrls = async (oldNode: Node, page: Node) => {
     for (const wanted of taken.get(page) ?? []) {
       if (wanted.holder !== oldNode.id) continue;
@@ -734,14 +1107,25 @@ export async function importWxr(
       await oldNode.urlsGen(wanted.lang);
     }
   };
-  // the WordPress menu: what it lists is shown in the navigation, in its order; the rest is not
-  const menu = parseWxrMenu(xml).map((entry) => pageByOrigId.get(entry.objectId)).filter((page) => !!page);
+  // the WordPress menu: what it lists is shown in the navigation, in its order (and menu-defined nesting); the rest is not
+  const rawMenu = parseWxrMenu(xml);
+  const menuPageByItemId = new Map<number, Node>();
+  for (const entry of rawMenu) {
+    const p = pageByOrigId.get(entry.objectId);
+    if (p && entry.id) menuPageByItemId.set(entry.id, p);
+  }
+  const menu = rawMenu.map((entry) => ({ entry, page: pageByOrigId.get(entry.objectId) })).filter((x): x is { entry: (typeof rawMenu)[number]; page: Node } => !!x.page);
   if (menu.length) {
-    const inMenu = new Set(menu);
+    const inMenu = new Set(menu.map((x) => x.page));
     for (const page of pageByOrigId.values()) if (page.vs.visible && !inMenu.has(page) && pageIds.has(page.id)) await page.set("visible", false);
-    for (const page of inMenu) {
+    for (const { entry, page } of menu) {
       await page.set("visible", true);
-      await (await page.parent())?.insertBefore(page);
+      const menuParent = entry.menuParent ? menuPageByItemId.get(entry.menuParent) : undefined;
+      if (menuParent && menuParent !== page && Number(page.vs.basis) === parent.id) {
+        await (await cm.node(menuParent.id)).insertBefore(page);
+      } else {
+        await (await cm.node(Number(page.vs.basis))).insertBefore(page);
+      }
     }
     // full-site migration: hide existing non-imported menu siblings and transfer matching titles' URLs & redirects
     if (replaceSite) {
@@ -788,9 +1172,28 @@ export async function importWxr(
     const list = await cm.nodeByModule(blog);
     const home = list ? await list.page() : empty.length === 1 ? pageOf.get(empty[0]) : undefined;
     if (home && !list) await (await (await home.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.section" })).cont("main", blog);
-    if (home) for (const page of posts) await home.insertBefore(page);
+    if (home) {
+      let sort = Number(await app.db.one`SELECT max(sort) FROM page WHERE basis = ${home.id} AND type = ${"p"}`) || 0;
+      for (let i = 0; i < posts.length; i += ITEM_BATCH) {
+        const slice = posts.slice(i, i + ITEM_BATCH);
+        await runBatch(async () => {
+          for (const page of slice) {
+            await page.set({ basis: home.id, sort: ++sort });
+            await page.urlsGen();
+          }
+        });
+      }
+      dirtyParents.add(parent.id);
+      dirtyParents.add(home.id);
+    }
   }
-  const products = shop ? await importProducts(app, all.filter(isProduct), { parent, lang: targetLang, files: fileByOrigId, keepLink }) : 0;
+  const productRes = shop
+    ? await importProducts(app, all.filter(isProduct), {
+      parent, lang: targetLang, files: fileByOrigId, attachments, urlRewrites, bySlug, replaceSite, productCategoryBase, keepLink, rewriteUrls, recordShortcodes, createContFast, prevProduct, prevVariation, remember,
+    })
+    : { count: 0, reviews: 0, customTaxClasses: [] };
+  commentCount += productRes.reviews;
+  const products = productRes.count;
   const missingPages = new Set<number>();
   const missingMedia = new Set<number>();
   const missingUsers = new Set<number>();
@@ -810,7 +1213,15 @@ export async function importWxr(
       }
     }
   }
-  return { imported: pageIds.size, products, comments: commentCount, terms: termCount, media: mediaCount, pageIds: [...pageIds], missingPages: [...missingPages], missingMedia: [...missingMedia], missingUsers: [...missingUsers] };
+  await clearDirtyParents();
+  return {
+    imported: importedCount, products, comments: commentCount, terms: termCount, media: mediaCount,
+    pageIds: [...pageIds], missingPages: [...missingPages], missingMedia: [...missingMedia], missingUsers: [...missingUsers],
+    unknownShortcodes: [...unknownShortcodes.entries()].map(([pageId, entry]) => ({ pageId, title: entry.title, shortcodes: [...entry.shortcodes] })),
+    skippedWidgets: [...skippedWidgets.entries()].map(([pageId, entry]) => ({ pageId, title: entry.title, widgets: [...entry.widgets] })),
+    unconfiguredLangs,
+    customTaxClasses: productRes.customTaxClasses,
+  };
 }
 
 /** The child page of that title, if there is one. */
@@ -823,58 +1234,179 @@ async function titled(parent: Node, title: string, lang: string): Promise<Node |
 
 /** WooCommerce products into the site's first product list, else onto a page "Shop"; variations become
  *  variants, categories and tags terms. WooCommerce's default units: kg and cm. */
-async function importProducts(app: App, items: WxrItem[], { parent, lang, files, keepLink }: {
-  parent: Node; lang: string; files: Map<number, number>; keepLink: (item: WxrItem, node: Node) => Promise<void>;
-}) {
-  if (!items.some((item) => item.type === "product")) return 0;
+async function importProducts(app: App, items: WxrItem[], {
+  parent, lang, files, attachments, urlRewrites, bySlug, replaceSite, productCategoryBase, keepLink, rewriteUrls, recordShortcodes, createContFast, prevProduct, prevVariation, remember,
+}: {
+  parent: Node; lang: string; files: Map<number, number>;
+  attachments: Map<number, { url: string; alt: string; caption: string }>;
+  urlRewrites: Map<string, string>;
+  bySlug: Map<string, number>;
+  replaceSite: boolean;
+  productCategoryBase: string;
+  keepLink: (item: WxrItem, node: Node) => Promise<void>;
+  rewriteUrls: (html: string) => string;
+  recordShortcodes: (pageId: number, title: string, html: string) => void;
+  createContFast: (owner: Node, fields?: Record<string, unknown>) => Promise<Node>;
+  prevProduct: Map<number, number>;
+  prevVariation: Map<number, number>;
+  remember: (kind: string, origId: number, targetId: number) => Promise<unknown>;
+}): Promise<{ count: number; reviews: number; customTaxClasses: string[] }> {
+  if (!items.some((item) => item.type === "product")) return { count: 0, reviews: 0, customTaxClasses: [] };
   let list = await cms(app).nodeByModule("cms.cont.shop.category");
   if (!list) {
     const page = await titled(parent, "Shop", lang) ?? await parent.createChild({ access: 1, visible: true, searchable: true });
     if (!await page.title(lang)) await page.title(lang, "Shop");
     list = await (await (await page.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.shop.category");
   }
+  const shopPage = await list.page();
+  if (replaceSite) {
+    const importedIds = new Set(prevProduct.values());
+    for (const existing of (await list.conts()).values()) {
+      if (existing.vs.module !== "cms.cont.shop.product" || importedIds.has(existing.id)) continue;
+      await existing.set("access", 0);
+      await existing.set("visible", false);
+    }
+  }
   const stock = !!app.modules.get("cms.shop.stock");
+  const hasReviews = !!app.modules.get("wp.shop_extras");
   const num = (v?: string) => Number(v) || 0;
   // the price in force (a sale's while it lasts), in minor units
-  const price = (meta: Record<string, string>) => Math.round(num(meta._price || meta._regular_price) * 100);
+  const price = (meta: Record<string, string>) => Math.round(num(meta._price || meta._sale_price || meta._regular_price) * 100);
   const sizes = (meta: Record<string, string>) => ({
     weight: num(meta._weight) * 1000, length: num(meta._length) * 10, width: num(meta._width) * 10, height: num(meta._height) * 10,
     sku: meta._sku ?? "", gtin: meta._global_unique_id ?? "",
-    ...(stock && meta._manage_stock === "yes" && { stock: num(meta._stock) }),
+    ...(stock && (meta._manage_stock === "yes" ? { stock: num(meta._stock) } : meta._stock_status === "outofstock" ? { stock: 0 } : {})),
   });
   const byOrigId = new Map<number, Node>();
-  let count = 0;
-  for (const item of items) {
-    if (item.type !== "product") continue;
-    const node = await list.createCont({ module: "cms.cont.shop.product", visible: item.status === "publish" });
-    await node.title(lang, item.title);
-    const text = [item.excerpt, item.content].map((html) => cleanGutenbergHtml(withoutWoo(html))).filter(Boolean).join("\n");
-    if (text) await node.text("main", lang, text);
-    await app.db.table("shop_product").ensure({ id: node.id, price: price(item.meta), ...sizes(item.meta) });
-    const file = files.get(item.thumbnailId);
-    if (file) await app.db.table("page_file").insert({ page_id: node.id, name: "img", file_id: file });
-    // its categories and tags
-    for (const term of item.terms) {
-      if (term.taxonomy !== "product_cat" && term.taxonomy !== "product_tag") continue;
-      await assignTerm(app, node.id, await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug }));
+  const customTaxClasses = new Set<string>();
+  let count = 0, reviews = 0;
+  const prodItems = items.filter((item) => item.type === "product");
+  const PROD_BATCH = 50;
+  const runBatch = async (fn: () => Promise<void>) => {
+    try { await app.db.transaction(fn); }
+    catch (e) { cms(app).clearCache(); throw e; }
+  };
+  for (let i = 0; i < prodItems.length; i += PROD_BATCH) {
+    const slice = prodItems.slice(i, i + PROD_BATCH);
+    await runBatch(async () => {
+      for (const item of slice) {
+        const prevId = item.origId ? prevProduct.get(item.origId) : undefined;
+        if (prevId) {
+          byOrigId.set(item.origId, await cms(app).node(prevId));
+          continue;
+        }
+        const published = item.status === "publish";
+        const hiddenCatalog = published && item.visibility.includes("exclude-from-catalog");
+        const searchable = published && !item.visibility.includes("exclude-from-search");
+        let node: Node;
+        let linkTarget: Node;
+        if (hiddenCatalog) {
+          const hiddenPage = await shopPage.createChild({ access: 1, visible: false, searchable });
+          await hiddenPage.title(lang, item.title);
+          if (item.slug) {
+            const url = `${(await shopPage.urlSeo(lang)).replace(/\/+$/, "") || lang}/${decodePath(item.slug)}`;
+            await hiddenPage.urlSet(lang, { url, custom: 1 }).catch(() => {});
+          }
+          const flex = await hiddenPage.cont("main", "cms.cont.flexible");
+          await flex.set("settings", JSON.stringify({ __inited: true }));
+          node = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.shop.product");
+          linkTarget = hiddenPage;
+        } else {
+          node = await createContFast(list, { module: "cms.cont.shop.product", access: published ? 1 : 0, visible: published, searchable });
+          linkTarget = node;
+        }
+        await node.title(lang, item.title);
+        const galleryIds = (item.meta._product_image_gallery ?? "").split(",").map((v) => Number(v.trim())).filter((id) => id && id !== item.thumbnailId);
+        const galleryFigures: string[] = [];
+        for (const gid of galleryIds) {
+          const att = attachments.get(gid);
+          if (!att) continue;
+          const src = urlRewrites.get(att.url) ?? att.url;
+          galleryFigures.push(`<figure class="wp-block-image"><img src="${hee(src)}" alt="${hee(att.alt)}">${att.caption ? `<figcaption>${hee(att.caption)}</figcaption>` : ""}</figure>`);
+        }
+        const parts = [item.excerpt, item.content].map((h) => rewriteUrls(galleries(captions(builderShortcodes(cleanGutenbergHtml(withoutWoo(h)), attachments, urlRewrites)), attachments, urlRewrites))).filter(Boolean);
+        if (galleryFigures.length) parts.push(`<figure class="wp-block-gallery has-nested-images">${galleryFigures.join("")}</figure>`);
+        const text = parts.join("\n");
+        if (text) {
+          recordShortcodes(node.id, item.title, text);
+          await node.text("main", lang, text);
+        }
+        await app.db.table("shop_product").ensure({ id: node.id, price: price(item.meta), ...sizes(item.meta) });
+        const taxClass = (item.meta._tax_class ?? "").trim();
+        if (taxClass && taxClass !== "parent" && taxClass !== "standard") customTaxClasses.add(taxClass);
+        const file = files.get(item.thumbnailId);
+        if (file) await node.addFile(await app.dbFiles.file(file), "img");
+        // its categories and tags
+        for (const term of item.terms) {
+          if (term.taxonomy !== "product_cat" && term.taxonomy !== "product_tag") continue;
+          const key = `${slugify(term.taxonomy)}:${slugify(term.slug)}`;
+          const termId = bySlug.get(key) ?? await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug });
+          bySlug.set(key, termId);
+          await assignTerm(app, node.id, termId);
+        }
+        if (hasReviews && item.comments.length) {
+          for (const c of item.comments) {
+            await app.db.table("wp_product_review").insert({
+              product_id: node.id,
+              usr_id: 0,
+              author_name: c.author.slice(0, 120),
+              rating: c.rating,
+              comment: c.body.slice(0, 2000),
+              approved: c.approved,
+              created: c.created,
+            });
+            reviews++;
+          }
+        }
+        await keepLink(item, linkTarget);
+        await remember("product", item.origId, node.id);
+        byOrigId.set(item.origId, node);
+        count++;
+      }
+    });
+  }
+  if (reviews && app.modules.get("cms.cont.wp.reviews")) {
+    const flex = await shopPage.cont("main", "cms.cont.flexible");
+    const hasBlock = (await Promise.all([...(await flex.conts()).values()].map(async (s) => [...(await s.conts()).values()].some((c) => c.vs.module === "cms.cont.wp.reviews")))).some(Boolean);
+    if (!hasBlock) {
+      const rev = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.wp.reviews");
+      await rev.settings.productOnly(true);
     }
-    await keepLink(item, node);
-    byOrigId.set(item.origId, node);
-    count++;
   }
   const sort = new Map<Node, number>();
-  for (const item of items) {
-    const node = item.type === "product_variation" ? byOrigId.get(item.origParent) : undefined;
-    if (!node) continue;
-    const n = (sort.get(node) ?? 0) + 1;
-    sort.set(node, n);
-    const id = await app.db.table("shop_variant").insert({ product_id: node.id, sort: n, ...sizes(item.meta), price: price(item.meta) || null });
-    // its name: the values it was chosen by ("Blue, L"), else WordPress' "T-Shirt - Blue, L" without the product
-    const values = Object.entries(item.meta).filter(([key, value]) => key.startsWith("attribute_") && value).map(([, value]) => value);
-    const name = values.length ? values.join(", ") : item.title.replace(/^.*? - /, "");
-    await node.text(`variant_${id}`, lang, name);
+  const varItems = items.filter((item) => item.type === "product_variation");
+  for (let i = 0; i < varItems.length; i += PROD_BATCH) {
+    const slice = varItems.slice(i, i + PROD_BATCH);
+    await runBatch(async () => {
+      for (const item of slice) {
+        if (item.origId && prevVariation.has(item.origId)) continue;
+        const node = byOrigId.get(item.origParent);
+        if (!node) continue;
+        let prev = sort.get(node);
+        if (prev === undefined) prev = Number(await app.db.one`SELECT max(sort) FROM shop_variant WHERE product_id = ${node.id}`) || 0;
+        const n = prev + 1;
+        sort.set(node, n);
+        const id = await app.db.table("shop_variant").insert({ product_id: node.id, sort: n, ...sizes(item.meta), price: price(item.meta) || null });
+        await remember("variation", item.origId, Number(id));
+        // its name: the values it was chosen by ("Blue, L"), else WordPress' "T-Shirt - Blue, L" without the product
+        const values = Object.entries(item.meta).filter(([key, value]) => key.startsWith("attribute_") && value).map(([, value]) => value);
+        const name = values.length ? values.join(", ") : item.title.replace(/^.*? - /, "");
+        await node.text(`variant_${id}`, lang, name);
+      }
+    });
   }
-  return count;
+  const catBase = productCategoryBase.trim().replace(/^\/+|\/+$/g, "");
+  if (catBase && app.modules.get("wp.redirects")) {
+    const pattern = `${catBase}/*`;
+    const target = (await shopPage.urlSeo(lang)).replace(/^\/+/, "");
+    const exists = await app.db.one`SELECT 1 FROM wp_redirect_rule WHERE pattern = ${pattern}`;
+    if (target && !exists) {
+      await app.db.table("wp_redirect_rule").insert({
+        pattern, target, status: 301, is_regex: false, active: true, hits: 0, created: unixTime(),
+      });
+    }
+  }
+  return { count, reviews, customTaxClasses: [...customTaxClasses].sort() };
 }
 
 /** Export public/all CMS pages as portable JSON. */

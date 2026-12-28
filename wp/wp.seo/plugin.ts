@@ -41,17 +41,11 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (!page.exists() || !page.vs.searchable) return;
 
     const doc = ctx.res.html;
-    const root = await app.url().catch(() => ctx.req.url.origin + ctx.req.appUrl);
-    const pageUrl = root + await c.requestedNode.urlSeo(ctx.lang);
-
-    // Self-referencing canonical unless a module (e.g. blog pagination) already emitted one.
-    if (!/rel=["']?canonical["']?/i.test(doc.head)) {
-      doc.head += `<link rel="canonical" href="${hee(pageUrl)}">\n`;
-    }
-
     // Complete OpenGraph & Twitter Card tags (reuses Qino's real identity schema).
     const ident = app.settings.identity, seoSet = app.settings["wp.seo"];
-    const [portalName, orgNameRaw, emailRaw, phoneRaw, logoFile, twSiteRaw, twCreatorRaw] = await Promise.all([
+    const [root, seoUrl, portalName, orgNameRaw, emailRaw, phoneRaw, logoFile, twSiteRaw, twCreatorRaw] = await Promise.all([
+      app.url().catch(() => ctx.req.url.origin + ctx.req.appUrl),
+      c.requestedNode.urlSeo(ctx.lang),
       ident.name,
       ident.organization.name,
       ident.contact.email,
@@ -60,6 +54,12 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       seoSet.twitterSite,
       seoSet.twitterCreator,
     ]);
+    const pageUrl = root + seoUrl;
+
+    // Self-referencing canonical unless a module (e.g. blog pagination) already emitted one.
+    if (!/rel=["']?canonical["']?/i.test(doc.head)) {
+      doc.head += `<link rel="canonical" href="${hee(pageUrl)}">\n`;
+    }
     const siteName = String(portalName || orgNameRaw || "").trim();
     doc.meta["og:url"] ||= pageUrl;
     doc.meta["og:type"] ||= "website";

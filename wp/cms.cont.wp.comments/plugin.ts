@@ -19,21 +19,19 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const [page, edit] = await Promise.all([node.page(), node.edit()]);
   let notice = "";
 
-  if (vars.wp_comment_post && typeof vars.body === "string" && vars.body.trim()) {
-    // Honeypot check
-    if (!String(vars.website ?? "").trim()) {
-      const authorName = String(vars.author_name ?? (ctx.user ? publicAuthorName(ctx.user, "Guest") : "Guest")).trim() || "Guest";
-      const { status } = await submitComment(node.app, ctx, {
-        pageId: page.id,
-        parentId: Number(vars.parent_id) || 0,
-        authorName,
-        authorEmail: String(vars.author_email ?? ""),
-        body: vars.body,
-      });
-      notice = status === "approved"
-        ? await t`Comment published.`
-        : await t`Comment submitted and awaiting moderation.`;
-    }
+  // Honeypot check
+  if (vars.wp_comment_post && typeof vars.body === "string" && vars.body.trim() && !String(vars.website ?? "").trim()) {
+    const authorName = String(vars.author_name ?? (ctx.user ? publicAuthorName(ctx.user, "Guest") : "Guest")).trim() || "Guest";
+    const { status } = await submitComment(node.app, ctx, {
+      pageId: page.id,
+      parentId: Number(vars.parent_id) || 0,
+      authorName,
+      authorEmail: String(vars.author_email ?? ""),
+      body: vars.body,
+    });
+    notice = status === "approved"
+      ? await t`Comment published.`
+      : await t`Comment submitted and awaiting moderation.`;
   }
 
   if (vars.wp_comment_delete && ctx.user) {
@@ -65,6 +63,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   };
   const replyTarget = replyTo ? byId.get(replyTo) : undefined;
 
+  const fields = node.cms.formFields(node);
   const renderTree = (parentId: number, depth: number): HtmlString => {
     const list = byParent.get(parentId);
     if (!list?.length) return html``;
@@ -82,8 +81,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <p>${c.body}</p>
           <footer>
             ${depth < MAX_DEPTH ? html`<a href="${replyHref(id)}">Reply</a>` : ""}
-            ${edit && c.status === "pending" ? html`<form method=post style="display:inline">${node.cms.formFields(node)}<button name=wp_comment_approve value="${id}">Approve</button></form>` : ""}
-            ${canDelete ? html`<form method=post style="display:inline">${node.cms.formFields(node)}<button name=wp_comment_delete value="${id}" class=u2-unstyle>Delete</button></form>` : ""}
+            ${edit && c.status === "pending" ? html`<form method=post style="display:inline">${fields}<button name=wp_comment_approve value="${id}">Approve</button></form>` : ""}
+            ${canDelete ? html`<form method=post style="display:inline">${fields}<button name=wp_comment_delete value="${id}" class=u2-unstyle>Delete</button></form>` : ""}
           </footer>
         </article>
         ${depth < MAX_DEPTH ? renderTree(id, depth + 1) : ""}
@@ -95,7 +94,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <h3>${t`Comments`} (${rows.filter((r) => r.status === "approved").length})</h3>
     ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
     ${rows.length ? renderTree(0, 0) : html.async`<p><small>${t`No comments yet. Be the first to reply.`}</small></p>`}
-    <form method=post id=wp-comment-form class=-form>${node.cms.formFields(node)}
+    <form method=post id=wp-comment-form class=-form>${fields}
       <h4>${replyTarget ? html.async`${t`Reply to`} ${replyTarget.author_name}` : t`Leave a comment`}</h4>
       <input type=hidden name=parent_id value="${replyTo}">
       ${replyTo ? html`<p style="margin:0"><small><a href="${replyHref(0)}">Cancel reply</a></small></p>` : ""}

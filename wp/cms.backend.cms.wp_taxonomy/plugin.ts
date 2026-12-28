@@ -66,8 +66,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     notice = `Deleted term #${id}.`;
   }
 
-  const all = await db.query`SELECT t.*, (SELECT COUNT(*) FROM wp_term_node tn WHERE tn.term_id = t.id) AS count
-    FROM wp_term t ORDER BY t.taxonomy, t.sort, t.name`;
+  const [all, blogNode, url] = await Promise.all([
+    db.query`SELECT t.*, (SELECT COUNT(*) FROM wp_term_node tn WHERE tn.term_id = t.id) AS count
+      FROM wp_term t ORDER BY t.taxonomy, t.sort, t.name`,
+    node.cms.nodeByModule("cms.cont.wp.blog").catch(() => undefined),
+    node.page().then((p) => p.url()),
+  ]);
 
   const query = ctx.req.query;
   const taxFilter = query.tax ?? "all";
@@ -80,13 +84,11 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const ordered = orderHierarchical(filtered);
   const { visible, pager } = paginate(ordered, query.p, 30);
 
-  const blogNode = await node.cms.nodeByModule("cms.cont.wp.blog").catch(() => undefined);
   const blogUrl = blogNode ? await (await blogNode.page()).url() : "";
 
   const categories = all.filter((r) => r.taxonomy === "category");
   const tagCount = all.filter((r) => r.taxonomy === "tag").length;
 
-  const url = await (await node.page()).url();
   const link = (tax: string, p?: number) => backend.toUrl(url, { tax, ...search && { q: search }, ...p && { p } });
   const tabs = renderTabs(taxFilter, link, [
     ["all", "All", all.length],
@@ -94,12 +96,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     ["tag", "Tags", tagCount],
   ]);
 
+  const byTax = Map.groupBy(all, (r) => String(r.taxonomy));
   const fields = node.cms.formFields(node);
   const dialogs: Promise<HtmlString>[] = [];
   const rows = visible.map(({ term, depth }) => {
     const tid = Number(term.id);
     const pid = Number(term.parent_id) || 0;
-    const sameTaxParents = all.filter((other) => String(other.taxonomy) === String(term.taxonomy) && Number(other.id) !== tid);
+    const isFlatTag = term.taxonomy === "tag" && !pid;
+    const sameTaxParents = isFlatTag ? [] : (byTax.get(String(term.taxonomy)) ?? []).filter((other) => Number(other.id) !== tid);
     const dlgId = `wp-term-${tid}`;
     const countNum = Number(term.count || 0);
     const filterParam = term.taxonomy === "tag" ? "wp_tag" : "wp_cat";
@@ -112,12 +116,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
           <label>${t`Name`} <input name=edit_name value="${term.name}" required autofocus></label>
           <label>${t`Slug`} <input name=edit_slug value="${term.slug}" required></label>
         </div>
-        <label>${t`Parent`}
+        ${isFlatTag ? html`<input type=hidden name=edit_parent_id value=0>` : html.async`<label>${t`Parent`}
           <select name=edit_parent_id>
             <option value=0>— ${t`None`} —</option>
             ${sameTaxParents.map((p) => html`<option value="${p.id}"${Number(p.id) === pid ? " selected" : ""}>${p.name}</option>`)}
           </select>
-        </label>
+        </label>`}
         <label>${t`Description`} <textarea name=edit_description rows=3>${term.description}</textarea></label>
       </form>`, html.async`<button form="${dlgId}-f" name=update_term value="${tid}">${t`Update`}</button>`, t));
 
