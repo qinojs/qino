@@ -193,6 +193,13 @@ test("homeassistant buffers changes during snapshots and handles creation, unava
     assertEquals(seen.map((e) => [e.id, e.entity?.state ?? null, e.previous === null]), [
       ["light.kitchen", "on", false], ["sensor.extra", "unavailable", true], ["sensor.extra", null, false],
     ]);
+    // Live events with an earlier last_updated (e.g. after an NTP step backward) are still accepted.
+    socket.emit({ type: "event", event: { data: {
+      entity_id: "light.kitchen", old_state: state("on", "light.kitchen", "2026-10-04T10:02:00Z"),
+      new_state: state("off", "light.kitchen", "2026-10-04T09:55:00Z"),
+    } } });
+    await tick();
+    assertEquals((await iotProvider.entities(app, 1))[0].state, "off");
   } finally { ctrl.abort(); await tick(); }
 }));
 

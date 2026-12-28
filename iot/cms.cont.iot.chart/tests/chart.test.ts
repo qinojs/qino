@@ -30,6 +30,13 @@ test("iot chart SVG uses elapsed time, interrupts paths and escapes units", () =
   assertStringIncludes(output, "&lt;script&gt;attack()&lt;/script&gt;");
   assertEquals(output.includes("<script>"), false);
   assertEquals(chart([{ time: start, value: null }], { start, end: start + 600_000 }), undefined);
+  // Y-axis scaling includes point.value even when min/max are smaller.
+  const scaled = String(chart([
+    { time: start, value: 2, min: 1, max: 1 },
+    { time: start + 300_000, value: 20, min: 2, max: 2 },
+  ], { start, end: start + 600_000, unit: "kWh" }));
+  assertStringIncludes(scaled, ">20</text>");
+  assertStringIncludes(scaled, "L410.0,20.0");
 });
 
 test("iot chart CMS uses numeric datapoints and bounded history; page access governs visibility", async () => {

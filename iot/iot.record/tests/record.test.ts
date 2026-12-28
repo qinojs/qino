@@ -152,7 +152,9 @@ test("bounded history aggregates gauges and counter differences before reducing 
     const result = await history(app, id, span);
     assertEquals(result.samples.length, 10);
     assertEquals(result.samples[0], { time: start, value: 4.5, min: 0, max: 9, count: 10, gap: true });
-    assertEquals((await history(app, id, { ...span, consumption: true })).samples.reduce((sum, sample) => sum + (sample.value ?? 0), 0), 99);
+    const consumed = await history(app, id, { ...span, consumption: true });
+    assertEquals(consumed.samples.reduce((sum, sample) => sum + (sample.value ?? 0), 0), 99);
+    assertEquals(consumed.samples[1], { time: start + 10_000, value: 10, count: 10, gap: false });
     await record(app, id, 0, start + 50_000);
     const reset = await history(app, id, { ...period, end: new Date(start + 53_000).toISOString(), consumption: true });
     assertEquals(reset.samples[50].value, null);
@@ -161,7 +163,7 @@ test("bounded history aggregates gauges and counter differences before reducing 
     await assertRejects(() => history(app, id, { ...period, limit: 10 }), Error, "sample limit");
     const state = await configure(app, { provider, entity: "switch", type: "state", record: true });
     await record(app, state, 0, start); await record(app, state, 1, start + 1);
-    assertEquals((await history(app, state, { ...period, width: 1 })).samples[0].value, 1);
+    assertEquals((await history(app, state, { ...period, width: 1 })).samples[0], { time: start, value: 1, count: 2, gap: true });
     await assertRejects(() => history(app, state, { ...period, consumption: true }), Error, "numeric counter");
   } finally { await close(); }
 });
@@ -204,5 +206,26 @@ test("each reported press of a button is a measurement, even when it repeats", a
     await observed(app, provider, "event.button", press(start + 20, "double_press"), start + 30);
     assertEquals((await history(app, id, period)).samples,
       [{ time: start, value: 1 }, { time: start + 10, value: 1 }, { time: start + 20, value: 2 }]);
+  } finally { await close(); }
+});
+
+test("change reports still skip leading and repeated nulls", async () => {
+  const { app, provider, close } = await fixture();
+  try {
+    const id = await configure(app, { provider, entity: "sensor.flaky", unit: "W", record: true });
+    const entity = (state: string, offset: number, unit = "W") => ({
+      id: "sensor.flaky", name: "Flaky", state, unit, attributes: {},
+      available: state !== "unavailable" && state !== "unknown",
+      updated: new Date(start + offset).toISOString(),
+    });
+    await reported(app, provider, "sensor.flaky", entity("unavailable", 0), null);
+    await reported(app, provider, "sensor.flaky", entity("100", 1000), entity("unavailable", 0));
+    await reported(app, provider, "sensor.flaky", entity("unavailable", 2000), entity("100", 1000));
+    await reported(app, provider, "sensor.flaky", entity("unknown", 3000), entity("unavailable", 2000));
+    await reported(app, provider, "sensor.flaky", entity("5", 4000, "kW"), entity("unknown", 3000));
+    await reported(app, provider, "sensor.flaky", entity("NaN", 5000), entity("5", 4000, "kW"));
+    assertEquals((await history(app, id, period)).samples, [
+      { time: start + 1000, value: 100 }, { time: start + 2000, value: null },
+    ]);
   } finally { await close(); }
 });

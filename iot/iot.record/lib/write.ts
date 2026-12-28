@@ -24,7 +24,8 @@ export async function write(
     : sql`value IS NOT NULL AND value = ${value} AND ${time} >= time
       AND (${interval} = 0 OR ${time} - time < ${interval} * 1000.0)`;
   // A value the source reported with a change is a measurement even if equal: each press of a button.
-  const fresh = reported ? sql`id = ${point.id} AND record = ${true}`
+  // Leading and repeated nulls are still skipped.
+  const fresh = reported && value !== null ? sql`id = ${point.id} AND record = ${true}`
     : sql`id = ${point.id} AND record = ${true} AND NOT (${same})`;
   const conflict = app.db.dialect === "mysql"
     ? sql`ON DUPLICATE KEY UPDATE value = ${value}`

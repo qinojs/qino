@@ -1,5 +1,5 @@
 import { errMsg, html } from "@qino/qino";
-import { actions, commands, datapoint, datapoints, entities, leaves, providers } from "@qino/qino/iot";
+import { actions, commands, datapoints, entities, leaves, provider, providers } from "@qino/qino/iot";
 import { backend } from "@qino/qino/cms.backend";
 import * as u2 from "@qino/qino/u2";
 
@@ -35,21 +35,21 @@ export async function link(node: Node, params: Vars = {}): Promise<string> {
 
 export async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const app = node.app, t = app.t, vars = ctx.req.query as Vars;
-  const pointId = Number(vars.datapoint);
-  const point = pointId ? await datapoint(app, pointId).catch(() => undefined) : undefined;
-  const id = point?.provider ?? (Number(vars.provider) || 0);
-  const row = id ? (await providers(app)).find((row) => row.id === id) : undefined;
+  // A datapoint is several cards side by side, each with its own head; see detail().
+  if (Number(vars.datapoint)) return html.async`<div class=u2-flex>
+    <div cms-part=datapoint style="display:contents">${detail(node, { vars })}</div>
+  </div>`;
+  const id = Number(vars.provider) || 0;
+  const row = id ? await provider(app, id).catch(() => undefined) : undefined;
   const show = String(vars.show ?? "");
-  const current: keyof typeof views = pointId ? "datapoint"
-    : !row ? "providers" : (tabs as readonly string[]).includes(show) ? show as typeof tabs[number] : "live";
+  const current: keyof typeof views = !row ? "providers"
+    : (tabs as readonly string[]).includes(show) ? show as typeof tabs[number] : "live";
   const labels = { live: t`Live`, datapoints: t`Datapoints`, actions: t`Actions` };
-  const part = { ...vars, ...row ? { provider: row.id } : {} };
+  const part = row ? { ...vars, provider: row.id } : vars;
   const view = html.async`<div cms-part=${current} style="display:contents">
     ${views[current](node, { vars: part })}
   </div>`;
   const refresh = html.async`<button type=button data-refresh>${t`Refresh`}</button>`;
-  // A datapoint is several cards side by side, each with its own head; see detail().
-  if (current === "datapoint") return html.async`<div class=u2-flex>${view}</div>`;
   // Heads hold titles only; navigation and buttons go into the card.
   if (!row) return html.async`<section class=u2-card>
     <div class=-head>${t`Providers`}</div>

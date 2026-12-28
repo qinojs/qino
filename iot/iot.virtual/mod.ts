@@ -1,5 +1,5 @@
 import { ApiError, NotFoundError } from "@qino/qino";
-import { command, entities as observe, provider, run, saveCommand } from "@qino/qino/iot";
+import { command, commands, entities as observe, provider, run, saveCommand } from "@qino/qino/iot";
 import { validate } from "@qino/item/tools/schema/validator.js";
 
 import android from "./templates/android.json" with { type: "json" };
@@ -94,18 +94,17 @@ export const iotProvider: Adapter = {
   },
   async actions(app, id) {
     const rows = (await virtuals(app, id)).filter((row) => row.command);
-    return (await Promise.all(rows.map(async (row): Promise<Action[]> => {
-      const stored = await command(app, row.command).catch((e) => {
-        if (!(e instanceof NotFoundError)) throw e;
-      });
-      if (!stored) return []; // the command was removed
-      return [{
+    if (!rows.length) return [];
+    const byId = new Map((await commands(app)).map((row) => [row.id, row]));
+    return rows.flatMap((row): Action[] => {
+      const stored = byId.get(row.command);
+      return stored ? [{
         id: `set.${row.id}`, name: row.name, targets: [String(row.id)],
         input: stored.parameter
           ? { type: "object", properties: { value: row.value }, required: ["value"] }
           : { type: "object", properties: {} },
-      }];
-    }))).flat();
+      }] : [];
+    });
   },
   async call(app, id, action, { data = {} }) {
     const row = /^set\.\d+$/.test(action) ? await virtual(app, Number(action.slice(4))) : undefined;

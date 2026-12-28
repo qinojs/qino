@@ -182,7 +182,7 @@ export class Connection {
     this.#states = new Map(states.map((state) => [state.entity_id, state]));
     this.#ready = true;
     this.#retry = 1000;
-    for (const change of buffered) this.#observe(change);
+    for (const change of buffered) this.#observe(change, true);
     const time = Date.now();
     for (const state of this.#states.values()) {
       observed(this.#app, this.#provider, state.entity_id, entityOf(state), time)
@@ -199,11 +199,11 @@ export class Connection {
     heartbeat();
   }
 
-  #observe(change: Change) {
+  #observe(change: Change, buffered = false) {
     if (this.#signal.aborted || !this.#ready) return;
     const state = change.new_state, current = this.#states.get(change.entity_id);
     // A snapshot may already contain a later observation than a buffered event.
-    if (state && current && Date.parse(state.last_updated) < Date.parse(current.last_updated)) return;
+    if (buffered && state && current && Date.parse(state.last_updated) < Date.parse(current.last_updated)) return;
     state ? this.#states.set(change.entity_id, state) : this.#states.delete(change.entity_id);
     reported(this.#app, this.#provider, change.entity_id, state ? entityOf(state) : null,
       change.old_state ? entityOf(change.old_state) : null).catch((e) => console.error("iot:input listener:", e));

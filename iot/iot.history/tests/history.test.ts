@@ -33,3 +33,31 @@ test("IoT history resolves persisted datapoints, validates periods and protects 
     await requestStorage.run(guest, () => assertRejects(() => read.execute({ datapoint: id, ...period }, guest), Error, "Access denied"));
   } finally { await app.db.close(); await fs.remove(dir, { recursive: true }); }
 });
+
+test("upstream history uses period-start baseline for consumption and omits min/max on consumption buckets", async () => {
+  const dir = await fs.tempDir({ prefix: "qino-iot-history-base-" }), app = new App({ dir, db: "sqlite::memory:" });
+  const t0 = Date.parse("2026-10-03T00:00:00Z");
+  await fs.write(`${dir}/plugin.ts`, `export const iotProvider = {
+    name: "archive", entities: async () => [], actions: async () => [], call: async () => null,
+    history: async (_app, _id, entity) => [
+      { id: entity, name: entity, state: "100", unit: "kWh", available: true, attributes: {}, updated: "${new Date(t0 - 10_000).toISOString()}" },
+      { id: entity, name: entity, state: "105", unit: "kWh", available: true, attributes: {}, updated: "${new Date(t0 + 10_000).toISOString()}" },
+      { id: entity, name: entity, state: "112", unit: "kWh", available: true, attributes: {}, updated: "${new Date(t0 + 20_000).toISOString()}" },
+    ],
+  };`);
+  for (const name of ["iot", "iot.history"]) app.modules.add(new URL(`../../${name}/plugin.ts`, import.meta.url));
+  app.modules.add(new URL(`file://${dir}/plugin.ts`), "fake.adapter");
+  try {
+    await app.init();
+    const provider = await save(app, { name: "Archive", adapter: "archive" });
+    const id = await configure(app, { provider, entity: "meter", unit: "kWh" });
+    const range = { start: new Date(t0).toISOString(), end: new Date(t0 + 60_000).toISOString(), source: "provider" as const, consumption: true };
+    assertEquals((await history(app, id, range)).samples, [
+      { time: t0 + 10_000, value: 5, gap: false },
+      { time: t0 + 20_000, value: 7, gap: false },
+    ]);
+    assertEquals((await history(app, id, { ...range, width: 1 })).samples, [
+      { time: t0, value: 12, count: 2, gap: false },
+    ]);
+  } finally { await app.db.close(); await fs.remove(dir, { recursive: true }); }
+});

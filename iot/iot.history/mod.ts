@@ -33,11 +33,16 @@ export async function history(app: App, id: number, period: Period): Promise<{ d
   const range = { start: new Date(start).toISOString(), end: new Date(end).toISOString() };
   const observations = await adapter.history(app, point.provider, point.entity, range);
   if (observations.length > limit) throw new ApiError(413, "Upstream history exceeds the sample limit; narrow the period");
-  const samples = observations.map((entity) => ({ time: Date.parse(entity.updated ?? ""), value: value(point, entity) }))
-    .filter((sample) => Number.isFinite(sample.time) && sample.time >= start && sample.time < end)
+  const all = observations.map((entity) => ({ time: Date.parse(entity.updated ?? ""), value: value(point, entity) }))
+    .filter((sample) => Number.isFinite(sample.time) && sample.time < end)
     .sort((a, b) => a.time - b.time);
   const maxGap = (gapSeconds ?? point.interval * 2) * 1000;
   let previous: Sample | undefined;
+  const samples: Sample[] = [];
+  for (const sample of all) {
+    if (sample.time < start) previous = sample;
+    else samples.push(sample);
+  }
   const measured = samples.map((sample) => {
     const gap = sample.value === null || !previous || previous.value === null || sample.time <= previous.time ||
       !!(maxGap && sample.time - previous.time > maxGap || consumption && sample.value < previous.value);
@@ -46,7 +51,7 @@ export async function history(app: App, id: number, period: Period): Promise<{ d
     return { time: sample.time, value, ...(consumption || maxGap ? { gap } : {}) };
   });
   if (!width) return { datapoint: point, samples: measured };
-  const step = Math.ceil((end - start) / width);
+  const step = Math.ceil((end - start) / width), gauge = !consumption && point.type === "number";
   const buckets = Map.groupBy(measured, (s) => start + Math.floor((s.time - start) / step) * step);
   return { datapoint: point, samples: [...buckets].map(([time, samples]) => {
     let count = 0, sum = 0, min = Infinity, max = -Infinity;
@@ -59,7 +64,10 @@ export async function history(app: App, id: number, period: Period): Promise<{ d
     }
     const mean = count ? sum / count : null;
     const value = consumption ? count ? sum : null : point.type === "state" ? samples.at(-1)!.value : mean;
-    return { time, value, count, gap: samples.some((s) => s.gap || s.value === null), ...(count ? { min, max } : {}) };
+    return {
+      time, value, count, gap: samples.some((s) => s.gap || s.value === null),
+      ...(gauge && count ? { min, max } : {}),
+    };
   }) };
 }
 

@@ -15,7 +15,7 @@ async function render(node: Node) {
   try {
     const found = await command(node.app, id);
     const label = String(node.settings.label() ?? "") || found.name;
-    if (!found.parameter) return html.async`<div><button type=button data-run>${label}</button></div>`;
+    if (!found.parameter) return html`<div><button type=button data-run>${label}</button></div>`;
     const { min, max, step } = range(node), slider = min !== undefined && max !== undefined;
     return html.async`<div><form data-run class=u2-flex>
       <label>${label}
@@ -39,7 +39,7 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
     const { value } = vars, { min, max } = range(node);
     const bounded = min !== undefined || max !== undefined;
     if (value !== undefined && bounded
-      && (typeof value !== "number" || value < (min ?? -Infinity) || value > (max ?? Infinity)))
+      && (typeof value !== "number" || !Number.isFinite(value) || value < (min ?? -Infinity) || value > (max ?? Infinity)))
       return { ok: false, message: await node.app.t`The value is out of range.` };
     await run(node.app, id, value === undefined ? {} : { value });
     return { ok: true };

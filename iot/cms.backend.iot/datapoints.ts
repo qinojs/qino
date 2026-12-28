@@ -1,5 +1,5 @@
 import { errMsg, html } from "@qino/qino";
-import { at, datapoint, datapoints, entities, providers as stored } from "@qino/qino/iot";
+import { at, datapoint, datapoints, entities, provider, providers as stored } from "@qino/qino/iot";
 import { history } from "@qino/qino/iot.history";
 import { chart, format } from "@qino/qino/cms.cont.iot.chart";
 import { backend } from "@qino/qino/cms.backend";
@@ -20,7 +20,7 @@ export function datapointForm(app: App, point: Partial<Datapoint>, providers?: P
   </tr>`;
   const id = (name: string) => `iot-point-${point.id ?? "new"}-${name}`;
   const source = providers ? html.async`
-    ${field(id("provider"), t`Provider`, html.async`<select id="${id("provider")}" name=provider required>
+    ${field(id("provider"), t`Provider`, html`<select id="${id("provider")}" name=provider required>
       ${providers.map((provider) => html`<option value="${provider.id}">${provider.name} (#${provider.id})</option>`)}
     </select>`)}
     ${field(id("entity"), t`Entity ID (optional)`, html`<input id="${id("entity")}" name=entity maxlength=191>`)}
@@ -157,14 +157,14 @@ export async function detail(node: Node, { vars = {} }: { vars?: Record<string, 
   const recording = app.modules.linked("iot.record");
   const end = Date.now(), start = end - 86_400_000;
   const period = { start: new Date(start).toISOString(), end: new Date(end).toISOString() };
-  const [provider, entity, plotted, raw] = await Promise.all([
-    stored(app).then((rows) => rows.find((row) => row.id === point.provider)),
+  const [source, entity, plotted, raw] = await Promise.all([
+    provider(app, point.provider).catch(() => undefined),
     entities(app, point.provider).then((list) => list.find((entity) => entity.id === point.entity) ?? null, () => null),
     history(app, point.id, { ...period, width: 300 }).catch((error: unknown) => error),
     history(app, point.id, period).catch((error: unknown) => error),
   ]);
   const ok = (result: unknown): result is Awaited<ReturnType<typeof history>> => !(result instanceof Error);
-  const name = provider?.name ?? point.provider;
+  const name = source?.name ?? point.provider;
   const mapping = Object.entries(point.mapping);
   const live = entity ? at(entity, point.path) : undefined;
   return html.async`<div class=u2-card>

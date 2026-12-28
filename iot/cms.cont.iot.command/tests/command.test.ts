@@ -44,7 +44,7 @@ test("IoT command block runs only its command and keeps values within its range"
   assertEquals(calls, [{
     action: "notify.phone", input: { data: { message: "command_screen_brightness_level", data: { command: 153 } } },
   }]);
-  for (const value of [256, -1, "153"]) {
+  for (const value of [256, -1, "153", NaN, Infinity]) {
     assertEquals((await cms.node.api(node, { run: true, value }) as { ok: boolean }).ok, false);
   }
   assertEquals(calls.length, 1);

@@ -74,31 +74,32 @@ export async function settings(node: Node): Promise<HtmlString> {
   const live = new Map(await Promise.all(providers.filter((row) => row.enabled).map(async (row) =>
     [row.id, await entities(app, row.id).then((list) => list.length, (error: Error) => error.message)] as const)));
 
-  return html.async`${providers.length ? html.async`<table class=u2-table>
-      <thead><tr>
-        <th>${t`ID`}
-        <th>${t`Name`}
-        <th>${t`Adapter`}
-        <th>${t`Live entities`}
-        <th>${t`Datapoints`}
-        <th>${t`Commands`}
-        <th>${t`Enabled`}
-        <th>
-      <tbody>${providers.map((row) => {
-        const adapter = adapters.find((adapter) => adapter.name === row.adapter), state = live.get(row.id);
-        const count = (list: { provider: number }[]) => list.filter((item) => item.provider === row.id).length;
-        return html.async`<tr u2-href>
-          <td>${row.id}</td>
-          <td><a href="${link(node, { provider: row.id })}" style="color:${backend.uniqueColor(row.name)}">
-            ${row.name}</a></td>
-          <td>${adapter?.schema?.title ?? row.adapter}</td>
-          <td>${typeof state === "number" ? state : state ? html`<span role=alert>${state}</span>` : "—"}</td>
-          <td>${count(points)}</td>
-          <td>${count(orders)}</td>
-          <td><input type=checkbox data-provider-enabled data-provider="${row.id}"
-            aria-label="${t`Enabled`} ${row.name}" ${row.enabled ? "checked" : ""}></td>
-          <td>${adapter ? dialog(t`Edit`, row.name, form(node, adapter, row)) : t`The adapter is not linked.`}</td>
-        </tr>`;
-      })}</tbody>
-    </table>` : html.async`<p>${t`No providers are configured.`}</p>`}`;
+  if (!providers.length) return html.async`<p>${t`No providers are configured.`}</p>`;
+  return html.async`<table class=u2-table>
+    <thead><tr>
+      <th>${t`ID`}
+      <th>${t`Name`}
+      <th>${t`Adapter`}
+      <th>${t`Live entities`}
+      <th>${t`Datapoints`}
+      <th>${t`Commands`}
+      <th>${t`Enabled`}
+      <th>
+    <tbody>${providers.map((row) => {
+      const adapter = adapters.find((adapter) => adapter.name === row.adapter), state = live.get(row.id);
+      const count = (list: { provider: number }[]) => list.filter((item) => item.provider === row.id).length;
+      return html.async`<tr u2-href>
+        <td>${row.id}</td>
+        <td><a href="${link(node, { provider: row.id })}" style="color:${backend.uniqueColor(row.name)}">
+          ${row.name}</a></td>
+        <td>${adapter?.schema?.title ?? row.adapter}</td>
+        <td>${typeof state === "number" ? state : state ? html`<span role=alert>${state}</span>` : "—"}</td>
+        <td>${count(points)}</td>
+        <td>${count(orders)}</td>
+        <td><input type=checkbox data-provider-enabled data-provider="${row.id}"
+          aria-label="${t`Enabled`} ${row.name}" ${row.enabled ? "checked" : ""}></td>
+        <td>${adapter ? dialog(t`Edit`, row.name, form(node, adapter, row)) : t`The adapter is not linked.`}</td>
+      </tr>`;
+    })}</tbody>
+  </table>`;
 }

@@ -113,10 +113,11 @@ async function read(app: App, request: Read) {
   const rows = await app.db.query<Row>`${query}`;
   if (rows.length > limit)
     throw new ApiError(413, "History exceeds the sample limit; narrow the period or request bounded chart data");
+  const gauge = !consumption && point.type === "number";
   request.data = rows.map((row) => ({
     time: Number(row.time), value: row.value === null ? null : Number(row.value),
     ...(row.gap === undefined ? {} : { gap: !!row.gap }),
     ...(width ? { count: Number(row.count) } : {}),
-    ...(width && row.min !== null ? { min: Number(row.min), max: Number(row.max) } : {}),
+    ...(width && gauge && row.min !== null ? { min: Number(row.min), max: Number(row.max) } : {}),
   }));
 }

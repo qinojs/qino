@@ -13,7 +13,10 @@ export function chart(samples: Sample[], { start, end, unit = "", discrete = fal
   const numeric = values.filter((point) => point.value !== null);
   if (!numeric.length) return;
   let min = numeric[0].value!, max = min;
-  for (const point of numeric) { min = Math.min(min, point.min ?? point.value!); max = Math.max(max, point.max ?? point.value!); }
+  for (const point of numeric) {
+    min = Math.min(min, point.value!, point.min ?? point.value!);
+    max = Math.max(max, point.value!, point.max ?? point.value!);
+  }
   if (min === max) { min -= 0.5; max += 0.5; }
   const x = (time: number) => (60 + (time - start) / (end - start) * 700).toFixed(1);
   const y = (value: number) => (220 - (value - min) / (max - min) * 200).toFixed(1);
