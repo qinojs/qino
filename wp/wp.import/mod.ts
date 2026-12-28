@@ -1,7 +1,10 @@
+import { resolve, sep } from "node:path";
+
 import { hee, sql, unhee, unixTime } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import { videoEmbed } from "@qino/qino/cms.cont.video.embed";
 
+import { ensureReusableBlock } from "../cms.cont.wp.reusable/plugin.ts";
 import { expand, fieldTaxonomies, matchesBlock, valueFields } from "../wp.acf/fields.ts";
 import { fromMeta } from "../wp.acf/meta.ts";
 import { definitions, setPageFields } from "../wp.acf/mod.ts";
@@ -68,6 +71,22 @@ function cleanGutenbergHtml(html: string): string {
 /** `[caption]` (classic editor) as the figure WordPress renders it. */
 export const captions = (html: string) => html.replace(/\[caption[^\]]*\]\s*((?:<a\b[^>]*>\s*)?<img\b[^>]*>(?:\s*<\/a>)?)([\s\S]*?)\[\/caption\]/g,
   (_, img, text) => `<figure>${img}${text.trim() ? `<figcaption>${text.trim()}</figcaption>` : ""}</figure>`);
+
+/** `[gallery ids="1,2,3"]` (classic editor) as a Gutenberg-style figure gallery using parsed attachments. */
+function galleries(html: string, attachments: Map<number, { url: string; alt: string; caption: string }>, rewrites: Map<string, string>) {
+  return html.replace(/\[gallery\b([^\]]*)\]/gi, (whole, attrs: string) => {
+    const ids = attrs.match(/\bids=["']?([\d,\s]+)["']?/i)?.[1];
+    if (!ids) return whole;
+    const figures: string[] = [];
+    for (const raw of ids.split(",")) {
+      const att = attachments.get(Number(raw.trim()));
+      if (!att) continue;
+      const src = rewrites.get(att.url) ?? att.url;
+      figures.push(`<figure class="wp-block-image"><img src="${hee(src)}" alt="${hee(att.alt)}">${att.caption ? `<figcaption>${hee(att.caption)}</figcaption>` : ""}</figure>`);
+    }
+    return figures.length ? `<figure class="wp-block-gallery has-nested-images">${figures.join("")}</figure>` : whole;
+  });
+}
 
 /** The first embed in it: a block (`wp:embed`, older `wp:core-embed/…`), an `[embed]` shortcode or a video link on its own line. */
 function findEmbed(html: string): { index: number; length: number; url: string } | undefined {
@@ -189,16 +208,23 @@ export function cf7Fields(template: string): { fields: FormField[]; submit: stri
   return { fields, submit };
 }
 
+/** Safe percent-decoding for URL paths and slugs (matches Qino's decoded `appPath`). */
+function decodePath(s: string): string {
+  try { return s.includes("%") ? decodeURIComponent(s) : s; }
+  catch { return s; }
+}
+
 /** Extract attachment items (`<wp:post_type>attachment</wp:post_type>`) from WXR XML. */
 function parseWxrAttachments(xml: string) {
-  const out = new Map<number, { url: string; title: string; alt: string; caption: string; description: string }>();
+  const out = new Map<number, { url: string; file: string; title: string; alt: string; caption: string; description: string }>();
   for (const [, block] of itemsOf(xml)) {
     if (tagValue(block, "wp:post_type") !== "attachment") continue;
     const url = tagValue(block, "wp:attachment_url");
     const id = Number(tagValue(block, "wp:post_id")) || 0;
     if (!id || !/^https?:\/\//i.test(url) || !URL.canParse(url)) continue;
+    const meta = postMeta(block);
     out.set(id, {
-      url, title: tagValue(block, "title"), alt: postMeta(block)._wp_attachment_image_alt ?? "",
+      url, file: meta._wp_attached_file ?? "", title: tagValue(block, "title"), alt: meta._wp_attachment_image_alt ?? "",
       caption: tagValue(block, "excerpt:encoded"), description: tagValue(block, "content:encoded"),
     });
   }
@@ -233,7 +259,7 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
       if (domain === "language") lang = slug;
       if (domain === "post_translations") translations = slug;
       if (bookkeeping.has(domain)) continue;
-      terms.push({ taxonomy: domain === "post_tag" ? "tag" : domain, slug, name: stripCdata(name.trim()) });
+      terms.push({ taxonomy: domain === "post_tag" ? "tag" : domain, slug, name: unhee(stripCdata(name.trim())) });
     }
 
     const comments: WxrComment[] = [];
@@ -290,8 +316,8 @@ export function parseWxr(xml: string, types = new Set(["post", "page"])): WxrIte
 export async function importWxr(
   app: App,
   xml: string,
-  { parentPageId = 1, lang, downloadMedia = false, userMapping = {} }: {
-    parentPageId?: number; lang?: string; downloadMedia?: boolean; userMapping?: Record<string, string>;
+  { parentPageId = 1, lang, downloadMedia = false, uploadsDir, replaceSite = false, userMapping = {} }: {
+    parentPageId?: number; lang?: string; downloadMedia?: boolean; uploadsDir?: string; replaceSite?: boolean; userMapping?: Record<string, string>;
   } = {},
 ): Promise<{ imported: number; products: number; comments: number; terms: number; media: number; pageIds: number[]; missingPages: number[]; missingMedia: number[]; missingUsers: number[] }> {
   const acf = app.modules.get("wp.acf");
@@ -324,29 +350,49 @@ export async function importWxr(
   const hasComments = !!app.modules.get("wp.comments");
   // Contact Form 7 templates, by id and by hash (the shortcode names either)
   const forms = new Map<string, string>();
-  if (app.modules.get("cms.cont.form")) {
-    for (const [, block] of itemsOf(xml)) {
-      if (tagValue(block, "wp:post_type") !== "wpcf7_contact_form") continue;
+  // Synced reusable blocks (`wp_block`), by original post id
+  const reusables = new Map<number, { slug: string; title: string; rawContent: string }>();
+  const hasForm = !!app.modules.get("cms.cont.form");
+  const hasReusable = !!app.modules.get("cms.cont.wp.reusable");
+  for (const [, block] of itemsOf(xml)) {
+    const pt = tagValue(block, "wp:post_type");
+    if (hasForm && pt === "wpcf7_contact_form") {
       const meta = postMeta(block);
       const template = meta._form || tagValue(block, "content:encoded");
       forms.set(tagValue(block, "wp:post_id"), template);
       if (meta._hash) forms.set(meta._hash, template);
+    } else if (pt === "wp_block") {
+      const id = Number(tagValue(block, "wp:post_id")) || 0;
+      if (id) reusables.set(id, { slug: tagValue(block, "wp:post_name"), title: tagValue(block, "title"), rawContent: tagValue(block, "content:encoded") });
     }
   }
-  // the WordPress site title, unless the site has a name already
+  // the WordPress site title and tagline, unless the site has them already
   const channel = xml.split("<item>", 1)[0];
   const siteName = tagValue(channel, "title");
-  if (siteName && app.modules.get("identity") && !await app.settings.identity.name) await app.settings.identity.name(siteName);
+  const siteDesc = tagValue(channel, "description");
+  if (app.modules.get("identity")) {
+    if (siteName && !await app.settings.identity.name) await app.settings.identity.name(siteName);
+    if (siteDesc && !await app.settings.identity.description) await app.settings.identity.description(siteDesc);
+  }
 
-  // Optional attachment download into Qino dbFiles (with URL rewrite map + featured image map).
+  // Optional attachment import into Qino dbFiles (from local `uploadsDir` or remote `downloadMedia`).
+  const attachments = parseWxrAttachments(xml);
   const urlRewrites = new Map<string, string>();
   const fileByOrigId = new Map<number, number>();
   let mediaCount = 0;
-  if (downloadMedia) {
-    for (const [origId, att] of parseWxrAttachments(xml)) {
+  const uploadsRoot = uploadsDir ? resolve(uploadsDir) : "";
+  if (downloadMedia || uploadsRoot) {
+    for (const [origId, att] of attachments) {
+      let source = "";
+      if (uploadsRoot && att.file) {
+        const candidate = resolve(uploadsRoot, att.file);
+        if (candidate.startsWith(uploadsRoot + sep)) source = candidate;
+      }
+      if (!source && downloadMedia) source = new URL(att.url).href;
+      if (!source) continue;
       const stored = await app.dbFiles.add();
       try {
-        await stored.replaceBy(new URL(att.url).href);
+        await stored.replaceBy(source);
         if (!stored.vs?.size) throw new Error("Empty attachment");
       } catch {
         await stored.remove();
@@ -397,7 +443,7 @@ export async function importWxr(
       if (!taxonomies.has(tax) || !id) continue;
       const slug = tagValue(block, kind === "category" ? "wp:category_nicename" : "wp:" + kind + "_slug");
       if (!slug) continue;
-      const name = tagValue(block, kind === "category" ? "wp:cat_name" : "wp:" + kind + "_name");
+      const name = unhee(tagValue(block, kind === "category" ? "wp:cat_name" : "wp:" + kind + "_name"));
       const term = await ensureTerm(app, tax, name, { slug, description: tagValue(block, "wp:" + kind + "_description") });
       bySlug.set(tax + ":" + slugify(slug), term);
       terms.set(tax + ":" + id, term);
@@ -405,23 +451,42 @@ export async function importWxr(
   }
   // old links keep working: the address WordPress published leads to the imported node, unless the site uses it
   const base = tagValue(channel, "link").replace(/\/*$/, "/");
+  const isBaseHttp = base.startsWith("http://") || base.startsWith("https://");
+  const baseNoSlash = isBaseHttp ? base.slice(0, -1) : "";
   const keepLink = async (item: WxrItem, node: Node) => {
-    if (item.status !== "publish" || !base.startsWith("http") || !item.link.startsWith(base)) return;
-    const request = item.link.slice(base.length);
+    if (item.status !== "publish" || !isBaseHttp || !item.link.startsWith(base)) return;
+    const request = decodePath(item.link.slice(base.length));
     if (!request || request.includes("?")) return;
     const used = await app.db.one`SELECT 1 FROM page_redirect WHERE request = ${request} UNION ALL SELECT 1 FROM page_url WHERE url = ${request} LIMIT 1`;
     if (!used) await app.db.table("page_redirect").insert({ request, redirect: String(node.id) });
   };
   const empty: WxrItem[] = [];
+  let frontPage: { item: WxrItem; page: Node } | undefined;
   // Polylang: a translation is the same page in another language, its texts the same blocks
   const translated = new Map<string, Node>();
   const textsOf = new Map<Node, Node[]>();
+  const formsOf = new Map<Node, Node[]>();
+  const reusablesOf = new Map<Node, Node[]>();
+  const syncedReusableByOrigId = new Map<number, { slug: string; block: Node }>();
+  const pageLangs = new Map<Node, Set<string>>();
   const pageByOrigId = new Map<number, Node>();
   const pageOf = new Map<WxrItem, Node>();
-  const taken = new Map<Node, { url: string; holder: number }>();
+  const taken = new Map<Node, { lang: string; url: string; holder: number }[]>();
   const pageIds = new Set<number>();
   let commentCount = 0;
   let termCount = 0;
+
+  const rewriteUrls = (html: string) => {
+    let out = html;
+    for (const [oldUrl, localUrl] of urlRewrites) out = out.replaceAll(oldUrl, localUrl);
+    if (isBaseHttp) {
+      out = out.replace(
+        new RegExp(`(href=["'])${RegExp.escape(baseNoSlash)}(?:/(?!wp-content/)([^"'#?]*)|(?=["'#?]))`, "g"),
+        (_, attr, path) => `${attr}/${path ?? ""}`,
+      );
+    }
+    return out;
+  };
 
   for (const item of ordered) {
     const isPublishedOrFuture = item.status === "publish" || item.status === "future";
@@ -456,15 +521,22 @@ export async function importWxr(
     if (group && !original) translated.set(group, page);
     if (item.origId) pageByOrigId.set(item.origId, page);
     if (!original) pageOf.set(item, page);
-    await keepLink(item, page);
+    pageLangs.getOrInsertComputed(page, () => new Set()).add(lang);
     if (item.password && !original) await setPagePassword(app, page.id, item.password);
     await page.title(lang, item.title);
     if (item.slug) {
       // an address the site uses already stays its own: the page keeps the generated one (unless it replaces its holder, below)
-      const url = `${lang}/${item.slug}`;
+      const slug = decodePath(item.slug);
+      const prefix = targetParent !== parent ? (await targetParent.urlSeo(lang)).replace(/\/+$/, "") : lang;
+      const url = `${prefix || lang}/${slug}`;
       const holder = Number(await app.db.one`SELECT page_id FROM page_url WHERE url = ${url} AND page_id <> ${page.id}`);
-      if (holder && lang === targetLang) taken.set(page, { url, holder });
-      else if (!holder) await page.urlSet(lang, { url, custom: 1 }).catch(() => {});
+      if (holder) taken.getOrInsertComputed(page, () => []).push({ lang, url, holder });
+      else await page.urlSet(lang, { url, custom: 1 }).catch(() => {});
+    }
+    if (!original) await app.db.exec`DELETE FROM page_redirect WHERE redirect = ${String(page.id)}`;
+    await keepLink(item, page);
+    if (!frontPage && item.type === "page" && item.status === "publish" && isBaseHttp && item.link.replace(/\/*$/, "/") === base) {
+      frontPage = { item, page };
     }
     if (seo.description || item.excerpt) await page.text("_description", lang, seo.description || item.excerpt);
     if (seo.title) await page.text("_title", lang, seo.title);
@@ -475,9 +547,11 @@ export async function importWxr(
       const flex = await page.cont("main", "cms.cont.flexible");
       await flex.settings.__inited(true); // the flexible would add a starter of its own
       const parents = [{ node: flex, name: "" }];
-      // the original's text blocks, in order; a translation fills them first
+      // the original's text, form, and reusable blocks, in order; a translation fills them first
       const texts = textsOf.getOrInsertComputed(page, () => []);
-      let next = 0;
+      const pageForms = formsOf.getOrInsertComputed(page, () => []);
+      const pageReusables = reusablesOf.getOrInsertComputed(page, () => []);
+      let next = 0, formNext = 0, reusableNext = 0;
       // the title on top, as WordPress themes show it; posts with their date and author
       const date = item.type === "post" && item.pubDate ? new Date(item.pubDate * 1000) : undefined;
       const author = item.author ? authors.get(item.author) : undefined;
@@ -489,12 +563,48 @@ export async function importWxr(
       let heading = `<h1>${hee(item.title)}</h1>` + (byline ? `<p>${byline}</p>` : "");
       // a WXR of our own export carries that title already
       const own = new RegExp(`^\\s*${RegExp.escape(`<h1>${hee(item.title)}</h1>`)}(\\s*<p><time [^>]*>[^<]*</time>(?: · [^<]*)?</p>)?`);
+      const addReusable = async (refId: number) => {
+        const src = reusables.get(refId);
+        if (!src) return;
+        const html = rewriteUrls(galleries(captions(cleanGutenbergHtml(src.rawContent)), attachments, urlRewrites));
+        if (!hasReusable) return addText(html);
+        if (original) {
+          const existing = pageReusables[reusableNext++];
+          const existingSlug = existing ? String(existing.settings.slug() || "") : "";
+          const blockPage = existingSlug ? await cm.nodeByPath(["system", "reusable", existingSlug]) : undefined;
+          if (blockPage) {
+            await blockPage.title(lang, src.title || existingSlug);
+            const rFlex = await blockPage.cont("main", "cms.cont.flexible");
+            const rText = [...(await rFlex.conts()).values()].find((c) => c.vs.module === "cms.cont.text")
+              ?? await rFlex.createCont({ module: "cms.cont.text" });
+            await rText.text("main", lang, html);
+          }
+          return;
+        }
+        let synced = syncedReusableByOrigId.get(refId);
+        if (!synced) {
+          const slug = src.slug || `block-${refId}`;
+          const block = await ensureReusableBlock(app, slug, src.title || slug, html, lang);
+          synced = { slug: String(block.vs.name ?? slug), block };
+          syncedReusableByOrigId.set(refId, synced);
+        }
+        const cont = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.wp.reusable");
+        await cont.settings.slug(synced.slug);
+        pageReusables.push(cont);
+      };
       const addText = async (raw: string): Promise<void> => {
+        // synced reusable block (`<!-- wp:block {"ref":123} /-->`)
+        const reusable = reusables.size ? raw.match(/<!--\s*wp:block\s+\{[^}]*"ref"\s*:\s*(\d+)[^}]*\}\s*\/-->/) : null;
+        if (reusable && reusables.has(Number(reusable[1]))) {
+          await addText(raw.slice(0, reusable.index));
+          await addReusable(Number(reusable[1]));
+          return addText(raw.slice(reusable.index! + reusable[0].length));
+        }
         // a Contact Form 7 shortcode becomes a form of its own, a video (YouTube, Vimeo) a video block, between the texts around it
         const shortcode = forms.size ? raw.match(/\[contact-form-7\s[^\]]*?id="([^"]+)"[^\]]*\]/) : null;
         if (shortcode && forms.has(shortcode[1])) {
           await addText(raw.slice(0, shortcode.index));
-          if (!original) await addForm(forms.get(shortcode[1])!);
+          await addForm(forms.get(shortcode[1])!);
           return addText(raw.slice(shortcode.index! + shortcode[0].length));
         }
         const embed = findEmbed(raw);
@@ -508,10 +618,10 @@ export async function importWxr(
           else if (/^https?:\/\//.test(embed.url)) await addText(`<p><a href="${hee(embed.url)}">${hee(embed.url)}</a></p>`);
           return addText(raw.slice(embed.index + embed.length));
         }
-        let body = heading + captions(cleanGutenbergHtml(raw)).replace(heading ? own : /^$/, "");
+        let body = heading + galleries(captions(cleanGutenbergHtml(raw)), attachments, urlRewrites).replace(heading ? own : /^$/, "");
         if (!body.replace(/<p>\s*<\/p>/g, "").trim()) return;
         heading = "";
-        for (const [oldUrl, localUrl] of urlRewrites) body = body.replaceAll(oldUrl, localUrl);
+        body = rewriteUrls(body);
         // top level: a section, the shape of a page in cms.layout.standard.2 (gives the content its width)
         let textBlock = original && texts[next++];
         if (!textBlock) {
@@ -524,14 +634,24 @@ export async function importWxr(
       };
       const addForm = async (template: string) => {
         const { fields: list, submit } = cf7Fields(template);
-        const form = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.form");
-        const fields = await form.cont("main", "cms.cont.form.fields");
-        for (const f of list) {
-          await fields.settings.fields[f.name]({ type: f.type, required: f.required, ...(f.autocomplete && { autocomplete: f.autocomplete }) });
-          await fields.text(f.name + "_title", lang, f.label);
-          if (f.options.length) await fields.text(f.name + "_options", lang, f.options.join("\n"));
+        let form = original ? pageForms[formNext++] : undefined;
+        if (!form) {
+          if (original) return;
+          form = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.form");
+          pageForms.push(form);
         }
-        await fields.settings.field_order(list.map((f) => f.name).join(","));
+        const fields = await form.cont("main", "cms.cont.form.fields");
+        const existingOrder = original ? String(fields.settings.field_order() ?? "").split(",").filter(Boolean) : [];
+        for (let i = 0; i < list.length; i++) {
+          const f = list[i];
+          const fieldName = original ? (existingOrder.includes(f.name) ? f.name : existingOrder[i] ?? f.name) : f.name;
+          if (!original) {
+            await fields.settings.fields[fieldName]({ type: f.type, required: f.required, ...(f.autocomplete && { autocomplete: f.autocomplete }) });
+          }
+          await fields.text(fieldName + "_title", lang, f.label);
+          if (f.options.length) await fields.text(fieldName + "_options", lang, f.options.join("\n"));
+        }
+        if (!original) await fields.settings.field_order(list.map((f) => f.name).join(","));
         if (submit) await form.text("button_submit", lang, submit);
       };
       let pos = 0;
@@ -606,6 +726,14 @@ export async function importWxr(
     }
     if (!original) pageIds.add(page.id);
   }
+  const reclaimUrls = async (oldNode: Node, page: Node) => {
+    for (const wanted of taken.get(page) ?? []) {
+      if (wanted.holder !== oldNode.id) continue;
+      await oldNode.urlSet(wanted.lang, { url: "" });
+      await page.urlSet(wanted.lang, { url: wanted.url, custom: 1 });
+      await oldNode.urlsGen(wanted.lang);
+    }
+  };
   // the WordPress menu: what it lists is shown in the navigation, in its order; the rest is not
   const menu = parseWxrMenu(xml).map((entry) => pageByOrigId.get(entry.objectId)).filter((page) => !!page);
   if (menu.length) {
@@ -615,20 +743,42 @@ export async function importWxr(
       await page.set("visible", true);
       await (await page.parent())?.insertBefore(page);
     }
-    // a page the site had already under the same title (a starter's "Contact") would show twice: the imported
-    // one takes its place, with its address and the redirects to it (the start page's among them)
-    const byTitle = new Map(await Promise.all([...inMenu].map(async (page) => [String(await page.title(targetLang) ?? "").toLowerCase(), page] as const)));
-    for (const sibling of (await parent.children({ type: "p" })).values()) {
-      if (!sibling.vs.visible || inMenu.has(sibling) || pageIds.has(sibling.id)) continue;
-      const page = byTitle.get(String(await sibling.title(targetLang) ?? "").toLowerCase());
-      if (!page) continue;
-      await sibling.set("visible", false);
-      await app.db.exec`UPDATE page_redirect SET redirect = ${String(page.id)} WHERE redirect = ${String(sibling.id)}`;
-      const wanted = taken.get(page);
-      if (wanted?.holder !== sibling.id) continue;
-      await sibling.urlSet(targetLang, { url: "" });
-      await page.urlSet(targetLang, { url: wanted.url, custom: 1 });
-      await sibling.urlsGen(targetLang);
+    // full-site migration: hide existing non-imported menu siblings and transfer matching titles' URLs & redirects
+    if (replaceSite) {
+      const byTitle = new Map(await Promise.all([...inMenu].map(async (page) => [String(await page.title(targetLang) ?? "").toLowerCase(), page] as const)));
+      for (const sibling of (await parent.children({ type: "p" })).values()) {
+        if (!sibling.vs.visible || inMenu.has(sibling) || pageIds.has(sibling.id)) continue;
+        await sibling.set("visible", false);
+        const page = byTitle.get(String(await sibling.title(targetLang) ?? "").toLowerCase());
+        if (!page) continue;
+        await app.db.exec`UPDATE page_redirect SET redirect = ${String(page.id)} WHERE redirect = ${String(sibling.id)}`;
+        await reclaimUrls(sibling, page);
+      }
+    }
+  }
+  // WordPress static front page (its <link> is the site's root): set as start page if none exists or `replaceSite` is enabled
+  if (frontPage) {
+    const { item, page } = frontPage;
+    const prevHome = Number(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${""}`);
+    if (replaceSite && prevHome && prevHome !== page.id && !pageIds.has(prevHome)) {
+      const oldHome = await cm.node(prevHome);
+      if (oldHome.exists()) {
+        await oldHome.set("visible", false);
+        await app.db.exec`UPDATE page_redirect SET redirect = ${String(page.id)} WHERE redirect = ${String(prevHome)}`;
+        await reclaimUrls(oldHome, page);
+      }
+    } else if (!prevHome) {
+      await app.db.table("page_redirect").insert({ request: "", redirect: String(page.id) });
+    }
+    if (item.slug) {
+      const slugReq = `${decodePath(item.slug)}/`;
+      const used = await app.db.one`SELECT 1 FROM page_redirect WHERE request = ${slugReq} UNION ALL SELECT 1 FROM page_url WHERE url = ${slugReq} LIMIT 1`;
+      if (!used) await app.db.table("page_redirect").insert({ request: slugReq, redirect: String(page.id) });
+    }
+    for (const l of pageLangs.get(page) ?? []) {
+      const langReq = `${l}/`;
+      const used = await app.db.one`SELECT 1 FROM page_redirect WHERE request = ${langReq} UNION ALL SELECT 1 FROM page_url WHERE url = ${langReq} LIMIT 1`;
+      if (!used) await app.db.table("page_redirect").insert({ request: langReq, redirect: String(page.id) });
     }
   }
   // the posts page: WordPress names it in an option a WXR lacks; the site's blog, else the one page left empty

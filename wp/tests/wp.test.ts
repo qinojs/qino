@@ -40,12 +40,12 @@ const CORE_MODS = [
   "u2",
 ];
 
-async function withWpApp(wpMods: string[], fn: (app: App) => Promise<void>, shopMods: string[] = []): Promise<void> {
+async function withWpApp(wpMods: string[], fn: (app: App) => Promise<void>, shopMods: string[] = [], coreMods: string[] = []): Promise<void> {
   const dir = await fs.tempDir({ prefix: "qino-wp-test-" });
   const app = new App({ dir, db: "sqlite::memory:" });
   app.stores.add(new URL("../../module/store.json", import.meta.url));
   const wpStore = app.stores.add(new URL("../store.json", import.meta.url));
-  for (const m of CORE_MODS) app.modules.add(new URL(`../../module/${m}/plugin.ts`, import.meta.url));
+  for (const m of [...CORE_MODS, ...coreMods]) app.modules.add(new URL(`../../module/${m}/plugin.ts`, import.meta.url));
   for (const m of wpMods) wpStore.add(m);
   if (shopMods.length) {
     app.stores.add(new URL("../../fin/store.json", import.meta.url));
@@ -374,7 +374,7 @@ test("wp.import: site title, page titles in sections, the WordPress menu and Ele
     await existing.title("en", "About"); // the site's own page of that title, as a starter makes one
     await app.db.table("page_redirect").insert({ request: "", redirect: String(existing.id) }); // and the start page
     assertEquals(await existing.urlSeo("en"), "en/about");
-    const { pageIds: [about, offer, hidden, post] } = await importWxr(app, wxr, { lang: "en" });
+    const { pageIds: [about, offer, hidden, post] } = await importWxr(app, wxr, { lang: "en", replaceSite: true });
     assertEquals(await app.settings.identity.name, "My WP Site");
 
     const html = async (id: number) => {
@@ -1714,5 +1714,323 @@ test("cms.cont.wp.taxonomy: any page number in the address answers", async () =>
       assertEquals([n, res.status], [n, 200]);
       assertStringIncludes(await res.text(), "wp-taxonomy-archive");
     }
+  });
+});
+
+test("wp.import: static front page, tagline, replaceSite flag, unescaped terms, internal links", async () => {
+  const wxr = `<rss><channel><title>Ruderclub</title><description>Rudersport seit 1954</description><link>http://old.test</link>
+    <item><title>Willkommen</title><link>http://old.test/</link><wp:post_id>10</wp:post_id>
+      <wp:post_name>startseite</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+      <content:encoded><![CDATA[<p><a href="http://old.test/ueber-uns/">Über uns</a> <a href="http://old.test">Home</a> <a href="https://ext.test/">Ext</a></p>]]></content:encoded>
+    </item>
+    <item><title>Über uns</title><link>http://old.test/ueber-uns/</link><wp:post_id>11</wp:post_id>
+      <wp:post_name>ueber-uns</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+      <content:encoded><![CDATA[<p>Verein</p>]]></content:encoded>
+    </item>
+    <item><title>Bericht</title><link>http://old.test/bericht/</link><wp:post_id>12</wp:post_id>
+      <wp:post_name>bericht</wp:post_name><wp:post_type>post</wp:post_type><wp:status>publish</wp:status>
+      <category domain="category" nicename="jugend-ausbildung"><![CDATA[Jugend &amp; Ausbildung]]></category>
+      <content:encoded><![CDATA[<p>Text</p>]]></content:encoded>
+    </item>
+    <item><title></title><wp:post_id>20</wp:post_id><wp:post_type>nav_menu_item</wp:post_type><wp:status>publish</wp:status><wp:menu_order>1</wp:menu_order>
+      <wp:postmeta><wp:meta_key>_menu_item_type</wp:meta_key><wp:meta_value><![CDATA[post_type]]></wp:meta_value></wp:postmeta>
+      <wp:postmeta><wp:meta_key>_menu_item_object_id</wp:meta_key><wp:meta_value><![CDATA[10]]></wp:meta_value></wp:postmeta>
+    </item>
+  </channel></rss>`;
+
+  // Default (replaceSite: false): existing home page & menu items stay untouched, tagline imports into identity.description
+  await withWpApp(["wp.import", "wp.redirects", "wp.taxonomy"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de");
+    const root = await cms(app).node(1);
+    const starterHome = await root.createChild({ access: 1, visible: true });
+    await starterHome.title("de", "Startseite");
+    const account = await root.createChild({ access: 1, visible: true });
+    await account.title("de", "Mein Konto");
+    await app.db.table("page_redirect").insert({ request: "", redirect: String(starterHome.id) });
+
+    const { pageIds: [homeId, , postId] } = await importWxr(app, wxr, { lang: "de" });
+    assertEquals(await app.settings.identity.description, "Rudersport seit 1954");
+    assertEquals(!!(await cms(app).node(starterHome.id)).vs.visible, true);
+    assertEquals(!!(await cms(app).node(account.id)).vs.visible, true);
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${""}`, String(starterHome.id));
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${"startseite/"}`, String(homeId));
+
+    const flex = await (await cms(app).node(homeId)).cont("main", "cms.cont.flexible");
+    const [section] = [...(await flex.conts()).values()];
+    const html = String(await (await (await section.cont("main", "cms.cont.text")).text("main")).lang("de").get());
+    assertStringIncludes(html, 'href="/ueber-uns/"');
+    assertStringIncludes(html, 'href="/"');
+    assertStringIncludes(html, 'href="https://ext.test/"');
+    assert(!html.includes("http://old.test"));
+
+    assertEquals((await termsOfPage(app, postId)).map((t) => t.name), ["Jugend & Ausbildung"]);
+  });
+
+  // Full-site migration (replaceSite: true): WP front page & menu take over, starter home & Mein Konto hidden
+  await withWpApp(["wp.import", "wp.redirects", "wp.taxonomy"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de");
+    const root = await cms(app).node(1);
+    const starterHome = await root.createChild({ access: 1, visible: true });
+    await starterHome.title("de", "Startseite");
+    const account = await root.createChild({ access: 1, visible: true });
+    await account.title("de", "Mein Konto");
+    await app.db.table("page_redirect").insert({ request: "", redirect: String(starterHome.id) });
+
+    const { pageIds: [homeId] } = await importWxr(app, wxr, { lang: "de", replaceSite: true });
+    assertEquals(!!(await cms(app).node(starterHome.id)).vs.visible, false);
+    assertEquals(!!(await cms(app).node(account.id)).vs.visible, false);
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${""}`, String(homeId));
+    assertEquals(await (await cms(app).node(homeId)).urlSeo("de"), "de/startseite");
+  });
+});
+
+test("wp.import: nested pages keep hierarchical URLs and decode UTF-8 slugs without bogus redirects", async () => {
+  await withWpApp(["wp.import", "wp.redirects"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de");
+    const wxr = `<rss><channel><title>Verein</title><link>http://old.test</link>
+      <item><title>Über uns</title><link>http://old.test/ueber-uns/</link><wp:post_id>1</wp:post_id>
+        <wp:post_name>ueber-uns</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Parent</p>]]></content:encoded>
+      </item>
+      <item><title>Vorstand</title><link>http://old.test/ueber-uns/vorstand/</link><wp:post_id>2</wp:post_id>
+        <wp:post_parent>1</wp:post_parent><wp:post_name>vorstand</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Child</p>]]></content:encoded>
+      </item>
+      <item><title>Frühlingsfest</title><link>http://old.test/fr%C3%BChlingsfest/</link><wp:post_id>3</wp:post_id>
+        <wp:post_name>fr%c3%bchlingsfest</wp:post_name><wp:post_type>post</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Fest</p>]]></content:encoded>
+      </item>
+    </channel></rss>`;
+
+    const { pageIds: [parentId, childId, postId] } = await importWxr(app, wxr, { lang: "de" });
+    assertEquals(await (await cms(app).node(parentId)).urlSeo("de"), "de/ueber-uns");
+    assertEquals(await (await cms(app).node(childId)).urlSeo("de"), "de/ueber-uns/vorstand");
+    assertEquals(await (await cms(app).node(postId)).urlSeo("de"), "de/frühlingsfest");
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${"de/ueber-uns/"}`, undefined);
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${"ueber-uns/vorstand/"}`, String(childId));
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${"frühlingsfest/"}`, String(postId));
+
+    const res = await app.fetch(new Request("https://new.test/fr%C3%BChlingsfest/"));
+    assertEquals(res.status, 301);
+    assertEquals(decodeURIComponent(new URL(res.headers.get("location")!).pathname), "/de/frühlingsfest");
+  });
+});
+
+test("wp.import: uploadsDir imports local attachments and blocks path traversal", async () => {
+  await withWpApp(["wp.import", "wp.media"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    const dir = await fs.tempDir();
+    try {
+      await fs.mkdir(`${dir}/2026/12`);
+      await fs.write(`${dir}/2026/12/statuten.pdf`, "%PDF-1.4\n%%EOF\n");
+      const wxr = `<rss><channel><title>Verein</title><link>http://old.test</link>
+        <item><title>Statuten</title><wp:post_id>50</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+          <wp:attachment_url>http://old.test/wp-content/uploads/2026/12/statuten.pdf</wp:attachment_url>
+          <wp:postmeta><wp:meta_key>_wp_attached_file</wp:meta_key><wp:meta_value><![CDATA[2026/12/statuten.pdf]]></wp:meta_value></wp:postmeta>
+        </item>
+        <item><title>Escape</title><wp:post_id>51</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+          <wp:attachment_url>http://old.test/wp-content/uploads/etc/passwd</wp:attachment_url>
+          <wp:postmeta><wp:meta_key>_wp_attached_file</wp:meta_key><wp:meta_value><![CDATA[../../../../etc/passwd]]></wp:meta_value></wp:postmeta>
+        </item>
+        <item><title>Docs</title><wp:post_id>52</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+          <content:encoded><![CDATA[<p><a href="http://old.test/wp-content/uploads/2026/12/statuten.pdf">PDF</a></p>]]></content:encoded>
+        </item>
+      </channel></rss>`;
+
+      const res = await importWxr(app, wxr, { lang: "en", uploadsDir: dir });
+      assertEquals(res.media, 1);
+      const flex = await (await cms(app).node(res.pageIds[0])).cont("main", "cms.cont.flexible");
+      const [section] = [...(await flex.conts()).values()];
+      const html = String(await (await (await section.cont("main", "cms.cont.text")).text("main")).lang("en").get());
+      assert(!html.includes("http://old.test"));
+      assertStringIncludes(html, "statuten.pdf");
+    } finally {
+      await fs.remove(dir, { recursive: true });
+    }
+  });
+});
+
+test("wp.redirects: untitled placeholder URLs do not create auto-redirects", async () => {
+  await withWpApp(["wp.redirects"], async (app) => {
+    const root = await cms(app).node(1);
+    const parent = await root.createChild({ access: 1, visible: true });
+    await parent.title("en", "Club");
+    const child = await parent.createChild({ access: 1, visible: true });
+    await child.title("en", "Board");
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${"en/club/"}`, undefined);
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${`en/-en${parent.id}`}`, undefined);
+  });
+});
+
+test("wp.import: Polylang front page reclaims starter URLs in all languages and redirects language roots", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de,fr,en");
+    const root = await cms(app).node(1);
+    const starterHome = await root.createChild({ access: 1, visible: true });
+    await starterHome.title("de", "Startseite");
+    await starterHome.title("fr", "Accueil");
+    await starterHome.title("en", "Home");
+    await starterHome.urlSet("de", { url: "de/startseite", custom: 1 });
+    await starterHome.urlSet("fr", { url: "fr/accueil", custom: 1 });
+    await starterHome.urlSet("en", { url: "en/home", custom: 1 });
+    await app.db.exec`DELETE FROM page_redirect WHERE request = ${""}`;
+    await app.db.table("page_redirect").insert({ request: "", redirect: String(starterHome.id) });
+
+    const wxr = `<rss><channel><title>Bistro</title><link>http://old.test</link>
+      <item><title>Startseite</title><link>http://old.test/</link><wp:post_id>10</wp:post_id>
+        <wp:post_name>startseite</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Hallo</p>]]></content:encoded>
+        <category domain="language" nicename="de"><![CDATA[de]]></category>
+        <category domain="post_translations" nicename="pll_home"><![CDATA[pll_home]]></category>
+      </item>
+      <item><title>Accueil</title><link>http://old.test/fr/accueil/</link><wp:post_id>11</wp:post_id>
+        <wp:post_name>accueil</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Bonjour</p>]]></content:encoded>
+        <category domain="language" nicename="fr"><![CDATA[fr]]></category>
+        <category domain="post_translations" nicename="pll_home"><![CDATA[pll_home]]></category>
+      </item>
+      <item><title>Home</title><link>http://old.test/en/home/</link><wp:post_id>12</wp:post_id>
+        <wp:post_name>home</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Hello</p>]]></content:encoded>
+        <category domain="language" nicename="en"><![CDATA[en]]></category>
+        <category domain="post_translations" nicename="pll_home"><![CDATA[pll_home]]></category>
+      </item>
+    </channel></rss>`;
+
+    const { pageIds: [homeId] } = await importWxr(app, wxr, { lang: "de", replaceSite: true });
+    const home = await cms(app).node(homeId);
+    assertEquals([await home.urlSeo("de"), await home.urlSeo("fr"), await home.urlSeo("en")], ["de/startseite", "fr/accueil", "en/home"]);
+    const frRes = await app.fetch(new Request("https://new.test/fr/"));
+    assertEquals(frRes.status, 301);
+    assertEquals(new URL(frRes.headers.get("location")!).pathname, "/fr/accueil");
+    const enRes = await app.fetch(new Request("https://new.test/en/"));
+    assertEquals(enRes.status, 301);
+    assertEquals(new URL(enRes.headers.get("location")!).pathname, "/en/home");
+  });
+});
+
+test("wp.import: Contact Form 7 translations populate labels, options, and submit per language", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.langs("de,fr");
+    const wxr = `<rss><channel><title>Bistro</title><link>http://old.test</link>
+      <item><title>Form DE</title><wp:post_id>1</wp:post_id><wp:post_type>wpcf7_contact_form</wp:post_type><wp:status>publish</wp:status>
+        <wp:postmeta><wp:meta_key>_form</wp:meta_key><wp:meta_value><![CDATA[<label>Ihr Name [text* your-name]</label><label>Personen [select* guests "2 Personen" "4 Personen"]</label>[submit "Tisch reservieren"]]]></wp:meta_value></wp:postmeta>
+      </item>
+      <item><title>Form FR</title><wp:post_id>2</wp:post_id><wp:post_type>wpcf7_contact_form</wp:post_type><wp:status>publish</wp:status>
+        <wp:postmeta><wp:meta_key>_form</wp:meta_key><wp:meta_value><![CDATA[<label>Votre nom [text* your-name]</label><label>Personnes [select* guests "2 personnes" "4 personnes"]</label>[submit "Réserver une table"]]]></wp:meta_value></wp:postmeta>
+      </item>
+      <item><title>Reservation</title><wp:post_id>10</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[[contact-form-7 id="1" title="Form DE"]]]></content:encoded>
+        <category domain="language" nicename="de"><![CDATA[de]]></category>
+        <category domain="post_translations" nicename="pll_res"><![CDATA[pll_res]]></category>
+      </item>
+      <item><title>Réservation</title><wp:post_id>11</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[[contact-form-7 id="2" title="Form FR"]]]></content:encoded>
+        <category domain="language" nicename="fr"><![CDATA[fr]]></category>
+        <category domain="post_translations" nicename="pll_res"><![CDATA[pll_res]]></category>
+      </item>
+    </channel></rss>`;
+
+    const { pageIds: [pageId] } = await importWxr(app, wxr, { lang: "de" });
+    const flex = await (await cms(app).node(pageId)).cont("main", "cms.cont.flexible");
+    const sections = [...(await flex.conts()).values()];
+    let form;
+    for (const s of sections) {
+      const f = [...(await s.conts()).values()].find((c) => c.vs.module === "cms.cont.form");
+      if (f) { form = f; break; }
+    }
+    assert(form);
+    const fields = await form!.cont("main", "cms.cont.form.fields");
+    assertEquals(String(await (await fields.text("name_title")).lang("de").get()), "Ihr Name");
+    assertEquals(String(await (await fields.text("name_title")).lang("fr").get()), "Votre nom");
+    assertEquals(String(await (await fields.text("guests_options")).lang("fr").get()), "2 personnes\n4 personnes");
+    assertEquals(String(await (await form!.text("button_submit")).lang("de").get()), "Tisch reservieren");
+    assertEquals(String(await (await form!.text("button_submit")).lang("fr").get()), "Réserver une table");
+  }, [], ["cms.cont.form", "cms.cont.form.fields"]);
+});
+
+test("wp.import: reusable wp_block references become synced multilingual cms.cont.wp.reusable blocks", async () => {
+  await withWpApp(["wp.import", "cms.cont.wp.reusable"], async (app) => {
+    await app.settings.core.langs("de,fr");
+    const wxr = `<rss><channel><title>Bistro</title><link>http://old.test</link>
+      <item><title>Hinweis DE</title><wp:post_id>55</wp:post_id><wp:post_name>hinweis</wp:post_name><wp:post_type>wp_block</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Warme Küche ab 11:30</p>]]></content:encoded>
+      </item>
+      <item><title>Hinweis FR</title><wp:post_id>56</wp:post_id><wp:post_name>remarque</wp:post_name><wp:post_type>wp_block</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Cuisine chaude dès 11h30</p>]]></content:encoded>
+      </item>
+      <item><title>Start</title><wp:post_id>60</wp:post_id><wp:post_name>start</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Intro DE</p><!-- wp:block {"ref":55} /-->]]></content:encoded>
+        <category domain="language" nicename="de"><![CDATA[de]]></category>
+        <category domain="post_translations" nicename="pll_s"><![CDATA[pll_s]]></category>
+      </item>
+      <item><title>Accueil</title><wp:post_id>61</wp:post_id><wp:post_name>accueil</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Intro FR</p><!-- wp:block {"ref":56} /-->]]></content:encoded>
+        <category domain="language" nicename="fr"><![CDATA[fr]]></category>
+        <category domain="post_translations" nicename="pll_s"><![CDATA[pll_s]]></category>
+      </item>
+    </channel></rss>`;
+
+    const { pageIds: [pageId] } = await importWxr(app, wxr, { lang: "de" });
+    const blockPage = await cms(app).nodeByPath(["system", "reusable", "hinweis"]);
+    assert(blockPage?.exists());
+    const rFlex = await blockPage!.cont("main", "cms.cont.flexible");
+    const [rText] = [...(await rFlex.conts()).values()];
+    assertStringIncludes(String(await (await rText.text("main")).lang("de").get()), "Warme Küche ab 11:30");
+    assertStringIncludes(String(await (await rText.text("main")).lang("fr").get()), "Cuisine chaude dès 11h30");
+    const page = await cms(app).node(pageId);
+    const flex = await page.cont("main", "cms.cont.flexible");
+    const mods = await Promise.all([...(await flex.conts()).values()].map(async (s) => [...(await s.conts()).values()].map((c) => c.vs.module)));
+    assert(mods.flat().includes("cms.cont.wp.reusable"));
+  });
+});
+
+test("wp.import: classic [gallery ids] shortcode expands to figures with rewritten URLs", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    const dir = await fs.tempDir();
+    try {
+      await fs.write(`${dir}/dish.png`, "\x89PNG\r\n\x1a\n");
+      const wxr = `<rss><channel><title>Bistro</title><link>http://old.test</link>
+        <item><title>Dish</title><wp:post_id>48</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+          <wp:attachment_url>http://old.test/wp-content/uploads/dish.png</wp:attachment_url>
+          <excerpt:encoded><![CDATA[Fresh dish]]></excerpt:encoded>
+          <wp:postmeta><wp:meta_key>_wp_attached_file</wp:meta_key><wp:meta_value><![CDATA[dish.png]]></wp:meta_value></wp:postmeta>
+          <wp:postmeta><wp:meta_key>_wp_attachment_image_alt</wp:meta_key><wp:meta_value><![CDATA[Dish photo]]></wp:meta_value></wp:postmeta>
+        </item>
+        <item><title>Gallery</title><wp:post_id>70</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+          <content:encoded><![CDATA[[gallery ids="48"]]]></content:encoded>
+        </item>
+      </channel></rss>`;
+
+      const { pageIds: [pageId] } = await importWxr(app, wxr, { lang: "en", uploadsDir: dir });
+      const flex = await (await cms(app).node(pageId)).cont("main", "cms.cont.flexible");
+      const [section] = [...(await flex.conts()).values()];
+      const html = String(await (await (await section.cont("main", "cms.cont.text")).text("main")).lang("en").get());
+      assert(!html.includes("[gallery"));
+      assertStringIncludes(html, 'class="wp-block-gallery has-nested-images"');
+      assertStringIncludes(html, 'alt="Dish photo"');
+      assertStringIncludes(html, "<figcaption>Fresh dish</figcaption>");
+      assert(!html.includes("http://old.test"));
+    } finally {
+      await fs.remove(dir, { recursive: true });
+    }
+  });
+});
+
+test("wp.seo: does not duplicate hreflang x-default when cms.seo already emits it", async () => {
+  await withWpApp(["wp.seo"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de,fr");
+    const page = await (await cms(app).node(1)).createChild({ access: 1, visible: true, searchable: true });
+    await page.title("de", "Test");
+    await page.title("fr", "Test FR");
+    const html = await (await app.fetch(new Request(`https://new.test/${await page.urlSeo("de")}`))).text();
+    const matches = html.match(/hreflang=["']?x-default["']?/gi) ?? [];
+    assertEquals(matches.length, 1);
   });
 });

@@ -28,6 +28,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       parentPageId: Number(vars.parent_id) || 1,
       lang: String(vars.lang || ctx.lang),
       downloadMedia: !!vars.download_media,
+      replaceSite: !!vars.replace_site,
       userMapping: ctx.user?.superuser ? Object.fromEntries(Object.entries(vars)
         .filter(([key]) => /^acf_user_[1-9]\d*$/.test(key)).map(([key, value]) => [key.slice("acf_user_".length), String(value)])) : {},
     });
@@ -75,6 +76,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         </div>
         <label>${t`Upload .xml file`} <input type=file accept=".xml,text/xml,application/xml" data-wxr-file></label>
         <label style="display:flex;gap:.4rem;align-items:center"><input type=checkbox name=download_media value=1> ${t`Download & import media attachments`}</label>
+        <label style="display:flex;gap:.4rem;align-items:center"><input type=checkbox name=replace_site value=1> ${t`Replace existing home page & menu`}</label>
         <label>WXR XML <textarea name=xml rows=10 required placeholder="<rss>...</rss>"></textarea></label>
         ${ctx.user?.superuser && node.app.modules.get("wp.acf") ? html.async`<details><summary>${t`Map ACF users`}</summary><wp-wxr-users class=u2-stack data-duplicate="${t`This ID is already mapped.`}">
           <p>${t`Enter an existing Qino username for each WordPress user ID. Unmapped references are skipped. No accounts are created.`}</p>

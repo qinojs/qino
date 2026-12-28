@@ -59,7 +59,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 
     const prev = await db.one`SELECT url FROM page_url WHERE page_id = ${pageId} AND lang = ${lang}`;
     const oldUrl = String(prev ?? "").replace(/^\/+/, "");
-    if (!oldUrl || oldUrl === newUrl) return;
+    if (!oldUrl || oldUrl === newUrl || oldUrl.endsWith("/") || /^[a-z]{2}\/-[a-z]{2}\d+$/.test(oldUrl)) return;
 
     const exists = await db.one`SELECT 1 FROM page_redirect WHERE request = ${oldUrl}`;
     if (!exists) {

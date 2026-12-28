@@ -34,17 +34,19 @@ export async function ensureReusableBlock(
   rawSlug: string,
   title?: string,
   initialHtml?: string,
+  lang?: string,
 ): Promise<Node> {
   const cm = getCms(app);
   const slug = cleanSlug(rawSlug) || "block";
+  const targetLang = lang || app.languages.def;
   const lib = await ensureLibrary(cm);
   let block = await cm.nodeByPath(["system", "reusable", slug]);
   if (!block) {
     block = await lib.child(slug, { access: 1, visible: false, searchable: false });
-    await block.title("en", (title || slug).trim());
+    await block.title(targetLang, (title || slug).trim());
     const flex = await block.cont("main", "cms.cont.flexible");
     const text = await flex.createCont({ module: "cms.cont.text" });
-    await text.text("main", "en",
+    await text.text("main", targetLang,
       initialHtml ?? `<p><strong>${hee(title || slug)}</strong> — Edit this synced block once to update it everywhere.</p>`,
     );
   }
