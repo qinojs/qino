@@ -142,6 +142,12 @@ export async function issue(app: App, id: number): Promise<Row | undefined> {
     if (credit && Number(invoice.total) >= 0) {
       throw new ApiError(400, "fin.invoice: a credit note gives back — its total is below zero");
     }
+    // its fee and interest were reckoned on what was open when it was drafted
+    if (invoice.type === "reminder" && await app.db.one`SELECT 1 FROM invoice_listed l JOIN invoice i ON i.id = l.listed_id
+      WHERE l.invoice_id = ${id} AND (i.status <> 'open' OR i.total - i.paid <> l.open) LIMIT 1`) {
+      throw new ApiError(400, await app.t.with("fin", () =>
+        app.t`What this reminder lists was paid or changed since. Remove the draft and remind again.`));
+    }
     const date = String(invoice.date ?? today());
     const term = invoice.term ?? Number(await app.settings["fin.invoice"].term ?? 30);
     const out = invoice.direction === "out";

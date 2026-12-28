@@ -248,7 +248,9 @@ test("the logo is inside the document: the print needs neither network nor publi
 
 test("a reminder lists the overdue invoices, its fee, and asks for all of it", async () => {
   await withApp(async (app) => {
-    const id = Number((await issue(app, await create(app, { ...invoice, due: "2026-10-20" })))?.id);
+    const id = Number((await issue(app, await create(app, {
+      ...invoice, lines: [{ name: "Design", price: 50000 }], due: "2026-10-20",
+    })))?.id);
     const listed = [{ id, open: 50000, level: 2 }];
     const fee = [{ name: "Reminder fee", price: 2000, taxRate: 8.1 }];
     const doc = (await document(app, Number((await issue(app, await create(app, {

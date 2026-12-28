@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import { addDays, today } from "@qino/qino/fin";
-import { create, issue, lines, owed } from "@qino/qino/fin.invoice";
+import { cancel, create, issue, lines, owed, refOf, remove } from "@qino/qino/fin.invoice";
+import { record } from "@qino/qino/fin.payment";
 import { setTransport } from "@qino/qino/messaging.email";
 import { assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
-import { withFinApp } from "../../tests/app.ts";
+import { inRequest, withFinApp } from "../../tests/app.ts";
 import { remind, remindDue } from "../mod.ts";
 
 import type { App } from "@qino/qino";
@@ -106,6 +107,37 @@ test("held, or on a reminder waiting as a draft, an invoice is not reminded agai
     assertEquals(draft.status, "draft"); // to be looked at
     assertEquals(draft.date, null); // dated when issued: its term runs from then
     assertEquals(await remindDue(app), 0); // not twice
+  });
+});
+
+test("a draft is not issued once what it lists was paid, in part too, or canceled", async () => {
+  await withFinApp(MODULES, async (app) => {
+    const { usr } = await customer(app);
+    const remindOf = async () => {
+      const id = await issued(app, { usrId: usr, due: day(-40) });
+      return { id, draft: await remind(app, [id]) };
+    };
+    const pay = (id: number, amount: number) =>
+      record(app, { direction: "in", provider: "bank", amount, currency: "CHF", ref: refOf(id) });
+    const part = await remindOf(), paid = await remindOf(), canceled = await remindOf(), same = await remindOf();
+    await pay(part.id, 1000);
+    await pay(paid.id, 10810);
+    await cancel(app, canceled.id);
+    for (const { draft } of [part, paid, canceled]) {
+      await assertRejects(() => issue(app, draft), Error, "remind again");
+      assertEquals(await app.db.row`SELECT status, number FROM invoice WHERE id = ${draft}`, { status: "draft", number: null });
+    }
+    await assertRejects(() => inRequest(app, "https://shop.test/", (ctx) => {
+      ctx.lang = "de";
+      return issue(app, paid.draft);
+    }), Error, "Bitte den Entwurf löschen");
+    // refused ones took no number
+    assertEquals((await issue(app, same.draft))?.number, `M${today().slice(0, 4)}-1`);
+    // removed, what is still open is reminded with what is open now
+    await remove(app, part.draft);
+    const again = await remind(app, [part.id]);
+    assertEquals((await listed(app, again)).map((r) => r.open), [9810]);
+    assertEquals((await issue(app, again))?.number, `M${today().slice(0, 4)}-2`);
   });
 });
 
