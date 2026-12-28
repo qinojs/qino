@@ -11,14 +11,14 @@ export { calendar } from "./calendar.ts";
 
 export const cron = { purge: { every: "day", at: { hour: 4 }, jitter: 3600, run: purge } } satisfies Jobs;
 
-const start = s.optional(s.string()).describe("Not before: a date (2026-12-24), for what is to be done then and not earlier; empty for any time");
-const due = s.optional(s.string()).describe("By when: a date (2026-12-24) or a timestamp; empty for none");
-const parent_id = s.optional(s.number()).describe("The task it is part of; 0 for the top");
-const description = s.optional(s.string()).describe("What there is to it, as HTML");
-const repeat = s.optional(s.string()).describe("How it comes back, an RRULE (RFC 5545) such as FREQ=WEEKLY;BYDAY=MO; empty for once");
-const priority = s.optional(s.number()).describe("How much it matters, 0 (not set) to 100: low 33, medium 67, high 100, or any in between");
-const estimate = s.optional(s.number()).describe("How long it takes, in minutes; 0 not estimated");
-const usr_id = s.optional(s.number()).describe("The user responsible for it, one who may edit it; 0 for no one");
+const start = s.optional(s.string()).describe("Do not start before this date, e.g. 2026-12-24; empty for any time");
+const due = s.optional(s.string()).describe("Due date, e.g. 2026-12-24, or a timestamp; empty for none");
+const parent_id = s.optional(s.number()).describe("Id of the parent task; 0 for the top level");
+const description = s.optional(s.string()).describe("Details, as HTML");
+const repeat = s.optional(s.string()).describe("Makes the task repeat: an RRULE (RFC 5545), e.g. FREQ=WEEKLY;BYDAY=MO; empty for no repeat");
+const priority = s.optional(s.number()).describe("0 to 100: 33 is low, 67 medium, 100 high; 0 is not set");
+const estimate = s.optional(s.number()).describe("Estimated work in minutes; 0 is not estimated");
+const usr_id = s.optional(s.number()).describe("Id of the responsible user, who must have access to the task; 0 for no one");
 /** The given ones of `fields`. */
 const given = (fields: Params) => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
 const ENC = new TextEncoder();
@@ -31,11 +31,11 @@ const notFound = () => new ApiError(404, "Not found");
 export const api: ApiTree = {
   tasks: {
     get: {
-      description: `The open tasks the current user sees: their own, the ones shared with their groups, and the tasks below them; the due first. "blocked": 1 if it depends on one still open; one with a start yet to come rests until then. Descriptions are left out; "noted": 1 means the task has one, get the task to read it`,
+      description: `List the open tasks you can see, at every level: yours, those shared with your groups, and all their subtasks. Tasks with a due date come first. "blocked": 1 means the task waits for another open task. Do not work on a task before its "start" date. Descriptions are left out: "noted": 1 means there is one, get the task to read it`,
       query: s.object({
-        done: s.optional(s.boolean()).describe("The done ones instead"),
-        parent_id: s.optional(s.number()).describe("Only those right below this task; 0 for the top"),
-        search: s.optional(s.string()).describe("Only those with all these words in the title or description"),
+        done: s.optional(s.boolean()).describe("true lists the done tasks instead of the open ones"),
+        parent_id: s.optional(s.number()).describe("Only the direct subtasks of this task; 0 for the top level"),
+        search: s.optional(s.string()).describe("Only tasks that contain all these words in their title or description"),
       }),
       access: Access.USER,
       execute: async ({ done, parent_id, search }: Params, ctx: Ctx) =>
@@ -43,13 +43,13 @@ export const api: ApiTree = {
           .map(({ description, ...task }) => ({ ...task, noted: description ? 1 : 0 })),
     },
     post: {
-      description: "Add a task, the current user responsible for it unless usr_id tells another: no need to claim it. The steps of a task go below it. To ask someone something, add it as a task below and make them responsible: the answer is in its description once it is done",
+      description: `Add a task. You are responsible for it unless you set "usr_id", so you need not claim it. Add the steps of a task as its subtasks. To ask someone a question, add it as a subtask and set "usr_id" to that person: once it is done, the answer is in its description`,
       access: Access.USER,
       input: s.object({ title: s.string(), description, start, due, parent_id, repeat, priority, estimate, usr_id }),
       execute: async ({ title, description, start, due, parent_id, repeat, priority, estimate, usr_id }: Params, ctx: Ctx) => {
         const { app, userId } = ctx, to = usr_id === undefined ? userId : Number(usr_id), parent = Number(parent_id ?? 0);
         // at the top only its maker sees it yet
-        if (to !== userId && (!parent || to && await access(app, to, parent) < EDIT)) throw new ApiError(400, "usr_id: only someone who may edit the task above, or 0 below one");
+        if (to !== userId && (!parent || to && await access(app, to, parent) < EDIT)) throw new ApiError(400, "usr_id: set another user, or 0, only for a subtask, and only a user with access to its parent");
         const id = await add(app, userId, { ...given({ description, start, due, repeat, priority, estimate }), title: String(title), parent_id: parent, usr_id: usr_id === undefined ? await host(ctx) : userId });
         if (!id) throw notFound();
         if (to !== userId) await set(app, userId, id, { usr_id: to }); // handed over, for who listens to that
@@ -58,8 +58,8 @@ export const api: ApiTree = {
     },
     recent: {
       get: {
-        description: "What last changed about the tasks the current user sees, the latest first: of which task (task_id, title), when (time), by whom (usr_id), which field, from old to new; added, done and deleted too. Of a description only that it changed",
-        query: s.object({ max: s.optional(s.number()).describe("At most this many changes, up to 100; 20 by default") }),
+        description: `List the latest changes to the tasks you can see, newest first. Each entry is one field of one task: "usr_id" changed "field" from "old" to "new". Adding, finishing and deleting a task are listed too. For a description, "old" and "new" are only hashes`,
+        query: s.object({ max: s.optional(s.number()).describe("Maximum number of changes, up to 100; default 20") }),
         access: Access.USER,
         execute: ({ max }: Params, ctx: Ctx) => recent(ctx.app, ctx.userId, Math.min(Math.max(Number(max) || 20, 1), 100)),
       },
@@ -67,7 +67,7 @@ export const api: ApiTree = {
   },
   stream: {
     get: {
-      description: "A sign each time a task the current user sees changes (SSE), without saying what",
+      description: "Server-sent events: an empty message each time a task you can see changes",
       access: (ctx: Ctx) => Access.USER(ctx) && (!ctx.statelessAuth || ctx.req.appPath === "api/task/stream"), // for the browser: as an agent's tool it would never end
       execute: ({}: Params, ctx: Ctx) => {
         const abort = new AbortController();
@@ -88,7 +88,7 @@ export const api: ApiTree = {
     ":task": {
       paramSchema: s.number(),
       get: {
-        description: `A task, open or done. "above" lists its parent tasks, from the top down. Their descriptions apply to this task too: before working on it, read every parent with "noted": 1 (it has a description) that you haven't read yet`,
+        description: `Get one task, open or done, with its description. "above" lists its parent tasks, from the top down. Their descriptions apply to this task too: before working on it, read every parent with "noted": 1 (it has a description) that you haven't read yet. "done" is the time it was done, 0 while it is open`,
         access: Access.USER,
         execute: async ({ task }: Params, ctx: Ctx) => {
           const [row, line] = await Promise.all([get(ctx.app, ctx.userId, Number(task)), above(ctx.app, ctx.userId, Number(task))]);
@@ -97,11 +97,11 @@ export const api: ApiTree = {
         },
       },
       patch: {
-        description: "Change a task; only the given fields. done: true marks it done, or moves a repeating one's due, or start, to its next time; false opens it again; parent_id moves it",
+        description: `Change a task. Only the fields you send are changed. "done": true marks the task and all its subtasks done; a repeating task moves to its next date instead. "done": false reopens only this task. "parent_id" moves it below another task. A 404 can also mean that a value is not valid`,
         access: Access.USER,
         input: s.object({
           title: s.optional(s.string()), description, start, due, done: s.optional(s.boolean()), parent_id, repeat, priority, estimate, usr_id,
-          prepend: s.optional(s.string()).describe("HTML to put above the description, what is there stays: for a report"),
+          prepend: s.optional(s.string()).describe("HTML to add at the top of the description, keeping the existing text, e.g. a report"),
         }),
         execute: async ({ task, title, description, prepend, start, due, done, parent_id, usr_id, repeat, priority, estimate }: Params, ctx: Ctx) => {
           const change = given({ title, description, prepend, start, due, done, parent_id, usr_id, repeat, priority, estimate });
@@ -110,7 +110,7 @@ export const api: ApiTree = {
         },
       },
       delete: {
-        description: "Delete a task and the tasks below it; for 30 days it can be restored",
+        description: "Delete a task and all its subtasks. They can be restored for 30 days",
         access: Access.USER,
         execute: async ({ task }: Params, ctx: Ctx) => {
           if (!await remove(ctx.app, ctx.userId, Number(task))) throw notFound();
@@ -119,7 +119,7 @@ export const api: ApiTree = {
       },
       restore: {
         post: {
-          description: "Bring a deleted task back, with the tasks deleted along with it",
+          description: "Restore a deleted task, and the subtasks that were deleted with it",
           access: Access.USER,
           execute: async ({ task }: Params, ctx: Ctx) => {
             if (!await restore(ctx.app, ctx.userId, Number(task))) throw notFound();
@@ -129,18 +129,18 @@ export const api: ApiTree = {
       },
       claim: {
         post: {
-          description: "Take an open task no one is responsible for (usr_id 0), before working on it: of several asking at once, one gets it. 409 if it isn't free, its start is yet to come, or it is blocked by another task",
+          description: `Make yourself responsible for an open task that no one is responsible for ("usr_id": 0). Do this before you work on it: if several try at once, only one succeeds. 409 means you cannot have it: someone else is responsible, it is done or blocked, or its start date is still to come`,
           access: Access.USER,
           execute: async ({ task }: Params, ctx: Ctx) => {
             if (!await get(ctx.app, ctx.userId, Number(task))) throw notFound();
-            if (!await claim(ctx.app, ctx.userId, Number(task))) throw new ApiError(409, "Not free: done, someone is responsible for it, its start is yet to come, or blocked by another task");
+            if (!await claim(ctx.app, ctx.userId, Number(task))) throw new ApiError(409, "Cannot be claimed: someone is responsible for it, it is done or blocked, or its start date is still to come");
             return { ok: true };
           },
         },
       },
       dependencies: {
         get: {
-          description: "The tasks this one depends on, to be done first, open or done (done: when, 0 while open); one without a title the current user may not see",
+          description: `List the tasks that must be done before this one. "done" is the time it was done, 0 while it is open. An empty title means you have no access to that task`,
           access: Access.USER,
           execute: async ({ task }: Params, ctx: Ctx) => {
             const list = await dependencies(ctx.app, ctx.userId, Number(task));
@@ -151,16 +151,16 @@ export const api: ApiTree = {
         ":dependency": {
           paramSchema: s.number(),
           put: {
-            description: "Let the task depend on another one, anywhere: it is blocked until that is done, e.g. a question someone has to answer first. 409 if it would be a circle",
+            description: "Make the task wait for another task, e.g. a question someone must answer first: it is blocked until that one is done. 409 means the two would wait for each other",
             access: Access.USER,
             execute: async ({ task, dependency: other }: Params, ctx: Ctx) => {
               for (const id of [task, other]) if (!await get(ctx.app, ctx.userId, Number(id))) throw notFound();
-              if (!await depend(ctx.app, ctx.userId, Number(task), Number(other))) throw new ApiError(409, "A circle: that task is above this one, or depends on it itself");
+              if (!await depend(ctx.app, ctx.userId, Number(task), Number(other))) throw new ApiError(409, "The two would wait for each other: that task is a parent of this one, or already depends on it");
               return { ok: true };
             },
           },
           delete: {
-            description: "Let the task no longer depend on that one",
+            description: "Stop the task from waiting for that other task",
             access: Access.USER,
             execute: async ({ task, dependency: other }: Params, ctx: Ctx) => {
               if (!await depend(ctx.app, ctx.userId, Number(task), Number(other), false)) throw notFound();
@@ -171,7 +171,7 @@ export const api: ApiTree = {
       },
       people: {
         get: {
-          description: "Who may edit a task, and so be responsible for it",
+          description: "List the users with access to a task: any of them can be made responsible for it",
           access: Access.USER,
           execute: async ({ task }: Params, ctx: Ctx) => {
             const list = await people(ctx.app, ctx.userId, Number(task));
@@ -182,7 +182,7 @@ export const api: ApiTree = {
       },
       links: {
         get: {
-          description: "The links to a task itself: who has one may edit it and the tasks below it",
+          description: "List the links to a task. Whoever has a link can edit the task and its subtasks without signing in",
           access: byHand,
           execute: async ({ task }: Params, ctx: Ctx) => {
             const list = await links(ctx.app, ctx.userId, Number(task));
@@ -191,9 +191,9 @@ export const api: ApiTree = {
           },
         },
         post: {
-          description: "Make a link to a task, for whoever has it to edit the task and the tasks below it. Its url is told only now",
+          description: "Create a link to a task. Whoever has it can edit the task and its subtasks without signing in. The url is returned only this once",
           access: byHand,
-          input: s.object({ name: s.string().describe("Who it is for: they show under this name") }),
+          input: s.object({ name: s.string().describe("Name of the person the link is for, shown as the user") }),
           execute: async ({ task, name }: Params, ctx: Ctx) => {
             const made = await link(ctx.app, ctx.userId, Number(task), String(name));
             if (!made) throw notFound();
@@ -203,7 +203,7 @@ export const api: ApiTree = {
         ":link": {
           paramSchema: s.number(),
           delete: {
-            description: "Take a link back: it leads nowhere from now on",
+            description: "Delete a link: it stops working at once",
             access: byHand,
             execute: async ({ link }: Params, ctx: Ctx) => {
               if (!await unlink(ctx.app, ctx.userId, Number(link))) throw notFound();
@@ -214,7 +214,7 @@ export const api: ApiTree = {
       },
       access: {
         get: {
-          description: "The groups given access to a task itself; it reaches the tasks below it too",
+          description: "List the groups a task is shared with. Access to a task includes its subtasks. Groups that have access through a parent task are not listed",
           access: Access.USER,
           execute: async ({ task }: Params, ctx: Ctx) => {
             const list = await grants(ctx.app, ctx.userId, Number(task));
@@ -225,9 +225,9 @@ export const api: ApiTree = {
         ":grp": {
           paramSchema: s.number(),
           put: {
-            description: "Give a group access to a task and the tasks below it: 2 to edit, 0 takes it back",
+            description: "Share a task and its subtasks with a group you belong to",
             access: Access.USER,
-            input: s.object({ access: s.number() }),
+            input: s.object({ access: s.number().describe("2 to let the group edit, 0 to stop sharing") }),
             execute: async ({ task, grp, access }: Params, ctx: Ctx) => {
               if (!await grant(ctx.app, ctx.userId, Number(task), Number(grp), Number(access))) throw notFound();
               return { ok: true };
