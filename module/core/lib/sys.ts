@@ -77,6 +77,8 @@ function nodeServe({ port, hostname, signal }: ServeOptions, handler: ServeHandl
   server.listen(port, hostname);
 }
 
+const logRejection = (e: unknown) => console.error("unhandled rejection:", e);
+
 const concat = (parts: Uint8Array[]) => {
   const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
@@ -128,8 +130,11 @@ export const sys = {
     Deno ? Deno.unrefTimer(timer) : (timer as any).unref?.();
   },
   /** Like `Deno.serve(opt, handler)`: `info.remoteAddr.hostname` is the client IP in every runtime.
-   *  Port 8000 by default; aborting `signal` stops the server. */
+   *  Port 8000 by default; aborting `signal` stops the server.
+   *  From here on a forgotten promise rejection is logged instead of ending the process; before, a failed
+   *  start still ends it, and so does an uncaught exception. */
   serve({ port = 8000, hostname, signal }: ServeOptions, handler: ServeHandler): void {
+    if (!process.listeners("unhandledRejection").includes(logRejection)) process.on("unhandledRejection", logRejection);
     if (Deno) return void Deno.serve({ port, hostname, signal }, handler);
     if (!Bun) return nodeServe({ port, hostname, signal }, handler);
     const server = Bun.serve({

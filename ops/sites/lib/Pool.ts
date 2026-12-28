@@ -499,8 +499,7 @@ export class Pool {
       this.tidy();
       this.prepare();
     }, TICK);
-    // One site's stray error must not end the others; what fails above should.
-    process.on("unhandledRejection", (e) => console.error("unhandled rejection:", e));
+    // One site's stray error must not end the others; what fails above should. `sys.serve` covers rejections.
     process.on("uncaughtException", (e) => console.error("uncaught exception:", e));
   }
 }
