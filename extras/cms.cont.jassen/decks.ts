@@ -1,5 +1,15 @@
 /** Card deck definitions and Swiss Jass trick/scoring rules. */
 
+import {
+  canPlayAloechlen as canPlayAloechlenRule,
+  canPlayJass as canPlayJassRule,
+  canPlayTschau as canPlayTschauRule,
+  cardPoints as cardPointsRule,
+  hoseScore as hoseScoreRule,
+  rankOrder as rankOrderRule,
+  scoreTrick as scoreTrickRule,
+} from "./pub/rules.js";
+
 export type DeckId = "swiss36" | "french36" | "french52" | "german32";
 export type GameMode = "jass" | "tschau" | "aloechlen" | "hoseabe" | "free";
 export type Trump = "" | "obe" | "unde" | string;
@@ -99,52 +109,19 @@ export function shuffle<T>(items: readonly T[]): T[] {
   return out;
 }
 
-const RANK_ORDER: Record<string, number> = {
-  "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, J: 11, Q: 12, K: 13, A: 14,
-};
-
-const BASE_POINTS: Record<string, number> = { A: 11, K: 4, Q: 3, J: 2, "10": 10 };
-
 /** Jass card point value under the active trump mode. */
 export function cardPoints(card: Card, trump: Trump): number {
-  if (trump === "obe") return card.rank === "8" ? 8 : BASE_POINTS[card.rank] ?? 0;
-  if (trump === "unde") return card.rank === "6" ? 11 : card.rank === "A" ? 0 : card.rank === "8" ? 8 : BASE_POINTS[card.rank] ?? 0;
-  if (trump && card.suit === trump) {
-    if (card.rank === "J") return 20; // Puur / Buur
-    if (card.rank === "9") return 14; // Nell
-  }
-  return BASE_POINTS[card.rank] ?? 0;
-}
-
-/** Rank strength within a trick for Jass comparison (higher wins). */
-function trickStrength(card: Card, leadSuit: string, trump: Trump): number {
-  const base = RANK_ORDER[card.rank] ?? 0;
-  if (trump === "unde") return card.suit === leadSuit ? 100 - base : 0;
-  if (trump === "obe" || !trump) return card.suit === leadSuit ? base : 0;
-  if (card.suit === trump) {
-    if (card.rank === "J") return 200; // Puur
-    if (card.rank === "9") return 199; // Nell
-    return 100 + base;
-  }
-  return card.suit === leadSuit ? base : 0;
+  return cardPointsRule(card, trump);
 }
 
 /** Returns the winning entry index and total points for a Jass trick. */
-export function scoreTrick(entries: readonly { card: Card; playerId: string }[], trump: Trump, lastTrick = false) {
-  if (!entries.length) return { winnerIndex: -1, points: 0 };
-  const leadSuit = entries[0].card.suit;
-  let winnerIndex = 0;
-  let best = -1;
-  let points = lastTrick ? 5 : 0;
-  for (let i = 0; i < entries.length; i++) {
-    points += cardPoints(entries[i].card, trump);
-    const strength = trickStrength(entries[i].card, leadSuit, trump);
-    if (strength > best) {
-      best = strength;
-      winnerIndex = i;
-    }
-  }
-  return { winnerIndex, points };
+export function scoreTrick(entries: readonly { card: Card; playerId: string }[], trump: Trump, lastTrick = false): { winnerIndex: number; points: number } {
+  return scoreTrickRule(entries, trump, lastTrick);
+}
+
+/** Whether `card` from `hand` is legal to play in Swiss Jass given the current trick `pile` and `trump`. */
+export function canPlayJass(hand: readonly Card[], card: Card, pile: readonly { card: Card }[], trump: Trump): boolean {
+  return canPlayJassRule(hand, card, pile, trump);
 }
 
 /** Sort cards nicely by suit and rank for a player's hand. */
@@ -152,39 +129,24 @@ export function sortHand(hand: readonly Card[], deckId: DeckId): Card[] {
   const suits = DECKS[deckId].suits;
   const suitIdx = new Map(suits.map((s, i) => [s.id, i]));
   return hand.toSorted((a, b) =>
-    ((suitIdx.get(a.suit) ?? 0) - (suitIdx.get(b.suit) ?? 0)) || ((RANK_ORDER[a.rank] ?? 0) - (RANK_ORDER[b.rank] ?? 0)));
+    ((suitIdx.get(a.suit) ?? 0) - (suitIdx.get(b.suit) ?? 0)) || (rankOrder(a.rank) - rankOrder(b.rank)));
 }
 
 /** Whether a card is legal to play in Tschau Sepp on top of `top` (respecting active wish suit and +2 chains). */
 export function canPlayTschau(card: Card, top: Card | undefined, activeSuit: string, pendingDraw: number): boolean {
-  if (pendingDraw > 0) return card.rank === "7";
-  if (!top) return true;
-  if (card.rank === "J") return true;
-  return card.suit === (activeSuit || top.suit) || card.rank === top.rank;
+  return canPlayTschauRule(card, top, activeSuit, pendingDraw);
 }
 
 export function rankOrder(rank: string): number {
-  return RANK_ORDER[rank] ?? 0;
+  return rankOrderRule(rank);
 }
 
 /** Hose abe (Schwimmen / 31) hand score: 33 for 3 Aces, 30.5 for 3 of a kind, else best suit sum. */
 export function hoseScore(hand: readonly Card[]): number {
-  if (!hand.length) return 0;
-  if (hand.length === 3 && hand[0].rank === hand[1].rank && hand[1].rank === hand[2].rank) {
-    return hand[0].rank === "A" ? 33 : 30.5;
-  }
-  const bySuit = new Map<string, number>();
-  for (const c of hand) {
-    const val = c.rank === "A" ? 11 : (c.rank === "K" || c.rank === "Q" || c.rank === "J" || c.rank === "10") ? 10 : Number(c.rank) || 0;
-    bySuit.set(c.suit, (bySuit.get(c.suit) ?? 0) + val);
-  }
-  return Math.max(0, ...bySuit.values());
+  return hoseScoreRule(hand);
 }
 
 /** Whether `card` (and matching duplicates in `hand`) can lead or beat `(topRank, comboCount)` in A-löchlen. */
 export function canPlayAloechlen(hand: readonly Card[], card: Card, topRank: string | null, comboCount: number): boolean {
-  const sameCount = hand.filter((c) => c.rank === card.rank).length;
-  if (!sameCount) return false;
-  if (!topRank || comboCount <= 0) return true;
-  return rankOrder(card.rank) > rankOrder(topRank) && sameCount >= comboCount;
+  return canPlayAloechlenRule(hand, card, topRank, comboCount);
 }

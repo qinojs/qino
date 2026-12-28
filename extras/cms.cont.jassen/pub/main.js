@@ -135,7 +135,7 @@ initNode("cont.jassen", (box, { signal }) => {
     for (const c of choices) {
       const btn = document.createElement("button");
       btn.type = "button";
-      if (!includeJassModes || (c.id !== "obe" && c.id !== "unde" && c.id !== "")) {
+      if (c.id && c.id !== "obe" && c.id !== "unde") {
         const ico = document.createElement("canvas");
         ico.className = "-suit-ico";
         const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -381,19 +381,13 @@ initNode("cont.jassen", (box, { signal }) => {
     setTimeout(() => tableCanvas.resize(), 80);
   }, { signal });
 
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && state?.code) {
-      openStream(state.code);
-      run({ op: "state", code: state.code }).catch(() => {});
-    }
-  }, { signal });
-
-  addEventListener("online", () => {
-    if (state?.code) {
-      openStream(state.code);
-      run({ op: "state", code: state.code }).catch(() => {});
-    }
-  }, { signal });
+  const sync = () => {
+    if (!state?.code) return;
+    openStream(state.code);
+    run({ op: "state", code: state.code }).catch(() => {});
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); }, { signal });
+  addEventListener("online", sync, { signal });
 
   signal?.addEventListener("abort", () => {
     closeStream();
@@ -453,7 +447,7 @@ initNode("cont.jassen", (box, { signal }) => {
   leaveBtn.addEventListener("click", async () => {
     const code = state?.code;
     closeStream();
-    if (fakeFullscreen || document.fullscreenElement === stage) await toggleFullscreen();
+    await exitFullscreen();
     state = null;
     stage.hidden = true;
     lobby.hidden = false;

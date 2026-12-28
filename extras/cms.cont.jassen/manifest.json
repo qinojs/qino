@@ -21,6 +21,7 @@
     "pub/main.css",
     "pub/main.js",
     "pub/module.svg",
+    "pub/rules.js",
     "pub/table.js"
   ]
 }

@@ -1,22 +1,5 @@
 import { getCardBackCanvas, getCardCanvas, loadDeckAssets, readyCallbacks } from "./cards.js";
-
-const RANK_ORDER = {
-  "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, J: 11, Q: 12, K: 13, A: 14,
-};
-
-function canPlayTschau(card, top, wishSuit, pendingDraw) {
-  if (pendingDraw > 0) return card.rank === "7";
-  if (!top) return true;
-  if (card.rank === "J") return true;
-  return card.suit === (wishSuit || top.suit) || card.rank === top.rank;
-}
-
-function canPlayAloechlen(hand, card, topRank, comboCount) {
-  const sameCount = hand.filter((c) => c.rank === card.rank).length;
-  if (!sameCount) return false;
-  if (!topRank || comboCount <= 0) return true;
-  return (RANK_ORDER[card.rank] ?? 0) > (RANK_ORDER[topRank] ?? 0) && sameCount >= comboCount;
-}
+import { canPlayAloechlen, canPlayJass, canPlayTschau } from "./rules.js";
 
 let audioCtx = null;
 function unlockAudio() {
@@ -389,8 +372,10 @@ export class CardTableCanvas {
             const rKnock = drawPillButton(ctx, cx + 62, py, "Klopfen", true);
             this.#actionPills.push({ ...rKnock, run: () => this.#onPass?.() });
           } else {
-            const rAll = drawPillButton(ctx, cx, py, "Alle 3 tauschen", true);
+            const rAll = drawPillButton(ctx, cx - 58, py, "Alle 3 tauschen", false);
             this.#actionPills.push({ ...rAll, run: () => this.#onSwap?.("", -1) });
+            const rPass = drawPillButton(ctx, cx + 62, py, "Passen", true);
+            this.#actionPills.push({ ...rPass, run: () => this.#onPass?.() });
           }
         }
       }
@@ -653,7 +638,8 @@ export class CardTableCanvas {
       this.#handRects.push({ card, x, y, w: cw * scale, h: ch * scale, rot });
 
       const img = getCardCanvas(deckId, card, cw, ch, this.#dpr);
-      const playable = (!myTurn || state.mode !== "tschau" || canPlayTschau(card, topCard, state.wishSuit, state.pendingDraw))
+      const playable = (!myTurn || state.mode !== "jass" || state.trickComplete || canPlayJass(hand, card, state.pile, state.trump))
+        && (!myTurn || state.mode !== "tschau" || canPlayTschau(card, topCard, state.wishSuit, state.pendingDraw))
         && (!myTurn || state.mode !== "aloechlen" || canPlayAloechlen(hand, card, topCard?.rank ?? null, state.comboCount));
 
       ctx.save();
