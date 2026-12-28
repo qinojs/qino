@@ -45,10 +45,10 @@ setProvider(app, {
 
 The authenticated API flow is:
 
-1. `POST messagingSms/phones` with `{ number }` claims it and sends a six-digit code.
-2. `POST messagingSms/phones/verify` with `{ number, code }` turns the claim into a number of theirs.
-3. `PUT messagingSms/phone/<number>/main` selects the main number.
-4. `GET messagingSms/phones` lists `{ phones, pending }`; `DELETE messagingSms/phone/<number>` removes one.
+1. `POST messaging.sms/phones` with `{ number }` claims it and sends a six-digit code.
+2. `POST messaging.sms/phones/verify` with `{ number, code }` turns the claim into a number of theirs.
+3. `PUT messaging.sms/phone/<number>/main` selects the main number.
+4. `GET messaging.sms/phones` lists `{ phones, pending }`; `DELETE messaging.sms/phone/<number>` removes one.
 
 Claiming and removing need a fresh proof ([auth](../auth/#requiring-a-fresh-proof)).
 

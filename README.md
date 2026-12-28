@@ -113,7 +113,7 @@ app.apiTree = {
 };
 ```
 
-With the HTTP and MCP modules enabled, the same action is available via `GET /api/products/:id` and as an MCP tool. This example assumes a `product` table with public stock levels. For internal data, restrict access to authorised users.
+With the MCP module enabled, the same action is available via `GET /api/products/:id` and as an MCP tool. This example assumes a `product` table with public stock levels. For internal data, restrict access to authorised users.
 
 ## Web-standard HTTP
 

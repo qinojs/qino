@@ -92,7 +92,7 @@ All take a tagged template and return promises:
 | `db.row\`…\`` | first row or `undefined` |
 | `db.col\`…\`` | first column of every row |
 | `db.one\`…\`` | first column of the first row (scalar) or `undefined` |
-| `db.indexCol\`…\`` | `{ firstCol: secondCol }` map |
+| `db.indexCol\`…\`` | `Map<firstCol, secondCol>` |
 | `db.exec\`…\`` | `ExecResult` (`affectedRows`, `insertId`) — for writes |
 
 Use `query` and its shortcuts for **reads** and `exec` for **writes**: it returns

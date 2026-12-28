@@ -58,13 +58,13 @@ Basis: `{appUrl}api/auth.webauthn/`
 | POST    | `login/verify`          | PUBLIC  | Login verifizieren → Session          |
 | GET     | `credentials`           | USER    | Eigene Credentials auflisten          |
 | DELETE  | `credential/:id`        | USER    | Credential löschen                    |
-| POST    | `confirm/challenge`     | USER    | Step-up Challenge anfordern           |
-| POST    | `confirm/verify`        | USER    | Step-up bestätigen → Session-Flag     |
+| POST    | `confirm/challenge`     | IDENTIFIED | Step-up Challenge anfordern           |
+| POST    | `confirm/verify`        | IDENTIFIED | Step-up bestätigen → Session-Flag     |
 
 ## Client
 
 ```js
-import { WebAuthn } from "/m/auth.webauthn/pub/webauthn.js";
+import { WebAuthn } from "@qino/m/auth.webauthn/pub/webauthn.js";
 
 const wa = new WebAuthn({ apiBase: "/cms1/api/auth.webauthn" });
 await wa.register({ name: "Mein MacBook" });

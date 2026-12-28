@@ -37,7 +37,7 @@ Not called "topic", because RFC 8030 uses `Topic` for something else (replacing 
 ## Subscribing
 
 ```js
-import { subscribe, unsubscribe, channels } from "/m/messaging.webpush/pub/webpush.js";
+import { subscribe, unsubscribe, channels } from "@qino/m/messaging.webpush/pub/webpush.js";
 await subscribe(["news"]);   // asks for permission; the list replaces what was there
 ```
 

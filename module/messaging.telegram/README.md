@@ -32,7 +32,7 @@ deleted right away.
 
 ## Linking
 
-1. The signed-in user asks for their link: `POST messagingTelegram/link` → `{ url }`. It needs a fresh
+1. The signed-in user asks for their link: `POST messaging.telegram/link` → `{ url }`. It needs a fresh
    proof ([auth](../auth/)), since a linked chat receives sign-in codes. `GET` lists the linked chats.
 2. They open `https://t.me/<bot>?start=<token>` and press **Start**.
 3. Telegram posts the update to the webhook; the `chat_id` lands in `telegram_chat`.
@@ -41,7 +41,7 @@ deleted right away.
 only fetched when the user wants to connect, and the page polls for the
 connection while the user is in Telegram, since nothing else tells it that Start was pressed.
 
-`/stop` in the chat unlinks it, as does `DELETE messagingTelegram/link`. Linking an already linked
+`/stop` in the chat unlinks it, as does `DELETE messaging.telegram/link`. Linking an already linked
 chat moves it — a Telegram account belongs to one person at a time.
 
 The token is `<usr>-<exp>-<sig>`, signed with the bot token, valid 15 minutes. No table, no

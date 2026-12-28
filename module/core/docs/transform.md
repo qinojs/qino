@@ -147,15 +147,14 @@ app.fileTransformer.registerOcrEngine({
   name: "ai-vision", priority: 10, beatsTextLayer: true,
   available: (ctx) => hasApiKey(),
   ocr: (imagePath, mime, ctx) => callVisionModel(imagePath),
-});
-app.fileTransformer.registerTranscriptEngine({ name, priority, available, transcribe });
+}, { signal });
+app.fileTransformer.registerTranscriptEngine({ name, priority, available, transcribe }, { signal });
 ```
 
 With `beatsTextLayer`, PDFs are always OCR'd, not only scans — for engines whose output is better
 than the embedded text. Core registers `tesseractEngine` with priority 0.
 
-> Engines cannot be unregistered; they stay after `unlink`. See "Not yet torn down" in
-> [module.md](module.md).
+Pass `{ signal }` (from `init(app, { signal })`) so the engine is removed automatically on `unlink`.
 
 ## Timeouts
 

@@ -74,7 +74,7 @@ password would reset the budget for guessing the second one.
 (`code: "step_up_required"`, plus the factors this user could use). Only factors with `stepUp`
 count, so `remember` and `login_as` never satisfy it.
 
-A verb that always needs it declares it; [`invoke()`](../core/lib/api/invoke.ts#L98) checks it after
+A verb that always needs it declares it; [`invoke()`](../core/lib/api/invoke.ts#L92) checks it after
 the access checks and before `execute`:
 
 ```ts

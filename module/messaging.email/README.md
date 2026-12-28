@@ -26,8 +26,8 @@ it in, not to the site.
 ## Verification
 
 Like [messaging.sms](../messaging.sms/#verification), with `address` instead of `number`:
-`POST messagingEmail/emails` with `{ address }` mails a six-digit code, `POST messagingEmail/emails/verify`
-with `{ address, code }` makes it the user's; `GET messagingEmail/emails`, `PUT …/email/<address>/main`
+`POST messaging.email/emails` with `{ address }` mails a six-digit code, `POST messaging.email/emails/verify`
+with `{ address, code }` makes it the user's; `GET messaging.email/emails`, `PUT …/email/<address>/main`
 and `DELETE …/email/<address>` complete it. [cms.cont.my.emails](../cms.cont.my.emails/) provides this
 flow to signed-in users.
 

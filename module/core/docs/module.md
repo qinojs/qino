@@ -113,8 +113,8 @@ The accessors are plain strings; create the directory where you write:
 
 ```ts
 const dir = mod.cache;
-await Deno.mkdir(dir, { recursive: true });
-await Deno.writeTextFile(dir + key + ".json", body);
+await fs.mkdir(dir);
+await fs.write(dir + key + ".json", body);
 ```
 
 Files in `data/<module>/pub/` are served at `Module.dataUrl` (`<appUrl>d.<rev>/<module>/`), like

@@ -1,6 +1,6 @@
 # ai
 
-**Goal.** ai replaces `ai`, rebuilt in logical layers:
+**Goal.** Built in logical layers:
 
 - a complete AI harness
 - simple, but brilliant
