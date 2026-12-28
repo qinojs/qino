@@ -11,6 +11,7 @@ await task.set(app, usrId, id, { done: true });
 await task.set(app, usrId, id, { parent_id: parentId }); // move it below parentId; 0 is the top
 await task.set(app, usrId, id, { usr_id: otherId });     // hand it to someone who may edit it
 await task.set(app, usrId, id, { start: "2027-01-13" }); // to be done then, not before
+await task.set(app, usrId, id, { prepend: "<p>Done so far: …</p>" }); // above the description, which stays
 await task.claim(app, usrId, id);          // take one nobody is responsible for; of several at once, one gets it
 await task.set(app, usrId, id, { repeat: "FREQ=YEARLY" }); // done then moves its due a year on
 await task.grant(app, usrId, id, grpId, task.EDIT);      // share it with a group of theirs, and the tasks below it; 0 takes it back
@@ -18,6 +19,8 @@ await task.people(app, usrId, id);         // who may edit it, and so be respons
 await task.depend(app, usrId, id, otherId); // blocked until the other one, anywhere, is done; false as the last takes it back
 await task.dependencies(app, usrId, id);   // the ones it depends on, open or done
 await task.tasks(app, usrId);              // the open ones they see, the due first, then the oldest
+await task.tasks(app, usrId, { search: "domain" }); // the ones with these words in the title or description
+await task.above(app, usrId, id);          // the ones above it, from the top down, and which have a description (noted)
 await task.remove(app, usrId, id);         // with the tasks below it
 await task.restore(app, usrId, id);        // and back again, for 30 days
 await task.recent(app, usrId);             // what changed last, by whom, from what to what: added, done, deleted and all, the latest first
@@ -68,7 +71,7 @@ not set comes from the nearest task above.
 
 `description` is HTML as the editor wrote it, stored as it is: whoever shows it sanitizes it.
 
-API (`/api/task`, signed-in users, the tasks they see): `GET tasks` (`?done`, `?parent_id`), `POST tasks`, `GET task/:task`,
+API (`/api/task`, signed-in users, the tasks they see): `GET tasks` (`?done`, `?parent_id`, `?search`; without the descriptions, `noted` tells if there is one), `POST tasks`, `GET task/:task` (with the ones `above` it),
 `PATCH task/:task`, `DELETE task/:task`, `POST task/:task/restore`, `GET tasks/recent`, `GET`/`POST task/:task/links`, `DELETE task/:task/links/:link`, `POST task/:task/claim`, `GET task/:task/dependencies`, `PUT`/`DELETE task/:task/dependencies/:dependency`, `GET task/:task/people`, `GET task/:task/access`, `PUT task/:task/access/:grp`, `GET stream` (server-sent events: a sign each time one of them
 changes, for the browser; `watch(fn, signal)` in `pub/watch.js` listens to it, one connection per page).
 
@@ -82,6 +85,8 @@ the most urgent first, in plain markup, `cms.cont.my.tasks.recent` what last hap
 Agents need nothing of their own here: a task has all it takes to follow what they do.
 
 - **What is done now** is the first open step below a task, **how far** it is the steps done, **what came out** a step's description.
+- **What to mind** may stand in a task above: `task_task_get` names those (`above`), as far as the agent sees them,
+  and which have a description (`noted`), to read once however many tasks below it one works on.
 - **A question** is a task below, with the one to answer responsible for it: it shows in their `cms.cont.my.tasks.focus`.
   They write the answer in its description and mark it done.
 - **Stuck?** Beside who is at a step stands when something last happened there.
@@ -92,7 +97,9 @@ Agents need nothing of their own here: a task has all it takes to follow what th
 What to tell an agent, e.g. in its `AGENTS.md` or `CLAUDE.md`:
 
 > Your tasks are in the qino MCP server. Work on those you are responsible for, or take one no one is (`usr_id` 0) with
-> `task_task_claim_post`; on a 409 pick another. Add your steps as tasks below it, mark each done as you finish it, with
+> `task_task_claim_post`; on a 409 pick another. Before you start, read it with `task_task_get`, and
+> each task above it (`above`) with `noted` 1 you have not read yet: what it says holds for yours too. Add your steps as tasks below it, mark each done as you finish it, with
 > what came out in its description. If you need a decision, add it as a task below and make the person who decides
 > responsible (`usr_id`), and let what waits for it depend on it (`task_task_dependencies_put`); go on once it is done, the answer is in its
-> description. Leave blocked tasks (`blocked` 1) and those whose `start` is yet to come. At the end mark the task itself done.
+> description. Leave blocked tasks (`blocked` 1) and those whose `start` is yet to come. At the end put what came out above its description (`prepend`)
+> and mark the task itself done.

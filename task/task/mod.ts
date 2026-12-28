@@ -1,4 +1,4 @@
-import { sql, unixTime } from "@qino/qino";
+import { sql, sqlSearch, unixTime } from "@qino/qino";
 
 import { KEPT, log, logged, WITHIN } from "./log.ts";
 import { next, remaining, valid } from "./repeat.ts";
@@ -17,11 +17,13 @@ export type Task = { id: number; parent_id: number; usr_id: number; title: strin
  * What a caller may change. `start` is a date, the task rests until then. `done` true stamps the time, on the open tasks below it too, false opens only it again;
  * `parent_id` moves it; `usr_id` hands it to who is responsible, someone who may edit it already, or 0 to no one;
  * `repeat` is an RRULE: done then moves its due, or its start without one, to the next time instead, the tasks below it untouched; empty for none.
- * `description` is HTML as the editor wrote it, stored as it is: sanitize it to show it. `priority` 0 to `HIGH`, `estimate` minutes.
+ * `description` is HTML as the editor wrote it, stored as it is: sanitize it to show it; `prepend` is put above the one there. `priority` 0 to `HIGH`, `estimate` minutes.
  */
-export type Change = { title?: string; description?: string; start?: string; due?: string; repeat?: string; priority?: number; estimate?: number; done?: boolean; parent_id?: number; usr_id?: number };
+export type Change = { title?: string; description?: string; prepend?: string; start?: string; due?: string; repeat?: string; priority?: number; estimate?: number; done?: boolean; parent_id?: number; usr_id?: number };
 /** A change as `recent()` tells it, with the task as it is now. */
 export type Recent = Entry & Pick<Task, "title" | "deleted"> & { noted: number };
+/** A task above another one, `noted` if it has a description. */
+export type Above = Pick<Task, "id" | "title"> & { noted: number };
 /** A task another one depends on; no title if the user may not see it. */
 export type Dependency = Pick<Task, "id" | "title" | "done">;
 /** A group's access to a task and the tasks below it. */
@@ -68,13 +70,14 @@ export function urgency(task: Task, byId: Map<number, Task> = new Map()): number
 
 /**
  * The tasks `usrId` sees, open ones by default: the due first, then the oldest. `due` keeps those due on these
- * dates, or without a due starting then, the end exclusive; `parent_id` those right below that task; `just` adds those done in the last `JUST` seconds.
+ * dates, or without a due starting then, the end exclusive; `parent_id` those right below that task; `search` those with all its words in the title or description; `just` adds those done in the last `JUST` seconds.
  */
-export const tasks = async (app: App, usrId: number, { done = false, just = false, due, parent_id }: { done?: boolean; just?: boolean; due?: { start: string; end: string }; parent_id?: number } = {}): Promise<Task[]> =>
+export const tasks = async (app: App, usrId: number, { done = false, just = false, due, parent_id, search = "" }: { done?: boolean; just?: boolean; due?: { start: string; end: string }; parent_id?: number; search?: string } = {}): Promise<Task[]> =>
   !usrId ? [] : app.db.query<Task>`${seen(usrId)}
     SELECT task.*, CASE WHEN ${BLOCKED} THEN 1 ELSE 0 END AS blocked FROM task WHERE id IN (SELECT id FROM seen) AND deleted = 0 AND ${done ? sql`done > 0` : just ? sql`(done = 0 OR done > ${unixTime() - JUST})` : sql`done = 0`}
       ${due ? sql`AND CASE WHEN due = '' THEN start ELSE due END >= ${due.start} AND CASE WHEN due = '' THEN start ELSE due END < ${due.end}` : sql``}
       ${parent_id !== undefined ? sql`AND parent_id = ${parent_id}` : sql``}
+      AND ${sqlSearch(search, ["title", "description"]).where}
     ORDER BY due = '', due, id`;
 
 /**
@@ -114,12 +117,24 @@ function day(start: string): string | undefined {
   }
 }
 
-/** A new task, `usrId` responsible for it, or `usr_id` if they may edit the parent. Resolves with its id; undefined if they may not edit the parent, or for a start or due unreadable. */
-export async function add(app: App, usrId: number, { title, start = "", due = "", parent_id = 0, usr_id = usrId }: Change & { title: string }): Promise<number | undefined> {
-  const at = stored(due), from = day(start);
-  if (at === undefined || from === undefined || await access(app, usrId, parent_id) < EDIT) return;
+/** A change with its start and due as stored; undefined for one unreadable, a rule the calendar can't repeat by, a priority beyond, or an estimate not in whole minutes. */
+function checked<T extends Change>(change: T): T | undefined {
+  const { repeat, priority, estimate } = change;
+  if (priority !== undefined && !(Number.isInteger(priority) && priority >= 0 && priority <= HIGH)) return;
+  if (estimate !== undefined && !(Number.isInteger(estimate) && estimate >= 0)) return;
+  if (repeat && !valid(repeat)) return;
+  const due = change.due === undefined ? undefined : stored(change.due), start = change.start === undefined ? undefined : day(change.start);
+  if (due === undefined && change.due !== undefined || start === undefined && change.start !== undefined) return;
+  return { ...change, ...(due !== undefined && { due }), ...(start !== undefined && { start }) };
+}
+
+/** A new task, `usrId` responsible for it, or `usr_id` if they may edit the parent. Resolves with its id; undefined if they may not edit the parent, or for a field `set()` refuses. */
+export async function add(app: App, usrId: number, { usr_id = usrId, parent_id = 0, ...change }: Omit<Change, "done" | "prepend"> & { title: string }): Promise<number | undefined> {
+  const fields = checked(change);
+  if (!fields || await access(app, usrId, parent_id) < EDIT) return;
+  const { title, description = "", start = "", due = "", repeat = "", priority = 0, estimate = 0 } = fields;
   const now = unixTime(), to = usr_id === usrId || await access(app, usr_id, parent_id) >= EDIT ? usr_id : usrId;
-  const id = Number(await app.db.table("task").insert({ usr_id: to, parent_id, title, description: "", start: from, due: at, repeat: "", priority: 0, estimate: 0, done: 0, created: now, created_by: usrId, changed: now, changed_by: usrId, deleted: 0 }));
+  const id = Number(await app.db.table("task").insert({ usr_id: to, parent_id, title, description, start, due, repeat, priority, estimate, done: 0, created: now, created_by: usrId, changed: now, changed_by: usrId, deleted: 0 }));
   log(app, usrId, id, { added: ["", 1] });
   return id;
 }
@@ -128,25 +143,13 @@ export async function add(app: App, usrId: number, { title, start = "", due = ""
  * Change a task, only the given fields. Resolves false if `usrId` may not edit it, or the new parent, or that lies
  * below it, if the one it is handed to may not edit it, for a start or due unreadable, a rule the calendar can't repeat by, a priority beyond, or an estimate not in whole minutes.
  */
-export async function set(app: App, usrId: number, id: number, { done, ...change }: Change): Promise<boolean> {
-  const was = await get(app, usrId, id);
-  if (!was) return false;
-  if (change.due !== undefined) {
-    const at = stored(change.due);
-    if (at === undefined) return false;
-    change.due = at;
-  }
-  if (change.start !== undefined) {
-    const at = day(change.start);
-    if (at === undefined) return false;
-    change.start = at;
-  }
-  const { parent_id, usr_id, repeat, priority, estimate } = change;
-  if (priority !== undefined && !(Number.isInteger(priority) && priority >= 0 && priority <= HIGH)) return false;
-  if (estimate !== undefined && !(Number.isInteger(estimate) && estimate >= 0)) return false;
+export async function set(app: App, usrId: number, id: number, { done, prepend, ...fields }: Change): Promise<boolean> {
+  const was = await get(app, usrId, id), change = checked(fields);
+  if (!was || !change) return false;
+  if (prepend) change.description = prepend + (change.description ?? was.description ?? "");
+  const { parent_id, usr_id, repeat } = change;
   if (parent_id !== undefined && (await access(app, usrId, parent_id) < EDIT || await below(app, parent_id, id))) return false;
   if (usr_id && usr_id !== usrId && await access(app, usr_id, id) < EDIT) return false;
-  if (repeat && !valid(repeat)) return false;
   const now = unixTime(), by = { changed: now, changed_by: usrId };
   if (done) {
     // a repeating task comes back at its next time; once its rule ends, it is done
@@ -165,9 +168,9 @@ export async function set(app: App, usrId: number, id: number, { done, ...change
   }
   await app.db.table("task").update({ id, ...change, ...(done !== undefined && { done: done ? now : 0 }), ...by });
   // what its maker fills in right after is still part of adding it
-  const fields = was.created_by === usrId && was.created > now - WITHIN ? {} : Object.fromEntries(Object.entries(change)
+  const noted = was.created_by === usrId && was.created > now - WITHIN ? {} : Object.fromEntries(Object.entries(change)
     .filter(([, to]) => to !== undefined).map(([field, to]) => [field, [was[field as keyof Task], to]]));
-  log(app, usrId, id, { ...fields, ...(done !== undefined && { done: [was.done && 1, done && 1] }) });
+  log(app, usrId, id, { ...noted, ...(done !== undefined && { done: [was.done && 1, done && 1] }) });
   if (done) {
     const ids = await under(app, id);
     if (ids.length) await app.db.exec`UPDATE task SET done = ${now}, changed = ${now}, changed_by = ${usrId} WHERE done = 0 AND deleted = 0 AND ${sql.in("id", ids)}`;
@@ -222,6 +225,18 @@ export async function depend(app: App, usrId: number, id: number, otherId: numbe
 export async function get(app: App, usrId: number, id: number): Promise<Task | undefined> {
   if (!id || !usrId) return;
   return app.db.row<Task>`${up(id)} SELECT * FROM task WHERE id = ${id} AND ${highest(usrId)} >= ${EDIT}`;
+}
+
+/** The tasks above a task, from the top down, as far as `usrId` sees them: what their descriptions say holds for it too. */
+export async function above(app: App, usrId: number, id: number): Promise<Above[]> {
+  if (!id || !usrId) return [];
+  const rows = await app.db.query<Above & { parent_id: number; reached: number }>`${up(id)} SELECT id, parent_id, title, CASE WHEN description <> '' THEN 1 ELSE 0 END AS noted,
+      CASE WHEN usr_id = ${usrId} OR id IN (SELECT task_id FROM task_access WHERE grp_id IN (${groups(usrId)})) THEN 1 ELSE 0 END AS reached
+    FROM task WHERE id IN (SELECT id FROM up)`;
+  const byId = new Map(rows.map((row) => [Number(row.id), row])), line = [];
+  for (let row = byId.get(id); row; row = byId.get(Number(row.parent_id))) line.unshift(row);
+  const from = line.findIndex((row) => Number(row.reached)); // access reaches down from there
+  return from < 0 ? [] : line.slice(from, -1).map(({ id, title, noted }) => ({ id, title, noted }));
 }
 
 /** Delete a task and the tasks below it: gone from every list, to `restore()` for `KEEP`. Resolves false if `usrId` may not edit it. */

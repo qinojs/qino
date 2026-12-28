@@ -72,6 +72,55 @@ test("api: add, share with a group, hand over, and the group member edits", asyn
   }
 });
 
+test("api: made in one go, found by words, read with what the ones above say, and reported on", async () => {
+  const dir = await fs.tempDir() + "/";
+  const app = new App({ db: "sqlite::memory:", dir });
+  app.stores.add(new URL("../../../module/store.json", import.meta.url));
+  const store = app.stores.add(new URL("../../store.json", import.meta.url));
+  try {
+    await app.init();
+    await store.install("task");
+    // deno-lint-ignore no-explicit-any
+    const as = async (userId: number, method: string, path: string, input?: Record<string, unknown>): Promise<any> =>
+      requestStorage.run(await testContext({ url: "https://site.test/", app, userId, set: { app } }), () => invoke(api, method, path, input));
+    for (const id of [7, 8]) {
+      await app.db.table("usr").insert({ id, username: `u${id}` });
+      await app.db.table("usr_grp").insert({ usr_id: id, grp_id: 3 });
+    }
+    const { id: top } = await as(7, "POST", "/tasks", { title: "Customers", description: "<p>private</p>" });
+    const { id: site } = await as(7, "POST", "/tasks", { title: "Site", description: "<p>Confidential</p>", parent_id: top });
+    await as(7, "PUT", `/task/${site}/access/3`, { access: 2 });
+    const { id } = await as(7, "POST", "/tasks", { title: "Offer", description: "<p>Ask first</p>", parent_id: site, usr_id: 8, priority: 67, estimate: 30, due: "2999-01-01" });
+
+    const task = await as(7, "GET", `/task/${id}`);
+    assertEquals([task.usr_id, task.priority, task.estimate, task.due, task.description], [8, 67, 30, "2999-01-01", "<p>Ask first</p>"]);
+    assertEquals(task.above, [{ id: top, title: "Customers", noted: 1 }, { id: site, title: "Site", noted: 1 }]);
+    // only as far up as one sees
+    assertEquals((await as(8, "GET", `/task/${id}`)).above.map((t: { title: string }) => t.title), ["Site"]);
+    assertEquals((await as(7, "GET", `/task/${top}`)).above, []);
+
+    // no one is handed a task they could not see, and none is made for a field unreadable
+    await assertRejects(() => as(7, "POST", "/tasks", { title: "x", usr_id: 8 }));
+    await assertRejects(() => as(7, "POST", "/tasks", { title: "x", usr_id: 0 }));
+    await assertRejects(() => as(7, "POST", "/tasks", { title: "x", parent_id: top, usr_id: 8 }));
+    await assertRejects(() => as(7, "POST", "/tasks", { title: "x", priority: 101 }));
+    const { id: free } = await as(7, "POST", "/tasks", { title: "Free", parent_id: site, usr_id: 0 });
+    assertEquals((await as(8, "GET", `/task/${free}`)).usr_id, 0);
+
+    const found = async (userId: number, search: string) => (await as(userId, "GET", "/tasks", { search })).map((t: { title: string }) => t.title);
+    assertEquals([await found(7, "FIRST offer"), await found(7, "confidential"), await found(8, "private"), await found(7, "offer nothing")], [["Offer"], ["Site"], [], []]);
+    const list = await as(7, "GET", "/tasks");
+    assertEquals(list.map((t: Record<string, unknown>) => [t.title, t.noted, "description" in t]), [["Offer", 1, false], ["Customers", 1, false], ["Site", 1, false], ["Free", 0, false]]);
+
+    await as(8, "PATCH", `/task/${id}`, { prepend: "<p>Sent</p>", done: true });
+    const done = await as(7, "GET", `/task/${id}`);
+    assertEquals([done.description, done.done > 0], ["<p>Sent</p><p>Ask first</p>", true]);
+  } finally {
+    await app.db.close();
+    await fs.remove(dir, { recursive: true });
+  }
+});
+
 test("api: every route is a tool of its own name, the list and a task too", () => {
   const names = toTools({ task: api }).map((t) => t.name);
   assertEquals(names.includes("task_tasks_get") && names.includes("task_task_get"), true);

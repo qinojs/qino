@@ -1,6 +1,6 @@
 import { Access, ApiError, Output, s } from "@qino/qino";
 
-import { access, add, claim, depend, dependencies, EDIT, forget, get, grant, grants, people, purge, recent, remove, restore, set, tasks } from "./mod.ts";
+import { above, access, add, claim, depend, dependencies, EDIT, forget, get, grant, grants, people, purge, recent, remove, restore, set, tasks } from "./mod.ts";
 import { dropGuest, guest, host, link, links, PATH, unlink } from "./links.ts";
 
 import type { ApiTree, App, Ctx, DbEvents, Params } from "@qino/qino";
@@ -14,6 +14,13 @@ export const cron = { purge: { every: "day", at: { hour: 4 }, jitter: 3600, run:
 const start = s.optional(s.string()).describe("Not before: a date (2026-12-24), for what is to be done then and not earlier; empty for any time");
 const due = s.optional(s.string()).describe("By when: a date (2026-12-24) or a timestamp; empty for none");
 const parent_id = s.optional(s.number()).describe("The task it is part of; 0 for the top");
+const description = s.optional(s.string()).describe("What there is to it, as HTML");
+const repeat = s.optional(s.string()).describe("How it comes back, an RRULE (RFC 5545) such as FREQ=WEEKLY;BYDAY=MO; empty for once");
+const priority = s.optional(s.number()).describe("How much it matters, 0 (not set) to 100: low 33, medium 67, high 100, or any in between");
+const estimate = s.optional(s.number()).describe("How long it takes, in minutes; 0 not estimated");
+const usr_id = s.optional(s.number()).describe("The user responsible for it, one who may edit it; 0 for no one");
+/** The given ones of `fields`. */
+const given = (fields: Params) => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
 const ENC = new TextEncoder();
 /** How often an idle stream gives a sign of life, in ms: Bun closes a connection idle for 10 s. */
 const KEEPALIVE = 8000;
@@ -24,21 +31,28 @@ const notFound = () => new ApiError(404, "Not found");
 export const api: ApiTree = {
   tasks: {
     get: {
-      description: "The open tasks the current user sees: their own, the ones shared with their groups, and the tasks below them; the due first. blocked: 1 if it depends on one still open; one with a start yet to come rests until then",
+      description: `The open tasks the current user sees: their own, the ones shared with their groups, and the tasks below them; the due first. "blocked": 1 if it depends on one still open; one with a start yet to come rests until then. Descriptions are left out; "noted": 1 means the task has one, get the task to read it`,
       query: s.object({
         done: s.optional(s.boolean()).describe("The done ones instead"),
         parent_id: s.optional(s.number()).describe("Only those right below this task; 0 for the top"),
+        search: s.optional(s.string()).describe("Only those with all these words in the title or description"),
       }),
       access: Access.USER,
-      execute: ({ done, parent_id }: Params, ctx: Ctx) => tasks(ctx.app, ctx.userId, { done: done as boolean, parent_id: parent_id as number }),
+      execute: async ({ done, parent_id, search }: Params, ctx: Ctx) =>
+        (await tasks(ctx.app, ctx.userId, { done: done as boolean, parent_id: parent_id as number, search: search as string }))
+          .map(({ description, ...task }) => ({ ...task, noted: description ? 1 : 0 })),
     },
     post: {
-      description: "Add a task, the current user responsible for it: no need to claim it. The steps of a task go below it. To ask someone something, add it as a task below and make them responsible: the answer is in its description once it is done",
+      description: "Add a task, the current user responsible for it unless usr_id tells another: no need to claim it. The steps of a task go below it. To ask someone something, add it as a task below and make them responsible: the answer is in its description once it is done",
       access: Access.USER,
-      input: s.object({ title: s.string(), start, due, parent_id }),
-      execute: async ({ title, start, due, parent_id }: Params, ctx: Ctx) => {
-        const id = await add(ctx.app, ctx.userId, { title: String(title), start: start as string, due: due as string, parent_id: parent_id as number, usr_id: await host(ctx) });
+      input: s.object({ title: s.string(), description, start, due, parent_id, repeat, priority, estimate, usr_id }),
+      execute: async ({ title, description, start, due, parent_id, repeat, priority, estimate, usr_id }: Params, ctx: Ctx) => {
+        const { app, userId } = ctx, to = usr_id === undefined ? userId : Number(usr_id), parent = Number(parent_id ?? 0);
+        // at the top only its maker sees it yet
+        if (to !== userId && (!parent || to && await access(app, to, parent) < EDIT)) throw new ApiError(400, "usr_id: only someone who may edit the task above, or 0 below one");
+        const id = await add(app, userId, { ...given({ description, start, due, repeat, priority, estimate }), title: String(title), parent_id: parent, usr_id: usr_id === undefined ? await host(ctx) : userId });
         if (!id) throw notFound();
+        if (to !== userId) await set(app, userId, id, { usr_id: to }); // handed over, for who listens to that
         return { id };
       },
     },
@@ -74,27 +88,23 @@ export const api: ApiTree = {
     ":task": {
       paramSchema: s.number(),
       get: {
-        description: "A task, open or done",
+        description: `A task, open or done. "above" lists its parent tasks, from the top down. Their descriptions apply to this task too: before working on it, read every parent with "noted": 1 (it has a description) that you haven't read yet`,
         access: Access.USER,
         execute: async ({ task }: Params, ctx: Ctx) => {
-          const row = await get(ctx.app, ctx.userId, Number(task));
+          const [row, line] = await Promise.all([get(ctx.app, ctx.userId, Number(task)), above(ctx.app, ctx.userId, Number(task))]);
           if (!row) throw notFound();
-          return row;
+          return { ...row, above: line };
         },
       },
       patch: {
         description: "Change a task; only the given fields. done: true marks it done, or moves a repeating one's due, or start, to its next time; false opens it again; parent_id moves it",
         access: Access.USER,
         input: s.object({
-          title: s.optional(s.string()), start, due, done: s.optional(s.boolean()), parent_id,
-          description: s.optional(s.string()).describe("What there is to it, as HTML"),
-          repeat: s.optional(s.string()).describe("How it comes back, an RRULE (RFC 5545) such as FREQ=WEEKLY;BYDAY=MO; empty for once"),
-          priority: s.optional(s.number()).describe("How much it matters, 0 (not set) to 100: low 33, medium 67, high 100, or any in between"),
-          estimate: s.optional(s.number()).describe("How long it takes, in minutes; 0 not estimated"),
-          usr_id: s.optional(s.number()).describe("The user responsible for it, one who may edit it; 0 for no one"),
+          title: s.optional(s.string()), description, start, due, done: s.optional(s.boolean()), parent_id, repeat, priority, estimate, usr_id,
+          prepend: s.optional(s.string()).describe("HTML to put above the description, what is there stays: for a report"),
         }),
-        execute: async ({ task, title, description, start, due, done, parent_id, usr_id, repeat, priority, estimate }: Params, ctx: Ctx) => {
-          const change = Object.fromEntries(Object.entries({ title, description, start, due, done, parent_id, usr_id, repeat, priority, estimate }).filter(([, v]) => v !== undefined));
+        execute: async ({ task, title, description, prepend, start, due, done, parent_id, usr_id, repeat, priority, estimate }: Params, ctx: Ctx) => {
+          const change = given({ title, description, prepend, start, due, done, parent_id, usr_id, repeat, priority, estimate });
           if (!await set(ctx.app, ctx.userId, Number(task), change)) throw notFound();
           return { ok: true };
         },
