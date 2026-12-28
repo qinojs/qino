@@ -812,288 +812,288 @@ export async function importWxr(
     const batch = ordered.slice(batchStart, batchStart + ITEM_BATCH);
     await runBatch(async () => {
       for (const item of batch) {
-    const isPublishedOrFuture = item.status === "publish" || item.status === "future";
-    const visible = isPublishedOrFuture && item.type !== "post";
-    const targetParent = (item.origParent && pageByOrigId.get(item.origParent)) || parent;
-    const lang = app.languages.all.includes(item.lang) ? item.lang : targetLang;
-    const group = lang === item.lang && item.translations;
-    const existingId = item.origId ? prevPage.get(item.origId) : undefined;
-    if (existingId) {
-      const existing = await cm.node(existingId);
-      if (group && !translated.has(group)) {
-        translated.set(group, existing);
-        const flex = await existing.cont("main", "cms.cont.flexible");
-        const texts = textsOf.getOrInsertComputed(existing, () => []);
-        const forms = formsOf.getOrInsertComputed(existing, () => []);
-        const pageReusables = reusablesOf.getOrInsertComputed(existing, () => []);
-        const collectBlocks = async (container: Node) => {
-          for (const child of (await container.conts()).values()) {
-            if (child.vs.module === "cms.cont.text") texts.push(child);
-            else if (child.vs.module === "cms.cont.form") forms.push(child);
-            else if (child.vs.module === "cms.cont.wp.reusable") pageReusables.push(child);
-            else await collectBlocks(child);
+        const isPublishedOrFuture = item.status === "publish" || item.status === "future";
+        const visible = isPublishedOrFuture && item.type !== "post";
+        const targetParent = (item.origParent && pageByOrigId.get(item.origParent)) || parent;
+        const lang = app.languages.all.includes(item.lang) ? item.lang : targetLang;
+        const group = lang === item.lang && item.translations;
+        const existingId = item.origId ? prevPage.get(item.origId) : undefined;
+        if (existingId) {
+          const existing = await cm.node(existingId);
+          if (group && !translated.has(group)) {
+            translated.set(group, existing);
+            const flex = await existing.cont("main", "cms.cont.flexible");
+            const texts = textsOf.getOrInsertComputed(existing, () => []);
+            const forms = formsOf.getOrInsertComputed(existing, () => []);
+            const pageReusables = reusablesOf.getOrInsertComputed(existing, () => []);
+            const collectBlocks = async (container: Node) => {
+              for (const child of (await container.conts()).values()) {
+                if (child.vs.module === "cms.cont.text") texts.push(child);
+                else if (child.vs.module === "cms.cont.form") forms.push(child);
+                else if (child.vs.module === "cms.cont.wp.reusable") pageReusables.push(child);
+                else await collectBlocks(child);
+              }
+            };
+            await collectBlocks(flex);
           }
-        };
-        await collectBlocks(flex);
-      }
-      pageByOrigId.set(item.origId, existing);
-      pageOf.set(item, existing);
-      pageLangs.getOrInsertComputed(existing, () => new Set()).add(lang);
-      pageIds.add(existing.id);
-      if (!frontPage && item.type === "page" && item.status === "publish" && isBaseHttp && item.link.replace(/\/*$/, "/") === base) {
-        frontPage = { item, page: existing };
-      }
-      continue;
-    }
-    const original = group ? translated.get(group) : undefined;
-    const seo = seoMeta(item.meta);
-    // a page WordPress leaves to a plugin (the shop, the posts page, the cart) is empty or only the plugin's
-    // shortcode, with no blocks and no fields of its own (ACF refers to them by "field_…" keys): the site's page of that
-    // title is it; one that only a plugin fills, Qino has no use for
-    const fields = Object.values(item.meta).some((value) => value.startsWith("field_"));
-    if (!original && item.type === "page" && !fields && !withoutWoo(item.rawContent).replace(/<!--\s*\/?wp:shortcode\s*-->/g, "").trim()) {
-      const wooMod = /\[woocommerce_cart\b|wp:woocommerce\/cart\b/.test(item.rawContent) ? "cms.cont.shop.cart"
-        : /\[woocommerce_checkout\b|wp:woocommerce\/checkout\b/.test(item.rawContent) ? "cms.cont.shop.address"
-        : /\[woocommerce_my_account\b/.test(item.rawContent) ? "cms.cont.shop.my.orders" : "";
-      let same = wooMod ? await (await cm.nodeByModule(wooMod))?.page() : undefined;
-      if (!same) {
-        if (dirtyParents.has(targetParent.id)) {
-          await clearDirtyParents();
-          parent = await cm.node(parentPageId);
-        }
-        same = await titled(await cm.node(targetParent.id), item.title, lang);
-      }
-      if (same) {
-        if (group) translated.set(group, same);
-        if (item.origId) pageByOrigId.set(item.origId, same);
-        pageOf.set(item, same);
-        await keepLink(item, same);
-        continue;
-      }
-      if (item.rawContent.trim()) continue;
-      empty.push(item);
-    }
-    const page = original ?? await createNode(targetParent, {
-      access: isPublishedOrFuture ? 1 : 0,
-      visible,
-      online_start: item.pubDate || 0,
-      searchable: isPublishedOrFuture && !item.password && !seo.noindex,
-    });
-    if (group && !original) translated.set(group, page);
-    if (item.origId) pageByOrigId.set(item.origId, page);
-    if (!original) pageOf.set(item, page);
-    pageLangs.getOrInsertComputed(page, () => new Set()).add(lang);
-    if (item.skippedWidgets.length) {
-      const entry = skippedWidgets.getOrInsertComputed(page.id, () => ({ title: item.title, widgets: new Set() }));
-      for (const w of item.skippedWidgets) entry.widgets.add(w);
-    }
-    if (item.password && !original) await setPagePassword(app, page.id, item.password);
-    await page.title(lang, item.title);
-    if (item.slug) {
-      // an address the site uses already stays its own: the page keeps the generated one (unless it replaces its holder, below)
-      const slug = decodePath(item.slug);
-      const prefix = targetParent !== parent ? (await targetParent.urlSeo(lang)).replace(/\/+$/, "") : lang;
-      const url = `${prefix || lang}/${slug}`;
-      const holder = Number(await app.db.one`SELECT page_id FROM page_url WHERE url = ${url} AND page_id <> ${page.id}`);
-      if (holder) taken.getOrInsertComputed(page, () => []).push({ lang, url, holder });
-      else await page.urlSet(lang, { url, custom: 1 }).catch(() => {});
-    }
-    if (!original) await app.db.exec`DELETE FROM page_redirect WHERE redirect = ${String(page.id)}`;
-    await keepLink(item, page);
-    if (!frontPage && item.type === "page" && item.status === "publish" && isBaseHttp && item.link.replace(/\/*$/, "/") === base) {
-      frontPage = { item, page };
-    }
-    if (seo.description || item.excerpt) await page.text("_description", lang, seo.description || item.excerpt);
-    if (seo.title) await page.text("_title", lang, seo.title);
-    if (seo.shareTitle) await page.text("_share_title", lang, seo.shareTitle);
-    if (seo.shareDescription) await page.text("_share_description", lang, seo.shareDescription);
-    if (!original && acf && item.type !== (visible ? "page" : "post")) await app.db.table("wp_acf_post").insert({ page_id: page.id, post_type: item.type });
-    let pageFlex: Node | undefined;
-    {
-      const flex = await page.cont("main", "cms.cont.flexible");
-      pageFlex = flex;
-      if (!flex.settings.__inited()) await flex.set("settings", JSON.stringify({ ...flex.vs.settings ? JSON.parse(String(flex.vs.settings)) : {}, __inited: true })); // the flexible would add a starter of its own
-      const parents = [{ node: flex, name: "" }];
-      // the original's text, form, and reusable blocks, in order; a translation fills them first
-      const texts = textsOf.getOrInsertComputed(page, () => []);
-      const pageForms = formsOf.getOrInsertComputed(page, () => []);
-      const pageReusables = reusablesOf.getOrInsertComputed(page, () => []);
-      let next = 0, formNext = 0, reusableNext = 0;
-      // the title on top, as WordPress themes show it; posts with their date and author
-      const date = item.type === "post" && item.pubDate ? new Date(item.pubDate * 1000) : undefined;
-      const author = item.author ? authors.get(item.author) : undefined;
-      const authorName = author?.name || item.author;
-      const byline = item.type === "post" ? [
-        date ? `<time datetime="${date.toISOString()}">${hee(date.toLocaleDateString(lang, { dateStyle: "long" }))}</time>` : "",
-        authorName ? hee(authorName) : "",
-      ].filter(Boolean).join(" · ") : "";
-      let heading = `<h1>${hee(item.title)}</h1>` + (byline ? `<p>${byline}</p>` : "");
-      // a WXR of our own export carries that title already
-      const own = new RegExp(`^\\s*${RegExp.escape(`<h1>${hee(item.title)}</h1>`)}(\\s*<p><time [^>]*>[^<]*</time>(?: · [^<]*)?</p>)?`);
-      const addReusable = async (refId: number) => {
-        const src = reusables.get(refId);
-        if (!src) return;
-        const html = rewriteUrls(galleries(captions(builderShortcodes(cleanGutenbergHtml(src.rawContent), attachments, urlRewrites)), attachments, urlRewrites));
-        if (!hasReusable) return addText(html);
-        if (original) {
-          const existing = pageReusables[reusableNext++];
-          const existingSlug = existing ? String(existing.settings.slug() || "") : "";
-          const blockPage = existingSlug ? await cm.nodeByPath(["system", "reusable", existingSlug]) : undefined;
-          if (blockPage) {
-            await blockPage.title(lang, src.title || existingSlug);
-            const rFlex = await blockPage.cont("main", "cms.cont.flexible");
-            const rText = [...(await rFlex.conts()).values()].find((c) => c.vs.module === "cms.cont.text")
-              ?? await rFlex.createCont({ module: "cms.cont.text" });
-            await rText.text("main", lang, html);
+          pageByOrigId.set(item.origId, existing);
+          pageOf.set(item, existing);
+          pageLangs.getOrInsertComputed(existing, () => new Set()).add(lang);
+          pageIds.add(existing.id);
+          if (!frontPage && item.type === "page" && item.status === "publish" && isBaseHttp && item.link.replace(/\/*$/, "/") === base) {
+            frontPage = { item, page: existing };
           }
-          return;
+          continue;
         }
-        let synced = syncedReusableByOrigId.get(refId);
-        if (!synced) {
-          const slug = src.slug || `block-${refId}`;
-          const block = await ensureReusableBlock(app, slug, src.title || slug, html, lang);
-          synced = { slug: String(block.vs.name ?? slug), block };
-          syncedReusableByOrigId.set(refId, synced);
-        }
-        const cont = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.wp.reusable");
-        await cont.settings.slug(synced.slug);
-        pageReusables.push(cont);
-      };
-      const addText = async (raw: string): Promise<void> => {
-        // synced reusable block (`<!-- wp:block {"ref":123} /-->`)
-        const reusable = reusables.size ? raw.match(/<!--\s*wp:block\s+\{[^}]*"ref"\s*:\s*(\d+)[^}]*\}\s*\/-->/) : null;
-        if (reusable && reusables.has(Number(reusable[1]))) {
-          await addText(raw.slice(0, reusable.index));
-          await addReusable(Number(reusable[1]));
-          return addText(raw.slice(reusable.index! + reusable[0].length));
-        }
-        // a Contact Form 7 shortcode becomes a form of its own, a video (YouTube, Vimeo) a video block, between the texts around it
-        const shortcode = forms.size ? raw.match(/\[contact-form-7\s[^\]]*?id="([^"]+)"[^\]]*\]/) : null;
-        if (shortcode && forms.has(shortcode[1])) {
-          await addText(raw.slice(0, shortcode.index));
-          await addForm(forms.get(shortcode[1])!);
-          return addText(raw.slice(shortcode.index! + shortcode[0].length));
-        }
-        const embed = findEmbed(raw);
-        if (embed) {
-          await addText(raw.slice(0, embed.index));
-          if (original) { /* the original has it */ }
-          else if (videoEmbed(embed.url)) {
-            const block = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.video.embed");
-            await block.settings.url(embed.url);
+        const original = group ? translated.get(group) : undefined;
+        const seo = seoMeta(item.meta);
+        // a page WordPress leaves to a plugin (the shop, the posts page, the cart) is empty or only the plugin's
+        // shortcode, with no blocks and no fields of its own (ACF refers to them by "field_…" keys): the site's page of that
+        // title is it; one that only a plugin fills, Qino has no use for
+        const fields = Object.values(item.meta).some((value) => value.startsWith("field_"));
+        if (!original && item.type === "page" && !fields && !withoutWoo(item.rawContent).replace(/<!--\s*\/?wp:shortcode\s*-->/g, "").trim()) {
+          const wooMod = /\[woocommerce_cart\b|wp:woocommerce\/cart\b/.test(item.rawContent) ? "cms.cont.shop.cart"
+            : /\[woocommerce_checkout\b|wp:woocommerce\/checkout\b/.test(item.rawContent) ? "cms.cont.shop.address"
+            : /\[woocommerce_my_account\b/.test(item.rawContent) ? "cms.cont.shop.my.orders" : "";
+          let same = wooMod ? await (await cm.nodeByModule(wooMod))?.page() : undefined;
+          if (!same) {
+            if (dirtyParents.has(targetParent.id)) {
+              await clearDirtyParents();
+              parent = await cm.node(parentPageId);
+            }
+            same = await titled(await cm.node(targetParent.id), item.title, lang);
           }
-          else if (/^https?:\/\//.test(embed.url)) await addText(`<p><a href="${hee(embed.url)}">${hee(embed.url)}</a></p>`);
-          return addText(raw.slice(embed.index + embed.length));
-        }
-        let body = heading + galleries(captions(builderShortcodes(cleanGutenbergHtml(raw), attachments, urlRewrites)), attachments, urlRewrites).replace(heading ? own : /^$/, "");
-        if (!body.replace(/<p>\s*<\/p>/g, "").trim()) return;
-        heading = "";
-        body = rewriteUrls(body);
-        recordShortcodes(page.id, item.title, body);
-        // top level: a section, the shape of a page in cms.layout.standard.2 (gives the content its width)
-        let textBlock = original && texts[next++];
-        if (!textBlock) {
-          textBlock = parents.length === 1
-            ? await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.text")
-            : await parents.at(-1)!.node.createCont({ module: "cms.cont.text" });
-          if (!original) texts.push(textBlock);
-        }
-        await textBlock.text("main", lang, body);
-      };
-      const addForm = async (template: string) => {
-        const { fields: list, submit } = cf7Fields(template);
-        let form = original ? pageForms[formNext++] : undefined;
-        if (!form) {
-          if (original) return;
-          form = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.form");
-          pageForms.push(form);
-        }
-        const fields = await form.cont("main", "cms.cont.form.fields");
-        const existingOrder = original ? String(fields.settings.field_order() ?? "").split(",").filter(Boolean) : [];
-        for (let i = 0; i < list.length; i++) {
-          const f = list[i];
-          const fieldName = original ? (existingOrder.includes(f.name) ? f.name : existingOrder[i] ?? f.name) : f.name;
-          if (!original) {
-            await fields.settings.fields[fieldName]({ type: f.type, required: f.required, ...(f.autocomplete && { autocomplete: f.autocomplete }) });
-          }
-          await fields.text(fieldName + "_title", lang, f.label);
-          if (f.options.length) await fields.text(fieldName + "_options", lang, f.options.join("\n"));
-        }
-        if (!original) await fields.settings.field_order(list.map((f) => f.name).join(","));
-        if (submit) await form.text("button_submit", lang, submit);
-      };
-      let pos = 0;
-      if (!original && groups.length && app.modules.get("cms.cont.wp.acf")) {
-        const comments = /<!--\s*(\/?)wp:(acf\/[\w-]+)\s*({(?:(?!-->)[\s\S])*?})?\s*(\/?)-->/g;
-        for (const match of item.rawContent.matchAll(comments)) {
-          const [, close, name, json, single] = match;
-          if (close) {
-            if (parents.at(-1)!.name !== name) continue;
-            await addText(item.rawContent.slice(pos, match.index));
-            parents.pop();
-            pos = match.index + match[0].length;
+          if (same) {
+            if (group) translated.set(group, same);
+            if (item.origId) pageByOrigId.set(item.origId, same);
+            pageOf.set(item, same);
+            await keepLink(item, same);
             continue;
           }
-          const assigned = groups.filter(g => matchesBlock(g, name, item.type));
-          if (!assigned.length) continue;
-          let parsed;
-          try { parsed = JSON.parse(json || "{}"); }
-          catch { continue; }
-          const { data, ...attrs } = parsed;
-          const usePostMeta = parents.length === 1 && !Object.keys(data ?? {}).length &&
-            assigned.some(g => valueFields(g.fields).some(f => f.name && item.meta["_" + f.name] === f.key));
-          attrs.name = name;
-          await addText(item.rawContent.slice(pos, match.index));
-          const block = single ? attrs : { blockName: name, attrs };
-          const cont = await parents.at(-1)!.node.createCont({
-            module: "cms.cont.wp.acf",
-            settings: { group: assigned[0].key, block: JSON.stringify(block), usePostMeta },
-          });
-          if (!single) parents.push({ node: cont, name });
-          if (!usePostMeta) blocks.set(cont, { assigned, data: data ?? {} });
-          pos = match.index + match[0].length;
+          if (item.rawContent.trim()) continue;
+          empty.push(item);
         }
-      }
-      await addText(item.rawContent.slice(pos));
-    }
-    const thumbFileId = item.thumbnailId ? fileByOrigId.get(item.thumbnailId) : undefined;
-    if (thumbFileId && !original) {
-      await page.addFile(await app.dbFiles.file(thumbFileId), "img");
-    }
-    const authorId = item.author ? users.get(authors.get(item.author)?.id ?? 0) : undefined;
-    if (item.sticky || authorId) {
-      await upsertPageMeta(app, page.id, { ...(item.sticky && { sticky: true }), ...(authorId && { authorId }) });
-    }
-    for (const term of item.terms) {
-      const key = slugify(term.taxonomy) + ":" + slugify(term.slug);
-      const termId = bySlug.get(key) ?? await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug });
-      bySlug.set(key, termId);
-      await assignTerm(app, page.id, termId);
-      termCount++;
-    }
-    if (hasComments && item.comments.length) {
-      const idMap = new Map<number, number>();
-      for (const c of item.comments) {
-        const newId = Number(await app.db.table("wp_comment").insert({
-          page_id: page.id,
-          parent_id: idMap.get(c.origParent) ?? 0,
-          usr_id: 0,
-          author_name: c.author.slice(0, 120),
-          author_email: c.email.slice(0, 200),
-          body: c.body.slice(0, 4000),
-          status: c.approved ? "approved" : "pending",
-          created: c.created,
-        }));
-        if (c.origId) idMap.set(c.origId, newId);
-        commentCount++;
-      }
-      const flex = pageFlex ?? await page.cont("main", "cms.cont.flexible");
-      if (app.modules.get("cms.cont.wp.comments") && !(await flex.conts()).values().some((c) => c.vs.module === "cms.cont.wp.comments")) {
-        await flex.createCont({ module: "cms.cont.wp.comments" });
-      }
-    }
-    if (!original) { pageIds.add(page.id); importedCount++; }
-    await remember("page", item.origId, page.id);
+        const page = original ?? await createNode(targetParent, {
+          access: isPublishedOrFuture ? 1 : 0,
+          visible,
+          online_start: item.pubDate || 0,
+          searchable: isPublishedOrFuture && !item.password && !seo.noindex,
+        });
+        if (group && !original) translated.set(group, page);
+        if (item.origId) pageByOrigId.set(item.origId, page);
+        if (!original) pageOf.set(item, page);
+        pageLangs.getOrInsertComputed(page, () => new Set()).add(lang);
+        if (item.skippedWidgets.length) {
+          const entry = skippedWidgets.getOrInsertComputed(page.id, () => ({ title: item.title, widgets: new Set() }));
+          for (const w of item.skippedWidgets) entry.widgets.add(w);
+        }
+        if (item.password && !original) await setPagePassword(app, page.id, item.password);
+        await page.title(lang, item.title);
+        if (item.slug) {
+          // an address the site uses already stays its own: the page keeps the generated one (unless it replaces its holder, below)
+          const slug = decodePath(item.slug);
+          const prefix = targetParent !== parent ? (await targetParent.urlSeo(lang)).replace(/\/+$/, "") : lang;
+          const url = `${prefix || lang}/${slug}`;
+          const holder = Number(await app.db.one`SELECT page_id FROM page_url WHERE url = ${url} AND page_id <> ${page.id}`);
+          if (holder) taken.getOrInsertComputed(page, () => []).push({ lang, url, holder });
+          else await page.urlSet(lang, { url, custom: 1 }).catch(() => {});
+        }
+        if (!original) await app.db.exec`DELETE FROM page_redirect WHERE redirect = ${String(page.id)}`;
+        await keepLink(item, page);
+        if (!frontPage && item.type === "page" && item.status === "publish" && isBaseHttp && item.link.replace(/\/*$/, "/") === base) {
+          frontPage = { item, page };
+        }
+        if (seo.description || item.excerpt) await page.text("_description", lang, seo.description || item.excerpt);
+        if (seo.title) await page.text("_title", lang, seo.title);
+        if (seo.shareTitle) await page.text("_share_title", lang, seo.shareTitle);
+        if (seo.shareDescription) await page.text("_share_description", lang, seo.shareDescription);
+        if (!original && acf && item.type !== (visible ? "page" : "post")) await app.db.table("wp_acf_post").insert({ page_id: page.id, post_type: item.type });
+        let pageFlex: Node | undefined;
+        {
+          const flex = await page.cont("main", "cms.cont.flexible");
+          pageFlex = flex;
+          if (!flex.settings.__inited()) await flex.set("settings", JSON.stringify({ ...flex.vs.settings ? JSON.parse(String(flex.vs.settings)) : {}, __inited: true })); // the flexible would add a starter of its own
+          const parents = [{ node: flex, name: "" }];
+          // the original's text, form, and reusable blocks, in order; a translation fills them first
+          const texts = textsOf.getOrInsertComputed(page, () => []);
+          const pageForms = formsOf.getOrInsertComputed(page, () => []);
+          const pageReusables = reusablesOf.getOrInsertComputed(page, () => []);
+          let next = 0, formNext = 0, reusableNext = 0;
+          // the title on top, as WordPress themes show it; posts with their date and author
+          const date = item.type === "post" && item.pubDate ? new Date(item.pubDate * 1000) : undefined;
+          const author = item.author ? authors.get(item.author) : undefined;
+          const authorName = author?.name || item.author;
+          const byline = item.type === "post" ? [
+            date ? `<time datetime="${date.toISOString()}">${hee(date.toLocaleDateString(lang, { dateStyle: "long" }))}</time>` : "",
+            authorName ? hee(authorName) : "",
+          ].filter(Boolean).join(" · ") : "";
+          let heading = `<h1>${hee(item.title)}</h1>` + (byline ? `<p>${byline}</p>` : "");
+          // a WXR of our own export carries that title already
+          const own = new RegExp(`^\\s*${RegExp.escape(`<h1>${hee(item.title)}</h1>`)}(\\s*<p><time [^>]*>[^<]*</time>(?: · [^<]*)?</p>)?`);
+          const addReusable = async (refId: number) => {
+            const src = reusables.get(refId);
+            if (!src) return;
+            const html = rewriteUrls(galleries(captions(builderShortcodes(cleanGutenbergHtml(src.rawContent), attachments, urlRewrites)), attachments, urlRewrites));
+            if (!hasReusable) return addText(html);
+            if (original) {
+              const existing = pageReusables[reusableNext++];
+              const existingSlug = existing ? String(existing.settings.slug() || "") : "";
+              const blockPage = existingSlug ? await cm.nodeByPath(["system", "reusable", existingSlug]) : undefined;
+              if (blockPage) {
+                await blockPage.title(lang, src.title || existingSlug);
+                const rFlex = await blockPage.cont("main", "cms.cont.flexible");
+                const rText = [...(await rFlex.conts()).values()].find((c) => c.vs.module === "cms.cont.text")
+                  ?? await rFlex.createCont({ module: "cms.cont.text" });
+                await rText.text("main", lang, html);
+              }
+              return;
+            }
+            let synced = syncedReusableByOrigId.get(refId);
+            if (!synced) {
+              const slug = src.slug || `block-${refId}`;
+              const block = await ensureReusableBlock(app, slug, src.title || slug, html, lang);
+              synced = { slug: String(block.vs.name ?? slug), block };
+              syncedReusableByOrigId.set(refId, synced);
+            }
+            const cont = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.wp.reusable");
+            await cont.settings.slug(synced.slug);
+            pageReusables.push(cont);
+          };
+          const addText = async (raw: string): Promise<void> => {
+            // synced reusable block (`<!-- wp:block {"ref":123} /-->`)
+            const reusable = reusables.size ? raw.match(/<!--\s*wp:block\s+\{[^}]*"ref"\s*:\s*(\d+)[^}]*\}\s*\/-->/) : null;
+            if (reusable && reusables.has(Number(reusable[1]))) {
+              await addText(raw.slice(0, reusable.index));
+              await addReusable(Number(reusable[1]));
+              return addText(raw.slice(reusable.index! + reusable[0].length));
+            }
+            // a Contact Form 7 shortcode becomes a form of its own, a video (YouTube, Vimeo) a video block, between the texts around it
+            const shortcode = forms.size ? raw.match(/\[contact-form-7\s[^\]]*?id="([^"]+)"[^\]]*\]/) : null;
+            if (shortcode && forms.has(shortcode[1])) {
+              await addText(raw.slice(0, shortcode.index));
+              await addForm(forms.get(shortcode[1])!);
+              return addText(raw.slice(shortcode.index! + shortcode[0].length));
+            }
+            const embed = findEmbed(raw);
+            if (embed) {
+              await addText(raw.slice(0, embed.index));
+              if (original) { /* the original has it */ }
+              else if (videoEmbed(embed.url)) {
+                const block = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.video.embed");
+                await block.settings.url(embed.url);
+              }
+              else if (/^https?:\/\//.test(embed.url)) await addText(`<p><a href="${hee(embed.url)}">${hee(embed.url)}</a></p>`);
+              return addText(raw.slice(embed.index + embed.length));
+            }
+            let body = heading + galleries(captions(builderShortcodes(cleanGutenbergHtml(raw), attachments, urlRewrites)), attachments, urlRewrites).replace(heading ? own : /^$/, "");
+            if (!body.replace(/<p>\s*<\/p>/g, "").trim()) return;
+            heading = "";
+            body = rewriteUrls(body);
+            recordShortcodes(page.id, item.title, body);
+            // top level: a section, the shape of a page in cms.layout.standard.2 (gives the content its width)
+            let textBlock = original && texts[next++];
+            if (!textBlock) {
+              textBlock = parents.length === 1
+                ? await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.text")
+                : await parents.at(-1)!.node.createCont({ module: "cms.cont.text" });
+              if (!original) texts.push(textBlock);
+            }
+            await textBlock.text("main", lang, body);
+          };
+          const addForm = async (template: string) => {
+            const { fields: list, submit } = cf7Fields(template);
+            let form = original ? pageForms[formNext++] : undefined;
+            if (!form) {
+              if (original) return;
+              form = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.form");
+              pageForms.push(form);
+            }
+            const fields = await form.cont("main", "cms.cont.form.fields");
+            const existingOrder = original ? String(fields.settings.field_order() ?? "").split(",").filter(Boolean) : [];
+            for (let i = 0; i < list.length; i++) {
+              const f = list[i];
+              const fieldName = original ? (existingOrder.includes(f.name) ? f.name : existingOrder[i] ?? f.name) : f.name;
+              if (!original) {
+                await fields.settings.fields[fieldName]({ type: f.type, required: f.required, ...(f.autocomplete && { autocomplete: f.autocomplete }) });
+              }
+              await fields.text(fieldName + "_title", lang, f.label);
+              if (f.options.length) await fields.text(fieldName + "_options", lang, f.options.join("\n"));
+            }
+            if (!original) await fields.settings.field_order(list.map((f) => f.name).join(","));
+            if (submit) await form.text("button_submit", lang, submit);
+          };
+          let pos = 0;
+          if (!original && groups.length && app.modules.get("cms.cont.wp.acf")) {
+            const comments = /<!--\s*(\/?)wp:(acf\/[\w-]+)\s*({(?:(?!-->)[\s\S])*?})?\s*(\/?)-->/g;
+            for (const match of item.rawContent.matchAll(comments)) {
+              const [, close, name, json, single] = match;
+              if (close) {
+                if (parents.at(-1)!.name !== name) continue;
+                await addText(item.rawContent.slice(pos, match.index));
+                parents.pop();
+                pos = match.index + match[0].length;
+                continue;
+              }
+              const assigned = groups.filter(g => matchesBlock(g, name, item.type));
+              if (!assigned.length) continue;
+              let parsed;
+              try { parsed = JSON.parse(json || "{}"); }
+              catch { continue; }
+              const { data, ...attrs } = parsed;
+              const usePostMeta = parents.length === 1 && !Object.keys(data ?? {}).length &&
+                assigned.some(g => valueFields(g.fields).some(f => f.name && item.meta["_" + f.name] === f.key));
+              attrs.name = name;
+              await addText(item.rawContent.slice(pos, match.index));
+              const block = single ? attrs : { blockName: name, attrs };
+              const cont = await parents.at(-1)!.node.createCont({
+                module: "cms.cont.wp.acf",
+                settings: { group: assigned[0].key, block: JSON.stringify(block), usePostMeta },
+              });
+              if (!single) parents.push({ node: cont, name });
+              if (!usePostMeta) blocks.set(cont, { assigned, data: data ?? {} });
+              pos = match.index + match[0].length;
+            }
+          }
+          await addText(item.rawContent.slice(pos));
+        }
+        const thumbFileId = item.thumbnailId ? fileByOrigId.get(item.thumbnailId) : undefined;
+        if (thumbFileId && !original) {
+          await page.addFile(await app.dbFiles.file(thumbFileId), "img");
+        }
+        const authorId = item.author ? users.get(authors.get(item.author)?.id ?? 0) : undefined;
+        if (item.sticky || authorId) {
+          await upsertPageMeta(app, page.id, { ...(item.sticky && { sticky: true }), ...(authorId && { authorId }) });
+        }
+        for (const term of item.terms) {
+          const key = slugify(term.taxonomy) + ":" + slugify(term.slug);
+          const termId = bySlug.get(key) ?? await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug });
+          bySlug.set(key, termId);
+          await assignTerm(app, page.id, termId);
+          termCount++;
+        }
+        if (hasComments && item.comments.length) {
+          const idMap = new Map<number, number>();
+          for (const c of item.comments) {
+            const newId = Number(await app.db.table("wp_comment").insert({
+              page_id: page.id,
+              parent_id: idMap.get(c.origParent) ?? 0,
+              usr_id: 0,
+              author_name: c.author.slice(0, 120),
+              author_email: c.email.slice(0, 200),
+              body: c.body.slice(0, 4000),
+              status: c.approved ? "approved" : "pending",
+              created: c.created,
+            }));
+            if (c.origId) idMap.set(c.origId, newId);
+            commentCount++;
+          }
+          const flex = pageFlex ?? await page.cont("main", "cms.cont.flexible");
+          if (app.modules.get("cms.cont.wp.comments") && !(await flex.conts()).values().some((c) => c.vs.module === "cms.cont.wp.comments")) {
+            await flex.createCont({ module: "cms.cont.wp.comments" });
+          }
+        }
+        if (!original) { pageIds.add(page.id); importedCount++; }
+        await remember("page", item.origId, page.id);
       }
     });
   }
