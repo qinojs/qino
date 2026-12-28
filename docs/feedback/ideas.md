@@ -284,6 +284,18 @@ Vorschlag: Ohne eigene Seite gilt das Recht der Seite der Detailansicht (hier di
 wo Namen und Passwoerter schon geaendert werden). Dann je ein `backendRowWidget.usr` in user.profile und
 user.image; die Adresse faellt aus der fin.party-Karte weg.
 
+### Unterseiten einer geplanten Seite (so gewollt, vielleicht zu ändern)
+
+Kein Fehler, von Tobias am 28.12.2026 bestätigt: Eine neue Seite ist ab sofort online, auch unter einer Seite,
+deren Start in der Zukunft liegt ([#createChild()](../../module/cms/lib/Node.ts#L561) setzt `online_start` auf jetzt,
+[isOnline()](../../module/cms/lib/Node.ts#L260) erbt nur bei `null`). Das war schon im PHP-Original so.
+`online_start` ist zugleich das Veröffentlichungsdatum, der Blog sortiert danach. Leer anlegen und erben würde es verlieren.
+
+Folge: Die Unterseite ist per Link erreichbar, und die Suche kann sie vor dem Termin finden. Wer das nicht will,
+setzt bei ihr denselben Start oder stellt sie auf «vererbt».
+
+Falls es sich ändern soll: beim Anlegen den Start der Elternseite übernehmen, wenn er in der Zukunft liegt. Das Datum bleibt so erhalten.
+
 ### `cms.layout.standard.2` header on touch / no-hover devices
 
 [main.css](../../module/cms.layout.standard.2/pub/main.css#L30-L41,L70) zeigt `#head-nav` auf Desktops mit Maus (`width >= 48rem` und `hover: hover`) inline an; unter `(hover: none)` (Touch-Desktops / headless) klappt es hinter den „Menu"-Button. Prüfen, ob ab einer Breite unabhängig von `hover` eine sichtbare Top-Nav gewünscht ist (WP/Astra-Erwartung).
