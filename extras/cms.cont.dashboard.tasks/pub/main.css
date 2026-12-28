@@ -31,7 +31,7 @@
   }
   .-priority {
     font-weight: 700;
-    color: var(--color-red, firebrick);
+    color: var(--red, crimson);
   }
   time {
     font-size: .85em;
@@ -39,7 +39,7 @@
     opacity: .7;
   }
   .-late {
-    color: var(--color-red, firebrick);
+    color: var(--red, crimson);
     opacity: 1;
   }
   /* ticked off, on its way to the other site */

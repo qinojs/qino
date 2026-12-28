@@ -62,7 +62,7 @@ async function load(symbol: string): Promise<Quote> {
 
 /** Small prices (exchange rates) need more digits. */
 function money(lang: string | undefined, currency: string, price: number) {
-  const digits = { maximumFractionDigits: price < 10 ? 4 : 2, minimumFractionDigits: price < 10 ? 4 : 2 };
+  const n = price < 10 ? 4 : 2, digits = { minimumFractionDigits: n, maximumFractionDigits: n };
   try { return new Intl.NumberFormat(lang, { style: "currency", currency, ...digits }); }
   catch { return new Intl.NumberFormat(lang, digits); }
 }

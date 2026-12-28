@@ -44,7 +44,7 @@ function cached<T>(app: App, key: string, load: () => Promise<T>): Promise<T> {
   return value;
 }
 
-const feed = (app: App, url: string): Promise<string> => cached(app, url, () =>
+const feed = (app: App, url: string) => cached(app, url, () =>
   fetch(url.replace(/^webcal:/, "https:"), { signal: AbortSignal.timeout(8000) })
     .then((res) => res.ok ? res.text() : Promise.reject(new Error(`${res.status}`))));
 

@@ -9,7 +9,7 @@ import type { Limits, Window } from "./window.ts";
 const SUMMARY = "exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary";
 const MINUTES: Record<string, number> = { "5h": 300, weekly: 10080 };
 
-type Bucket = { window?: string; displayName?: string; remainingFraction?: number; resetTime?: string };
+type Bucket = { window?: string; remainingFraction?: number; resetTime?: string };
 type Group = { displayName?: string; buckets?: Bucket[] };
 
 /** Antigravity's quotas, asked from its running hub (`agy --hub`) on this machine: per group of

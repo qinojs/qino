@@ -18,8 +18,7 @@ const settingsSchema = {
   },
 };
 
-type Entry = { until: number; stats: Promise<SystemStats> };
-const cache = new WeakMap<App, Entry>();
+const cache = new WeakMap<App, { until: number; stats: Promise<SystemStats> }>();
 
 /** Cached system snapshot per app. */
 export function stats(app: App, read = readSystem): Promise<SystemStats> {
