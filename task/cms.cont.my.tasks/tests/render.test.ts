@@ -223,3 +223,39 @@ test("a task to start later is quieter and says from when, in place of its due",
   await set(app, 7, id, { start: "2020-01-13" });
   assertStringIncludes(await render(app, 7), `value="2999-01-20"`);
 }));
+
+test("a search finds by title and description, with the tasks above and below, folded out", () => withApp(async (app) => {
+  const area = (await add(app, 7, { title: "Area" }))!, hit = (await add(app, 7, { title: "Import", parent_id: area }))!;
+  await set(app, 7, hit, { description: "<p>Freigegeben für <b>Agenten</b></p>" });
+  await add(app, 7, { title: "step", parent_id: hit });
+  await add(app, 7, { title: "beside", parent_id: area });
+  await app.db.exec`UPDATE task SET description = NULL WHERE title = ${"beside"}`; // as older rows have it
+  const titles = (out: string) => [...out.matchAll(/<textarea[^>]*>([^<]*)</g)].map((m) => m[1]);
+  const out = await render(app, 7, { search: " agenten FREIGEGEBEN " }, 0, { [area]: 1 });
+  assertEquals(titles(out), ["Area", "Import", "step"]);
+  assertStringIncludes(out, `data-id=${area} data-repeat="" class="-context">`);
+  assertEquals(out.includes("class=-new"), false);
+  assertEquals(titles(await render(app, 7, { search: "area" })).length, 4);
+  assertEquals(titles(await render(app, 7, { search: " " })).length, 4);
+  assertStringIncludes(await render(app, 7, { search: "b>" }), "Nothing found.");
+  assertEquals(titles(await render(app, 7, { search: "agenten" }, hit)), []); // the task the block is set to is no row
+  assertEquals((await render(app, 7, { guest: true }, area)).includes("-filter"), false);
+}));
+
+test("filtered by who is responsible, the tasks above tell where they stand; to choose from: who has some", () => withApp(async (app) => {
+  const other = Number(await app.db.table("usr").insert({ username: "ada", given_name: "<Ada>" })), grp = Number(await app.db.table("grp").insert({ name: "Team" }));
+  await app.db.table("usr").insert({ username: "stranger" });
+  for (const usr_id of [7, other]) await app.db.table("usr_grp").insert({ usr_id, grp_id: grp });
+  const area = (await add(app, 7, { title: "Area" }))!, hers = (await add(app, 7, { title: "hers", parent_id: area }))!;
+  await grant(app, 7, area, grp, EDIT);
+  await set(app, 7, hers, { usr_id: other });
+  await add(app, 7, { title: "mine", parent_id: hers });
+  await set(app, 7, (await add(app, 7, { title: "free", parent_id: area }))!, { usr_id: 0 });
+  const titles = async (vars: Record<string, unknown>) => [...(await render(app, 7, vars)).matchAll(/<textarea[^>]*>([^<]*)</g)].map((m) => m[1]);
+  assertEquals(await titles({ usr_id: String(other) }), ["Area", "hers"]);
+  assertEquals(await titles({ usr_id: "0" }), ["Area", "free"]);
+  assertEquals(await titles({ usr_id: "7", search: "hers" }), ["Area", "hers", "mine"]); // below what has the word
+  assertEquals((await titles({ usr_id: "" })).length, 4);
+  const ctx = { lang: "en", userId: 7, res: { headers: new Headers() } };
+  assertEquals(String(await cms.node.parts.people({ app } as never, { ctx } as never)), `<option value=${other}>&lt;Ada&gt;</option>`);
+}));

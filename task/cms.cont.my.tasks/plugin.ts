@@ -29,6 +29,23 @@ const gist = (html: string) => {
 };
 
 /**
+ * Those of `tasks` that have all `words` in the title or description, their own or that of a task above, and that `usr` is
+ * responsible for, if given (0: no one); with the ones above them (`above`), to see where they stand.
+ */
+function find(tasks: Task[], words: string[], usr?: number) {
+  const byId = new Map(tasks.map((task) => [task.id, task])), below = Map.groupBy(tasks, (task) => task.parent_id);
+  const told = new Set(tasks.filter((task) => {
+    const text = `${task.title}\n${htmlToText(task.description ?? "")}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  }).map((task) => task.id));
+  for (const id of told) for (const task of below.get(id) ?? []) told.add(task.id); // goes on through the ones added
+  const hits = new Set(tasks.filter((task) => told.has(task.id) && (usr === undefined || task.usr_id === usr)).map((task) => task.id));
+  const above = new Set<number>();
+  for (const id of hits) for (let up = byId.get(byId.get(id)!.parent_id); up && !hits.has(up.id); up = byId.get(up.parent_id)) above.add(up.id);
+  return { found: tasks.filter((task) => hits.has(task.id) || above.has(task.id)), above };
+}
+
+/**
  * One's own tasks and the ones shared with one's groups, as a tree: for no one else's eyes. `vars.done` shows the done ones too.
  * With the setting `task`, only the tasks below that one, under its title: a page for it. It grants nothing: who may
  * not see that task sees nothing. `vars.guest` is for who came by a link: what there is to do, for whom and until
@@ -41,11 +58,39 @@ export async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Recor
   const root = Number(node.settings.task()) || 0;
   // the list a part of its own: shown anew, a dialog over it stays
   return html.async`<div class=u2-width${vars?.done === true ? html` data-done` : ""}${root ? html` data-root=${root}` : ""}${vars?.guest === true ? html` data-guest=${ctx.userId}` : ""}>
+  ${vars?.guest === true ? "" : html.async`<form class=-filter role=search>
+    <span class=-fields hidden>
+      <input type=search name=search autocomplete=off placeholder="${t`Search`}…" aria-label="${t`Search`}">
+      <label>${t`Responsible`} <select name=usr_id>
+        <option value="">${t`All`}</option>
+        <option value=${ctx.userId}>${t`Me`}</option>
+        <option value=0>${t`No one`}</option>
+      </select></label>
+      <label><input type=checkbox name=done${vars?.done === true ? html` checked` : ""}> ${t`Completed`}</label>
+    </span>
+    <button type=button class=u2-unstyle aria-expanded=false title="${t`Search`}" aria-label="${t`Search`}"><u2-ico icon=search>🔍</u2-ico></button>
+  </form>`}
   <div cms-part=list>${list(node, { ctx, vars })}</div>
 </div>`;
 }
 
-/** The tasks, the form for a new one and what goes with them: `vars.done` shows the done ones too. */
+/** The others responsible for the tasks one sees, as options to filter by. Once these can be many: a combobox that asks for what is typed. */
+export async function people(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
+  const { app } = node, me = ctx.userId;
+  if (!me) return html``;
+  ctx.res.headers.set("Cache-Control", "private, no-store");
+  const seen = (await Promise.all([tasks(app, me), tasks(app, me, { done: true })])).flat();
+  const ids = [...new Set(seen.map((task) => task.usr_id))].filter((id) => id && id !== me);
+  if (!ids.length) return html``;
+  const users = await app.db.query`SELECT id, username, given_name, family_name FROM usr WHERE ${sql.in("id", ids)}`;
+  const named = users.map((u) => ({ id: Number(u.id), name: String(person(u).name) })).sort((a, b) => a.name.localeCompare(b.name, ctx.lang));
+  return html`${named.map(({ id, name }) => html`<option value=${id}>${name}</option>`)}`;
+}
+
+/**
+ * The tasks, the form for a new one and what goes with them: `vars.done` shows the done ones too, `vars.search` only what
+ * has all its words, `vars.usr_id` only what that user is responsible for (0: no one).
+ */
 export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string, unknown> }): Promise<HtmlString> {
   const t = node.app.t.in(NAME);
   if (!ctx.userId) return html``;
@@ -59,7 +104,10 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
   ]);
   // the open ones first, among their siblings too; below the task the block is set to, if it is
   const all = [...open, ...done], head = root ? all.find((task) => task.id === root) : undefined, kept = new Set(under.map(Number));
-  const shown = root ? head ? all.filter((task) => kept.has(task.id)) : [] : all;
+  const listed = root ? head ? all.filter((task) => kept.has(task.id)) : [] : all;
+  const words = String(vars?.search ?? "").toLowerCase().match(/\S+/g) ?? [];
+  const usr = String(vars?.usr_id ?? "") === "" ? undefined : Number(vars!.usr_id), filtered = usr !== undefined || !!words.length;
+  const { found: shown, above: context } = filtered ? find(listed, words, usr) : { found: listed, above: undefined };
   const ids = [...shown, ...head ? [head] : []].map((task) => task.id), others = [...new Set([...shown.map((task) => task.usr_id), ...guest ? [me] : []])].filter((id) => id && (guest || id !== me));
   const [shared, names, groups, below, blocking] = await Promise.all([
     ids.length ? db.col`SELECT DISTINCT task_id FROM task_access WHERE ${sql.in("task_id", ids)}` : [],
@@ -157,8 +205,8 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
   // `sharedAbove`: a task above is shared, and so this one with it
   const items = (parent: number, above?: Task, sharedAbove = false): HtmlString[] => (children.get(parent) ?? []).map((task) => {
     const sharedHere = sharedIds.has(task.id), next = parent ? nextOf(parent) : undefined;
-    const parted = children.has(task.id), shut = parted && !!closed[task.id];
-    const state = [task.done && (showDone ? "-done" : "-leaving"), shut && "-closed", !guest && !task.done && task.blocked && "-blocked", from.has(task.id) && "-resting"].filter(Boolean).join(" ");
+    const parted = children.has(task.id), shut = parted && !filtered && !!closed[task.id];
+    const state = [task.done && (showDone ? "-done" : "-leaving"), shut && "-closed", !guest && !task.done && task.blocked && "-blocked", from.has(task.id) && "-resting", context?.has(task.id) && "-context"].filter(Boolean).join(" ");
     return html`<li data-id=${task.id} data-repeat="${task.repeat}"${state ? html` class="${state}"` : ""}${task.done && !showDone ? html` style="--age:${unixTime() - task.done}s"` : ""}>
     <div class=-row>
       <span class=-check>${parted ? html`<button type=button class="u2-unstyle -fold" data-act=fold aria-expanded=${!shut} title="${l.below}" aria-label="${l.below}"></button>` : ""}<input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id)}</span>
@@ -188,12 +236,12 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
     : await t`Nothing waits for you at the moment.`} ${progress.has(head.id) ? html`<small>(${progress.get(head.id)})</small>` : ""}</p>`;
   const fresh = await (guest ? t`New task or question` : t`New task`);
   return html.async`${head ? html`<h2 class=-head>${head.title} ${guest ? "" : progress.get(head.id)}</h2>` : ""}${intro}
-  ${shown.length ? html`<ul class=-tree>${items(top, head?.due && !head.done ? head : undefined, !!head && sharedIds.has(head.id))}</ul>` : html.async`<p>${t`Nothing to do.`}</p>`}
-  ${root && !head ? "" : html.async`<form class=-new>
+  ${shown.length ? html`<ul class=-tree>${items(top, head?.due && !head.done ? head : undefined, !!head && sharedIds.has(head.id))}</ul>` : html.async`<p>${filtered ? t`Nothing found.` : t`Nothing to do.`}</p>`}
+  ${filtered || root && !head ? "" : html.async`<form class=-new>
     <input name=title required autocomplete=off placeholder="${fresh}" aria-label="${fresh}">
     <button>${t`Add`}</button>
   </form>`}
-  <label class=-show><input type=checkbox${showDone ? html` checked` : ""}> ${t`Show done tasks`}</label>
+  ${guest ? html.async`<label class=-show><input type=checkbox${showDone ? html` checked` : ""}> ${t`Completed`}</label>` : ""}
   <template class=-groups>${groups.map((g) => html`<label><input type=checkbox name=${g.id}> ${g.name}</label>`)}</template>`;
 }
 
@@ -219,7 +267,7 @@ export const cms = {
   node: {
     access: 2,
     render,
-    parts: { list },
+    parts: { list, people },
     api,
     settingsSchema,
     widget: "pub/widget.js",

@@ -16,12 +16,14 @@ const LEAVE = 6000;
 const BLINK = 800;
 /** How long a change waits, while one is typing, before it tries again to show, in ms. */
 const BUSY = 1000;
+/** How long to wait for the next letter of a search, in ms. */
+const TYPE = 200;
 
 initNode("cont.my.tasks", (el, { signal }) => tree(el, { signal,
-  load: (done) => api.cms.node(el.getAttribute("qcms-id")).html.part("list").post({ vars: { done } }) }));
+  part: (name, vars) => api.cms.node(el.getAttribute("qcms-id")).html.part(name).post({ vars }) }));
 
-/** Make the block `el` one to work on, until `signal` aborts; `load(done)` resolves with its list anew, the done ones too if so. */
-export function tree(el, { signal, load }) {
+/** Make the block `el` one to work on, until `signal` aborts; `part(name, vars)` resolves with a part of it anew: its `list`, by what `vars` says, or the `people` to filter by. */
+export function tree(el, { signal, part }) {
   const taskOf = (target) => target.closest("[data-id]")?.dataset.id;
   const list = el.querySelector("[cms-part=list]");
   if (!list) return; // signed out
@@ -56,11 +58,28 @@ export function tree(el, { signal, load }) {
     return item.dataset.id;
   };
 
+  const filter = el.querySelector(".-filter"); // none for a guest
+  const get = async () => {
+    const { search, usr_id, done } = filter?.elements ?? {};
+    return String(await part("list", filter ? { search: search.value.trim(), usr_id: usr_id.value, done: done.checked } : { done: el.hasAttribute("data-done") }));
+  };
+  let asked = 0, wait;
+  signal.addEventListener("abort", () => clearTimeout(wait));
+  /** Another list, not one changed: nothing blinks. The last one asked for counts. */
+  const another = async () => {
+    const mine = ++asked, html = await get();
+    if (mine !== asked) return false;
+    list.innerHTML = html;
+    [said, last] = [says(list), html.replace(/--age:\d+s/g, "")];
+    return false;
+  };
+
   /** Whether one is typing, which the list shown anew would take away. */
   const typing = () => list.querySelector(".-new input")?.value || list.querySelector(":is(.-title, .-due):focus");
   /** The list anew, if it changed: what changed blinks as it was, then as it is, what is new grows into its place. The same for who did it and who watches. */
   const refresh = async () => {
-    const html = String(await load(el.hasAttribute("data-done")));
+    const mine = asked, html = await get();
+    if (mine !== asked) return again = true;
     const now = html.replace(/--age:\d+s/g, "");
     if (now === last) return;
     const next = document.createElement("template");
@@ -70,7 +89,7 @@ export function tree(el, { signal, load }) {
       .filter((id) => saying.get(id) !== said.get(id) && (saying.has(id) || !row(id).closest(".-leaving"))).map(shownOn));
     for (const id of changed) row(id).classList.add("-changed");
     if (changed.size) await new Promise((done) => setTimeout(done, BLINK));
-    if (typing()) return again = true;
+    if (typing() || mine !== asked) return again = true;
     const at = list.contains(document.activeElement) && document.activeElement, on = at && taskOf(at);
     const open = Array.from(list.querySelectorAll(".-noted[aria-expanded=true]"), taskOf);
     const shut = new Set(Array.from(list.querySelectorAll(".-closed"), taskOf));
@@ -131,13 +150,10 @@ export function tree(el, { signal, load }) {
   // unless the done ones are shown: there, unticking opens it again
   el.addEventListener("change", (e) => {
     const id = taskOf(e.target), input = e.target;
-    if (input.closest(".-show")) return run(async () => {
+    if (input.closest(".-show")) {
       el.toggleAttribute("data-done", input.checked);
-      const html = String(await load(input.checked));
-      list.innerHTML = html; // another list, not one changed: nothing blinks
-      [said, last] = [says(list), html.replace(/--age:\d+s/g, "")];
-      return false;
-    });
+      return run(another);
+    }
     if (!id) return;
     if (input.type === "checkbox") return run(async () => {
       // done takes the open tasks below along, unless it repeats: ask first
@@ -158,6 +174,42 @@ export function tree(el, { signal, load }) {
     if (!title) return undo(); // a task keeps a title
     run(() => api.task.task[id].patch({ title }));
   }, { signal });
+
+  if (filter) {
+    const fields = filter.querySelector(".-fields"), button = filter.querySelector("button"), { search, usr_id } = filter.elements;
+    let peopled;
+    /** Show the fields to filter by, or put them away: what they filtered goes with them, so nothing stays hidden unseen. */
+    const toggle = (open) => {
+      fields.hidden = !open;
+      button.ariaExpanded = String(open);
+      if (open) {
+        search.focus();
+        peopled ??= part("people").then((html) => usr_id.insertAdjacentHTML("beforeend", String(html))).catch((e) => {
+          peopled = undefined; // the next time tries again
+          console.warn("task", e);
+        });
+        return;
+      }
+      button.focus();
+      clearTimeout(wait);
+      const used = search.value || usr_id.value || filter.elements.done.checked;
+      search.value = usr_id.value = "";
+      filter.elements.done.checked = false;
+      if (used) run(another);
+    };
+    if (filter.elements.done.checked) toggle(true);
+    button.addEventListener("click", () => toggle(fields.hidden), { signal });
+    filter.addEventListener("input", (e) => {
+      clearTimeout(wait);
+      wait = setTimeout(() => run(another), e.target === search ? TYPE : 0);
+    }, { signal });
+    filter.addEventListener("submit", (e) => e.preventDefault(), { signal });
+    filter.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || fields.hidden) return;
+      e.preventDefault();
+      toggle(false);
+    }, { signal });
+  }
 
   // Enter ends a title, it doesn't break it
   el.addEventListener("keydown", (e) => {

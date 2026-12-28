@@ -90,8 +90,8 @@
   .-noted {
     opacity: .7;
   }
-  /* blocked by another task, or to start later: quieter and a little smaller, until it can be done */
-  :is(.-blocked, .-resting) > .-row .-title {
+  /* blocked by another task, or to start later, or only there to tell where what was searched for stands: quieter and a little smaller */
+  :is(.-blocked, .-resting, .-context) > .-row .-title {
     font-size: .9em;
     opacity: .5;
   }
@@ -270,6 +270,36 @@
     gap: .75rem;
     small {
       white-space: nowrap;
+    }
+  }
+  /* a magnifier at the end of a line of its own, the fields before it once open */
+  .-filter,
+  .-fields:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: end;
+    gap: .25rem 1rem;
+  }
+  .-filter {
+    flex-wrap: nowrap;
+    margin-block-end: .5rem;
+    > button {
+      padding: .25rem;
+      opacity: .7;
+      &:is(:hover, :focus-visible, [aria-expanded=true]) {
+        opacity: 1;
+      }
+    }
+  }
+  .-fields {
+    flex: 1;
+    [type=search] {
+      flex: 1 1 10rem;
+      min-inline-size: 0;
+    }
+    select {
+      max-inline-size: 12rem;
     }
   }
   .-show {

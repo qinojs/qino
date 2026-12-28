@@ -6,7 +6,7 @@ const el = document.querySelector("[qcms-mod='cont.my.tasks.link'] > *");
 const token = new URLSearchParams(location.search).get("token");
 api.headers.authorization = `Bearer ${token}`; // before anything is asked for
 
-const load = async (done) => {
+const part = async (_list, { done }) => {
   const url = new URL(location.href);
   url.hash = "";
   url.searchParams.set("list", "");
@@ -15,7 +15,7 @@ const load = async (done) => {
   if (!res.ok) return location.reload(); // the link was taken back: the page says so
   return res.text();
 };
-tree(el, { signal: new AbortController().signal, load });
+tree(el, { signal: new AbortController().signal, part });
 
 // in a frame on another site: tell it how high the content is
 if (parent !== window) new ResizeObserver(() =>
