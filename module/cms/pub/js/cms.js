@@ -90,7 +90,8 @@ function syncTxt(el) {
   }
 }
 // composedPath()[0] (read before debounce) finds the target inside the qino-cms shadow root too
-const saveTxtDebounced = debounce(saveTxt, 1600);
+const savers = new WeakMap(); // one timer per field: the next field must not cancel the previous one
+const saveTxtDebounced = el => savers.getOrInsertComputed(el, () => debounce(saveTxt, 1600))(el);
 document.body.addEventListener('blur', e => saveTxt(e.composedPath()[0]), true);
 document.body.addEventListener('input', e => { const el = e.composedPath()[0]; syncTxt(el); saveTxtDebounced(el); });
 
