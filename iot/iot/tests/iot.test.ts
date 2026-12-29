@@ -157,6 +157,7 @@ test("iot addresses every value of an entity by path and reports input and chang
     assertEquals([point.path, point.name, value(point, entity)], ["ENERGY/Power", "light.kitchen/ENERGY/Power", 12]);
     assertEquals(await configure(app, { provider, entity: entity.id, path: "ENERGY/Power", unit: "W" }), id);
     await assertRejects(() => configure(app, { provider, entity: entity.id, path: "a//b" }), Error, "Invalid");
+    await assertRejects(() => configure(app, { provider, entity: entity.id, type: "state", mapping: null as never }), Error, "Invalid");
     const inputs: unknown[] = [], changes: { changed: string[] }[] = [];
     app.on("iot:input", (event) => { inputs.push(event); });
     app.on("iot:change", (event) => { changes.push(event); });

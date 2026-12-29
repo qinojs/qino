@@ -105,6 +105,7 @@ export class CardTableCanvas {
     const now = performance.now();
     if (state.round !== prevRound && state.round > 0) {
       this.#selectedId = null;
+      this.#animStart.clear();
       this.#animStart.set("deal", now);
       soundDeal();
     }

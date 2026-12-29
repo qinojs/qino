@@ -229,3 +229,17 @@ test("change reports still skip leading and repeated nulls", async () => {
     ]);
   } finally { await close(); }
 });
+
+test("starting the recorder skips providers whose adapter is not linked without logging errors", async () => {
+  const { app, provider, close } = await fixture();
+  const original = console.error, errors: unknown[][] = [];
+  console.error = (...args: unknown[]) => { errors.push(args); };
+  try {
+    await configure(app, { provider, entity: "temperature", unit: "°C", record: true });
+    app.modules.unlink("iot.record");
+    app.modules.unlink("fake.adapter");
+    await app.modules.link("iot.record");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assertEquals(errors, []);
+  } finally { console.error = original; await close(); }
+});

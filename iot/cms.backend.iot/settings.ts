@@ -66,10 +66,12 @@ export function additions(node: Node): Promise<HtmlString> {
 /** The providers, each leading to its page and editable in a dialog. */
 export async function settings(node: Node): Promise<HtmlString> {
   const app = node.app, t = app.t;
-  const adapters = linked(app);
+  const adapters = new Map(linked(app).map((a) => [a.name, a]));
   const [providers, points, orders] = await Promise.all([
     stored(app).then((rows) => rows.map((row) => redact(app, row))), datapoints(app), commands(app),
   ]);
+  const pointCounts = Map.groupBy(points, (item) => item.provider);
+  const orderCounts = Map.groupBy(orders, (item) => item.provider);
   // Live entities per enabled provider, or why it has none.
   const live = new Map(await Promise.all(providers.filter((row) => row.enabled).map(async (row) =>
     [row.id, await entities(app, row.id).then((list) => list.length, (error: Error) => error.message)] as const)));
@@ -86,16 +88,15 @@ export async function settings(node: Node): Promise<HtmlString> {
       <th>${t`Enabled`}
       <th>
     <tbody>${providers.map((row) => {
-      const adapter = adapters.find((adapter) => adapter.name === row.adapter), state = live.get(row.id);
-      const count = (list: { provider: number }[]) => list.filter((item) => item.provider === row.id).length;
+      const adapter = adapters.get(row.adapter), state = live.get(row.id);
       return html.async`<tr u2-href>
         <td>${row.id}</td>
         <td><a href="${link(node, { provider: row.id })}" style="color:${backend.uniqueColor(row.name)}">
           ${row.name}</a></td>
         <td>${adapter?.schema?.title ?? row.adapter}</td>
         <td>${typeof state === "number" ? state : state ? html`<span role=alert>${state}</span>` : "—"}</td>
-        <td>${count(points)}</td>
-        <td>${count(orders)}</td>
+        <td>${pointCounts.get(row.id)?.length ?? 0}</td>
+        <td>${orderCounts.get(row.id)?.length ?? 0}</td>
         <td><input type=checkbox data-provider-enabled data-provider="${row.id}"
           aria-label="${t`Enabled`} ${row.name}" ${row.enabled ? "checked" : ""}></td>
         <td>${adapter ? dialog(t`Edit`, row.name, form(node, adapter, row)) : t`The adapter is not linked.`}</td>

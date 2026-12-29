@@ -35,6 +35,16 @@ test("parse unescapes in one pass: an escaped backslash before n stays", () => {
   assertEquals(parse(ics, "UTC")[0].title, "C:\\new\nline;x");
 });
 
+test("parse skips a malformed VEVENT without dropping the rest of the calendar", () => {
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "BEGIN:VEVENT", "UID:bad", "SUMMARY:Broken", "DTSTART:not-a-date", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:ok", "SUMMARY:Valid", "DTSTART:20261210T080000Z", "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  assertEquals(parse(ics, "UTC").map((e) => e.title), ["Valid"]);
+});
+
 test("between expands recurrences, applies moves and exceptions, drops cancelled", () => {
   const items = between(parse(ICS, "Europe/Zurich"), { start: "2026-12-07", end: "2026-12-21", timeZone: "Europe/Zurich" });
   assertEquals(items.map((i) => i.title), ["Team (moved)", "Holiday"]);

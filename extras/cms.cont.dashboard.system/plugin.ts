@@ -82,7 +82,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
         ${s.mem.swapTotal > 0 ? row(t`Swap`, swapPct, level(swapPct, 20, 50), `${Math.round(swapPct)} %`, html.async`${gib(s.mem.swapUsed)} / ${gib(s.mem.swapTotal)} ${t`used`}`) : ""}
         ${s.disk ? row(t`Disk`, diskPct, level(diskPct, 75, 90), `${Math.round(diskPct)} %`, html.async`${gib(s.disk.used)} / ${gib(s.disk.total)} ${t`used`}`) : ""}
       </ul>
-      <small class=-at>${t`As of`} <u2-time datetime=${new Date(s.at).toISOString()} type=relative></u2-time></small>
+      <small class=-at>${t`As of`} ${u2.el.time(new Date(s.at))}</small>
     </div>
   </article>`;
 }

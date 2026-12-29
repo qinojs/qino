@@ -153,21 +153,23 @@ export async function remove(app: App, id: number): Promise<void> {
   await app.fire("iot:provider", { id, adapter: previous.adapter, previousAdapter: previous.adapter });
 }
 
-/** The adapter serving an enabled provider. */
-export async function active(app: App, id: number): Promise<Adapter> {
-  const row = await provider(app, id);
+const adapterOf = (app: App, row: Provider): Adapter => {
   if (!row.enabled) throw new ApiError(503, "IoT provider is disabled");
-  return adapter(app, row.adapter) ?? Promise.reject(new ApiError(503, "IoT adapter is not linked"));
-}
+  const found = adapter(app, row.adapter);
+  if (found) return found;
+  throw new ApiError(503, "IoT adapter is not linked");
+};
+
+/** The adapter serving an enabled provider. */
+export const active = async (app: App, id: number): Promise<Adapter> => adapterOf(app, await provider(app, id));
 
 /** Without an ID, enabled providers that fail (offline, unlinked) are left out; query one to see its error. */
 export async function entities(app: App, id?: number): Promise<(Entity & { provider: number })[]> {
-  const ids = id === undefined ? (await providers(app)).filter((row) => row.enabled).map((row) => row.id) : [id];
-  const results = await Promise.allSettled(ids.map(async (id) =>
-    (await (await active(app, id)).entities(app, id)).map((entity) => ({ ...entity, provider: id }))
+  if (id !== undefined) return (await (await active(app, id)).entities(app, id)).map((e) => ({ ...e, provider: id }));
+  const results = await Promise.allSettled((await providers(app)).filter((r) => r.enabled).map(async (r) =>
+    (await adapterOf(app, r).entities(app, r.id)).map((e) => ({ ...e, provider: r.id }))
   ));
-  if (id !== undefined && results[0].status === "rejected") throw results[0].reason;
-  return results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+  return results.flatMap((r) => r.status === "fulfilled" ? r.value : []);
 }
 
 export async function actions(app: App, id: number) {

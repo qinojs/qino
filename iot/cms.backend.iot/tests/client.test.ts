@@ -116,7 +116,45 @@ test("iot backend submits once from the form, parses typed data and displays fai
   assertEquals(calls.at(-1), { datapoint: { id: 3, name: "Temperature", interval: 0, record: true } });
   release!({ ok: true, message: "Datapoint saved." });
   await edited;
+  target = {
+    dataset: { id: "9" }, hasAttribute: (name: string) => name === "data-run-command",
+    elements: { value: { value: "42", dataset: { type: "number" } } },
+    querySelector: () => button, closest: () => null,
+  };
+  const ran = listeners.submit(event);
+  assertEquals(calls.at(-1), { run: 9, value: 42 });
+  release!({ ok: true, message: "Accepted" });
+  await ran;
 
+});
+
+test("iot backend action fields render label cells as th matching u2-table -Fields", async () => {
+  const source = await fs.text(import.meta.dirname + "/../pub/action.js");
+  const cells: string[] = [];
+  const doc = {
+    createElement: (tag: string) => ({ tag, append: (...children: unknown[]) => { cells.push(`${tag}:${children.length}`); } }),
+  };
+  const body = {
+    querySelectorAll: () => [],
+    insertRow: () => ({
+      dataset: {} as Record<string, string>,
+      append: (child: { tag: string }) => { cells.push(`row:${child.tag}`); },
+      insertCell: () => ({ append: () => { cells.push("row:td"); }, innerHTML: "" }),
+    }),
+  };
+  const form = {
+    elements: {
+      action: { id: "a", value: "set", list: { options: [{ value: "set", dataset: { input: '{"properties":{"level":{"type":"number"}}}', targets: "null" } }] } },
+      entities: { options: [] },
+      data: { disabled: false, closest: () => ({ hidden: false }) },
+    },
+    querySelector: (s: string) => s === "[data-fields]" ? body : { textContent: "", hidden: false, replaceChildren: () => {} },
+  };
+  const describe = new Function("document", "Option", source
+    .replace(/^const renderer =[^\n]*\n/m, "const renderer = () => Promise.resolve(() => '<input>');\n")
+    .replace(/^export /gm, "") + "\nreturn describe;")(doc, class {});
+  await describe(form);
+  assertEquals(cells.includes("row:th"), true);
 });
 
 test("iot backend reads action fields typed and leaves empty ones out", () => {

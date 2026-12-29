@@ -40,7 +40,7 @@ The Android template covers the app's commands that take one value (brightness, 
 ringer and do-not-disturb modes, flashlight, Bluetooth, launch app, speak …) and pairs them with their
 sensors where the app has one. Commands with several related inputs (`command_media`, `command_activity`,
 `command_broadcast_intent`, `command_app_lock`) stay ordinary commands. Sensors exist only when enabled
-in the app. Add templates as JSON files in `templates/`.
+in the app. New templates go as JSON files in `templates/` and are imported and registered in `mod.ts`.
 
 ## API
 

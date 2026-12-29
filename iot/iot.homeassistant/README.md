@@ -16,9 +16,10 @@ store.add("iot.homeassistant");
 await app.init();
 ```
 
-With `cms.backend.iot` installed, its Home Assistant card lets you enter the URL and access token
-directly. Save and reconnect applies them without restarting Qino. Stored tokens are not read back
-into the form; an empty token field keeps the saved token.
+With `cms.backend.iot` installed, its Providers card lets you add a Home Assistant provider or
+edit an existing one to enter the URL and access token directly. Save and reconnect applies changes
+without restarting Qino. Stored tokens are not read back into the form; an empty token field keeps
+the saved token.
 
 Connections are persisted provider instances, with any number of instances per App:
 

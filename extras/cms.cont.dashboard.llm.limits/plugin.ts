@@ -96,7 +96,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     <div class=-body>
       ${l && windows.length
         ? html.async`<ul>${windows.map(row)}</ul>
-          <small class=-at>${t`As of`} <u2-time datetime=${new Date(l.at).toISOString()} type=relative></u2-time></small>`
+          <small class=-at>${t`As of`} ${u2.el.time(new Date(l.at))}</small>`
         : html.async`<p>${t`No limits available. Is the tool signed in and running?`}</p>`}
     </div>
   </article>`;

@@ -71,7 +71,7 @@ initNode("backend.iot", (el) => {
       const command = JSON.parse(edit.dataset.edit);
       const form = el.querySelector(`form[data-iot-action][data-provider="${command.provider}"]`);
       if (!form) return t`The provider offers no actions right now.`.then(fail);
-      fill(form, command).then(() => form.elements.action.focus());
+      fill(form, command).then(() => form.elements.action.focus(), fail);
     }
     const remove = event.target.closest("[data-remove-command]");
     if (remove) discard(remove);
@@ -166,15 +166,16 @@ initNode("backend.iot", (el) => {
     );
     if (!form) return;
     event.preventDefault();
+    const submit = event.submitter ?? form.querySelector("button[type=submit]");
     if (form.hasAttribute("data-run-command")) {
-      return call(event.submitter, { run: Number(form.dataset.id), value: read(form.elements.value) });
+      return call(submit, { run: Number(form.dataset.id), value: read(form.elements.value) });
     }
     const save = event.submitter?.value === "save";
     let data;
     try { data = input(form, save); } catch (error) { return fail(error); }
     // Calling an action changes nothing on the page; saving a command lists it.
     const send = form.hasAttribute("data-iot-action") && !save ? call : execute;
-    await send(event.submitter ?? form.querySelector("button[type=submit]"), data);
+    await send(submit, data);
     form.closest("dialog")?.close();
   });
 });

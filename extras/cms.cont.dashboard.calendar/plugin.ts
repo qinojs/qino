@@ -36,11 +36,12 @@ const fetched = new WeakMap<App, Map<string, { at: number; value: Promise<unknow
 /** What `load` gives, kept for a while; a failure or nothing is asked again on the next render. */
 function cached<T>(app: App, key: string, load: () => Promise<T>): Promise<T> {
   const map = fetched.getOrInsertComputed(app, () => new Map());
-  const hit = map.get(key);
-  if (hit && Date.now() - hit.at < TTL) return hit.value as Promise<T>;
+  const now = Date.now(), hit = map.get(key);
+  if (hit && now - hit.at < TTL) return hit.value as Promise<T>;
+  for (const [k, v] of map) if (now - v.at >= TTL) map.delete(k);
   const value = load();
   value.then((v) => v ?? map.delete(key), () => map.delete(key));
-  map.set(key, { at: Date.now(), value });
+  map.set(key, { at: now, value });
   return value;
 }
 

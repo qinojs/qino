@@ -91,21 +91,24 @@ export class Connection {
     await this.#available();
     // Refresh on discovery: integrations can be added while this session stays open.
     const services = await this.#request<Services>({ type: "get_services" });
+    const ids = [...this.#states.keys()];
+    const byDomain = Map.groupBy(ids, (id) => id.slice(0, id.indexOf(".")));
+    // Entities matching a target's domain filters; other filters (integration, features) are left to the call.
+    const targets = (filters: Filter | Filter[]) => {
+      const list = [filters].flat();
+      if (list.some(({ domain }) => domain === undefined)) return [...ids];
+      const wanted = new Set(list.flatMap(({ domain }) => domain!));
+      return wanted.size === 1 ? [...byDomain.get([...wanted][0]) ?? []]
+        : ids.filter((id) => wanted.has(id.slice(0, id.indexOf("."))));
+    };
     return Object.entries(services).flatMap(([domain, services]) =>
       Object.entries(services).map(([service, info]) => ({
         id: `${domain}.${service}`,
         name: info.name || `${domain}.${service}`,
         description: info.description,
         input: inputOf(info.fields ?? {}),
-        ...(info.target ? { targets: this.#targets(info.target.entity ?? {}) } : {}),
+        ...(info.target ? { targets: targets(info.target.entity ?? {}) } : {}),
       })));
-  }
-
-  /** Entities matching a target's domain filters; other filters (integration, features) are left to the call. */
-  #targets(filters: Filter | Filter[]) {
-    const domains = [filters].flat().map(({ domain }) => domain === undefined ? undefined : [domain].flat());
-    return [...this.#states.keys()].filter((id) =>
-      domains.some((list) => !list || list.includes(id.slice(0, id.indexOf(".")))));
   }
 
   async call(action: string, { entities, data = {} }: Call): Promise<unknown> {

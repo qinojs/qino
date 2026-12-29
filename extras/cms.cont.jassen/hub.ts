@@ -395,28 +395,12 @@ export class JassHub {
         table.passedIds = table.passedIds.filter((id) => id !== playerId);
         table.finishOrder = table.finishOrder.filter((id) => id !== playerId);
         if (table.lastPlayerId === playerId) table.lastPlayerId = null;
-        const remaining = table.players.filter((p) => p.hand.length);
-        if (remaining.length <= 1) {
-          if (remaining.length === 1 && !table.finishOrder.includes(remaining[0].id)) {
-            table.finishOrder.push(remaining[0].id);
-          }
-          table.prevFinishOrder = [...table.finishOrder];
-          table.winnerId = table.finishOrder[0] ?? table.players[0].id;
-          const winSeat = table.players.find((p) => p.id === table.winnerId);
-          if (winSeat) {
-            winSeat.points++;
-            table.banner = `Präsident: ${winSeat.name}!`;
-          }
-        } else {
+        if (!finishAloechlen(table, table.players[0].id)) {
           const allPassed = table.pile.length > 0 && table.players.every((p) =>
             !p.hand.length || p.id === table.lastPlayerId || table.passedIds.includes(p.id)
           );
           if (allPassed) {
-            table.pile = [];
-            table.comboCount = 0;
-            table.passedIds = [];
-            const leaderIdx = table.players.findIndex((p) => p.id === table.lastPlayerId && p.hand.length);
-            table.turn = leaderIdx >= 0 ? leaderIdx : nextActiveSeat(table, table.turn, (p) => !!p.hand.length);
+            clearAloechlenPile(table, table.turn);
           } else if (!table.players[table.turn]?.hand.length || table.passedIds.includes(table.players[table.turn].id)) {
             table.turn = nextActiveSeat(table, table.turn, (p) => !!p.hand.length && !table.passedIds.includes(p.id));
           }
@@ -710,20 +694,12 @@ export class JassHub {
     if (table.players[table.turn]?.id !== seat.id) throw new ApiError(400, "Du bist nicht dran");
 
     if (tableIndex === -1) {
-      const oldHand = seat.hand;
-      seat.hand = sortHand(table.pile.map((e) => e.card), table.deck);
-      table.pile = oldHand.map((card) => laid(card, seat));
-      table.banner = `${seat.name} tauscht alle 3`;
+      swapHose(table, seat, -1, -1);
     } else {
       if (!table.pile[tableIndex]) throw new ApiError(400, "Invalid table card");
       const handIdx = seat.hand.findIndex((c) => c.id === cardId);
       if (handIdx < 0) throw new ApiError(400, "Card not in hand");
-      const picked = table.pile[tableIndex].card;
-      const given = seat.hand[handIdx];
-      seat.hand[handIdx] = picked;
-      seat.hand = sortHand(seat.hand, table.deck);
-      table.pile[tableIndex] = laid(given, seat);
-      table.banner = `${seat.name} tauscht`;
+      swapHose(table, seat, handIdx, tableIndex);
     }
 
     if (hoseScore(seat.hand) >= 31) {
@@ -919,33 +895,40 @@ function applyAloechlenPlay(table: Table, seatIdx: number, seat: Seat, candidate
   if (!seat.hand.length && !table.finishOrder.includes(seat.id)) {
     table.finishOrder.push(seat.id);
   }
-  const remaining = table.players.filter((p) => p.hand.length);
-  if (remaining.length <= 1) {
-    if (remaining.length === 1 && !table.finishOrder.includes(remaining[0].id)) {
-      table.finishOrder.push(remaining[0].id);
-    }
-    table.prevFinishOrder = [...table.finishOrder];
-    table.winnerId = table.finishOrder[0] ?? seat.id;
-    const winSeat = table.players.find((p) => p.id === table.winnerId);
-    if (winSeat) {
-      winSeat.points++;
-      table.banner = `Präsident: ${winSeat.name}!`;
-    }
-    return;
-  }
+  if (finishAloechlen(table, seat.id)) return;
   table.turn = nextActiveSeat(table, seatIdx, (p) => !!p.hand.length);
+}
+
+function finishAloechlen(table: Table, fallbackId: string): boolean {
+  const remaining = table.players.filter((p) => p.hand.length);
+  if (remaining.length > 1) return false;
+  if (remaining.length === 1 && !table.finishOrder.includes(remaining[0].id)) {
+    table.finishOrder.push(remaining[0].id);
+  }
+  table.prevFinishOrder = [...table.finishOrder];
+  table.winnerId = table.finishOrder[0] ?? fallbackId;
+  const winSeat = table.players.find((p) => p.id === table.winnerId);
+  if (winSeat) {
+    winSeat.points++;
+    table.banner = `Präsident: ${winSeat.name}!`;
+  }
+  return true;
+}
+
+function clearAloechlenPile(table: Table, fromIdx: number, banner?: string) {
+  table.pile = [];
+  table.comboCount = 0;
+  table.passedIds = [];
+  if (banner !== undefined) table.banner = banner;
+  const leaderIdx = table.players.findIndex((p) => p.id === table.lastPlayerId && p.hand.length);
+  table.turn = leaderIdx >= 0 ? leaderIdx : nextActiveSeat(table, fromIdx, (p) => !!p.hand.length);
 }
 
 function applyAloechlenPass(table: Table, seatIdx: number, seat: Seat) {
   if (!table.passedIds.includes(seat.id)) table.passedIds.push(seat.id);
   const allPassed = table.players.every((p) => !p.hand.length || p.id === table.lastPlayerId || table.passedIds.includes(p.id));
   if (allPassed) {
-    table.pile = [];
-    table.comboCount = 0;
-    table.passedIds = [];
-    table.banner = "Stapel abgeräumt";
-    const leaderIdx = table.players.findIndex((p) => p.id === table.lastPlayerId && p.hand.length);
-    table.turn = leaderIdx >= 0 ? leaderIdx : nextActiveSeat(table, seatIdx, (p) => !!p.hand.length);
+    clearAloechlenPile(table, seatIdx, "Stapel abgeräumt");
   } else {
     // Prefer next active non-passed player
     table.turn = nextActiveSeat(table, seatIdx, (p) => !!p.hand.length && !table.passedIds.includes(p.id));
@@ -982,6 +965,22 @@ function finishHoseRound(table: Table, instantWinnerId?: string) {
   table.banner = survivors.length <= 1
     ? `${winner.name} gewinnt das Spiel!`
     : `${losers.join(", ")} verliert Leben (${minScore} P.)`;
+}
+
+/** Swap all 3 cards (`tableIdx < 0`) or one hand card with one center card in Hose abe. */
+function swapHose(table: Table, seat: Seat, handIdx: number, tableIdx: number) {
+  if (tableIdx < 0) {
+    const oldHand = seat.hand;
+    seat.hand = sortHand(table.pile.map((e) => e.card), table.deck);
+    table.pile = oldHand.map((card) => laid(card, seat));
+    table.banner = `${seat.name} tauscht alle 3`;
+  } else {
+    const given = seat.hand[handIdx];
+    seat.hand[handIdx] = table.pile[tableIdx].card;
+    seat.hand = sortHand(seat.hand, table.deck);
+    table.pile[tableIdx] = laid(given, seat);
+    table.banner = `${seat.name} tauscht`;
+  }
 }
 
 /** On to the next one still in; where that is the one who knocked, the round ends and it is false. */
@@ -1062,24 +1061,11 @@ function advanceBots(table: Table) {
       }
       const allScore = hoseScore(table.pile.map((e) => e.card));
       if (allScore > (bestMove?.score ?? baseScore)) {
-        const oldHand = current.hand;
-        current.hand = sortHand(table.pile.map((e) => e.card), table.deck);
-        table.pile = oldHand.map((card) => laid(card, current));
-        table.banner = `${current.name} tauscht alle 3`;
-        if (allScore >= 31) {
-          finishHoseRound(table, current.id);
-          break;
-        }
+        swapHose(table, current, -1, -1);
+        if (allScore >= 31) { finishHoseRound(table, current.id); break; }
       } else if (bestMove) {
-        const given = current.hand[bestMove.handIdx];
-        current.hand[bestMove.handIdx] = table.pile[bestMove.tableIdx].card;
-        current.hand = sortHand(current.hand, table.deck);
-        table.pile[bestMove.tableIdx] = laid(given, current);
-        table.banner = `${current.name} tauscht`;
-        if (bestMove.score >= 31) {
-          finishHoseRound(table, current.id);
-          break;
-        }
+        swapHose(table, current, bestMove.handIdx, bestMove.tableIdx);
+        if (bestMove.score >= 31) { finishHoseRound(table, current.id); break; }
       } else if (!table.knockerId && (baseScore >= 24 || guard > 20)) {
         table.knockerId = current.id;
         table.banner = `${current.name} klopft — letzte Runde!`;
@@ -1087,11 +1073,7 @@ function advanceBots(table: Table) {
         table.banner = `${current.name} passt`;
       } else if (table.pile.length && current.hand.length) {
         // Swap weakest card with first center card to keep game moving
-        const given = current.hand[0];
-        current.hand[0] = table.pile[0].card;
-        current.hand = sortHand(current.hand, table.deck);
-        table.pile[0] = laid(given, current);
-        table.banner = `${current.name} tauscht`;
+        swapHose(table, current, 0, 0);
       }
       if (!nextHoseTurn(table, seatIdx)) break;
     }

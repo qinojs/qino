@@ -79,7 +79,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
     if (!q) return html.async`<tr><th>${label || symbol}<td>${t`Price unavailable`}</tr>`;
     const change = q.prev ? q.price / q.prev - 1 : 0;
     return html`<tr>
-      <th>${label || q.name}<small><u2-time datetime=${new Date(q.time).toISOString()} type=relative></u2-time></small>
+      <th>${label || q.name}<small>${u2.el.time(new Date(q.time))}</small>
       <td><data class=-price value=${q.price}>${money(ctx.lang, q.currency, q.price).format(q.price)}</data>
         <small class=${change < 0 ? "-down" : "-up"}>${change < 0 ? "▼" : "▲"} ${pct.format(change)}</small>
     </tr>`;

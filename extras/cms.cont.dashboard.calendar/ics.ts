@@ -13,8 +13,10 @@ export function parse(text: string, zone: string): Event[] {
   for (const line of lines) {
     if (line === "BEGIN:VEVENT") props = [];
     else if (line === "END:VEVENT" && props) {
-      const event = toEvent(props, zone);
-      if (event) events.push(event);
+      try {
+        const event = toEvent(props, zone);
+        if (event) events.push(event);
+      } catch { /* one malformed event spoils not the rest */ }
       props = undefined;
     } else if (props) {
       const m = /^([A-Z-]+)((?:;[^:;]+)*):(.*)$/.exec(line);

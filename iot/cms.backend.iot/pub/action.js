@@ -44,11 +44,12 @@ export async function describe(form, values) {
   for (const row of body.querySelectorAll("[data-field]")) row.remove();
   for (const [key, field] of Object.entries(schema.properties ?? {})) {
     const id = `${input.id}-${key}`, type = kind(field), required = !!schema.required?.includes(key);
-    const row = body.insertRow(), label = document.createElement("label");
+    const row = body.insertRow(), th = document.createElement("th"), label = document.createElement("label");
     row.dataset.field = "";
     label.htmlFor = id;
     label.textContent = (field.title ?? key) + (required ? " *" : "");
-    row.insertCell().append(label);
+    th.append(label);
+    row.append(th);
     row.insertCell().innerHTML = toInput(control(field, type, required, { id }), {
       name: "data." + key, required, value: type === "number" || type === "string" ? values?.[key] : text(values?.[key]),
     });

@@ -103,8 +103,10 @@ export async function live(node: Node, { vars = {} }: { vars?: Vars } = {}): Pro
   const app = node.app, t = app.t, rows = await enabled(app);
   if (!rows.length) return html.async`<p>${t`No provider is enabled.`}</p>`;
   const selected = select(rows, vars);
-  const results = await Promise.all(selected.map(async (row) =>
-    [row, await entities(app, row.id).catch((error: unknown) => error)] as const));
+  const [results, list] = await Promise.all([
+    Promise.all(selected.map(async (row) => [row, await entities(app, row.id).catch((error: unknown) => error)] as const)),
+    selected.length ? datapoints(app, selected.length === 1 ? selected[0].id : undefined) : [],
+  ]);
   const q = String(vars.q ?? "").toLowerCase();
   const found = results.flatMap(([provider, list]) => Array.isArray(list) ? list.flatMap((entity: Entity) =>
     leaves(entity).filter(([path]) => q || !path).map(([path, value]) => ({ provider, entity, path, value })))
@@ -112,20 +114,22 @@ export async function live(node: Node, { vars = {} }: { vars?: Vars } = {}): Pro
       !q || [path ? `${entity.id}/${path}` : entity.id, entity.name, text(value)]
         .some((part) => part.toLowerCase().includes(q)));
   // Values that already are datapoints lead to them instead of offering a new one.
-  const points = new Map(await Promise.all((await datapoints(app)).map(async (point) =>
-    [`${point.provider} ${point.entity} ${point.path}`, await link(node, { datapoint: point.id })] as const)));
+  const key = (p: number, e: string, path: string) => `${p} ${e} ${path}`;
+  const shown = found.slice(0, LIMIT), visible = new Set(shown.map((v) => key(v.provider.id, v.entity.id, v.path)));
+  const points = new Map(await Promise.all(list.filter((p) => visible.has(key(p.provider, p.entity, p.path)))
+    .map(async (p) => [key(p.provider, p.entity, p.path), await link(node, { datapoint: p.id })] as const)));
   return html.async`<template data-new-point>
       <h3>${t`Add datapoint`}</h3>${datapointForm(app, { record: true }, rows)}
     </template>
     ${results.filter(([, list]) => !Array.isArray(list))
       .map(([row, error]) => html`<p role=alert>${row.name}: ${errMsg(error)}</p>`)}
-    ${renderValues(app, found.slice(0, LIMIT), points)}
+    ${renderValues(app, shown, points)}
     ${found.length > LIMIT ? html.async`<p>${found.length - LIMIT} ${t`more; narrow the search.`}</p>` : ""}`;
 }
 
 /** Per enabled provider (`provider`: one): its stored commands and a form to call an action or store one. */
 export async function control(node: Node, { vars = {} }: { vars?: Vars } = {}): Promise<HtmlString> {
-  const app = node.app, [stored, all] = await Promise.all([commands(app), enabled(app)]);
+  const app = node.app, [stored, all] = await Promise.all([commands(app, Number(vars.provider) || undefined), enabled(app)]);
   const rows = select(all, vars);
   if (!rows.length) return html.async`<p>${app.t`No provider is enabled.`}</p>`;
   return html.async`${rows.map(async (row) => {

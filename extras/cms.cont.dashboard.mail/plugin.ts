@@ -117,7 +117,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (!box) return html.async`<article class=u2-card>${head()}<p>${t`The mailbox cannot be reached.`}</p></article>`;
   const rows = box.mails.map((m) => html`<li>
     <span class=-from>${m.from}</span>
-    <u2-time datetime=${new Date(m.date).toISOString()} type=relative></u2-time>
+    ${u2.el.time(new Date(m.date))}
     ${m.url ? html`<a class=-subject href="${m.url}" target=_blank rel=noopener>${m.subject}</a>` : html`<span class=-subject>${m.subject}</span>`}
   </li>`);
   return html.async`<article class=u2-card>

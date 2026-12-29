@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { assertEquals } from "@qino/qino/tests";
 
-import { parse, quote } from "../plugin.ts";
+import { cms, parse, quote } from "../plugin.ts";
 
 import type { App } from "@qino/qino";
 
@@ -40,4 +40,16 @@ test("quote fails without a price and tries again next time", async () => {
 
 test("parse reads symbols with optional labels and drops the rest", () => {
   assertEquals(parse("BTC-USD:Bitcoin, CHFUSD=X ,GC=F:Gold: spot, , no way"), [["BTC-USD", "Bitcoin"], ["CHFUSD=X", ""], ["GC=F", "Gold: spot"]]);
+});
+
+test("render handles missing market timestamp without showing 1970", async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json({ chart: { result: [{ meta: { symbol: "X", currency: "USD", regularMarketPrice: 100 } }] } })) as typeof fetch;
+  try {
+    const ctx = { lang: "en", res: { html: { importMap: new Map([["@u2/", ""]]), styles: new Set(), scripts: new Set() } } };
+    const app = { t: { in: () => (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((a, b, i) => a + b + (v[i] ?? ""), "") } };
+    const node = { app, settings: new Proxy({}, { get: (_, key: string) => () => key === "symbols" ? "X" : "" }) };
+    const html = String(await cms.node.render(node as never, { ctx } as never));
+    assertEquals(html.includes("1970-01-01"), false);
+  } finally { globalThis.fetch = real; }
 });

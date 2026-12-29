@@ -85,9 +85,9 @@ export const iotProvider: Adapter = {
     const rows = await virtuals(app, id);
     const sources = [...new Set(rows.map((row) => row.source_provider).filter(Boolean))];
     const found = new Map(await Promise.all(sources.map(async (source) =>
-      [source, await observe(app, source).catch(() => [])] as const)));
+      [source, new Map((await observe(app, source).catch(() => [])).map((e) => [e.id, e]))] as const)));
     return rows.map((row) => {
-      const source = found.get(row.source_provider)?.find((entity) => entity.id === row.source_entity);
+      const source = found.get(row.source_provider)?.get(row.source_entity);
       // Without a source the entity is only set; a missing or offline source makes it unavailable.
       return view(row, source ?? { id: "", name: "", state: null, attributes: {}, available: !row.source_provider })!;
     });

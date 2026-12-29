@@ -15,7 +15,7 @@ use `cms.backend.iot` to enter values and `cms.cont.iot.chart` for curves.
 3. In that datapoint's row, open Enter measurement. Enter a value and save. Empty time means now;
    an explicit local date/time is converted to Unix milliseconds by the browser.
 4. Repeat with another value. The row shows the latest recorded value and time. For a curve, add
-   a `cont.iot.chart` content node and set its numeric datapoint ID and source `local`.
+   a `cms.cont.iot.chart` content node and set its numeric datapoint ID and source `local`.
 
 For a temperature use °C, for a cumulative electricity meter use kWh, for a water level use the
 actual measurement unit. Values can be negative or zero. A state datapoint accepts signed integer

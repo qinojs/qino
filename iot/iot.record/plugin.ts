@@ -1,5 +1,5 @@
 import { ApiError, sql } from "@qino/qino";
-import { datapoint, datapoints, entities, providers, value } from "@qino/qino/iot";
+import { adapter, datapoint, datapoints, entities, providers, value } from "@qino/qino/iot";
 
 import { record } from "./mod.ts";
 import { table, write } from "./lib/write.ts";
@@ -34,7 +34,7 @@ export async function init(app: App, { signal }: { signal: AbortSignal }): Promi
   // Adapters that connected before this listener existed: take one current observation; a disabled
   // provider has none to give.
   const snapshot = async (points: Datapoint[]) => {
-    const enabled = new Set((await providers(app)).filter((row) => row.enabled).map((row) => row.id));
+    const enabled = new Set((await providers(app)).filter((row) => row.enabled && adapter(app, row.adapter)).map((row) => row.id));
     for (const [provider, group] of Map.groupBy(points, (point) => point.provider)) {
       if (!enabled.has(provider)) continue;
       entities(app, provider).then((current) => {

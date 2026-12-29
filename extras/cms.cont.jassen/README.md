@@ -11,7 +11,7 @@ Interactive card table module for Swiss Jassen and general card games (such as T
   - `french36` — Französische Jasskarten (♥, ♦, ♠, ♣; 36 cards)
   - `french52` — Französisches 52er-Blatt (2–Ass)
   - `german32` — Deutsches / Skat-Blatt (Eichel, Laub, Herz, Schellen; 32 cards)
-- **Two modes**: Jassen (tricks, trump selection including Obenabe/Undeufe, Puur/Nell point scoring) and Free Table (draw pile + discard pile).
+- **Five modes**: `jass` (Jassen: tricks, trump selection including Obenabe/Undeufe, Puur/Nell point scoring), `tschau` (Tschau Sepp), `aloechlen` (A-löchlen), `hoseabe` (Hose abe / 31), and `free` (Free Table: draw pile + discard pile).
 - **Mobile & Fullscreen**: High-DPI canvas table with tactile drag-to-play hand arc, fullscreen mode (including iOS viewport fallback and Wake Lock), and live SSE synchronization.
 
 ## Artwork Credits

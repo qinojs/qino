@@ -14,12 +14,13 @@ Provider creation and editing use the adapter's instance schema and existing sch
 Home Assistant's URL and token directly. Multiple instances share an adapter independently. Saving
 updates persisted configuration and reconnects that instance; it does not claim remote reachability.
 Write-only secrets stay empty; blank inputs preserve stored values. Unlinked adapters retain their
-provider metadata and can be disabled. The page has four views (`?show=live|datapoints|actions|providers`),
-each a cms-part; small forms (provider settings, datapoints, measurements, attributes) open in u2 dialogs.
+provider metadata and can be disabled. The page has five cms-part views (`providers`, `?provider=` with
+`?show=live|datapoints|actions`, and `?datapoint=`); small forms (provider settings, datapoints,
+measurements) open in u2 dialogs.
 
 The live view lists every entity's state as one row with its address; a search also finds attribute leaves
 (`light.kitchen/brightness`), and searching `/` lists all of them. Live and datapoint views have a
-search and a provider filter, kept in the page address; more than 200 values ask to narrow the search.
+search field (`?q=`, kept in the page address); more than 200 values ask to narrow the search.
 A failed provider does not hide healthy ones. Refresh reads current observations without polling.
 The actions view lists each provider's stored commands (run, edit, delete) above one action form. The
 form offers only the action's own targets and builds its data fields from the action's `input` schema
