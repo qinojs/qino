@@ -1,4 +1,5 @@
 import { Access, ApiError, fs, s, sql, unixTime } from "@qino/qino";
+import { cms } from "@qino/qino/cms";
 import { listen, refOf } from "@qino/qino/cms.shop";
 import { print } from "@qino/qino/fin.invoice";
 import { send } from "@qino/qino/messaging.email";
@@ -65,6 +66,11 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   });
 }
 
+const readable = async ({ productId }: Record<string, unknown>, ctx: Ctx) => {
+  const product = await cms(ctx.app).node(Number(productId));
+  return product.vs.module === "cms.cont.shop.product" && await product.isReadable();
+};
+
 export const api: ApiTree = {
   reviews: {
     ":productId": {
@@ -72,6 +78,7 @@ export const api: ApiTree = {
       get: {
         description: "List approved reviews and average rating for a product",
         access: Access.PUBLIC,
+        guard: readable,
         execute: async ({ productId }: { productId: number }, ctx: Ctx) => {
           const rows = await ctx.app.db.query`SELECT id, author_name, rating, comment, created FROM wp_product_review WHERE product_id = ${productId} AND approved = ${true} ORDER BY id DESC`;
           const avg = rows.length ? rows.reduce((sum, r) => sum + Number(r.rating), 0) / rows.length : 0;
@@ -81,6 +88,7 @@ export const api: ApiTree = {
       post: {
         description: "Submit a product review (moderated by default)",
         access: Access.PUBLIC,
+        guard: readable,
         input: s.object({
           author_name: s.string(),
           rating: s.number(),

@@ -1,3 +1,5 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { App, fs, getCtx, runAs, sql } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
@@ -1952,6 +1954,10 @@ test("wp.import: Contact Form 7 translations populate labels, options, and submi
     assertEquals(String(await (await fields.text("guests_options")).lang("fr").get()), "2 personnes\n4 personnes");
     assertEquals(String(await (await form!.text("button_submit")).lang("de").get()), "Tisch reservieren");
     assertEquals(String(await (await form!.text("button_submit")).lang("fr").get()), "Réserver une table");
+    const result = await importWxr(app, wxr.replace("<wp:post_id>2", "<wp:post_password>secret</wp:post_password><wp:post_id>2"));
+    assert(result.accessConflicts.length > 0);
+    const res = await app.fetch(new Request("https://example.test/api/cms/node/" + form!.id + "/html"));
+    assertEquals(res.status, 403);
   }, [], ["cms.cont.form", "cms.cont.form.fields"]);
 });
 
@@ -1979,8 +1985,8 @@ test("wp.import: reusable wp_block references become synced multilingual cms.con
 
     const { pageIds: [pageId] } = await importWxr(app, wxr, { lang: "de" });
     const blockPage = await cms(app).nodeByPath(["system", "reusable", "hinweis"]);
-    assert(blockPage?.exists());
-    const rFlex = await blockPage!.cont("main", "cms.cont.flexible");
+    assert(blockPage && blockPage.exists());
+    const rFlex = await blockPage.cont("main", "cms.cont.flexible");
     const [rText] = [...(await rFlex.conts()).values()];
     assertStringIncludes(String(await (await rText.text("main")).lang("de").get()), "Warme Küche ab 11:30");
     assertStringIncludes(String(await (await rText.text("main")).lang("fr").get()), "Cuisine chaude dès 11h30");
@@ -1988,6 +1994,19 @@ test("wp.import: reusable wp_block references become synced multilingual cms.con
     const flex = await page.cont("main", "cms.cont.flexible");
     const mods = await Promise.all([...(await flex.conts()).values()].map(async (s) => [...(await s.conts()).values()].map((c) => c.vs.module)));
     assert(mods.flat().includes("cms.cont.wp.reusable"));
+
+    // Older import maps without block IDs clearly report the unmappable protected block by title.
+    const update = wxr.replace("<wp:post_id>56", "<wp:post_password>pw</wp:post_password><wp:post_id>56");
+    const mapRows = await app.db.query`SELECT * FROM wp_import_map WHERE kind = ${"block"}`;
+    await app.db.table("wp_import_map").deleteWhere({ kind: "block" });
+    const oldMap = await importWxr(app, update, { lang: "de" });
+    assert(oldMap.accessConflicts.some(c => c.title === "Hinweis FR" && c.reason.includes("could not be locked")));
+
+    // With recorded block IDs, the shared library entry is locked directly.
+    for (const r of mapRows) await app.db.table("wp_import_map").insert(r);
+    const resumed = await importWxr(app, update, { lang: "de" });
+    assertEquals(Number((await cms(app).node(blockPage.id)).vs.access), 0);
+    assert(resumed.accessConflicts.some(c => c.pageId === blockPage.id));
   });
 });
 
@@ -2409,7 +2428,7 @@ test("wp.import: resuming after a mid-import abort creates no duplicate pages, m
       ]));
       const wxr = `<rss xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
         <title>Resume</title><link>https://resume.test/</link>
-        <item><title>Img A</title><wp:post_id>1</wp:post_id><wp:post_type>attachment</wp:post_type><wp:attachment_url>https://resume.test/wp-content/uploads/a.png</wp:attachment_url>
+        <item><title>Img A</title><wp:post_id>1</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status><wp:attachment_url>https://resume.test/wp-content/uploads/a.png</wp:attachment_url>
           <wp:postmeta><wp:meta_key>_wp_attached_file</wp:meta_key><wp:meta_value>a.png</wp:meta_value></wp:postmeta></item>
         <item><title>Post One</title><link>https://resume.test/post-one/</link><wp:post_id>10</wp:post_id><wp:post_name>post-one</wp:post_name><wp:post_type>post</wp:post_type><wp:status>publish</wp:status>
           <content:encoded><![CDATA[<p><img src="https://resume.test/wp-content/uploads/a.png?w=300"> https://resume.test/wp-content/uploads/a.png.</p>]]></content:encoded>
@@ -2601,6 +2620,16 @@ test("wp.import: variation resume continues sort order", async () => {
     await importWxr(app, mk(v(101, "S") + v(102, "M") + v(103, "L")));
     const sorts = (await app.db.query`SELECT sort FROM shop_variant ORDER BY id`).map((r) => Number(r.sort));
     assertEquals(sorts, [1, 2, 3]);
+    const protect = (id: number) => v(id, "Private").replace("publish", "private");
+    const product = await app.db.one`SELECT product_id FROM shop_variant LIMIT 1`;
+    const partial = await importWxr(app, "<rss><channel><link>https://shop.test/</link>" + v(101, "S").replace("publish", "trash") + "</channel></rss>");
+    assertEquals(partial.accessConflicts.map(c => c.pageId), [Number(product)]);
+    assertEquals(Number((await cms(app).node(Number(product))).vs.access), 0);
+    await (await cms(app).node(Number(product))).set("access", 1);
+    const result = await importWxr(app, mk(protect(102) + protect(104)));
+    assertEquals(result.accessConflicts.length, 2);
+    assertEquals(Number(await app.db.one`SELECT COUNT(*) FROM shop_variant`), 3);
+    assertEquals(Number((await cms(app).node(Number(product))).vs.access), 0);
   }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
 });
 
@@ -2839,6 +2868,10 @@ test("wp.import: discovers CPTs from ACF field-group locations, renders page-lev
     assertStringIncludes(html, "Bio Regula");
     assertStringIncludes(html, "Präsidentin");
     assertStringIncludes(html, "Vereinsführung");
+    await importWxr(app, wxr.replace("<wp:status>publish", "<wp:status>private"), { lang: "en" });
+    const denied = await app.fetch(new Request("https://new.test/api/cms/node/" + page.id + "/html"));
+    assertEquals(denied.status, 403);
+    assert(!(await denied.text()).includes("Präsidentin"));
   });
 });
 
@@ -3034,9 +3067,116 @@ test("review 2: lock protected products on creation and resume, including review
     await load("");
     assertEquals(await rights(), [0, 0, 1]);
     for (const id of ids) {
+      const details = await app.fetch(new Request("https://shop.test/api/cms/node/" + id + "/html"));
+      assertEquals(details.status, id === ids[2] ? 200 : 403);
       const reviews = await app.fetch(new Request("https://shop.test/api/wp.shop_extras/reviews/" + id));
       assertEquals(reviews.status, id === ids[2] ? 200 : 403);
       assertEquals((await reviews.text()).includes("Stars"), id === ids[2]);
     }
   }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
+});
+
+test("review 2: private product reviews require product access", async () => {
+  await withWpApp(["wp.shop_extras"], async (app) => {
+    await app.settings.core.url("https://shop.test/");
+    const root = await cms(app).node(1);
+    const product = await (await root.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.shop.product", access: 0 });
+    const res = await app.fetch(new Request("https://shop.test/api/wp.shop_extras/reviews/" + product.id));
+    assertEquals(res.status, 403);
+  }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
+});
+
+test("review 1: menu hides the label of an unreadable page", async () => {
+  await withWpApp(["cms.cont.wp.menu"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const root = await cms(app).node(1);
+    const page = await root.createChild({ access: 0 });
+    const menu = await root.createCont({ module: "cms.cont.wp.menu" });
+    await menu.settings.items(JSON.stringify([{ pageId: page.id, label: "PrivateLabel" }, { label: "Group" }]));
+    const reader = Number(await app.db.table("usr").insert({ username: "reader", active: true }));
+    const result = await runAs(app, reader, "test", async () => String(await menuBlock.node.render(menu, { ctx: getCtx() })));
+    assertStringIncludes(result, "Group");
+    assert(!result.includes("PrivateLabel"));
+  });
+});
+
+test("wp.import: guest access per source ID survives two complete imports and a partial export", async (t) => {
+  const root = fileURLToPath(new URL("../../../tmp/runden/", import.meta.url));
+  const sites = existsSync(root) ? readdirSync(root).filter(n => n.startsWith("wp-") && existsSync(root + n + "/export.xml")) : [];
+  if (!sites.length) return t.skip("Local WXR exports unavailable");
+  const wp = ["wp.import", "wp.acf", "wp.password", "wp.comments", "wp.media", "wp.shop_extras", "cms.cont.wp.acf", "cms.cont.wp.reusable", "cms.layout.wp.1"];
+  const failures: string[] = [];
+  for (const site of sites) await withWpApp(wp, async app => {
+    const dir = root + site;
+    const xml = readFileSync(dir + "/export.xml", "utf8");
+    const types = new Set(Array.from(xml.matchAll(/<wp:post_type>(.*?)<\/wp:post_type>/g), m => m[1].replace(/^<!\[CDATA\[|\]\]>$/g, "")));
+    const items = parseWxr(xml, types);
+    assertEquals(items.length, xml.match(/<item>/g)?.length);
+    const source = new Map(items.map(i => [i.origId, i]));
+    const base = "https://example.test/";
+    await app.settings.core.url(base);
+    await app.settings.core.langs([...new Set(["de", "en", ...items.map(i => i.lang).filter(Boolean)])].join(","));
+    if (existsSync(dir + "/acf-export.json")) await importDefinitions(app, readFileSync(dir + "/acf-export.json", "utf8"));
+    // The association export deliberately omits the sponsor definition to exercise the separate skipped-type test.
+    if (types.has("sponsor")) await importDefinitions(app, { key: "post_type_sponsor", title: "Sponsor", post_type: "sponsor", active: true });
+    // Supply the shop destinations that the installed storefront would provide.
+    if (types.has("product")) for (const mod of ["cms.cont.shop.cart", "cms.cont.shop.address"]) {
+      const page = await (await cms(app).node(1)).createChild({ access: 1, visible: true });
+      await page.title("de", mod);
+      await (await (await page.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.section" })).cont("main", mod);
+    }
+    const partial = xml.replace(/<item>[\s\S]*?<\/item>/g, block => /<wp:post_type>(?:<!\[CDATA\[)?(?:attachment|wp_block|wpcf7_contact_form|product_variation)\b/.test(block) ? block : "");
+    assert(partial !== xml && partial.includes("<item>"));
+    for (const [round, data] of [xml, xml, partial].entries()) {
+      const result = await importWxr(app, data, { lang: "de", uploadsDir: dir + "/wordpress/wp-content/uploads", replaceSite: round < 2, layout: "cms.layout.wp.1" });
+      const targets = new Map<number, number[]>();
+      const pages = new Set<number>();
+      for (const r of await app.db.query`SELECT kind, orig_id, target_id FROM wp_import_map`) {
+        if (r.kind === "page") pages.add(Number(r.target_id));
+        if (r.kind !== "variation") targets.getOrInsertComputed(Number(r.orig_id), () => []).push(Number(r.target_id));
+      }
+      for (const row of await app.db.query`SELECT m.orig_id, v.product_id FROM wp_import_map m JOIN shop_variant v ON m.target_id = v.id WHERE m.kind = ${"variation"}`) {
+        targets.set(Number(row.orig_id), [Number(row.product_id)]);
+      }
+      const redirects = new Map((await app.db.query`SELECT request, redirect FROM page_redirect`).map(r => [String(r.request), Number(r.redirect)]));
+      for (const it of items) {
+        if (it.type === "page" && it.link && !targets.has(it.origId)) {
+          const page = redirects.get(new URL(it.link).pathname.slice(1));
+          if (page) targets.set(it.origId, [page]);
+        }
+      }
+      for (const it of items) {
+        const parent = source.get(it.origParent);
+        const menu = it.type === "nav_menu_item";
+        const id = menu ? Number(it.meta._menu_item_object_id) : it.origId;
+        const ids = targets.get(id) ?? [];
+        const label = site + "/" + (round + 1) + " " + it.type + "#" + it.origId;
+        // Internal settings and unsupported menu links have no independent public node.
+        if (menu && it.meta._menu_item_type !== "post_type") {
+          if (round < 2) assert(result.skippedMenuItems.some(m => m.type === it.meta._menu_item_type), label);
+          continue;
+        }
+        if (it.type === "elementor_library") {
+          assertEquals(ids, [], label);
+          continue;
+        }
+        const origin = menu ? source.get(id) : it.status === "inherit" && parent ? parent : it;
+        assert(origin, label);
+        const open = !it.password && !origin.password && ["publish", "inherit"].includes(origin.status);
+        if (!ids.length) failures.push(label + " no target");
+        for (const target of ids) {
+          const url = it.type === "attachment" ? await (await app.dbFiles.file(target)).url() : "/api/cms/node/" + target + "/html";
+          const urls = [url];
+          if (!menu && it.type !== "attachment" && pages.has(target)) urls.push(await (await cms(app).node(target)).urlSeo(it.lang || "de"));
+          for (const path of urls) {
+            let res = await app.fetch(new Request(new URL(path, base)));
+            if (res.status === 301) res = await app.fetch(new Request(new URL(res.headers.get("location")!, base)));
+            await res.body?.cancel();
+            if (open ? res.status !== 200 : ![401, 403].includes(res.status)) failures.push(label + " " + path + " HTTP " + res.status);
+          }
+        }
+      }
+    }
+  }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product", "cms.cont.shop.cart", "cms.cont.shop.address"], ["cms.cont.form", "cms.cont.form.fields"]);
+  assertEquals(failures, []);
 });

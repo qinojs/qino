@@ -14,7 +14,7 @@ const settingsSchema = {
 /** The blocks around the one being rendered: a block in itself would never end, one beside itself is fine. */
 const nesting = new AsyncLocalStorage<string[]>();
 
-function cleanSlug(raw: string): string {
+export function cleanSlug(raw: string): string {
   return raw.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
 }
 

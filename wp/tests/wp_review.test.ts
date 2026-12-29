@@ -3,8 +3,9 @@ import { App, fs, getCtx, runAs } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 import { assert, assertEquals, assertStringIncludes } from "@qino/qino/tests";
 
+import { importDefinitions } from "../wp.acf/mod.ts";
 import { cleanGutenbergHtml, processShortcodes, scanHtml, stripShortcodes } from "../wp.import/html.ts";
-import { classicHtml, importWxr } from "../wp.import/mod.ts";
+import { builderShortcodes, captions, cf7Fields, classicHtml, importWxr } from "../wp.import/mod.ts";
 import { setPagePassword } from "../wp.password/mod.ts";
 import { assignTerm, ensureTerm } from "../wp.taxonomy/mod.ts";
 import { createPreviewToken } from "../wp.workflow/mod.ts";
@@ -24,12 +25,20 @@ const CORE_MODS = [
   "u2",
 ];
 
-async function withWpApp(wpMods: string[], fn: (app: App) => Promise<void>): Promise<void> {
+async function withWpApp(
+  wpMods: string[],
+  fn: (app: App) => Promise<void>,
+  extraCore: string[] = [],
+  shopMods: string[] = [],
+): Promise<void> {
   const dir = await fs.tempDir({ prefix: "qino-wp-review-" });
   const app = new App({ dir, db: "sqlite::memory:" });
   app.stores.add(new URL("../../module/store.json", import.meta.url));
+  if (shopMods.length) app.stores.add(new URL("../../fin/store.json", import.meta.url));
+  const shopStore = shopMods.length ? app.stores.add(new URL("../../shop/store.json", import.meta.url)) : null;
   const wpStore = app.stores.add(new URL("../store.json", import.meta.url));
-  for (const m of CORE_MODS) app.modules.add(new URL(`../../module/${m}/plugin.ts`, import.meta.url));
+  for (const m of [...CORE_MODS, ...extraCore]) app.modules.add(new URL(`../../module/${m}/plugin.ts`, import.meta.url));
+  for (const m of shopMods) shopStore!.add(m);
   for (const m of wpMods) wpStore.add(m);
   try {
     await app.init();
@@ -440,6 +449,9 @@ test("finding 11: taxonomy cloud excludes private/locked counts and archive pagi
     assert(!cloudHtml.includes("Vorstandswechsel"), "Private-only term leaked into cloud");
     assertStringIncludes(cloudHtml, "Vereinsnews <small>1</small>");
 
+    const terms = await (await app.fetch(new Request(base + "api/wp.taxonomy/terms?taxonomy=category"))).json();
+    assertEquals(terms.map((term: { name: string; count: number }) => [term.name, term.count]), [["Vereinsnews", 1]]);
+
     // Archive page 1 (limit=2) must show PublicNews and NOT show empty page + Next button
     const archHtml = await (await app.fetch(new Request(base + await archPage.urlSeo("en")))).text();
     assertStringIncludes(archHtml, "PublicNews");
@@ -531,7 +543,591 @@ test("review 7: new translation before known page reuses its texts and restricti
     assertEquals(second.pageIds, first.pageIds);
     const page = await cms(app).node(first.pageIds[0]);
     assertEquals(Number(page.vs.access), 0);
-    assertEquals((await page.title("de")).string(), "Deutsch");
-    assertEquals((await page.title("en")).string(), "English");
+    assertEquals(await page.title("de"), "Deutsch");
+    assertEquals(await page.title("en"), "English");
+    const sections = [...(await (await page.cont("main", "cms.cont.flexible")).conts()).values()];
+    assertEquals(sections.length, 1);
+    const text = await (await sections[0].cont("main", "cms.cont.text")).text("main");
+    assertStringIncludes(String(await text.lang("de").get()), "DeutschText");
+    assertStringIncludes(String(await text.lang("en").get()), "EnglishBody");
   });
+});
+
+test("review 1: private media, inherited media, form and menu are not published", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    const media = (id: number, status: string) => wxrItem(id, "Image", "pic", "", {
+      status, type: "attachment", extra: '<wp:post_parent>10</wp:post_parent><wp:attachment_url>https://old.test/pic.jpg</wp:attachment_url><excerpt:encoded>MembersOnly</excerpt:encoded>',
+    });
+    const doc = wxrDoc(wxrItem(10, "Private", "private", "Body", { status: "private" }) +
+      media(11, "private") + media(12, "inherit") +
+      wxrItem(13, "Form", "form", "[text PrivateName]", { type: "wpcf7_contact_form", password: "pw" }) +
+      wxrItem(14, "Menu", "menu", "", { type: "nav_menu_item", status: "private" }) +
+      wxrItem(15, "Page", "gallery", '[gallery ids="11,12"] [contact-form-7 id="13"]'));
+    const r = await importWxr(app, doc);
+    const res = await app.fetch(new Request("https://example.test/api/cms/node/" + r.pageIds[1] + "/html"));
+    assertEquals(res.status, 200);
+    const html = await res.text();
+    assert(!html.includes("MembersOnly") && !html.includes("PrivateName"));
+    assertEquals(r.accessConflicts.length, 4);
+  });
+});
+
+test("review 7: conflicting existing translation targets stay separate and locked", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.langs("de,en");
+    const doc = (group: string) => wxrDoc(wxrItem(1, "One", "one", "Body", { lang: "en", group }) +
+      wxrItem(2, "Zwei", "zwei", "Text", { lang: "de", group }));
+    await importWxr(app, doc(""));
+    const result = await importWxr(app, doc("shared"));
+    assertEquals(result.pageIds.length, 2);
+    assert(result.accessConflicts.some(c => c.reason.includes("targets")));
+    for (const id of result.pageIds) assertEquals(Number((await cms(app).node(id)).vs.access), 0);
+  });
+});
+
+test("review 1: resume closes a previously inlined block, including comments", async () => {
+  await withWpApp(["wp.import", "wp.comments"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const extra = "<wp:comment><wp:comment_content>CommentBody</wp:comment_content><wp:comment_approved>1</wp:comment_approved></wp:comment>";
+    const doc = (password: string) => wxrDoc(wxrItem(20, "Notes", "notes", "Body", { type: "wp_block", password }) +
+      wxrItem(21, "Page", "page", '<!-- wp:block {"ref":20} /-->', { extra }));
+    const { pageIds: [id] } = await importWxr(app, doc(""));
+    const comments = () => app.fetch(new Request("https://example.test/api/wp.comments/list/" + id));
+    assertStringIncludes(await (await comments()).text(), "CommentBody");
+    const r = await importWxr(app, doc("secret"));
+    assertEquals((await comments()).status, 403);
+    assert(r.accessConflicts.some(c => c.pageId === id));
+  });
+});
+
+test("review 1: an image widget must not fall back to the URL of a protected attachment", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    const url = "https://old.test/hidden.jpg";
+    const widget = [{ elType: "widget", widgetType: "image", settings: { image: { id: 7, url } } }];
+    const meta = (key: string, value: string) => `<wp:postmeta><wp:meta_key>${key}</wp:meta_key><wp:meta_value>${value}</wp:meta_value></wp:postmeta>`;
+    const { pageIds: [id] } = await importWxr(app, wxrDoc(
+      wxrItem(7, "File", "file", "", { type: "attachment", password: "pw", extra: "<wp:attachment_url>" + url + "</wp:attachment_url>" }) +
+      wxrItem(8, "Page", "page", `<img src="${url}">`, { extra: meta("_elementor_edit_mode", "builder") + meta("_elementor_data", JSON.stringify(widget)) })));
+    const res = await app.fetch(new Request("https://example.test/api/cms/node/" + id + "/html"));
+    assertEquals(res.status, 200);
+    assert(!(await res.text()).includes("hidden.jpg"));
+  });
+});
+
+test("review 2: preview of the shared page cannot unlock an explicitly private content node", async () => {
+  await withWpApp(["wp.workflow"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const page = await (await cms(app).node(1)).createChild({ access: 1 });
+    const child = await (await page.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.text", access: 0 });
+    await child.text("main", "en", "ProtectedContent");
+    const { token } = await createPreviewToken(app, page.id);
+    const res = await app.fetch(new Request("https://example.test/" + await page.urlSeo("en") + "?wp_preview=" + token));
+    assertEquals(res.status, 200);
+    assert(!(await res.text()).includes("ProtectedContent"));
+  });
+});
+
+test("review 5: literal examples survive the specialized importers", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    const body = '[[vc_separator]] <textarea>[vc_btn title="Stay"]</textarea> <code>[embed]https://example.test/test[/embed]</code> [vc_btn title="BuyNow"]';
+    const { pageIds: [id] } = await importWxr(app, wxrDoc(wxrItem(1, "Examples", "examples", body)));
+    const res = await app.fetch(new Request("https://example.test/api/cms/node/" + id + "/html"));
+    const html = await res.text();
+    assertStringIncludes(html, "[vc_separator]");
+    assertStringIncludes(html, "BuyNow");
+    // The CMS default output policy removes form controls. Check the original stored value.
+    const flex = await (await cms(app).node(id)).cont("main", "cms.cont.flexible");
+    const [section] = (await flex.conts()).values();
+    const text = await (await section.cont("main", "cms.cont.text")).text("main");
+    assertStringIncludes(String(await text.lang("en").get()), '<textarea>[vc_btn title="Stay"]</textarea>');
+    assertStringIncludes(html, "[embed]https://example.test/test[/embed]");
+  });
+});
+
+test("review 5: ambiguous or incomplete embeds keep the original text", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    const body = '<!-- wp:embed --><p>Keep this</p><!-- /wp:embed --> [embed]notes[/embed]';
+    const { pageIds: [id] } = await importWxr(app, wxrDoc(wxrItem(2, "Notes", "notes", body)));
+    const html = await (await app.fetch(new Request("https://example.test/api/cms/node/" + id + "/html"))).text();
+    assertStringIncludes(html, "Keep this");
+    assertStringIncludes(html, "notes");
+  });
+});
+
+test("review 6: unfinished form, caption and builder tags stop at the next opener", () => {
+  const t = performance.now();
+  const caption = "[caption]<img>".repeat(4000);
+  const builder = "[vc_btn ".repeat(4000);
+  assertEquals(cf7Fields("[text test ".repeat(4000)).fields, []);
+  assertEquals(captions(caption), caption);
+  assertEquals(builderShortcodes(builder), builder);
+  assert(performance.now() - t < 500);
+  assertStringIncludes(builderShortcodes('[vc_btn broken [vc_separator]'), "[vc_btn broken ");
+});
+
+test("review 1: a public thumbnail cannot grant access to a newly protected file", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    const base = "https://example.test/";
+    await app.settings.core.url(base);
+    const dir = await fs.tempDir();
+    try {
+      await fs.write(dir + "/picture.txt", "PictureBody");
+      const meta = (key: string, value: string) => `<wp:postmeta><wp:meta_key>${key}</wp:meta_key><wp:meta_value>${value}</wp:meta_value></wp:postmeta>`;
+      const doc = (status: string) => wxrDoc(wxrItem(7, "File", "file", "", {
+        type: "attachment", status, extra: "<wp:attachment_url>https://old.test/picture.txt</wp:attachment_url>" + meta("_wp_attached_file", "picture.txt"),
+      }) + wxrItem(8, "Page", "page", "Body", { extra: meta("_thumbnail_id", "7") }));
+      await importWxr(app, doc("inherit"), { uploadsDir: dir });
+      const id = Number(await app.db.one`SELECT target_id FROM wp_import_map WHERE kind = ${"media"}`);
+      const url = new URL(await (await app.dbFiles.file(id)).url(), base);
+      const get = () => app.fetch(new Request(url));
+      assertEquals(await (await get()).text(), "PictureBody");
+      const update = await importWxr(app, doc("private"));
+      assert((await get()).status >= 400);
+      assert(update.accessConflicts.some(c => c.title === "Page"));
+      assertEquals((await app.fetch(new Request(base + "api/cms/node/" + update.pageIds[0] + "/html"))).status, 200);
+      // An older partial export must not grant access again via a new thumbnail.
+      await importWxr(app, doc("inherit").replace("<wp:post_id>8", "<wp:post_id>9"), { uploadsDir: dir });
+      assert((await get()).status >= 400);
+    } finally {
+      await fs.remove(dir, { recursive: true });
+    }
+  });
+});
+
+test("review 1: mixed-language protection also applies to inherited media", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.langs("de,en");
+    const { accessConflicts } = await importWxr(app, wxrDoc(
+      wxrItem(5, "DE", "de", "Text", { lang: "de", group: "team" }) +
+      wxrItem(6, "EN", "en", "Body", { lang: "en", group: "team", password: "pw" }) +
+      wxrItem(7, "Gallery", "img", "", { type: "attachment", status: "inherit", extra: "<wp:post_parent>5</wp:post_parent><wp:attachment_url>https://old.test/img.jpg</wp:attachment_url>" })));
+    assert(accessConflicts.some(c => c.title === "Attachment 7"));
+  });
+});
+
+test("review 1: resume cannot leave trashed pages or rescheduled articles public", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    const doc = (update: boolean) => wxrDoc(
+      wxrItem(1, "One", "one", "Body", { status: update ? "trash" : "publish" }) +
+      wxrItem(2, "Two", "two", "Text", { type: "post", status: update ? "future" : "publish",
+        extra: update ? "<wp:post_date_gmt>2099-01-01 00:00:00</wp:post_date_gmt>" : "" }));
+    const { pageIds } = await importWxr(app, doc(false));
+    const result = await importWxr(app, doc(true));
+    for (const id of pageIds) {
+      const res = await app.fetch(new Request("https://example.test/api/cms/node/" + id + "/html"));
+      assertEquals(res.status, 403);
+    }
+    assert(result.accessConflicts.some(c => c.pageId === pageIds[0]));
+  });
+});
+
+test("review 5: escaped pairs are literal even beside executable pairs", () => {
+  const result = processShortcodes("[[note]Text[/note]] [note]Visible[/note]");
+  assertEquals(stripShortcodes(result.html), "[note]Text[/note] Visible");
+});
+
+const TINY_PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="), (c) => c.charCodeAt(0));
+const wxrMeta = (pairs: Record<string, string>) => Object.entries(pairs).map(([k, v]) =>
+  `<wp:postmeta><wp:meta_key>${k}</wp:meta_key><wp:meta_value><![CDATA[${v}]]></wp:meta_value></wp:postmeta>`).join("");
+
+test("review 4 / muss 1 + alignwide: broken or nested code tags do not swallow following content and code blocks keep alignwide", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const att = wxrItem(200, "GalImg", "gal-img", "", {
+      type: "attachment", status: "inherit",
+      extra: "<wp:attachment_url>https://old.test/img.png</wp:attachment_url>",
+    });
+    const form = wxrItem(201, "Contact", "contact", '[text* your-name] [submit "AfterBrokenBtn"]', { type: "wpcf7_contact_form" });
+    const preCode = wxrItem(202, "PreCode", "pre-code",
+      `<pre><code>let x = a[0];</pre>\n[gallery ids="200"]\n[contact-form-7 id="201"]\n[vc_btn title="BtnPreCode" link="url:https%3A%2F%2Fexample.com"]`);
+    const codePre = wxrItem(203, "CodePre", "code-pre",
+      `<p><code>Use <pre> tag</code></p>\n[contact-form-7 id="201"]\n[vc_btn title="BtnCodePre" link="url:https%3A%2F%2Fexample.com"]`);
+    const unclosed = wxrItem(204, "Unclosed", "unclosed",
+      `<p>See <code>a[0]</p>\n[contact-form-7 id="201"]\n[vc_btn title="BtnUnclosed" link="url:https%3A%2F%2Fexample.com"]`);
+    const alignWide = wxrItem(205, "AlignWide", "align-wide",
+      `<!-- wp:code {"align":"wide"} -->\n<pre class="wp-block-code"><code>a[0]</code></pre>\n<!-- /wp:code -->`);
+
+    await importWxr(app, wxrDoc(att + form + preCode + codePre + unclosed + alignWide));
+
+    const htmlA = await (await app.fetch(new Request("https://example.test/en/pre-code"))).text();
+    assertStringIncludes(htmlA, "wp-block-gallery");
+    assertStringIncludes(htmlA, "AfterBrokenBtn");
+    assertStringIncludes(htmlA, "BtnPreCode");
+
+    const htmlB = await (await app.fetch(new Request("https://example.test/en/code-pre"))).text();
+    assertStringIncludes(htmlB, "AfterBrokenBtn");
+    assertStringIncludes(htmlB, "BtnCodePre");
+
+    const htmlC = await (await app.fetch(new Request("https://example.test/en/unclosed"))).text();
+    assertStringIncludes(htmlC, "AfterBrokenBtn");
+    assertStringIncludes(htmlC, "BtnUnclosed");
+
+    const htmlD = await (await app.fetch(new Request("https://example.test/en/align-wide"))).text();
+    assertStringIncludes(htmlD, "alignwide");
+    assertStringIncludes(htmlD, "<code>a[0]</code>");
+
+    // processShortcodes also recovers from broken/nested skip tags
+    const sc = processShortcodes("<pre><code>a[0];</pre> [box]Text[/box]");
+    assertEquals(sc.shortcodes, ["[box]"]);
+  }, ["cms.cont.section", "cms.cont.form", "cms.cont.form.fields"]);
+});
+
+test("review 4 / muss 2: older export does not reopen locked CF7 forms, inlined blocks, or library blocks on new pages", async () => {
+  // Case A: CF7 form + inlined wp_block (without cms.cont.wp.reusable)
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const fPub = wxrItem(30, "F30", "f30", '[text* n] [submit "SecretF30"]', { type: "wpcf7_contact_form" });
+    const fPriv = wxrItem(30, "F30", "f30", '[text* n] [submit "SecretF30"]', { type: "wpcf7_contact_form", status: "private" });
+    const bPub = wxrItem(70, "B70", "b70", "<p>SECRET_B70</p>", { type: "wp_block" });
+    const bPriv = wxrItem(70, "B70", "b70", "<p>SECRET_B70</p>", { type: "wp_block", status: "private" });
+    const p1 = wxrItem(1, "P1", "p1", '[contact-form-7 id="30"]\n<!-- wp:block {"ref":70} /-->');
+    const p2 = wxrItem(2, "P2", "p2", '[contact-form-7 id="30"]\n<!-- wp:block {"ref":70} /-->');
+
+    await importWxr(app, wxrDoc(fPub + bPub + p1));
+    await importWxr(app, wxrDoc(fPriv + bPriv));
+    // Older export where f30 and b70 are publish again + new page p2
+    await importWxr(app, wxrDoc(fPub + bPub + p1 + p2));
+
+    const html2 = await (await app.fetch(new Request("https://example.test/en/p2"))).text();
+    assert(!html2.includes("SecretF30"), "Older export reopened locked CF7 form on new page");
+    assert(!html2.includes("SECRET_B70"), "Older export reopened locked inlined wp_block on new page");
+  }, ["cms.cont.section", "cms.cont.form", "cms.cont.form.fields"]);
+
+  // Case B: library wp_block (with cms.cont.wp.reusable)
+  await withWpApp(["wp.import", "cms.cont.wp.reusable"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const bPub = wxrItem(80, "Lib80", "lib-80", "<p>SECRET_LIB_80</p>", { type: "wp_block" });
+    const bPriv = wxrItem(80, "Lib80", "lib-80", "<p>SECRET_LIB_80</p>", { type: "wp_block", status: "private" });
+    const p1 = wxrItem(1, "P1", "p1", '<!-- wp:block {"ref":80} /-->');
+    const p2 = wxrItem(2, "P2", "p2", '<!-- wp:block {"ref":80} /-->');
+
+    await importWxr(app, wxrDoc(bPub + p1));
+    await importWxr(app, wxrDoc(bPriv));
+    const r3 = await importWxr(app, wxrDoc(bPub + p1 + p2));
+    const html2 = await (await app.fetch(new Request("https://example.test/en/p2"))).text();
+    assert(!html2.includes("SECRET_LIB_80"), "Older export reopened locked library wp_block on new page");
+    assert(r3.accessConflicts.some((c) => c.title.includes("Lib80")));
+  }, ["cms.cont.section"]);
+});
+
+test("review 4 / muss 3: old wp_import_map without new kinds clearly reports unmappable protected items with title", async () => {
+  await withWpApp(["wp.import", "cms.cont.wp.reusable"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const fPub = wxrItem(30, "OldForm30", "old-form-30", '[text* f] [submit "OldFormSecret"]', { type: "wpcf7_contact_form" });
+    const bOld = wxrItem(40, "OldLibBlk", "old-lib-blk", "<p>OLD_LIB_SECRET</p>", { type: "wp_block" });
+    const bNew = wxrItem(41, "NewLibBlk", "new-lib-blk", "<p>NEW_LIB_PUB</p>", { type: "wp_block" });
+    const pgOld = wxrItem(50, "OldHost", "old-host", '[contact-form-7 id="30"]\n<!-- wp:block {"ref":40} /-->');
+    const pgNew = wxrItem(51, "NewHost", "new-host", '<!-- wp:block {"ref":41} /-->');
+    const prod = wxrItem(60, "OldProd", "old-prod", "<p>OLD_PROD</p>", { type: "product", extra: wxrMeta({ _price: "10" }) });
+    const vari = wxrItem(61, "OldProd - S", "old-prod-s", "", {
+      type: "product_variation", extra: "<wp:post_parent>60</wp:post_parent>" + wxrMeta({ _price: "10", attribute_size: "S" }),
+    });
+
+    await importWxr(app, wxrDoc(fPub + bOld + pgOld + prod + vari));
+    // Simulate pre-refactor wp_import_map (only page/product/media)
+    await app.db.exec`DELETE FROM wp_import_map WHERE kind NOT IN (${"page"}, ${"product"}, ${"media"})`;
+    // Even after a newer block is imported post-upgrade, OldLibBlk still lacks a map entry
+    await importWxr(app, wxrDoc(bNew + pgNew));
+
+    const fPriv = wxrItem(30, "OldForm30", "old-form-30", '[text* f] [submit "OldFormSecret"]', { type: "wpcf7_contact_form", status: "private" });
+    const bPriv = wxrItem(40, "OldLibBlk", "old-lib-blk", "<p>OLD_LIB_SECRET</p>", { type: "wp_block", status: "private" });
+    const vPriv = wxrItem(61, "OldProd - S", "old-prod-s", "", {
+      type: "product_variation", status: "private", extra: "<wp:post_parent>60</wp:post_parent>",
+    });
+    const res = await importWxr(app, wxrDoc(fPriv + bPriv + pgOld + bNew + pgNew + prod + vPriv));
+
+    const reasons = (title: string) => res.accessConflicts.filter((c) => c.title === title).map((c) => c.reason);
+    assert(reasons("OldForm30").some((r) => r.includes("could not be locked")), `Expected clear warning for OldForm30, got ${JSON.stringify(res.accessConflicts)}`);
+    assert(reasons("OldLibBlk").some((r) => r.includes("could not be locked")), `Expected clear warning for OldLibBlk, got ${JSON.stringify(res.accessConflicts)}`);
+    assert(reasons("OldProd - S").some((r) => r.includes("could not be locked")), `Expected clear warning for OldProd - S, got ${JSON.stringify(res.accessConflicts)}`);
+  }, ["cms.cont.section", "cms.cont.form", "cms.cont.form.fields"], ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
+});
+
+test("review 4 / muss 4 + product thumb title: unlinking protected thumbnail clears file cache (og:image) and reports product title", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const dir = await fs.tempDir({ prefix: "qino-wp-thumb-" });
+    try {
+      await fs.write(dir + "/shared.png", TINY_PNG);
+      const att = wxrItem(12, "SharedImg", "shared-img", "", {
+        type: "attachment", status: "inherit",
+        extra: "<wp:post_parent>10</wp:post_parent><wp:attachment_url>https://old.test/wp-content/uploads/shared.png</wp:attachment_url>"
+          + wxrMeta({ _wp_attached_file: "shared.png" }),
+      });
+      const ownerPub = wxrItem(10, "OwnerTen", "owner-ten", "<p>Owner</p>", { extra: wxrMeta({ _thumbnail_id: "12" }) });
+      const ownerPriv = wxrItem(10, "OwnerTen", "owner-ten", "<p>Owner</p>", { status: "private", extra: wxrMeta({ _thumbnail_id: "12" }) });
+      const innocent = wxrItem(11, "InnocentEleven", "innocent-eleven", "<p>Public</p>", { extra: wxrMeta({ _thumbnail_id: "12" }) });
+      const product = wxrItem(13, "PublicChair", "public-chair", "<p>Chair</p>", {
+        type: "product", extra: wxrMeta({ _price: "42", _thumbnail_id: "12" }),
+      });
+
+      await importWxr(app, wxrDoc(ownerPub + innocent + product + att), { uploadsDir: dir });
+      const p11Id = Number(await app.db.one`SELECT target_id FROM wp_import_map WHERE kind = ${"page"} AND orig_id = 11`);
+      // Warm file cache & verify og:image is present before lock
+      const beforeHtml = await (await app.fetch(new Request("https://example.test/en/innocent-eleven"))).text();
+      assertStringIncludes(beforeHtml, "og:image");
+      assertEquals((await (await cms(app).node(p11Id)).files()).size, 1);
+
+      const res2 = await importWxr(app, wxrDoc(ownerPriv + innocent + product + att), { uploadsDir: dir });
+      // File cache cleared in same process -> no stale og:image
+      assertEquals((await (await cms(app).node(p11Id)).files()).size, 0);
+      const afterHtml = await (await app.fetch(new Request("https://example.test/en/innocent-eleven"))).text();
+      assert(!afterHtml.includes("shared.png"), `Stale og:image still references locked file: ${afterHtml.match(/og:image[^>]+/)?.[0]}`);
+      // Product thumbnail unlink reports product title, not "Shop"
+      const unlinked = res2.accessConflicts.filter((c) => c.reason === "protected attachment unlinked").map((c) => c.title);
+      assert(unlinked.includes("InnocentEleven"), `Expected InnocentEleven in ${JSON.stringify(unlinked)}`);
+      assert(unlinked.includes("PublicChair"), `Expected PublicChair (not Shop) in ${JSON.stringify(unlinked)}`);
+    } finally {
+      await fs.remove(dir, { recursive: true });
+    }
+  }, ["cms.cont.section"], ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
+});
+
+test("review 4 / muss 5: deactivated CPT turned private or future is locked on re-import", async () => {
+  await withWpApp(["wp.import", "wp.acf", "cms.cont.wp.acf"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    await importDefinitions(app, [{
+      key: "group_cpt_ev", title: "Events", active: true, post_type: "wp_event",
+      location: [[{ param: "post_type", operator: "==", value: "wp_event" }]], fields: [],
+    }]);
+    const ev1 = wxrItem(500, "EventPriv", "event-priv", "<p>EVENT_SECRET_1</p>", { type: "wp_event" });
+    const ev2 = wxrItem(501, "EventFut", "event-fut", "<p>EVENT_SECRET_2</p>", { type: "wp_event" });
+    await importWxr(app, wxrDoc(ev1 + ev2));
+    assertEquals((await app.fetch(new Request("https://example.test/en/event-priv"))).status, 200);
+    assertEquals((await app.fetch(new Request("https://example.test/en/event-fut"))).status, 200);
+
+    // Deactivate CPT definition before Run 2
+    await importDefinitions(app, [{
+      key: "group_cpt_ev", title: "Events", active: false, post_type: "wp_event",
+      location: [[{ param: "post_type", operator: "==", value: "wp_event" }]], fields: [],
+    }]);
+    const ev1Priv = wxrItem(500, "EventPriv", "event-priv", "<p>EVENT_SECRET_1</p>", { type: "wp_event", status: "private" });
+    const ev2Fut = wxrItem(501, "EventFut", "event-fut", "<p>EVENT_SECRET_2</p>", {
+      type: "wp_event", status: "future", extra: "<wp:post_date_gmt>2099-01-01 00:00:00</wp:post_date_gmt>",
+    });
+    const res = await importWxr(app, wxrDoc(ev1Priv + ev2Fut));
+    const r1 = await app.fetch(new Request("https://example.test/en/event-priv"));
+    const r2 = await app.fetch(new Request("https://example.test/en/event-fut"));
+    assertEquals(r1.status, 401);
+    assertEquals(r2.status, 401);
+    assert(!(await r1.text()).includes("EVENT_SECRET_1"));
+    assert(!(await r2.text()).includes("EVENT_SECRET_2"));
+    assert(res.accessConflicts.some((c) => c.title === "EventPriv"));
+    assert(res.accessConflicts.some((c) => c.title === "EventFut"));
+  }, ["cms.cont.section"]);
+});
+
+test("review 4 / taxonomy API: visibleTerms avoids per-node SQL queries while enforcing all access rules", async () => {
+  await withWpApp(["wp.taxonomy", "wp.password", "wp.workflow"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const root = await cms(app).node(1);
+    const catPub = await ensureTerm(app, "category", "Public");
+    const catSec = await ensureTerm(app, "category", "SecretOnly");
+    const future = Math.floor(Date.now() / 1000) + 86400;
+
+    for (let i = 0; i < 30; i++) {
+      const p = await root.createChild({ access: 1, visible: true, searchable: true });
+      await p.title("en", `Pub ${i}`);
+      await assignTerm(app, p.id, catPub);
+    }
+    for (let i = 0; i < 5; i++) {
+      const p = await root.createChild({ access: 0, visible: false, searchable: false });
+      await p.title("en", `Priv ${i}`);
+      await assignTerm(app, p.id, catPub);
+      await assignTerm(app, p.id, catSec);
+    }
+    for (let i = 0; i < 3; i++) {
+      const p = await root.createChild({ access: 1, visible: true, searchable: true, online_start: future });
+      await p.title("en", `Fut ${i}`);
+      await assignTerm(app, p.id, catPub);
+    }
+    for (let i = 0; i < 2; i++) {
+      const p = await root.createChild({ access: 1, visible: true, searchable: true });
+      await p.title("en", `Pw ${i}`);
+      await assignTerm(app, p.id, catPub);
+      await setPagePassword(app, p.id, "pw");
+    }
+
+    // Warm up one-time app/settings caches, then clear the CMS node cache to test cold per-node queries.
+    await (await app.fetch(new Request("https://example.test/api/wp.taxonomy/terms?taxonomy=category"))).text();
+    cms(app).clearCache();
+    let queries = 0;
+    const origQuery = app.db.query.bind(app.db);
+    app.db.query = ((...args: Parameters<typeof origQuery>) => {
+      queries++;
+      return origQuery(...args);
+    }) as typeof app.db.query;
+    let terms: { slug: string; count: number }[];
+    try {
+      const res = await app.fetch(new Request("https://example.test/api/wp.taxonomy/terms?taxonomy=category"));
+      assertEquals(res.status, 200);
+      terms = await res.json();
+    } finally {
+      app.db.query = origQuery;
+    }
+    assertEquals(terms.map((t) => [t.slug, t.count]), [["public", 30]]);
+    assert(queries < 12, `Expected O(1) SQL queries without per-node lookups, got ${queries} queries for 40 posts`);
+
+    // Logged-in superuser still sees private & password-protected online posts (SQL guest filter does not hide them)
+    const admin = Number(await app.db.table("usr").insert({ username: "taxadmin@example.test", active: true, superuser: true }));
+    const adminTerms = await runAs(app, admin, "test", () =>
+      import("../wp.taxonomy/mod.ts").then((m) => m.visibleTerms(app, "category")));
+    assertEquals(adminTerms.map((t) => [t.slug, t.count]), [["public", 37], ["secretonly", 5]]);
+  });
+});
+
+test("self-audit / class matrix: every wp_import_map kind stays closed across first, second, partial, older, and Polylang/missed-future imports", async () => {
+  // Matrix covers all 6 wp_import_map kinds:
+  //   1. page (post/page + CPT + Polylang + missed-schedule future)
+  //   2. product (catalog + exclude-from-catalog)
+  //   3. variation
+  //   4. media (standalone + inherited + shared thumbnail)
+  //   5. block (system/reusable library + Polylang block)
+  //   6. copy:* (CF7 form + Polylang CF7 form + inlined wp_block)
+  // across: first import, second full import, partial export, and older export (+ new referencing pages).
+  await withWpApp(["wp.import", "wp.password", "wp.workflow", "wp.acf", "cms.cont.wp.acf", "cms.cont.wp.reusable", "wp.shop_extras"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    await app.settings.core.langs("de,en");
+    const dir = await fs.tempDir({ prefix: "qino-wp-matrix-" });
+    try {
+      await fs.write(dir + "/m1.png", TINY_PNG);
+      await fs.write(dir + "/m2.png", TINY_PNG);
+      await importDefinitions(app, [{
+        key: "group_mx_cpt", title: "Cpt", active: true, post_type: "mx_item",
+        location: [[{ param: "post_type", operator: "==", value: "mx_item" }]], fields: [],
+      }]);
+
+      const get = async (path: string) => {
+        const res = await app.fetch(new Request(`https://example.test/${path.replace(/^\/+/, "")}`));
+        return { status: res.status, text: await res.text() };
+      };
+      const mapTarget = async (kind: string, origId: number) =>
+        Number(await app.db.one`SELECT target_id FROM wp_import_map WHERE kind = ${kind} AND orig_id = ${origId}`) || 0;
+
+      // === 1. FIRST IMPORT ===
+      // Initial protected items (including missed-schedule future + Polylang-mixed wp_block and CF7 form)
+      const initProtected =
+        wxrItem(10, "InitPrivPage", "init-priv-page", "<p>INIT_PRIV_PAGE</p>", { status: "private", lang: "en" }) +
+        wxrItem(11, "MissedFuture", "missed-future", "<p>MISSED_FUTURE_BODY</p>", {
+          type: "post", status: "future", lang: "en", extra: "<wp:post_date_gmt>2020-01-01 00:00:00</wp:post_date_gmt>",
+        }) +
+        wxrItem(12, "InitPrivProd", "init-priv-prod", "<p>INIT_PRIV_PROD</p>", { type: "product", status: "private", extra: wxrMeta({ _price: "10" }) }) +
+        wxrItem(13, "InitPrivMedia", "init-priv-media", "", {
+          type: "attachment", status: "private",
+          extra: "<wp:attachment_url>https://old.test/wp-content/uploads/m1.png</wp:attachment_url>" + wxrMeta({ _wp_attached_file: "m1.png" }),
+        }) +
+        wxrItem(14, "PllBlkDE", "pll-blk-de", "<p>PLL_BLK_SECRET</p>", { type: "wp_block", lang: "de", group: "pll_blk" }) +
+        wxrItem(15, "PllBlkEN", "pll-blk-en", "<p>PLL_BLK_SECRET_EN</p>", { type: "wp_block", status: "private", lang: "en", group: "pll_blk" }) +
+        wxrItem(16, "PllFrmDE", "pll-frm-de", '[text* n] [submit "PLL_FRM_SECRET"]', { type: "wpcf7_contact_form", lang: "de", group: "pll_frm" }) +
+        wxrItem(17, "PllFrmEN", "pll-frm-en", '[text* n] [submit "PLL_FRM_SECRET_EN"]', { type: "wpcf7_contact_form", status: "private", lang: "en", group: "pll_frm" }) +
+        wxrItem(18, "PllHostDE", "pll-host-de", '<!-- wp:block {"ref":14} /-->\n[contact-form-7 id="16"]', { lang: "de" });
+
+      // Items that start public and will be locked across Run 2 (full) & Run 3 (partial), then tested with Run 4 (older export)
+      const pubV1 = (opts: { pagePriv?: boolean; cptPriv?: boolean; prodPriv?: boolean; varPriv?: boolean; mediaPriv?: boolean; blkPriv?: boolean; frmPriv?: boolean } = {}) =>
+        wxrItem(20, "MxPage", "mx-page", "<p>MX_PAGE_BODY</p>", { status: opts.pagePriv ? "private" : "publish", lang: "en" }) +
+        wxrItem(21, "MxCpt", "mx-cpt", "<p>MX_CPT_BODY</p>", { type: "mx_item", status: opts.cptPriv ? "private" : "publish", lang: "en" }) +
+        wxrItem(22, "MxProd", "mx-prod", "<p>MX_PROD_BODY</p>", {
+          type: "product", status: opts.prodPriv ? "private" : "publish",
+          extra: '<category domain="product_visibility" nicename="exclude-from-catalog">exclude-from-catalog</category>' + wxrMeta({ _price: "20" }),
+        }) +
+        wxrItem(23, "MxVarProd", "mx-var-prod", "<p>MX_VAR_PROD</p>", { type: "product", extra: wxrMeta({ _price: "30" }) }) +
+        wxrItem(24, "MxVarProd - L", "mx-var-l", "", {
+          type: "product_variation", status: opts.varPriv ? "private" : "publish",
+          extra: "<wp:post_parent>23</wp:post_parent>" + wxrMeta({ _price: "30", attribute_size: "L" }),
+        }) +
+        wxrItem(25, "MxMedia", "mx-media", "", {
+          type: "attachment", status: opts.mediaPriv ? "private" : "inherit",
+          extra: "<wp:attachment_url>https://old.test/wp-content/uploads/m2.png</wp:attachment_url>" + wxrMeta({ _wp_attached_file: "m2.png" }),
+        }) +
+        wxrItem(26, "MxThumbHost", "mx-thumb-host", "<p>MX_THUMB_HOST</p>", { lang: "en", extra: wxrMeta({ _thumbnail_id: "25" }) }) +
+        wxrItem(27, "MxBlk", "mx-blk", "<p>MX_BLK_BODY</p>", { type: "wp_block", status: opts.blkPriv ? "private" : "publish" }) +
+        wxrItem(28, "MxFrm", "mx-frm", '[text* a] [submit "MX_FRM_BTN"]', { type: "wpcf7_contact_form", status: opts.frmPriv ? "private" : "publish" }) +
+        wxrItem(29, "MxEmbedHost", "mx-embed-host", '<!-- wp:block {"ref":27} /-->\n[contact-form-7 id="28"]', { lang: "en" });
+
+      await importWxr(app, wxrDoc(initProtected + pubV1()), { uploadsDir: dir, lang: "en" });
+
+      // First import: all initial protected items stay closed (including missed-schedule future + Polylang block/form!)
+      assertEquals((await get("en/init-priv-page")).status, 401);
+      assertEquals((await get("en/missed-future")).status, 401);
+      assertEquals((await get(`api/cms/node/${await mapTarget("product", 12)}/html`)).status, 403);
+      assertEquals(await mapTarget("media", 13), 0);
+      const pllHost = await get("de/pll-host-de");
+      assertEquals(pllHost.status, 200);
+      assert(!pllHost.text.includes("PLL_BLK_SECRET"), "Polylang-mixed wp_block leaked via public translation");
+      assert(!pllHost.text.includes("PLL_FRM_SECRET"), "Polylang-mixed CF7 form leaked via public translation");
+
+      const prod22Id = await mapTarget("product", 22);
+      const prod23Id = await mapTarget("product", 23);
+      const file25Id = await mapTarget("media", 25);
+      const file25Url = await (await app.dbFiles.file(file25Id)).url();
+      const prod22Url = await (await (await cms(app).node(prod22Id)).page()).urlSeo("en");
+      assertEquals((await get("en/mx-page")).status, 200);
+      assertEquals((await get("en/mx-cpt")).status, 200);
+      assertEquals((await get(prod22Url)).status, 200);
+      assertEquals((await get(`api/cms/node/${prod23Id}/html`)).status, 200);
+      assertEquals((await get(file25Url)).status, 200);
+
+      // === 2. SECOND FULL IMPORT (lock page, deactivated CPT, product) ===
+      await importDefinitions(app, [{
+        key: "group_mx_cpt", title: "Cpt", active: false, post_type: "mx_item",
+        location: [[{ param: "post_type", operator: "==", value: "mx_item" }]], fields: [],
+      }]);
+      await importWxr(app, wxrDoc(pubV1({ pagePriv: true, cptPriv: true, prodPriv: true })), { uploadsDir: dir, lang: "en" });
+
+      assertEquals((await get("en/mx-page")).status, 401);
+      assertEquals((await get("en/mx-cpt")).status, 401);
+      assertEquals((await get(prod22Url)).status, 401);
+      assertEquals((await get(`api/cms/node/${prod22Id}/html`)).status, 403);
+
+      // === 3. PARTIAL EXPORT (lock variation, media, block, copy:form with ONLY those items) ===
+      const partial =
+        wxrItem(24, "MxVarProd - L", "mx-var-l", "", { type: "product_variation", status: "private", extra: "<wp:post_parent>23</wp:post_parent>" }) +
+        wxrItem(25, "MxMedia", "mx-media", "", { type: "attachment", status: "private", extra: "<wp:attachment_url>https://old.test/wp-content/uploads/m2.png</wp:attachment_url>" }) +
+        wxrItem(27, "MxBlk", "mx-blk", "<p>MX_BLK_BODY</p>", { type: "wp_block", status: "private" }) +
+        wxrItem(28, "MxFrm", "mx-frm", '[text* a] [submit "MX_FRM_BTN"]', { type: "wpcf7_contact_form", status: "private" });
+      await importWxr(app, wxrDoc(partial), { uploadsDir: dir, lang: "en" });
+
+      assertEquals((await get(`api/cms/node/${prod23Id}/html`)).status, 403);
+      assertEquals((await get(file25Url)).status, 403);
+      assert(!(await get("en/mx-thumb-host")).text.includes("m2.png"));
+      const hostAfterPartial = await get("en/mx-embed-host");
+      assert(!hostAfterPartial.text.includes("MX_BLK_BODY"));
+      assert(!hostAfterPartial.text.includes("MX_FRM_BTN"));
+
+      // === 4. OLDER EXPORT (re-import v1 where everything is publish again + new page referencing locked media/block/form) ===
+      const newPage = wxrItem(99, "MxNewRef", "mx-new-ref",
+        '<!-- wp:block {"ref":27} /-->\n[contact-form-7 id="28"]\n[gallery ids="25"]',
+        { lang: "en", extra: wxrMeta({ _thumbnail_id: "25" }) });
+      await importWxr(app, wxrDoc(pubV1() + newPage), { uploadsDir: dir, lang: "en" });
+
+      assertEquals((await get("en/mx-page")).status, 401);
+      assertEquals((await get("en/mx-cpt")).status, 401);
+      assertEquals((await get(prod22Url)).status, 401);
+      assertEquals((await get(`api/cms/node/${prod23Id}/html`)).status, 403);
+      assertEquals((await get(file25Url)).status, 403);
+      const newRef = await get("en/mx-new-ref");
+      assertEquals(newRef.status, 200);
+      assert(!newRef.text.includes("MX_BLK_BODY"), "Older export reopened locked library block");
+      assert(!newRef.text.includes("MX_FRM_BTN"), "Older export reopened locked CF7 form");
+      assert(!newRef.text.includes("m2.png"), "Older export reopened locked media");
+    } finally {
+      await fs.remove(dir, { recursive: true });
+    }
+  }, ["cms.cont.section", "cms.cont.form", "cms.cont.form.fields"], ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
+
+  // Also cover copy:* subtype for inlined wp_block (without cms.cont.wp.reusable) across first, partial, and older exports
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const blkPub = wxrItem(70, "InlBlk", "inl-blk", "<p>INL_BLK_SECRET</p>", { type: "wp_block" });
+    const blkPriv = wxrItem(70, "InlBlk", "inl-blk", "<p>INL_BLK_SECRET</p>", { type: "wp_block", status: "private" });
+    const p1 = wxrItem(71, "InlHost1", "inl-host-1", '<!-- wp:block {"ref":70} /-->');
+    const p2 = wxrItem(72, "InlHost2", "inl-host-2", '<!-- wp:block {"ref":70} /-->');
+    await importWxr(app, wxrDoc(blkPub + p1));
+    assertStringIncludes(await (await app.fetch(new Request("https://example.test/en/inl-host-1"))).text(), "INL_BLK_SECRET");
+    await importWxr(app, wxrDoc(blkPriv));
+    assertEquals((await app.fetch(new Request("https://example.test/en/inl-host-1"))).status, 401);
+    await importWxr(app, wxrDoc(blkPub + p1 + p2));
+    assertEquals((await app.fetch(new Request("https://example.test/en/inl-host-1"))).status, 401);
+    assert(!(await (await app.fetch(new Request("https://example.test/en/inl-host-2"))).text()).includes("INL_BLK_SECRET"));
+  }, ["cms.cont.section"]);
 });

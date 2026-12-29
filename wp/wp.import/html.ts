@@ -208,6 +208,59 @@ export function classicHtml(raw: string): string {
 
 const SC_RE = /\[(\/?)([a-z][\w-]*)((?:\s+[a-z_][\w-]*=(?:"[^"\n<\[]*"|'[^'\n<\[]*'|[^\s\[\]"'<]+))*)\s*(\/?)\]/g;
 const SC_SKIP_TAGS = new Set(["code", "pre", "script", "style", "textarea"]);
+const RAW_SKIP_TAGS = new Set(["script", "style", "textarea"]);
+
+/** Track nested literal/skip tags so broken or mismatched markup recovers cleanly at enclosing tag or block boundaries. */
+function skipTracker(extra?: (name: string, attrs: TagAttrs) => boolean) {
+  const stack: string[] = [];
+  const inRaw = () => stack.length > 0 && RAW_SKIP_TAGS.has(stack[0]);
+  const closeInline = () => { while (stack.length && !BLOCK_TAGS.has(stack.at(-1)!)) stack.pop(); };
+  return {
+    get depth() { return stack.length; },
+    beforeOpen(name: string) { if (!inRaw() && BLOCK_TAGS.has(name) && !SC_SKIP_TAGS.has(name)) closeInline(); },
+    afterOpen(name: string, attrs: TagAttrs, selfClosing: boolean) {
+      if (!inRaw() && !selfClosing && !VOID_TAGS.has(name) && (SC_SKIP_TAGS.has(name) || extra?.(name, attrs) || (stack.length && name === stack.at(-1)))) stack.push(name);
+    },
+    close(name: string) {
+      if (inRaw()) { if (name === stack[0]) stack.length = 0; return; }
+      const idx = stack.lastIndexOf(name);
+      if (idx >= 0) stack.length = idx;
+      else if (BLOCK_TAGS.has(name)) closeInline();
+    },
+  };
+}
+
+/** Whole-fragment converters cannot distinguish examples from executable shortcodes.
+ * Keep literal regions opaque until the surrounding fragment has been converted. */
+export function maskLiterals(source: string) {
+  if (!source.includes("[[") && !source.includes("<")) return { html: source, restore: (text: string) => text };
+  const saved: string[] = [];
+  const prefix = source.includes("\uE000") ? crypto.randomUUID() : "\uE000";
+  const token = new RegExp(prefix + "(\\d+)\uE001", "g");
+  const hide = (text: string) => prefix + saved.push(text) + "\uE001";
+  const restore = (text: string) => saved.length ? text.replace(token, (_, n) => saved[Number(n) - 1]) : text;
+  const parts: string[] = [];
+  const skip = skipTracker();
+  const emit = (raw: string) => parts.push(skip.depth ? hide(raw) : raw);
+  scanHtml(source, {
+    onOpen(name, attrs, raw, selfClosing) {
+      skip.beforeOpen(name);
+      emit(raw);
+      skip.afterOpen(name, attrs, selfClosing);
+    },
+    onClose(name, raw) {
+      skip.close(name);
+      emit(raw);
+    },
+    onOther: emit,
+    onText(text) {
+      if (skip.depth) emit(text);
+      else parts.push(text.replace(/\[\[(?:(?!\[\[)[\s\S])*?\]\]/g, hide));
+    },
+  });
+  return { html: parts.join(""), restore };
+}
+
 const MARKER_SPAN_RE = /<span\s+class=["']?wp-shortcode["']?\s*>([^<]*)<\/span>/g;
 
 /** Only explicit attributes, self-closing syntax or an actual pair identify a shortcode. */
@@ -222,6 +275,7 @@ function shortcodes() {
     } else if (!attrs && !single) {
       const start = opens.get(tag)?.pop();
       if (start !== undefined) matched.add(start).add(index);
+      return start;
     }
   };
   return { add, matched };
@@ -234,16 +288,17 @@ export function processShortcodes(html: string): { html: string; shortcodes: str
   const chunks: string[] = [];
   const tags = new Map<number, string>();
   const { add, matched } = shortcodes();
-  let skip = 0;
+  const skip = skipTracker((name, attrs) => name === "span" && /\bwp-shortcode\b/.test(attrs.class ?? ""));
   scanHtml(html, {
     onOpen(name, attrs, raw, selfClosing) {
+      skip.beforeOpen(name);
       chunks.push(raw);
-      if (!selfClosing && !VOID_TAGS.has(name) && (skip || SC_SKIP_TAGS.has(name) || (name === "span" && /\bwp-shortcode\b/.test(attrs.class ?? "")))) skip++;
+      skip.afterOpen(name, attrs, selfClosing);
     },
-    onClose(_name, raw) { chunks.push(raw); if (skip) skip--; },
+    onClose(name, raw) { skip.close(name); chunks.push(raw); },
     onOther(raw) { chunks.push(raw); },
     onText(text) {
-      if (skip || !text.includes("[")) { chunks.push(text); return; }
+      if (skip.depth || !text.includes("[")) { chunks.push(text); return; }
       let pos = 0;
       for (const m of text.matchAll(SC_RE)) {
         const start = m.index, end = start + m[0].length;
@@ -253,7 +308,15 @@ export function processShortcodes(html: string): { html: string; shortcodes: str
           continue;
         }
         chunks.push(text.slice(pos, start));
-        add(m, chunks.length);
+        const open = add(m, chunks.length);
+        if (open !== undefined && text[end] === "]" && chunks[open - 1].endsWith("[")) {
+          matched.delete(open);
+          matched.delete(chunks.length);
+          chunks[open - 1] = chunks[open - 1].slice(0, -1);
+          chunks.push(m[0]);
+          pos = end + 1;
+          continue;
+        }
         if (!m[1]) tags.set(chunks.length, m[2]);
         chunks.push(m[0]);
         pos = end;

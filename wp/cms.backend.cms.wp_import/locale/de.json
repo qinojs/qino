@@ -25,7 +25,7 @@
   "Skipped unregistered custom post types (import ACF definitions first if needed)": "Übersprungene, nicht registrierte Inhaltstypen (bei Bedarf zuerst ACF-Definitionen importieren)",
   "Skipped non-page menu items": "Übersprungene Menüpunkte ohne Zielseite",
   "Password-protected pages imported as non-public drafts because wp.password is inactive": "Passwortgeschützte Seiten als nicht öffentliche Entwürfe importiert, da wp.password nicht aktiv ist",
-  "Translations had conflicting protection levels (strictest level applied)": "Sprachfassungen hatten unterschiedlichen Schutz (strengste Stufe übernommen)",
+  "Protected content or conflicting access levels": "Geschützte Inhalte oder unterschiedliche Zugriffsrechte",
   "Old media URLs could not be matched to imported attachments": "Alte Medien-Adressen konnten keinem importierten Anhang zugeordnet werden",
   "Shared media attachments without translations in page language": "Gemeinsame Medien-Anhänge ohne Übersetzung in der Seitensprache",
   "Unknown shortcodes hidden for visitors (editable in editor)": "Unbekannte Shortcodes für Besucher ausgeblendet (im Editor bearbeitbar)",

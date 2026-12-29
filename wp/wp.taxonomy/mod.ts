@@ -1,4 +1,5 @@
-import { sql } from "@qino/qino";
+import { cms } from "@qino/qino/cms";
+import { requestStorage, sql, unixTime } from "@qino/qino";
 
 import type { App, Row } from "@qino/qino";
 
@@ -59,4 +60,36 @@ export async function relatedPageIds(app: App, pageId: number, limit = 5): Promi
     GROUP BY tn2.page_id
     ORDER BY shared DESC, tn2.page_id DESC
     LIMIT ${limit}`).map(Number);
+}
+
+/** Only count assignments that the current visitor can read, pre-filtering in SQL and batch-loading page rows. */
+export async function visibleTerms(app: App, taxonomy?: string) {
+  const ctx = requestStorage.getStore();
+  const guest = !ctx?.user && !ctx?.req.query.wp_preview;
+  const now = unixTime() + 99;
+  const tax = taxonomy ? slugify(taxonomy) : "";
+  const pageCond = guest ? sql`AND (p.access IS NULL OR p.access > 0)
+    AND (p.online_start IS NULL OR p.online_start = 0 OR p.online_start < ${now})
+    AND (p.online_end IS NULL OR p.online_end = 0 OR p.online_end > ${now})` : sql``;
+  const rows = await app.db.query`SELECT t.*, tn.page_id FROM wp_term t
+    JOIN wp_term_node tn ON tn.term_id = t.id
+    JOIN page p ON p.id = tn.page_id
+    WHERE 1 = 1 ${tax ? sql`AND t.taxonomy = ${tax}` : sql``} ${pageCond}
+    ORDER BY t.taxonomy, t.sort, t.name`;
+  if (!rows.length) return [];
+  const pageRows = await app.db.query`SELECT p.* FROM page p
+    WHERE p.id IN (SELECT tn.page_id FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id ${tax ? sql`WHERE t.taxonomy = ${tax}` : sql``})
+    ${pageCond}`;
+  const cm = cms(app);
+  const readable = new Set<number>();
+  await Promise.all(pageRows.map(async (p) => {
+    const node = await cm.node(Number(p.id), p as Record<string, string | number>);
+    if (node.exists() && await node.isReadable()) readable.add(node.id);
+  }));
+  const counts = new Map<number, Row & { name: string; slug: string; count: number }>();
+  for (const { page_id, ...term } of rows) {
+    if (!readable.has(Number(page_id))) continue;
+    counts.getOrInsertComputed(Number(term.id), () => ({ ...term, name: String(term.name), slug: String(term.slug), count: 0 })).count++;
+  }
+  return [...counts.values()];
 }

@@ -63,5 +63,10 @@ if (navRoot) {
   navRoot.addEventListener("focusout", (e) => {
     if (e.relatedTarget) closeWithin(navRoot, e.relatedTarget);
   });
-  document.addEventListener("click", (e) => closeWithin(navRoot, e.target));
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("[popovertarget=head-nav]")) closeWithin(navRoot, e.target);
+  });
+  navRoot.addEventListener("beforetoggle", (e) => {
+    if (e.newState === "closed") closeWithin(navRoot);
+  });
 }

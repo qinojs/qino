@@ -40,9 +40,10 @@ async function renderItems(node: Node, items: MenuItem[]): Promise<HtmlString[]>
     const label = String(item.label ?? "").trim();
     if (!label) return;
     let href = String(item.href ?? "").trim();
-    if (!href && item.pageId) {
+    if (item.pageId) {
       const targetNode = await node.cms.node(item.pageId);
-      if (targetNode.exists() && await targetNode.isReadable()) href = await targetNode.url();
+      if (!targetNode.exists() || !await targetNode.isReadable()) return;
+      href = await targetNode.url();
     }
     const cls = String(item.className ?? "").replace(/[^a-zA-Z0-9 _-]/g, "").trim();
     const blank = item.target === "_blank";

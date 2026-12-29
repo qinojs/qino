@@ -356,6 +356,12 @@ test("cms.layout.wp.1: wp.import offers layout as opt-in choice and respects per
 
     // Backend import form renders unchecked checkbox when cms.layout.wp.1 is linked
     const importMod = await import("../../cms.backend.cms.wp_import/plugin.ts");
+    const reader = Number(await f.app.db.table("usr").insert({ username: "reader", active: true }));
+    await runAs(f.app, reader, "test", async () => {
+      const node = (await f.cm.nodeByModule("cms.backend.cms.wp_import"))!;
+      const vars = { run_import: "1", xml: "<rss><channel></channel></rss>", replace_site: "1", use_wp_layout: "1" };
+      await assertRejects(() => importMod.cms.node.render(node, { ctx: getCtx(), vars }), AccessError);
+    });
     const adminId = Number(await f.app.db.table("usr").insert({ username: "importer@example.test", active: true, superuser: true }));
     await runAs(f.app, adminId, "test", async () => {
       const ctx = getCtx();

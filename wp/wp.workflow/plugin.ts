@@ -51,7 +51,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 
     // 2. Shareable preview link grant for private drafts and pages in review (never bypasses a password gate).
     const token = ctx.req.query.wp_preview;
-    if (token && e.access < 1) {
+    if (token && e.access < 1 && (await e.node.accessInheritParent()).vs.type === "p") {
       const pid = await pageId();
       if ((!app.modules.get("wp.password") || await isPasswordOpen(app, pid, ctx))
         && await app.db.one`SELECT 1 FROM wp_preview_token WHERE token = ${token} AND page_id = ${pid} AND expires_at > ${unixTime()}`) {

@@ -1,7 +1,7 @@
-import { Access, s, sql } from "@qino/qino";
+import { Access, s } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 
-import { assignTerm, ensureTerm, relatedPageIds, slugify, termsOfPage, unassignTerm } from "./mod.ts";
+import { assignTerm, ensureTerm, relatedPageIds, termsOfPage, unassignTerm, visibleTerms } from "./mod.ts";
 
 import type { ApiTree, Ctx } from "@qino/qino";
 
@@ -16,8 +16,7 @@ export const api: ApiTree = {
       access: Access.PUBLIC,
       query: s.object({ taxonomy: s.optional(s.string()) }),
       execute: ({ taxonomy }: { taxonomy?: string }, ctx: Ctx) =>
-        ctx.app.db.query`SELECT t.*, (SELECT COUNT(*) FROM wp_term_node tn WHERE tn.term_id = t.id) AS count
-          FROM wp_term t ${taxonomy ? sql`WHERE t.taxonomy = ${slugify(taxonomy)}` : sql``} ORDER BY t.taxonomy, t.sort, t.name`,
+        visibleTerms(ctx.app, taxonomy),
     },
     post: {
       description: "Create a taxonomy term",

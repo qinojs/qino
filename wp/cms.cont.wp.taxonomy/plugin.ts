@@ -2,7 +2,7 @@ import { html, sql } from "@qino/qino";
 import { text as seoText } from "@qino/qino/cms.seo";
 import { el } from "@qino/qino/u2";
 
-import { assignTerm, ensureTerm, relatedPageIds, slugify, termsOfPage, unassignTerm } from "../wp.taxonomy/mod.ts";
+import { assignTerm, ensureTerm, relatedPageIds, slugify, termsOfPage, unassignTerm, visibleTerms } from "../wp.taxonomy/mod.ts";
 
 import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -54,21 +54,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   if (mode === "cloud") {
     const showAll = query.wp_all_terms === "1";
-    const pairs = await db.query`SELECT t.id, t.slug, t.name, tn.page_id
-      FROM wp_term t JOIN wp_term_node tn ON tn.term_id = t.id
-      WHERE t.taxonomy = ${taxonomy}`;
-    const uniqueIds = [...new Set(pairs.map((r) => Number(r.page_id)))];
-    const readable = new Set<number>();
-    await Promise.all(uniqueIds.map(async (id) => {
-      const p = await node.cms.node(id);
-      if (p.exists() && await p.isReadable()) readable.add(id);
-    }));
-    const counts = new Map<number, { slug: string; name: string; count: number }>();
-    for (const r of pairs) {
-      if (!readable.has(Number(r.page_id))) continue;
-      counts.getOrInsertComputed(Number(r.id), () => ({ slug: String(r.slug), name: String(r.name), count: 0 })).count++;
-    }
-    const rows = [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    const rows = (await visibleTerms(node.app, taxonomy)).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
     const shown = showAll ? rows : rows.slice(0, 24);
     return html.async`<nav class="wp-taxonomy-cloud u2-width" aria-label="${t`Topics`}">
       <ul>

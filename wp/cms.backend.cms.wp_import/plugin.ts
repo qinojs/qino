@@ -1,4 +1,5 @@
-import { html } from "@qino/qino";
+import { AccessError, html } from "@qino/qino";
+import { WRITE } from "@qino/qino/cms";
 import { backend } from "@qino/qino/cms.backend";
 
 import { importWxr } from "../wp.import/mod.ts";
@@ -34,8 +35,11 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   let unconfiguredLangs: string[] = [];
   let customTaxClasses: string[] = [];
   if (vars.run_import && typeof vars.xml === "string" && vars.xml.trim()) {
+    const parent = await node.cms.node(Number(vars.parent_id) || 1);
+    if (!parent.exists() || await parent.access(ctx.user) < WRITE) throw new AccessError();
+    if (vars.replace_site && await (await node.cms.node(1)).access(ctx.user) < WRITE) throw new AccessError();
     const res = await importWxr(node.app, vars.xml, {
-      parentPageId: Number(vars.parent_id) || 1,
+      parentPageId: parent.id,
       lang: String(vars.lang || ctx.lang),
       downloadMedia: !!vars.download_media,
       replaceSite: !!vars.replace_site,
@@ -88,7 +92,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       ${skippedPostTypes.length ? html.async`<u2-alert open variant=warning>${t`Skipped unregistered custom post types (import ACF definitions first if needed)`}: ${skippedPostTypes.map((entry) => `${entry.type} (${entry.count})`).join(", ")}</u2-alert>` : ""}
       ${skippedMenuItems.length ? html.async`<u2-alert open variant=warning>${t`Skipped non-page menu items`}: ${skippedMenuItems.map((entry) => `${entry.title} (${entry.type})`).join(", ")}</u2-alert>` : ""}
       ${lockedPages.length ? html.async`<u2-alert open variant=warning>${t`Password-protected pages imported as non-public drafts because wp.password is inactive`}: ${lockedPages.map((entry) => entry.title).join(", ")}</u2-alert>` : ""}
-      ${accessConflicts.length ? html.async`<u2-alert open variant=warning>${t`Translations had conflicting protection levels (strictest level applied)`}: ${accessConflicts.map((entry) => `${entry.title} (${entry.reason})`).join("; ")}</u2-alert>` : ""}
+      ${accessConflicts.length ? html.async`<u2-alert open variant=warning>${t`Protected content or conflicting access levels`}: ${accessConflicts.map((entry) => `${entry.title} (${entry.reason})`).join("; ")}</u2-alert>` : ""}
       ${unrewrittenMedia.length ? html.async`<u2-alert open variant=warning>${t`Old media URLs could not be matched to imported attachments`}: ${unrewrittenMedia.map((entry) => `${entry.title} (${entry.urls.join(", ")})`).join("; ")}</u2-alert>` : ""}
       ${untranslatedMedia.length ? html.async`<u2-alert open variant=warning>${t`Shared media attachments without translations in page language`}: ${untranslatedMedia.map((entry) => `${entry.title} (${entry.lang.toUpperCase()}: #${entry.attachments.join(", #")})`).join("; ")}</u2-alert>` : ""}
       ${unconfiguredLangs.length ? html.async`<u2-alert open variant=warning>${t`Export contains languages not configured in Qino (not enabled automatically)`}: ${unconfiguredLangs.join(", ")}</u2-alert>` : ""}
