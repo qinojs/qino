@@ -4,7 +4,7 @@ import { cms, policyOf, sanitizeHtml } from "@qino/qino/cms";
 import type { App, Ctx, Usr } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
-/** Changed texts remembered for clients that were away; older ones are told to reload. */
+/** Changes remembered for clients that were away; older ones are told to reload. */
 const REMEMBERED = 500;
 
 /** Messages kept per page, and for how long once nobody is there any more. */
@@ -25,14 +25,17 @@ export type Stream = {
   close(): void;
 };
 
+/** What the pages are told; a text goes without its value, which is read when needed. */
+type Change = { type: "text"; id: number; lang: string } | { type: "node"; id: number; parent: number; moved: boolean };
+
 /** What someone wrote to the others on a page; `text` is the one it is about, or 0. */
 type Message = { id: number; user: number; name: string; value: string; text: number; lang: string };
 
-/** Who has which page open for editing, and the text changes they are told about. */
+/** Who has which page open for editing, and the changes they are told about. */
 class Hub {
   #app: App;
   #streams = new Map<string, Stream>();
-  #changed = new Map<string, { id: number; lang: string; seq: number }>(); // oldest first
+  #changed = new Map<string, Change & { seq: number }>(); // oldest first
   #seq = Date.now(); // also a time, so a page can say from when on it wants the changes
   #from = this.#seq; // changes after this one are all remembered
   #messages = new Map<number, { list: Message[]; left: number }>(); // by node; `left`: when the last editor went
@@ -116,15 +119,7 @@ class Hub {
 
   /** A text was written. The access check runs later, in the background of the writing request. */
   changed({ id, lang, text }: { id: number; lang: string; text: string }): void {
-    const seq = this.#seq = Math.max(Date.now(), this.#seq + 1);
-    const key = id + ":" + lang;
-    this.#changed.delete(key);
-    this.#changed.set(key, { id, lang, seq });
-    if (this.#changed.size > REMEMBERED) {
-      const [oldest, change] = this.#changed.entries().next().value!;
-      this.#changed.delete(oldest);
-      this.#from = change.seq;
-    }
+    const seq = this.#remember(`text:${id}:${lang}`, { type: "text", id, lang });
     const ctx = requestStorage.getStore();
     if (!this.#streams.size || !ctx) return; // without a request (cron) there is nobody to check access with
     const author = this.#author(ctx, id);
@@ -137,26 +132,61 @@ class Hub {
     });
   }
 
+  /** A block or its files changed. `moved`: also where it stands, `parent` is what holds it now, 0 if unknown. */
+  nodeChanged({ id, parent = 0, moved = false }: { id: number; parent?: number; moved?: boolean }): void {
+    const ctx = requestStorage.getStore();
+    // what rendering creates must not make the others render, and so on
+    if (!ctx || ctx.req.method === "GET" || /\/html(\/|$)/.test(ctx.req.appPath)) return;
+    const change = { type: "node" as const, id, parent, moved };
+    const seq = this.#remember(`node:${id}:${moved}`, change);
+    const by = this.#page(ctx)?.by;
+    this.#enqueue(async () => {
+      // only ids: the page asks for the html, which checks the access
+      for (const stream of this.#streams.values()) if (stream.client !== by) stream.send({ ...change, seq });
+    });
+  }
+
+  #remember(key: string, change: Change) {
+    const seq = this.#seq = Math.max(Date.now(), this.#seq + 1);
+    this.#changed.delete(key);
+    this.#changed.set(key, { ...change, seq });
+    if (this.#changed.size > REMEMBERED) {
+      const [oldest, { seq }] = this.#changed.entries().next().value!;
+      this.#changed.delete(oldest);
+      this.#from = seq;
+    }
+    return seq;
+  }
+
+  /** The open page a request comes from, and the last change it had seen. */
+  #page(ctx: Ctx) {
+    const [by, seen] = (ctx.req.header("x-qino-collaborate") ?? "").split(";");
+    if (Number(this.#streams.get(by)?.user) === Number(ctx.user)) return { by, seen: Number(seen) || 0 };
+  }
+
   /** Who wrote. An editor's own save names its page and the last change that page had seen. */
   #author(ctx: Ctx, id: number) {
     const name = nameOf(ctx.user);
-    if (ctx.req.method !== "PUT" || !ctx.req.appPath.endsWith(`/cms/txt/${id}`)) return { name };
-    const [client, seen] = (ctx.req.header("x-qino-collaborate") ?? "").split(";");
-    const known = Number(this.#streams.get(client)?.user) === Number(ctx.user);
-    return known ? { name, by: client, seen: Number(seen) || 0 } : { name };
+    const own = ctx.req.method === "PUT" && ctx.req.appPath.endsWith(`/cms/txt/${id}`);
+    return { name, ...(own ? this.#page(ctx) : undefined) };
   }
 
   async #catchUp(stream: Stream, since: number) {
     if (since < this.#from) return stream.send({ type: "stale", seq: this.#seq });
     const missed = [...this.#changed.values()].filter(({ seq }) => seq > since);
     if (!missed.length) return;
-    const ids = [...new Set(missed.map(({ id }) => id))];
-    const [nodes, rows] = await Promise.all([
+    const ids = [...new Set(missed.filter(({ type }) => type === "text").map(({ id }) => id))];
+    const [nodes, rows] = !ids.length ? [new Map<number, Node[]>(), []] : await Promise.all([
       this.#nodes(ids),
       this.#app.db.query`SELECT text_id, lang, text FROM text_lang WHERE ${sql.in("text_id", ids)}`,
     ]);
     const texts = new Map(rows.map((row) => [row.text_id + ":" + row.lang, String(row.text ?? "")]));
-    for (const { id, lang, seq } of missed) {
+    for (const change of missed) {
+      if (change.type === "node") {
+        stream.send(change);
+        continue;
+      }
+      const { id, lang, seq } = change;
       if (!await allowed(nodes.get(id), stream)) continue;
       stream.send({ type: "text", seq, id, lang, value: sanitizeHtml(texts.get(id + ":" + lang) ?? "", policyOf(this.#app)) });
     }

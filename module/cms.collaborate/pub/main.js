@@ -4,6 +4,7 @@
 import { api } from '@qino/pub/api.js';
 import { ctx } from '@qino/pub/qino.js';
 
+import { blocks } from './blocks.js';
 import { listenTo, setOthers, showMessages } from './chat.js';
 import { find, langOf, normal, pageLang, read, write } from './field.js';
 import { merge } from './merge.js';
@@ -12,6 +13,8 @@ import { showConflict, showPeople, showStale } from './presence.js';
 const RETRY_MS = 5000;
 /** How long to wait for the editor who overwrote a change unseen to save both merged. */
 const HOLD_MS = 6000;
+/** A field typed in is saved by then, whatever became of the answer. */
+const SAVED_MS = 10_000;
 
 const { cms: { nodeId } = {}, 'cms.collaborate': { since } = {} } = globalThis.qino;
 const client = crypto.getRandomValues(new Uint32Array(3)).join('-');
@@ -52,7 +55,7 @@ document.addEventListener('focusout', (e) => {
 });
 document.addEventListener('input', (e) => {
   const el = fieldOf(e);
-  if (el) stateOfField(el).typed = true;
+  if (el) Object.assign(stateOfField(el), { typed: true, typedAt: Date.now() });
 }, true);
 document.addEventListener('compositionstart', (e) => {
   const el = fieldOf(e);
@@ -113,8 +116,19 @@ function receive(message) {
 let people = []; // the others on this page
 const elsewhere = new Map(); // client → who edits a text on another page
 
+const unsaved = (el) => {
+  const { typed, typedAt } = stateOfField(el);
+  return typed && Date.now() - typedAt < SAVED_MS;
+};
+
 const handlers = {
   text: receive,
+  node: blocks({
+    pageId: nodeId,
+    isBusy: (el) => el.matches(':focus-within') || globalThis.cms?.contPos?.moving || [...el.querySelectorAll('[cmstxt]')].some(unsaved),
+    onPage: showStale,
+    onDone: () => showPeople(people, elsewhere.values()), // the frames belong to the old elements
+  }),
   stale: showStale,
   messages: ({ messages }) => showMessages(messages),
   people({ people: all }) {

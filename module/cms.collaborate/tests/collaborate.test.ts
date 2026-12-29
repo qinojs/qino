@@ -127,6 +127,21 @@ test("cms.collaborate: editors of a page see each other and each other's texts",
     const late = await open(ben, "c", 1);
     assertEquals((await late.next("stale"))?.type, "stale");
 
+    // blocks: the others are told which to render, the page it comes from is not, nor does rendering tell
+    const patch = (fn: () => unknown, method = "PATCH") => as(ada, async () => { await fn(); }, { method, headers: { "x-qino-collaborate": "a;1" } });
+    let block = 0;
+    await patch(async () => { block = (await page.createCont({ module: "cms.cont.text" })).id; });
+    const added = await again.next("node");
+    assertEquals([added?.id, added?.parent, added?.moved], [block, page.id, true]);
+    while (await again.next("node"));
+    await patch(async () => (await cms(app).node(block)).set("visible", 0));
+    const hidden = await again.next("node");
+    assertEquals([hidden?.id, hidden?.moved], [block, false]);
+    await patch(async () => (await cms(app).node(block)).set("visible", 1), "GET");
+    assertEquals([await again.next("node"), await a.next("node")], [undefined, undefined]);
+    await patch(() => page.removeChild(block));
+    assertEquals((await again.next("node"))?.moved, true);
+
     // a rolled back write never happened
     await as(ada, () => app.db.transaction(async () => {
       await page.text("main", "en", "never");

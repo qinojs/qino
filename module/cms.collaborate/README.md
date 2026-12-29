@@ -8,6 +8,8 @@ change, right in the open text fields. Add the module; there is nothing to confi
   too, the frame shows there as well, with the page they are on. Only people who may edit the page see this and are shown.
 - **Their changes:** every saved text appears on the other open pages, new words lit up for a moment.
   This covers any write through a request: another page, the backend, an AI agent.
+- **Blocks:** what others add, move, delete or set differently, files too, is rendered anew. A block someone
+  types in waits until they leave it. When the page itself changed, a hint offers to reload.
 - **Both type in one text:** the two edits are merged word by word and the caret stays where it is. Only
   where both changed the same words, one version wins; its author is told, and
   [cms.versions](../cms.versions/) keeps the other.
@@ -28,7 +30,8 @@ After a break (hidden tab, lost connection) a page gets what it missed, or a hin
 ## Limits
 
 - Presence and messages are kept in memory: all editors must reach the same process.
-- Texts only. Blocks added, moved or deleted by others show after a reload.
+- Not shown live: the page's address, access and place in the navigation.
+- Two people setting the same block: the last one wins.
 - Changes appear when they are saved, about 1.6 s after typing stops, not letter by letter.
 - A merged change replaces nodes, so the browser's own undo doesn't reach back past it.
 - Writes without a request (cron) only show after a reload.

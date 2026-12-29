@@ -12,6 +12,9 @@ const LIFETIME_MS = 10 * 60_000;
 const MAX_LENGTH = 2000;
 const ENCODER = new TextEncoder();
 
+/** Columns of a block that show; `basis` and `sort` say where it stands. */
+const SHOWN = ["basis", "sort", "module", "settings", "visible", "online_start", "online_end"];
+
 const client = s.string().describe("Id the open page gave itself");
 
 export const api: ApiTree = {
@@ -20,7 +23,7 @@ export const api: ApiTree = {
       paramSchema: s.number().describe("Id of the page's node"),
       stream: {
         get: {
-          description: "Server-Sent Events for an open page: who edits it, and texts changed by others",
+          description: "Server-Sent Events for an open page: who edits it, and what others changed",
           access: Access.USER,
           query: s.object({ client, since: s.number() }),
           guard: async ({ node }: { node: number }, ctx: Ctx) => (await (await cms(ctx.app).node(Number(node))).access()) > 1,
@@ -98,6 +101,19 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       const { text_id, lang } = { ...e.table.entryIdValues(e.id), ...e.data };
       // not awaited: nobody waits for the others to be told
       app.db.afterCommit(() => all.changed({ id: Number(text_id), lang: String(lang), text: String(e.data.text ?? "") }));
+    }, { signal });
+  }
+  for (const name of ["table:insert-after", "table:update-after", "table:delete-after"] as const) {
+    app.db.on(name, (e) => {
+      const table = String(e.table);
+      if (table !== "page" && table !== "page_file") return;
+      const row = { ...e.table.entryIdValues(e.id), ...e.data };
+      const update = name === "table:update-after";
+      if (table === "page" && update && !SHOWN.some((column) => column in e.data)) return;
+      const change = table === "page_file" ? { id: Number(row.page_id) } : {
+        id: Number(row.id), parent: Number(row.basis) || 0, moved: !update || "basis" in e.data || "sort" in e.data,
+      };
+      app.db.afterCommit(() => all.nodeChanged(change));
     }, { signal });
   }
   signal.addEventListener("abort", () => all.close(), { once: true });

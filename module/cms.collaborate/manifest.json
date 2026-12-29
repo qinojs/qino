@@ -1,6 +1,6 @@
 {
   "name": "cms.collaborate",
-  "description": "Shows live who else edits a page and which text, and brings their changes into the open text fields.",
+  "description": "Shows live who else edits a page and which text, and brings their changes into the open page.",
   "dependencies": [
     "cms"
   ],
@@ -10,6 +10,7 @@
     "locale/de.json",
     "manifest.json",
     "plugin.ts",
+    "pub/blocks.js",
     "pub/chat.js",
     "pub/field.js",
     "pub/main.css",
