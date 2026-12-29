@@ -1,6 +1,6 @@
 {
   "name": "cms.layout.studio.1",
-  "description": "A layout set up by clicking, live on the page: logo, colors read from it, navigation, fonts and shapes.",
+  "description": "A layout set up by clicking, live on the page: logo, colors read from it, navigation, fonts and checked site CSS.",
   "dependencies": [
     "cms",
     "cms.templateParser",
@@ -27,7 +27,6 @@
     "manifest.json",
     "mod.ts",
     "plugin.ts",
-    "pub/backs.js",
     "pub/colors.js",
     "pub/design.js",
     "pub/fonts.json",
@@ -37,7 +36,6 @@
     "pub/setup.css",
     "pub/setup.js",
     "pub/widget.js",
-    "pub/wish.js",
     "template.html"
   ]
 }

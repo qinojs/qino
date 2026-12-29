@@ -20,6 +20,7 @@
 
 /* The three colors as they were chosen, and beside each its night side: the same, unless it is too dark to be seen there */
 html:has(> body #container.studio) {
+  scrollbar-gutter: auto;
   --main: var(--color);
   --main-night: oklch(from var(--color) max(l, .5) c h);
   --second: var(--accent);
@@ -32,8 +33,6 @@ html:has(> body #container.studio) {
   /* How far the steps reach toward white and black: at night less, a page is easier to read on dark grey than on black */
   --color-contrast: calc(var(--level, 2) * var(--night, 1));
   --night-ground: calc(.6 * pow(1/6, var(--color-contrast) / 2)); /* lightness of the page */
-  &:has([data-contrast=soft]) { --level: 1.5; }
-  &:has([data-contrast=strong]) { --level: 3; }
   @media (prefers-contrast: more) { --level: 3 !important; }
 
   &:has([data-scheme=dark]) { color-scheme: dark; --night: .78; }
@@ -41,22 +40,7 @@ html:has(> body #container.studio) {
     color-scheme: light dark;
     @media (prefers-color-scheme: dark) { --night: .78; }
   }
-  &:has([data-width=narrow]) { --width: 52rem; }
-  &:has([data-width=wide]) { --width: 90rem; }
-  &:has([data-width=full]) { --width: 100%; }
-  &:has([data-shape=square]) { --radius: 0rem; --control-radius: 0rem; }
-  &:has([data-shape=soft]) { --radius: .6rem; --control-radius: .5rem; }
-  &:has([data-shape=round]) { --radius: 1.5rem; --control-radius: 99rem; }
-  &:has([data-space=compact]) { --air: .6; --gap: .7rem; }
-  &:has([data-space=airy]) { --air: 1.5; --gap: 1.4rem; }
-  &:has([data-control=small]) { --control-padding-x: .9em; --control-padding-y: .4em; }
-  &:has([data-control=large]) { --control-padding-x: 1.5em; --control-padding-y: .95em; }
-  &:has([data-field~=bold]) { --control-border-width: 2px; }
-  &:has([data-size=quiet]) { --loud: .72; }
-  &:has([data-size=loud]) { --loud: 1.45; --heading-spacing: -.04em; }
-  &:has([data-weight=light]) { --heading-weight: 400; }
-  &:has([data-weight=bold]) { --heading-weight: 800; }
-  &:has(:is([data-stick=yes], [data-head~=blur])) { scroll-padding-block-start: 6rem; }
+  &:has([data-stick=yes]) { scroll-padding-block-start: 6rem; }
 }
 
 html:has(> body > #container.studio) > :not(head), #container.studio { /* not only body: overlays may sit beside it */
@@ -67,7 +51,7 @@ html:has(> body > #container.studio) > :not(head), #container.studio { /* not on
   --on-color: light-dark(oklch(from var(--main) calc((.68 - l) * 1000) 0 0), oklch(from var(--main-night) calc((.68 - l) * 1000) 0 0));
   /* no step: it keeps as much of the color as can be read */
   --link: light-dark(oklch(from var(--main) min(l, .48) c h), oklch(from var(--main) max(l, .75) c h));
-  --color-line: var(--color-4);
+  --color-line: color-mix(in srgb, var(--color-text) 26%, var(--color-bg));
   --font-1: var(--font-text, inherit);
   --font-2: var(--font-heading, var(--font-1));
 }
@@ -84,16 +68,14 @@ body:has(> #container.studio) {
   flex-direction: column;
   min-block-size: 100dvh;
 
-  &[data-contrast=strong] { --color-line: var(--color-7); }
-
   :where(h1, h2, h3, h4) {
     font-family: var(--font-2);
-    font-weight: var(--heading-weight, 650);
+    font-weight: 650;
     font-synthesis-weight: none; /* a font with one cut keeps its shape */
-    letter-spacing: var(--heading-spacing, -.025em);
+    letter-spacing: -.025em;
   }
-  :where(h1) { font-size: calc(clamp(2.3rem, 1.5rem + 3.4vw, 4.25rem) * var(--loud, 1)); }
-  :where(h2) { font-size: calc(clamp(1.6rem, 1.3rem + 1.2vw, 2.25rem) * (1 + (var(--loud, 1) - 1) * .6)); }
+  :where(h1) { font-size: clamp(2.3rem, 1.5rem + 3.4vw, 4.25rem); }
+  :where(h2) { font-size: clamp(1.6rem, 1.3rem + 1.2vw, 2.25rem); }
   :where(h3) { font-size: 1.35rem; }
   :where(#content) :where(p, ul, ol, blockquote) { max-inline-size: 68ch; }
   :where(a, a:visited) { color: var(--link); text-underline-offset: .2em; }
@@ -106,30 +88,11 @@ body:has(> #container.studio) {
   }
   :where(input, textarea, select) { font-size: max(1em, 16px); } /* below, iOS zooms in */
 
-  &[data-caps=yes] :is(h1, h2, h3, h4) { text-transform: uppercase; letter-spacing: .01em; }
-  &[data-read=small] #content { font-size: .92em; }
-  &[data-read=large] #content { font-size: 1.15em; }
-  &[data-align=center] #content [qcms-mod="cont.text"] {
-    text-align: center;
-    :where(p, ul, ol, blockquote) { margin-inline: auto; }
-    :where(ul, ol) { inline-size: fit-content; text-align: start; }
-  }
-  &[data-button=line] :is(button, .btn, input:is([type=submit], [type=button])):not(#head *) {
-    background-color: transparent;
-    color: var(--link);
-    border-color: currentColor;
-    &:not(:disabled):is(:hover, :focus-visible) { background-color: var(--color-area); }
-  }
-
   /* Fields: u2's, with its variables; its outline for focus and errors stays */
   :is(input:not([type=radio], [type=checkbox], [type=range], [type=color], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select, u2-input):not(u2-input *) {
     background-color: light-dark(var(--color-0), var(--color-1));
     border-color: var(--color-7); /* it is all that shows where a field is */
     &::placeholder { color: var(--color-8); opacity: 1; }
-    [data-field~=tint] & { background-color: var(--color-area); border-color: transparent; }
-    [data-field~=tint][data-field~=bold] & { border-color: var(--color-line); }
-    [data-field~=line] & { border-color: transparent transparent var(--color); border-radius: min(var(--control-radius), .6rem) min(var(--control-radius), .6rem) 0 0; }
-    [data-field~=line]:not([data-field~=tint]) & { border-radius: 0; background-color: transparent; }
   }
   textarea, u2-input { border-radius: min(var(--control-radius), max(var(--radius), .3rem)); } /* more than one line is no pill */
 
@@ -146,15 +109,16 @@ body:has(> #container.studio) {
 
   #content {
     flex: 1;
-    > * > [qcms-mod="cont.section"] { margin-block: calc(clamp(2.5rem, 6vw, 5rem) * var(--air, 1)); }
+    > * > [qcms-mod="cont.section"] { margin-block: clamp(2.5rem, 6vw, 5rem); }
   }
 }
 
 /* ── Header ───────────────────────────────────────────────────────────────── */
+#container.studio :is(#head, #foot) { font-family: var(--studio-ui-font, var(--font-1)); }
 #container.studio #head {
   position: relative;
   z-index: 2;
-  background: var(--glass, var(--bar, none));
+  border-block-end: var(--line-width) solid var(--color-line);
   .-bar {
     display: flex;
     flex-wrap: wrap;
@@ -171,7 +135,7 @@ body:has(> #container.studio) {
     margin-inline-end: auto;
     font-family: var(--font-2);
     font-size: 1.15rem;
-    font-weight: var(--heading-weight, 650);
+    font-weight: 650;
     letter-spacing: -.015em;
     img {
       max-block-size: 2.75rem;
@@ -184,8 +148,8 @@ body:has(> #container.studio) {
       display: inline-block;
       padding: var(--control-padding-y) var(--control-padding-x);
       border-radius: var(--control-radius);
-      background: var(--button, var(--color));
-      color: var(--on-button, var(--on-color));
+      background: var(--color);
+      color: var(--on-color);
       font-weight: 600;
     }
   }
@@ -196,8 +160,8 @@ body:has(> #container.studio) {
     &:not(:has(a, select)) { display: none; }
     ul { gap: .8rem; }
     li::after { display: none; }
-    a { opacity: .65; text-transform: uppercase; }
-    a:is(:hover, [aria-current]) { opacity: 1; }
+    a { text-transform: uppercase; }
+    a:is(:hover, [aria-current]) { text-decoration: underline; }
   }
 
   /* A plain list. Whatever opens on hover opens on keyboard focus too. */
@@ -206,47 +170,21 @@ body:has(> #container.studio) {
     display: block;
     min-inline-size: 0;
     nav > ul { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
-    nav a { display: block; padding-block: .5rem; opacity: .78; }
-    nav a:hover, nav :is(.cmsActive, .cmsInside) > a { opacity: 1; }
-    nav .cmsActive > a { text-decoration: underline; text-underline-offset: .45em; text-decoration-thickness: 2px; text-decoration-color: var(--accent); }
+    nav a { display: block; padding-block: .5rem; }
+    nav a:hover, nav :is(.cmsActive, .cmsInside) > a { text-decoration: underline; text-underline-offset: .45em; text-decoration-thickness: 2px; }
   }
 }
-#container.studio:not([data-mark~=line]) #head #head-nav nav .cmsActive > a { text-decoration: none; }
-#container.studio[data-mark~=bold] #head #head-nav nav .cmsActive > a { font-weight: 700; }
-#container.studio[data-mark~=fill] #head #head-nav {
-  nav > ul > li > a { padding-inline: .8em; margin-inline: -.4em; border-radius: var(--control-radius); }
-  nav > ul > li.cmsActive > a { background: color-mix(in oklch, currentColor 12%, transparent); }
-}
-/* header and footer alike: --bar is the color, --glass the same with the page shining through */
-#container.studio {
-  &[data-head~=tint] #head, &[data-foot~=tint] #foot { --bar: var(--color-area); }
-  &[data-head~=shadow] #head { box-shadow: var(--shadow-s); }
-  &[data-foot~=shadow] #foot { box-shadow: 0 calc(var(--shadow-y) * -.5) var(--shadow-blur) var(--shadow-color); }
-  &[data-head~=blur] #head, &[data-foot~=blur] #foot {
-    --glass: color-mix(in oklch, var(--bar, var(--color-bg)) var(--dense, 68%), transparent);
-    backdrop-filter: blur(14px);
-  }
-  &[data-head~=fill] #head, &[data-foot~=fill] #foot { --dense: 85%; } /* the text on it has to stay readable */
-}
-
 #container.studio[data-brand=logo] .-brand:has(img) span { position: absolute; clip-path: inset(50%); } /* still read aloud */
-#container.studio[data-head~=line]:not([data-nav=float]) #head { border-block-end: var(--line-width) solid var(--color-line); }
-#container.studio[data-head~=fill] #head { --bar: var(--color); color: var(--on-color); --color-bg: var(--color); --accent: currentColor; --button: var(--on-color); --on-button: var(--color); }
-#container.studio[data-head~=fill] .-brand img { /* a logo in the same color would vanish */
-  padding: .4rem;
-  border-radius: min(var(--radius), .75rem);
-  background: #fff;
-}
 /* a dark logo at night; no padding, so nothing moves between day and night */
-#container.studio[data-ink=dark]:not([data-head~=fill]) .-brand img {
+#container.studio[data-ink=dark] .-brand img {
   border-radius: .1rem;
   background: light-dark(transparent, #fff);
   box-shadow: 0 0 0 .4rem light-dark(transparent, #fff);
 }
-#container.studio:is([data-stick=yes], [data-head~=blur]):is([data-nav=top], [data-nav=center], [data-nav=menu]) #head {
+#container.studio[data-stick=yes]:is([data-nav=top], [data-nav=center], [data-nav=menu]) #head {
   position: sticky;
   inset-block-start: 0;
-  background: var(--glass, var(--bar, var(--color-bg)));
+  background: var(--color-bg);
 }
 
 /* ── Where the navigation is ──────────────────────────────────────────────── */
@@ -295,11 +233,10 @@ body:has(> #container.studio) {
     .-bar {
       padding: .5rem 1.4rem;
       border-radius: calc(var(--radius) * 2);
-      background: var(--glass, color-mix(in oklch, var(--bar, var(--color-bg)) 88%, transparent));
+      background: color-mix(in oklch, var(--color-bg) 88%, transparent);
       backdrop-filter: blur(14px);
       box-shadow: 0 0 0 var(--line-width) var(--color-line), var(--shadow-s);
     }
-    [data-head~=shadow] & .-bar { box-shadow: 0 0 0 var(--line-width) var(--color-line), var(--shadow-l), var(--shadow); }
     .-brand img { max-block-size: 2.1rem; }
   }
 
@@ -322,7 +259,6 @@ body:has(> #container.studio) {
       #head-nav nav li:not(.cmsInside, .cmsActive) > ul { display: none; }
       [qcms-name=lang] { margin-block-start: auto; }
     }
-    &[data-head~=line] #head { border-block-end: 0; border-inline-end: var(--line-width) solid var(--color-line); }
   }
 }
 
@@ -357,7 +293,7 @@ body:has(> #container.studio) {
     &::backdrop { background: rgb(0 0 0 / .3); }
     .-close { display: flex; margin-inline: auto -1rem; }
     nav > ul { flex-direction: column; margin-block-start: 1rem; }
-    nav a { font-family: var(--font-2); font-size: 1.6rem; opacity: 1; }
+    nav a { font-size: 1.6rem; }
     nav ul ul a { font-size: 1.1rem; }
   }
 }
@@ -367,134 +303,14 @@ body:has(> #container.studio) {
   position: relative; /* its shadow falls on the page */
   z-index: 1;
   padding-block: calc(var(--edge) * 1.8);
-  background: var(--glass, var(--bar, none));
-  color: var(--color-9);
+  border-block-start: var(--line-width) solid var(--color-line);
+  color: inherit;
   font-size: .92rem;
   a { color: inherit; }
-  a:hover { color: var(--color-text); }
+  a:hover { text-decoration: underline; }
   nav > ul { display: flex; flex-wrap: wrap; gap: .25rem 1.75rem; }
 }
-#container.studio[data-foot~=line] #foot { border-block-start: var(--line-width) solid var(--color-line); }
-#container.studio[data-foot~=fill] #foot {
-  --bar: var(--color);
-  color: var(--on-color);
-  a:hover { color: inherit; text-decoration: underline; }
-}
-
-/* ── What makes a page its own ────────────────────────────────────────────── */
 #container.studio {
-  --air-y: calc(clamp(2.5rem, 6vw, 5rem) * var(--air, 1));
-
-  /* Behind the page: color, and a pattern the color shows through (backs.js) */
-  &:not([data-back=""]) {
-    position: relative;
-    isolation: isolate;
-    &::before, &::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-    &::before { opacity: .3; background: var(--back-paint); }
-    &::after { zoom: .6; opacity: .22; background: var(--color); mask: var(--back-mask); }
-    &[data-strength=soft] { &::before { opacity: .15; } &::after { opacity: .11; } }
-    &[data-strength=strong] { &::before { opacity: .42; } &::after { opacity: .4; } } /* text on it has to stay readable */
-    &[data-scale=small]::after { zoom: .4; }
-    &[data-scale=large]::after { zoom: 1; }
-  }
-
-  /* The first section, where it has the title of the page */
-  #content > * > [qcms-mod="cont.section"]:first-child:has(h1) {
-    [data-hero~=fade] & { background: linear-gradient(light-dark(var(--color-2), var(--color-1)), transparent); }
-    [data-hero~=tint] & { background: var(--color-area); }
-    [data-hero~=fade][data-hero~=tint] & { background: linear-gradient(115deg, var(--color-area), color-mix(in oklab, var(--accent) 16%, var(--color-bg))); }
-    [data-hero~=fill] & {
-      background: var(--color);
-      color: var(--on-color);
-      :where(a:not(.btn)) { color: inherit; }
-      .btn.btn { background: var(--on-color); color: var(--color); box-shadow: none; }
-      .btn.btn:is(:hover, :focus-visible) { background: color-mix(in oklch, var(--on-color) 88%, var(--color)); }
-    }
-    [data-hero~=fade][data-hero~=fill] & { background: linear-gradient(115deg, var(--color) 35%, color-mix(in oklab, var(--color), var(--accent) 45%)); }
-  }
-  &:not([data-hero=""]) #content > * > [qcms-mod="cont.section"]:first-child:has(h1) { margin-block-start: 0; padding-block: var(--air-y); }
-  /* only where the first page of the menu is open: elsewhere the content has to come soon */
-  &[data-tall=yes]:has(#head-nav nav > ul > li:first-child.cmsActive) #content > * > [qcms-mod="cont.section"]:first-child:has(h1) {
-    align-content: center;
-    min-block-size: 82dvh;
-    margin-block-start: 0;
-  }
-
-  /* Headings */
-  &[data-accent~=color] #content :is(h1, h2, h3) { color: var(--link); }
-  &[data-accent~=fade] #content :is(h1, h2) {
-    inline-size: fit-content;
-    background: linear-gradient(100deg, var(--link), var(--accent)) text;
-    color: transparent;
-    caret-color: var(--color-text);
-  }
-  &[data-accent~=marker] #content :is(h1, h2):not(:empty) {
-    text-decoration: underline .32em color-mix(in oklch, var(--accent) 45%, transparent);
-    text-underline-offset: -.12em;
-    text-decoration-skip-ink: none;
-  }
-  &[data-accent~=fade][data-accent~=marker] { /* the clip to the text would take in an underline: a band per line instead */
-    --marker: linear-gradient(transparent 66%, color-mix(in oklch, var(--accent) 45%, transparent) 66% 90%, transparent 90%) 0 0 / 100% 1lh;
-    & #content :is(h1, h2):not(:empty) {
-      background: linear-gradient(100deg, var(--link), var(--accent)) text, var(--marker);
-      text-decoration: none;
-    }
-  }
-  &[data-accent~=line] #content :is(h1, h2):not(:empty)::after {
-    content: "";
-    display: block;
-    inline-size: 1.6em;
-    block-size: max(4px, .09em);
-    margin-block-start: .35em;
-    border-radius: 9px;
-    background: var(--accent);
-  }
-  &[data-accent~=line][data-align=center] #content :is(h1, h2)::after { margin-inline: auto; }
-  &[data-align=center] #content :is(h1, h2) { margin-inline: auto; text-align: center; }
-  &[data-hero~=fill][data-accent] #content [qcms-mod="cont.section"]:first-child h1 { background: var(--marker, none); color: inherit; }
-
-  /* Sections */
-  &:not([data-band=""]) #content > * > [qcms-mod="cont.section"] { margin-block: 0; padding-block: var(--air-y); }
-  &[data-band~=line] #content > * > [qcms-mod="cont.section"] + [qcms-mod="cont.section"] { border-block-start: var(--line-width) solid var(--color-line); }
-  &:is([data-band~=tint], [data-band~=slant]) #content > * > [qcms-mod="cont.section"]:nth-child(even) { background: var(--color-area); }
-  &[data-band~=slant] #content > * > [qcms-mod="cont.section"]:nth-child(even) {
-    --slant: clamp(1rem, 4vw, 3.5rem);
-    padding-block: calc(var(--air-y) + var(--slant));
-    clip-path: polygon(0 var(--slant), 100% 0, 100% calc(100% - var(--slant)), 0 100%);
-  }
-
-  /* Two entries, one of them a picture: side by side in full width */
-  #content [qcms-mod="cont.items"]:has(> [qcms-mod="cont.image"]:nth-last-child(-n + 2)):not(:has(> :nth-child(3))) { --u2-Items-width: 22rem; align-items: center; }
-
-  /* Entries of a list; a picture alone is one already */
-  &:not([data-card=""]) #content [qcms-mod="cont.items"] {
-    --u2-Gap: calc(var(--gap) * 1.5);
-    > :not([qcms-mod="cont.image"]) { padding: calc(var(--gap) * 1.5) calc(var(--gap) * 1.75); border-radius: min(var(--radius), 1.25rem); }
-  }
-  &[data-card~=line] { --card-line: inset 0 0 0 var(--line-width) var(--color-line); }
-  &[data-card~=lift] {
-    --card-lift: var(--shadow);
-    --card: light-dark(var(--color-0), var(--color-1));
-  }
-  &[data-card~=tint] { --card: var(--color-area); }
-  &:not([data-card=""]) #content [qcms-mod="cont.items"] > :not([qcms-mod="cont.image"]) {
-    background: var(--card, var(--color-bg));
-    box-shadow: var(--card-line, 0 0 #0000), var(--card-lift, 0 0 #0000);
-  }
-  &[data-card~=tint]:is([data-band~=tint], [data-band~=slant]) #content > * > [qcms-mod="cont.section"]:nth-child(even) { --card: var(--color-bg); } /* on tinted ground */
-
-  /* Pictures in the text, not those behind a section */
-  [qcms-mod="cont.image"] cms-image { border-radius: min(var(--radius), 1.25rem); }
-  &:is([data-picture~=shadow], [data-picture~=frame], [data-picture~=tilt]) [qcms-mod="cont.image"] cms-image { box-shadow: var(--picture-frame, 0 0 #0000), var(--picture-shadow, 0 0 #0000); }
-  &[data-picture~=tilt] { --picture-shadow: var(--shadow); }
-  &[data-picture~=shadow] { --picture-shadow: var(--shadow-l), var(--shadow); }
-  &[data-picture~=frame] { --picture-frame: .9rem .9rem 0 var(--accent); }
-  &[data-picture~=tilt] [qcms-mod="cont.image"] cms-image { border: .7rem solid #fff; border-block-end-width: 2.2rem; border-radius: .15rem; rotate: -2deg; }
-  &[data-picture~=mono] [qcms-mod="cont.image"] cms-image {
-    & > * { filter: grayscale(1); transition: filter .4s; } /* not its frame */
-    &:hover > * { filter: none; }
-  }
-
   .-up {
     display: none;
     position: fixed;
@@ -514,23 +330,25 @@ body:has(> #container.studio) {
 @media (prefers-reduced-motion: no-preference) {
   html:has(> body > #container.studio[data-up=yes]) { scroll-behavior: smooth; }
   @supports (animation-timeline: view()) {
-    #container.studio[data-motion=yes] #content > * > [qcms-mod="cont.section"]:not(:first-child) > .u2-width { animation: studio-appear linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
     #container.studio[data-up=yes] .-up { animation: studio-up linear both; animation-timeline: scroll(root); animation-range: 0 30rem; }
   }
 }
-@keyframes studio-appear { from { opacity: 0; translate: 0 2.5rem; } }
 @keyframes studio-up { from, 70% { opacity: 0; visibility: hidden; } }
 
 @media print { #container.studio { display: block !important; .-up { display: none; } #head :is(#head-nav, .-open, [qcms-name=lang], .-action) { display: none; } } }
 
 /* The automatic title lives outside editable HTML. A long name must still wrap. */
-#container.studio.-fit #content {
+#container.studio #content {
   min-inline-size: 0;
   overflow-wrap: anywhere;
   :where(h1, h2, h3, p, .u2-grid > *) { min-inline-size: 0; }
-  h1 > u2-textfit {
+  u2-textfit:has(> h1) {
+    font-family: var(--font-2);
+    font-weight: 650;
+    min-inline-size: 0;
+    > h1 { font: inherit; letter-spacing: inherit; margin: 0; color: inherit; }
     display: block;
-    font-size: clamp(2rem, var(--js-font-size, 10vw), 32vw);
+    font-size: clamp(2rem, var(--js-font-size, 10vw) * .94, 32vw);
     line-height: 1.08;
     white-space: normal;
     text-wrap: wrap;
@@ -539,7 +357,8 @@ body:has(> #container.studio) {
   :where(section) a:not(.btn) { color: inherit; text-decoration: underline; }
   :focus-visible { outline: 3px solid currentColor; outline-offset: .18rem; box-shadow: 0 0 0 .18rem Canvas; }
   @media (width <= 48rem) {
-    :is(.u2-width, .u2-grid) { grid-template-columns: minmax(0, 1fr) !important; }
-    :is(h2, h3) { font-size: min(2rem, 9vw) !important; }
+    :is(.u2-width, .u2-grid, .u2-grid > div) { grid-template-columns: minmax(0, 1fr) !important; }
+    h2 { font-size: min(2rem, 9vw) !important; }
+    h3 { font-size: 1.35rem !important; }
   }
 }

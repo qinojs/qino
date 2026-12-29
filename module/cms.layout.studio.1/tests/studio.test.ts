@@ -3,14 +3,15 @@ import { App, fs, getCtx, requestStorage } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 import { moduleTemplate } from "@qino/qino/cms.templateParser";
 import { file } from "@qino/qino/identity";
-import { assertEquals, assertRejects, assertStringIncludes, testContext } from "@qino/qino/tests";
+import { assertEquals, assertRejects, assertStringIncludes, assertThrows, testContext } from "@qino/qino/tests";
 
+import { compose } from "../lib/compose.ts";
+import { editable, filterCss } from "../lib/css.ts";
+import { site } from "../lib/site.ts";
 import { designFor } from "../mod.ts";
 import { cms as layout } from "../plugin.ts";
 import { alike, dominant, isDark, palettes, toHex, toOklch } from "../pub/colors.js";
-import { BACKS, backVars } from "../pub/backs.js";
-import { chance, CHOICES, design, fontVars, MANY, PAIRS, sheets } from "../pub/design.js";
-import { ask, ASPECTS, suggest } from "../pub/wish.js";
+import { CHOICES, design, fontVars, PAIRS, sheets } from "../pub/design.js";
 import fonts from "../pub/fonts.json" with { type: "json" };
 
 const NAME = "cms.layout.studio.1";
@@ -50,66 +51,16 @@ test("studio: a dark logo is told from a light one, and a color read twice is th
 test("studio: only known choices and fonts count", () => {
   assertEquals(design({ nav: "side", text: "x\";}", heading: "toString", extra: 1 }, fonts), { ...design(null, fonts), nav: "side" });
   assertEquals(design(null, fonts).nav, CHOICES.nav[0]);
-  const { card, back, mark, hero } = design({ card: "lift x tint", back: "none", hero: "" }, fonts);
-  assertEquals([card, back, mark, hero], ["tint lift", "", "line", ""]); // any number, in their order
-  for (let i = 0; i < 50; i++) { const { design: some } = chance(); assertEquals(design(some, fonts), { ...design(null, fonts), ...some }); }
   for (const font of Object.values(PAIRS).flat()) assertEquals([font, !font || Object.hasOwn(fonts, font)], [font, true]);
 });
 
 test("studio: fonts become variables and stylesheets", () => {
   assertEquals(fontVars(design({ heading: "Source Serif 4", text: "ABeeZee" }, fonts), fonts),
-    [["--font-text", `"ABeeZee", sans-serif`], ["--font-heading", `"Source Serif 4 Variable", serif`]]);
-  assertEquals(fontVars(design(null, fonts), fonts).map(([, value]) => value), ["initial", "initial"]);
+    [["--studio-ui-font", "initial"], ["--font-text", `"ABeeZee", sans-serif`], ["--font-heading", `"Source Serif 4 Variable", serif`]]);
+  assertEquals(fontVars(design(null, fonts), fonts).map(([, value]) => value), ["initial", "initial", "initial"]);
+  assertEquals(fontVars(design({ text: "Libre Barcode 39" }, fonts), fonts)[0], ["--studio-ui-font", "system-ui"]);
   assertEquals(sheets("Source Serif 4", "rv"), ["https://cdn.jsdelivr.net/npm/@fontsource-variable/source-serif-4@5/index.css"]);
   assertEquals(sheets("Open Sans", "sb").map((url) => url.split("/").pop()), ["400.css", "700.css"]);
-});
-
-/** A model's answers: the first option of each aspect unless told otherwise, and nothing asked for. */
-function weighed(given: Record<string, Record<string, number>>, asked: string[] = [], whole = 0) {
-  const yes = (p: number) => ({ probabilities: { yes: p, no: 1 - p } });
-  return {
-    whole: yes(whole),
-    ...Object.fromEntries(Object.entries(ASPECTS).flatMap(([key, [, , options]]) => [
-      [key, { probabilities: given[key] ?? { [Object.keys(options)[0]]: 1 } }], [key + "_asked", yes(asked.includes(key) ? .9 : .1)],
-    ])),
-  };
-}
-
-test("studio: every background draws something, and none breaks out of its style", () => {
-  for (const key of BACKS) {
-    const [paint, mask] = backVars([key]).map(([, value]) => value);
-    assertEquals([key, (paint !== "none") !== (mask !== backVars([])[1][1]), /[<>;{}]/.test(paint + mask)], [key, true, false]);
-  }
-});
-
-test("studio: a wish only offers what can be chosen", () => {
-  const { content, questions } = ask("Ein Bauernhof", design({ nav: "side" }, fonts));
-  assertStringIncludes(content, "Ein Bauernhof");
-  assertStringIncludes(content, "left side");
-  for (const [key, list] of [...Object.entries(CHOICES), ...(["head", "foot"] as const).map((key) => [key, ["plain", ...MANY[key]]] as const)]) if (key in ASPECTS) assertEquals([key, Object.keys((questions[key] as { options: object }).options).sort()], [key, [...list].sort()]);
-  for (const key of Object.keys(ASPECTS.palette[2])) assertEquals([key, key in palettes("#123456")], [key, true]);
-  const now = design(null, fonts), every = Object.keys(ASPECTS.fonts[2]);
-  for (const font of every) for (const part of [suggest(weighed({ fonts: { [font]: 1 } }, ["fonts"]), now, false)[0].design]) // all are in the list
-    for (const name of Object.values(part)) assertEquals([name, !name || Object.hasOwn(fonts, name)], [name, true]);
-});
-
-test("studio: a description gives three looks, a change only what was asked for", () => {
-  const now = design({ width: "wide" }, fonts);
-  const look = { color: { olive: .4, leaf: .3, brown: .3 }, fonts: { rustic: .5, soft: .3, clear: .2 }, palette: { warm: .6, clear: .4 }, nav: { side: .4, top: .35, center: .25 }, size: { loud: .9, normal: .1 } };
-  const all = suggest(weighed(look, [], .9), now, false);
-  assertEquals(all.map((s) => [s.color, s.palette, s.design.heading, s.design.size]),
-    [["#76753a", "warm", "Fraunces", "loud"], ["#4c8a3f", "warm", "Nunito", "loud"], ["#6f4e37", "clear", "Hanken Grotesk", "loud"]]);
-  assertEquals(all[0].design.nav, undefined); // too unsure to move the menu
-  assertEquals(suggest(weighed(look, [], .9), now, true).some((s) => s.color), false); // the logo's stay
-  assertEquals(suggest(weighed(look, ["color"], .9), now, true)[0].color, "#76753a");
-
-  assertEquals(suggest(weighed({ ...look, scheme: { dark: .9, light: .1 } }, ["scheme"]), now, false), [{ design: { scheme: "dark" } }]);
-  assertEquals(suggest(weighed(look, ["nav", "size"]), now, false), [{ design: { nav: "side", size: "loud" } }]);
-  assertEquals(suggest(weighed({ shape: { soft: .8, round: .2 } }, ["shape"]), now, false), [{ design: { shape: "round" } }]); // asked, so not what it is already
-  const head = (current: string, wished: string) => suggest(weighed({ head: { [wished]: 1 } }, ["head"]), design({ head: current }, fonts), false)[0].design.head;
-  assertEquals([head("line tint", "shadow"), head("line tint", "fill"), head("", "blur"), head("line", "plain")], ["line tint shadow", "line fill", "blur", "plain"]); // comes on top
-  const faint = { ...weighed({ scheme: { dark: 1 } }, ["scheme"]), palette_asked: { probabilities: { yes: .6 } } };
-  assertEquals(suggest(faint, now, false), [{ design: { scheme: "dark" } }]); // what is asked for less clearly is not meant
 });
 
 async function fixture(...modules: string[]) {
@@ -138,7 +89,6 @@ test("studio: every choice is an attribute, the labels are translated, a new pag
   try {
     const out = await f.render();
     for (const [key, [first]] of Object.entries(CHOICES)) assertStringIncludes(out, `data-${key}="${first}"`);
-    for (const key of Object.keys(MANY)) assertStringIncludes(out, `data-${key}="${["mark", "foot"].includes(key) ? "line" : ""}"`);
     assertStringIncludes(out, "<h1>Example &amp; more</h1>");
     assertStringIncludes(out, "Skip to content");
     assertEquals([...f.ctx.res.html.styles].some((s) => s.includes("fontsource")), false);
@@ -147,8 +97,6 @@ test("studio: every choice is an attribute, the labels are translated, a new pag
     assertStringIncludes(await f.render(), `data-nav="side"`);
     assertEquals([...f.ctx.res.html.styles].filter((s) => s.includes("fontsource")).length, 2);
     assertEquals([...f.ctx.res.html.inlineStyles].some((s) => s.includes(`--font-heading:"Playfair Display Variable", serif`)), true);
-    const [[, paint], [, mask]] = backVars(["glow", "waves"]);
-    assertEquals([...f.ctx.res.html.inlineStyles].some((s) => s.includes(`--back-paint:${paint};--back-mask:${mask}`)), true);
   } finally { await f.close(); }
 });
 
@@ -165,7 +113,7 @@ test("studio: the bar takes wishes only where a model is, and one that fails is 
     await app.db.table("ai_model_capability").insert({ model_id, capability: "text" });
     assertEquals(await ai(), true);
     console.error = () => {};
-    assertEquals(await api({ do: "suggest", wish: "dark" }), { suggestions: [] });
+    assertEquals(await api({ do: "suggest", wish: "dark" }), {});
     assertEquals(await api({ do: "suggest", wish: " " }), undefined);
   } finally { console.error = log; page5.access = access; await f.close(); }
 });
@@ -207,7 +155,7 @@ test("studio: saving needs write access to the layout page, and takes only choic
     assertEquals([await color(), await app.settings.identity.brand.accentColor || ""], ["#123456", ""]);
     assertEquals((await file(app, "logo"))?.mime, "image/svg+xml");
     const state = await api({ do: "get" }) as { design: Record<string, string>; logo: string; files: unknown[] };
-    assertEquals([state.design.nav, state.design.shape, !!state.logo, state.files], ["float", "soft", true, []]); // no fileEditor, no files
+    assertEquals([state.design.nav, state.design.shape, !!state.logo, state.files], ["float", undefined, true, []]); // no fileEditor, no files
     await assertRejects(() => api({ do: "save", logo: "data:text/html;base64,PGI+" }));
     await api({ do: "save", logo: null });
     assertEquals(await file(app, "logo"), undefined);
@@ -236,11 +184,114 @@ test("studio: a site's title gives it a design, and without a model it stays as 
     await app.db.table("ai_model_provider").insert({ model_id, provider_id });
     await app.db.table("ai_model_capability").insert({ model_id, capability: "text" });
     // first the brief, then the sheet: of it only what the grammar knows stays
-    const answers = ["A calm bakery", "section:nth-child(1) { color: #ffffff; background-color: #2f5d50; position: fixed }"];
+    const answers = ["Archivo Black | Fraunces\nA calm bakery", "section:nth-child(1) { color: #ffffff; background-color: #2f5d50; position: fixed }"];
     globalThis.fetch = () => Promise.resolve(Response.json({ choices: [{ message: { content: answers.shift() }, finish_reason: "stop" }] }));
     assertEquals(await designFor(app, "Forest Bakery"), true);
     const css = await fs.text(moduleTemplate(app.modules.get(NAME)!).css);
     assertEquals([css.includes("background-color: #2f5d50"), css.includes("position"), answers.length], [true, false, 0]);
+    assertEquals((await f.cm.layoutPage(NAME)).settings.design(), { heading: "Archivo Black", text: "Fraunces" });
+    await f.render();
+    assertEquals([...f.ctx.res.html.styles].filter(url => url.includes("fontsource")).length, 2);
     assertEquals(await designFor(app, "Another one"), false); // only the first design
   } finally { globalThis.fetch = org; await f.close(); }
+});
+
+test("studio: rebuild only allowed rules, even with malicious CSS mixed in", () => {
+  const good = "section:nth-child(2) h1 { font-weight: 700 }";
+  const bad = String.raw`
+    @import "https://evil.test";
+    @font-face { font-family: evil; src: url(//evil.test) }
+    @media all { section { margin: 0 } }
+    body, section, footer, #login, #studio-setup, .qgCMS { display:none }
+    section:has(input[value^=a]) { margin: 1rem }
+    section [href] { text-align:end }
+    section h1, footer { padding: 1rem }
+    section { & p { margin: 0 } --steal:url(//evil.test); background:url(//evil.test);
+      font-family: var(--steal); position:fixed; inset:0; z-index:99999; transform:scale(9);
+      margin:-2rem; display:none; opacity:0; visibility:hidden; pointer-events:none; outline:0;
+      text-align:end !important; padding:calc(1rem); border:url(x); font-size:0; line-height:0;
+      content:"</style><script>run()</script>"; background-image:u\72l(//evil.test);
+    }`;
+  const safe = filterCss(good);
+  assertEquals(filterCss(bad + good), safe);
+  assertStringIncludes(safe, 'main#content > [qcms-mod="cont.flexible"] > section');
+  assertStringIncludes(safe, ':not([qcms-name="login"]');
+  assertEquals(filterCss(editable(safe)), safe);
+  for (const css of [bad, good + "section {", good.repeat(600), "section{color:#123456}",
+    "section{color:#999999;background-color:#aaaaaa}", "section h1{font-size:4rem}"]) assertThrows(() => filterCss(css));
+});
+
+test("studio: only paired colors reach the frame, no computed or external font sources", () => {
+  const page = "body {color:#ffffee; background-color:#04201a}";
+  const css = filterCss(page + "section p {font-family:var(--font-1)}");
+  assertStringIncludes(css, "--color-text: #ffffee; --color-bg: #04201a");
+  assertEquals(filterCss(editable(css)), css);
+  assertEquals(filterCss(page + "body {padding:4rem;display:grid;font-family:var(--font-2)} footer a {display:none}"), filterCss(page));
+  for (const bad of ["body{color:#ffffff}", "body{color:#eeeeee;background-color:#ffffff}", "body{--color-text:#ffffff}",
+    "section{font-family:var(--font-1,url(//evil.test))}", "section{font-family:var(--font-3)}", "section{font-family:Unknown}"])
+    assertThrows(() => filterCss(bad));
+});
+
+test("studio: the review sees at most two exact names from the catalog", async () => {
+  for (const brief of ["Lobster | Jost | Inter", "toString | Jost", "Redacted | Inter", "Inter | Libre Barcode 39", "Lobster | url(//evil.test)", "just words"]) {
+    const expected = brief.startsWith("Lobster | Jost") ? { heading: "Lobster", text: "Jost" } : undefined;
+    const answers = [brief, "section {font-family:var(--font-2)}", "OK"];
+    const result = await compose("a site", "title", {
+      ask: async () => answers.shift()!,
+      review: async (_, pair) => {
+        assertEquals(pair, expected);
+        return { wide: "desktop", narrow: "mobile", checks: "" };
+      },
+    });
+    assertEquals(result.fonts, expected);
+  }
+});
+
+test("studio: an optional sketch and at most two revisions, each checked before review", async () => {
+  const answers = ["A poster", "section { margin:0 }", "section { padding:1rem; position:absolute }", "section { padding:2rem }"];
+  let seen = 0, images = 0;
+  const { css } = await compose("remove legal links", "title", {
+    ask: async () => answers.shift()!,
+    image: async () => { images++; return "sketch"; },
+    review: async css => {
+      seen++;
+      assertEquals(css.includes("position"), false);
+      return { wide: "desktop", narrow: "mobile", checks: "wrap" };
+    },
+  });
+  assertEquals([images, seen, answers.length, css], [1, 3, 0, filterCss("section{padding:2rem}")]);
+  await assertRejects(() => compose("wish", "title", {
+    ask: async messages => messages.length > 4 ? "body{display:none}" : "section{margin:0}",
+    review: async () => ({ wide: "desktop", narrow: "phone", checks: "" }),
+  }));
+});
+
+test("studio: preview, apply, stale edits, errors, undo and custom files on the same site path", async () => {
+  const f = await fixture(), layoutPage = await f.cm.layoutPage(NAME), access = layoutPage.access;
+  const file = moduleTemplate(f.app.modules.get(NAME)!).css, sheet = site(f.app);
+  const api = (css: string, before = "", action = "save") => f.run(() => layout.node.api(f.page, { do: action, css, before }));
+  const a = "section {margin:0}", b = "section p {font-weight:700}";
+  try {
+    layoutPage.access = () => Promise.resolve(1);
+    assertEquals(await api(a), undefined);
+    layoutPage.access = () => Promise.resolve(2);
+    assertEquals(await api(a, "", "preview"), { css: filterCss(a) });
+    assertEquals(await fs.isFile(file, { ttl: 0 }), false);
+    await api(a);
+    const first = editable(filterCss(a));
+    for (const css of ["section {", "footer{display:none}", "section{position:fixed}"]) await assertRejects(() => api(css, first));
+    const before = layoutPage.settings.design();
+    await assertRejects(() => f.run(() => layout.node.api(f.page, { do: "save", css: b, before: "", design: { nav: "side" } })));
+    assertEquals(layoutPage.settings.design(), before);
+    assertEquals(await fs.text(file), filterCss(a));
+    await api(b, first);
+    const state = await sheet.get();
+    assertEquals(state, { current: editable(filterCss(b)), previous: first });
+    await api(state!.previous!, state!.current);
+    assertEquals(await fs.text(file), filterCss(a));
+    await fs.write(file, "body { margin: 1em }");
+    assertEquals(await sheet.get(), undefined);
+    await assertRejects(() => api(a));
+    assertEquals(await fs.text(file), "body { margin: 1em }");
+  } finally { layoutPage.access = access; await f.close(); }
 });

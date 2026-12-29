@@ -196,7 +196,7 @@ test("sites: every page has the studio layout, which the owner may design; any t
   const { text: shown } = await me.go(`${me.at}?cmspid=${home}`);
   for (const part of ["cms.layout.studio.1/pub/main.css", 'data-nav="top"', 'qcms-name="foot"><nav']) assertStringIncludes(shown.replace(/(qcms-name="foot">)\s*(?:<[^n][^>]*>\s*)*/, "$1"), part);
   const bar = JSON.parse((await me.call(`cms/node/${home}/api`, "POST", { do: "get" })).text);
-  assertEquals([!!bar.design, bar.ai, bar.files.map((f: { key: string }) => f.key)], [true, false, ["main.css"]]); // its template stays the operator's
+  assertEquals([!!bar.design, bar.ai, bar.files, bar.sheet.current], [true, false, [], ""]); // files are the operator's, the owner has the checked CSS
   for (const module of ["cms.layout.standard.2", "cms.layout.system"])
     assertEquals([module, (await me.call(`cms/node/${home}/module`, "PUT", { module })).status], [module, 403]);
 

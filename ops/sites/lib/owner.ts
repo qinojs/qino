@@ -34,7 +34,10 @@ export async function settle(app: App, owner: Owner): Promise<void> {
   await app.db.transaction(() => build(app, owner));
   // the title is all we know: a design that suits it, as a surprise; the owner opens the site soon, so not for long
   const { designFor } = await import("@qino/qino/cms.layout.studio.1");
-  await designFor(app, owner.title, { signal: AbortSignal.timeout(DESIGN_WAIT) });
+  await designFor(app, owner.title, {
+    page: "1: text with h1, lead and contact button. 2: h2 and .u2-grid of three offers (h3, p). 3: .u2-grid with text (h2, p) then image.", // as in home.ts
+    signal: AbortSignal.timeout(DESIGN_WAIT),
+  });
   const starter = app.modules.get("starter.cms");
   if (starter) await rm(starter.data + "superuser.txt", { force: true });
 }

@@ -13,7 +13,10 @@ export function site(app: App) {
   const mod = app.modules.get(manifest.name)!, editor = app.modules.get("fileEditor");
   const { css } = moduleTemplate(mod);
   const prefix = "fileEditorBackup_" + encodeURIComponent(css) + "_";
-  const read = async () => await fs.isFile(css, { ttl: 0 }) ? fs.text(css) : SITE_CSS;
+  const read = () => fs.text(css).catch(e => {
+    if (e.code === "ENOENT" || e.name === "NotFound") return SITE_CSS;
+    throw e;
+  });
   // Never overwrite a developer's hand-written sheet.
   const source = (value: string) => {
     if (value === SITE_CSS) return "";
@@ -32,17 +35,18 @@ export function site(app: App) {
       return { current, previous };
     },
 
-    async save(value: string, before: string) {
+    async save(value: string, before: string, apply?: () => Promise<void>) {
       const next = value === "" ? SITE_CSS : filterCss(value);
       const old = await read();
       if (typeof before !== "string" || source(old) !== before) throw Error("Site CSS changed. Reopen Studio.");
-      if (next === old) return;
+      if (next === old) return apply?.();
       if (!editor) throw Error("Missing file editor");
       await fs.mkdir(mod.data + "pub/");
       await fs.mkdir(editor.tmp);
       const tmp = await fs.tempFile({ dir: mod.data });
       try {
         await fs.write(tmp, next);
+        await apply?.(); // no changes to the page for invalid or stale CSS
         await fs.write(editor.tmp + prefix + Date.now(), old, { createNew: true });
         await fs.rename(tmp, css);
       } finally { await fs.remove(tmp); }

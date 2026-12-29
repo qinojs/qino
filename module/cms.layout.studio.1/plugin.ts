@@ -4,6 +4,7 @@ import { ADMIN, WRITE } from "@qino/qino/cms";
 import { moduleTemplate } from "@qino/qino/cms.templateParser";
 import { editorUrl } from "@qino/qino/fileEditor";
 import { file as identityFile } from "@qino/qino/identity";
+import { uncdn } from "@qino/qino/uncdn";
 import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
@@ -12,11 +13,9 @@ import { editable, filterCss } from "./lib/css.ts";
 import { site, SITE_CSS } from "./lib/site.ts";
 import { saveTexts, writeTexts } from "./lib/texts.ts";
 import { addressIn, visit } from "./lib/visit.ts";
-import { backVars } from "./pub/backs.js";
 import { toOklch } from "./pub/colors.js";
-import { basics, simple, CHOICES, COLORS, design, FONT_CDN, fontVars, MANY, sheets, words } from "./pub/design.js";
+import { CHOICES, COLORS, design, FONT_CDN, fontVars, sheets } from "./pub/design.js";
 import FONTS from "./pub/fonts.json" with { type: "json" };
-import { ask, describes, suggest } from "./pub/wish.js";
 
 import type { App, Ctx, TemplatePlaceholder } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -45,8 +44,7 @@ async function look(app: App, stored: Record<string, unknown> | null) {
 }
 
 export const templatePlaceholders: Record<string, TemplatePlaceholder<Node>> = {
-  ...Object.fromEntries(Object.keys({ ...CHOICES, ...MANY }).map((key) => [key, async (_app: App, node: Node) => ({ text: (await chosen(node))[key] })])),
-  fit: async (_app, node) => ({ text: simple((await node.cms.layoutPage(name)).settings.design()) ? " -fit" : "" }),
+  ...Object.fromEntries(Object.keys(CHOICES).map((key) => [key, async (_app: App, node: Node) => ({ text: (await chosen(node))[key] })])),
   skip: async (app) => ({ text: await app.t.in(name)`Skip to content` }),
   menu: async (app) => ({ text: await app.t.in(name)`Menu` }),
   totop: async (app) => ({ text: await app.t.in(name)`To the top` }),
@@ -62,7 +60,6 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   link["@u2/css/base/nomotion.css"] = { rel: "stylesheet", media: "(prefers-reduced-motion)" };
   await u2.identity(ctx);
   const now = await chosen(node), fonts = new Set([now.text, now.heading].filter(Boolean));
-  if (now.back) inlineStyles.add(`#container.studio{${backVars(words(now.back)).map(([key, value]) => `${key}:${value}`).join(";")}}`);
   if (fonts.size) {
     for (const source of FONT_CDN) ctx.res.csp["style-src"][source] = true; // uncdn serves from this site what is listed here
     for (const font of fonts) for (const url of sheets(font, FONTS[font as keyof typeof FONTS])) styles.add(url);
@@ -106,7 +103,6 @@ async function api(node: Node, vars: Record<string, unknown>) {
     return;
   }
   const sheet = site(app);
-  const modern = simple(layout.settings.design());
   if (vars.do === "preview") return { css: vars.css === "" ? "" : filterCss(String(vars.css)) };
   const wish = String(vars.wish ?? "").trim().slice(0, WISH), about = String(vars.about ?? "").trim().slice(0, ABOUT);
   const failed = (e: unknown) => console.error(`[${name}]`, e);
@@ -115,35 +111,30 @@ async function api(node: Node, vars: Record<string, unknown>) {
     return url ? visit(app, url).catch((e) => (failed(e), { failed: new URL(url).hostname })) : {};
   }
   if (vars.do === "suggest") {
-    const current = design(Object(vars.design), FONTS);
     if (!wish) return;
-    const { content, questions } = ask(about ? `${wish}\n${about.slice(0, GIST)}` : wish, current);
     try {
-      if (modern && await sheet.get()) {
-        const css = await draft(app, wish, String(vars.page ?? "").slice(0, GIST) + about.slice(0, GIST));
-        return { suggestions: [{ css, source: editable(css) }], whole: true };
-      }
-      const answers = await (await import("@qino/qino/ai")).decide(app, { content, questions });
-      if (about) answers.whole.probabilities.yes = 1; // a whole website tells what it is about
-      return { suggestions: suggest(answers, current, !!vars.logo), whole: describes(answers) };
-    } catch (e) { failed(e); return { suggestions: [] }; }
+      const { css, fonts } = await draft(app, wish, String(vars.page ?? "").slice(0, GIST) + about.slice(0, GIST));
+      return { css, fonts, source: editable(css) };
+    } catch (e) { failed(e); return {}; }
   }
   if (vars.do === "write") {
     if (wish) return { texts: await writeTexts(app, await node.page(), getCtx().lang, { wish, about }).catch(failed) ?? {} };
     return;
   }
   if (vars.do === "save") {
-    if (vars.css !== undefined && typeof vars.css !== "string") throw Error("Invalid CSS");
-    if (vars.css) filterCss(vars.css as string);
-    const { logo } = vars, brand = Object(vars.brand), colors = app.settings.identity.brand;
-    for (const key in COLORS) if (/^#[\da-f]{6}$/i.test(brand[key])) await colors[key](brand[key]);
-    if (logo !== undefined) await setLogo(app, logo);
-    const next = design(Object(vars.design), FONTS);
-    await layout.settings.design(modern ? basics(next) : next);
-    if (vars.texts) await saveTexts(app, await node.page(), getCtx().lang, Object(vars.texts));
-    if (typeof vars.css === "string") await sheet.save(vars.css, String(vars.before ?? ""));
+    const apply = async () => {
+      const { logo } = vars, brand = Object(vars.brand), colors = app.settings.identity.brand;
+      if (logo !== undefined) await setLogo(app, logo);
+      for (const key in COLORS) if (/^#[\da-f]{6}$/i.test(brand[key])) await colors[key](brand[key]);
+      if (vars.design) await layout.settings.design(design(Object(vars.design), FONTS));
+      if (vars.texts) await saveTexts(app, await node.page(), getCtx().lang, Object(vars.texts));
+    };
+    if (vars.css === undefined) await apply();
+    else if (typeof vars.css === "string" && typeof vars.before === "string") await sheet.save(vars.css, vars.before, apply);
+    else throw Error("Invalid CSS");
     return { done: true };
   }
+  for (const source of FONT_CDN) uncdn(app).origins.add(source); // font previews before the first pair is saved
   const { primaryColor, accentColor, backgroundColor } = app.settings.identity.brand;
   const [primary, accent, background, logo] = await Promise.all([primaryColor, accentColor, backgroundColor, identityFile(app, "logo")]);
   return {
@@ -151,7 +142,7 @@ async function api(node: Node, vars: Record<string, unknown>) {
     brand: { primaryColor: primary, accentColor: accent, backgroundColor: background },
     logo: logo ? await logo.url() : "",
     ai: await hasAi(app),
-    modern, sheet: await sheet.get(), cssUrl: node.module!.dataUrl + "pub/main.css",
+    sheet: await sheet.get(), cssUrl: node.module!.dataUrl + "pub/main.css",
     files: Object.entries(files).map(([key, path]) => ({ key, url: editorUrl(path) })).filter((f) => f.url),
   };
 }
@@ -160,7 +151,7 @@ async function api(node: Node, vars: Record<string, unknown>) {
 async function hasAi(app: App) {
   if (!app.modules.linked("ai")) return false;
   const { candidates } = await import("@qino/qino/ai");
-  return (await Promise.all(["decide", "structured", "text"].map((way) => candidates(app, way, "")))).some((found) => found.length);
+  return !!(await candidates(app, "text", "")).length;
 }
 
 /** The identity's logo: a data url, or null for none. */

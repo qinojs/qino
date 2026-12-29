@@ -82,6 +82,8 @@ test("studio: a model writes the texts of the page; stored are only those of the
     for (let i = 0; i < 50 && !await (await cont.text("main", "de")).get(); i++) await new Promise((done) => setTimeout(done, 20));
     assertStringIncludes(await (await cont.text("main", "de")).get(), "Der Hof");
 
+    await api({ do: "save", texts: { [id]: '<h2 style="position:fixed">New</h2><a href="https://evil.test">go</a>' } });
+    assertEquals(await (await cont.text("main", "en")).get(), "<h2>The farm</h2>");
     cont.access = () => Promise.resolve(1);
     assertEquals((await api({ do: "write", wish: "A farm" })).texts, {}); // may not write it
     page5.access = () => Promise.resolve(1);

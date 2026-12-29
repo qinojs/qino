@@ -1,62 +1,12 @@
-import { BACKS } from "./backs.js";
-
 // What can be chosen, shared by server and browser: one of each, the first is the default. Each choice is a data
 // attribute on #container and everything else is CSS (main.css): that is why a click shows at once.
 export const CHOICES = {
   nav: ["top", "center", "side", "float", "menu"],
   stick: ["no", "yes"], // float and side always stay in view
   scheme: ["light", "dark", "auto"], // auto: as the visitor's device
-  contrast: ["normal", "soft", "strong"], // how far u2's steps reach toward white and black
-  width: ["normal", "narrow", "wide", "full"],
   brand: ["both", "logo"],
+  up: ["no", "yes"],
   ink: ["any", "dark"], // what the logo is drawn in, read from it: a dark one gets a plate on dark pages
-  strength: ["normal", "soft", "strong"], // of what is behind the page
-  scale: ["normal", "small", "large"], // of its patterns
-  size: ["normal", "quiet", "loud"],
-  weight: ["normal", "light", "bold"],
-  caps: ["no", "yes"], // headings in capitals
-  read: ["normal", "small", "large"], // size of the text
-  align: ["start", "center"],
-  button: ["fill", "line"],
-  control: ["normal", "small", "large"], // size of buttons and fields
-  shape: ["soft", "square", "round"],
-  space: ["normal", "compact", "airy"],
-  tall: ["no", "yes"], // it fills the screen, on the home page
-  motion: ["no", "yes"], // sections appear softly
-  up: ["no", "yes"], // a button to the top
-};
-
-/** Of these any number, stored as words in one attribute; none is plain. */
-export const MANY = {
-  mark: ["line", "fill", "bold"], // the page one is on, in the navigation
-  head: ["line", "tint", "fill", "shadow", "blur"], // blur: the page shows through, so it stays in view
-  foot: ["line", "tint", "fill", "shadow", "blur"],
-  card: ["line", "tint", "lift"], // entries of a list
-  field: ["line", "tint", "bold"], // to fill in
-  back: BACKS, // behind the page
-  hero: ["fade", "tint", "fill"], // the first section, where it has the title of the page
-  accent: ["color", "fade", "marker", "line"], // of the headings
-  band: ["line", "tint", "slant"], // how sections are told apart
-  picture: ["shadow", "frame", "tilt", "mono"],
-};
-const START = { mark: "line", foot: "line" };
-/** The few that can't be together: both color the same thing. */
-const EITHER = { head: ["tint", "fill"], foot: ["tint", "fill"], hero: ["tint", "fill"], accent: ["color", "fade"] };
-
-/** What goes together, for a design by chance: one of each. */
-const CHANCE = {
-  contrast: ["normal", "normal", "normal", "soft", "strong"], nav: ["top", "top", "center", "float", "side"], head: ["", "", "line", "tint", "line tint", "shadow", "blur", "shadow blur"], foot: ["line", "tint", "fill"], mark: ["line", "fill", "bold", "line bold"],
-  size: ["normal", "loud", "loud"], shape: ["square", "soft", "round"], button: ["fill", "fill", "line"], field: ["", "", "line", "tint", "line tint", "bold"], align: ["start", "start", "center"],
-  card: ["line", "tint", "lift", "tint lift", "line tint"], back: [...Array(10).fill(""), ...BACKS, "glow dots", "glow grid", "dawn waves"], strength: ["normal", "normal", "normal", "soft", "soft", "strong"], scale: ["normal", "normal", "small", "large"], hero: ["", "fade", "tint", "fill", "fade fill"], tall: ["no", "yes"],
-  accent: ["", "color", "fade", "marker", "line", "color line"], band: ["", "", "tint", "tint slant"], picture: ["", "shadow", "frame", "tilt", "shadow frame"], scheme: ["light", "light", "light", "dark"],
-};
-const any = (list) => list[Math.floor(Math.random() * list.length)];
-
-/** @returns {{ design: Record<string, string>, color: string, palette: string }} */
-export const chance = () => {
-  const [heading, text] = any(Object.values(PAIRS).slice(1)), design = Object.fromEntries(Object.entries(CHANCE).map(([key, list]) => [key, any(list)]));
-  if (design.back) design.band = ""; // one or the other, both are too much
-  return { design: { ...design, heading, text }, color: any(Object.values(HUES)), palette: any(["clear", "tinted", "warm", "strong"]) };
 };
 
 /** The fonts: keys of fonts.json; empty is the identity's font, else the device's. */
@@ -85,21 +35,11 @@ export const HUES = {
 
 export const COLORS = { primaryColor: "--color", accentColor: "--accent", backgroundColor: "--color-bg" };
 
-/** @param {unknown} value */
-export const words = (value) => String(value ?? "").split(" ").filter(Boolean);
-
-/** A word more in one of MANY; what can't be together with it goes. @param {string} key @param {string} value @param {string} word */
-export const add = (key, value, word) => {
-  const others = EITHER[key]?.includes(word) ? EITHER[key] : [];
-  return MANY[key].filter((w) => w === word || words(value).includes(w) && !others.includes(w)).join(" ");
-};
-
 /** Only known choices, the rest as default.
  * @param {Record<string, unknown> | null} values @param {Record<string, string>} fonts fonts.json
  * @returns {Record<string, string>} */
 export const design = (values, fonts) => Object.fromEntries([
   ...Object.entries(CHOICES).map(([key, list]) => [key, list.includes(String(values?.[key])) ? String(values?.[key]) : list[0]]),
-  ...Object.entries(MANY).map(([key, list]) => [key, values?.[key] == null ? START[key] ?? "" : list.filter((word) => words(values[key]).includes(word)).join(" ")]),
   ...Object.keys(FONTS).map((key) => [key, Object.hasOwn(fonts, String(values?.[key])) ? String(values?.[key]) : ""]),
 ]);
 
@@ -120,14 +60,15 @@ export const samples = (font, info) => (info[1] === "v" ? ["wght"] : info[1] ===
   cut === "wght" ? "100 900" : cut,
 ]);
 
+// Display fonts include barcodes and placeholders. Keep navigation and legal links readable.
+export const textFont = info => /^[rsm]/.test(info);
+
 /** The chosen fonts as CSS variables; "initial" counts as not set.
  * @param {Record<string, string>} chosen @param {Record<string, string>} fonts @returns {[string, string][]} */
-export const fontVars = (chosen, fonts) => Object.entries(FONTS).map(([key, name]) => {
-  const font = chosen[key], info = fonts[font];
-  return [name, info ? `"${family(font, info)}", ${GENERIC[info[0]] ?? "sans-serif"}` : "initial"];
-});
-
-/** Sites with saved choices keep them. For new sites these decisions belong to the sheet. */
-export const DECORATION = ["size", "weight", "caps", "read", "align", "space", "hero", "tall", "accent", "band", "card", "picture", "motion"];
-export const simple = (stored) => !DECORATION.some(key => Object.hasOwn(stored ?? {}, key));
-export const basics = (values) => Object.fromEntries(Object.entries(values).filter(([key]) => !DECORATION.includes(key)));
+export const fontVars = (chosen, fonts) => [
+  ["--studio-ui-font", chosen.text && !textFont(fonts[chosen.text]) ? "system-ui" : "initial"],
+  ...Object.entries(FONTS).map(([key, name]) => {
+    const font = chosen[key], info = fonts[font];
+    return [name, info ? `"${family(font, info)}", ${GENERIC[info[0]] ?? "sans-serif"}` : "initial"];
+  }),
+];

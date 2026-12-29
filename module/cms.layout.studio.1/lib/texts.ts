@@ -1,3 +1,4 @@
+import { Parser } from "htmlparser2";
 import { errMsg } from "@qino/qino";
 import { policyOf, sanitizeHtml, WRITE } from "@qino/qino/cms";
 
@@ -52,16 +53,36 @@ export async function writeTexts(app: App, page: Node, lang: string, { wish, abo
     ],
     schema: SCHEMA,
   }, { signal: AbortSignal.timeout(WAIT) });
-  const known = new Set(texts.map((text) => text.id)), policy = policyOf(app);
-  return Object.fromEntries((answer.texts ?? []).filter(({ id, html }) => known.has(Number(id)) && String(html).trim())
-    .map(({ id, html }) => [id, sanitizeHtml(String(html), policy)]));
+  return checked(app, texts, Object.fromEntries((answer.texts ?? []).map(({ id, html }) => [id, html])));
+}
+
+// The copywriter cannot introduce CSS, links or other markup through the text channel.
+function markup(html: string) {
+  const tags: unknown[] = [];
+  new Parser({
+    onopentag(name, attributes) { tags.push([name, attributes]); },
+    onclosetag(name) { tags.push(name); },
+  }).end(html);
+  return JSON.stringify(tags);
+}
+
+function checked(app: App, texts: Text[], words: Record<string, unknown>) {
+  const result: Record<string, string> = {}, policy = policyOf(app);
+  for (const { id, html } of texts) {
+    const value = words[id];
+    if (typeof value !== "string" || !value.trim()) continue;
+    const clean = sanitizeHtml(value, policy);
+    if (clean.trim() && markup(clean) === markup(sanitizeHtml(html, policy))) result[id] = clean;
+  }
+  return result;
 }
 
 /** Stores the words by text id, in `lang`; the other languages are translated from them in the background. */
 export async function saveTexts(app: App, page: Node, lang: string, words: Record<string, unknown>): Promise<void> {
-  const saved = (await textsOf(page, lang)).filter(({ id }) => typeof words[id] === "string");
-  for (const { node, name, id } of saved) await node.text(name, lang, words[id]);
-  if (saved.length) translated(app, lang, saved, saved.map(({ id }) => String(words[id]))).catch((e) => console.error("[cms.layout.studio.1] translation:", errMsg(e)));
+  const texts = await textsOf(page, lang), clean = checked(app, texts, words);
+  const saved = texts.filter(({ id }) => id in clean);
+  for (const { node, name, id } of saved) await node.text(name, lang, clean[id]);
+  if (saved.length) translated(app, lang, saved, saved.map(({ id }) => clean[id])).catch((e) => console.error("[cms.layout.studio.1] translation:", errMsg(e)));
 }
 
 async function translated(app: App, from: string, texts: Text[], text: string[]) {
@@ -70,6 +91,7 @@ async function translated(app: App, from: string, texts: Text[], text: string[])
   for (const to of app.languages.all) {
     if (to === from) continue;
     const words = await translate(app, { text, from, to, format: "html" });
-    for (const [i, { node, name }] of texts.entries()) if (words[i]) await node.text(name, to, words[i]);
+    const clean = checked(app, texts, Object.fromEntries(texts.map(({ id }, i) => [id, words[i]])));
+    for (const { node, name, id } of texts) if (clean[id]) await node.text(name, to, clean[id]);
   }
 }
