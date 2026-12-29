@@ -214,6 +214,13 @@ test("a blocked task is quieter and says what for, until that is done", () => wi
   assertEquals((await render(app, 7)).includes("-blocked"), false);
 }));
 
+test("a question tells its checkbox what there is to answer, until it is done", () => withApp(async (app) => {
+  const id = (await add(app, 7, { title: "When?", ask: { examples: ["<now>"] } }))!;
+  assertStringIncludes(await render(app, 7), ` data-ask="{&quot;examples&quot;:[&quot;&lt;now&gt;&quot;]}">`);
+  await set(app, 7, id, { answer: "later", done: true });
+  assertEquals((await render(app, 7)).includes("data-ask"), false);
+}));
+
 test("a task to start later is quieter and says from when, in place of its due", () => withApp(async (app) => {
   const id = (await add(app, 7, { title: "blog", start: "2999-01-13", due: "2999-01-20" }))!;
   const out = await render(app, 7);

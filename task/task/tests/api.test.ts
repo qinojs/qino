@@ -66,6 +66,22 @@ test("api: add, share with a group, hand over, and the group member edits", asyn
     assertEquals(titles(await as(7, "GET", `/task/${build.id}/dependencies`)), ["answer"]);
     await as(7, "DELETE", `/task/${build.id}/dependencies/${answer.id}`);
     assertEquals(await as(7, "GET", `/task/${build.id}/dependencies`), []);
+
+    // a question, answered: the task that depends on it tells
+    const ask = { examples: ["In autumn", "Now"] };
+    const when = await as<{ id: number }>(7, "POST", "/tasks", { title: "When?", ask });
+    await as(7, "PUT", `/task/${build.id}/dependencies/${when.id}`);
+    await as(7, "PATCH", `/task/${when.id}`, { answer: "Now", done: true });
+    const read = await as<{ ask: unknown; dependencies: { answer: string }[] }>(7, "GET", `/task/${build.id}`);
+    assertEquals([read.ask, read.dependencies.map((d) => d.answer)], [null, ["Now"]]);
+    assertEquals((await as<{ ask: unknown }>(7, "GET", `/task/${when.id}`)).ask, ask);
+    // refused: a value not valid says so, a task of someone else is not there
+    const status = (userId: number, method: string, path: string, input: Record<string, unknown>) => as(userId, method, path, input).then(() => 200, (e) => e.status);
+    assertEquals([
+      await status(7, "PATCH", `/task/${build.id}`, { answer: "x" }), await status(7, "PATCH", `/task/${build.id}`, { due: "soon" }),
+      await status(7, "POST", "/tasks", { title: "x", ask: { enum: "Yes" } }), await status(8, "PATCH", `/task/${build.id}`, { title: "x" }),
+      await status(8, "POST", "/tasks", { title: "x", parent_id: build.id }),
+    ], [400, 400, 400, 404, 404]);
   } finally {
     await app.db.close();
     await fs.remove(dir, { recursive: true });

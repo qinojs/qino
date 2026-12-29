@@ -1,6 +1,7 @@
 import { api } from "@qino/pub/api.js";
 import { t as tAll } from "@qino/pub/t.js";
 import * as dialog from "@qino/u2/js/dialog/dialog.js";
+import { question } from "../../task/pub/question.js";
 import { dependencies, dependenciesField } from "./dependencies.js";
 import { dueOf, HASH } from "./main.js";
 
@@ -11,9 +12,15 @@ const editor = () => Promise.all([import("@qino/u2/el/rte/rte.js").then(({ defau
 }), import("@qino/u2/js/rte/link.js").catch(() => {})]); // the inline editing of the cms may have brought its own
 
 /** What the details form holds of a task, by the task's own names; the due is put together of date and time. */
-const FIELDS = ["description", "start", "repeat", "priority", "estimate", "usr_id", "parent_id"];
+const FIELDS = ["description", "answer", "start", "repeat", "priority", "estimate", "usr_id", "parent_id"];
 /** The estimates to pick from, in minutes. */
 const ESTIMATES = [15, 30, 60, 120, 240, 480, 960];
+/** What the form says the task asks, as JSON; `{"enum":[]}` for no question. Other keywords of `was` stay, and whether only its choices are allowed. */
+const askOf = (data, was) => {
+  if (!data.has("asks")) return `{"enum":[]}`;
+  const { examples, enum: only, ...ask } = was ?? {}, choices = data.get("choices").split("\n").map((line) => line.trim()).filter(Boolean);
+  return JSON.stringify(choices.length ? { ...ask, [only ? "enum" : "examples"]: choices } : ask);
+};
 /** Name the task in the address, or none, keeping whatever else the hash holds; no new history entry. */
 const link = (id) => {
   const hash = new URLSearchParams(location.hash.slice(1));
@@ -31,10 +38,11 @@ export async function details(el, id, { focus, live, edit, remove }) {
   link(id);
   const item = el.querySelector(`.-tree [data-id="${id}"]`), top = el.dataset.root ?? "0", parent = String(task.parent_id);
   const { guest } = el.dataset;
-  const [people, grants, openBelow, doneBelow, above, links, needed] = await Promise.all([api.task.task[id].people.get(), api.task.task[id].access.get(),
+  const [people, grants, openBelow, doneBelow, above, links] = await Promise.all([api.task.task[id].people.get(), api.task.task[id].access.get(),
     api.task.tasks.get({ parent_id: Number(id) }), api.task.tasks.get({ parent_id: Number(id), done: true }),
     parent !== top && parent !== "0" ? api.task.task[parent].get().catch(() => null) : null,
-    api.headers.authorization ? null : api.task.task[id].links.get(), guest ? null : api.task.task[id].dependencies.get(), editor()]); // who came by a link makes none
+    api.headers.authorization ? null : api.task.task[id].links.get(), editor()]); // who came by a link makes none
+  const needed = guest ? null : task.dependencies;
   const had = new Set(grants.map((g) => String(g.grp_id)));
   const form = document.createElement("div");
   form.className = "-details";
@@ -74,7 +82,16 @@ export async function details(el, id, { focus, live, edit, remove }) {
   const rte = document.createElement("u2-rte"), text = rte.appendChild(document.createElement("textarea"));
   text.name = "description";
   text.textContent = task.description;
-  field(guest ? await t`Description and answer` : lDesc, rte);
+  field(guest && !task.ask ? await t`Description and answer` : lDesc, rte);
+  // what makes it a question: the answers to choose from, shown once it is one
+  if (!guest) {
+    const set = form.appendChild(make("fieldset", { name: "ask" })), more = make("div", { hidden: !task.ask });
+    const check = (name, on, text) => make("label", {}, make("input", { type: "checkbox", name, defaultChecked: on }), " ", text);
+    const choices = make("textarea", { name: "choices", rows: 3, textContent: (task.ask?.enum ?? task.ask?.examples ?? []).join("\n") });
+    more.append(make("label", {}, await t`Suggested answers, one per line, the recommended first`, choices));
+    set.append(check("asks", !!task.ask, await t`Is a question`), more);
+  }
+  form.append(make("div", { className: "-reply", hidden: true }));
   if (!guest) field(lFrom, input("start", task.start, "date"));
   // a date, and a time if it is to be at one: in the zone it has, else the browser's
   const [date, time, zone] = dueParts(task.due);
@@ -131,11 +148,11 @@ export async function details(el, id, { focus, live, edit, remove }) {
   }
 
   // each change is saved as it is made, one after the other, and the list behind shows it at once
-  let saved, queue = Promise.resolve(), sheet, goTo;
+  let saved, queue = Promise.resolve(), sheet, goTo, answered;
   const values = (f) => {
     const data = new FormData(f), due = data.get("due"), at = data.get("time");
     return { title: data.get("title").trim(), ...Object.fromEntries(FIELDS.map((key) => [key, data.get(key)])),
-      due: due && at ? `${due}T${at}` : due };
+      due: due && at ? `${due}T${at}` : due, ask: guest ? "" : askOf(data, task.ask) };
   };
   const queued = (fn) => queue = queue.then(fn).catch(async (e) => {
     console.warn("task", e);
@@ -159,9 +176,13 @@ export async function details(el, id, { focus, live, edit, remove }) {
     const keys = Object.keys(next).filter((key) => next[key] !== saved[key]);
     if (keys.length) {
       await api.task.task[id].patch(Object.fromEntries(keys.map((key) =>
-        [key, key === "due" ? dueOf(next.due, zone) : typeof task[key] === "number" ? Number(next[key]) : next[key]])));
+        [key, key === "due" ? dueOf(next.due, zone) : key === "ask" ? JSON.parse(next.ask) : typeof task[key] === "number" ? Number(next[key]) : next[key]])));
     }
     saved = next;
+    if (keys.includes("ask")) { // to answer as it is asked now
+      f.querySelector(".-reply").replaceWith(await reply(JSON.parse(next.ask), next.answer ?? ""));
+      saved.answer = new FormData(f).get("answer");
+    }
     shown([...fields, ...keys.map((key) => f.querySelector(`[name="${key}"]`))]);
   });
   /** A task below ticked off or opened again. */
@@ -182,11 +203,25 @@ export async function details(el, id, { focus, live, edit, remove }) {
     button.before(row);
     box.select();
   };
+  // answered, the task is done
+  const reply = async (ask, answer) => {
+    if (!ask || ask.enum?.length === 0) return make("div", { className: "-reply", hidden: true });
+    const field = await question({ ask, answer }, async (answer) => {
+      await queue;
+      await api.task.task[id].patch({ answer, done: true });
+      answered = true;
+      sheet.closest("dialog").close();
+    });
+    field.classList.add("-reply");
+    return field;
+  };
+  const asked = await reply(task.ask, task.answer);
   const open = dialog.modal({
     root: el, // in the block: its styles reach the form
     body: form.outerHTML,
     init: (element) => {
       sheet = element.querySelector("form");
+      sheet.querySelector(".-reply").replaceWith(asked);
       saved = values(sheet);
       if (needed) dependencies(sheet.querySelector(".-dependencies"), id, { queued, shown });
       element.addEventListener("click", (e) => {
@@ -198,6 +233,7 @@ export async function details(el, id, { focus, live, edit, remove }) {
           gone.parentElement.remove();
         });
       });
+      sheet.elements.asks?.addEventListener("change", (e) => e.target.closest("fieldset").querySelector("div").hidden = !e.target.checked);
       element.addEventListener("change", (e) => e.target.closest(".-below") ? tick(e.target) : save(sheet));
       // another task opens in place of this one
       element.addEventListener("click", (e) => {
@@ -218,12 +254,13 @@ export async function details(el, id, { focus, live, edit, remove }) {
     (at?.matches("fieldset") ? at.querySelector("input") : at)?.focus();
   });
   const chosen = await open;
-  await save(sheet); // what changed without a change event yet, e.g. typed and closed with Escape
+  if (!answered) await save(sheet); // what changed without a change event yet, e.g. typed and closed with Escape
   if (goTo) {
     setTimeout(() => edit(goTo));
     return false;
   }
   link(null);
+  if (answered) return;
   if (chosen === "done") return void await api.task.task[id].patch({ done: true });
   if (chosen !== "delete") return false; // shown already
   await remove(id, sheet.elements.title.value);
@@ -235,6 +272,11 @@ const flash = (field) => {
   at?.classList.remove("-saved");
   void at?.offsetWidth; // to start it again
   at?.classList.add("-saved");
+};
+const make = (tag, props, ...inside) => {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...inside);
+  return el;
 };
 /** A link by its name, with the button to take it back. */
 const linkRow = ({ id, name }, label) => {

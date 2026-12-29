@@ -1,0 +1,50 @@
+/* What there is to answer: the choices quiet and as they are written, one's own in a line with its button. */
+.task-question {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  > legend {
+    margin-block-end: .25rem;
+    padding: 0;
+    font-size: .85em;
+  }
+  > .-choice {
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    background: none;
+    color: inherit;
+    font-family: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+    &:is(:hover, :focus-visible) {
+      background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+    small {
+      opacity: .6;
+    }
+  }
+  > .-own {
+    display: flex;
+    flex: 1 1 100%;
+    gap: .5rem;
+    align-items: end;
+    textarea {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      field-sizing: content;
+    }
+  }
+}
+/* The same from a list, below the checkbox. */
+.task-reply {
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  max-inline-size: min(28rem, 100vw - 1rem);
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: .5rem;
+  padding: .75rem;
+  box-shadow: 0 .5rem 2rem rgb(0 0 0 / .2);
+}

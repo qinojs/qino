@@ -98,6 +98,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     added: () => sign("add_circle", "+", t`New`),
     title: (old) => sign("edit", "✎", t`Renamed, was “${old}”`, true),
     description: () => sign("notes", "≡", t`Description changed`),
+    answer: (_, now) => sign("reply", "↩", t`Answer: ${now || "–"}`, true),
     start: (old, now) => sign("start", "↦", t`From: ${day(old)} → ${day(now)}`, true),
     due: (old, now) => sign("event", "📅", t`Due: ${day(old)} → ${day(now)}`, true),
     repeat: () => sign("repeat", "↻", t`Repeat changed`),

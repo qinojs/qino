@@ -11,10 +11,14 @@
     "dbschema.json",
     "links.ts",
     "log.ts",
+    "locale/de.json",
     "manifest.json",
     "mod.ts",
     "plugin.ts",
     "pub/module.svg",
+    "pub/question.css",
+    "pub/question.js",
+    "pub/reply.js",
     "pub/watch.js",
     "repeat.ts"
   ]

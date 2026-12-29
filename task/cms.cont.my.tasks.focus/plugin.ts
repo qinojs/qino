@@ -48,8 +48,8 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     const day = task.due.slice(0, 10), over = !!day && day < now;
     const text = html`${above ? html`<small class=-parent>${above.title}</small> ` : ""}${task.created > since ? html`<small class=u2-badge>${fresh}</small> ` : ""}${marks ? html`<abbr class=-priority title="${priority[marks - 1]}">${"!".repeat(marks)}</abbr> ` : ""}${task.done ? html`<s>${task.title}</s>` : task.title}`;
     return html`<li data-id=${task.id}${task.done ? html` class=-leaving` : over ? html` class=-late` : ""}>
-      <input type=checkbox aria-label="${task.title}"${task.done ? html` checked` : ""}>
-      ${task.description ? html`<details><summary>${text}</summary></details>` : html`<span>${text}</span>`}
+      <input type=checkbox aria-label="${task.title}"${task.done ? html` checked` : task.ask ? html` data-ask="${task.ask}"` : ""}>
+      ${task.description || task.ask ? html`<details><summary>${text}</summary></details>` : html`<span>${text}</span>`}
       ${task.estimate ? html`<time class=-estimate datetime=PT${task.estimate}M>${lasts.format(duration(task.estimate))}</time>` : ""}
       ${day ? html`<time datetime="${task.due}"${over ? html` title="${late}"` : ""}>${date.format(new Date(`${day}T12:00:00`))}</time>` : ""}
     </li>`;
@@ -65,6 +65,7 @@ export const cms = {
     access: 2,
     render,
     settingsSchema,
+    css: ["pub/main.css"],
     js: ["pub/main.js"],
   },
 };

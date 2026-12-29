@@ -12,6 +12,7 @@ await task.set(app, usrId, id, { parent_id: parentId }); // move it below parent
 await task.set(app, usrId, id, { usr_id: otherId });     // hand it to someone who may edit it
 await task.set(app, usrId, id, { start: "2027-01-13" }); // to be done then, not before
 await task.set(app, usrId, id, { prepend: "<p>Done so far: …</p>" }); // above the description, which stays
+await task.set(app, usrId, id, { answer: "Yes", done: true }); // answer it, if it asks something (`ask`)
 await task.claim(app, usrId, id);          // take one nobody is responsible for; of several at once, one gets it
 await task.set(app, usrId, id, { repeat: "FREQ=YEARLY" }); // done then moves its due a year on
 await task.grant(app, usrId, id, grpId, task.EDIT);      // share it with a group of theirs, and the tasks below it; 0 takes it back
@@ -19,8 +20,8 @@ await task.people(app, usrId, id);         // who may edit it, and so be respons
 await task.depend(app, usrId, id, otherId); // blocked until the other one, anywhere, is done; false as the last takes it back
 await task.dependencies(app, usrId, id);   // the ones it depends on, open or done
 await task.tasks(app, usrId);              // the open ones they see, the due first, then the oldest
-await task.tasks(app, usrId, { search: "domain" }); // the ones with these words in the title or description
-await task.above(app, usrId, id);          // the ones above it, from the top down, and which have a description (noted)
+await task.tasks(app, usrId, { search: "domain" }); // the ones with these words in the title, description or answer
+await task.above(app, usrId, id);          // the ones above it, from the top down, and which have something to read (noted)
 await task.remove(app, usrId, id);         // with the tasks below it
 await task.restore(app, usrId, id);        // and back again, for 30 days
 await task.recent(app, usrId);             // what changed last, by whom, from what to what: added, done, deleted and all, the latest first
@@ -37,12 +38,26 @@ tells it as `blocked`. It holds for the task itself, not for the ones below it. 
 An answer to wait for is a task too, e.g. one the customer is responsible for. A circle is refused. A deleted task blocks nothing,
 and a repeating one, done once, lets go of what depended on it.
 
+A task with `ask` is a question: the title asks, the description says what there is to know, `usr_id` is who decides. `ask` is a
+JSON Schema of the answer, a text so far:
+
+| `ask` | |
+| --- | --- |
+| `{}` | any text |
+| `{ "examples": ["In autumn", "Now"] }` | suggestions, one click each, or any other text |
+| `{ "enum": ["Yes", "No"] }` | only these |
+
+The first one is the one recommended. `{ "enum": [] }` leaves nothing to answer: it makes an ordinary task of it again.
+By hand, a task is made a question in its details (`cms.cont.my.tasks`). `answer` is plain text and holds once the task is done; done without one, nothing was decided.
+It holds for the tasks that depend on the question: `dependencies()` tells it, so it stands in one place, however many need it.
+What holds for tasks yet to come belongs in the description of the one above them.
+
 `changed` and `changed_by` tell when a task last changed and by whom, `created_by` who added it. A deleted task is only
 marked (`deleted`), with the ones below it, and in no list but `recent()`; a daily `cron` job deletes it for good after `KEEP`.
 
 `task_log` holds what was changed: a row per field, with its old and new value (of a description only a hash). What one user
 changes about a field within an hour is one row, and none if it is back to what it was; what the maker of a task fills in
-within an hour is part of adding it. It is written in the background and kept for 90 days.
+within an hour is part of adding it, but for an answer. It is written in the background and kept for 90 days.
 
 A link gives whoever has it access to one task and the ones below it, no login needed. Behind it stands a guest, an
 ordinary user in a group of its own: they show by the link's name, can be responsible, and go with the link when it is
@@ -71,12 +86,12 @@ not set comes from the nearest task above.
 
 `description` is HTML as the editor wrote it, stored as it is: whoever shows it sanitizes it.
 
-API (`/api/task`, signed-in users, the tasks they see): `GET tasks` (`?done`, `?parent_id`, `?search`; without the descriptions, `noted` tells if there is one), `POST tasks`, `GET task/:task` (with the ones `above` it),
+API (`/api/task`, signed-in users, the tasks they see): `GET tasks` (`?done`, `?parent_id`, `?search`; without the descriptions, `noted` tells if there is one; `ask` as the schema, null for no question), `POST tasks`, `GET task/:task` (with the ones `above` it, and its `dependencies` with their answers),
 `PATCH task/:task`, `DELETE task/:task`, `POST task/:task/restore`, `GET tasks/recent`, `GET`/`POST task/:task/links`, `DELETE task/:task/links/:link`, `POST task/:task/claim`, `GET task/:task/dependencies`, `PUT`/`DELETE task/:task/dependencies/:dependency`, `GET task/:task/people`, `GET task/:task/access`, `PUT task/:task/access/:grp`, `GET stream` (server-sent events: a sign each time one of them
 changes, for the browser; `watch(fn, signal)` in `pub/watch.js` listens to it, one connection per page).
 
 The page block `cms.cont.my.tasks` shows them as a tree to work on, `cms.cont.my.tasks.focus` the signed-in user's own,
-the most urgent first, in plain markup, `cms.cont.my.tasks.recent` what last happened, with deleted ones to restore.
+the most urgent first, in plain markup; in both a question is answered at its checkbox (`replies()` in `pub/reply.js`), `cms.cont.my.tasks.recent` what last happened, with deleted ones to restore.
 `cms.cont.tasks.remote` shows a task of another site by its link, in a frame: the tasks stay there, nothing is copied.
 [task.notify](../task.notify/) tells users when they are made responsible, or a task they added is done.
 
@@ -86,9 +101,9 @@ Agents need nothing of their own here: a task has all it takes to follow what th
 
 - **What is done now** is the first open step below a task, **how far** it is the steps done, **what came out** a step's description.
 - **What to mind** may stand in a task above: `task_task_get` names those (`above`), as far as the agent sees them,
-  and which have a description (`noted`), to read once however many tasks below it one works on.
-- **A question** is a task below, with the one to answer responsible for it: it shows in their `cms.cont.my.tasks.focus`.
-  They write the answer in its description and mark it done.
+  and which have a description or an answer to read (`noted`), once however many tasks below it one works on.
+- **A question** is a task below with `ask`, the one to answer responsible for it: it shows in their `cms.cont.my.tasks.focus`,
+  answered there with a click or a text, which marks it done.
 - **Stuck?** Beside who is at a step stands when something last happened there.
 - **Who** is the user responsible. An agent outside (Claude Code, Codex, …) works through [mcp](../../module/mcp/USAGE.md)
   as a user of its own, with its own API key, in a group the tasks are shared with. One that acts with someone's
@@ -99,7 +114,7 @@ What to tell an agent, e.g. in its `AGENTS.md` or `CLAUDE.md`:
 > Your tasks are in the qino MCP server. Work on those you are responsible for, or take one no one is (`usr_id` 0) with
 > `task_task_claim_post`; on a 409 pick another. Before you start, read it with `task_task_get`, and
 > each task above it (`above`) with `noted` 1 you have not read yet: what it says holds for yours too. Add your steps as tasks below it, mark each done as you finish it, with
-> what came out in its description. If you need a decision, add it as a task below and make the person who decides
-> responsible (`usr_id`), and let what waits for it depend on it (`task_task_dependencies_put`); go on once it is done, the answer is in its
-> description. Leave blocked tasks (`blocked` 1) and those whose `start` is yet to come. At the end put what came out above its description (`prepend`)
+> what came out in its description. If you need a decision, add it as a task below with `ask` (your recommendation first) and make the person who decides
+> responsible (`usr_id`), and let each task that needs the answer depend on it (`task_task_dependencies_put`); go on once it is done, reading
+> your task tells the answer. Done without an answer is no yes. Says the answer what holds from now on, put that in the description of the task above it concerns. Leave blocked tasks (`blocked` 1) and those whose `start` is yet to come. At the end put what came out above its description (`prepend`)
 > and mark the task itself done.

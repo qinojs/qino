@@ -35,7 +35,7 @@ const gist = (html: string) => {
 function find(tasks: Task[], words: string[], usr?: number) {
   const byId = new Map(tasks.map((task) => [task.id, task])), below = Map.groupBy(tasks, (task) => task.parent_id);
   const told = new Set(tasks.filter((task) => {
-    const text = `${task.title}\n${htmlToText(task.description ?? "")}`.toLowerCase();
+    const text = `${task.title}\n${htmlToText(task.description ?? "")}\n${task.answer ?? ""}`.toLowerCase();
     return words.every((word) => text.includes(word));
   }).map((task) => task.id));
   for (const id of told) for (const task of below.get(id) ?? []) told.add(task.id); // goes on through the ones added
@@ -209,7 +209,7 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
     const state = [task.done && (showDone ? "-done" : "-leaving"), shut && "-closed", !guest && !task.done && task.blocked && "-blocked", from.has(task.id) && "-resting", context?.has(task.id) && "-context"].filter(Boolean).join(" ");
     return html`<li data-id=${task.id} data-repeat="${task.repeat}"${state ? html` class="${state}"` : ""}${task.done && !showDone ? html` style="--age:${unixTime() - task.done}s"` : ""}>
     <div class=-row>
-      <span class=-check>${parted ? html`<button type=button class="u2-unstyle -fold" data-act=fold aria-expanded=${!shut} title="${l.below}" aria-label="${l.below}"></button>` : ""}<input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : ""}>${progress.get(task.id)}</span>
+      <span class=-check>${parted ? html`<button type=button class="u2-unstyle -fold" data-act=fold aria-expanded=${!shut} title="${l.below}" aria-label="${l.below}"></button>` : ""}<input type=checkbox aria-label="${l.done}"${task.done ? html` checked` : task.ask ? html` data-ask="${task.ask}"` : ""}>${progress.get(task.id)}</span>
       ${guest ? plain(task) : html`${mark(task)}
       <textarea class=-title rows=1 required aria-label="${l.title}"${waiting.has(task.id) && !task.done ? html` title="${waiting.get(task.id)}"` : ""}>${task.title}</textarea>
       <span class=-side>

@@ -1,3 +1,5 @@
+@import "../../task/pub/question.css";
+
 :is([qcms-mod="cont.my.tasks"], [qcms-mod="cont.my.tasks.link"]) {
   /* not the lists written in a description: those keep their bullets */
   ul:not(:where(.-description, u2-rte) *) {
@@ -372,7 +374,8 @@
   }
   /* a name small above its field or group, all alike */
   .-details > label,
-  .-details legend {
+  .-details legend,
+  .-details [name=ask] div > label {
     font-size: .85em;
     color: color-mix(in srgb, currentColor 70%, transparent);
   }
@@ -414,6 +417,15 @@
   }
   .-details fieldset label {
     display: block;
+  }
+  .-details [name=ask] > * {
+    flex: 1 1 100%;
+  }
+  .-details [name=choices] {
+    display: block;
+    inline-size: 100%;
+    margin-block-start: .25rem;
+    font-size: 1rem;
   }
   .-details fieldset:has([name=priority]) {
     column-gap: .6rem;

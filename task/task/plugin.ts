@@ -1,10 +1,11 @@
 import { Access, ApiError, Output, s } from "@qino/qino";
 
-import { above, access, add, claim, depend, dependencies, EDIT, forget, get, grant, grants, people, purge, recent, remove, restore, set, tasks } from "./mod.ts";
+import { above, access, add, asks, claim, depend, dependencies, EDIT, forget, get, grant, grants, people, purge, recent, remove, restore, set, tasks } from "./mod.ts";
 import { dropGuest, guest, host, link, links, PATH, unlink } from "./links.ts";
 
 import type { ApiTree, App, Ctx, DbEvents, Params } from "@qino/qino";
 import type { Jobs } from "@qino/qino/cron";
+import type { Ask, Task } from "./mod.ts";
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 export { calendar } from "./calendar.ts";
@@ -15,10 +16,13 @@ const start = s.optional(s.string()).describe("Do not start before this date, e.
 const due = s.optional(s.string()).describe("Due date, e.g. 2026-12-24, or a timestamp; empty for none");
 const parent_id = s.optional(s.number()).describe("Id of the parent task; 0 for the top level");
 const description = s.optional(s.string()).describe("Details, as HTML");
+const ask = s.optional(s.record()).describe(`Makes the task a question: a JSON Schema of the answer, a text. {} for any text, {"examples": ["In autumn", "Now"]} to suggest answers, {"enum": ["Yes", "No"]} to allow only these. Put the one you recommend first. {"enum": []} makes it an ordinary task again`);
 const repeat = s.optional(s.string()).describe("Makes the task repeat: an RRULE (RFC 5545), e.g. FREQ=WEEKLY;BYDAY=MO; empty for no repeat");
 const priority = s.optional(s.number()).describe("0 to 100: 33 is low, 67 medium, 100 high; 0 is not set");
 const estimate = s.optional(s.number()).describe("Estimated work in minutes; 0 is not estimated");
 const usr_id = s.optional(s.number()).describe("Id of the responsible user, who must have access to the task; 0 for no one");
+/** A task as told: what it asks as the schema it is, null for no question. */
+const told = <T extends Task>(task: T) => ({ ...task, ask: asks(task) });
 /** The given ones of `fields`. */
 const given = (fields: Params) => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
 const ENC = new TextEncoder();
@@ -27,31 +31,34 @@ const KEEPALIVE = 8000;
 /** Only by hand: a link gives access away, so neither a guest nor an agent makes one. */
 const byHand = (ctx: Ctx) => Access.USER(ctx) && !ctx.statelessAuth;
 const notFound = () => new ApiError(404, "Not found");
+/** Why a change of `task`, or one below it (0: at the top), was refused: it isn't there for them, or a value isn't valid. */
+const refused = async (ctx: Ctx, task: number) => await access(ctx.app, ctx.userId, task) < EDIT ? notFound()
+  : new ApiError(400, `Not valid: dates as 2026-12-24, "repeat" an RRULE, "priority" 0 to 100, "estimate" whole minutes, "usr_id" someone with access, "parent_id" a task you can edit and not one below this, the choices of "ask" texts, "answer" only for a question and one of its "enum" if it has that`);
 
 export const api: ApiTree = {
   tasks: {
     get: {
-      description: `List the open tasks you can see, at every level: yours, those shared with your groups, and all their subtasks. Tasks with a due date come first. "blocked": 1 means the task waits for another open task. Do not work on a task before its "start" date. Descriptions are left out: "noted": 1 means there is one, get the task to read it`,
+      description: `List the open tasks you can see, at every level: yours, those shared with your groups, and all their subtasks. Tasks with a due date come first. "blocked": 1 means the task waits for another open task. Do not work on a task before its "start" date. Descriptions are left out: "noted": 1 means there is one, get the task to read it. "ask" is set if the task is a question`,
       query: s.object({
         done: s.optional(s.boolean()).describe("true lists the done tasks instead of the open ones"),
         parent_id: s.optional(s.number()).describe("Only the direct subtasks of this task; 0 for the top level"),
-        search: s.optional(s.string()).describe("Only tasks that contain all these words in their title or description"),
+        search: s.optional(s.string()).describe("Only tasks that contain all these words in their title, description or answer"),
       }),
       access: Access.USER,
       execute: async ({ done, parent_id, search }: Params, ctx: Ctx) =>
         (await tasks(ctx.app, ctx.userId, { done: done as boolean, parent_id: parent_id as number, search: search as string }))
-          .map(({ description, ...task }) => ({ ...task, noted: description ? 1 : 0 })),
+          .map(({ description, ...task }) => ({ ...told(task as Task), noted: description ? 1 : 0 })),
     },
     post: {
-      description: `Add a task. You are responsible for it unless you set "usr_id", so you need not claim it. Add the steps of a task as its subtasks. To ask someone a question, add it as a subtask and set "usr_id" to that person: once it is done, the answer is in its description`,
+      description: `Add a task. You are responsible for it unless you set "usr_id", so you need not claim it. Add the steps of a task as its subtasks. To ask someone a question, add it as a subtask with "ask" and set "usr_id" to that person, then make each task that needs the answer depend on it: once it is done, reading those tells the answer`,
       access: Access.USER,
-      input: s.object({ title: s.string(), description, start, due, parent_id, repeat, priority, estimate, usr_id }),
-      execute: async ({ title, description, start, due, parent_id, repeat, priority, estimate, usr_id }: Params, ctx: Ctx) => {
+      input: s.object({ title: s.string(), description, ask, start, due, parent_id, repeat, priority, estimate, usr_id }),
+      execute: async ({ title, description, ask, start, due, parent_id, repeat, priority, estimate, usr_id }: Params, ctx: Ctx) => {
         const { app, userId } = ctx, to = usr_id === undefined ? userId : Number(usr_id), parent = Number(parent_id ?? 0);
         // at the top only its maker sees it yet
         if (to !== userId && (!parent || to && await access(app, to, parent) < EDIT)) throw new ApiError(400, "usr_id: set another user, or 0, only for a subtask, and only a user with access to its parent");
-        const id = await add(app, userId, { ...given({ description, start, due, repeat, priority, estimate }), title: String(title), parent_id: parent, usr_id: usr_id === undefined ? await host(ctx) : userId });
-        if (!id) throw notFound();
+        const id = await add(app, userId, { ...given({ description, ask, start, due, repeat, priority, estimate }), title: String(title), parent_id: parent, usr_id: usr_id === undefined ? await host(ctx) : userId });
+        if (!id) throw await refused(ctx, parent);
         if (to !== userId) await set(app, userId, id, { usr_id: to }); // handed over, for who listens to that
         return { id };
       },
@@ -88,24 +95,25 @@ export const api: ApiTree = {
     ":task": {
       paramSchema: s.number(),
       get: {
-        description: `Get one task, open or done, with its description. "above" lists its parent tasks, from the top down. Their descriptions apply to this task too: before working on it, read every parent with "noted": 1 (it has a description) that you haven't read yet. "done" is the time it was done, 0 while it is open`,
+        description: `Get one task, open or done, with its description. "above" lists its parent tasks, from the top down. Their descriptions apply to this task too: before working on it, read every parent with "noted": 1 (it has a description, or an answer in its "dependencies") that you haven't read yet. "dependencies" lists the tasks that must be done before this one: where one is a question, its "answer" applies to this task. A question that is done with an empty "answer" was not decided: do not take it as a yes. "done" is the time it was done, 0 while it is open`,
         access: Access.USER,
         execute: async ({ task }: Params, ctx: Ctx) => {
-          const [row, line] = await Promise.all([get(ctx.app, ctx.userId, Number(task)), above(ctx.app, ctx.userId, Number(task))]);
+          const [row, line, needed] = await Promise.all([get, above, dependencies].map((read) => read(ctx.app, ctx.userId, Number(task)))) as [Task | undefined, unknown, unknown];
           if (!row) throw notFound();
-          return { ...row, above: line };
+          return { ...told(row), above: line, dependencies: needed };
         },
       },
       patch: {
-        description: `Change a task. Only the fields you send are changed. "done": true marks the task and all its subtasks done; a repeating task moves to its next date instead. "done": false reopens only this task. "parent_id" moves it below another task. A 404 can also mean that a value is not valid`,
+        description: `Change a task. Only the fields you send are changed. "done": true marks the task and all its subtasks done; a repeating task moves to its next date instead. "done": false reopens only this task. "parent_id" moves it below another task. To answer a question, send "answer" together with "done": true.`,
         access: Access.USER,
         input: s.object({
-          title: s.optional(s.string()), description, start, due, done: s.optional(s.boolean()), parent_id, repeat, priority, estimate, usr_id,
+          title: s.optional(s.string()), description, ask, start, due, done: s.optional(s.boolean()), parent_id, repeat, priority, estimate, usr_id,
+          answer: s.optional(s.string()).describe("The answer to the question, as plain text; only for a task with \"ask\""),
           prepend: s.optional(s.string()).describe("HTML to add at the top of the description, keeping the existing text, e.g. a report"),
         }),
-        execute: async ({ task, title, description, prepend, start, due, done, parent_id, usr_id, repeat, priority, estimate }: Params, ctx: Ctx) => {
-          const change = given({ title, description, prepend, start, due, done, parent_id, usr_id, repeat, priority, estimate });
-          if (!await set(ctx.app, ctx.userId, Number(task), change)) throw notFound();
+        execute: async ({ task, title, description, prepend, ask, answer, start, due, done, parent_id, usr_id, repeat, priority, estimate }: Params, ctx: Ctx) => {
+          const change = given({ title, description, prepend, ask: ask as Ask, answer, start, due, done, parent_id, usr_id, repeat, priority, estimate });
+          if (!await set(ctx.app, ctx.userId, Number(task), change)) throw await refused(ctx, Number(task));
           return { ok: true };
         },
       },
@@ -140,7 +148,7 @@ export const api: ApiTree = {
       },
       dependencies: {
         get: {
-          description: `List the tasks that must be done before this one. "done" is the time it was done, 0 while it is open. An empty title means you have no access to that task`,
+          description: `List the tasks that must be done before this one. "done" is the time it was done, 0 while it is open. "answer" is the answer if it is a question. An empty title means you have no access to that task`,
           access: Access.USER,
           execute: async ({ task }: Params, ctx: Ctx) => {
             const list = await dependencies(ctx.app, ctx.userId, Number(task));

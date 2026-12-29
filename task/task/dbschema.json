@@ -29,6 +29,16 @@
             "type": "string",
             "description": "What there is to it, as the editor wrote it (HTML); sanitize it to show it"
           },
+          "ask": {
+            "type": "string",
+            "default": "",
+            "description": "Makes it a question: a JSON Schema of the answer, {} for any text; empty for an ordinary task"
+          },
+          "answer": {
+            "type": "string",
+            "default": "",
+            "description": "The last answer to the question, plain text. It holds once the task is done; empty then, nothing was decided"
+          },
           "start": {
             "type": "string",
             "maxLength": 10,

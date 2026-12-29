@@ -34,9 +34,13 @@ test("told of what someone else hands over or has done, not of one's own doing",
     await set(app, 8, ask, { description: "<p>Red or <b>blue</b>?</p>", usr_id: 7 });
     await wait(200);
     await set(app, 7, ask, { done: true });
+    const colour = (await add(app, 7, { title: "Which font?", parent_id: top, ask: {} }))!;
+    await set(app, 8, colour, { answer: "Inter", done: true });
+    await wait(200);
     await set(app, 8, top, { done: true });
     await wait(200);
-    assertEquals(sent.map(({ title }) => title), ["For you: Which colour?", "Done: top"]);
+    assertEquals(sent.map(({ title }) => title), ["For you: Which colour?", "Done: Which font?", "Done: top"]);
+    assertEquals(sent[1].text.includes("Inter"), true);
     const { text } = sent[0];
     assertEquals([text.includes("From u8"), text.includes("Red or blue?"), text.includes(`https://site.test/tasks#task=${ask}`)], [true, true, true]);
   } finally {

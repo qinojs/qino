@@ -17,7 +17,7 @@ export const settingsSchema = { properties: {
 async function tell(app: App, usrId: number, id: number, by: number, asked: boolean) {
   if (await access(app, usrId, id) < EDIT) return; // no longer theirs to see
   const [task, reach, users, page] = await Promise.all([
-    app.db.row`SELECT title, description FROM task WHERE id = ${id}`,
+    app.db.row`SELECT title, description, answer FROM task WHERE id = ${id}`,
     userChannels(app, usrId),
     app.db.query`SELECT id, username, given_name, family_name, lang FROM usr WHERE id IN (${usrId}, ${by})`,
     app.settings[NAME].url,
@@ -29,7 +29,7 @@ async function tell(app: App, usrId: number, id: number, by: number, asked: bool
   const [title, from] = await app.t.with({ ns: NAME, lang }, () =>
     Promise.all([asked ? app.t`For you: ${task.title}` : app.t`Done: ${task.title}`, app.t`From ${who}`]));
   const url = page ? `${page}#task=${id}` : "", push = channel.name === "webpush"; // a push opens it itself
-  const text = [who && from, htmlToText(String(task.description ?? "")).slice(0, GIST), !push && url].filter(Boolean).join("\n\n");
+  const text = [who && from, !asked && task.answer, htmlToText(String(task.description ?? "")).slice(0, GIST), !push && url].filter(Boolean).join("\n\n");
   await send(app, channel, { usr: usrId }, { title, text: text || title, ...push && url ? { url } : {} });
 }
 

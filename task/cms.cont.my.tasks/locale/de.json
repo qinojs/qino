@@ -73,6 +73,8 @@
   "Open": "Öffnen",
   "Hello {0}.": "Hallo {0}.",
   "Nothing waits for you at the moment.": "Im Moment wartet nichts auf dich.",
+  "Is a question": "Ist eine Frage",
+  "Suggested answers, one per line, the recommended first": "Antwortvorschläge, einer pro Zeile, der empfohlene zuerst",
   "New task or question": "Neue Aufgabe oder Frage",
   "Description and answer": "Beschreibung und Antwort",
   "What is marked “For you” waits for you: open it, write your answer in, and press “Done”.": "Was mit «Für dich» markiert ist, wartet auf dich: Öffne es, schreib deine Antwort hinein und drück «Erledigt»."

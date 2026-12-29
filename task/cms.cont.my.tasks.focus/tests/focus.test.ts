@@ -69,6 +69,12 @@ test("a text with a description opens it, loaded then; only the box ticks off", 
   assertEquals(out.includes("<script>"), false);
 });
 
+test("a question opens to be answered, without a description too", async () => {
+  const out = await render(7, [{ id: 1, usr_id: 7, title: "Now?", due: "", description: "", ask: "{}" }]);
+  assertStringIncludes(out, `<input type=checkbox aria-label="Now?" data-ask="{}">`);
+  assertStringIncludes(out, "<details><summary>Now?</summary></details>");
+});
+
 test("the heading links where the url setting points", async () => {
   assertStringIncludes(await render(7, [], { url: "9" }), `<h2><a href="/tasks">Tasks</a></h2>`);
   assertStringIncludes(await render(7), `<h2>Tasks</h2>`);

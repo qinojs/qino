@@ -11,21 +11,24 @@ export type { Link } from "./links.ts";
 export { GROUP, link, linkedTask, links, PATH, unlink } from "./links.ts";
 export { next, valid } from "./repeat.ts";
 
-export type Task = { id: number; parent_id: number; usr_id: number; title: string; description: string; start: string; due: string; repeat: string; priority: number; estimate: number; done: number; created: number; created_by: number; changed: number; changed_by: number; deleted: number;
+export type Task = { id: number; parent_id: number; usr_id: number; title: string; description: string; ask: string; answer: string; start: string; due: string; repeat: string; priority: number; estimate: number; done: number; created: number; created_by: number; changed: number; changed_by: number; deleted: number;
   /** 1 if it depends on one still open; only `tasks()` tells. */ blocked?: number };
 /**
  * What a caller may change. `start` is a date, the task rests until then. `done` true stamps the time, on the open tasks below it too, false opens only it again;
  * `parent_id` moves it; `usr_id` hands it to who is responsible, someone who may edit it already, or 0 to no one;
  * `repeat` is an RRULE: done then moves its due, or its start without one, to the next time instead, the tasks below it untouched; empty for none.
+ * `ask` makes it a question, `answer` is plain text, only for one, and one of its `enum` if it has that.
  * `description` is HTML as the editor wrote it, stored as it is: sanitize it to show it; `prepend` is put above the one there. `priority` 0 to `HIGH`, `estimate` minutes.
  */
-export type Change = { title?: string; description?: string; prepend?: string; start?: string; due?: string; repeat?: string; priority?: number; estimate?: number; done?: boolean; parent_id?: number; usr_id?: number };
+export type Change = { title?: string; description?: string; prepend?: string; ask?: Ask; answer?: string; start?: string; due?: string; repeat?: string; priority?: number; estimate?: number; done?: boolean; parent_id?: number; usr_id?: number };
+/** What answers a question, as a JSON Schema: `examples` are suggestions, `enum` the only ones to choose from, the recommended first; neither for any text. An empty `enum` leaves nothing to answer: no question any more. */
+export type Ask = { examples?: string[]; enum?: string[]; [keyword: string]: unknown };
 /** A change as `recent()` tells it, with the task as it is now. */
 export type Recent = Entry & Pick<Task, "title" | "deleted"> & { noted: number };
-/** A task above another one, `noted` if it has a description. */
+/** A task above another one, `noted` if it has a description, or depends on a question answered. */
 export type Above = Pick<Task, "id" | "title"> & { noted: number };
-/** A task another one depends on; no title if the user may not see it. */
-export type Dependency = Pick<Task, "id" | "title" | "done">;
+/** A task another one depends on, with the answer if it is a question; neither that nor a title if the user may not see it. */
+export type Dependency = Pick<Task, "id" | "title" | "answer" | "done">;
 /** A group's access to a task and the tasks below it. */
 export type Grant = { grp_id: number; access: number };
 /** A user, by the name to show. */
@@ -41,6 +44,8 @@ export const level = (priority: number): number => Math.round(priority * 3 / HIG
 export const duration = (minutes: number): { hours: number; minutes: number } => ({ hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 /** Whether a task rests: its start is yet to come, by the server's day, as the calendar. */
 export const rests = ({ start }: Pick<Task, "start">): boolean => !!start && start > today();
+/** What a task asks, null if it is no question. */
+export const asks = ({ ask }: Pick<Task, "ask">): Ask | null => ask ? JSON.parse(ask) : null;
 /** For how long a task counts as just done, in seconds: lists show it that long, for all to see it is done. */
 export const JUST = 6;
 /** For how long a deleted task can be restored, in seconds. */
@@ -70,14 +75,14 @@ export function urgency(task: Task, byId: Map<number, Task> = new Map()): number
 
 /**
  * The tasks `usrId` sees, open ones by default: the due first, then the oldest. `due` keeps those due on these
- * dates, or without a due starting then, the end exclusive; `parent_id` those right below that task; `search` those with all its words in the title or description; `just` adds those done in the last `JUST` seconds.
+ * dates, or without a due starting then, the end exclusive; `parent_id` those right below that task; `search` those with all its words in the title, description or answer; `just` adds those done in the last `JUST` seconds.
  */
 export const tasks = async (app: App, usrId: number, { done = false, just = false, due, parent_id, search = "" }: { done?: boolean; just?: boolean; due?: { start: string; end: string }; parent_id?: number; search?: string } = {}): Promise<Task[]> =>
   !usrId ? [] : app.db.query<Task>`${seen(usrId)}
     SELECT task.*, CASE WHEN ${BLOCKED} THEN 1 ELSE 0 END AS blocked FROM task WHERE id IN (SELECT id FROM seen) AND deleted = 0 AND ${done ? sql`done > 0` : just ? sql`(done = 0 OR done > ${unixTime() - JUST})` : sql`done = 0`}
       ${due ? sql`AND CASE WHEN due = '' THEN start ELSE due END >= ${due.start} AND CASE WHEN due = '' THEN start ELSE due END < ${due.end}` : sql``}
       ${parent_id !== undefined ? sql`AND parent_id = ${parent_id}` : sql``}
-      AND ${sqlSearch(search, ["title", "description"]).where}
+      AND ${sqlSearch(search, ["title", "description", "answer"]).where}
     ORDER BY due = '', due, id`;
 
 /**
@@ -117,35 +122,42 @@ function day(start: string): string | undefined {
   }
 }
 
-/** A change with its start and due as stored; undefined for one unreadable, a rule the calendar can't repeat by, a priority beyond, or an estimate not in whole minutes. */
-function checked<T extends Change>(change: T): T | undefined {
+/** Whether `ask` is one to answer: its choices, if any, are texts. */
+const askable = ({ examples = [], enum: only = [] }: Ask) => [examples, only].every((list) => Array.isArray(list) && list.every((one) => one && typeof one === "string"));
+
+/** A change with its question, start and due as stored; undefined for one unreadable, a rule the calendar can't repeat by, a priority beyond, or an estimate not in whole minutes. */
+function checked<T extends Change>({ ask, ...change }: T): Omit<T, "ask"> & { ask?: string } | undefined {
   const { repeat, priority, estimate } = change;
+  if (ask && !askable(ask)) return;
   if (priority !== undefined && !(Number.isInteger(priority) && priority >= 0 && priority <= HIGH)) return;
   if (estimate !== undefined && !(Number.isInteger(estimate) && estimate >= 0)) return;
   if (repeat && !valid(repeat)) return;
   const due = change.due === undefined ? undefined : stored(change.due), start = change.start === undefined ? undefined : day(change.start);
   if (due === undefined && change.due !== undefined || start === undefined && change.start !== undefined) return;
-  return { ...change, ...(due !== undefined && { due }), ...(start !== undefined && { start }) };
+  return { ...change, ...(ask && { ask: ask.enum?.length === 0 ? "" : JSON.stringify(ask) }), ...(due !== undefined && { due }), ...(start !== undefined && { start }) };
 }
 
 /** A new task, `usrId` responsible for it, or `usr_id` if they may edit the parent. Resolves with its id; undefined if they may not edit the parent, or for a field `set()` refuses. */
-export async function add(app: App, usrId: number, { usr_id = usrId, parent_id = 0, ...change }: Omit<Change, "done" | "prepend"> & { title: string }): Promise<number | undefined> {
+export async function add(app: App, usrId: number, { usr_id = usrId, parent_id = 0, ...change }: Omit<Change, "done" | "prepend" | "answer"> & { title: string }): Promise<number | undefined> {
   const fields = checked(change);
   if (!fields || await access(app, usrId, parent_id) < EDIT) return;
-  const { title, description = "", start = "", due = "", repeat = "", priority = 0, estimate = 0 } = fields;
+  const { title, description = "", ask = "", start = "", due = "", repeat = "", priority = 0, estimate = 0 } = fields;
   const now = unixTime(), to = usr_id === usrId || await access(app, usr_id, parent_id) >= EDIT ? usr_id : usrId;
-  const id = Number(await app.db.table("task").insert({ usr_id: to, parent_id, title, description, start, due, repeat, priority, estimate, done: 0, created: now, created_by: usrId, changed: now, changed_by: usrId, deleted: 0 }));
+  const id = Number(await app.db.table("task").insert({ usr_id: to, parent_id, title, description, ask, answer: "", start, due, repeat, priority, estimate, done: 0, created: now, created_by: usrId, changed: now, changed_by: usrId, deleted: 0 }));
   log(app, usrId, id, { added: ["", 1] });
   return id;
 }
 
 /**
  * Change a task, only the given fields. Resolves false if `usrId` may not edit it, or the new parent, or that lies
- * below it, if the one it is handed to may not edit it, for a start or due unreadable, a rule the calendar can't repeat by, a priority beyond, or an estimate not in whole minutes.
+ * below it, if the one it is handed to may not edit it, for a start or due unreadable, a rule the calendar can't repeat by, a priority beyond, an estimate not in whole minutes, or an answer that isn't one.
  */
 export async function set(app: App, usrId: number, id: number, { done, prepend, ...fields }: Change): Promise<boolean> {
   const was = await get(app, usrId, id), change = checked(fields);
   if (!was || !change) return false;
+  const ask = asks({ ask: change.ask ?? was.ask });
+  if (change.answer && !(ask && (ask.enum?.includes(change.answer) ?? true))) return false;
+  if (!ask && was.answer) change.answer = "";
   if (prepend) change.description = prepend + (change.description ?? was.description ?? "");
   const { parent_id, usr_id, repeat } = change;
   if (parent_id !== undefined && (await access(app, usrId, parent_id) < EDIT || await below(app, parent_id, id))) return false;
@@ -161,15 +173,16 @@ export async function set(app: App, usrId: number, id: number, { done, prepend, 
       return false;
     }
     if (to) {
-      log(app, usrId, id, { done: ["", to] }); // done, and up again then
+      log(app, usrId, id, { ...(change.answer && { answer: [was.answer, change.answer] }), done: ["", to] }); // done, and up again then
       await app.db.exec`DELETE FROM task_dependency WHERE depends_on_id = ${id}`; // what waited for this time can go on
       return !!await app.db.table("task").update({ id, ...change, ...moved(start, due, to), repeat: remaining(from, rule, to), done: 0, ...by });
     }
   }
   await app.db.table("task").update({ id, ...change, ...(done !== undefined && { done: done ? now : 0 }), ...by });
-  // what its maker fills in right after is still part of adding it
-  const noted = was.created_by === usrId && was.created > now - WITHIN ? {} : Object.fromEntries(Object.entries(change)
-    .filter(([, to]) => to !== undefined).map(([field, to]) => [field, [was[field as keyof Task], to]]));
+  // what its maker fills in right after is still part of adding it, but for an answer
+  const making = was.created_by === usrId && was.created > now - WITHIN;
+  const noted = Object.fromEntries(Object.entries(change).filter(([field, to]) => to !== undefined && (!making || field === "answer"))
+    .map(([field, to]) => [field, [was[field as keyof Task], to]]));
   log(app, usrId, id, { ...noted, ...(done !== undefined && { done: [was.done && 1, done && 1] }) });
   if (done) {
     const ids = await under(app, id);
@@ -201,7 +214,8 @@ export async function claim(app: App, usrId: number, id: number): Promise<boolea
 /** The tasks a task depends on, open or done; undefined if `usrId` may not edit it. */
 export async function dependencies(app: App, usrId: number, id: number): Promise<Dependency[] | undefined> {
   if (!id || await access(app, usrId, id) < EDIT) return;
-  return app.db.query<Dependency>`${seen(usrId)} SELECT id, CASE WHEN id IN (SELECT id FROM seen) THEN title ELSE '' END AS title, done
+  return app.db.query<Dependency>`${seen(usrId)} SELECT id, CASE WHEN id IN (SELECT id FROM seen) THEN title ELSE '' END AS title,
+      CASE WHEN id IN (SELECT id FROM seen) THEN answer ELSE '' END AS answer, done
     FROM task JOIN task_dependency ON depends_on_id = id WHERE task_id = ${id} AND deleted = 0 ORDER BY id`;
 }
 
@@ -230,7 +244,8 @@ export async function get(app: App, usrId: number, id: number): Promise<Task | u
 /** The tasks above a task, from the top down, as far as `usrId` sees them: what their descriptions say holds for it too. */
 export async function above(app: App, usrId: number, id: number): Promise<Above[]> {
   if (!id || !usrId) return [];
-  const rows = await app.db.query<Above & { parent_id: number; reached: number }>`${up(id)} SELECT id, parent_id, title, CASE WHEN description <> '' THEN 1 ELSE 0 END AS noted,
+  const rows = await app.db.query<Above & { parent_id: number; reached: number }>`${up(id)} SELECT id, parent_id, title, CASE WHEN description <> ''
+        OR EXISTS (SELECT 1 FROM task_dependency JOIN task q ON q.id = depends_on_id WHERE task_id = task.id AND q.answer <> '' AND q.deleted = 0) THEN 1 ELSE 0 END AS noted,
       CASE WHEN usr_id = ${usrId} OR id IN (SELECT task_id FROM task_access WHERE grp_id IN (${groups(usrId)})) THEN 1 ELSE 0 END AS reached
     FROM task WHERE id IN (SELECT id FROM up)`;
   const byId = new Map(rows.map((row) => [Number(row.id), row])), line = [];

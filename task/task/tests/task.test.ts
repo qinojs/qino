@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { App, fs, unixTime } from "@qino/qino";
 import { assertEquals } from "@qino/qino/tests";
 
-import { access, add, claim, depend, dependencies, EDIT, get, grant, grants, level, purge, recent, remove, rests, restore, set, tasks, urgency } from "../mod.ts";
+import { above, access, add, asks, claim, depend, dependencies, EDIT, get, grant, grants, level, purge, recent, remove, rests, restore, set, tasks, urgency } from "../mod.ts";
 
 import { logged } from "../log.ts";
 
@@ -349,4 +349,49 @@ test("a task rests until its start; without a due that counts, and repeating mov
   await set(app, 7, id, { due: day(20) });
   await set(app, 7, id, { done: true });
   assertEquals([(await row(id)).start, (await row(id)).due], [day(24), day(27)]);
+}));
+
+test("a question: its answer holds for what depends on it, only one it allows is taken", () => withApp(async (app) => {
+  const area = (await add(app, 7, { title: "area" }))!, build = (await add(app, 7, { title: "build", parent_id: area }))!;
+  const when = (await add(app, 7, { title: "When?", ask: { examples: ["In autumn", "Now"] } }))!;
+  const sure = (await add(app, 7, { title: "Sure?", ask: { enum: ["Yes", "No"] } }))!;
+  assertEquals(await add(app, 7, { title: "bad", ask: { enum: [1] } as never }), undefined);
+  assertEquals([asks((await get(app, 7, when))!), asks((await get(app, 7, build))!)], [{ examples: ["In autumn", "Now"] }, null]);
+  await depend(app, 7, area, when);
+  await depend(app, 7, build, sure);
+  assertEquals((await above(app, 7, build)).map((a) => Number(a.noted)), [0]);
+
+  assertEquals(await set(app, 7, build, { answer: "x" }), false); // no question
+  assertEquals(await set(app, 7, sure, { answer: "Maybe", done: true }), false);
+  assertEquals(await set(app, 7, sure, { answer: "Yes", done: true }), true);
+  assertEquals(await set(app, 7, when, { answer: "In May", done: true }), true);
+  assertEquals((await dependencies(app, 7, build))!.map((d) => [d.title, d.answer, !!d.done]), [["Sure?", "Yes", true]]);
+  assertEquals((await above(app, 7, build)).map((a) => Number(a.noted)), [1]); // an answer to read there
+  assertEquals((await tasks(app, 7, { done: true, search: "may" })).map((t) => t.title), ["When?"]);
+
+  assertEquals(await set(app, 7, when, { ask: { enum: [] } }), true); // an ordinary task again
+  const { ask, answer } = (await get(app, 7, when))!;
+  assertEquals([ask, answer], ["", ""]);
+}));
+
+test("the answer of a question no longer seen is not told", () => withApp(async (app) => {
+  for (const usr_id of [7, 8]) await app.db.table("usr_grp").insert({ usr_id, grp_id: 3 });
+  const mine = (await add(app, 7, { title: "mine" }))!, ask = (await add(app, 8, { title: "Salary?", ask: {} }))!;
+  await grant(app, 8, ask, 3, EDIT);
+  await depend(app, 7, mine, ask);
+  await set(app, 8, ask, { answer: "a lot", done: true });
+  assertEquals((await dependencies(app, 7, mine))![0].answer, "a lot");
+  await grant(app, 8, ask, 3, 0);
+  assertEquals((await dependencies(app, 7, mine))!.map((d) => [d.title, d.answer]), [["", ""]]);
+}));
+
+test("an answer is told with the task done, also of one's own question just asked", () => withApp(async (app) => {
+  const fields = async (id: number) => (await recent(app, 7)).filter((e) => e.task_id === id && e.field !== "added").map((e) => [e.field, e.new]).reverse();
+  const id = (await add(app, 7, { title: "When?", ask: {} }))!;
+  await set(app, 7, id, { title: "When exactly?" });
+  await set(app, 7, id, { answer: "Now", done: true });
+  assertEquals(await fields(id), [["answer", "Now"], ["done", "1"]]);
+  const yearly = (await add(app, 7, { title: "Again?", ask: {}, due: "2026-12-24", repeat: "FREQ=YEARLY" }))!;
+  await set(app, 7, yearly, { answer: "Yes", done: true });
+  assertEquals((await fields(yearly))[0], ["answer", "Yes"]);
 }));

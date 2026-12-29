@@ -1,6 +1,6 @@
 {
   "name": "cms.cont.my.tasks.focus",
-  "description": "The signed-in user's tasks most in need of attention, the due first: tick them off. Plain markup, no styles.",
+  "description": "The signed-in user's tasks most in need of attention, the due first: tick them off. Plain markup.",
   "dependencies": [
     "cms",
     "task",
@@ -10,6 +10,7 @@
     "locale/de.json",
     "manifest.json",
     "plugin.ts",
+    "pub/main.css",
     "pub/main.js",
     "pub/module.svg"
   ]

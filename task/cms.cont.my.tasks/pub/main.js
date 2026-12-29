@@ -1,6 +1,7 @@
 import { api } from "@qino/pub/api.js";
 import { t as tAll } from "@qino/pub/t.js";
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
+import { replies } from "../../task/pub/reply.js";
 import { watch } from "../../task/pub/watch.js";
 
 const NAME = "cms.cont.my.tasks";
@@ -145,6 +146,8 @@ export function tree(el, { signal, part }) {
       undo();
     }
   };
+
+  replies(el, { signal, answered: live });
 
   // a title or due date is saved as it changes; done drops the task, and the ones below it, out of the list,
   // unless the done ones are shown: there, unticking opens it again
