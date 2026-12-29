@@ -114,6 +114,7 @@
     "cms.backend.system.health": {},
     "cms.backend.system.uncdn": {},
     "cms.backend.users": {},
+    "cms.collaborate": {},
     "cms.cont.blog": {},
     "cms.cont.blog.post": {},
     "cms.cont.booking": {},
