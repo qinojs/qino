@@ -22,7 +22,7 @@ The CMS injects `qcms-id` / `qcms-mod` into the **first tag** of the (trimmed) o
 (`Node.htmlPrepared`, regex `/^<([^\s>]+)…/`).
 
 A leading `<style>` or several top-level elements break this: the `qcms-*` attributes land
-on the wrong element, `cms.initNode(...)` gets that element as `el`, and your listeners are
+on the wrong element, `initNode(...)` gets that element as `el`, and your listeners are
 never bound.
 
 ```ts
@@ -39,7 +39,9 @@ Reloadable fragments go into `parts`, wrapped in `<div cms-part="name">…</div>
 client, use the helpers from `pub/js/cms.js` instead of calling `api` directly:
 
 ```js
-cms.initNode("backend.superuser.requests.log", (el) => {
+import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
+
+initNode("backend.superuser.requests.log", (el) => {
   const nid = Number(cms.el.nid(el));
   // reload one part with vars → server runs cms.node.parts[name](node, { ctx, vars })
   cms.reloadPart(nid, "list", { filter });
@@ -48,7 +50,7 @@ cms.initNode("backend.superuser.requests.log", (el) => {
 });
 ```
 
-`cms.initNode` runs once per node element (matched by `qcms-mod`, the module name without
+`initNode` runs once per node element (matched by `qcms-mod`, the module name without
 `cms.`). The second argument is `{ signal }`, an `AbortSignal` that aborts when the node is
 removed or replaced (e.g. by `cms.reloadNode`), so `document`/`window` listeners and timers
 can clean up cleanly. On the server, `render` and parts run in a request context, so `getCtx()` and `app.t`
@@ -95,7 +97,7 @@ Exceptions (do not extend):
 ## Change tracking (`node_changed`)
 
 Every content change writes a row into `node_changed`. `lib/nodeChanged.ts` listens to the db
-events (`table:insert/update/delete`), so every write through the table API is recorded.
+events (`table:insert-after`, `table:update-after`, `table:delete-before`), so every write through the table API is recorded.
 
 ```
 node_changed
@@ -120,6 +122,6 @@ node_changed
   lose who/when (`log` → `sess` → `usr`). Field values are in the `_vers_*` tables;
   `node_changed` only links node and log.
 
-Used by the 213 access guards in `cms.versions/serverInterface.ts` (`getForNode`,
-`logDetails`) and the superuser history page (`cms.backend.superuser.versions.cms`). Older logs
+Used by the access guard in `cms.versions/serverInterface.ts` (`logDetails`)
+and the superuser history page (`cms.backend.superuser.versions.cms`). Older logs
 have no rows (the access guard then denies).

@@ -52,14 +52,15 @@ const { id, ids } = await record(app, { channel: "sms", direction: "out", grpId:
 
 Record first, then send: a tracked link needs the delivery id before the message is written. `ids`
 are the delivery rows in the given order. `delivered(app, ids[i], error)` stores the outcome of
-each attempt; plain success needs no write.
+each attempt (setting `sent` and clearing `due` on success).
 
 `msg` is the channel-independent part and goes into the `title` and `text` columns, so the journal
 can be read and searched without knowing any channel. `data` holds the channel's own payload and
 routing. A message without text (a code, a link) simply has none. `spam` (0 to 1) is how likely an
 incoming message is spam, for channels that judge it.
 
-`messages(app, limit)` and `userMessages(app, usrId, limit)` read it with the deliveries nested.
+`cms.backend.superuser.messaging` (`lib/journal.ts`) reads the journal with nested deliveries via
+`messages(app, limit)` and `userMessages(app, usrId, limit)`.
 `channel` is a plain string, so it survives module renames.
 
 ## One form for every channel
@@ -171,8 +172,8 @@ easier to guess, and every guessed code opens *some* document. Only for our own 
 The code identifies the address; what follows identifies the delivery:
 
 ```
-https://site.test/s/Ab3-x9Qm/1f4c
-                   └ address    └ delivery 1704 · c=click · signature
+https://site.test/s/Ab3-x9Qm/1bccX9a
+                   └ address    └ delivery 1704 (base36 1bc) · c=click · 3-char signature
 ```
 
 `message_track` stores one row per hit — `delivery_id`, `code`, `kind`, `time` — so "who clicked",
@@ -211,7 +212,8 @@ by modules, keyed by the name between the braces:
 
 ```ts
 export const templatePlaceholders: Record<string, Placeholder> = {
-  ...columns({ givenName: "given_name", familyName: "family_name", organization: "organization", email: "email", address: "address" }),
+  ...columns({ givenName: "given_name", familyName: "family_name", organization: "organization", address: "address" }),
+  email: contact("email"),
   unsubscribe: placeholder,
 };
 ```

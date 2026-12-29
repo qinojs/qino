@@ -1,8 +1,8 @@
 # cms.layout.standard.2
 
 An HTML/CSS frontend layout: identity branding, Nav4, full-width main. Typography, colors,
-focus and print come from u2; the layout CSS only arranges the shell. No banner, hero, sticky
-header or hover menu.
+focus and print come from u2; the layout CSS only arranges the shell. No banner, hero or sticky
+header.
 
 It pins its own u2 release (`U2_VERSION`), so a CMS update cannot change its look. The panel sets
 another one for the site (`u2Version` on the global layout page), once its CSS is checked against it;
@@ -26,11 +26,11 @@ Home. The logo links to `/`, which leads to the start page in the visitor's lang
 
 ## Navigation
 
-One link list, no JavaScript. On small viewports the same list becomes a native
-`popover` with an open and a close button; Escape, light dismiss and focus return are
-the browser's. Wide viewports and browsers without popover support show the plain
-list. Sub-levels are shown along the current path only (CSS, so Nav4 settings stay
-free). Breakpoint and behaviour live in `pub/main.css`.
+One link list, no JavaScript. On wide screens with hover, sub-levels open as a dropdown
+on hover and keyboard focus. On small viewports or touch devices (`hover: none`) the same
+list becomes a native `popover` with an open and a close button; Escape, light dismiss and
+focus return are the browser's. Browsers without popover support show the plain list.
+Breakpoint and behaviour live in `pub/main.css`.
 
 ## Site files
 

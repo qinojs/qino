@@ -16,8 +16,8 @@ a `base=USD` API; it cancels out in every conversion anyway.
 
 ## Where the rates come from
 
-Three free sources without API key, tried in order until one returns plausible data (USD
-included, more than one rate):
+Four free sources without API key, tried in order until one returns plausible data (USD
+included, more than two entries):
 
 | | | |
 |---|---|---|

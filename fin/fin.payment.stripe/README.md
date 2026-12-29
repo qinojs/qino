@@ -17,7 +17,8 @@ against `Stripe-Signature` and only names the payment.
 ## Decisions that may change
 
 - **One method** (`stripe`): which payment methods show is set in the Stripe dashboard, not here.
-- **Refunds made in the dashboard** are seen on the next `sync` of a payment still open, not on a
-  paid one: a `charge.refunded` webhook would need the payment found by its PaymentIntent.
+- **Refunds made in the dashboard** are not picked up automatically once a payment is `paid`
+  (the cron only syncs `pending`/`processing` payments and no `charge.refunded` webhook is
+  subscribed); calling `sync()` manually on the payment reads the refund.
 - **Stripe's own minor units** differ from ISO 4217 for a few currencies (e.g. ISK, HUF); those
   would need a conversion.

@@ -15,7 +15,7 @@ The app creates one instance at boot (`app.fileTransformer`). Usually you call
 
 ## Options
 
-`transform(sourcePath, options, knownMime?)` — `options: TransformOptions`:
+`transform(sourcePath, options, knownMime?, accept?)` — `options: TransformOptions`:
 
 | Key | Meaning |
 |---|---|
@@ -29,8 +29,8 @@ The app creates one instance at boot (`app.fileTransformer`). Usually you call
 | `page` | PDF page (1-based) |
 | `frame` | video frame (1-based) |
 
-`fmt: "auto"` encodes several formats and keeps the smallest: AVIF vs JPEG if AVIF is available,
-else PNG for images with alpha, else JPEG vs PNG. `fmt: "md"` extracts text (documents → Pandoc, PDF → pdftotext/OCR, images → OCR,
+`fmt: "auto"` picks AVIF when available and accepted, else PNG for images with alpha, else encodes
+JPEG and PNG and keeps the smaller. `fmt: "md"` extracts text (documents → Pandoc, PDF → pdftotext/OCR, images → OCR,
 media → transcript). `fmt: "json"` yields a raw transcript.
 
 ## Result
@@ -45,7 +45,7 @@ interface TransformResult {
 }
 ```
 
-`transform()` never throws; on failure it returns `transformed: false` with `error`, and the
+`transform()` throws if `sourcePath` is missing; on a pipeline failure it returns `transformed: false` with `error`, and the
 original is served.
 
 ## Phases & the pipeline
@@ -91,7 +91,7 @@ of the cache key — list every option you read, or old cache entries are served
 
 ## Caching
 
-The cache key is `SHA-1(sourcePath + size + used options, sorted)`. A hit returns the cached file
+The cache key is `SHA-1(sourcePath + size + used options + toolchain + accept)`. A hit returns the cached file
 (its mtime is refreshed once a day for LRU). Writes are atomic: meta first, then the file is
 renamed into place, so readers never see half a file. The key also serves as ETag.
 

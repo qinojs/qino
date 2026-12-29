@@ -81,7 +81,7 @@ Queries are tagged templates; interpolated values become bound parameters:
 
 ```ts
 const user = await app.db.row`
-  SELECT * FROM usr WHERE email = ${email}
+  SELECT * FROM usr WHERE username = ${username}
 `;
 ```
 

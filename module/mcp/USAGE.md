@@ -32,7 +32,7 @@ Header `Authorization: Bearer qk_…`.
 
 **OAuth** (`oauth_server`) — für Clients ohne eigene Header (claude.ai-Connectors, ChatGPT):
 im Client nur `{appUrl}mcp` eintragen. Die 401-Antwort verweist auf
-`/.well-known/oauth-protected-resource`, der Client registriert sich selbst und schickt den User
+`{appUrl}.well-known/oauth-protected-resource`, der Client registriert sich selbst und schickt den User
 zu Login und Zustimmung.
 
 ## Verhältnis zu cms.webmcp

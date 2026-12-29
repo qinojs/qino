@@ -62,7 +62,7 @@ same questions and answers through Google's Decisions API, beside its chat endpo
 
 Endpoints and model names are configured data, not inferred from hostnames. Register the model's
 `decide` capability, link it to the provider, and store its key under `core.keys[provider.name]`.
-`provider_model` is the provider's exact model ID; ai does not rewrite it. The `openrouter` adapter
+`provider_model` is the provider's model ID; only `gemini` strips a leading `models/` prefix for its Decisions and Interactions APIs. The `openrouter` adapter
 keeps its existing chat, image and System One operations; `systemone` and `decisions` serve only
 native decisions.
 
@@ -89,7 +89,7 @@ Interactions API, `lyrics` and `seconds` in the prompt.
 - `ai_model_capability`: what the model can do.
 - `ai_model_score`: how good it is: `intelligence`, `coding`, `math` … (higher is better).
 - `ai_provider`: endpoint, `type` (the adapter), `enabled` (what its offers are by default). Its key is `core.keys[name]`.
-- `ai_model_provider`: where the model runs: its name there (`provider_model`), `cost`, `speed`,
+- `ai_model_provider`: where the model runs: its name there (`provider_model`), `cost_input`, `cost_output`, `speed`,
   `enabled`: calls go by this alone.
 
 [cms.backend.ai](../cms.backend.ai/) fills them: providers from a catalog of known ones, their

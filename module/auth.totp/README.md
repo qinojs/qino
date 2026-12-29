@@ -17,7 +17,7 @@ await confirm(ctx, code, "Phone");    // the code is what proves the app really 
 The new secret waits in the **session** until a code confirms it, not in the table. An
 abandoned setup leaves nothing behind.
 
-`uri` is `otpauth://totp/<host>:<email>?secret=…`, the QR code content. The pages render it with
+`uri` is `otpauth://totp/<host>:<username>?secret=…` (falling back to user id), the QR code content. The pages render it with
 `<u2-qrcode>`, so the server draws no QR.
 
 ## Proving
@@ -27,8 +27,9 @@ await verify(ctx, code);   // -> what auth made of the proof
 await forget(ctx, id);     // remove one app again
 ```
 
-A user may have several apps (phone and tablet), so `verify` tries each stored secret. Both
-`verify` and `forget` only touch rows of the signed-in user.
+A user may have several apps (phone and tablet), so `verify` tries each stored secret and rejects
+reused codes (`last_used`). `verify` works for a signed-in user or a pending login (`Access.IDENTIFIED`);
+`forget` only touches rows of the signed-in user.
 
 ## The algorithm
 
@@ -46,8 +47,3 @@ public key — so passkeys are the better factor where available.
 
 Users set it up on [cms.cont.my.totp](../cms.cont.my.totp/), superusers in
 [cms.backend.superuser.security.auth.totp](../cms.backend.superuser.security.auth.totp/).
-
-## Possible extensions
-
-- **Reject a reused code.** The same code is valid for thirty seconds, so it works twice within
-  the window. Remembering the last counter per row would close that.

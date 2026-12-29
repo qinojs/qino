@@ -23,11 +23,10 @@ app.modules.add(import.meta.resolve("../qino/module/oauth_server/plugin.ts"));
 | `GET\|POST {appUrl}authorize`                  | Login + Consent, gibt den Code aus            |
 | `POST {appUrl}token`                           | Code einlösen, Refresh rotieren               |
 | `POST {appUrl}register`                        | Dynamic Client Registration (RFC 7591)        |
-| `GET /.well-known/oauth-authorization-server`  | AS-Metadata (RFC 8414)                        |
-| `GET /.well-known/oauth-protected-resource`    | Resource-Metadata (RFC 9728)                  |
+| `GET {appUrl}.well-known/oauth-authorization-server` | AS-Metadata (RFC 8414)                 |
+| `GET {appUrl}.well-known/oauth-protected-resource`   | Resource-Metadata (RFC 9728)           |
 
-Die Metadata-Pfade liegen an der Domain-Wurzel. Läuft die App unter einem Unterpfad, muss die
-Discovery-URL im Client eingetragen werden.
+Die Metadata-Pfade liegen unter `{appUrl}` (mit optionalem angehängtem Ressourcenpfad gemäss RFC 9728).
 
 ## Login ohne CMS
 

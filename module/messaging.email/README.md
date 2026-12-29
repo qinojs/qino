@@ -36,7 +36,7 @@ flow to signed-in users.
 `address` is the system address and sender. `inbound.address` defaults to it; if different, it is
 sent as `Reply-To`. So replies arrive in a mailbox this module reads, in the same conversation.
 
-With `inbound.enabled`, the cron job `messaging.email.inbox` checks the mailbox every five minutes
+With `inbound.enabled`, the cron job `messaging.email:inbox` checks the mailbox every five minutes
 over IMAP ([imapflow](https://www.npmjs.com/package/imapflow) +
 [mailparser](https://www.npmjs.com/package/mailparser), loaded only when a host is configured).
 Each message is recorded as `direction: "in"` and assigned to the sender's user; mailbox flags stay

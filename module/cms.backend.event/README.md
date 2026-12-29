@@ -16,12 +16,12 @@ categories only from one; otherwise its parent is shown. Its editing goes throug
 (`event`, which runs `cms.cont.event`'s `edit`), as its own module's API knows nothing of it.
 `backendEdit(node)` gives the editing panel of every event an „Event im Backend bearbeiten“ link.
 
-New events start private. The access card can inherit the category or grant public, group and user access explicitly. Moving an event also changes its parent and inherited access.
-Backend write access and write access to every affected content node are both required.
+New events start private. The access card can inherit the category or grant public and group access explicitly. Moving an event also changes its parent and inherited access.
+Read access on the backend panel and write access to every affected event or category node are required for edits.
 Publication times require edit access; changing public or group access requires CMS admin access.
 The card follows the frontend panel: inherited group permissions, a public-read checkbox,
 a group permission matrix and compact publication controls. It has no user-permission editor.
-Read-only backend users only see content they can read and get no editing controls.
+Users without write access on an event or category only see content they can read and get no editing controls.
 
 Lists show one period from the earliest date's start to the latest date's end. Undated events
 are marked explicitly. Date sorting puts undated events last. Search and filters update the list automatically. Multi-day all-day dates use the last included day in their display.

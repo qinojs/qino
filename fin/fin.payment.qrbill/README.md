@@ -20,7 +20,8 @@ digits. Either is the payment's `external_id`.
 
 [fin.bank](../fin.bank/) matches a statement line by that reference and syncs the payment; the
 provider asks the bank what arrived. Less than the amount: `processing`, and the slip asks for the
-rest; all of it: `paid`. Without bank statements a QR bill is settled by hand there (`assign`).
+rest; all of it: `paid`. Unmatched statement lines are assigned via `fin.bank`'s `assign()`;
+without bank statements, payments are recorded by hand via `fin.payment`'s `record()`.
 
 ## The slip
 

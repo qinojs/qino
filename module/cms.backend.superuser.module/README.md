@@ -20,12 +20,12 @@ exists but the code is gone — deleted folder, unreachable host, or no store of
 row says which. Broken modules are skipped at boot; uninstall removes the row.
 
 A module offered by two stores is listed under both; the other store's row offers *Use this
-source*, which relinks it from there and updates its row. The module keeps its data; while
+source*, which relinks it from there and reloads the page. The module keeps its data; while
 something depends on it, only a restart can switch.
 
-Actions go through the node API and return the updated row, which replaces the old one — the new
-buttons are the confirmation; only errors show an alert. Adding or removing a store reloads the
-page.
+Actions go through the node API. `repair`, `reset`, `link` and `unlink` return the updated row,
+which replaces the old one — the new buttons are the confirmation; `install`, `uninstall`,
+`useSource` and store changes reload the page. Errors and `writeIndex` show an alert.
 
 Catalogs are read on every render, never cached: one HTTP request per remote store and page view.
 

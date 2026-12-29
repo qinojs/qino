@@ -22,10 +22,8 @@ Recipients: `{ grp }`, `{ usr }`, `{ chat }` (one row id or many), `{ all: true 
 add up; each chat is reached once.
 
 A `title` becomes the first line, bold if markup is on. Text is plain by default, so `<` in user
-data is safe. With a `format`, Telegram's markup subset is used; headings and lists become bold
-lines and bullets. All other fields go to `sendMessage()` unchanged, so `reply_markup`,
-`disable_notification`, `reply_to_message_id` etc. work. With an explicit `parse_mode` the text is
-passed as is, without escaping.
+data is safe. With a `format`, Telegram's HTML markup subset (`parse_mode: "HTML"`) is used;
+headings and lists become bold lines and bullets.
 
 Returns the number of chats reached. Chats that blocked the bot (403) or no longer exist are
 deleted right away.

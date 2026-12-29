@@ -27,7 +27,7 @@ Built on **`restic`** (block-level deduplication, zstd compression, encryption, 
 
 Like `cms.backend.hosting`, the managing Qino instance never runs as root. [host/helper.ts](host/helper.ts)
 answers a fixed set of verbs on `/run/qino-hosting-backup/backup.sock` (readable only by the managing
-instance's group). Destructive and configuration verbs (`restore`, `forget`, `configure`) and downloads
+instance's group). Destructive and configuration verbs (`restore`, `forget`, `configure`, `assign`, `schedule`) and downloads
 require a fresh passkey (step-up). Talking to the socket goes through `call` of `cms.backend.hosting`.
 
 ```sh

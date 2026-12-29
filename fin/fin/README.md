@@ -5,8 +5,8 @@ The base of the `fin.*` modules. It carries
 - `usr.iban`, the **account users are paid into**. Where an invoice goes is the user's postal
   address from [user.profile](../../module/user.profile/); an invoice keeps its own copy (`party`),
   as it was when issued;
-- the **texts payers and recipients read** — the invoice document, payment pages — in the
-  translation namespace `fin` (`locale/`), translated once for all of them;
+- the **shared translations** — invoice documents, payment pages and `cms.backend.fin.*` backend
+  pages — in the translation namespace `fin` (`locale/`), translated once for all of them;
 - the **main currency** (`fin.mainCurrency`): the books keep it, new forms suggest it. Empty, it is
   the currency of the country the organization is in (`identity`), so a Swiss site has CHF
   without setting anything. `mainCurrency(app)` reads it;
@@ -46,4 +46,3 @@ and days in the browser come from `pub/money.js`.
   order that needs it; a second one on the user only once someone needs it.
 - **Little code, so far.** What else the modules share (the `ref` convention) moves here once a
   second module needs it as code.
-- **Backend pages** translate in their own namespace, as every backend page does.

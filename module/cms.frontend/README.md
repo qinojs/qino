@@ -5,7 +5,7 @@ nur per Code aktiviert wird. Das Panel besteht aus Widgets; andere Module (spaet
 koennen dieselben mounten.
 
 ```js
-const media = widget("@qino/m/cms.frontend/pub/panel/widgets/media.js", { node });
+const media = widget(ctx.moduleUrl + "cms.frontend/pub/panel/widgets/media.js", { node });
 sidebar.append(media);          // laeuft beim Einhaengen
 await media.reload({ node: other });
 media.remove();                 // bricht ab und raeumt auf
@@ -70,7 +70,7 @@ Panels, nie im Request.
 ## Mounts
 
 Die vier Sidebars stehen in `SIDEBAR_WIDGETS` ([pub/panel/panel.js](pub/panel/panel.js)). Die
-Widgets darin kommen aus `api["cms.frontend"].widgets(pid)` ([plugin.ts](plugin.ts)): Name, Titel
+Akkordeon-Widgets der `settings`-Sidebar kommen aus `api["cms.frontend"].widgets(pid)` ([plugin.ts](plugin.ts)): Name, Titel
 und `src` — an der `options`-Stelle das `cms.node.widget` des Moduls. Ein Eintrag kann `context`
 mitgeben, der in den Widget-Kontext gemischt wird.
 
@@ -112,5 +112,5 @@ Ressourcenvertrag aufloesen statt ueber Herkunft/Pfad.
 - Automatische Aktivierung von handgeschriebenem Markup
 - Eine Registry aus fachlichen Widget-Namen, beliebige CSS-Selektoren als Controller-API
 - Persistierter Widget-Kontext im DOM
-- Ein allgemeines Seiten-Content-Komponentensystem (`[qcms-id]` bleibt bei `cms.initNode`)
+- Ein allgemeines Seiten-Content-Komponentensystem (`[qcms-id]` bleibt bei `initNode`)
 - Remote-Module ausserhalb des zentralen Modulvertrags

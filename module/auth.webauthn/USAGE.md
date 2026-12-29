@@ -50,16 +50,16 @@ Passkeys sind nicht betroffen.
 
 Basis: `{appUrl}api/auth.webauthn/`
 
-| Methode | Pfad                    | Auth    | Beschreibung                          |
-|---------|-------------------------|---------|---------------------------------------|
-| POST    | `register/challenge`    | USER    | Challenge für Registrierung           |
-| POST    | `register/verify`       | USER    | Credential speichern                  |
-| POST    | `login/challenge`       | PUBLIC  | Challenge für Login                   |
-| POST    | `login/verify`          | PUBLIC  | Login verifizieren → Session          |
-| GET     | `credentials`           | USER    | Eigene Credentials auflisten          |
-| DELETE  | `credential/:id`        | USER    | Credential löschen                    |
-| POST    | `confirm/challenge`     | IDENTIFIED | Step-up Challenge anfordern           |
-| POST    | `confirm/verify`        | IDENTIFIED | Step-up bestätigen → Session-Flag     |
+| Methode | Pfad                    | Auth            | Beschreibung                                    |
+|---------|-------------------------|-----------------|-------------------------------------------------|
+| POST    | `register/challenge`    | USER + Step-up  | Challenge für Registrierung                     |
+| POST    | `register/verify`       | USER + Step-up  | Credential speichern                            |
+| POST    | `login/challenge`       | PUBLIC          | Challenge für Login                             |
+| POST    | `login/verify`          | PUBLIC          | Login verifizieren → Session                    |
+| GET     | `credentials`           | USER            | Eigene Credentials auflisten                    |
+| DELETE  | `credential/:credId`    | USER + Step-up  | Credential löschen (eigenes oder als Superuser) |
+| POST    | `confirm/challenge`     | IDENTIFIED      | Step-up Challenge anfordern                     |
+| POST    | `confirm/verify`        | IDENTIFIED      | Step-up bestätigen → Session-Flag               |
 
 ## Client
 

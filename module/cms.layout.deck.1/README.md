@@ -14,8 +14,8 @@ container, and its children become cards only through [pub/main.css](pub/main.cs
 }
 ```
 
-A card can hold anything: text, an image, a table, a form. Even cards get the
-plain background, odd ones `--color-area`; single cards are styled in the site's
+A card can hold anything: text, an image, a table, a form. Odd cards get the
+plain background (`--color-bg`), even ones `--color-area`; single cards are styled in the site's
 css via `[qcms-id="42"]`.
 
 Otherwise it works like [cms.layout.standard.1](../cms.layout.standard.1/README.md):

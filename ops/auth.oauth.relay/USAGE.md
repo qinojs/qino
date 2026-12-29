@@ -38,7 +38,7 @@ dieser Secrets signieren, sind damit freigegeben. Für Apps ohne gemeinsames Sec
   Redirect. Wer das `client_secret` hat, kann mit dem OAuth-Client ohnehin alles; mehr erlaubt die Signatur nicht.
 - Keine Freigabe per DNS („zeigt auf diesen Server"): Relay und Browser lösen getrennt auf, eine
   Angreifer-Domain könnte beiden verschieden antworten (DNS-Rebinding).
-- Ziel ist nur ein `…/oauth/callback/<name>` ohne Query: Jede andere Seite eines erlaubten Hosts könnte
+- Ziel ist nur ein `…/oauth/callback/<name>` oder `…/oauth/granted/<name>` ohne Query und Fragment: Jede andere Seite eines erlaubten Hosts könnte
   den Code weiterreichen (Referer, eigene Redirects), und ein Angreifer könnte ihn mit seiner eigenen
   Session einlösen.
 - Ein abgefangener Code nützt nichts: `state` hängt an der Session der App, bei OIDC zusätzlich PKCE.

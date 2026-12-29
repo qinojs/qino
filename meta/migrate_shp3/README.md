@@ -26,8 +26,9 @@ Register it after `migrate_from_php` and after the shop modules whose data it ca
 | `shp3.*` settings | `cms.shop.*` (`by_weight_and_country_a` → `weight.a`, `saferpay.VISA` → `saferpay.visa`) |
 | page modules `cms.cont.shp3.*`, `cms.backend.shp3*` | `cms.cont.shop.*`, `cms.backend.shop*`, settings under the new keys |
 
-Amounts become minor units; legacy line prices were net, so migrated orders keep `tax_included`
-false. The charged total (`cost`) is kept as it was, even where the lines would round differently.
+Amounts become minor units. Whether migrated orders have `tax_included` true or false follows
+`shp3.vat.included` / `shp3.vat.mode` and whether generated `mwst%` tax lines exist; when true,
+stored net line prices are converted back to gross. The charged total (`cost`) is kept as it was, even where the lines would round differently.
 Payments of old orders are not recreated in fin.payment — the status (`paid`) is.
 
 Product attachments keep their keys and order on the original node. The shop uses `image` when

@@ -1,6 +1,6 @@
 # Modules
 
-A module is a folder with a `manifest.json` and a `plugin.ts` (or `.js`/`.mjs`). The
+A module is a folder with a `manifest.json` and a `plugin.ts` (or `.js`). The
 `ModuleManager` (`lib/ModuleManager.ts`) imports plugins, runs their hooks in dependency
 order and can **link/unlink** them at runtime.
 
@@ -117,9 +117,9 @@ await fs.mkdir(dir);
 await fs.write(dir + key + ".json", body);
 ```
 
-Files in `data/<module>/pub/` are served at `Module.dataUrl` (`<appUrl>d.<rev>/<module>/`), like
-the module's code under `<appUrl>m.<rev>/<module>/pub/` (`ctx.req.moduleUrl`). Nothing else in
-`data/` is reachable over HTTP.
+Files in `data/<module>/pub/` are served under `${mod.dataUrl}pub/` (`<appUrl>d.<rev>/<module>/pub/`), like
+the module's own `pub/` under `${mod.modUrl}pub/` (`<appUrl>m.<rev>/<module>/pub/`; `ctx.req.moduleUrl` is
+`<appUrl>m.<rev>/`). Nothing else in `data/` is reachable over HTTP.
 
 `<rev>` is `app.assetRev`, the newest mtime of any served file in base 36. The server ignores it
 when resolving the path. With it the response is `immutable` for a year, without it `no-cache`.

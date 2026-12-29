@@ -199,16 +199,11 @@ start, and a health check lists incomplete modules.
   access — like WordPress or Drupal plugins. Registering the store is the superuser decision, but
   nothing ensures that what gets installed is what was reviewed. The fix is a hash in the `module`
   row, checked on re-import like `deno.lock`. Deno's `--allow-import` does not help, since it applies
-  to all tenants of the process. A second factor for install/uninstall would also help — `auth`
-  has the factors and `auth.webauthn` the ceremony; the step-up guard on the api verb is missing.
+  to all tenants of the process.
 - **Locales of a remote module.** Locales are read from `<module>/locale/` in the local `dir`,
   which a remote module lacks — and HTTP cannot list directories. `manifest.files` already has
-  the list (see *Public files* above).
-
-  Two more uses of that list are open: copying a remote module into the own store under a new name
-  (**fork** — [cms.backend.superuser.module.own](../../cms.backend.superuser.module.own/plugin.ts)
-  refuses it today), and generating the list when **publishing**. A publishing app has the
-  directory and needs no file; only a static host (CDN, pages) has to keep one.
+  the list (see *Public files* above). Generating it when **publishing** is still open; a publishing
+  app has the directory and needs no file, only a static host (CDN, pages) has to keep one.
 
 - **Module versions and rollback.** The store page cannot offer updates without versions. But
   rolling back also needs the host to keep old versions, and `<base><name>/plugin.ts` has no

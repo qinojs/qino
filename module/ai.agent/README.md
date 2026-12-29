@@ -37,10 +37,10 @@ await new Session(app, session.id).ask("And then?"); // later, e.g. from the bro
   session as in writing.
 - **Memories** are short facts that belong to the agent and outlast its sessions: everyone who
   talks with it shares them. They are always in its context, the strongest first; with the tools
-  `remember` (also to replace one by its id) and `forget`, which every agent has, it keeps them up
+  `memories_post` (also to replace one by its id) and `memories_delete`, which every agent has, it keeps them up
   to date itself. What it renews stays strong, the rest fades (`score`, a half-life of a month).
 - **Search** by meaning: its memories and the messages of all its sessions, with anyone, are
-  embedded in the background (`ai.embed`, where there is a collection); the tool `search` finds
+  embedded in the background (`ai.embed`, where there is a collection); the tool `search_post` finds
   them. A memory it finds grows stronger, as recalling does: the closer, the more.
 - **Association:** what the user says strengthens the memories close to it, the closer the more,
   with the vector the message gets anyway to be findable. In the background: nobody waits for it.
@@ -75,8 +75,8 @@ the module's data dir wins.
 
 Other modules add to an agent without it knowing them (as [ai.user_memory](../ai.user_memory/) does):
 
-- `ai.agent:turn` `{ agent, session, usrId, parts, tools }`: before each turn, push texts into the
-  context (`parts`, taken as the session starts) and tools (`tools`).
+- `ai.agent:turn` `{ agent, session, usrId, parts, known, tools }`: before each turn, push texts into the
+  context (`parts`, taken as the session starts), keys already in context (`known`) and tools (`tools`).
 - `ai.agent:remember` `{ agent, content, prevent, result }`: a new memory; set `prevent` and
   `result` to keep it elsewhere.
 - `ai.agent:associate` `{ agent, session, vector }`: in the background, what the user said as a

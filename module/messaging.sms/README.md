@@ -19,7 +19,8 @@ Recipients: `{ grp }`, `{ usr }`, `{ phone }` (one or many) or `{ all: true }`. 
 `all` reach one number per person: the main one, else the oldest. `{ phone }` accepts any common
 notation, verified or not; a number that belongs to a user is recorded as theirs. Selectors add up;
 an invalid number is recorded as failed without blocking the others. Returns the number of
-successful deliveries; a provider error is stored on the phone row until the next success.
+successful deliveries; provider errors are retried via the outbox, while recipient refusals are
+stored on `usr_contact.error` until a receipt is confirmed.
 
 ## Providers
 

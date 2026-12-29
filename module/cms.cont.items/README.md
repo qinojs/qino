@@ -31,10 +31,8 @@ editable.
 ## What it renders
 
 ```html
-<div qcms-mod="cont.items">
-  <div class="u2-grid">
-    <div qcms-id="…">…</div>
-  </div>
+<div class="u2-grid" qcms-mod="cont.items">
+  <div qcms-id="…">…</div>
 </div>
 ```
 

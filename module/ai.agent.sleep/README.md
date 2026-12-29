@@ -35,7 +35,7 @@ A session grown past 80 % of its model's context (`ai_model.context_length`) is 
 answer, in the background (`ai.agent:answered`):
 
 - **Same model, messages and tools** as the answer, plus an instruction at the end: the prompt cache
-  holds. Only the agent's `remember` runs then.
+  holds. Only the agent's `memories_post` runs then.
 - **First what lasts:** the agent keeps the user's rules and preferences as memories, then writes a
   handoff of the whole session, topic by topic from the start (an earlier summary carried over): the
   goal and the user's instructions in their words, decisions, errors and fixes, what was done (ids,
@@ -45,7 +45,7 @@ answer, in the background (`ai.agent:answered`):
   word for word). Before each turn (`ai.agent:history`) only the latest summary and what came from
   `from` on are sent; a compaction still running is waited for. The next turn starts afresh: role,
   memories and tools as they are now (ai.agent).
-- **The record stays:** nothing is deleted; `search` still finds everything. Without this module the
+- **The record stays:** nothing is deleted; `search_post` still finds everything. Without this module the
   summaries go out as notes amid the history.
 
 **On request:** `sessions/:session/compact` `post` compacts after the current or next answer, however

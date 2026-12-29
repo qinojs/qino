@@ -83,8 +83,8 @@ and the VAT reconciliation are booked by hand.
   ([`locale.currency`](../../module/locale.currency/) `rate(…, { date })`), and a revaluation at
   closing — not built.
 - **No carry-over entries.** Balance-sheet accounts are summed over all time, income and expense
-  over the period asked for; closing a year is setting `closedUntil` and booking the result to
-  equity by hand. Separate books per year would need opening entries.
+  over the period asked for; `close()` posts the result to equity and sets `closedUntil`.
+  Separate books per year would need opening entries.
 - **A write-off shares its tax by the invoice's rates**, in proportion to their gross amounts.
 - **Only payments for invoices** are booked automatically: for anything else (a shop order, a
   donation) the consumer knows the account.

@@ -22,9 +22,9 @@ Die Verben hängen direkt an `{appUrl}api/auth.api_keys` — der Modulname ist s
 
 | Methode | Pfad   | Access | Beschreibung                                         |
 |---------|--------|--------|------------------------------------------------------|
-| GET     | –      | USER   | Eigene Keys auflisten (id, name, prefix, …)          |
-| POST    | –      | USER   | Key erzeugen → `{ id, token }` (Token einmalig)      |
-| DELETE  | `:id`  | USER   | Key löschen (eigener, oder beliebiger als superuser) |
+| GET     | –      | USER               | Eigene Keys auflisten (id, name, prefix, …)          |
+| POST    | –      | USER + Step-up     | Key erzeugen → `{ id, token }` (Token einmalig)      |
+| DELETE  | `:id`  | USER               | Key löschen (eigener, oder beliebiger als superuser) |
 
 `POST` input: `{ name?, expires? }` — `expires` in Unix-Sekunden, weglassen = kein Ablauf.
 
@@ -34,7 +34,7 @@ Die Verben hängen direkt an `{appUrl}api/auth.api_keys` — der Modulname ist s
 curl -H "Authorization: Bearer qk_…" {appUrl}api/<module>/<endpoint>
 ```
 
-Der Request wird als der Key-User behandelt; jeder `Access.USER`-Endpoint funktioniert damit.
+Der Request wird als der Key-User behandelt; `Access.USER`-Endpoints ohne `requireStepUp` funktionieren damit (Step-up-Endpoints lehnen stateless Bearer-Keys ab).
 
 ## Bearer auth
 

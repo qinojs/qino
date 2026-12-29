@@ -16,7 +16,6 @@ Declared `pub/module.svg#main` icons appear beside entries and in the source cho
 Qino's existing `moduleIcon()` helper; undeclared icons require no filesystem probes.
 
 The calendar requires the updated `u2-calendar` range-change event and exclusive end semantics.
-The demo maps the calendar element to the neighbouring U2 checkout during development.
 
 `backendDashboardWidget` shows up to ten current/upcoming entries in the next seven days.
 It requests the period in the browser's time zone through the same node API, using only the

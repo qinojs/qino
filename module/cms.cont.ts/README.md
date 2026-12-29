@@ -21,8 +21,9 @@ The file is imported with its mtime in the URL, so changes apply on the next
 request. The default export's result (string or `HtmlString`) is rendered; without
 a default export, edit mode shows a module error.
 
-Files, creation and css/js work as in [cms.cont.html](../cms.cont.html/README.md);
-see [codeFiles.ts](codeFiles.ts).
+Files and css/js loading work like [cms.cont.html](../cms.cont.html/README.md), except that
+[codeFiles.ts](codeFiles.ts) creates `<id>.ts`, `pub/<id>.css` and `pub/<id>.js` together on first
+edit-mode render and there is no `codefiles` REST API.
 
 Only superusers can edit the file (via [fileEditor](../fileEditor/)) — it is code
 with full app rights.

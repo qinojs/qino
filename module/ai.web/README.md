@@ -23,9 +23,10 @@ const { content } = await read(app, first.url);
 - **Engines:** [Brave Search](https://brave.com/search/api/) (`api.search.brave.com`, its own index)
   and [Serper](https://serper.dev) (`google.serper.dev`, Google's results). The first engine with a
   key answers; if it fails, the next.
-- **Readers:** [Jina Reader](https://jina.ai/reader) (`api.jina.ai`) and
-  [Firecrawl](https://firecrawl.dev) (`api.firecrawl.dev`) where there is a key, else our own
-  fetch. A service renders scripts and reads PDFs, and fetches from its network; our own fetch costs
+- **Readers:** chosen via `ai.web.reader` (`"fetch"` default, `"jina"` for
+  [Jina Reader](https://jina.ai/reader) / `api.jina.ai`, `"firecrawl"` for
+  [Firecrawl](https://firecrawl.dev) / `api.firecrawl.dev`; the services need their key in `core.keys`).
+  A service renders scripts and reads PDFs, and fetches from its network; our own fetch costs
   nothing, never reaches our own network (`safeFetch`) and turns HTML, PDF and documents into
   Markdown with the transform pipeline (Pandoc, pdftotext), without running scripts.
 - **Crawl:** from `url`, following the links that start with it (no images, media, CSS, JS), at
@@ -39,5 +40,5 @@ const { content } = await read(app, first.url);
 - **Cache:** every page read is kept (`ai_web_page`) and read again after two months (`maxAge`). Where
   there is an embedding collection ([ai.embed](../ai.embed/)), it is findable by meaning
   (`pages`), else by its words.
-- **Agents** get it as tools with the path `ai.web` in their `tools`.
+- **Agents** get it as tools with `aiWeb_*` in their `tools`.
 - **Signed-in users** only: searching and reading cost.

@@ -134,8 +134,8 @@ still decides which page visitors reach.
   focus was inside it. Leaving and re-entering the item by pointer or keyboard
   opens it again.
 - Small screens and devices without hover use a native popover drawer. Escape,
-  light dismiss and focus return come from the browser. Links close the drawer;
-  `aria-expanded` follows its actual open state.
+  light dismiss, open state and focus return come from the browser (`popovertarget`);
+  links close the drawer.
 - u2's `responsive` element also switches to the drawer when the actual brand,
   navigation and tools no longer fit. Long titles, extra languages and larger
   fonts do not need a separate breakpoint setting. Without JavaScript the wide

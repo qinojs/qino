@@ -9,7 +9,7 @@ Layers, from low to high:
 | `db.exec` | render a fragment and run it, returning an `ExecResult` | one-off **writes** (INSERT/UPDATE/DELETE) |
 | `db.table(name)` helpers | schema-aware `insert`/`update`/`ensure`/`delete`/`select` | normal row CRUD (the safe write path) |
 
-The driver (`drivers.from(conn)`) picks the dialect — **mysql**, **sqlite** or **pg**. A fragment
+The driver (`drivers.from(conn)`) picks the dialect — **mysql**, **sqlite** or **postgres**. A fragment
 is plain data; quoting and placeholders are applied only when it is rendered, so the same code runs
 on all three.
 
@@ -106,7 +106,7 @@ everywhere.
 over hand-written write SQL:
 
 ```ts
-await db.table("usr").insert({ email, active: true, superuser: false });
+await db.table("usr").insert({ username, active: true, superuser: false });
 await db.table("usr").update({ id, active: false });   // one-arg: id read from the values
 await db.table("usr").ensure({ id, name });             // update if the row exists, else insert
 await db.table("usr").delete(id);                       // id may be scalar or a values object
@@ -126,8 +126,8 @@ row's own API prefixed with `$`.
 ```ts
 const usr = await db.table("usr").get<Usr>(5);            // loaded row, or undefined
 const active = await db.table("usr").all<Usr>`WHERE active = ${true}`;
-const fresh = await db.table("usr").add<Usr>({ email });  // INSERT, then the loaded row
-db.table("usr").row(5).email                              // handle without a query; a column reads sync
+const fresh = await db.table("usr").add<Usr>({ username }); // INSERT, then the loaded row
+usr.username                                              // columns on a loaded row read sync; row(5) is an unloaded handle
 await usr.$set({ lang: "de" });                           // assign and write in one UPDATE
 ```
 
@@ -135,7 +135,7 @@ await usr.$set({ lang: "de" });                           // assign and write in
   Then `usr.contacts.add("email", "a@b.ch")` works — but only where the class is registered, so
   library code uses the free functions (`addContact(db, …)`) the class calls.
   Columns are data, methods are verbs — `grps()`, `pricesFor()`, never `price()` next to a `price` column.
-- A method with the same name as a column throws when the class is registered.
+- A method with the same name as a column throws when the first row is created.
 - A write through the table invalidates the row object. Unsaved changes are written at the end of
   the microtask, even if nobody awaits `$save()`.
 

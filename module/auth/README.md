@@ -136,8 +136,8 @@ need to check ownership. A factor that needs real columns has its own table, lik
   also the reset path. *Block or nudge*: require a mail code every time, or let them in and push
   them to set up a factor.
 - **Properties.** "Phishing-resistant" becomes a field on `Factor` once a policy needs it.
-- **Code as login factor, and approval instead of a code.** [auth.otp](../auth.otp/) is step-up
-  only today. Tapping "approve" can't be phished but invites MFA fatigue — the fix is number
+- **Code as first login factor, and approval instead of a code.** [auth.otp](../auth.otp/) is
+  second-factor and step-up only today. Tapping "approve" can't be phished but invites MFA fatigue — the fix is number
   matching.
 - **Backend pages act on the own account** and call `mod.ts` directly, bypassing the verbs and
   their `requireStepUp`. They are form posts and would show a `StepUpError` as an error page; the

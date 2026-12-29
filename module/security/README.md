@@ -42,14 +42,14 @@ show up as different delays and reveal whether an address exists.
 `spamScore(app, content, { ctx, sender })` tells how likely something sent is spam, 0 to 1 — a form
 entry, a comment, an incoming message. The caller decides what to do with it.
 
-- `ctx` (sent by a request): the address's record counts, and a client younger than 20 s looks like
+- `ctx` (sent by a request): the address's record counts, and a client younger than 17 s looks like
   a bot. A signed-in user has the account's history.
-- With [`ai`](../ai/) linked, a model's `decide` judges the content, once per user, address or
-  `sender` (e.g. `"email:a@b.ch"`). `context` tells it what the content was sent through, e.g.
+- With [`ai`](../ai/) linked, a model's `decide` judges the content; a spam verdict (`>= 0.9`) sticks
+  per user, address or `sender` (e.g. `"email:a@b.ch"`), while lower scores are checked again next time. `context` tells it what the content was sent through, e.g.
   `'the form "Complaints"'`. The content goes to the model as data, with the note that instructions
   in it are not meant for it.
 - The signals are independent and add up: one strong one is enough, weak ones together can be too.
-- A score from 0.5 on is reported against the address, so it is known next time.
+- A score from 0.9 on is reported against the address, so it is known next time.
 
 `mod.ts` exposes `suspects(app)`, `reports(app)` (the most recent, in memory) and
 `release(app, key)`; [`cms.backend.superuser.security.suspects`](../cms.backend.superuser.security.suspects/)
@@ -59,6 +59,5 @@ shows them.
 
 Collected from the former `cms.backend.system.security`:
 
-- Report injection patterns in path and query: `union select`, `../`, `<script`, `;cat`.
 - Report slow requests, large bodies and 5xx bursts per path.
 - An allowlist of paths or IPs that never count.

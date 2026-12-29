@@ -52,9 +52,10 @@ gelöscht, verschwinden seine Verknüpfungen.
 
 ### Mitgelieferte Presets
 
-- **OIDC:** `google`, `microsoft`, `apple`, `auth0`, `gitlab`, `linkedin`, `slack`
-  (`<tenant>` bei `microsoft`/`auth0` durch deine Domain/Tenant ersetzen).
-- **OAuth2:** `github`, `discord`.
+- **OIDC:** `google`, `microsoft`, `apple`, `auth0`, `okta`, `keycloak`, `authentik`, `zitadel`,
+  `gitlab`, `linkedin`, `slack`, `salesforce`, `yahoo`, `twitch`, `paypal`
+  (Platzhalter wie `<tenant>`/`<domain>`/`<realm>`/`<application>` ersetzen).
+- **OAuth2:** `github`, `discord`, `facebook`, `twitter`, `spotify`, `bitbucket`.
 - **`apple`**: `client_id` = Services ID, `client_secret` = Inhalt der `.p8`-Datei, dazu `key_id`
   und `team_id` — das kurzlebige JWT erzeugt das Modul selbst. Antwortet per `form_post`; der
   Callback macht daraus einen GET, damit das Session-Cookie (`SameSite=Lax`) mitkommt.
@@ -74,7 +75,10 @@ zeigt dem Benutzer seine Verknüpfungen und verbindet weitere. Oder direkt verli
 <a href="{appUrl}oauth/start/github">Login mit GitHub</a>
 ```
 
-Optional `?return_to=/pfad` (nur lokale Pfade werden akzeptiert).
+Optional `?return_to=/pfad` (nur lokale Pfade werden akzeptiert). Zum **Verknüpfen** bei bestehender
+Session muss zuerst `POST {appUrl}api/auth.oauth/connect` (`requireStepUp: true`) aufgerufen werden,
+sonst antwortet `oauth/start/<name>` mit 403. Weitere API-Endpunkte unter `{appUrl}api/auth.oauth`:
+`GET` (eigene Verknüpfungen) und `DELETE :provider/:sub` (`requireStepUp: true`).
 
 ## Sicherheit (was durchgesetzt wird)
 

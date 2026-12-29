@@ -51,4 +51,6 @@ mapping is in [LAW-CH.md](../LAW-CH.md).
   (vereinnahmt, MWSTG 39 II) is not built.
 - **Tax codes are category and rate** (`S8.1`): a manual entry counts once it carries one.
 
-Not yet: exports for the fiduciary.
+Fiduciary ZIP export (`journal.csv`, `balances.csv`, `receipts/`) lives in
+[cms.backend.fin.accounting.export](../cms.backend.fin.accounting.export/); software-specific
+formats (Banana, Abacus, DATEV) are not built yet.
