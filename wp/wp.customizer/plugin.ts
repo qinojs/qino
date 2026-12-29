@@ -53,7 +53,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (t.fg) vars.push(`--wp-fg:${t.fg}`, `--color-text:${t.fg}`);
     if (t.font) vars.push(`--wp-font:${t.font}`, `--font-1:${t.font}`);
     if (t.radius) vars.push(`--wp-radius:${t.radius}`, `--radius:${t.radius}`);
-    if (t.width) vars.push(`--wp-width:${t.width}`, `--u2-width:${t.width}`);
+    if (t.width) vars.push(`--wp-width:${t.width}`, `--width:${t.width}`, `--u2-width:${t.width}`);
     if (!vars.length) return;
 
     const scheme = presetKey === "dark" ? "color-scheme:dark;" : "";

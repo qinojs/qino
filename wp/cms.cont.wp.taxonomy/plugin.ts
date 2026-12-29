@@ -54,18 +54,26 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   if (mode === "cloud") {
     const showAll = query.wp_all_terms === "1";
-    const rows = await db.query`SELECT t.slug, t.name, COUNT(tn.page_id) AS count
+    const pairs = await db.query`SELECT t.id, t.slug, t.name, tn.page_id
       FROM wp_term t JOIN wp_term_node tn ON tn.term_id = t.id
-      WHERE t.taxonomy = ${taxonomy}
-      GROUP BY t.id, t.slug, t.name ORDER BY count DESC, t.name`;
+      WHERE t.taxonomy = ${taxonomy}`;
+    const uniqueIds = [...new Set(pairs.map((r) => Number(r.page_id)))];
+    const readable = new Set<number>();
+    await Promise.all(uniqueIds.map(async (id) => {
+      const p = await node.cms.node(id);
+      if (p.exists() && await p.isReadable()) readable.add(id);
+    }));
+    const counts = new Map<number, { slug: string; name: string; count: number }>();
+    for (const r of pairs) {
+      if (!readable.has(Number(r.page_id))) continue;
+      counts.getOrInsertComputed(Number(r.id), () => ({ slug: String(r.slug), name: String(r.name), count: 0 })).count++;
+    }
+    const rows = [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
     const shown = showAll ? rows : rows.slice(0, 24);
     return html.async`<nav class="wp-taxonomy-cloud u2-width" aria-label="${t`Topics`}">
       <ul>
         <li><a class="-chip${!activeSlug ? " -active" : ""}" href="${base}">${t`All`}</a>
-        ${shown.map((r) => {
-          const slug = String(r.slug);
-          return html`<li><a class="-chip${activeSlug === slug ? " -active" : ""}" href="${termHref(slug)}">${r.name} <small>${r.count}</small></a>`;
-        })}
+        ${shown.map((r) => html`<li><a class="-chip${activeSlug === r.slug ? " -active" : ""}" href="${termHref(r.slug)}">${r.name} <small>${r.count}</small></a>`)}
         ${!showAll && rows.length > 24 ? html.async`<li><a class="-chip -more" href="${link}wp_all_terms=1">+${rows.length - 24} ${t`more`}</a>` : ""}
       </ul>
     </nav>`;
@@ -84,23 +92,33 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </section>`;
   }
 
-  // Archive mode: filter pages by ?wp_term=<slug> (or show all pages in taxonomy).
+  // Archive mode: filter pages by ?wp_term=<slug> (or show all pages in taxonomy), paginating after access checks.
   const activeTax = (query.wp_tax ?? taxonomy).trim() || taxonomy;
   const pageNo = Math.max(1, Number(query.wp_page) | 0);
   const offset = (pageNo - 1) * limit;
+  const need = offset + limit + 1;
+  const batchSize = Math.max(limit * 2, 32);
 
-  const [activeTerm, pageIds] = await Promise.all([
-    activeSlug ? db.row`SELECT name, description FROM wp_term WHERE taxonomy = ${activeTax} AND slug = ${activeSlug}` : null,
-    db.col`SELECT DISTINCT tn.page_id FROM wp_term_node tn
+  const activeTerm = activeSlug
+    ? await db.row`SELECT name, description FROM wp_term WHERE taxonomy = ${activeTax} AND slug = ${activeSlug}`
+    : null;
+  const readablePages: Node[] = [];
+  for (let dbOffset = 0; readablePages.length < need; dbOffset += batchSize) {
+    const batchIds = await db.col`SELECT DISTINCT tn.page_id FROM wp_term_node tn
       JOIN wp_term t ON t.id = tn.term_id
       WHERE t.taxonomy = ${activeTax}${activeSlug ? sql` AND t.slug = ${activeSlug}` : sql``}
-      ORDER BY tn.page_id DESC LIMIT ${limit + 1} OFFSET ${offset}`,
-  ]);
+      ORDER BY tn.page_id DESC LIMIT ${batchSize} OFFSET ${dbOffset}`;
+    if (!batchIds.length) break;
+    const nodes = await Promise.all(batchIds.map(async (pid) => {
+      const p = await node.cms.node(Number(pid));
+      return p.exists() && await p.isReadable() ? p : undefined;
+    }));
+    for (const p of nodes) if (p) readablePages.push(p);
+    if (batchIds.length < batchSize) break;
+  }
 
-  const hasNext = pageIds.length > limit;
-  const articles = (await Promise.all(pageIds.slice(0, limit).map(async (pid) => {
-    const p = await node.cms.node(Number(pid));
-    if (!p.exists() || !await p.isReadable()) return;
+  const hasNext = readablePages.length > offset + limit;
+  const articles = await Promise.all(readablePages.slice(offset, offset + limit).map(async (p) => {
     const [titleObj, url, excerpt] = await Promise.all([p.showTitle(), p.url(), seoText(p, "_description")]);
     const title = titleObj.plain() || `#${p.id}`;
     const created = Number(p.vs.online_start) || 0;
@@ -109,7 +127,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       ${created ? html`<div class=-meta>${el.time(created, { narrow: true })}</div>` : ""}
       ${excerpt ? html`<p class=-excerpt>${excerpt}</p>` : ""}
     </article>`;
-  }))).filter((a) => a !== undefined);
+  }));
 
   const pageHref = (n: number) => {
     const u = ctx.req.url.toURL();

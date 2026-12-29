@@ -53,7 +53,7 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
 
   const catCounts = new Map<string, { slug: string; name: string; count: number }>();
   const evaluated = await Promise.all(children.map(async (child) => {
-    if (publicOnly && (!child.vs.searchable || !await child.isPublic() || !await child.isOnline())) return null;
+    if (publicOnly && (!await child.isPublic() || !await child.isOnline() || !await child.isReadable())) return null;
     if (!publicOnly && !await child.isReadable()) return null;
 
     const meta = metas.get(child.id);
@@ -88,7 +88,7 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
       authorId,
       authorName: users.get(authorId) ?? "",
       terms,
-      draft: !publicOnly && !(child.vs.searchable && await child.isPublic() && await child.isOnline()),
+      draft: !publicOnly && !(await child.isPublic() && await child.isOnline()),
     };
   }));
 
@@ -263,13 +263,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     </article>`;
   }));
 
-  const activeFilters = [
-    filters.cat && `Category: ${filters.cat}`,
-    filters.tag && `Tag: ${filters.tag}`,
-    filters.author && `Author #${filters.author}`,
-    filters.year && `Date: ${[filters.year, filters.month].filter(Boolean).join("-")}`,
-    filters.q && `Search: "${filters.q}"`,
-  ].filter(Boolean);
+  const activeFilters = (await Promise.all([
+    filters.cat && t`Category`.then((l) => `${l}: ${filters.cat}`),
+    filters.tag && t`Tag`.then((l) => `${l}: ${filters.tag}`),
+    filters.author && t`Author`.then((l) => `${l} #${filters.author}`),
+    filters.year && t`Date`.then((l) => `${l}: ${[filters.year, filters.month].filter(Boolean).join("-")}`),
+    filters.q && t`Search`.then((l) => `${l}: "${filters.q}"`),
+  ])).filter(Boolean);
 
   let archiveHeader = html``;
   if (filters.cat || filters.tag) {

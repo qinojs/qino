@@ -56,8 +56,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     ]);
     const pageUrl = root + seoUrl;
 
-    // Self-referencing canonical unless a module (e.g. blog pagination) already emitted one.
-    if (!/rel=["']?canonical["']?/i.test(doc.head)) {
+    // Self-referencing canonical unless a module (e.g. cms.seo, blog pagination) already emitted one.
+    if (!/rel=["']?canonical["']?/i.test(doc.head) && !Object.values(doc.link).some((l) => l.rel === "canonical")) {
       doc.head += `<link rel="canonical" href="${hee(pageUrl)}">\n`;
     }
     const siteName = String(portalName || orgNameRaw || "").trim();

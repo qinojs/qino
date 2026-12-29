@@ -1,0 +1,31 @@
+{
+  "name": "cms.layout.wp.1",
+  "description": "WordPress-familiar frontend layout with multi-level navigation, container widths, optional shared sidebar, and multi-column footer.",
+  "dependencies": [
+    "cms",
+    "cms.templateParser",
+    "identity",
+    "u2",
+    "fileEditor",
+    "cms.cont.nav",
+    "cms.cont.lang.choose",
+    "cms.cont.flexible",
+    "cms.cont.section",
+    "cms.cont.text"
+  ],
+  "files": [
+    "README.md",
+    "api.ts",
+    "codeFiles.ts",
+    "detect.ts",
+    "locale/de.json",
+    "manifest.json",
+    "mod.ts",
+    "plugin.ts",
+    "pub/main.css",
+    "pub/main.js",
+    "pub/module.svg",
+    "pub/widget.js",
+    "template.html"
+  ]
+}

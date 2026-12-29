@@ -8,3 +8,10 @@ document.addEventListener("input", (e) => {
   const el = e.target.closest(".wp-color-row > input[type=color]");
   if (el?.nextElementSibling) el.nextElementSibling.value = el.value;
 });
+// Customizer JSON / theme.json file picker: populate textarea before submit.
+document.addEventListener("change", async (e) => {
+  const inp = e.target.closest("input[data-design-file]");
+  const file = inp?.files?.[0];
+  const area = inp?.form?.querySelector("textarea[name=design_json]");
+  if (file && area) area.value = await file.text();
+});

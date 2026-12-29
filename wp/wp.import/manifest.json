@@ -12,6 +12,7 @@
   "files": [
     "acf.ts",
     "dbschema.json",
+    "html.ts",
     "manifest.json",
     "mod.ts",
     "plugin.ts"

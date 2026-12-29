@@ -1,38 +1,81 @@
 import { Access, html, isTrustedOrigin, pwVerify, Redirect, s, safeEqual } from "@qino/qino";
-import { cms } from "@qino/qino/cms";
+import { cms, hasOwnUrl } from "@qino/qino/cms";
 import * as u2 from "@qino/qino/u2";
 
-import { setPagePassword } from "./mod.ts";
+import { clearPasswordCache, isPasswordOpen, protectedPageVersions, setPagePassword } from "./mod.ts";
 
 import type { ApiTree, App, Ctx } from "@qino/qino";
+import type { Node } from "@qino/qino/cms";
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
-const protectedPagesCache = new WeakMap<App, Promise<Set<number>>>();
-
-function getProtectedPageIds(app: App): Promise<Set<number>> {
-  return protectedPagesCache.getOrInsertComputed(app, () =>
-    app.db.col`SELECT page_id FROM wp_page_password`.then((ids) => new Set(ids.map(Number))).catch((e) => { protectedPagesCache.delete(app); throw e; }));
+async function protectedUrls(app: App, base: string): Promise<Set<string>> {
+  const versions = await protectedPageVersions(app);
+  if (!versions.size) return new Set();
+  const cm = cms(app), langs = app.languages.all, out = new Set<string>();
+  const addNode = async (n: Node) => {
+    for (const lang of langs) out.add(base + await n.urlSeo(lang));
+  };
+  const walkConts = async (n: Node): Promise<void> => {
+    for (const c of (await n.children({ type: "c" })).values()) {
+      if (await hasOwnUrl(c)) await addNode(c);
+      await walkConts(c);
+    }
+  };
+  for (const pageId of versions.keys()) {
+    const page = await cm.node(pageId);
+    if (!page.exists()) continue;
+    await addNode(page);
+    await walkConts(page);
+  }
+  return out;
 }
 
 export function init(app: App, { signal }: { signal: AbortSignal }): void {
   for (const ev of ["table:insert-after", "table:update-after", "table:delete-after"] as const)
-    app.db.on(ev, (e) => { if (e.table.name === "wp_page_password") protectedPagesCache.delete(app); }, { signal });
+    app.db.on(ev, (e) => { if (e.table.name === "wp_page_password") clearPasswordCache(app); }, { signal });
+
+  // Single visitor access gate: pages and content blocks inherit the password decision through normal CMS access.
+  cms(app).on("node:access", async (e) => {
+    if (e.access !== 1) return;
+    if (!await isPasswordOpen(app, (await e.node.page()).id)) e.access = 0;
+  }, { signal });
+
+  // Never list password-protected pages in global cached sitemaps or llms.txt.
+  app.on("seo:sitemap", async ({ base, urls }) => {
+    const blocked = await protectedUrls(app, base);
+    if (!blocked.size) return;
+    for (let i = urls.length - 1; i >= 0; i--) {
+      const u = typeof urls[i] === "string" ? urls[i] : urls[i].url;
+      if (typeof u === "string" ? blocked.has(u) : Object.values(u as Record<string, string>).some((v) => blocked.has(v))) urls.splice(i, 1);
+    }
+  }, { signal });
+
+  app.on("seo:llms", async ({ base, lines }) => {
+    const blocked = await protectedUrls(app, base);
+    if (!blocked.size) return;
+    for (let i = 0; i < lines.length; i++) {
+      if (!lines[i].startsWith("## Pages\n")) continue;
+      lines[i] = String(lines[i]).split("\n").filter((line: string) => ![...blocked].some((u) => line.includes(`(${u})`))).join("\n");
+    }
+  }, { signal });
 
   app.on("route", async ({ ctx }) => {
     const path = ctx.req.appPath;
     if (path.startsWith("api/") || path.startsWith("dbFile/")) return;
 
-    const protectedIds = await getProtectedPageIds(app);
-    if (!protectedIds.size) return;
+    const versions = await protectedPageVersions(app);
+    if (!versions.size) return;
 
     const node = await cms(app).nodeFromRequest();
     if (!node.exists()) return;
     const page = await node.page();
-    if (!protectedIds.has(page.id)) return;
+    const version = versions.get(page.id);
+    if (!version) return;
 
-    // Editors/admins and already-unlocked sessions bypass the visitor password gate.
-    if (ctx.sess.data.wpPassword[page.id]() || await page.access() >= 2) return;
+    // Editors/admins and sessions unlocked for the current password version pass through.
+    if (await isPasswordOpen(app, page.id, ctx) || await page.access() >= 2) return;
+    if (!ctx.user && !await page.isPublic() && !ctx.req.query.wp_preview) return;
 
     const lock = await app.db.row`SELECT password_hash, hint FROM wp_page_password WHERE page_id = ${page.id}`;
     if (!lock) return;
@@ -44,7 +87,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
       const attempt = String(body.wp_page_password ?? "");
       const valid = isTrustedOrigin(ctx.req) && safeEqual(body.csrfToken, ctx.csrfToken);
       if (valid && await pwVerify(attempt, String(lock.password_hash))) {
-        ctx.sess.data.wpPassword[page.id](true);
+        ctx.sess.data.wpPassword[page.id](version);
         throw new Redirect(ctx.req.url.pathname + ctx.req.url.search, 303);
       }
       app.fire("suspicious", { ctx, weight: 2, reason: "wp.password: wrong password" }).catch(() => {});

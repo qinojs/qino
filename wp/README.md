@@ -1,6 +1,6 @@
 # Qino `wp` Store
 
-45 standalone WordPress-parity modules for Qino — built cleanly on Qino's native CMS, `u2`, `seo`, `identity`, and `dbFiles` primitives without modifying any core Qino file.
+46 standalone WordPress-parity modules for Qino — built cleanly on Qino's native CMS, `u2`, `seo`, `identity`, and `dbFiles` primitives without modifying any core Qino file.
 
 ## Usage
 
@@ -13,6 +13,9 @@ const wp = app.stores.add(import.meta.resolve("./wp/store.json"));
 
 // Full WordPress-parity CMS bundle:
 wp.add("starter.wp");
+
+// Optional WordPress-familiar frontend layout (not auto-enabled by starter.wp):
+// wp.add("cms.layout.wp.1");
 
 // Optional shop add-ons (requires qino/shop + qino/fin):
 // wp.add("wp.shop_extras");
@@ -33,7 +36,7 @@ await app.init();
 
 ## Module Groups
 
-- **WordPress Feel & UI**: `wp.adminbar`, `wp.customizer`, `cms.backend.config.wp_customizer`, `wp.backend_ux` (`/wp-admin` and `/wp-login.php` lead to the backend)
+- **WordPress Feel & UI**: `wp.adminbar`, `wp.customizer`, `cms.backend.config.wp_customizer`, `cms.layout.wp.1` (optional frontend layout, selectable per site/page), `wp.backend_ux` (`/wp-admin` and `/wp-login.php` lead to the backend)
 - **Blogging & Community**: `cms.cont.wp.blog`, `wp.comments`, `cms.cont.wp.comments`, `cms.backend.cms.wp_comments`, `cms.cont.wp.author`, `cms.cont.wp.reactions`
 - **Editorial & Content Modeling**: `wp.workflow`, `cms.backend.cms.wp_posts`, `wp.acf`, `cms.backend.cms.wp_acf`, `cms.cont.wp.acf`, `wp.taxonomy`, `cms.cont.wp.taxonomy`, `cms.backend.cms.wp_taxonomy`, `cms.backend.cms.wp_translations`
 - **SEO & Redirects**: `wp.seo`, `cms.backend.cms.wp_seo_audit`, `wp.redirects`, `cms.backend.cms.wp_redirects`, `cms.cont.wp.breadcrumb`

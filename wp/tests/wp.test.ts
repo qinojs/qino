@@ -13,7 +13,7 @@ import { fromMeta, serialize, toMeta, unserialize } from "../wp.acf/meta.ts";
 import { taxonomySlug } from "../wp.acf/pub/rules.mjs";
 import { definitions, getPageFields, importDefinitions, setPageFields } from "../wp.acf/mod.ts";
 import { exportAcfWxr } from "../wp.import/acf.ts";
-import { builderShortcodes, cf7Fields, elementorHtml, exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
+import { builderShortcodes, cf7Fields, classicHtml, elementorHtml, exportPagesJson, importWxr, parseWxr } from "../wp.import/mod.ts";
 import { listFiles, upsertFileMeta } from "../wp.media/mod.ts";
 import { setPagePassword } from "../wp.password/mod.ts";
 import { cms as registerPage } from "../cms.cont.wp.register/plugin.ts";
@@ -117,7 +117,8 @@ test("wp.seo: canonical, OpenGraph, Organization JSON-LD, robots.txt, and custom
     const pageRes = await app.fetch(new Request(`https://example.test/${await page.urlSeo("en")}`));
     assertEquals(pageRes.status, 200);
     const html = await pageRes.text();
-    assertStringIncludes(html, 'rel="canonical"');
+    assert(/rel=["']?canonical["']?/.test(html));
+    assertEquals((html.match(/rel=["']?canonical["']?/gi) ?? []).length, 1);
     assertStringIncludes(html, 'property="og:url"');
     assertStringIncludes(html, 'property="og:type"');
     assertStringIncludes(html, '"@type":"Organization"');
@@ -1653,7 +1654,8 @@ test("wp.seo: below a path, addresses name the folder once; a search page added 
     const url = `https://example.test/app/${await page.urlSeo("en")}`;
     const load = async () => (await app.handle(new Request(url), "/app/")).text();
     const html = await load();
-    assertStringIncludes(html, `rel="canonical" href="${url}"`);
+    assert(new RegExp(`rel=["']?canonical["']? href="${RegExp.escape(url)}"`).test(html));
+    assertEquals((html.match(/rel=["']?canonical["']?/gi) ?? []).length, 1);
     assertStringIncludes(html, '"url":"https://example.test/app/"');
     assert(!html.includes("SearchAction"));
     await app.modules.install(new URL("../../module/cms.cont.search/plugin.ts", import.meta.url).href, "cms.cont.search");
@@ -2054,24 +2056,57 @@ test("wp.import: block layout CSS is only injected on pages containing wp-block-
   });
 });
 
-test("wp.import: keeps unknown shortcodes visible and lists them by page", async () => {
+test("wp.import: hides unknown shortcodes for visitors, keeps them editable for editors, and lists them by page", async () => {
   await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://new.test/");
     const wxr = `<rss><channel><title>Site</title><link>http://old.test</link>
       <item><title>Hours</title><wp:post_id>1</wp:post_id><wp:post_name>hours</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
-        <content:encoded><![CDATA[<p>Open: [bistro_hours]</p><p>[special_menu day="mon"] and <code>[ignored_code]</code></p>]]></content:encoded>
+        <content:encoded><![CDATA[<p>Open: [bistro_hours]</p><p>[special_menu day="mon"]</p><p>Keep <code>[ignored_code]</code></p>]]></content:encoded>
       </item>
       <item><title>Clean</title><wp:post_id>2</wp:post_id><wp:post_name>clean</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
         <content:encoded><![CDATA[<p>Plain text [1] [Note].</p>]]></content:encoded>
       </item>
     </channel></rss>`;
     const res = await importWxr(app, wxr, { lang: "en" });
-    const [hoursId] = res.pageIds;
-    assertEquals(res.unknownShortcodes, [{ pageId: hoursId, title: "Hours", shortcodes: ["[bistro_hours]", "[special_menu]"] }]);
-    const flex = await (await cms(app).node(hoursId)).cont("main", "cms.cont.flexible");
+    const [hoursId, cleanId] = res.pageIds;
+    assertEquals(res.unknownShortcodes, [{ pageId: hoursId, title: "Hours", shortcodes: ["[special_menu]"] }]);
+    const hoursPage = await cms(app).node(hoursId);
+    const flex = await hoursPage.cont("main", "cms.cont.flexible");
     const [section] = [...(await flex.conts()).values()];
-    const html = String(await (await (await section.cont("main", "cms.cont.text")).text("main")).lang("en").get());
-    assertStringIncludes(html, "[bistro_hours]");
-    assertStringIncludes(html, '[special_menu day="mon"]');
+    const textNode = await section.cont("main", "cms.cont.text");
+    const stored = String(await (await textNode.text("main")).lang("en").get());
+    assertStringIncludes(stored, 'Open: [bistro_hours]');
+    assertStringIncludes(stored, '<span class="wp-shortcode">[special_menu day="mon"]</span>');
+
+    // Public visitors never see unknown shortcodes (while <code> and normal brackets stay).
+    const hoursUrl = `https://new.test/${await hoursPage.urlSeo("en")}`;
+    const publicHtml = await (await app.fetch(new Request(hoursUrl))).text();
+    assertStringIncludes(publicHtml, "[bistro_hours]");
+    assert(!publicHtml.includes("[special_menu"));
+    assert(!publicHtml.includes("<p></p>"));
+    assertStringIncludes(publicHtml, "<code>[ignored_code]</code>");
+    const cleanHtml = await (await app.fetch(new Request(`https://new.test/${await (await cms(app).node(cleanId)).urlSeo("en")}`))).text();
+    assertStringIncludes(cleanHtml, "Plain text [1] [Note].");
+
+    // Editors in edit mode see the marker and its highlight CSS so they can find and replace it.
+    const admin = Number(await app.db.table("usr").insert({ username: "editor@new.test", active: true, superuser: true }));
+    const editHtml = await runAs(app, admin, "test", async () => {
+      const ctx = getCtx();
+      cmsCtx(ctx).mainNode = hoursPage;
+      cmsCtx(ctx).editmode = 1;
+      ctx.res.html.content = String(await hoursPage.html());
+      await app.fire("html-ready", { ctx });
+      return ctx.res.html.content + [...ctx.res.html.inlineStyles].join("\n");
+    });
+    assertStringIncludes(editHtml, "contenteditable");
+    assertStringIncludes(editHtml, "[bistro_hours]");
+    assertStringIncludes(editHtml, '[special_menu day="mon"]');
+    assertStringIncludes(editHtml, "[contenteditable] .wp-shortcode{");
+
+    // If an editor replaces the shortcode text inside the span, visitors see the replacement.
+    await textNode.text("main", "en", '<p>Open: <span class="wp-shortcode">Tue-Sat 11:30-22:00</span></p>');
+    const replacedHtml = await (await app.fetch(new Request(hoursUrl))).text();
+    assertStringIncludes(replacedHtml, "Tue-Sat 11:30-22:00");
   });
 });
 
@@ -2566,5 +2601,442 @@ test("wp.import: variation resume continues sort order", async () => {
     await importWxr(app, mk(v(101, "S") + v(102, "M") + v(103, "L")));
     const sorts = (await app.db.query`SELECT sort FROM shop_variant ORDER BY id`).map((r) => Number(r.sort));
     assertEquals(sorts, [1, 2, 3]);
+  }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
+});
+
+test("wp.import: preserves Gutenberg button justification, cover dim opacity, and gallery columns", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    const dir = await fs.tempDir();
+    try {
+      await fs.write(`${dir}/a.png`, "\x89PNG\r\n\x1a\n");
+      const wxr = `<rss><channel><title>Demo</title><link>http://old.test</link>
+        <item><title>A</title><wp:post_id>10</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+          <wp:attachment_url>http://old.test/wp-content/uploads/a.png</wp:attachment_url>
+          <wp:postmeta><wp:meta_key>_wp_attached_file</wp:meta_key><wp:meta_value><![CDATA[a.png]]></wp:meta_value></wp:postmeta>
+        </item>
+        <item><title>Hero</title><wp:post_id>11</wp:post_id><wp:post_name>hero</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+          <content:encoded><![CDATA[<!-- wp:cover {"dimRatio":45} -->
+<div class="wp-block-cover"><span class="wp-block-cover__background has-background-dim-45 has-background-dim"></span><div class="wp-block-cover__inner-container"><!-- wp:buttons {"layout":{"type":"flex","justifyContent":"center"}} -->
+<div class="wp-block-buttons"><div class="wp-block-button"><a class="wp-block-button__link" href="#">Go</a></div></div>
+<!-- /wp:buttons --></div></div>
+<!-- /wp:cover -->
+[gallery columns="2" ids="10"]]]></content:encoded>
+        </item>
+      </channel></rss>`;
+      const { pageIds: [pageId] } = await importWxr(app, wxr, { lang: "en", uploadsDir: dir });
+      const html = await (await app.fetch(new Request(`https://new.test/${await (await cms(app).node(pageId)).urlSeo("en")}`))).text();
+      assertStringIncludes(html, 'class="wp-block-buttons is-content-justification-center"');
+      assertStringIncludes(html, 'style="opacity:0.45"');
+      assertStringIncludes(html, 'class="wp-block-gallery has-nested-images columns-2"');
+      assertStringIncludes(html, ".is-content-justification-center{justify-content:center}");
+      assertStringIncludes(html, ".wp-block-button.is-style-outline>.wp-block-button__link{");
+    } finally {
+      await fs.remove(dir, { recursive: true });
+    }
+  });
+});
+
+test("wp.import: featured image uses standard 'image' slot and empty posts page keeps clean root URL", async () => {
+  await withWpApp(["wp.import", "cms.cont.wp.blog", "wp.taxonomy", "wp.workflow"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de,en");
+    const dir = await fs.tempDir();
+    try {
+      await fs.write(`${dir}/cover.png`, "\x89PNG\r\n\x1a\n");
+      const wxr = `<rss><channel><title>Site</title><link>http://old.test</link>
+        <item><title>Cover</title><wp:post_id>1</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+          <wp:attachment_url>http://old.test/wp-content/uploads/cover.png</wp:attachment_url>
+          <wp:postmeta><wp:meta_key>_wp_attached_file</wp:meta_key><wp:meta_value><![CDATA[cover.png]]></wp:meta_value></wp:postmeta>
+        </item>
+        <item><title>Start</title><wp:post_id>2</wp:post_id><wp:post_name>start</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+          <content:encoded><![CDATA[<p>Hello</p>]]></content:encoded>
+        </item>
+        <item><title>Aktuelles</title><link>http://old.test/aktuelles/</link><wp:post_id>3</wp:post_id><wp:post_name>aktuelles</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+          <content:encoded><![CDATA[]]></content:encoded>
+        </item>
+        <item><title>Herbst</title><link>http://old.test/herbst/</link><pubDate>Mon, 05 Oct 2026 10:00:00 +0000</pubDate><wp:post_id>4</wp:post_id><wp:post_name>herbst</wp:post_name><wp:post_type>post</wp:post_type><wp:status>publish</wp:status>
+          <content:encoded><![CDATA[<p>Text</p>]]></content:encoded>
+          <wp:postmeta><wp:meta_key>_thumbnail_id</wp:meta_key><wp:meta_value><![CDATA[1]]></wp:meta_value></wp:postmeta>
+        </item>
+      </channel></rss>`;
+      const { pageIds } = await importWxr(app, wxr, { lang: "de", uploadsDir: dir });
+      const blogPage = await cms(app).node(pageIds[1]);
+      const postPage = await cms(app).node(pageIds[2]);
+      assertEquals(await blogPage.urlSeo("de"), "de/aktuelles");
+      const img = await postPage.cms.image(postPage);
+      assert(!!img, "expected featured image to be discoverable via cms.image()");
+      const blogHtml = await (await app.fetch(new Request("https://new.test/de/aktuelles"))).text();
+      assertStringIncludes(blogHtml, "wp-blog-post -has-cover");
+    } finally {
+      await fs.remove(dir, { recursive: true });
+    }
+  });
+});
+
+test("wp.import: replaceSite replaces matching starter service page with imported non-menu page", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de");
+    const root = await cms(app).node(1);
+    const service = await root.child("service", { access: 1, visible: false, searchable: false });
+    const starterImprint = await service.child("imprint", { access: 1, visible: true, searchable: true });
+    await starterImprint.title("de", "Impressum");
+
+    const wxr = `<rss><channel><title>Site</title><link>http://old.test</link>
+      <item><title>Home</title><link>http://old.test/</link><wp:post_id>1</wp:post_id><wp:post_name>home</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Home</p>]]></content:encoded>
+      </item>
+      <item><title>Impressum</title><link>http://old.test/impressum/</link><wp:post_id>2</wp:post_id><wp:post_name>impressum</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Firma AG</p>]]></content:encoded>
+      </item>
+      <item><title></title><wp:post_id>3</wp:post_id><wp:post_type>nav_menu_item</wp:post_type><wp:status>publish</wp:status><wp:menu_order>1</wp:menu_order>
+        <wp:postmeta><wp:meta_key>_menu_item_type</wp:meta_key><wp:meta_value><![CDATA[post_type]]></wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_menu_item_object_id</wp:meta_key><wp:meta_value><![CDATA[1]]></wp:meta_value></wp:postmeta>
+      </item>
+    </channel></rss>`;
+    const { pageIds } = await importWxr(app, wxr, { lang: "de", replaceSite: true });
+    const importedImprint = await cms(app).node(pageIds[1]);
+    const refreshedStarter = await cms(app).node(starterImprint.id);
+    assertEquals(Boolean(refreshedStarter.vs.visible), false);
+    assertEquals(Boolean(importedImprint.vs.visible), true);
+    assertEquals(Number(importedImprint.vs.basis), service.id);
+    assertEquals(await importedImprint.urlSeo("de"), "de/impressum");
+  });
+});
+
+test("wp.seo: does not duplicate canonical link when cms.seo already emits one", async () => {
+  await withWpApp(["wp.seo"], async (app) => {
+    await app.modules.install(new URL("../../module/cms.seo/plugin.ts", import.meta.url).href, "cms.seo");
+    await app.settings.core.url("https://new.test/");
+    const page = await (await cms(app).node(1)).createChild({ access: 1, visible: true, searchable: true });
+    await page.title("en", "Canonical Test");
+    const html = await (await app.fetch(new Request(`https://new.test/${await page.urlSeo("en")}`))).text();
+    const matches = html.match(/rel=["']?canonical["']?/gi) ?? [];
+    assertEquals(matches.length, 1);
+  });
+});
+
+test("wp.password: blocks CMS node API and taxonomy leaks for locked pages while keeping 401 prompt", async () => {
+  await withWpApp(["wp.password", "wp.taxonomy", "cms.cont.wp.taxonomy"], async (app) => {
+    await app.settings.core.url("https://example.test/");
+    const root = await cms(app).node(1);
+    const secret = await root.createChild({ access: 1, visible: true, searchable: true });
+    await secret.title("en", "Members Only");
+    const flex = await secret.cont("main", "cms.cont.flexible");
+    const text = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.text");
+    await text.text("main", "en", "<p>Door code 4829#</p>");
+    // Visible public control page stays listed while password-protected page is hidden
+    const pub = await root.createChild({ access: 1, visible: true, searchable: true });
+    await pub.title("en", "Public News");
+    const termId = await ensureTerm(app, "category", "Internal");
+    await assignTerm(app, pub.id, termId);
+    await assignTerm(app, secret.id, termId);
+    await setPagePassword(app, secret.id, "turnen2026");
+
+    // Page route shows 401 prompt (never leaks content)
+    const pageRes = await app.fetch(new Request(`https://example.test/${await secret.urlSeo("en")}`));
+    assertEquals(pageRes.status, 401);
+    assert(!(await pageRes.text()).includes("4829#"));
+
+    // Node API endpoints must never expose locked page or its content blocks anonymously
+    for (const apiPath of [
+      `api/cms/node/${secret.id}/html`,
+      `api/cms/node/${secret.id}/contents`,
+      `api/cms/node/${text.id}/html`,
+      `api/cms/node/${text.id}/text/main`,
+    ]) {
+      const apiRes = await app.fetch(new Request(`https://example.test/${apiPath}`));
+      assert(apiRes.status === 401 || apiRes.status === 403, `Expected 401/403 for ${apiPath}, got ${apiRes.status}`);
+      assert(!(await apiRes.text()).includes("4829#"), `Secret leaked on ${apiPath}`);
+    }
+
+    // Taxonomy archive hides password-protected pages from guests
+    const archive = await root.createChild({ access: 1, visible: true, searchable: true });
+    await archive.title("en", "Archive");
+    await (await archive.cont("main", "cms.cont.flexible")).createCont({
+      module: "cms.cont.wp.taxonomy", settings: { mode: "archive", taxonomy: "category" },
+    });
+    const archHtml = await (await app.fetch(new Request(`https://example.test/${await archive.urlSeo("en")}`))).text();
+    const archMain = archHtml.match(/<main\b[\s\S]*?<\/main>/i)?.[0] ?? archHtml;
+    assertStringIncludes(archMain, "Public News");
+    assert(!archMain.includes("Members Only"));
+  });
+});
+
+test("wp.import: password-protected pages are never public when wp.password is inactive and are reported", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    const origGet = app.modules.get.bind(app.modules);
+    app.modules.get = (name: string) => name === "wp.password" ? undefined : origGet(name);
+    try {
+      const wxr = `<rss><channel><title>Club</title><link>http://old.test</link>
+      <item><title>Members Area</title><link>http://old.test/members/</link><wp:post_id>10</wp:post_id>
+        <wp:post_name>members</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <wp:post_password>secret2026</wp:post_password>
+        <content:encoded><![CDATA[<p>Confidential 9999</p>]]></content:encoded>
+      </item>
+      <item><title></title><wp:post_id>11</wp:post_id><wp:post_type>nav_menu_item</wp:post_type><wp:status>publish</wp:status><wp:menu_order>1</wp:menu_order>
+        <wp:postmeta><wp:meta_key>_menu_item_type</wp:meta_key><wp:meta_value><![CDATA[post_type]]></wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_menu_item_object_id</wp:meta_key><wp:meta_value><![CDATA[10]]></wp:meta_value></wp:postmeta>
+      </item>
+    </channel></rss>`;
+      const res = await importWxr(app, wxr, { lang: "en" });
+      assertEquals(res.lockedPages.length, 1);
+      assertEquals(res.lockedPages[0].title, "Members Area");
+      const node = await cms(app).node(res.pageIds[0]);
+      assertEquals(Number(node.vs.access), 0);
+      assertEquals(Boolean(node.vs.visible), false);
+      const resp = await app.fetch(new Request(`https://new.test/${await node.urlSeo("en")}`));
+      assert(resp.status !== 200);
+      assert(!(await resp.text()).includes("Confidential 9999"));
+    } finally {
+      app.modules.get = origGet;
+    }
+  });
+});
+
+test("wp.import: discovers CPTs from ACF field-group locations, renders page-level ACF blocks, and reports skipped CPTs/menu items", async () => {
+  await withWpApp(["wp.acf", "cms.cont.wp.acf", "wp.import"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    // Only a field group (no separate post_type_* definition), as in classic WP themes
+    await importDefinitions(app, {
+      key: "group_board", title: "Board Details", active: true,
+      location: [[{ param: "post_type", operator: "==", value: "vorstand" }]],
+      fields: [
+        { key: "field_fn", name: "funktion", label: "Funktion", type: "text" },
+        {
+          key: "field_tasks", name: "aufgaben", label: "Aufgaben", type: "repeater", layout: "table",
+          sub_fields: [{ key: "field_res", name: "ressort", label: "Ressort", type: "text" }],
+        },
+      ],
+    });
+    const wxr = `<rss><channel><title>TV</title><link>http://old.test</link>
+      <item><title>Regula</title><link>http://old.test/vorstand/regula/</link><wp:post_id>1</wp:post_id>
+        <wp:post_name>regula</wp:post_name><wp:post_type>vorstand</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Bio Regula</p>]]></content:encoded>
+        <wp:postmeta><wp:meta_key>funktion</wp:meta_key><wp:meta_value><![CDATA[Präsidentin]]></wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_funktion</wp:meta_key><wp:meta_value><![CDATA[field_fn]]></wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>aufgaben</wp:meta_key><wp:meta_value><![CDATA[1]]></wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_aufgaben</wp:meta_key><wp:meta_value><![CDATA[field_tasks]]></wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>aufgaben_0_ressort</wp:meta_key><wp:meta_value><![CDATA[Vereinsführung]]></wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_aufgaben_0_ressort</wp:meta_key><wp:meta_value><![CDATA[field_res]]></wp:meta_value></wp:postmeta>
+      </item>
+      <item><title>Local Bakery</title><wp:post_id>2</wp:post_id><wp:post_type>sponsor</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[<p>Sponsor</p>]]></content:encoded>
+      </item>
+      <item><title>External Link</title><wp:post_id>3</wp:post_id><wp:post_type>nav_menu_item</wp:post_type><wp:status>publish</wp:status><wp:menu_order>1</wp:menu_order>
+        <wp:postmeta><wp:meta_key>_menu_item_type</wp:meta_key><wp:meta_value><![CDATA[custom]]></wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_menu_item_url</wp:meta_key><wp:meta_value><![CDATA[https://stv-fsg.ch]]></wp:meta_value></wp:postmeta>
+      </item>
+    </channel></rss>`;
+    const res = await importWxr(app, wxr, { lang: "en" });
+    assertEquals(res.imported, 1);
+    assertEquals(res.skippedPostTypes, [{ type: "sponsor", count: 1 }]);
+    assertEquals(res.skippedMenuItems, [{ title: "External Link", type: "custom" }]);
+    const page = await cms(app).node(res.pageIds[0]);
+    const html = await (await app.fetch(new Request(`https://new.test/${await page.urlSeo("en")}`))).text();
+    assertStringIncludes(html, "Bio Regula");
+    assertStringIncludes(html, "Präsidentin");
+    assertStringIncludes(html, "Vereinsführung");
+  });
+});
+
+test("wp.import: classic HTML repair, resized/umlaut/http-https media rewrites, distorted image dimensions, and unrewritten media report", async () => {
+  // Pure classicHtml check: wpautop, unclosed inline tags, stray </p>, <font>/<center>
+  const repaired = classicHtml(`First paragraph\n\n<b>Heading:\n<div>Line</p>\n<font color="red">Note</font> <center>Centered</center>\n\n<i>Tail`);
+  assertStringIncludes(repaired, "<p>First paragraph</p>");
+  assertStringIncludes(repaired, "<p><b>Heading:</b></p><div>Line");
+  assert(!repaired.includes("Line</p>") && !repaired.includes("<font") && !repaired.includes("<center"));
+  assertStringIncludes(repaired, "<i>Tail</i>");
+
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    // Create a minimal valid 40x20 PNG file in temp uploads dir with an umlaut in its filename
+    const tmpDir = await fs.tempDir();
+    const subDir = `${tmpDir}/2009/06`;
+    await fs.mkdir(subDir);
+    // Minimal valid 40x20 PNG (IHDR width=40, height=20)
+    const png = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x28, 0x00, 0x00, 0x00, 0x14, 0x08, 0x02, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ]);
+    await fs.write(`${subDir}/Turnfest_Übung_2009.png`, png);
+    const wxr = `<rss><channel><title>TV</title><link>http://old.test</link>
+      <item><title>Turnfest</title><wp:post_id>5</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+        <wp:attachment_url>http://old.test/wp-content/uploads/2009/06/Turnfest_Übung_2009.png</wp:attachment_url>
+        <wp:postmeta><wp:meta_key>_wp_attached_file</wp:meta_key><wp:meta_value><![CDATA[2009/06/Turnfest_Übung_2009.png]]></wp:meta_value></wp:postmeta>
+      </item>
+      <item><title>Turnfest 2009</title><link>http://old.test/turnfest-2009/</link><wp:post_id>6</wp:post_id>
+        <wp:post_name>turnfest-2009</wp:post_name><wp:post_type>post</wp:post_type><wp:status>publish</wp:status>
+        <content:encoded><![CDATA[Intro 2009
+
+<img src="http://old.test/wp-content/uploads/2009/06/Turnfest_Übung_2009-300x200.png" width="900" height="50" alt="Raw">
+<img src="https://old.test/wp-content/uploads/2009/06/Turnfest_%C3%9Cbung_2009-300x200.png" width="20" height="10" alt="Encoded">
+<a href="https://old.test/verein/">Verein</a>
+<img src="http://old.test/wp-content/uploads/2009/06/missing.jpg" alt="Missing">]]></content:encoded>
+      </item>
+    </channel></rss>`;
+    try {
+      const res = await importWxr(app, wxr, { lang: "en", uploadsDir: tmpDir });
+      assertEquals(res.media, 1);
+      assertEquals(res.unrewrittenMedia.length, 1);
+      assertEquals(res.unrewrittenMedia[0].urls, ["http://old.test/wp-content/uploads/2009/06/missing.jpg"]);
+      const page = await cms(app).node(res.pageIds[0]);
+      const html = await (await app.fetch(new Request(`https://new.test/${await page.urlSeo("en")}`))).text();
+      assertStringIncludes(html, "<p>Intro 2009</p>");
+      assert(!html.includes("Turnfest_Übung_2009-300x200"));
+      assert(!html.includes("Turnfest_%C3%9Cbung_2009-300x200"));
+      assertStringIncludes(html, 'width="40" height="20"'); // distorted 900x50 fixed to natural 40x20
+      assertStringIncludes(html, 'width="20" height="10"'); // proportional 20x10 preserved
+      assertStringIncludes(html, 'href="/verein/"'); // https://old.test rewritten despite http:// channel base
+    } finally {
+      await fs.remove(tmpDir, { recursive: true });
+    }
+  });
+});
+
+test("wp.import & wp.seo: preserves WordPress robots directives (noindex, follow / noindex, nofollow / index, nofollow)", async () => {
+  await withWpApp(["wp.import", "wp.seo"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    const meta = (pairs: Record<string, string>) => Object.entries(pairs)
+      .map(([k, v]) => `<wp:postmeta><wp:meta_key>${k}</wp:meta_key><wp:meta_value><![CDATA[${v}]]></wp:meta_value></wp:postmeta>`).join("");
+    const item = (id: number, title: string, slug: string, extra: string) => `<item><title>${title}</title><wp:post_id>${id}</wp:post_id>
+      <wp:post_name>${slug}</wp:post_name><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+      <content:encoded><![CDATA[<p>${title}</p>]]></content:encoded>${extra}</item>`;
+    const wxr = `<rss><channel>
+      ${item(1, "Imprint", "imprint", meta({ "_yoast_wpseo_meta-robots-noindex": "1" }))}
+      ${item(2, "Private", "private-info", meta({ "_yoast_wpseo_meta-robots-noindex": "1", "_yoast_wpseo_meta-robots-nofollow": "1" }))}
+      ${item(3, "RankMath", "rank-math", meta({ rank_math_robots: 'a:1:{i:0;s:7:"noindex";}' }))}
+      ${item(4, "NoFollowOnly", "nofollow-only", meta({ "_yoast_wpseo_meta-robots-nofollow": "1" }))}
+    </channel></rss>`;
+    const { pageIds: [imprintId, privateId, rmId, nfId] } = await importWxr(app, wxr, { lang: "en" });
+    const fetchPage = async (id: number) =>
+      (await app.fetch(new Request(`https://new.test/${await (await cms(app).node(id)).urlSeo("en")}`))).text();
+
+    assertStringIncludes(await fetchPage(imprintId), '<meta name="robots" content="noindex, follow">');
+    assertStringIncludes(await fetchPage(privateId), '<meta name="robots" content="noindex, nofollow">');
+    assertStringIncludes(await fetchPage(rmId), '<meta name="robots" content="noindex, follow">');
+    assertStringIncludes(await fetchPage(nfId), '<meta name="robots" content="index, nofollow">');
+
+    // Turning searchable back on clears the stale noindex directive.
+    const imprint = await cms(app).node(imprintId);
+    await imprint.set("searchable", true);
+    assert(!(await fetchPage(imprintId)).includes('name="robots"'));
+  });
+});
+
+test("cms.cont.wp.blog: renders search, filter, and reading-time labels in the page language (de, fr, it, en)", async () => {
+  await withWpApp(["cms.cont.wp.blog", "wp.taxonomy", "wp.workflow"], async (app) => {
+    await app.settings.core.url("https://new.test/");
+    await app.settings.core.langs("de,fr,it,en");
+    const root = await cms(app).node(1);
+    const blog = await root.createChild({ access: 1, visible: true, searchable: true });
+    await blog.title("de", "Aktuelles");
+    await blog.title("fr", "Actualités");
+    await blog.title("it", "Notizie");
+    await blog.title("en", "News");
+    const flex = await blog.cont("main", "cms.cont.flexible");
+    await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.wp.blog");
+    const post = await blog.createChild({ access: 1, visible: true, searchable: true, online_start: 1700000000 });
+    await post.title("de", "Herbstkarte");
+    await post.title("fr", "Carte d'automne");
+    await post.title("it", "Menu autunnale");
+    await post.title("en", "Autumn Menu");
+    await assignTerm(app, post.id, await ensureTerm(app, "category", "News"));
+    await blog.urlsGen();
+    await post.urlsGen();
+
+    const deHtml = await (await app.fetch(new Request(`https://new.test/${await blog.urlSeo("de")}?wp_q=herbst`))).text();
+    assertStringIncludes(deHtml, 'placeholder="Beiträge durchsuchen…"');
+    assertStringIncludes(deHtml, "Alle Kategorien");
+    assertStringIncludes(deHtml, "Min. Lesezeit");
+    assertStringIncludes(deHtml, 'Suche: &quot;herbst&quot;');
+
+    const frHtml = await (await app.fetch(new Request(`https://new.test/${await blog.urlSeo("fr")}?wp_q=automne`))).text();
+    assertStringIncludes(frHtml, 'placeholder="Rechercher des articles…"');
+    assertStringIncludes(frHtml, "Toutes les catégories");
+    assertStringIncludes(frHtml, "min de lecture");
+    assertStringIncludes(frHtml, 'Recherche: &quot;automne&quot;');
+    assert(!frHtml.includes("Beiträge durchsuchen") && !frHtml.includes("Min. Lesezeit"));
+
+    const itHtml = await (await app.fetch(new Request(`https://new.test/${await blog.urlSeo("it")}`))).text();
+    assertStringIncludes(itHtml, 'placeholder="Cerca articoli…"');
+    assertStringIncludes(itHtml, "Tutte le categorie");
+    assertStringIncludes(itHtml, "min di lettura");
+
+    const enHtml = await (await app.fetch(new Request(`https://new.test/${await blog.urlSeo("en")}`))).text();
+    assertStringIncludes(enHtml, 'placeholder="Search posts…"');
+    assertStringIncludes(enHtml, "All categories");
+    assertStringIncludes(enHtml, "min read");
+  });
+});
+
+test("wp.import: reports shared classic gallery attachments lacking translations on multilingual pages", async () => {
+  await withWpApp(["wp.import"], async (app) => {
+    await app.settings.core.langs("de,fr,en");
+    const wxr = `<rss><channel><title>Site</title><link>http://old.test</link>
+      <item><title>Dish</title><wp:post_id>48</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+        <wp:attachment_url>http://old.test/wp-content/uploads/dish.png</wp:attachment_url>
+        <excerpt:encoded><![CDATA[Felchen-Tatar]]></excerpt:encoded>
+        <wp:postmeta><wp:meta_key>_wp_attachment_image_alt</wp:meta_key><wp:meta_value><![CDATA[Frisches Tatar]]></wp:meta_value></wp:postmeta>
+      </item>
+      <item><title>Plain</title><wp:post_id>49</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+        <wp:attachment_url>http://old.test/wp-content/uploads/plain.png</wp:attachment_url>
+      </item>
+      <item><title>FrenchOnly</title><wp:post_id>50</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status>
+        <wp:attachment_url>http://old.test/wp-content/uploads/fr.png</wp:attachment_url>
+        <excerpt:encoded><![CDATA[Tartare de féra]]></excerpt:encoded>
+        <category domain="language" nicename="fr"><![CDATA[Français]]></category>
+      </item>
+      <item><title>Galerie DE</title><wp:post_id>64</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <category domain="language" nicename="de"><![CDATA[Deutsch]]></category>
+        <category domain="post_translations" nicename="pll_gal"><![CDATA[pll_gal]]></category>
+        <content:encoded><![CDATA[[gallery ids="48,49"]]]></content:encoded>
+      </item>
+      <item><title>Galerie FR</title><wp:post_id>65</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <category domain="language" nicename="fr"><![CDATA[Français]]></category>
+        <category domain="post_translations" nicename="pll_gal"><![CDATA[pll_gal]]></category>
+        <content:encoded><![CDATA[[gallery ids="48,49,50"]]]></content:encoded>
+      </item>
+      <item><title>Gallery EN</title><wp:post_id>66</wp:post_id><wp:post_type>page</wp:post_type><wp:status>publish</wp:status>
+        <category domain="language" nicename="en"><![CDATA[English]]></category>
+        <category domain="post_translations" nicename="pll_gal"><![CDATA[pll_gal]]></category>
+        <content:encoded><![CDATA[[gallery ids="48,50"]]]></content:encoded>
+      </item>
+    </channel></rss>`;
+    const res = await importWxr(app, wxr, { lang: "de" });
+    const [galId] = res.pageIds;
+    // DE uses 48 first (no warning); 49 has no alt/caption (no warning); 50 is natively FR (warned on EN, not FR).
+    assertEquals(res.untranslatedMedia, [
+      { pageId: galId, title: "Galerie FR", lang: "fr", attachments: [48] },
+      { pageId: galId, title: "Gallery EN", lang: "en", attachments: [48, 50] },
+    ]);
+  });
+});
+
+test("review 2: lock protected products on creation and resume, including review access", async () => {
+  await withWpApp(["wp.import", "wp.shop_extras"], async (app) => {
+    await app.settings.core.url("https://shop.test/");
+    const product = (id: number, pw = "") => `<item><title>Test${id}</title>
+      <wp:post_id>${id}</wp:post_id><wp:post_type>product</wp:post_type><wp:status>publish</wp:status>
+      <wp:post_password>${pw}</wp:post_password><content:encoded>Details${id}</content:encoded>
+      <wp:comment><wp:comment_type>review</wp:comment_type><wp:comment_content>Stars${id}</wp:comment_content><wp:comment_approved>1</wp:comment_approved></wp:comment></item>`;
+    const load = (pw: string) => importWxr(app, "<rss><channel>" + product(1, "pw") + product(2, pw) + product(3) + "</channel></rss>");
+    const first = await load("");
+    const ids = (await app.db.col`SELECT target_id FROM wp_import_map WHERE kind = ${"product"} ORDER BY orig_id`).map(Number);
+    const rights = async () => Promise.all(ids.map(async (id) => Number((await cms(app).node(id)).vs.access)));
+    assertEquals(await rights(), [0, 1, 1]);
+    assertEquals(first.accessConflicts.length, 1);
+    await load("pw");
+    await load("");
+    assertEquals(await rights(), [0, 0, 1]);
+    for (const id of ids) {
+      const reviews = await app.fetch(new Request("https://shop.test/api/wp.shop_extras/reviews/" + id));
+      assertEquals(reviews.status, id === ids[2] ? 200 : 403);
+      assertEquals((await reviews.text()).includes("Stars"), id === ids[2]);
+    }
   }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
 });

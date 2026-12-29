@@ -1,20 +1,25 @@
+import { open } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 
-import { hee, sql, unhee, unixTime } from "@qino/qino";
+import { hee, pwVerify, sql, unhee, unixTime } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import { videoEmbed } from "@qino/qino/cms.cont.video.embed";
+import { invalidateCache } from "@qino/qino/seo";
 
 import { ensureReusableBlock } from "../cms.cont.wp.reusable/plugin.ts";
-import { expand, fieldTaxonomies, matchesBlock, valueFields } from "../wp.acf/fields.ts";
+import { expand, fieldTaxonomies, matches, matchesBlock, valueFields } from "../wp.acf/fields.ts";
 import { fromMeta } from "../wp.acf/meta.ts";
 import { definitions, setPageFields } from "../wp.acf/mod.ts";
 import { upsertFileMeta } from "../wp.media/mod.ts";
 import { setPagePassword } from "../wp.password/mod.ts";
 import { assignTerm, ensureTerm, slugify } from "../wp.taxonomy/mod.ts";
 import { upsertPageMeta } from "../wp.workflow/mod.ts";
+import { classicHtml, cleanGutenbergHtml, processShortcodes } from "./html.ts";
 
 import type { App } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
+
+export { classicHtml } from "./html.ts";
 
 type WxrComment = {
   origId: number;
@@ -73,30 +78,101 @@ function tagValue(xml: string, tag: string): string {
 /** Milliseconds of a WordPress date: the `_gmt` fields are UTC without saying so. */
 const parseTime = (gmt: string, fallback: string) => Date.parse(gmt ? gmt.replace(" ", "T") + "Z" : fallback);
 
-/** Strip Gutenberg block comment delimiters (`<!-- wp:... -->`) while keeping clean HTML. */
-function cleanGutenbergHtml(html: string): string {
-  return html.replace(/<!--\s*\/?wp:[\s\S]*?-->/g, "").trim();
+/** Read natural pixel dimensions of PNG, GIF, JPEG, or WebP from the file header (no external process). */
+async function readImageSize(filePath: string): Promise<{ w: number; h: number } | undefined> {
+  if (!filePath) return;
+  let fh;
+  try {
+    fh = await open(filePath, "r");
+    const buf = new Uint8Array(65536);
+    const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
+    if (bytesRead < 24) return;
+    const view = new DataView(buf.buffer, buf.byteOffset, bytesRead);
+    // PNG
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+      return { w: view.getUint32(16), h: view.getUint32(20) };
+    }
+    // GIF
+    if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) {
+      return { w: view.getUint16(6, true), h: view.getUint16(8, true) };
+    }
+    // WebP
+    if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 && buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50 && bytesRead >= 30) {
+      const chunk = String.fromCharCode(buf[12], buf[13], buf[14], buf[15]);
+      if (chunk === "VP8X") return { w: 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16)), h: 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16)) };
+      if (chunk === "VP8 " && buf[23] === 0x9d && buf[24] === 0x01 && buf[25] === 0x2a) return { w: view.getUint16(26, true) & 0x3fff, h: view.getUint16(28, true) & 0x3fff };
+      if (chunk === "VP8L" && buf[20] === 0x2f) {
+        const b = view.getUint32(21, true);
+        return { w: (b & 0x3fff) + 1, h: ((b >> 14) & 0x3fff) + 1 };
+      }
+    }
+    // JPEG
+    if (buf[0] === 0xff && buf[1] === 0xd8) {
+      let i = 2;
+      while (i + 9 < bytesRead) {
+        if (buf[i] !== 0xff) { i++; continue; }
+        while (i < bytesRead && buf[i] === 0xff) i++;
+        if (i >= bytesRead) break;
+        const marker = buf[i++];
+        if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+        if (i + 2 > bytesRead) break;
+        const segLen = view.getUint16(i);
+        if (segLen < 2) break;
+        if ((marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) || (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf)) {
+          if (i + 7 <= bytesRead) return { h: view.getUint16(i + 3), w: view.getUint16(i + 5) };
+          break;
+        }
+        i += segLen;
+      }
+    }
+  } catch { /* unreadable or unsupported format */ } finally {
+    await fh?.close().catch(() => {});
+  }
+}
+
+const normMediaKey = (raw: string) => {
+  const noQuery = raw.split(/[?#]/, 1)[0];
+  const m = noQuery.match(/^https?:\/\/([^/]+)(\/.*)$/i);
+  return m ? `//${m[1].toLowerCase()}${decodePath(m[2])}` : decodePath(noQuery);
+};
+
+const WP_SIZE_RE = /(?:-\d+x\d+|-scaled|-rotated|-e\d{10,})(\.[a-z0-9]{2,5})$/i;
+
+function stripWpSize(key: string): string {
+  let out = key;
+  for (let i = 0; i < 2; i++) {
+    const next = out.replace(WP_SIZE_RE, "$1");
+    if (next === out) break;
+    out = next;
+  }
+  return out;
 }
 
 /** `[caption]` (classic editor) as the figure WordPress renders it. */
 export const captions = (html: string) => html.replace(/\[caption[^\]]*\]\s*((?:<a\b[^>]*>\s*)?<img\b[^>]*>(?:\s*<\/a>)?)([\s\S]*?)\[\/caption\]/g,
   (_, img, text) => `<figure>${img}${text.trim() ? `<figcaption>${text.trim()}</figcaption>` : ""}</figure>`);
 
-type AttachmentInfo = { url: string; alt: string; caption: string };
+type AttachmentInfo = { url: string; alt: string; caption: string; lang?: string };
+
+const attFigure = (att: AttachmentInfo, rewrites: Map<string, string>, withCaption = true) =>
+  `<figure class="wp-block-image"><img src="${hee(rewrites.get(att.url) ?? att.url)}" alt="${hee(att.alt)}">${withCaption && att.caption ? `<figcaption>${hee(att.caption)}</figcaption>` : ""}</figure>`;
 
 /** `[gallery ids="1,2,3"]` (classic editor) as a Gutenberg-style figure gallery using parsed attachments. */
-function galleries(html: string, attachments: Map<number, AttachmentInfo>, rewrites: Map<string, string>) {
+function galleries(html: string, attachments: Map<number, AttachmentInfo>, rewrites: Map<string, string>, onAttachment?: (id: number, att: AttachmentInfo) => void) {
   return html.replace(/\[gallery\b([^\]]*)\]/gi, (whole, attrs: string) => {
     const ids = attrs.match(/\bids=["']?([\d,\s]+)["']?/i)?.[1];
     if (!ids) return whole;
+    const cols = Number(attrs.match(/\bcolumns=["']?(\d+)["']?/i)?.[1]);
+    const colsCls = cols >= 1 && cols <= 6 ? ` columns-${cols}` : "";
     const figures: string[] = [];
     for (const raw of ids.split(",")) {
-      const att = attachments.get(Number(raw.trim()));
+      const id = Number(raw.trim());
+      const att = attachments.get(id);
       if (!att) continue;
-      const src = rewrites.get(att.url) ?? att.url;
-      figures.push(`<figure class="wp-block-image"><img src="${hee(src)}" alt="${hee(att.alt)}">${att.caption ? `<figcaption>${hee(att.caption)}</figcaption>` : ""}</figure>`);
+      onAttachment?.(id, att);
+      figures.push(attFigure(att, rewrites));
     }
-    return figures.length ? `<figure class="wp-block-gallery has-nested-images">${figures.join("")}</figure>` : whole;
+    return figures.length ? `<figure class="wp-block-gallery has-nested-images${colsCls}">${figures.join("")}</figure>` : whole;
   });
 }
 
@@ -107,16 +183,16 @@ function scAttr(attrs: string, name: string): string {
 
 /** General rules for classic page-builder shortcodes (WPBakery `[vc_*]` and Shortcodes Ultimate `[su_*]`):
  *  unwrap layout containers, turn accordions/tabs/boxes/buttons/images into plain HTML, leave unknown ones intact. */
-export function builderShortcodes(html: string, attachments = new Map<number, AttachmentInfo>(), rewrites = new Map<string, string>()): string {
+export function builderShortcodes(html: string, attachments = new Map<number, AttachmentInfo>(), rewrites = new Map<string, string>(), onAttachment?: (id: number, att: AttachmentInfo) => void): string {
   if (!/\[(?:vc|su)_/i.test(html)) return html;
   let out = html
     .replace(/\[(?:vc_separator|su_divider)\b[^\]]*\/?\]/gi, "<hr>")
     .replace(/\[vc_single_image\b([^\]]*)\/?\]/gi, (whole, attrs: string) => {
-      const att = attachments.get(Number(scAttr(attrs, "image")));
+      const id = Number(scAttr(attrs, "image"));
+      const att = attachments.get(id);
       if (!att) return whole;
-      const src = rewrites.get(att.url) ?? att.url;
-      const cap = scAttr(attrs, "add_caption") === "yes" && att.caption ? `<figcaption>${hee(att.caption)}</figcaption>` : "";
-      return `<figure class="wp-block-image"><img src="${hee(src)}" alt="${hee(att.alt)}">${cap}</figure>`;
+      onAttachment?.(id, att);
+      return attFigure(att, rewrites, scAttr(attrs, "add_caption") === "yes");
     })
     .replace(/\[vc_btn\b([^\]]*)\/?\]/gi, (_, attrs: string) => {
       const title = scAttr(attrs, "title") || "Link";
@@ -150,14 +226,6 @@ export function builderShortcodes(html: string, attachments = new Map<number, At
   return out;
 }
 
-/** Unhandled WordPress shortcodes left in rendered HTML (outside tags and code blocks). */
-function findShortcodes(html: string): string[] {
-  const plain = html.replace(/<(code|pre)\b[\s\S]*?<\/\1>|<[^>]+>/gi, " ");
-  const out = new Set<string>();
-  for (const m of plain.matchAll(/\[([a-z][a-z0-9_-]*)(?:\s[^\]\n]*)?\/?\]/g)) out.add(`[${m[1]}]`);
-  return [...out];
-}
-
 /** The first embed in it: a block (`wp:embed`, older `wp:core-embed/…`), an `[embed]` shortcode or a video link on its own line. */
 function findEmbed(html: string): { index: number; length: number; url: string } | undefined {
   const m = html.match(/<!--\s*wp:(embed|core-embed\/[\w-]+)\s*(\{[\s\S]*?\})?\s*-->[\s\S]*?<!--\s*\/wp:\1\s*-->|\[embed[^\]]*\]\s*(\S+?)\s*\[\/embed\]|^[ \t]*(?:<p>)?(https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|vimeo\.com)\/[^\s<]+)(?:<\/p>)?[ \t]*$/m);
@@ -172,12 +240,16 @@ function findEmbed(html: string): { index: number; length: number; url: string }
  *  (`%%title%% %%sep%% %%sitename%%`) is the plugin's default: Qino makes its own. */
 function seoMeta(meta: Record<string, string>) {
   const own = (...keys: string[]) => keys.map((key) => meta[key]?.trim()).find((value) => value && !/%[\w-]+%/.test(value)) ?? "";
+  const noindex = meta["_yoast_wpseo_meta-robots-noindex"] === "1" || !!meta.rank_math_robots?.includes("noindex");
+  const nofollow = meta["_yoast_wpseo_meta-robots-nofollow"] === "1" || !!meta.rank_math_robots?.includes("nofollow");
   return {
     title: own("_yoast_wpseo_title", "rank_math_title"),
     description: own("_yoast_wpseo_metadesc", "rank_math_description"),
     shareTitle: own("_yoast_wpseo_opengraph-title", "rank_math_facebook_title"),
     shareDescription: own("_yoast_wpseo_opengraph-description", "rank_math_facebook_description"),
-    noindex: meta["_yoast_wpseo_meta-robots-noindex"] === "1" || !!meta.rank_math_robots?.includes("noindex"),
+    noindex,
+    nofollow,
+    robots: noindex || nofollow ? `${noindex ? "noindex" : "index"}, ${nofollow ? "nofollow" : "follow"}` : "",
   };
 }
 
@@ -324,21 +396,29 @@ function* itemsOf(xml: string): Generator<[string, string]> {
   }
 }
 
-/** Menu entries (`nav_menu_item`) that point at a post or page, with their position and optional parent menu item. */
+/** Menu entries (`nav_menu_item`): page/post references with nesting, plus any unsupported items (`custom`, `taxonomy`) reported separately. */
 function parseWxrMenu(xml: string) {
-  const out: { id: number; order: number; objectId: number; menuParent: number }[] = [];
+  const items: { id: number; order: number; objectId: number; menuParent: number }[] = [];
+  const skipped: { title: string; type: string }[] = [];
   for (const [, block] of itemsOf(xml)) {
     if (tagValue(block, "wp:post_type") !== "nav_menu_item") continue;
+    const status = tagValue(block, "wp:status") || "publish";
+    if (status === "trash" || status === "auto-draft") continue;
     const meta = postMeta(block);
-    if (meta._menu_item_type !== "post_type") continue;
-    out.push({
+    const kind = meta._menu_item_type || "unknown";
+    if (kind !== "post_type") {
+      skipped.push({ title: tagValue(block, "title") || meta._menu_item_url || kind, type: kind });
+      continue;
+    }
+    items.push({
       id: Number(tagValue(block, "wp:post_id")) || 0,
       order: Number(tagValue(block, "wp:menu_order")) || 0,
       objectId: Number(meta._menu_item_object_id) || 0,
       menuParent: Number(meta._menu_item_menu_item_parent) || 0,
     });
   }
-  return out.sort((a, b) => a.order - b.order);
+  items.sort((a, b) => a.order - b.order);
+  return { items, skipped };
 }
 
 type FormField = { name: string; type: string; required: boolean; label: string; options: string[]; autocomplete: string };
@@ -380,16 +460,17 @@ function decodePath(s: string): string {
 
 /** Extract attachment items (`<wp:post_type>attachment</wp:post_type>`) from WXR XML. */
 function parseWxrAttachments(xml: string) {
-  const out = new Map<number, { url: string; file: string; title: string; alt: string; caption: string; description: string }>();
+  const out = new Map<number, { url: string; file: string; title: string; alt: string; caption: string; description: string; lang: string }>();
   for (const [, block] of itemsOf(xml)) {
     if (tagValue(block, "wp:post_type") !== "attachment") continue;
     const url = tagValue(block, "wp:attachment_url");
     const id = Number(tagValue(block, "wp:post_id")) || 0;
     if (!id || !/^https?:\/\//i.test(url) || !URL.canParse(url)) continue;
     const meta = postMeta(block);
+    const lang = block.match(/<category\s+domain="language"\s+nicename="([^"]+)"/i)?.[1] ?? "";
     out.set(id, {
       url, file: meta._wp_attached_file ?? "", title: tagValue(block, "title"), alt: meta._wp_attachment_image_alt ?? "",
-      caption: tagValue(block, "excerpt:encoded"), description: tagValue(block, "content:encoded"),
+      caption: tagValue(block, "excerpt:encoded"), description: tagValue(block, "content:encoded"), lang,
     });
   }
   return out;
@@ -487,18 +568,32 @@ export function parseWxr(xml: string, types = new Set(["post", "page"]), attachm
   return items;
 }
 
+const INTERNAL_POST_TYPES = new Set([
+  "attachment", "nav_menu_item", "revision", "wpcf7_contact_form", "wp_block",
+  "custom_css", "customize_changeset", "oembed_cache", "user_request", "wp_navigation",
+  "wp_template", "wp_template_part", "wp_global_styles", "wp_font_family", "wp_font_face",
+  "acf-field-group", "acf-field", "acf-post-type", "acf-taxonomy", "acf-ui-options-page",
+  "elementor_library", "shop_order", "shop_coupon", "scheduled-action",
+]);
+
 /** Import parsed WXR items under `parentPageId` in the given language. */
 export async function importWxr(
   app: App,
   xml: string,
-  { parentPageId = 1, lang, downloadMedia = false, uploadsDir, replaceSite = false, productCategoryBase = "", userMapping = {} }: {
-    parentPageId?: number; lang?: string; downloadMedia?: boolean; uploadsDir?: string; replaceSite?: boolean; productCategoryBase?: string; userMapping?: Record<string, string>;
+  { parentPageId = 1, lang, downloadMedia = false, uploadsDir, replaceSite = false, layout = "", productCategoryBase = "", userMapping = {} }: {
+    parentPageId?: number; lang?: string; downloadMedia?: boolean; uploadsDir?: string; replaceSite?: boolean; layout?: string; productCategoryBase?: string; userMapping?: Record<string, string>;
   } = {},
 ): Promise<{
   imported: number; products: number; comments: number; terms: number; media: number;
   pageIds: number[]; missingPages: number[]; missingMedia: number[]; missingUsers: number[];
   unknownShortcodes: { pageId: number; title: string; shortcodes: string[] }[];
   skippedWidgets: { pageId: number; title: string; widgets: string[] }[];
+  skippedPostTypes: { type: string; count: number }[];
+  skippedMenuItems: { title: string; type: string }[];
+  lockedPages: { pageId: number; title: string }[];
+  accessConflicts: { pageId: number; title: string; reason: string }[];
+  unrewrittenMedia: { pageId: number; title: string; urls: string[] }[];
+  untranslatedMedia: { pageId: number; title: string; lang: string; attachments: number[] }[];
   unconfiguredLangs: string[];
   customTaxClasses: string[];
 }> {
@@ -517,7 +612,13 @@ export async function importWxr(
     }
   }
   const types = new Set(["post", "page"]);
-  for (const def of defs) if (def.active !== false && def.post_type) types.add(String(def.post_type));
+  for (const def of defs) {
+    if (def.active === false) continue;
+    if (def.post_type) types.add(String(def.post_type));
+    for (const and of def.location ?? []) {
+      for (const rule of and) if (rule.param === "post_type" && rule.operator === "==" && rule.value) types.add(String(rule.value));
+    }
+  }
   // WooCommerce products, where the site has a shop
   const shop = !!app.modules.get("cms.cont.shop.product");
   if (shop) types.add("product").add("product_variation");
@@ -529,12 +630,16 @@ export async function importWxr(
   const blocks = new Map<Node, { assigned: typeof groups; data: Record<string, unknown> }>();
   const cm = cms(app);
   let parent = await cm.node(parentPageId);
+  const chosenLayout = layout && layout.startsWith("cms.layout.") && app.modules.linked(layout) ? layout : "";
+  if (chosenLayout && replaceSite && parent.id === 1 && parent.vs.module !== chosenLayout) await parent.set("module", chosenLayout);
   const targetLang = lang || app.languages.def;
   const hasComments = !!app.modules.get("wp.comments");
+  const hasPassword = !!app.modules.get("wp.password");
   // Contact Form 7 templates, by id and by hash (the shortcode names either)
   const forms = new Map<string, string>();
   // Synced reusable blocks (`wp_block`), by original post id
   const reusables = new Map<number, { slug: string; title: string; rawContent: string }>();
+  const skippedTypeCounts = new Map<string, number>();
   const hasForm = !!app.modules.get("cms.cont.form");
   const hasReusable = !!app.modules.get("cms.cont.wp.reusable");
   for (const [, block] of itemsOf(xml)) {
@@ -547,6 +652,9 @@ export async function importWxr(
     } else if (pt === "wp_block") {
       const id = Number(tagValue(block, "wp:post_id")) || 0;
       if (id) reusables.set(id, { slug: tagValue(block, "wp:post_name"), title: tagValue(block, "title"), rawContent: tagValue(block, "content:encoded") });
+    } else if (pt && !types.has(pt) && !INTERNAL_POST_TYPES.has(pt)) {
+      const status = tagValue(block, "wp:status") || "draft";
+      if (status !== "trash" && status !== "auto-draft") skippedTypeCounts.set(pt, (skippedTypeCounts.get(pt) ?? 0) + 1);
     }
   }
   // the WordPress site title and tagline, unless the site has them already
@@ -600,7 +708,8 @@ export async function importWxr(
   };
   const createNode = async (owner: Node, fields: Record<string, unknown> = {}): Promise<Node> => {
     const type = String(fields.type ?? "p");
-    if (type === "p" && "childXML" in owner.settings) return owner.createChild(fields);
+    const pageMod = type === "p" && chosenLayout && !fields.module ? { module: chosenLayout } : {};
+    if (type === "p" && "childXML" in owner.settings) return owner.createChild({ ...pageMod, ...fields });
     dirtyParents.add(owner.id);
     const key = `${owner.id}:${type}`;
     let nextSort = sortSeq.get(key);
@@ -616,6 +725,7 @@ export async function importWxr(
       type,
       searchable: owner.vs.searchable,
       visible: true,
+      ...pageMod,
       ...fields,
       sort: nextSort,
     };
@@ -641,6 +751,16 @@ export async function importWxr(
 
   // Optional attachment import into Qino dbFiles (from local `uploadsDir` or remote `downloadMedia`).
   const urlRewrites = new Map<string, string>();
+  const mediaByKey = new Map<string, { local: string; w: number; h: number }>();
+  const mediaByLocal = new Map<string, { w: number; h: number }>();
+  const registerMedia = async (origUrl: string, stored: { url: () => Promise<string>; path: string; mime?: string }) => {
+    const local = await stored.url();
+    urlRewrites.set(origUrl, local);
+    const dims = stored.mime?.startsWith("image/") ? await readImageSize(stored.path) : undefined;
+    const entry = { local, w: dims?.w ?? 0, h: dims?.h ?? 0 };
+    mediaByKey.set(normMediaKey(origUrl), entry);
+    if (entry.w && entry.h) mediaByLocal.set(local, { w: entry.w, h: entry.h });
+  };
   const fileByOrigId = new Map<number, number>();
   let mediaCount = 0;
   const uploadsRoot = uploadsDir ? resolve(uploadsDir) : "";
@@ -657,7 +777,7 @@ export async function importWxr(
           const existingFileId = prevMedia.get(origId);
           if (existingFileId) {
             const stored = await app.dbFiles.file(existingFileId);
-            urlRewrites.set(att.url, await stored.url());
+            await registerMedia(att.url, stored);
             fileByOrigId.set(origId, existingFileId);
             continue;
           }
@@ -683,7 +803,7 @@ export async function importWxr(
             });
           }
           await remember("media", origId, stored.id);
-          urlRewrites.set(att.url, await stored.url());
+          await registerMedia(att.url, stored);
           fileByOrigId.set(origId, stored.id);
           mediaCount++;
         }
@@ -774,33 +894,125 @@ export async function importWxr(
   const pageIds = new Set<number>();
   const unknownShortcodes = new Map<number, { title: string; shortcodes: Set<string> }>();
   const skippedWidgets = new Map<number, { title: string; widgets: Set<string> }>();
-  const recordShortcodes = (pageId: number, title: string, html: string) => {
-    const found = findShortcodes(html);
-    if (!found.length) return;
-    const entry = unknownShortcodes.getOrInsertComputed(pageId, () => ({ title, shortcodes: new Set() }));
-    for (const sc of found) entry.shortcodes.add(sc);
+  const lockedPages: { pageId: number; title: string }[] = [];
+  const accessConflicts: { pageId: number; title: string; reason: string }[] = [];
+  const unrewrittenMedia = new Map<number, { title: string; urls: Set<string> }>();
+  const untranslatedMedia = new Map<string, { pageId: number; title: string; lang: string; attachments: Set<number> }>();
+  const attachmentLangs = new Map<number, string>();
+  const trackAttachment = (pageId: number, title: string, lang: string) => (id: number, att: AttachmentInfo) => {
+    if (!att.alt && !att.caption) return;
+    const attLang = att.lang || attachmentLangs.get(id);
+    if (!attLang) { attachmentLangs.set(id, lang); return; }
+    if (attLang === lang) return;
+    untranslatedMedia.getOrInsertComputed(`${pageId}:${lang}`, () => ({ pageId, title, lang, attachments: new Set() })).attachments.add(id);
+  };
+  const markShortcodes = (pageId: number, title: string, raw: string) => {
+    const { html, shortcodes } = processShortcodes(raw);
+    if (shortcodes.length) {
+      const entry = unknownShortcodes.getOrInsertComputed(pageId, () => ({ title, shortcodes: new Set() }));
+      for (const sc of shortcodes) entry.shortcodes.add(sc);
+    }
+    return html;
+  };
+  const isItemPublic = (it: WxrItem) => it.status === "publish" || it.status === "future";
+  const groupItems = new Map<string, WxrItem[]>();
+  for (const it of ordered) {
+    const itLang = app.languages.all.includes(it.lang) ? it.lang : targetLang;
+    if (itLang === it.lang && it.translations) groupItems.getOrInsertComputed(it.translations, () => []).push(it);
+  }
+  const resolveProtection = (list: WxrItem[]) => {
+    const hasPrivate = list.some((it) => !isItemPublic(it));
+    const hasPublicNoPw = list.some((it) => isItemPublic(it) && !it.password);
+    const passwords = [...new Set(list.map((it) => it.password).filter(Boolean))];
+    const multiPw = passwords.length > 1;
+    const hasPw = passwords.length > 0;
+    const lockedWithoutModule = hasPw && !hasPassword;
+    const isPrivate = hasPrivate || multiPw || lockedWithoutModule;
+    const conflict = multiPw
+      ? "conflicting passwords across translations"
+      : hasPrivate && (hasPublicNoPw || hasPw)
+        ? "mixed public and private translations"
+        : hasPw && hasPublicNoPw
+          ? "mixed public and password-protected translations"
+          : "";
+    return { isPrivate, password: !multiPw && hasPw ? passwords[0] : "", lockedWithoutModule, conflict };
+  };
+  const tightenProtection = async (page: Node, prot: ReturnType<typeof resolveProtection>, title: string) => {
+    if (prot.conflict && !accessConflicts.some((c) => c.pageId === page.id)) {
+      accessConflicts.push({ pageId: page.id, title, reason: prot.conflict });
+    }
+    if (prot.isPrivate) {
+      if (Number(page.vs.access) > 0) await page.set("access", 0);
+      if (page.vs.visible) await page.set("visible", false);
+      if (prot.lockedWithoutModule && !lockedPages.some((p) => p.pageId === page.id)) lockedPages.push({ pageId: page.id, title });
+      return;
+    }
+    // Never loosen an existing private page (`access === 0`) or clear an existing password on re-import.
+    if (prot.password && hasPassword && Number(page.vs.access) > 0) {
+      const cur = await app.db.row`SELECT password_hash FROM wp_page_password WHERE page_id = ${page.id}`;
+      if (!cur || !await pwVerify(prot.password, String(cur.password_hash))) await setPagePassword(app, page.id, prot.password);
+    }
   };
   const unconfiguredLangs = [...new Set(all.map((it) => it.lang).filter((l) => l && !app.languages.all.includes(l)))].sort();
   let importedCount = 0;
   let commentCount = 0;
   let termCount = 0;
 
-  // the longest known address at the start of a URL: "?w=300", a full stop or "[/embed]" may follow it
+  // Match exact, scheme-switched (http/https), percent-decoded umlaut, and WP resized (-300x200 / -scaled) media URLs.
   const localUrl = (found: string) => {
-    for (let end = found.length; end > 8; end--) {
-      const local = urlRewrites.get(found.slice(0, end));
-      if (local) return local + found.slice(end);
-    }
+    const clean = found.replace(/[.,;:!?)\]]+$/, "");
+    const trail = found.slice(clean.length);
+    const qIdx = clean.search(/[?#]/);
+    const basePart = qIdx >= 0 ? clean.slice(0, qIdx) : clean;
+    const suffix = (qIdx >= 0 ? clean.slice(qIdx) : "") + trail;
+    const key = normMediaKey(basePart);
+    const hit = mediaByKey.get(key) ?? mediaByKey.get(stripWpSize(key));
+    if (hit) return hit.local + suffix;
     return found;
   };
-  const baseHrefRe = isBaseHttp
-    ? new RegExp(`(href=["'])${RegExp.escape(baseNoSlash)}(?:/(?!wp-content/)([^"'#?]*)|(?=["'#?]))`, "g")
+  const baseHostPath = isBaseHttp ? baseNoSlash.replace(/^https?:\/\//i, "") : "";
+  const baseHrefRe = baseHostPath
+    ? new RegExp(`(href=["'])https?:\\/\\/${RegExp.escape(baseHostPath)}(?:\\/(?!wp-content\\/)([^"'#?]*)|(?=["'#?]))`, "gi")
     : null;
+  const oldUploadsRe = baseHostPath
+    ? new RegExp(`https?:\\/\\/${RegExp.escape(baseHostPath)}\\/wp-content\\/uploads\\/[^\\s"'<>]+`, "gi")
+    : null;
+  const recordUnrewrittenMedia = (pageId: number, title: string, html: string) => {
+    if (!oldUploadsRe || !html.includes("wp-content/uploads/")) return;
+    for (const m of html.matchAll(oldUploadsRe)) {
+      const entry = unrewrittenMedia.getOrInsertComputed(pageId, () => ({ title, urls: new Set() }));
+      entry.urls.add(m[0]);
+    }
+  };
+  const fixImgDimensions = (html: string) => !mediaByLocal.size || !html.includes("<img") ? html : html.replace(/<img\b([^>]*)>/gi, (whole, attrs: string) => {
+    const src = attrs.match(/\bsrc=["']([^"']+)["']/i)?.[1]?.split(/[?#]/, 1)[0];
+    if (!src) return whole;
+    const nat = mediaByLocal.get(src);
+    if (!nat) return whole;
+    const wMatch = attrs.match(/\bwidth=(["']?)(\d+)\1/i);
+    const hMatch = attrs.match(/\bheight=(["']?)(\d+)\1/i);
+    if (!wMatch || !hMatch) return whole;
+    const w = Number(wMatch[2]), h = Number(hMatch[2]);
+    if (!w || !h) return whole;
+    const natRatio = nat.w / nat.h;
+    const distorted = Math.abs(w / h - natRatio) / natRatio > 0.05;
+    if (!distorted && w <= nat.w) return whole;
+    const newW = w > nat.w ? nat.w : w;
+    const newH = w > nat.w ? nat.h : Math.round(newW * nat.h / nat.w);
+    return `<img${attrs
+      .replace(/\bwidth=(["']?)\d+\1/i, `width="${newW}"`)
+      .replace(/\bheight=(["']?)\d+\1/i, `height="${newH}"`)}>`;
+  });
   const rewriteUrls = (html: string) => {
     let out = html;
-    if (urlRewrites.size && out.includes("http")) out = out.replace(/https?:\/\/[^\s"'<>]+/gi, localUrl);
+    if (mediaByKey.size && out.includes("http")) out = out.replace(/https?:\/\/[^\s"'<>]+/gi, localUrl);
     if (baseHrefRe) out = out.replace(baseHrefRe, (_, attr, path) => `${attr}/${path ?? ""}`);
-    return out;
+    return fixImgDimensions(out);
+  };
+  const formatHtml = (raw: string, onAttachment?: (id: number, att: AttachmentInfo) => void) => {
+    const isGutenberg = /<!--\s*wp:/.test(raw);
+    const cleaned = galleries(captions(builderShortcodes(cleanGutenbergHtml(raw), attachments, urlRewrites, onAttachment)), attachments, urlRewrites, onAttachment);
+    return isGutenberg ? cleaned : classicHtml(cleaned);
   };
 
   const ITEM_BATCH = 50;
@@ -812,14 +1024,16 @@ export async function importWxr(
     const batch = ordered.slice(batchStart, batchStart + ITEM_BATCH);
     await runBatch(async () => {
       for (const item of batch) {
-        const isPublishedOrFuture = item.status === "publish" || item.status === "future";
-        const visible = isPublishedOrFuture && item.type !== "post";
+        const isPublishedOrFuture = isItemPublic(item);
         const targetParent = (item.origParent && pageByOrigId.get(item.origParent)) || parent;
         const lang = app.languages.all.includes(item.lang) ? item.lang : targetLang;
         const group = lang === item.lang && item.translations;
+        const prot = resolveProtection(group ? groupItems.get(group)! : [item]);
+        const visible = !prot.isPrivate && item.type !== "post";
         const existingId = item.origId ? prevPage.get(item.origId) : undefined;
         if (existingId) {
           const existing = await cm.node(existingId);
+          await tightenProtection(existing, prot, item.title);
           if (group && !translated.has(group)) {
             translated.set(group, existing);
             const flex = await existing.cont("main", "cms.cont.flexible");
@@ -874,11 +1088,13 @@ export async function importWxr(
           empty.push(item);
         }
         const page = original ?? await createNode(targetParent, {
-          access: isPublishedOrFuture ? 1 : 0,
+          access: prot.isPrivate ? 0 : 1,
           visible,
           online_start: item.pubDate || 0,
-          searchable: isPublishedOrFuture && !item.password && !seo.noindex,
+          searchable: isPublishedOrFuture && !seo.noindex,
+          ...(seo.robots && { settings: { wp_robots: seo.robots } }),
         });
+        if (original && seo.robots && !page.settings.wp_robots()) await page.settings.wp_robots(seo.robots);
         if (group && !original) translated.set(group, page);
         if (item.origId) pageByOrigId.set(item.origId, page);
         if (!original) pageOf.set(item, page);
@@ -887,12 +1103,12 @@ export async function importWxr(
           const entry = skippedWidgets.getOrInsertComputed(page.id, () => ({ title: item.title, widgets: new Set() }));
           for (const w of item.skippedWidgets) entry.widgets.add(w);
         }
-        if (item.password && !original) await setPagePassword(app, page.id, item.password);
+        await tightenProtection(page, prot, item.title);
         await page.title(lang, item.title);
         if (item.slug) {
           // an address the site uses already stays its own: the page keeps the generated one (unless it replaces its holder, below)
           const slug = decodePath(item.slug);
-          const prefix = targetParent !== parent ? (await targetParent.urlSeo(lang)).replace(/\/+$/, "") : lang;
+          const prefix = targetParent.id !== parent.id ? (await targetParent.urlSeo(lang)).replace(/\/+$/, "") : lang;
           const url = `${prefix || lang}/${slug}`;
           const holder = Number(await app.db.one`SELECT page_id FROM page_url WHERE url = ${url} AND page_id <> ${page.id}`);
           if (holder) taken.getOrInsertComputed(page, () => []).push({ lang, url, holder });
@@ -927,13 +1143,19 @@ export async function importWxr(
             date ? `<time datetime="${date.toISOString()}">${hee(date.toLocaleDateString(lang, { dateStyle: "long" }))}</time>` : "",
             authorName ? hee(authorName) : "",
           ].filter(Boolean).join(" · ") : "";
-          let heading = `<h1>${hee(item.title)}</h1>` + (byline ? `<p>${byline}</p>` : "");
+          const titleHidden = item.meta["site-post-title"] === "disabled"
+            || item.meta["ast-banner-title-visibility"] === "disabled"
+            || item.meta["ast-title-bar-display"] === "disabled"
+            || item.meta["_generate-disable-headline"] === "true"
+            || item.meta["_kad_post_title"] === "hide";
+          let heading = (titleHidden ? "" : `<h1>${hee(item.title)}</h1>`) + (byline ? `<p>${byline}</p>` : "");
           // a WXR of our own export carries that title already
           const own = new RegExp(`^\\s*${RegExp.escape(`<h1>${hee(item.title)}</h1>`)}(\\s*<p><time [^>]*>[^<]*</time>(?: · [^<]*)?</p>)?`);
+          const onAtt = trackAttachment(page.id, item.title, lang);
           const addReusable = async (refId: number) => {
             const src = reusables.get(refId);
             if (!src) return;
-            const html = rewriteUrls(galleries(captions(builderShortcodes(cleanGutenbergHtml(src.rawContent), attachments, urlRewrites)), attachments, urlRewrites));
+            const html = markShortcodes(page.id, item.title, rewriteUrls(formatHtml(src.rawContent, onAtt)));
             if (!hasReusable) return addText(html);
             if (original) {
               const existing = pageReusables[reusableNext++];
@@ -985,11 +1207,11 @@ export async function importWxr(
               else if (/^https?:\/\//.test(embed.url)) await addText(`<p><a href="${hee(embed.url)}">${hee(embed.url)}</a></p>`);
               return addText(raw.slice(embed.index + embed.length));
             }
-            let body = heading + galleries(captions(builderShortcodes(cleanGutenbergHtml(raw), attachments, urlRewrites)), attachments, urlRewrites).replace(heading ? own : /^$/, "");
+            let body = heading + formatHtml(raw, onAtt).replace(heading ? own : /^$/, "");
             if (!body.replace(/<p>\s*<\/p>/g, "").trim()) return;
             heading = "";
-            body = rewriteUrls(body);
-            recordShortcodes(page.id, item.title, body);
+            body = markShortcodes(page.id, item.title, rewriteUrls(body));
+            recordUnrewrittenMedia(page.id, item.title, body);
             // top level: a section, the shape of a page in cms.layout.standard.2 (gives the content its width)
             let textBlock = original && texts[next++];
             if (!textBlock) {
@@ -1058,7 +1280,7 @@ export async function importWxr(
         }
         const thumbFileId = item.thumbnailId ? fileByOrigId.get(item.thumbnailId) : undefined;
         if (thumbFileId && !original) {
-          await page.addFile(await app.dbFiles.file(thumbFileId), "img");
+          await page.addFile(await app.dbFiles.file(thumbFileId), "image");
         }
         const authorId = item.author ? users.get(authors.get(item.author)?.id ?? 0) : undefined;
         if (item.sticky || authorId) {
@@ -1108,7 +1330,7 @@ export async function importWxr(
     }
   };
   // the WordPress menu: what it lists is shown in the navigation, in its order (and menu-defined nesting); the rest is not
-  const rawMenu = parseWxrMenu(xml);
+  const { items: rawMenu, skipped: skippedMenuItems } = parseWxrMenu(xml);
   const menuPageByItemId = new Map<number, Node>();
   for (const entry of rawMenu) {
     const p = pageByOrigId.get(entry.objectId);
@@ -1119,7 +1341,7 @@ export async function importWxr(
     const inMenu = new Set(menu.map((x) => x.page));
     for (const page of pageByOrigId.values()) if (page.vs.visible && !inMenu.has(page) && pageIds.has(page.id)) await page.set("visible", false);
     for (const { entry, page } of menu) {
-      await page.set("visible", true);
+      if (Number(page.vs.access) > 0) await page.set("visible", true);
       const menuParent = entry.menuParent ? menuPageByItemId.get(entry.menuParent) : undefined;
       if (menuParent && menuParent !== page && Number(page.vs.basis) === parent.id) {
         await (await cm.node(menuParent.id)).insertBefore(page);
@@ -1137,6 +1359,35 @@ export async function importWxr(
         if (!page) continue;
         await app.db.exec`UPDATE page_redirect SET redirect = ${String(page.id)} WHERE redirect = ${String(sibling.id)}`;
         await reclaimUrls(sibling, page);
+      }
+    }
+  }
+  // full-site migration: replace matching starter service pages (e.g. Imprint, Privacy) with imported non-menu pages
+  if (replaceSite) {
+    const service = await cm.nodeByPath(["service"]);
+    if (service) {
+      const inMenu = new Set(menu.map((x) => x.page));
+      const byServiceTitle = new Map<string, Node>();
+      for (const [it, p] of pageOf) {
+        if (it.type !== "page" || !pageIds.has(p.id) || inMenu.has(p) || Number(p.vs.basis) !== parent.id) continue;
+        for (const l of pageLangs.get(p) ?? [targetLang]) {
+          const t = String(await p.title(l) ?? "").trim().toLowerCase();
+          if (t) byServiceTitle.set(t, p);
+        }
+      }
+      for (const svc of (await service.children({ type: "p" })).values()) {
+        if (!svc.vs.visible || pageIds.has(svc.id)) continue;
+        let match: Node | undefined;
+        for (const l of app.languages.all) {
+          const t = String(await svc.title(l) ?? "").trim().toLowerCase();
+          if (t && byServiceTitle.has(t)) { match = byServiceTitle.get(t); break; }
+        }
+        if (!match) continue;
+        await svc.set("visible", false);
+        await match.set("visible", true);
+        await service.insertBefore(match, svc);
+        await app.db.exec`UPDATE page_redirect SET redirect = ${String(match.id)} WHERE redirect = ${String(svc.id)}`;
+        await reclaimUrls(svc, match);
       }
     }
   }
@@ -1183,13 +1434,19 @@ export async function importWxr(
           }
         });
       }
+      // clear content blocks under home (e.g. cms.cont.wp.blog) so their cached #parent points at the fresh home node
+      const clearConts = async (n: Node) => {
+        for (const c of await n.conts()) await clearConts(c);
+        if (n !== home) cm.clearCache(n.id);
+      };
+      await clearConts(home);
       dirtyParents.add(parent.id);
       dirtyParents.add(home.id);
     }
   }
   const productRes = shop
     ? await importProducts(app, all.filter(isProduct), {
-      parent, lang: targetLang, files: fileByOrigId, attachments, urlRewrites, bySlug, replaceSite, productCategoryBase, keepLink, rewriteUrls, recordShortcodes, createContFast, prevProduct, prevVariation, remember,
+      parent, lang: targetLang, files: fileByOrigId, attachments, urlRewrites, bySlug, replaceSite, chosenLayout, productCategoryBase, keepLink, rewriteUrls, formatHtml, markShortcodes, createContFast, prevProduct, prevVariation, remember,
     })
     : { count: 0, reviews: 0, customTaxClasses: [] };
   commentCount += productRes.reviews;
@@ -1197,6 +1454,7 @@ export async function importWxr(
   const missingPages = new Set<number>();
   const missingMedia = new Set<number>();
   const missingUsers = new Set<number>();
+  const hasAcfCont = !!app.modules.get("cms.cont.wp.acf");
   if (groups.length) {
     const pages = new Map(Array.from(pageByOrigId, ([id, page]) => [id, page.id]));
     const ids = { pages, missingPages, users, missingUsers, terms, media: fileByOrigId, missingMedia };
@@ -1209,16 +1467,30 @@ export async function importWxr(
     for (const [item, page] of pageOf) {
       for (const group of groups) {
         const values = fromMeta(group.fields, item.meta, "", ids);
-        if (Object.keys(values).length) await setPageFields(app, page.id, group.key, values);
+        if (!Object.keys(values).length) continue;
+        await setPageFields(app, page.id, group.key, values);
+        // Attach a public display block for page-level ACF groups (matching post_type, not block/options-only) unless already present.
+        if (hasAcfCont && matches(group.location, { post_type: item.type })) {
+          const flex = await page.cont("main", "cms.cont.flexible");
+          const existing = [...(await flex.conts()).values()].some((c) => c.vs.module === "cms.cont.wp.acf" && c.settings.group() === group.key);
+          if (!existing) await flex.createCont({ module: "cms.cont.wp.acf", settings: { group: group.key } });
+        }
       }
     }
   }
   await clearDirtyParents();
+  invalidateCache(app);
   return {
     imported: importedCount, products, comments: commentCount, terms: termCount, media: mediaCount,
     pageIds: [...pageIds], missingPages: [...missingPages], missingMedia: [...missingMedia], missingUsers: [...missingUsers],
     unknownShortcodes: [...unknownShortcodes.entries()].map(([pageId, entry]) => ({ pageId, title: entry.title, shortcodes: [...entry.shortcodes] })),
     skippedWidgets: [...skippedWidgets.entries()].map(([pageId, entry]) => ({ pageId, title: entry.title, widgets: [...entry.widgets] })),
+    skippedPostTypes: [...skippedTypeCounts.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([type, count]) => ({ type, count })),
+    skippedMenuItems,
+    lockedPages,
+    accessConflicts,
+    unrewrittenMedia: [...unrewrittenMedia.entries()].map(([pageId, entry]) => ({ pageId, title: entry.title, urls: [...entry.urls] })),
+    untranslatedMedia: [...untranslatedMedia.values()].map((entry) => ({ pageId: entry.pageId, title: entry.title, lang: entry.lang, attachments: [...entry.attachments] })),
     unconfiguredLangs,
     customTaxClasses: productRes.customTaxClasses,
   };
@@ -1235,17 +1507,19 @@ async function titled(parent: Node, title: string, lang: string): Promise<Node |
 /** WooCommerce products into the site's first product list, else onto a page "Shop"; variations become
  *  variants, categories and tags terms. WooCommerce's default units: kg and cm. */
 async function importProducts(app: App, items: WxrItem[], {
-  parent, lang, files, attachments, urlRewrites, bySlug, replaceSite, productCategoryBase, keepLink, rewriteUrls, recordShortcodes, createContFast, prevProduct, prevVariation, remember,
+  parent, lang, files, attachments, urlRewrites, bySlug, replaceSite, chosenLayout, productCategoryBase, keepLink, rewriteUrls, formatHtml, markShortcodes, createContFast, prevProduct, prevVariation, remember,
 }: {
   parent: Node; lang: string; files: Map<number, number>;
   attachments: Map<number, { url: string; alt: string; caption: string }>;
   urlRewrites: Map<string, string>;
   bySlug: Map<string, number>;
   replaceSite: boolean;
+  chosenLayout: string;
   productCategoryBase: string;
   keepLink: (item: WxrItem, node: Node) => Promise<void>;
   rewriteUrls: (html: string) => string;
-  recordShortcodes: (pageId: number, title: string, html: string) => void;
+  formatHtml: (raw: string) => string;
+  markShortcodes: (pageId: number, title: string, html: string) => string;
   createContFast: (owner: Node, fields?: Record<string, unknown>) => Promise<Node>;
   prevProduct: Map<number, number>;
   prevVariation: Map<number, number>;
@@ -1254,7 +1528,7 @@ async function importProducts(app: App, items: WxrItem[], {
   if (!items.some((item) => item.type === "product")) return { count: 0, reviews: 0, customTaxClasses: [] };
   let list = await cms(app).nodeByModule("cms.cont.shop.category");
   if (!list) {
-    const page = await titled(parent, "Shop", lang) ?? await parent.createChild({ access: 1, visible: true, searchable: true });
+    const page = await titled(parent, "Shop", lang) ?? await parent.createChild({ access: 1, visible: true, searchable: true, ...(chosenLayout && { module: chosenLayout }) });
     if (!await page.title(lang)) await page.title(lang, "Shop");
     list = await (await (await page.cont("main", "cms.cont.flexible")).createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.shop.category");
   }
@@ -1290,18 +1564,23 @@ async function importProducts(app: App, items: WxrItem[], {
     const slice = prodItems.slice(i, i + PROD_BATCH);
     await runBatch(async () => {
       for (const item of slice) {
+        const published = item.status === "publish";
         const prevId = item.origId ? prevProduct.get(item.origId) : undefined;
         if (prevId) {
-          byOrigId.set(item.origId, await cms(app).node(prevId));
+          const existing = await cms(app).node(prevId);
+          if (!published) {
+            if (Number(existing.vs.access) > 0) await existing.set("access", 0);
+            if (existing.vs.visible) await existing.set("visible", false);
+          }
+          byOrigId.set(item.origId, existing);
           continue;
         }
-        const published = item.status === "publish";
         const hiddenCatalog = published && item.visibility.includes("exclude-from-catalog");
         const searchable = published && !item.visibility.includes("exclude-from-search");
         let node: Node;
         let linkTarget: Node;
         if (hiddenCatalog) {
-          const hiddenPage = await shopPage.createChild({ access: 1, visible: false, searchable });
+          const hiddenPage = await shopPage.createChild({ access: 1, visible: false, searchable, ...(chosenLayout && { module: chosenLayout }) });
           await hiddenPage.title(lang, item.title);
           if (item.slug) {
             const url = `${(await shopPage.urlSeo(lang)).replace(/\/+$/, "") || lang}/${decodePath(item.slug)}`;
@@ -1316,26 +1595,19 @@ async function importProducts(app: App, items: WxrItem[], {
           linkTarget = node;
         }
         await node.title(lang, item.title);
-        const galleryIds = (item.meta._product_image_gallery ?? "").split(",").map((v) => Number(v.trim())).filter((id) => id && id !== item.thumbnailId);
-        const galleryFigures: string[] = [];
-        for (const gid of galleryIds) {
-          const att = attachments.get(gid);
-          if (!att) continue;
-          const src = urlRewrites.get(att.url) ?? att.url;
-          galleryFigures.push(`<figure class="wp-block-image"><img src="${hee(src)}" alt="${hee(att.alt)}">${att.caption ? `<figcaption>${hee(att.caption)}</figcaption>` : ""}</figure>`);
-        }
-        const parts = [item.excerpt, item.content].map((h) => rewriteUrls(galleries(captions(builderShortcodes(cleanGutenbergHtml(withoutWoo(h)), attachments, urlRewrites)), attachments, urlRewrites))).filter(Boolean);
+        const galleryFigures = (item.meta._product_image_gallery ?? "").split(",")
+          .map((v) => Number(v.trim())).filter((id) => id && id !== item.thumbnailId)
+          .map((id) => attachments.get(id)).filter((att): att is AttachmentInfo => !!att)
+          .map((att) => attFigure(att, urlRewrites));
+        const parts = [item.excerpt, item.rawContent].map((h) => rewriteUrls(formatHtml(withoutWoo(h)))).filter(Boolean);
         if (galleryFigures.length) parts.push(`<figure class="wp-block-gallery has-nested-images">${galleryFigures.join("")}</figure>`);
         const text = parts.join("\n");
-        if (text) {
-          recordShortcodes(node.id, item.title, text);
-          await node.text("main", lang, text);
-        }
+        if (text) await node.text("main", lang, markShortcodes(node.id, item.title, text));
         await app.db.table("shop_product").ensure({ id: node.id, price: price(item.meta), ...sizes(item.meta) });
         const taxClass = (item.meta._tax_class ?? "").trim();
         if (taxClass && taxClass !== "parent" && taxClass !== "standard") customTaxClasses.add(taxClass);
         const file = files.get(item.thumbnailId);
-        if (file) await node.addFile(await app.dbFiles.file(file), "img");
+        if (file) await node.addFile(await app.dbFiles.file(file), "image");
         // its categories and tags
         for (const term of item.terms) {
           if (term.taxonomy !== "product_cat" && term.taxonomy !== "product_tag") continue;

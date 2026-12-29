@@ -1,0 +1,38 @@
+<div id=container class=wp-layout
+  data-container="{{cms.layout.wp.1.container}}"
+  data-sidebar="{{cms.layout.wp.1.sidebar}}"
+  data-sticky="{{cms.layout.wp.1.stickyHeader}}"
+  data-tagline="{{cms.layout.wp.1.showTagline}}"
+  data-foot-cols="{{cms.layout.wp.1.footerColumns}}">
+  <a class=-skip href=#content>{{cms.layout.wp.1.skip}}</a>
+  <header id=head>
+    <div class="u2-width u2-flex -bar">
+      <div class=-brand>
+        <a href="/" class=-logo>{{identity.brand.logo}}<span>{{identity.name|Home}}</span></a>
+        <p class=-tagline>{{identity.description}}</p>
+      </div>
+      <button type=button class="u2-unstyle -open" popovertarget=head-nav aria-label="{{cms.layout.wp.1.menu}}">
+        <svg viewBox="0 0 24 24" width=22 height=22 aria-hidden=true><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+        <span>{{cms.layout.wp.1.menu}}</span>
+      </button>
+      <div id=head-nav popover>
+        <button type=button class="u2-unstyle -close" popovertarget=head-nav popovertargetaction=hide>{{cms.layout.wp.1.close}}</button>
+        <cms-cont name=nav module=cms.cont.nav node=layout />
+      </div>
+      <cms-cont name=lang module=cms.cont.lang.choose node=layout />
+    </div>
+  </header>
+  <div id=body>
+    <main id=content tabindex=-1><cms-cont name=main /></main>
+    <aside id=sidebar aria-label="{{cms.layout.wp.1.sidebarLabel}}"><cms-cont name=sidebar node=layout /></aside>
+  </div>
+  <footer id=foot>
+    <div class="u2-width -cols"><cms-cont name=foot node=layout /></div>
+    <div class=-bar>
+      <div class="u2-width u2-flex -Between">
+        <p class=-copy>© {{cms.layout.wp.1.year}} {{identity.name|Home}}</p>
+        <div class=-bar-extra cms-text=foot_bar node=layout if></div>
+      </div>
+    </div>
+  </footer>
+</div>
