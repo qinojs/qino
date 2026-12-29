@@ -98,7 +98,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
     added: () => sign("add_circle", "+", t`New`),
     title: (old) => sign("edit", "✎", t`Renamed, was “${old}”`, true),
     description: () => sign("notes", "≡", t`Description changed`),
-    answer: (_, now) => sign("reply", "↩", t`Answer: ${now || "–"}`, true),
+    answer: async (_, now) => html`<br>${await sign("reply", "↩", t`Answer`)} <small>${now || "–"}</small>`,
     start: (old, now) => sign("start", "↦", t`From: ${day(old)} → ${day(now)}`, true),
     due: (old, now) => sign("event", "📅", t`Due: ${day(old)} → ${day(now)}`, true),
     repeat: () => sign("repeat", "↻", t`Repeat changed`),
@@ -113,7 +113,8 @@ async function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   const again = await t`Restore`;
   const undo = html`<button type=button class=u2-unstyle title="${again}" aria-label="${again}"><u2-ico inline icon=restore_from_trash>↶</u2-ico></button>`;
   const told = await Promise.all(list.map(async (changes) => {
-    const what = await Promise.all(changes.toReversed().map((one) => tell[one.field]?.(one.old, one.new)));
+    const [answers, others] = [true, false].map((is) => changes.toReversed().filter((one) => (one.field === "answer") === is));
+    const what = await Promise.all([...others, ...answers].map((one) => tell[one.field]?.(one.old, one.new))); // an answer is on a line of its own, below
     return { changes, what: what.filter(Boolean).join(" "), fresh: changes[0].time > last };
   }));
   const by = ({ usr_id, time }: Recent) => html`<small>${names.get(usr_id)} ${u2.el.time(time)}</small>`;

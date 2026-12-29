@@ -37,6 +37,13 @@ test("what last changed, what belongs together in one line, a deleted one to res
     for (const [usr_id, field] of [[8, "description"], [8, "parent_id"], [7, "repeat"]]) await app.db.table("task_log").insert({ task_id: b, usr_id, time, field, old: "", new: "1" });
     const both = await render(7);
     assertEquals([both.split("<li").length - 1, /"Description changed".*"Moved"/.test(both)], [2, true]);
+    // an answer is on a line of its own, below what else happened
+    await app.db.exec`DELETE FROM task_log`;
+    for (const [field, now] of [["done", "1"], ["answer", "<later>"]]) await app.db.table("task_log").insert({ task_id: b, usr_id: 7, time, field, old: "", new: now });
+    const answered = await render(7);
+    assertEquals(/title="Done".*<br><u2-ico [^>]*title="Answer"[^>]*>↩<\/u2-ico> <small>&lt;later&gt;<\/small>/.test(answered), true);
+    await app.db.exec`DELETE FROM task_log`;
+    for (const [usr_id, field] of [[8, "description"], [8, "parent_id"], [7, "repeat"]]) await app.db.table("task_log").insert({ task_id: b, usr_id, time, field, old: "", new: "1" });
     // what someone else did since the last visit is above a line, one's own is no news; it stays while the visit goes on
     seen = { at: time - 7200, since: 0 };
     await app.db.exec`UPDATE task_log SET time = ${time - 9000} WHERE field = ${"repeat"}`;

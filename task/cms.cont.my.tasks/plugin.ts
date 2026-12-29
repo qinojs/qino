@@ -136,10 +136,11 @@ export async function list(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<
     done: await t`Done`, title: await t`Title`, due: await t`Due`, shared: await t`Shared`, through: await t`Shared with a task above`,
     add: await t`Add a task below`, overdue: await t`Overdue`, late: await t`Due after the task above`, responsible: await t`Responsible`, estimate: await t`Estimate`, description: await t`Description`, details: await t`Details`, nobody: await t`No one responsible`, next: await t`Up next`, below: await t`Tasks below`,
   };
-  // what a blocked task waits for, as far as one sees it
-  const titles = new Map(all.map((task) => [task.id, task.title])), hidden = blocking.length ? await t`a task not shared with you` : "";
-  const waiting = new Map(await Promise.all([...Map.groupBy(blocking, (b) => Number(b.task_id))].map(async ([id, list]) =>
-    [id, await t`waiting for ${list.map((b) => titles.get(Number(b.depends_on_id)) ?? hidden).join(", ")}`] as const)));
+  // what a blocked task waits for, as far as one sees it, one per line
+  const titles = new Map(all.map((task) => [task.id, `"${task.title}"`]));
+  const [waitingFor, hidden] = blocking.length ? await Promise.all([t`waiting for:`, t`a task not shared with you`]) : ["", ""];
+  const waiting = new Map([...Map.groupBy(blocking, (b) => Number(b.task_id))].map(([id, list]) =>
+    [id, [waitingFor, ...list.map((b) => titles.get(Number(b.depends_on_id)) ?? hidden)].join("\n")]));
   // how a priority shows: as many marks as its level, named on hover
   const priority = await Promise.all([t`Low`, t`Medium`, t`High`].map((name) => t`Priority: ${name}`));
   const mark = (task: Task) => {
