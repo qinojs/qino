@@ -17,6 +17,7 @@
     "pub/main.js",
     "pub/merge.js",
     "pub/module.svg",
-    "pub/presence.js"
+    "pub/presence.js",
+    "pub/swap.js"
   ]
 }

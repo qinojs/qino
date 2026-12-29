@@ -9,6 +9,8 @@ import type { ApiTree } from "@qino/qino";
 
 type Message = { type: string; [key: string]: unknown };
 
+const QUIET_MS = 100;
+
 /** Reads the messages of an open stream; `next` resolves undefined if none comes. */
 function listen(body: ReadableStream<Uint8Array>) {
   const reader = body.getReader(), decoder = new TextDecoder();
@@ -24,8 +26,9 @@ function listen(body: ReadableStream<Uint8Array>) {
   })();
   return {
     close: () => reader.cancel(),
-    async next(type: string) {
-      for (let i = 0; i < 50; i++) {
+    /** `ms`: how long to wait; short where nothing is expected. */
+    async next(type: string, ms = 1000) {
+      for (let i = 0; i < ms / 10; i++) {
         const at = got.findIndex((message) => message.type === type);
         if (at >= 0) return got.splice(at, 1)[0];
         await new Promise((resolve) => setTimeout(resolve, 10));
@@ -78,10 +81,10 @@ test("cms.collaborate: editors of a page see each other and each other's texts",
     const other = await as(ada, () => root.createChild({ access: 0 }));
     await as(ada, async () => { await other.changeUser(ada, 2); await other.changeUser(eve, 2); });
     const [adaThere, eveThere] = [await open(ada, "o", start, other.id), await open(eve, "x", start, other.id)];
-    const editor = async (stream: typeof a) => { const m = await stream.next("elsewhere"); return m && [m.client, m.name, m.text]; };
-    assertEquals([await editor(adaThere), await editor(eveThere)], [["b", "Ben", text.id], undefined]);
+    const editor = async (stream: typeof a, ms?: number) => { const m = await stream.next("elsewhere", ms); return m && [m.client, m.name, m.text]; };
+    assertEquals([await editor(adaThere), await editor(eveThere, QUIET_MS)], [["b", "Ben", text.id], undefined]);
     await as(ben, () => invoke(api, "PUT", "/editing", { client: "b", text: 0, lang: "" }));
-    assertEquals([await editor(adaThere), await a.next("elsewhere")], [["b", undefined, 0], undefined]);
+    assertEquals([await editor(adaThere), await a.next("elsewhere", QUIET_MS)], [["b", undefined, 0], undefined]);
     await a.next("people");
     await as(ben, () => invoke(api, "PUT", "/editing", { client: "b", text: text.id, lang: "en" }));
     await a.next("people");
@@ -100,8 +103,8 @@ test("cms.collaborate: editors of a page see each other and each other's texts",
     await say(ben, "b", " Busy? ");
     await say(ben, "b", "  ");
     await assertRejects(() => say(eve, "b", "me"));
-    const said = async (stream: typeof a) => ((await stream.next("messages"))?.messages as Message[])?.map((m) => [m.name, m.value, m.text, m.mine]);
-    assertEquals([await said(a), await said(b), await said(a)], [[["Ben", "Busy?", text.id, false]], [["Ben", "Busy?", text.id, true]], undefined]);
+    const said = async (stream: typeof a, ms?: number) => ((await stream.next("messages", ms))?.messages as Message[])?.map((m) => [m.name, m.value, m.text, m.mine]);
+    assertEquals([await said(a), await said(b), await said(a, QUIET_MS)], [[["Ben", "Busy?", text.id, false]], [["Ben", "Busy?", text.id, true]], undefined]);
     const later = await open(ada, "l");
     assertEquals(await said(later), [["Ben", "Busy?", text.id, false]]);
     await later.close();
@@ -123,7 +126,7 @@ test("cms.collaborate: editors of a page see each other and each other's texts",
     b.close();
     assertEquals(names(await a.next("people")), [["Ada", 0]]);
     const again = await open(ben, "b", Number(first?.seq));
-    assertEquals([(await again.next("text"))?.value, await again.next("text")], ["three", undefined]);
+    assertEquals([(await again.next("text"))?.value, await again.next("text", QUIET_MS)], ["three", undefined]);
     const late = await open(ben, "c", 1);
     assertEquals((await late.next("stale"))?.type, "stale");
 
@@ -133,27 +136,35 @@ test("cms.collaborate: editors of a page see each other and each other's texts",
     await patch(async () => { block = (await page.createCont({ module: "cms.cont.text" })).id; });
     const added = await again.next("node");
     assertEquals([added?.id, added?.parent, added?.moved], [block, page.id, true]);
-    while (await again.next("node"));
+    while (await again.next("node", QUIET_MS));
     await patch(async () => (await cms(app).node(block)).set("visible", 0));
     const hidden = await again.next("node");
     assertEquals([hidden?.id, hidden?.moved], [block, false]);
     await patch(async () => (await cms(app).node(block)).set("visible", 1), "GET");
-    assertEquals([await again.next("node"), await a.next("node")], [undefined, undefined]);
+    assertEquals([await again.next("node", QUIET_MS), await a.next("node", QUIET_MS)], [undefined, undefined]);
+    // a file in a placeholder is replaced without touching its link to the block
+    await patch(async () => (await cms(app).node(block)).file("image"));
+    while (await again.next("node", QUIET_MS));
+    await patch(async () => (await (await cms(app).node(block)).file("image")).replaceBy("data:text/plain,hello"));
+    assertEquals((await again.next("node"))?.id, block);
+    while (await again.next("node", QUIET_MS));
     await patch(() => page.removeChild(block));
-    assertEquals((await again.next("node"))?.moved, true);
+    let gone = await again.next("node"); // first its files
+    while (gone && !gone.moved) gone = await again.next("node");
+    assertEquals(gone?.id, block);
 
     // a rolled back write never happened
     await as(ada, () => app.db.transaction(async () => {
       await page.text("main", "en", "never");
       throw new Error("no");
     })).catch(() => {});
-    assertEquals(await late.next("text"), undefined);
+    assertEquals(await late.next("text", QUIET_MS), undefined);
 
     // who loses access hears nothing more
     await as(ada, () => page.changeUser(ben, 1));
     await as(ada, () => page.text("main", "en", "secret"));
     assertEquals((await a.next("text"))?.value, "secret");
-    assertEquals(await late.next("text"), undefined);
+    assertEquals(await late.next("text", QUIET_MS), undefined);
     await Promise.all([a.close(), again.close(), late.close()]);
   } finally {
     for (const mod of app.modules.linked().toReversed()) if (mod.name !== "core") app.modules.unlink(mod.name);

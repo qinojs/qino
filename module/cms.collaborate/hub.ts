@@ -136,13 +136,20 @@ class Hub {
   nodeChanged({ id, parent = 0, moved = false }: { id: number; parent?: number; moved?: boolean }): void {
     const ctx = requestStorage.getStore();
     // what rendering creates must not make the others render, and so on
-    if (!ctx || ctx.req.method === "GET" || /\/html(\/|$)/.test(ctx.req.appPath)) return;
+    if (!ctx || ctx.req.method === "GET" || /\/cms\/node\/[^/]+\/html(\/|$)/.test("/" + ctx.req.appPath)) return;
     const change = { type: "node" as const, id, parent, moved };
     const seq = this.#remember(`node:${id}:${moved}`, change);
     const by = this.#page(ctx)?.by;
     this.#enqueue(async () => {
       // only ids: the page asks for the html, which checks the access
       for (const stream of this.#streams.values()) if (stream.client !== by) stream.send({ ...change, seq });
+    });
+  }
+
+  /** A file got other content: an upload into a placeholder touches nothing else. */
+  fileChanged(id: number): void {
+    this.#enqueue(async () => {
+      for (const node of await this.#app.db.col`SELECT page_id FROM page_file WHERE file_id = ${id}`) this.nodeChanged({ id: Number(node) });
     });
   }
 

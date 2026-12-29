@@ -106,6 +106,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   for (const name of ["table:insert-after", "table:update-after", "table:delete-after"] as const) {
     app.db.on(name, (e) => {
       const table = String(e.table);
+      if (table === "file" && "md5" in (e.data ?? {})) app.db.afterCommit(() => all.fileChanged(Number(e.id)));
       if (table !== "page" && table !== "page_file") return;
       const row = { ...e.table.entryIdValues(e.id), ...e.data };
       const update = name === "table:update-after";
