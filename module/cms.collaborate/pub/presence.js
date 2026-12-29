@@ -15,7 +15,10 @@ root.innerHTML = `<style>
   :host { all:initial; }
   * { box-sizing:border-box; font:inherit; color:inherit; }
   [hidden] { display:none !important; }
-  .-bar, .-label { position:fixed; z-index:2147483000; font:.8125rem/1.4 system-ui,sans-serif; color:#fff; background:var(--cms-color,#36c); border-radius:.25rem; }
+  .-bar, .-label {
+    position:fixed; z-index:2147483000; border-radius:.25rem;
+    font:.8125rem/1.4 system-ui,sans-serif; color:#fff; background:var(--cms-color,#36c);
+  }
   .-bar { inset:.5rem auto auto 50%; translate:-50%; max-width:min(24rem,calc(100vw - 2rem)); padding:.375rem .625rem; }
   .-people { display:flex; flex-wrap:wrap; gap:.25rem .5rem; margin:0; padding:0; list-style:none; }
   .-label { pointer-events:none; padding:0 .375rem; white-space:nowrap; }
@@ -27,24 +30,30 @@ root.innerHTML = `<style>
   .-log p { white-space:pre-line; }
   .-log b { font-weight:600; }
   form { display:flex; gap:.5rem; }
-  input { flex:1; min-width:12rem; padding:.125rem .375rem; border:0; border-radius:.25rem; color:#000; background:#fff; }
+  input { flex:1 1 auto; min-width:12rem; padding:.125rem .375rem; border:0; border-radius:.25rem; color:#000; background:#fff; }
 </style>
 <div class=-bar hidden>
   <div class=-head><ul class=-people></ul><button type=button class=-toggle aria-expanded=false aria-controls=chat></button></div>
   <p class=-notice role=status></p>
-  <div class=-chat id=chat hidden><div class=-log role=log tabindex=0></div><form><input autocomplete=off maxlength=2000><button></button></form></div>
+  <div class=-chat id=chat hidden>
+    <div class=-log role=log tabindex=0></div>
+    <form><input autocomplete=off maxlength=2000><button></button></form>
+  </div>
 </div>`;
 document.body.append(host);
 
 const bar = root.querySelector('.-bar'), list = root.querySelector('.-people'), notice = root.querySelector('.-notice');
-const labels = new Map(); // client → { el, label, placer }
 const chat = root.querySelector('.-chat');
+const labels = new Map(); // client → { el, label, placer }
+
+/** The bar is there as long as it says something. */
 export const show = () => bar.hidden = !list.childElementCount && !notice.childNodes.length && chat.hidden;
 
 export const goTo = (el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' });
 
-/** The others on the page: [{ client, name, text, lang }]. */
-export async function showPeople(people) {
+/** `people`: the others on the page, `elsewhere`: who edits a text on another page, which may stand here too.
+ *  Both as [{ client, name, text, lang }], the latter with the title of the `page`. */
+export async function showPeople(people, elsewhere) {
   for (const [client, { el, label, placer }] of labels) {
     placer.unfollow();
     label.remove();
@@ -60,6 +69,10 @@ export async function showPeople(people) {
     if (el) name.addEventListener('click', () => goTo(el));
     return item;
   }));
+  for (const person of elsewhere) {
+    const el = find(person.text, person.lang)[0];
+    if (el) follow({ ...person, name: person.page ? `${person.name} (${person.page})` : person.name }, el);
+  }
   show();
   list.setAttribute('aria-label', await t`Also on this page`);
   list.title = list.ariaLabel;

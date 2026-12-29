@@ -53,8 +53,8 @@ test("cms.collaborate: editors of a page see each other and each other's texts",
       return page.text("main");
     });
     const start = Date.now() + 1000;
-    const open = (userId: number, client: string, since = start) => as(userId, async () => {
-      const output = await invoke(api, "GET", `/node/${page.id}/stream`, { client, since }).then(() => null, (e) => e);
+    const open = (userId: number, client: string, since = start, node = page.id) => as(userId, async () => {
+      const output = await invoke(api, "GET", `/node/${node}/stream`, { client, since }).then(() => null, (e) => e);
       if (!(output instanceof Output)) throw output;
       return listen(output.body as ReadableStream<Uint8Array>);
     });
@@ -62,7 +62,7 @@ test("cms.collaborate: editors of a page see each other and each other's texts",
 
     const a = await open(ada, "a");
     assertEquals(names(await a.next("people")), [["Ada", 0]]);
-    const b = await open(ben, "b");
+    let b = await open(ben, "b");
     assertEquals(names(await a.next("people")), [["Ada", 0], ["Ben", 0]]);
     await b.next("people");
 
@@ -73,6 +73,27 @@ test("cms.collaborate: editors of a page see each other and each other's texts",
 
     await as(ben, () => invoke(api, "PUT", "/editing", { client: "b", text: text.id, lang: "en" }));
     assertEquals(names(await a.next("people")), [["Ada", 0], ["Ben", text.id]]);
+
+    // a text can stand on other pages: they hear who edits it, and where, unless they may not edit it
+    const other = await as(ada, () => root.createChild({ access: 0 }));
+    await as(ada, async () => { await other.changeUser(ada, 2); await other.changeUser(eve, 2); });
+    const [adaThere, eveThere] = [await open(ada, "o", start, other.id), await open(eve, "x", start, other.id)];
+    const editor = async (stream: typeof a) => { const m = await stream.next("elsewhere"); return m && [m.client, m.name, m.text]; };
+    assertEquals([await editor(adaThere), await editor(eveThere)], [["b", "Ben", text.id], undefined]);
+    await as(ben, () => invoke(api, "PUT", "/editing", { client: "b", text: 0, lang: "" }));
+    assertEquals([await editor(adaThere), await a.next("elsewhere")], [["b", undefined, 0], undefined]);
+    await a.next("people");
+    await as(ben, () => invoke(api, "PUT", "/editing", { client: "b", text: text.id, lang: "en" }));
+    await a.next("people");
+    // a reconnect starts without a text, also for the other pages
+    await adaThere.next("elsewhere");
+    const reopened = await open(ben, "b");
+    assertEquals(await editor(adaThere), ["b", undefined, 0]);
+    await as(ben, () => invoke(api, "PUT", "/editing", { client: "b", text: text.id, lang: "en" }));
+    for (let i = 0; i < 3; i++) await a.next("people");
+    b = reopened;
+    await b.next("people");
+    await Promise.all([adaThere.close(), eveThere.close()]);
 
     // a message reaches everyone on the page, whoever comes later too, and only who is there can write
     const say = (userId: number, client: string, value: string) => as(userId, () => invoke(api, "POST", "/message", { client, value, text: text.id, lang: "en" }));

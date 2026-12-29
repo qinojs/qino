@@ -24,8 +24,9 @@ export const api: ApiTree = {
           access: Access.USER,
           query: s.object({ client, since: s.number() }),
           guard: async ({ node }: { node: number }, ctx: Ctx) => (await (await cms(ctx.app).node(Number(node))).access()) > 1,
-          execute: ({ node, client, since }: { node: number; client: string; since: number }, ctx: Ctx) => {
-            throw new Output(open(ctx, node, client, Number(ctx.req.header("last-event-id")) || since), {
+          execute: async ({ node, client, since }: { node: number; client: string; since: number }, ctx: Ctx) => {
+            const title = (await (await cms(ctx.app).node(node)).showTitle()).plain();
+            throw new Output(open(ctx, { node, client, title }, Number(ctx.req.header("last-event-id")) || since), {
               headers: {
                 "content-type": "text/event-stream; charset=utf-8",
                 "cache-control": "no-cache, no-store",
@@ -51,18 +52,18 @@ export const api: ApiTree = {
   },
   editing: {
     put: {
-      description: "Tell the others on the page which text is being edited (0: none)",
+      description: "Tell the others which text is being edited (0: none)",
       access: Access.USER,
       input: s.object({ client, text: s.number(), lang: s.string() }),
       execute: ({ client, text, lang }: { client: string; text: number; lang: string }, ctx: Ctx) => {
-        hub(ctx.app).editing(ctx.user, client, text, lang);
+        hub(ctx.app).editing(ctx.user, client, { text, lang });
         return {};
       },
     },
   },
 };
 
-function open(ctx: Ctx, node: number, client: string, since: number) {
+function open(ctx: Ctx, page: Pick<Stream, "node" | "client" | "title">, since: number) {
   const all = hub(ctx.app);
   let stream: Stream, timers: ReturnType<typeof setTimeout>[] = [];
   const leave = () => {
@@ -79,7 +80,7 @@ function open(ctx: Ctx, node: number, client: string, since: number) {
         try { out.close(); } catch { /* the browser was first */ }
       };
       stream = {
-        client, node, user: ctx.user!, name: nameOf(ctx.user), text: 0, lang: "", close,
+        ...page, user: ctx.user!, name: nameOf(ctx.user), text: 0, lang: "", close,
         send: (message) => write((message.seq ? `id: ${message.seq}\n` : "") + `data: ${JSON.stringify(message)}\n\n`),
       };
       all.open(stream, since);
@@ -105,7 +106,9 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const { editmode, mainNode } = cmsCtx(ctx);
     if (!editmode || !mainNode || ctx.req.query.cms_noFrontend !== undefined || !await mainNode.edit()) return;
     const { html } = ctx.res, pub = ctx.req.moduleUrl + "cms.collaborate/pub/";
-    (html.jsData.qino ??= {})["cms.collaborate"] = { since: Math.floor(Date.now() - performance.now() + ctx.req.time) }; // the request's start
+    // changes after the start of this request may be missing in what it renders
+    const since = Math.floor(Date.now() - performance.now() + ctx.req.time);
+    (html.jsData.qino ??= {})["cms.collaborate"] = { since };
     html.scripts.add(pub + "main.js");
     html.styles.add(pub + "main.css");
   }, { signal });

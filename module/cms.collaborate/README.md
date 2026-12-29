@@ -4,7 +4,8 @@ Editors of the same page see each other: who is there, which text someone is edi
 change, right in the open text fields. Add the module; there is nothing to configure.
 
 - **Who is here:** a bar at the top names the others. A frame and a name mark the text someone
-  edits; a click on the name goes there. Only people who may edit the page see this and are shown.
+  edits; a click on the name goes there. Where the text stands on another page
+  too, the frame shows there as well, with the page they are on. Only people who may edit the page see this and are shown.
 - **Their changes:** every saved text appears on the other open pages, new words lit up for a moment.
   This covers any write through a request: another page, the backend, an AI agent.
 - **Both type in one text:** the two edits are merged word by word and the caret stays where it is. Only

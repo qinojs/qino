@@ -27,12 +27,12 @@ const stateOfField = (el) => stateOf(Number(el.getAttribute('cmstxt')), langOf(e
 
 // ─── what the user does ──────────────────────────────────────────────────────
 
-let current = { text: 0, lang: '' }, told = '0', others = false;
+let current = { text: 0, lang: '' }, told = '0', company = false;
 
-/** Tell the others which text is being edited; without others there is nobody to tell. */
+/** Tell the others which text is being edited; alone on the site there is nobody to tell. */
 function tell() {
   const key = current.text + current.lang;
-  if (!others || told === key) return;
+  if (!company || told === key) return;
   told = key;
   api['cms.collaborate'].editing.put({ client, ...current }).catch(() => told = ''); // the stream is just reconnecting
 }
@@ -110,16 +110,25 @@ function receive(message) {
   if (conflict) showConflict(name);
 }
 
+let people = []; // the others on this page
+const elsewhere = new Map(); // client → who edits a text on another page
+
 const handlers = {
   text: receive,
   stale: showStale,
   messages: ({ messages }) => showMessages(messages),
-  people({ people }) {
-    people = people.filter((person) => person.client !== client);
-    if (!people.length) told = '0';
-    others = people.length > 0;
-    showPeople(people);
-    setOthers(others);
+  people({ people: all }) {
+    people = all.filter((person) => person.client !== client);
+    showPeople(people, elsewhere.values());
+    setOthers(people.length > 0);
+  },
+  elsewhere(person) {
+    person.text ? elsewhere.set(person.client, person) : elsewhere.delete(person.client);
+    showPeople(people, elsewhere.values());
+  },
+  company({ others }) {
+    company = others;
+    if (!others) told = '0';
     tell();
   },
 };
@@ -154,8 +163,10 @@ function disconnect() {
   stream?.close();
   stream = null;
   told = '0';
-  others = false;
-  showPeople([]);
+  company = false;
+  people = [];
+  elsewhere.clear();
+  showPeople([], []);
   setOthers(false);
 }
 

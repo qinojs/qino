@@ -5,7 +5,7 @@ import type { App, Ctx, Usr } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 /** Changed texts remembered for clients that were away; older ones are told to reload. */
-const REMEMBERED = 2000;
+const REMEMBERED = 500;
 
 /** Messages kept per page, and for how long once nobody is there any more. */
 const MESSAGES = 50;
@@ -15,6 +15,7 @@ const FORGET_MS = 60 * 60_000;
 export type Stream = {
   client: string;
   node: number;
+  title: string;
   user: Usr;
   name: string;
   text: number;
@@ -26,9 +27,6 @@ export type Stream = {
 
 /** What someone wrote to the others on a page; `text` is the one it is about, or 0. */
 type Message = { id: number; user: number; name: string; value: string; text: number; lang: string };
-
-type Write = { id: number; lang: string; text: string };
-type Author = { by?: string; seen?: number; name?: string };
 
 /** Who has which page open for editing, and the text changes they are told about. */
 class Hub {
@@ -48,26 +46,37 @@ class Hub {
   open(stream: Stream, since: number): void {
     const old = this.#streams.get(stream.client);
     if (old && Number(old.user) !== Number(stream.user)) throw new NotFoundError();
-    this.#streams.set(stream.client, stream);
     old?.close();
+    this.#streams.set(stream.client, stream);
     this.#announce(stream.node);
+    this.#company(stream);
     this.#forget();
     this.#tell(stream.node, [stream]);
-    this.#enqueue(() => this.#catchUp(stream, since));
+    this.#enqueue(async () => {
+      for (const other of [...this.#streams.values()]) if (other.text) await this.#elsewhere(other, [stream]);
+      await this.#catchUp(stream, since);
+    });
   }
 
   leave(stream: Stream): void {
-    if (this.#streams.get(stream.client) !== stream) return; // already replaced by a reconnect
+    if (this.#streams.get(stream.client) !== stream) return; // already gone
     this.#streams.delete(stream.client);
     this.#announce(stream.node);
+    this.#company();
+    if (stream.text) this.#enqueue(() => this.#elsewhere(Object.assign(stream, { text: 0 })));
     const messages = this.#messages.get(stream.node);
     if (messages) messages.left = Date.now();
   }
 
+  close(): void {
+    for (const stream of [...this.#streams.values()]) stream.close();
+  }
+
   /** `text` 0: no longer editing. */
-  editing(user: Usr | null, client: string, text: number, lang: string): void {
-    const stream = Object.assign(this.#own(user, client), { text, lang });
+  editing(user: Usr | null, client: string, what: Pick<Stream, "text" | "lang">): void {
+    const stream = Object.assign(this.#own(user, client), what);
     this.#announce(stream.node);
+    this.#enqueue(() => this.#elsewhere(stream));
   }
 
   /** Write to everyone on the page. */
@@ -91,19 +100,22 @@ class Hub {
 
   #tell(node: number, streams: Stream[]) {
     const list = this.#messages.get(node)?.list;
-    if (list) for (const stream of streams) stream.send({ type: "messages", messages: list.map(({ user, ...message }) => ({ ...message, mine: user === Number(stream.user) })) });
+    if (!list) return;
+    for (const stream of streams) {
+      const mine = Number(stream.user);
+      stream.send({ type: "messages", messages: list.map(({ user, ...message }) => ({ ...message, mine: user === mine })) });
+    }
   }
 
   #forget() {
-    for (const [node, { left }] of this.#messages) if (left < Date.now() - FORGET_MS && !this.#on(node).length) this.#messages.delete(node);
-  }
-
-  close(): void {
-    for (const stream of [...this.#streams.values()]) stream.close();
+    const before = Date.now() - FORGET_MS;
+    for (const [node, { left }] of this.#messages) {
+      if (left < before && !this.#on(node).length) this.#messages.delete(node);
+    }
   }
 
   /** A text was written. The access check runs later, in the background of the writing request. */
-  changed({ id, lang, text }: Write): void {
+  changed({ id, lang, text }: { id: number; lang: string; text: string }): void {
     const seq = this.#seq = Math.max(Date.now(), this.#seq + 1);
     const key = id + ":" + lang;
     this.#changed.delete(key);
@@ -118,13 +130,15 @@ class Hub {
     const author = this.#author(ctx, id);
     this.#enqueue(async () => {
       const message = { type: "text", seq, id, lang, value: sanitizeHtml(text, policyOf(this.#app)), ...author };
-      const nodes = await this.#nodes(id);
-      for (const stream of [...this.#streams.values()]) if (await this.#allowed(nodes, stream)) stream.send(message);
+      const nodes = (await this.#nodes([id])).get(id);
+      for (const stream of [...this.#streams.values()]) {
+        if (await allowed(nodes, stream)) stream.send(message);
+      }
     });
   }
 
   /** Who wrote. An editor's own save names its page and the last change that page had seen. */
-  #author(ctx: Ctx, id: number): Author {
+  #author(ctx: Ctx, id: number) {
     const name = nameOf(ctx.user);
     if (ctx.req.method !== "PUT" || !ctx.req.appPath.endsWith(`/cms/txt/${id}`)) return { name };
     const [client, seen] = (ctx.req.header("x-qino-collaborate") ?? "").split(";");
@@ -134,22 +148,29 @@ class Hub {
 
   async #catchUp(stream: Stream, since: number) {
     if (since < this.#from) return stream.send({ type: "stale", seq: this.#seq });
-    for (const { id, lang, seq } of [...this.#changed.values()]) {
-      if (seq <= since || !await this.#allowed(await this.#nodes(id), stream)) continue;
-      const text = await this.#app.db.one`SELECT text FROM text_lang WHERE text_id = ${id} AND lang = ${lang}`;
-      stream.send({ type: "text", seq, id, lang, value: sanitizeHtml(String(text ?? ""), policyOf(this.#app)) });
+    const missed = [...this.#changed.values()].filter(({ seq }) => seq > since);
+    if (!missed.length) return;
+    const ids = [...new Set(missed.map(({ id }) => id))];
+    const [nodes, rows] = await Promise.all([
+      this.#nodes(ids),
+      this.#app.db.query`SELECT text_id, lang, text FROM text_lang WHERE ${sql.in("text_id", ids)}`,
+    ]);
+    const texts = new Map(rows.map((row) => [row.text_id + ":" + row.lang, String(row.text ?? "")]));
+    for (const { id, lang, seq } of missed) {
+      if (!await allowed(nodes.get(id), stream)) continue;
+      stream.send({ type: "text", seq, id, lang, value: sanitizeHtml(texts.get(id + ":" + lang) ?? "", policyOf(this.#app)) });
     }
   }
 
-  async #nodes(textId: number) {
-    const ids = await this.#app.db.col`SELECT page_id FROM page_text WHERE text_id = ${textId}
-      UNION SELECT id FROM page WHERE title_id = ${textId}`;
-    return Promise.all(ids.map((id) => cms(this.#app).node(Number(id))));
-  }
-
-  async #allowed(nodes: Node[], { user }: Stream) {
-    for (const node of nodes) if (await node.access(user) > 1) return true;
-    return false;
+  /** The nodes that show each text, as content or title. */
+  async #nodes(textIds: number[]) {
+    const rows = await this.#app.db.query`SELECT text_id, page_id AS node_id FROM page_text WHERE ${sql.in("text_id", textIds)}
+      UNION SELECT title_id, id FROM page WHERE ${sql.in("title_id", textIds)}`;
+    const nodes = new Map<number, Node[]>();
+    for (const { text_id, node_id } of rows) {
+      nodes.getOrInsertComputed(Number(text_id), () => []).push(await cms(this.#app).node(Number(node_id)));
+    }
+    return nodes;
   }
 
   /** Tell everyone on a page who is there. */
@@ -159,9 +180,36 @@ class Hub {
     for (const stream of streams) stream.send({ type: "people", people });
   }
 
+  /** Tell whether anyone else is editing on this site: alone, a page need not say what it edits. */
+  #company(added?: Stream) {
+    const others = this.#streams.size > 1;
+    const changed = this.#streams.size === (added ? 2 : 1);
+    for (const stream of changed ? [...this.#streams.values()] : added ? [added] : []) stream.send({ type: "company", others });
+  }
+
+  /** Tell other pages what someone edits: the same text may stand there too. */
+  async #elsewhere({ client, name, text, lang, node, title }: Stream, to = [...this.#streams.values()]) {
+    to = to.filter((stream) => stream.node !== node); // the others know, see #announce
+    if (!text) return to.forEach((stream) => stream.send({ type: "elsewhere", client, text }));
+    if (!to.length) return;
+    const nodes = (await this.#nodes([text])).get(text);
+    const page = await cms(this.#app).node(node);
+    for (const stream of to) {
+      if (await allowed(nodes, stream)) {
+        stream.send({ type: "elsewhere", client, name, text, lang, page: await page.access(stream.user) > 0 ? title : "" });
+      }
+    }
+  }
+
   #enqueue(fn: () => Promise<unknown>) {
     this.#queue = this.#queue.then(fn).catch((e) => console.error("cms.collaborate:", e));
   }
+}
+
+/** May the user of `stream` edit one of `nodes`? */
+async function allowed(nodes: Node[] = [], { user }: Stream) {
+  for (const node of nodes) if (await node.access(user) > 1) return true;
+  return false;
 }
 
 export const nameOf = (user?: Usr | null): string =>

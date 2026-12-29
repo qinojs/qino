@@ -16,8 +16,12 @@ let others = false, last = 0;
 function open(yes) {
   chat.hidden = !yes;
   toggle.ariaExpanded = String(yes);
-  toggle.hidden = !others && !yes;
   if (yes) log.scrollTop = log.scrollHeight;
+  refresh();
+}
+
+function refresh() {
+  toggle.hidden = !others && chat.hidden;
   show();
 }
 
@@ -25,7 +29,7 @@ function open(yes) {
 export function setOthers(yes) {
   others = yes;
   form.hidden = !yes;
-  open(!chat.hidden);
+  refresh();
 }
 
 export async function showMessages(messages) {
@@ -51,7 +55,7 @@ export async function showMessages(messages) {
   }));
   const isNew = messages.some(({ id, mine }) => !mine && id > Number(sessionStorage.getItem(SEEN)));
   sessionStorage.setItem(SEEN, newest);
-  open(isNew || !chat.hidden);
+  if (isNew || !chat.hidden) open(true);
 }
 
 /** `send({ value, text, lang })` resolves once the server has it. */

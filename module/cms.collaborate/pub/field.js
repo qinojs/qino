@@ -22,9 +22,9 @@ export function normal(html) {
 /** The html of a field, from an input too. */
 export const read = (el) => isForm(el) ? normal(el.value) : el.innerHTML;
 
-/** All elements showing a text, also those in open shadow roots (dialogs of the frontend). */
-export function find(id, lang, root = document) {
-  const roots = [root, document.querySelector('qino-cms')?.shadowRoot].filter(Boolean);
+/** All elements showing a text, also those in the dialogs of the frontend (its shadow root). */
+export function find(id, lang) {
+  const roots = [document, document.querySelector('qino-cms')?.shadowRoot].filter(Boolean);
   return roots.flatMap((root) => [...root.querySelectorAll(`[cmstxt="${Number(id)}"]`)]).filter((el) => langOf(el) === lang);
 }
 
@@ -53,16 +53,12 @@ function replace(el, html) {
   const template = document.createElement('template');
   template.innerHTML = html;
   const old = [...el.childNodes], next = [...template.content.childNodes];
-  while (old.length && next.length && old[0].isEqualNode(next[0])) { old.shift(); next.shift(); }
   while (old.length && next.length && old.at(-1).isEqualNode(next.at(-1))) { old.pop(); next.pop(); }
-  const mark = document.createComment('');
-  old.length ? old[0].before(mark) : next.length && insertionPoint(el, template.content.childNodes, next)(mark);
+  const after = el.childNodes[old.length] ?? null;
+  while (old.length && next.length && old[0].isEqualNode(next[0])) { old.shift(); next.shift(); }
   for (const node of old) node.remove();
-  if (mark.parentNode) mark.replaceWith(...next);
+  for (const node of next) el.insertBefore(node, after);
 }
-
-// nothing was removed: the new nodes go behind as many nodes as precede them in the new html
-const insertionPoint = (el, all, next) => (mark) => el.insertBefore(mark, el.childNodes[[...all].indexOf(next[0])] ?? null);
 
 /** The changes from list `a` to list `b`, counted in characters. */
 function inCharacters(a, b) {
