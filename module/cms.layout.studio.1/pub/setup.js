@@ -5,7 +5,7 @@ import { t as tAll } from "@qino/pub/t.js";
 
 import { alike, dominant, hex, isDark, palettes, toOklch } from "./colors.js";
 import { backVars, isPattern } from "./backs.js";
-import { add, chance, CHOICES, COLORS, family, fontVars, HUES, MANY, PAIRS, samples, words } from "./design.js";
+import { add, basics, chance, DECORATION, CHOICES, COLORS, family, fontVars, HUES, MANY, PAIRS, samples, words } from "./design.js";
 
 const t = tAll.in("cms.layout.studio.1");
 
@@ -101,10 +101,11 @@ async function show(node, stored, page, ui, fresh) {
   const fonts = await fetch(new URL("fonts.json", import.meta.url)).then((r) => r.json());
 
   /** The choices of an aspect: one, or any number where they go together. */
-  const radios = (key, draw) => html.async`<fieldset class="-choice -${key}${key in MANY ? " -many" : ""}"><legend>${TITLES[key]}</legend><div>${
+  const omit = key => stored.modern && DECORATION.includes(key);
+  const radios = (key, draw) => omit(key) ? "" : html.async`<fieldset class="-choice -${key}${key in MANY ? " -many" : ""}"><legend>${TITLES[key]}</legend><div>${
     Object.keys(LABELS[key]).map((value) => html.async`<label title="${LABELS[key][value]}"><input type=${key in MANY ? "checkbox" : "radio"} name="${key}" value="${value}">${draw?.(value)}<span>${LABELS[key][value]}</span></label>`)
   }</div></fieldset>`;
-  const check = (key) => html.async`<label class="-check -${key}"><input type=checkbox name="${key}"><span>${CHECKS[key]}</span></label>`;
+  const check = (key) => omit(key) ? "" : html.async`<label class="-check -${key}"><input type=checkbox name="${key}"><span>${CHECKS[key]}</span></label>`;
   const drawn = {
     nav: (value) => html`<i class="-mini -${value}" aria-hidden=true><b></b><em></em></i>`,
     hero: (value) => html`<i class="-mini -${value}" aria-hidden=true><b></b><em></em></i>`,
@@ -118,7 +119,7 @@ async function show(node, stored, page, ui, fresh) {
   const first = (key) => html.async`<div class=-first>${FIRST[key].map((value) =>
     html.async`<button type=button class="-tile u2-unstyle" data-pick="${key}" value="${value}" title="${LABELS[key][value]}" aria-label="${LABELS[key][value]}">${drawn[key](value)}</button>`)}</div>`;
   /** A row: a few choices at once, all of them beside it. */
-  const row = (key, title, some, all) => html.async`<section class=-row data-row="${key}">
+  const row = (key, title, some, all) => omit(key) ? "" : html.async`<section class=-row data-row="${key}">
     <h3><button type=button class="-more u2-unstyle" aria-expanded=false aria-controls="studio-${key}">${title}<span class=-now></span></button></h3>
     ${some}
     <div popover=manual id="studio-${key}" class="-all u2-card" role=group aria-label="${title}">
@@ -171,6 +172,11 @@ async function show(node, stored, page, ui, fresh) {
         ${radios("shape", drawn.shape)}${["card", "picture"].map((key) => radios(key))}`)}
       ${row("field", t`Buttons and fields`, first("field"), html.async`
         ${radios("field", drawn.field)}${radios("button")}${radios("control")}`)}
+      ${stored.sheet ? html.async`<details><summary>CSS</summary>
+        <textarea name=css aria-label=CSS rows=12 spellcheck=false>${stored.sheet.current}</textarea>
+        <button type=button class=-preview>${t`Preview`}</button>
+        ${stored.sheet.previous !== undefined ? html.async`<button type=button class=-previous>${t`Previous CSS`}</button>` : ""}
+      </details>` : ""}
       ${stored.files.length ? html.async`<details><summary>${t`For developers`}</summary>${stored.files.map((f) => html`<a target=_blank rel=noopener data-key="${f.key}" href="${f.url}">${f.key}</a>`)}</details>` : ""}
     </div>
     <footer class=-foot><button type=submit>${t`Apply`}</button><button type=button class="-cancel -tile u2-unstyle">${t`Cancel`}</button></footer>
@@ -201,6 +207,20 @@ async function show(node, stored, page, ui, fresh) {
     logo: undefined, // untouched; else a data url, or null for none
     texts: {}, // new words by text id
   };
+  const sheet = $("[name=css]"), preview = document.createElement("style");
+  const original = stored.sheet && [...document.querySelectorAll("link[rel=stylesheet]")].find(link =>
+    new URL(link.href).pathname === new URL(stored.cssUrl, location.href).pathname);
+  const showCss = (css, source = stored.sheet?.current) => {
+    if (!sheet) return;
+    sheet.value = source;
+    now.css = css;
+    if (original) original.disabled = css !== undefined;
+    preview.remove();
+    if (css) {
+      preview.textContent = css;
+      document.head.append(preview);
+    }
+  };
   const touched = new Set(); // a color nobody chose stays the layout's
   const untouched = () => !touched.size && !Object.values(stored.brand).some(Boolean);
   const before = { design: { ...stored.design }, images: [...page.querySelectorAll(".-brand")].map((el) => el.querySelector("img")?.cloneNode()) };
@@ -223,7 +243,7 @@ async function show(node, stored, page, ui, fresh) {
     for (const key in LABELS) for (const input of box.querySelectorAll(`[name="${key}"]`))
       input.checked = has(key, input.value);
     for (const [key, value] of Object.entries(now.brand)) $(`[name="${key}"]`).value = value;
-    for (const key in CHECKS) $(`[name=${key}]`).checked = now.design[key] === "yes";
+    for (const key in CHECKS) if (!omit(key)) $(`[name=${key}]`).checked = now.design[key] === "yes";
     $(".-check.-stick").hidden = ["side", "float"].includes(now.design.nav) || has("head", "blur"); // they always stay
     $("fieldset.-strength").disabled = !now.design.back; // without effect
     $("fieldset.-scale").disabled = !words(now.design.back).some(isPattern);
@@ -239,7 +259,7 @@ async function show(node, stored, page, ui, fresh) {
     for (const button of box.querySelectorAll("[data-seed]")) button.ariaPressed = alike(button.dataset.seed, now.brand.primaryColor);
     // what is in force, beside the title of its row
     const run = ++turn; // names come async: only the latest count
-    const says = (row, text) => Promise.resolve(text).then((text) => { if (run === turn) $(`[data-row=${row}] .-now`).textContent = text; });
+    const says = (row, text) => !omit(row) && Promise.resolve(text).then((text) => { if (run === turn) $(`[data-row=${row}] .-now`).textContent = text; });
     says("nav", LABELS.nav[now.design.nav]);
     says("font", now.design.heading || LABELS.pair.brand);
     says("shape", LABELS.shape[now.design.shape]);
@@ -290,8 +310,8 @@ async function show(node, stored, page, ui, fresh) {
   // ── Back to what was there before
   const past = [];
   let settled; // what is there since the last change
-  const state = () => ({ design: { ...now.design }, brand: { ...now.brand }, touched: [...touched], logo: now.logo, from: source, texts: now.texts });
-  const same = (a, b) => a.logo === b.logo && JSON.stringify([a.design, a.brand, a.touched.sort(), a.texts]) === JSON.stringify([b.design, b.brand, b.touched.sort(), b.texts]);
+  const state = () => ({ css: now.css, source: sheet?.value, design: { ...now.design }, brand: { ...now.brand }, touched: [...touched], logo: now.logo, from: source, texts: now.texts });
+  const same = (a, b) => a.css === b.css && a.logo === b.logo && JSON.stringify([a.design, a.brand, a.touched.sort(), a.texts]) === JSON.stringify([b.design, b.brand, b.touched.sort(), b.texts]);
   /** After every change: whatever is different now is a step. */
   const keep = () => {
     const is = state();
@@ -303,6 +323,7 @@ async function show(node, stored, page, ui, fresh) {
     const last = settled = past.pop();
     $(".-looks").replaceChildren();
     if (last.logo !== now.logo) setLogo(last.logo);
+    showCss(last.css, last.source);
     write(last.texts);
     now.design.ink = last.design.ink;
     tell();
@@ -353,14 +374,17 @@ async function show(node, stored, page, ui, fresh) {
 
   // ── Wishes: a model weighs the choices, the likeliest look is on the page at once, the others are one click away
   let looks = [], base; // base: the look the suggestions start from
-  const look = ({ design, color, palette }) => {
+  const look = ({ design, color, palette, css, source }) => {
+    if (css) return { ...base, css, source };
+    if (stored.modern) design = basics(design);
     const next = { design: { ...base.design, ...design }, brand: base.brand, touched: base.touched };
     if (!color && !palette) return next;
     const { primaryColor, accentColor } = base.brand;
     const all = color ? palettes(color) : palettes(primaryColor, accentColor);
     return { ...next, from: color ? [color] : [primaryColor, accentColor], brand: all[palette ?? base.palette ?? "clear"], touched: Object.keys(COLORS) };
   };
-  const wear = async ({ design, brand, touched: own, from }) => {
+  const wear = async ({ design, brand, touched: own, from, css, source }) => {
+    if (css) showCss(css, source);
     now.design = { ...design, ink: now.design.ink }; // the logo's, which may have changed since
     now.brand = { ...brand };
     if (from) offer(...from);
@@ -389,7 +413,9 @@ async function show(node, stored, page, ui, fresh) {
         if (old.logo && $(".-drop img").hidden) await wearLogo(old.logo, "clear").catch(() => {}); // no picture the browser knows
         await tell(t`One moment …`);
       }
-      const { suggestions, whole } = await node.api.post({ do: "suggest", wish: text, about: old.about, design: now.design, logo: !$(".-drop img").hidden });
+      const structure = [...page.querySelectorAll("#content > div > section")].map((section, i) =>
+        "section " + (i + 1) + ": " + [...section.querySelectorAll("h1,h2,h3,p,.u2-grid,cms-image")].map(el => el.matches(".u2-grid") ? ".u2-grid" : el.localName).join(", ")).join(". ");
+      const { suggestions, whole } = await node.api.post({ do: "suggest", page: structure, wish: text, about: old.about, design: now.design, logo: !$(".-drop img").hidden });
       if (bar !== box) return;
       if (!suggestions.length) return tell(t`The AI can't answer right now. Please try again later.`);
       base = { ...state(), palette: taken() };
@@ -508,7 +534,7 @@ async function show(node, stored, page, ui, fresh) {
     change(paint);
   });
   const ready = () => Promise.all([now.design.heading, now.design.text].filter(Boolean).map((font) => load(font, fonts[font])));
-  on("click", (e) => {
+  on("click", async (e) => {
     role = e.target.closest("[data-for]")?.dataset.for ?? role; // before the list opens
     const palette = e.target.closest("[data-palette]"), seed = e.target.closest("[data-seed]"), file = e.target.closest("[data-key]");
     const tile = e.target.closest("[data-look]");
@@ -522,6 +548,13 @@ async function show(node, stored, page, ui, fresh) {
       return change(paint);
     }
     if (pick) return box.querySelector(`input[name="${pick.dataset.pick}"][value="${pick.value}"]`).click();
+    if (e.target.closest(".-preview, .-previous")) {
+      const source = e.target.closest(".-previous") ? stored.sheet.previous : sheet.value;
+      const { css } = await node.api.post({ do: "preview", css: source });
+      if (box !== bar) return;
+      showCss(css, source);
+      return sync();
+    }
     if (e.target.closest(".-suggest")) return wish();
     if (e.target.closest(".-chance")) return surprise();
     if (e.target.closest(".-undo")) return undo();
@@ -541,6 +574,7 @@ async function show(node, stored, page, ui, fresh) {
     }
     if (e.target.closest(".-cancel")) {
       for (const key of touched) root.style.removeProperty(COLORS[key]);
+      showCss();
       now.design = before.design;
       change(() => {
         touched.clear();
@@ -617,11 +651,13 @@ async function show(node, stored, page, ui, fresh) {
     write(now.texts); // without those changed by hand since
     try {
       await node.api.post({
+        ...(sheet && sheet.value !== stored.sheet.current && { css: sheet.value, before: stored.sheet.current }),
         do: "save", design: now.design, brand: Object.fromEntries([...touched].map((key) => [key, now.brand[key]])),
         ...(now.logo !== undefined && { logo: now.logo }),
         ...(Object.keys(now.texts).length && { texts: now.texts }),
       });
       close(); // the page is already what was stored
+      if (sheet && (now.css !== undefined || sheet.value !== stored.sheet.current)) location.reload();
     } finally { button.disabled = false; }
   });
 

@@ -522,3 +522,24 @@ body:has(> #container.studio) {
 @keyframes studio-up { from, 70% { opacity: 0; visibility: hidden; } }
 
 @media print { #container.studio { display: block !important; .-up { display: none; } #head :is(#head-nav, .-open, [qcms-name=lang], .-action) { display: none; } } }
+
+/* The automatic title lives outside editable HTML. A long name must still wrap. */
+#container.studio.-fit #content {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  :where(h1, h2, h3, p, .u2-grid > *) { min-inline-size: 0; }
+  h1 > u2-textfit {
+    display: block;
+    font-size: clamp(2rem, var(--js-font-size, 10vw), 32vw);
+    line-height: 1.08;
+    white-space: normal;
+    text-wrap: wrap;
+    hyphens: none;
+  }
+  :where(section) a:not(.btn) { color: inherit; text-decoration: underline; }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: .18rem; box-shadow: 0 0 0 .18rem Canvas; }
+  @media (width <= 48rem) {
+    :is(.u2-width, .u2-grid) { grid-template-columns: minmax(0, 1fr) !important; }
+    :is(h2, h3) { font-size: min(2rem, 9vw) !important; }
+  }
+}

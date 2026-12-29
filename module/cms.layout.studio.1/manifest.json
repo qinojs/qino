@@ -16,6 +16,9 @@
   ],
   "files": [
     "README.md",
+    "lib/compose.ts",
+    "lib/css.ts",
+    "lib/site.ts",
     "lib/texts.ts",
     "lib/visit.ts",
     "locale/de.json",

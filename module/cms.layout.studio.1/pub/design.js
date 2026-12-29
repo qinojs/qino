@@ -126,3 +126,8 @@ export const fontVars = (chosen, fonts) => Object.entries(FONTS).map(([key, name
   const font = chosen[key], info = fonts[font];
   return [name, info ? `"${family(font, info)}", ${GENERIC[info[0]] ?? "sans-serif"}` : "initial"];
 });
+
+/** Sites with saved choices keep them. For new sites these decisions belong to the sheet. */
+export const DECORATION = ["size", "weight", "caps", "read", "align", "space", "hero", "tall", "accent", "band", "card", "picture", "motion"];
+export const simple = (stored) => !DECORATION.some(key => Object.hasOwn(stored ?? {}, key));
+export const basics = (values) => Object.fromEntries(Object.entries(values).filter(([key]) => !DECORATION.includes(key)));

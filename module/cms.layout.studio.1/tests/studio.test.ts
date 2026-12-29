@@ -170,7 +170,7 @@ test("studio: the bar takes wishes only where a model is, and one that fails is 
   } finally { console.error = log; page5.access = access; await f.close(); }
 });
 
-test("studio: who designs the site edits its CSS, only ADMIN the template, which may hold scripts", async () => {
+test("studio: only ADMIN opens the files, the template may hold scripts; who designs has the checked CSS in the bar", async () => {
   const f = await fixture("fileEditor");
   const page5 = await f.cm.layoutPage(NAME), access = page5.access;
   const keys = async (level: number) => {
@@ -184,7 +184,7 @@ test("studio: who designs the site edits its CSS, only ADMIN the template, which
     return state.files.map((file) => file.key);
   };
   try {
-    assertEquals([await keys(2), await keys(3)], [["main.css"], ["template.html", "main.css"]]);
+    assertEquals([await keys(2), await keys(3)], [[], ["template.html", "main.css"]]);
     page5.access = () => Promise.resolve(2);
     await f.run(() => layout.node.api(f.page, { do: "open", key: "template.html" }));
     assertEquals(await fs.isFile(moduleTemplate(f.app.modules.get(NAME)!).file, { ttl: 0 }), false);
@@ -234,19 +234,13 @@ test("studio: a site's title gives it a design, and without a model it stays as 
     const model_id = await app.db.table("ai_model").insert({ name: "m" });
     const provider_id = await app.db.table("ai_provider").insert({ name: "p", type: "openrouter", endpoint: "http://model.test" });
     await app.db.table("ai_model_provider").insert({ model_id, provider_id });
-    await app.db.table("ai_model_capability").insert({ model_id, capability: "structured" });
-    // a model that sees a whole description, wants dark forest green, warm paper, rustic fonts, and else is unsure
-    const sure: Record<string, string> = { whole: "yes", color: "forest", palette: "warm", fonts: "rustic" };
-    globalThis.fetch = async (_url, init) => {
-      const { properties } = JSON.parse(String(init!.body)).response_format.json_schema.schema;
-      const answer = Object.fromEntries(Object.entries<{ properties: object }>(properties).map(([name, { properties: options }]) => {
-        const names = Object.keys(options), best = sure[name] ?? (names.includes("no") ? "no" : names[0]);
-        return [name, Object.fromEntries(names.map((n) => [n, n === best ? (sure[name] ? .9 : .4) : (sure[name] ? .1 / (names.length - 1) : .6 / (names.length - 1))]))];
-      }));
-      return Response.json({ choices: [{ message: { content: JSON.stringify(answer) }, finish_reason: "stop" }] });
-    };
+    await app.db.table("ai_model_capability").insert({ model_id, capability: "text" });
+    // first the brief, then the sheet: of it only what the grammar knows stays
+    const answers = ["A calm bakery", "section:nth-child(1) { color: #ffffff; background-color: #2f5d50; position: fixed }"];
+    globalThis.fetch = () => Promise.resolve(Response.json({ choices: [{ message: { content: answers.shift() }, finish_reason: "stop" }] }));
     assertEquals(await designFor(app, "Forest Bakery"), true);
-    const brand = app.settings.identity.brand, look = design((await f.cm.layoutPage(NAME)).settings.design(), fonts);
-    assertEquals([await brand.primaryColor, await brand.backgroundColor, look.heading, look.nav], ["#2f5d50", "#faf6f0", "Fraunces", "top"]);
+    const css = await fs.text(moduleTemplate(app.modules.get(NAME)!).css);
+    assertEquals([css.includes("background-color: #2f5d50"), css.includes("position"), answers.length], [true, false, 0]);
+    assertEquals(await designFor(app, "Another one"), false); // only the first design
   } finally { globalThis.fetch = org; await f.close(); }
 });

@@ -7,11 +7,14 @@ import { file as identityFile } from "@qino/qino/identity";
 import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
+import { draft } from "./lib/compose.ts";
+import { editable, filterCss } from "./lib/css.ts";
+import { site, SITE_CSS } from "./lib/site.ts";
 import { saveTexts, writeTexts } from "./lib/texts.ts";
 import { addressIn, visit } from "./lib/visit.ts";
 import { backVars } from "./pub/backs.js";
 import { toOklch } from "./pub/colors.js";
-import { CHOICES, COLORS, design, FONT_CDN, fontVars, MANY, sheets, words } from "./pub/design.js";
+import { basics, simple, CHOICES, COLORS, design, FONT_CDN, fontVars, MANY, sheets, words } from "./pub/design.js";
 import FONTS from "./pub/fonts.json" with { type: "json" };
 import { ask, describes, suggest } from "./pub/wish.js";
 
@@ -30,7 +33,6 @@ const U2_ASSETS = [
 const WISH = 1000; // characters of a wish
 const ABOUT = 12_000; // and of what the website said until now
 const GIST = 1500; // enough of it for a design
-const SITE_CSS = "/* Styles of this site: they come last and win. */\n";
 
 /** The choices sit on the layout page: one design for every page that uses the layout. */
 const chosen = async (node: Node) => look(node.app, (await node.cms.layoutPage(name)).settings.design());
@@ -44,6 +46,7 @@ async function look(app: App, stored: Record<string, unknown> | null) {
 
 export const templatePlaceholders: Record<string, TemplatePlaceholder<Node>> = {
   ...Object.fromEntries(Object.keys({ ...CHOICES, ...MANY }).map((key) => [key, async (_app: App, node: Node) => ({ text: (await chosen(node))[key] })])),
+  fit: async (_app, node) => ({ text: simple((await node.cms.layoutPage(name)).settings.design()) ? " -fit" : "" }),
   skip: async (app) => ({ text: await app.t.in(name)`Skip to content` }),
   menu: async (app) => ({ text: await app.t.in(name)`Menu` }),
   totop: async (app) => ({ text: await app.t.in(name)`To the top` }),
@@ -89,11 +92,11 @@ async function starter(page: Node) {
 /** For the setup bar. Who may write the layout page designs the site and its CSS; the template, which may hold
  *  scripts, is only for ADMIN. */
 async function api(node: Node, vars: Record<string, unknown>) {
-  if (!["get", "save", "open", "visit", "suggest", "write"].includes(String(vars.do))) return;
+  if (!["get", "save", "preview", "open", "visit", "suggest", "write"].includes(String(vars.do))) return;
   const { app } = node, layout = await node.cms.layoutPage(name), access = await layout.access();
   if (access < WRITE) return;
   const { file, css, shipped } = moduleTemplate(node.module!);
-  const files: Record<string, string> = access >= ADMIN ? { "template.html": file, "main.css": css } : { "main.css": css };
+  const files: Record<string, string> = access >= ADMIN ? { "template.html": file, "main.css": css } : {};
 
   if (vars.do === "open") { // code runs in the app's origin
     const key = String(vars.key);
@@ -102,6 +105,9 @@ async function api(node: Node, vars: Record<string, unknown>) {
     await fs.write(files[key], key === "main.css" ? SITE_CSS : shipped.protocol === "file:" ? await fs.text(fileURLToPath(shipped)) : await (await fetch(shipped)).text(), { createNew: true });
     return;
   }
+  const sheet = site(app);
+  const modern = simple(layout.settings.design());
+  if (vars.do === "preview") return { css: vars.css === "" ? "" : filterCss(String(vars.css)) };
   const wish = String(vars.wish ?? "").trim().slice(0, WISH), about = String(vars.about ?? "").trim().slice(0, ABOUT);
   const failed = (e: unknown) => console.error(`[${name}]`, e);
   if (vars.do === "visit") { // the website in the wish: what it says, and its logo
@@ -113,6 +119,10 @@ async function api(node: Node, vars: Record<string, unknown>) {
     if (!wish) return;
     const { content, questions } = ask(about ? `${wish}\n${about.slice(0, GIST)}` : wish, current);
     try {
+      if (modern && await sheet.get()) {
+        const css = await draft(app, wish, String(vars.page ?? "").slice(0, GIST) + about.slice(0, GIST));
+        return { suggestions: [{ css, source: editable(css) }], whole: true };
+      }
       const answers = await (await import("@qino/qino/ai")).decide(app, { content, questions });
       if (about) answers.whole.probabilities.yes = 1; // a whole website tells what it is about
       return { suggestions: suggest(answers, current, !!vars.logo), whole: describes(answers) };
@@ -123,11 +133,15 @@ async function api(node: Node, vars: Record<string, unknown>) {
     return;
   }
   if (vars.do === "save") {
+    if (vars.css !== undefined && typeof vars.css !== "string") throw Error("Invalid CSS");
+    if (vars.css) filterCss(vars.css as string);
     const { logo } = vars, brand = Object(vars.brand), colors = app.settings.identity.brand;
     for (const key in COLORS) if (/^#[\da-f]{6}$/i.test(brand[key])) await colors[key](brand[key]);
     if (logo !== undefined) await setLogo(app, logo);
-    await layout.settings.design(design(Object(vars.design), FONTS));
+    const next = design(Object(vars.design), FONTS);
+    await layout.settings.design(modern ? basics(next) : next);
     if (vars.texts) await saveTexts(app, await node.page(), getCtx().lang, Object(vars.texts));
+    if (typeof vars.css === "string") await sheet.save(vars.css, String(vars.before ?? ""));
     return { done: true };
   }
   const { primaryColor, accentColor, backgroundColor } = app.settings.identity.brand;
@@ -137,6 +151,7 @@ async function api(node: Node, vars: Record<string, unknown>) {
     brand: { primaryColor: primary, accentColor: accent, backgroundColor: background },
     logo: logo ? await logo.url() : "",
     ai: await hasAi(app),
+    modern, sheet: await sheet.get(), cssUrl: node.module!.dataUrl + "pub/main.css",
     files: Object.entries(files).map(([key, path]) => ({ key, url: editorUrl(path) })).filter((f) => f.url),
   };
 }

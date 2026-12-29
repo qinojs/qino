@@ -1,31 +1,22 @@
 import { cms } from "@qino/qino/cms";
 
-import { palettes } from "./pub/colors.js";
-import { design } from "./pub/design.js";
-import FONTS from "./pub/fonts.json" with { type: "json" };
-import { ask, suggest } from "./pub/wish.js";
+import { draft } from "./lib/compose.ts";
+import { editable } from "./lib/css.ts";
+import { site } from "./lib/site.ts";
 
 import type { App } from "@qino/qino";
 
 export { setReader } from "./lib/visit.ts";
 
-const NAME = "cms.layout.studio.1";
-
-/** Gives the site the likeliest design for a description, such as its title: what the model is sure of changes,
- *  the rest stays. False where no model answers; then nothing changes. */
-export async function designFor(app: App, text: string, opts: { signal?: AbortSignal } = {}): Promise<boolean> {
+/** First design only. A later wish belongs in the setup bar, with preview and undo. */
+export async function designFor(app: App, text: string, opts: Parameters<typeof draft>[3] & { page?: string } = {}): Promise<boolean> {
   if (!app.modules.linked("ai") || !text.trim()) return false;
-  const { decide } = await import("@qino/qino/ai");
-  const layout = await cms(app).layoutPage(NAME), current = design(layout.settings.design(), FONTS);
-  const { content, questions } = ask(text, current);
-  const answers = await decide(app, { content, questions }, opts).catch((e) => console.error(`[${NAME}]`, e));
-  if (!answers) return false;
-  const [best] = suggest(answers, current, false);
-  const colors = app.settings.identity.brand;
-  if (best.color) {
-    const all: Record<string, Record<string, string>> = palettes(best.color);
-    for (const [key, value] of Object.entries(all[best.palette ?? "clear"])) await colors[key](value);
-  }
-  await layout.settings.design(design({ ...current, ...best.design }, FONTS));
-  return true;
+  try {
+    const layout = await cms(app).layoutPage("cms.layout.studio.1");
+    if (layout.settings.design() || (await site(app).get())?.current !== "") return false;
+    const css = await draft(app, text.slice(0, 1000), opts.page ?? "Editable sections. The title may be inside the first text block.", opts);
+    opts.signal?.throwIfAborted();
+    await site(app).save(editable(css), "");
+    return true;
+  } catch (e) { console.error("[cms.layout.studio.1]", e); return false; }
 }
