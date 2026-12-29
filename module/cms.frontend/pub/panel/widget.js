@@ -4,6 +4,7 @@
   * Widgets are only created in code (state in a WeakMap, not attributes), so an injected
   * <qcms-widget> stays inert. */
 import { html } from '@qino/pub/html.js';
+import { ctx } from '@qino/pub/qino.js';
 
 const states = new WeakMap();
 const adopted = new WeakMap(); // root -> css already adopted there (widgets may share it)
@@ -112,10 +113,20 @@ async function run(s) {
   }
 }
 
+/** After an update the server names module files under a new `m.<rev>/`. The open page stays with
+ *  its own: a second copy of the modules it already runs would register everything twice. */
+function ownUrl(src) {
+  const url = new URL(src, import.meta.url), modules = ctx.appUrl + 'm.';
+  if (url.origin === location.origin && url.pathname.startsWith(modules)) {
+    url.pathname = ctx.moduleUrl + url.pathname.slice(modules.length).replace(/^[^/]*\//, '');
+  }
+  return url.href;
+}
+
 /** Create a widget from its module url; `context` is handed to the module unchanged. */
 export function widget(src, context = {}) {
   const el = document.createElement('qcms-widget');
-  states.set(el, { el, src: new URL(src, import.meta.url).href, context, gen: 0, abort: null, cleanup: null });
+  states.set(el, { el, src: ownUrl(src), context, gen: 0, abort: null, cleanup: null });
   return el; // runs on connect
 }
 
