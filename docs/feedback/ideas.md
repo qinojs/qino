@@ -51,7 +51,7 @@ Vorschlag: neutrales Spaltenmodell (`{ name, type, nullable, primary, auto }`) a
 
 ### 324. Duplikate in den CMS-Layouts
 
-[cms.layout.houdini/api.ts#L1-L57](../../module/cms.layout.houdini/api.ts#L1-L57): `api.ts`, `codeFiles.ts` und `starter()` sind fast 1:1 zwischen `cms.layout.houdini` und `cms.layout.standard.2` dupliziert. Dasselbe `starter()` steht auch in [studio.1](../../module/cms.layout.studio.1/plugin.ts#L73).
+[cms.layout.houdini/api.ts#L1-L57](../../module/cms.layout.houdini/api.ts#L1-L57): `api.ts`, `codeFiles.ts` und `starter()` sind fast 1:1 zwischen `cms.layout.houdini`, `cms.layout.standard.2` und [cms.layout.wp.1](../../wp/cms.layout.wp.1/plugin.ts#L129) dupliziert. Dasselbe `starter()` steht auch in [studio.1](../../module/cms.layout.studio.1/plugin.ts#L73).
 
 Auch [Deck](../../module/cms.layout.deck.1/plugin.ts#L38) und [Standard 1](../../module/cms.layout.standard.1/plugin.ts#L41) unterscheiden sich in `plugin.ts` nur beim Start-CSS und den Kommentaren. Selbst die Prüfung der Adminrechte für Editorlinks ist kopiert. Die Widgets sind [hier](../../module/cms.layout.deck.1/pub/widget.js#L1) und [hier](../../module/cms.layout.standard.1/pub/widget.js#L1) bytegleich. Zuerst die gemeinsame Zugriffsprüfung beim vorhandenen [moduleTemplate](../../module/cms.templateParser/moduleTemplate.ts#L14) bündeln. Das Start-CSS gehört weiterhin ins jeweilige Layout.
 
@@ -264,6 +264,22 @@ zeigt. Derselbe Inhalt ist damit unter zwei Adressen erreichbar — die kanonisc
 Vorschlag: `cmspid` (und `lang`) als Einstieg behalten, aber auf die gemappte URL weiterleiten, statt
 direkt zu rendern — nur ausserhalb des Edit-Modus, dort ist `?cmspid=` gewollt.
 
+### Layout für alle Unterseiten wechseln
+
+Das Layout hängt an jeder Seite einzeln. Wer es bei `root` wechselt, ändert nur neue Seiten; für die bestehenden
+muss man Backend → CMS → Modules finden. Die API kann es schon (`recursive`, [api.ts](../../module/cms/api.ts#L286)),
+das [Panel](../../module/cms.frontend/pub/panel/widgets/settings.js#L74) bietet es nicht an.
+
+Vorschlag: beim Wechsel fragen «auch für alle Unterseiten?». Vorsicht: Backend- und Systemseiten haben eigene Layouts.
+
+### Bilder im Text sichtbar tauschen
+
+Ein Bild im Fliesstext lässt sich nur mit Ctrl+Doppelklick im Bildeditor öffnen, im Code selbst «hidden shortcut» genannt
+([init.mjs](../../module/cms.image_editor/pub/init.mjs)). Das Bildsymbol in der Ecke haben nur Bilder von Bausteinen.
+Auf dem Mac bleibt der Umweg über Zahnrad → Dateien → Stift.
+
+Vorschlag: das Symbol auch bei Bildern im Text zeigen, oder ein Knopf neben dem Feld «Alt text».
+
 ### 279. Combobox fuer dynamische Listen (z. B. Benutzer)
 
 Auswahllisten laden heute alles vorab: die Benutzerauswahl im Messaging-Panel holt jeden Benutzer
@@ -295,6 +311,10 @@ Folge: Die Unterseite ist per Link erreichbar, und die Suche kann sie vor dem Te
 setzt bei ihr denselben Start oder stellt sie auf «vererbt».
 
 Falls es sich ändern soll: beim Anlegen den Start der Elternseite übernehmen, wenn er in der Zukunft liegt. Das Datum bleibt so erhalten.
+
+### `identity.setFile()`-Helfer neben `identity.file()`
+
+`identity` exportiert `file(app, name)` zum Lesen von Logo/Icon/Font ([mod.ts](../../module/identity/mod.ts#L5)), aber keinen Schreib-Helfer. Sowohl [cms.layout.studio.1](../../module/cms.layout.studio.1/plugin.ts#L155) als auch [cms.layout.wp.1](../../wp/cms.layout.wp.1/detect.ts#L319) schreiben deshalb direkt in `identity_file`. Ein kleiner `setFile(app, name, file)`-Export hält die Tabelle gekapselt.
 
 ### `cms.layout.standard.2` header on touch / no-hover devices
 

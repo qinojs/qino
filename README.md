@@ -65,7 +65,7 @@ Run `bun server.ts` and open <http://localhost:8080/api/hello>.
 - **Node.js 26:** run `npm install qinojs` and use the same file. Start with `node --import qinojs/node server.ts`.
 - **Deno:** run `deno add jsr:@qino/qino@^0.8`, change the import to `@qino/qino` and start with `deno run -A server.ts`.
 
-Looking for an editable website? Start with the [Qino CMS quick start](https://github.com/qinojs/cms#quick-start).
+Want an editable website instead? [Your first website](https://github.com/qinojs/cms/blob/main/docs/tutorial/README.md) takes you from an empty folder to a site with your own layout and content block.
 
 ## SQLite, PostgreSQL, or MySQL
 
@@ -143,7 +143,7 @@ sys.serve({ port: 8080 }, hono.fetch);
 
 The CMS is built from ordinary modules: inline editing, layouts, content types, localization, files and images, user administration and a modular backend. The core stays small.
 
-The CMS currently lives in this repository under [`module/cms`](module/cms/). The [Qino CMS repository](https://github.com/qinojs/cms) provides the product overview and links to the starter.
+The CMS currently lives in this repository under [`module/cms`](module/cms/). The [Qino CMS repository](https://github.com/qinojs/cms) provides the product overview. To build a site, follow [Your first website](https://github.com/qinojs/cms/blob/main/docs/tutorial/README.md). For the people who edit it: [Look after your website](https://github.com/qinojs/cms/blob/main/docs/editing/README.md), also [in German](https://github.com/qinojs/cms/blob/main/docs/editing/README.de.md).
 
 [Qino CMS product information from schwups GmbH](https://schwups.ch/qino) is available in German.
 

@@ -4,39 +4,11 @@ A website to start from. Applied once, then everything belongs to the site.
 
 ## Getting started
 
-### On Bun
+### On Bun or Node
 
-In an empty folder, install Qino from npm:
-
-```sh
-bun add qinojs
-```
-
-Create `server.ts`:
-
-```ts
-import { App, sys } from "qinojs";
-
-const app = new App({ dir: import.meta.resolve("./") });
-app.stores.add(import.meta.resolve("./node_modules/qinojs/module/store.json")).add("starter.cms");
-await app.init();
-
-sys.serve({ port: 8080, hostname: "127.0.0.1" }, app.fetch);
-```
-
-Run `bun server.ts`, then open <http://localhost:8080/login>. Sign in as `su` with
-the password printed on first start (also saved in `data/starter.cms/superuser.txt`).
-Switch on editing in the top-right corner and open **First steps** in the menu.
-
-### On Node
-
-With Node.js 26, use `npm install qinojs` and the same `server.ts` as on Bun:
-
-```sh
-node --import qinojs/node server.ts
-```
-
-Open <http://localhost:8080/login> and follow the same first-run steps.
+[Your first website](https://github.com/qinojs/cms/blob/main/docs/tutorial/README.md) starts with this starter and goes on to a layout and
+a content block of your own. Its [first step](https://github.com/qinojs/cms/blob/main/docs/tutorial/README.md#1-start-the-site) has the two
+files and the commands for both runtimes.
 
 ### On Deno
 
@@ -57,6 +29,7 @@ Deno.serve({ port: 8080, hostname: "127.0.0.1" }, app.fetch);
 deno run -A server.ts
 ```
 
+Then sign in as described in the [tutorial](https://github.com/qinojs/cms/blob/main/docs/tutorial/README.md#2-sign-in-and-edit).
 The version is named once: the code and the modules must come from the same release, otherwise
 both are loaded twice. The first start downloads everything and takes a minute. With Deno’s
 default 24-hour minimum dependency age, a just-published version may not resolve yet.

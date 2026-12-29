@@ -4,6 +4,17 @@
 > Anmeldeseite eine Website an, bearbeitet sie selbst, zahlt ein Abo, hängt eine eigene Domain an und
 > bekommt Support. Möglichst ohne Handarbeit von uns.
 
+## Entscheide von Tobias (29.12.2026)
+
+- **Sideproject:** Es reicht, wenn es die eigenen Kosten deckt. Qualität und Nutzen gehen vor Einnahmen.
+- **Gestaltung zuerst:** Die erzeugten Sites wirken noch nicht professionell genug. Mit guten Prompts sollen schöne,
+  eigenständige Sites entstehen, nicht Varianten desselben Gerüsts.
+- **Richtung:** Die sechs Entwürfe von Codex (Schreinerei, Physiopraxis, Weinbar, Krippe, Treuhand, Musikerin) zeigen,
+  wohin es gehen soll. Anspruchsvoll, aber das ist das Ziel.
+- **Vorgehen:** Entwurf als Bild, dann prüfen, wie nahe `cms.layout.studio.1` herankommt, dann die Lücken schliessen.
+- **KI wird schnell besser:** Bau- und Supportaufwand nicht mit alten Massstäben rechnen, aktuelle Berichte suchen und
+  dem Modell mitgeben.
+
 ## Was schon da ist
 
 | Baustein | Wo | Trägt |
