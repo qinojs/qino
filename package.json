@@ -155,7 +155,7 @@
     "nayuki-qr-code-generator": "1.8.0",
     "pg": "^8",
     "quickjs-emscripten": "^0.32",
-    "rrule-temporal": "2.3.1",
+    "rrule-temporal": "^2",
     "sanitize-html": "^2",
     "sqlite-vec": "^0.1.9",
     "swissqrbill": "^4",
