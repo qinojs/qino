@@ -24,6 +24,9 @@ export type DetectedDesign = {
   radius?: string;
   container?: "normal" | "narrow" | "full";
   sidebar?: "none" | "left" | "right";
+  widgets?: { kind: string; title: string; text: string }[];
+  menuLinks?: Set<string>;
+  narrowPosts?: boolean;
   logoUrl?: string;
   siteName?: string;
 };
@@ -81,6 +84,16 @@ const ASTRA_CONTAINER: Record<string, "normal" | "narrow" | "full"> = {
   "normal-width-container": "normal", "boxed-container": "normal", "content-boxed-container": "normal", "plain-container": "normal",
 };
 
+/** Explicit page options take precedence over the theme's usual single-post layout. */
+export function pageLayout(meta: Record<string, string>, narrowPost: boolean) {
+  const container = meta["site-content-layout"] || meta["ast-site-content-layout"];
+  const sidebar = meta["site-sidebar-layout"];
+  return {
+    container: Object.hasOwn(ASTRA_CONTAINER, container) ? ASTRA_CONTAINER[container] : narrowPost ? "narrow" : "",
+    sidebar: Object.hasOwn(ASTRA_SIDEBAR, sidebar) ? ASTRA_SIDEBAR[sidebar] : narrowPost ? "none" : "",
+  };
+}
+
 /** Extract theme colors, font, width, layout and logo from a WordPress homepage's delivered HTML/CSS. */
 export function extractDesignFromHtml(html: string, baseUrl: string): DetectedDesign {
   let inStyle = false;
@@ -91,10 +104,36 @@ export function extractDesignFromHtml(html: string, baseUrl: string): DetectedDe
   let bodyClass = "";
   let logoUrl = "";
   let inLogoLink = false;
+  const menuLinks = new Set<string>();
+  const widgets: NonNullable<DetectedDesign["widgets"]> = [];
+  let depth = 0, nav = 0, sidebar = 0, start = 0, heading = 0;
+  let widget: typeof widgets[number] | undefined;
+  let plainText = false;
   const resolveUrl = (href?: string) => href ? URL.parse(href, baseUrl)?.href ?? "" : "";
 
   new Parser({
     onopentag(name, attrs) {
+      depth++;
+      if (name === "nav" && !nav) nav = depth;
+      if (nav && name === "a" && attrs.href) {
+        const url = URL.parse(attrs.href, baseUrl);
+        if (url && url.origin === URL.parse(baseUrl)?.origin) menuLinks.add(url.href);
+      }
+      // Only plain text from the shared sidebar. Never copy forms, scripts or a snapshot of a live list.
+      const classes = (attrs.class ?? "").split(/\s+/);
+      if (!sidebar && (attrs.id === "secondary" || attrs.id === "sidebar" || attrs.itemtype?.endsWith("/WPSideBar"))) sidebar = depth;
+      if (sidebar && !widget && classes.includes("widget")) {
+        start = depth;
+        const kind = classes.find(c => c.startsWith("widget_"))?.slice(7) || "widget";
+        widget = { kind, title: "", text: "" };
+        plainText = kind === "text" || kind === "custom_html";
+      }
+      if (widget) {
+        if (classes.includes("widget-title")) heading = depth;
+        if (depth !== start && !/^(?:h[1-6]|div|p|strong|b|i|em|span|br|small)$/.test(name) ||
+          "hidden" in attrs || attrs["aria-hidden"] === "true" || attrs.style) plainText = false;
+        if (name === "br" || name === "p") widget.text += "\n";
+      }
       if (name === "style") inStyle = true;
       else if (name === "title") inTitle = true;
       else if (name === "body" && attrs.class) bodyClass = attrs.class;
@@ -108,8 +147,20 @@ export function extractDesignFromHtml(html: string, baseUrl: string): DetectedDe
     ontext(text) {
       if (inStyle) css += text;
       else if (inTitle) title += text;
+      else if (widget && heading) widget.title += text;
+      else if (widget && plainText) widget.text += text;
     },
     onclosetag(name) {
+      if (widget && start === depth) {
+        widget.title = widget.title.trim();
+        widget.text = plainText ? widget.text.trim().replace(/\s*\n\s*/g, "\n") : "";
+        widgets.push(widget);
+        widget = undefined;
+      }
+      if (heading === depth) heading = 0;
+      if (sidebar === depth) sidebar = 0;
+      if (nav === depth) nav = 0;
+      depth--;
       if (name === "style") inStyle = false;
       else if (name === "title") inTitle = false;
       else if (name === "a") inLogoLink = false;
@@ -137,6 +188,9 @@ export function extractDesignFromHtml(html: string, baseUrl: string): DetectedDe
   const link = css.match(/(?:^|[{}])\s*a\s*\{[^}]*?(?<![-\w])color\s*:\s*([^;{}]+)/i)?.[1];
   const body = Array.from(css.matchAll(/(?:^|[{}])\s*body\s*(?:,[^{}]*)?\{([^{}]*)/gi), m => m[1]).join(";");
   const out: DetectedDesign = {};
+  if (menuLinks.size) out.menuLinks = menuLinks;
+  if (widgets.length) out.widgets = widgets;
+  if (classes.has("wp-theme-astra") && normalizeWidth(vars.get("--ast-narrow-container-width"))) out.narrowPosts = true;
   out.primary = cleanColor(link, vars) ?? pickColor("--ast-global-color-0", "--global-palette1", "--wp--preset--color--primary", "--wp--preset--color--accent", "--accent");
   out.accent = pickColor("--ast-global-color-1", "--global-palette2", "--wp--preset--color--secondary", "--wp--preset--color--accent-2");
   out.fg = pickColor("--ast-global-color-3", "--global-palette4", "--contrast", "--wp--preset--color--contrast")

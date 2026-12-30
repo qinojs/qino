@@ -3182,3 +3182,63 @@ test("wp.import: guest access per source ID survives two complete imports and a 
   }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product", "cms.cont.shop.cart", "cms.cont.shop.address"], ["cms.cont.form", "cms.cont.form.fields"]);
   assertEquals(failures, []);
 });
+
+test("wp.import: warn about a deactivated variation before changing any page, even on a partial import", async () => {
+  await withWpApp(["wp.import", "cms.backend.cms.wp_import"], async app => {
+    await app.settings.core.url("https://new.test/");
+    const admin = Number(await app.db.table("usr").insert({ username: "owner", active: true, superuser: true }));
+    const backend = await (await cms(app).node(1)).createCont({ module: "cms.backend.cms.wp_import" });
+    const item = (id: number, type: string, title: string, status: string) =>
+      `<item><title>${title}</title><wp:post_id>${id}</wp:post_id><wp:post_type>${type}</wp:post_type><wp:status>${status}</wp:status>
+      <wp:post_parent>${type === "product_variation" ? 10 : 0}</wp:post_parent><content:encoded>Text</content:encoded></item>`;
+    const variation = (status: string) => item(11, "product_variation", "Blue &amp; S", status);
+    const first = await importWxr(app, item(10, "product", "Tee", "publish") + variation("publish") +
+      item(12, "product_variation", "Green", "private") + item(13, "page", "Other", "publish"), { confirmProductLocks: "" });
+    assertEquals(first.products, 1);
+    const product = Number(await app.db.one`SELECT product_id FROM shop_variant LIMIT 1`);
+    const xml = item(13, "page", "Other", "private") + variation("private");
+    const state = async () => (await app.db.col`SELECT access FROM page WHERE id IN (${product}, ${first.pageIds[0]})`).map(Number);
+    await runAs(app, admin, "test", async () => {
+      const vars = { run_import: "1", xml, acf_user_4: "owner" };
+      const preview = String(await backend.html(vars));
+      assertStringIncludes(preview, "Blue &amp; S");
+      assertStringIncludes(preview, "entire product “Tee”");
+      assertStringIncludes(preview, "older file");
+      assertStringIncludes(preview, 'name="acf_user_4"');
+      assertStringIncludes(preview, `name=confirm_product_locks value="${product}"`);
+      assertEquals(await state(), [1, 1]);
+      const api = await app.api["wp.import"].wxr.post({ xml });
+      assertEquals(api.confirmProductLocks, String(product));
+      assertEquals(await state(), [1, 1]);
+      await backend.html({ ...vars, confirm_product_locks: String(product) });
+      assertEquals(await state(), [0, 0]);
+    });
+  }, ["cms.shop", "cms.cont.shop.category", "cms.cont.shop.product"]);
+});
+
+test("wp.import: page overrides, open comments without replies and actionable notices", async () => {
+  await withWpApp(["wp.import", "cms.layout.wp.1", "cms.cont.wp.comments"], async app => {
+    const item = (id: number, title: string, code: string, comments: string) => `<item><wp:post_id>${id}</wp:post_id>
+      <wp:post_type>post</wp:post_type><wp:status>publish</wp:status><title>${title}</title>
+      <wp:postmeta><wp:meta_key>site-content-layout</wp:meta_key><wp:meta_value>full-width-container</wp:meta_value></wp:postmeta>
+      <wp:postmeta><wp:meta_key>site-sidebar-layout</wp:meta_key><wp:meta_value>left-sidebar</wp:meta_value></wp:postmeta>
+      <wp:comment_status>${comments}</wp:comment_status><content:encoded>[${code}]</content:encoded></item>`;
+    const xml = item(1, "Visit", "store_hours", "open") + item(2, "Pricing", "fee_calculator", "closed") +
+      item(3, "More", "unknown_box", "closed") + item(4, "Manual", "plain", "closed").replace(">post<", ">document<");
+    const opts = { layout: "cms.layout.wp.1", replaceSite: true, siteUrl: "http://127.0.0.1/" };
+    const { pageIds, warnings } = await importWxr(app, xml, opts);
+    assertEquals(pageIds.length, 3);
+    assert(warnings.some(w => w.includes("home page could not")));
+    assert(warnings.some(w => w.includes("Visit") && w.includes("hours as text")));
+    assert(warnings.some(w => w.includes("Pricing") && w.includes("quote request")));
+    assert(warnings.some(w => w.includes("More") && w.includes("[unknown_box]")));
+    assert(warnings.some(w => w.includes("Manual") && w.includes("document")));
+    await importWxr(app, xml, opts);
+    for (const id of pageIds) {
+      const page = await cms(app).node(id);
+      assertEquals([page.settings.container(), page.settings.sidebar()], ["full", "left"]);
+      const blocks = await (await page.cont("main")).conts();
+      assertEquals(blocks.filter(c => c.vs.module === "cms.cont.wp.comments").length, id === pageIds[0] ? 1 : 0);
+    }
+  });
+});

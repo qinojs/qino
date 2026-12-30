@@ -1,0 +1,16 @@
+{
+  "The variation “{0}” is no longer public. Continuing will hide the entire product “{1}” and all its variations from the shop. Importing an older file will not restore it.": "Die Variante «{0}» ist in WooCommerce deaktiviert oder geschützt. Wenn du fortfährst, verschwindet das ganze Produkt «{1}» mit allen Varianten aus dem Shop. Auch eine ältere Exportdatei schaltet es nicht wieder frei.",
+  "The old home page could not be used. Check its address and import the design in the Customizer.": "Die alte Startseite konnte nicht gelesen werden. Prüfe die Adresse und übernimm die Gestaltung im Customizer.",
+  "Missing pages ({0}) — {1}. The export does not say who may read these entries. Check the old pages and add the public ones as pages in Qino.": "Diese Seiten fehlen ({0}) – {1}. Im Export steht nicht, wer sie sehen darf. Prüfe die alten Seiten und lege die öffentlichen in Qino an.",
+  "Extra fields are missing on {0}. Export the field groups in WordPress under ACF → Tools, then import them in Qino under Custom Fields and run this import again.": "Auf diesen Seiten fehlen Zusatzfelder – {0}. Exportiere die Feldgruppen in WordPress unter ACF → Werkzeuge. Lies sie in Qino unter «Eigene Felder» ein und wiederhole den Import.",
+  "Home page — the logo is missing. Choose the logo under Site Identity.": "Auf der Startseite fehlt das Logo. Wähle es unter «Identität» aus.",
+  "Home page sidebar — already contains content. Check “{0}” there.": "Die Seitenleiste der Startseite hat bereits Inhalte. Prüfe dort «{0}».",
+  "Home page sidebar — “{0}” is missing. Add a search box.": "In der Seitenleiste der Startseite fehlt «{0}». Füge ein Suchfeld ein.",
+  "Home page sidebar — “{0}” cannot update automatically. Add a link to the blog.": "In der Seitenleiste der Startseite fehlt die automatische Liste «{0}». Setze dort einen Link zum Blog.",
+  "Home page sidebar — “{0}” is missing. Add its content as text.": "In der Seitenleiste der Startseite fehlt «{0}». Ergänze den Inhalt als Text.",
+  "“{0}” — opening hours are missing ({1}). Enter the hours as text.": "Auf «{0}» fehlen die Öffnungszeiten ({1}). Trage die Zeiten als Text ein.",
+  "“{0}” — the calculator is missing ({1}). Add a link to a quote request.": "Auf «{0}» fehlt der Rechner ({1}). Setze einen Link zur Offertanfrage.",
+  "“{0}” — visitors cannot see {1}. Replace the command in the editor with text or a link.": "Auf «{0}» ist der Befehl {1} für Besucher unsichtbar. Ersetze ihn im Editor durch Text oder einen Link.",
+  "“{0}” — the map is missing. Add a link to the location.": "Auf «{0}» fehlt die Karte. Verlinke den Standort.",
+  "“{0}” — {1} is missing. Add the content as text or a link.": "Auf «{0}» fehlt «{1}». Ergänze den Inhalt als Text oder Link."
+}

@@ -21,15 +21,19 @@
   "Replace existing home page & menu": "Bestehende Startseite & Menü ersetzen",
   "Use WordPress layout (cms.layout.wp.1)": "WordPress-Layout verwenden (cms.layout.wp.1)",
   "Old product category base": "Alte Produktkategorie-Basis (optional)",
-  "Skipped unsupported Elementor widgets": "Übersprungene, nicht unterstützte Elementor-Widgets",
-  "Skipped unregistered custom post types (import ACF definitions first if needed)": "Übersprungene, nicht registrierte Inhaltstypen (bei Bedarf zuerst ACF-Definitionen importieren)",
   "Skipped non-page menu items": "Übersprungene Menüpunkte ohne Zielseite",
   "Password-protected pages imported as non-public drafts because wp.password is inactive": "Passwortgeschützte Seiten als nicht öffentliche Entwürfe importiert, da wp.password nicht aktiv ist",
   "Protected content or conflicting access levels": "Geschützte Inhalte oder unterschiedliche Zugriffsrechte",
   "Old media URLs could not be matched to imported attachments": "Alte Medien-Adressen konnten keinem importierten Anhang zugeordnet werden",
   "Shared media attachments without translations in page language": "Gemeinsame Medien-Anhänge ohne Übersetzung in der Seitensprache",
-  "Unknown shortcodes hidden for visitors (editable in editor)": "Unbekannte Shortcodes für Besucher ausgeblendet (im Editor bearbeitbar)",
   "Export contains languages not configured in Qino (not enabled automatically)": "Der Export enthält Sprachen, die in Qino nicht eingerichtet sind (werden nicht automatisch aktiviert)",
   "Products use custom WooCommerce tax classes (WXR does not export tax rates; set per-product VAT in Shop)": "Produkte verwenden eigene WooCommerce-Steuerklassen (WXR exportiert keine Steuersätze; MwSt pro Produkt im Shop setzen)",
-  "Imported: {0} page(s), {1} product(s), {2} term link(s), {3} comment(s), {4} media file(s).": "Importiert: {0} Seite(n), {1} Produkt(e), {2} Begriffszuordnung(en), {3} Kommentar(e), {4} Mediendatei(en)."
+  "Imported: {0} page(s), {1} product(s), {2} term link(s), {3} comment(s), {4} media file(s).": "Importiert: {0} Seite(n), {1} Produkt(e), {2} Begriffszuordnung(en), {3} Kommentar(e), {4} Mediendatei(en).",
+  "Import paused. Nothing has changed yet.": "Import angehalten. Es wurde noch nichts geändert.",
+  "Cancel": "Abbrechen",
+  "Hide affected products and import": "Betroffene Produkte ausblenden und importieren",
+  "To keep selling it, cancel and check the variation in WooCommerce before exporting again.": "Um das Produkt weiter zu verkaufen, brich ab und prüfe die Variante in WooCommerce vor dem nächsten Export.",
+  "Old public home page (optional, for full migration under Root with WordPress layout)": "Öffentliche Adresse der alten Startseite (optional, für den ganzen Umzug unter «Root (Home)» mit WordPress-Layout)",
+  "Uses the colours, width and sidebar of this page. Enable media downloads to include the logo.": "Übernimmt Farben, Breite und Seitenleiste. Aktiviere den Medien-Download, um das Logo zu übernehmen.",
+  "To use the old home page, select Root (Home), replace the home page and menu, and enable the WordPress layout. Go back to adjust the import.": "Gehe zurück und wähle «Root (Home)», «Bestehende Startseite & Menü ersetzen» und «WordPress-Layout verwenden», um die alte Startseite zu nutzen."
 }

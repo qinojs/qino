@@ -105,10 +105,11 @@ export const api: ApiTree = {
         lang: s.optional(s.string()),
         downloadMedia: s.optional(s.boolean()),
         productCategoryBase: s.optional(s.string()),
+        confirmProductLocks: s.optional(s.string()),
         userMapping: s.optional(s.record(s.string())),
       }),
-      execute: ({ xml, ...options }: { xml: string; parentPageId?: number; lang?: string; downloadMedia?: boolean; productCategoryBase?: string; userMapping?: Record<string, string> }, ctx: Ctx) =>
-        importWxr(ctx.app, xml, options),
+      execute: ({ xml, ...options }: { xml: string; parentPageId?: number; lang?: string; downloadMedia?: boolean; productCategoryBase?: string; confirmProductLocks?: string; userMapping?: Record<string, string> }, ctx: Ctx) =>
+        importWxr(ctx.app, xml, { ...options, confirmProductLocks: options.confirmProductLocks ?? "" }),
     },
   },
   export: {

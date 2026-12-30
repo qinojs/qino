@@ -7,6 +7,7 @@ import { videoEmbed } from "@qino/qino/cms.cont.video.embed";
 import { invalidateCache } from "@qino/qino/seo";
 
 import { cleanSlug, ensureReusableBlock } from "../cms.cont.wp.reusable/plugin.ts";
+import { applyDesign, fetchDesignFromUrl, pageLayout } from "../cms.layout.wp.1/detect.ts";
 import { expand, fieldTaxonomies, matches, matchesBlock, valueFields } from "../wp.acf/fields.ts";
 import { fromMeta } from "../wp.acf/meta.ts";
 import { definitions, setPageFields } from "../wp.acf/mod.ts";
@@ -53,6 +54,7 @@ type WxrItem = {
   terms: { taxonomy: string; slug: string; name: string }[];
   visibility: string[];
   comments: WxrComment[];
+  commentsOpen: boolean;
   /** Polylang: the item's language and the group of its translations */
   lang: string;
   translations: string;
@@ -507,11 +509,11 @@ function parseWxrAuthors(xml: string): Map<string, { id: number; name: string }>
 }
 
 /** Parse a WordPress WXR XML export into structured post/page items (including terms, sticky flag, and threaded comments). */
-export function parseWxr(xml: string, types = new Set(["post", "page"]), attachments?: Map<number, AttachmentInfo>, protectedMedia?: Set<number>): WxrItem[] {
+export function parseWxr(xml: string, types = new Set(["post", "page"]), attachments?: Map<number, AttachmentInfo>, protectedMedia?: Set<number>, menuPages?: Set<number>): WxrItem[] {
   const items: WxrItem[] = [];
   for (const [, block] of itemsOf(xml)) {
     const type = tagValue(block, "wp:post_type") || "post";
-    if (!types.has(type)) continue;
+    if (!types.has(type) && !menuPages?.has(Number(tagValue(block, "wp:post_id")))) continue;
     const status = tagValue(block, "wp:status") || "draft";
     if (status === "trash" || status === "auto-draft") continue;
 
@@ -577,6 +579,7 @@ export function parseWxr(xml: string, types = new Set(["post", "page"]), attachm
       terms,
       visibility,
       comments,
+      commentsOpen: tagValue(block, "wp:comment_status") === "open",
       lang,
       translations,
       skippedWidgets: [...skipped],
@@ -609,8 +612,11 @@ async function lock(node: Node) {
 export async function importWxr(
   app: App,
   xml: string,
-  { parentPageId = 1, lang, downloadMedia = false, uploadsDir, replaceSite = false, layout = "", productCategoryBase = "", userMapping = {} }: {
+  { parentPageId = 1, lang, downloadMedia = false, uploadsDir, replaceSite = false, layout = "", siteUrl, confirmProductLocks, productCategoryBase = "", userMapping = {} }: {
     parentPageId?: number; lang?: string; downloadMedia?: boolean; uploadsDir?: string; replaceSite?: boolean; layout?: string; productCategoryBase?: string; userMapping?: Record<string, string>;
+    siteUrl?: string;
+    /** Interactive imports pass an empty string first, then the reviewed product IDs. */
+    confirmProductLocks?: string;
   } = {},
 ): Promise<{
   imported: number; products: number; comments: number; terms: number; media: number;
@@ -625,7 +631,11 @@ export async function importWxr(
   untranslatedMedia: { pageId: number; title: string; lang: string; attachments: number[] }[];
   unconfiguredLangs: string[];
   customTaxClasses: string[];
+  warnings: string[];
+  confirmProductLocks?: string;
 }> {
+  const t = app.t.in("wp.import");
+  const warnings: string[] = [];
   const acf = app.modules.get("wp.acf");
   const defs = acf ? await definitions(app) : [];
   const groups = expand(defs);
@@ -659,7 +669,6 @@ export async function importWxr(
   const cm = cms(app);
   let parent = await cm.node(parentPageId);
   const chosenLayout = layout && layout.startsWith("cms.layout.") && app.modules.linked(layout) ? layout : "";
-  if (chosenLayout && replaceSite && parent.id === 1 && parent.vs.module !== chosenLayout) await parent.set("module", chosenLayout);
   const targetLang = lang || app.languages.def;
   const hasComments = !!app.modules.get("wp.comments");
   const hasPassword = !!app.modules.get("wp.password");
@@ -670,7 +679,6 @@ export async function importWxr(
   const protectedIds = new Set<number>();
   const translations = new Map<string, number[]>();
   const protectedMedia = new Set<number>();
-  const skippedTypeCounts = new Map<string, number>();
   // the WordPress site title and tagline, unless the site has them already
   const channel = xml.split("<item>", 1)[0];
   const siteName = tagValue(channel, "title");
@@ -678,10 +686,6 @@ export async function importWxr(
   const base = tagValue(channel, "link").replace(/\/*$/, "/");
   const isBaseHttp = base.startsWith("http://") || base.startsWith("https://");
   const baseNoSlash = isBaseHttp ? base.slice(0, -1) : "";
-  if (app.modules.get("identity")) {
-    if (siteName && !await app.settings.identity.name) await app.settings.identity.name(siteName);
-    if (siteDesc && !await app.settings.identity.description) await app.settings.identity.description(siteDesc);
-  }
 
   // Resume / idempotency map: skip already-imported items if a previous run with the same WXR aborted mid-way.
   const importSource = (isBaseHttp ? base : siteName || "default").slice(0, 255);
@@ -717,6 +721,42 @@ export async function importWxr(
     }
   }
   for (const id of copies.keys()) if (!openCopies.has(id)) protectedIds.add(id);
+  // Read the old owner, even for a partial export or a variation with a changed parent.
+  // No layout, identity, media or access changes before the operator confirms.
+  if (prevVariation.size && confirmProductLocks !== undefined) {
+    const locks = new Map<number, string>();
+    for (const [, block] of itemsOf(xml)) {
+      const id = Number(tagValue(block, "wp:post_id"));
+      const owner = prevVariation.get(id);
+      if (!owner || protectedIds.has(id) || (tagValue(block, "wp:status") === "publish" && !tagValue(block, "wp:post_password"))) continue;
+      locks.set(owner, tagValue(block, "title") || String(id));
+    }
+    const confirmation = [...locks.keys()].join(",");
+    if (confirmation && confirmation !== confirmProductLocks) {
+      for (const [owner, variation] of locks) {
+        const product = String(await (await cm.node(owner)).title(targetLang) || "#" + owner);
+        warnings.push(await t`The variation “${variation}” is no longer public. Continuing will hide the entire product “${product}” and all its variations from the shop. Importing an older file will not restore it.`);
+      }
+      return {
+        warnings, confirmProductLocks: confirmation, imported: 0, products: 0, comments: 0, terms: 0, media: 0, pageIds: [],
+        missingPages: [], missingMedia: [], missingUsers: [], unknownShortcodes: [], skippedWidgets: [], skippedPostTypes: [],
+        skippedMenuItems: [], lockedPages: [], accessConflicts, unrewrittenMedia: [], untranslatedMedia: [], unconfiguredLangs: [], customTaxClasses: [],
+      };
+    }
+  }
+  const fullSite = replaceSite && parent.id === 1;
+  if (chosenLayout && fullSite && parent.vs.module !== chosenLayout) await parent.set("module", chosenLayout);
+  if (app.modules.get("identity")) {
+    if (siteName && !await app.settings.identity.name) await app.settings.identity.name(siteName);
+    if (siteDesc && !await app.settings.identity.description) await app.settings.identity.description(siteDesc);
+  }
+  const design = siteUrl && fullSite && chosenLayout === "cms.layout.wp.1"
+    ? await fetchDesignFromUrl(siteUrl).catch(() => undefined) : undefined;
+  if (siteUrl && !design) warnings.push(await t`The old home page could not be used. Check its address and import the design in the Customizer.`);
+  const { items: rawMenu, skipped: skippedMenuItems } = parseWxrMenu(xml);
+  const menuIds = new Set(rawMenu.map(entry => entry.objectId));
+  const menuPages = new Set<number>();
+  const skippedTitles = new Map<string, string[]>();
   const prevProtected = new Set(protectedIds);
   const remember = (kind: string, origId: number, targetId: number) => {
     if (kind === "copy") kind += ":" + targetId;
@@ -762,7 +802,7 @@ export async function importWxr(
         }
         await lock(node);
         const owner = node.vs.module === "cms.cont.form" ? await node.page() : node;
-        report(dest, String(await owner.title(targetLang) || title), "protected " + pt + " locked");
+        report(dest, String(await owner.title(targetLang) || title), pt === "product_variation" ? "protected product_variation locked entire product" : "protected " + pt + " locked");
       }
     }
     if (hasForm && pt === "wpcf7_contact_form" && published && id) {
@@ -777,7 +817,15 @@ export async function importWxr(
         title: tagValue(block, "title"), rawContent: tagValue(block, "content:encoded"),
       });
     } else if (pt && !types.has(pt) && !INTERNAL_POST_TYPES.has(pt)) {
-      if (status !== "trash" && status !== "auto-draft") skippedTypeCounts.set(pt, (skippedTypeCounts.get(pt) ?? 0) + 1);
+      if (status === "trash" || status === "auto-draft") continue;
+      // A permalink alone is not evidence that a custom type is public. Match individual menu destinations only.
+      const link = tagValue(block, "link");
+      if (published && id && menuIds.has(id) && isBaseHttp && link.startsWith(base) && design?.menuLinks?.has(link) &&
+        pt !== "product" && pt !== "product_variation" && tagValue(block, "content:encoded")) {
+        menuPages.add(id);
+      } else {
+        skippedTitles.getOrInsertComputed(pt, () => []).push(tagValue(block, "title") || "#" + id);
+      }
     }
   }
   for (const ids of translations.values()) if (ids.some(id => protectedIds.has(id))) for (const id of ids) {
@@ -789,8 +837,18 @@ export async function importWxr(
     for (const dest of [...(copies.get(id) ?? []), targetOf(id)]) if (dest) await lock(await cm.node(dest));
   }
   const attachments = parseWxrAttachments(xml, protectedIds, protectedMedia);
-  const all = parseWxr(xml, types, attachments, protectedMedia);
+  const all = parseWxr(xml, types, attachments, protectedMedia, menuPages);
   const items = all.filter((item) => !isProduct(item));
+  for (const [type, titles] of skippedTitles) {
+    const pages = titles.join(", ");
+    warnings.push(await t`Missing pages (${type}) — ${pages}. The export does not say who may read these entries. Check the old pages and add the public ones as pages in Qino.`);
+  }
+  const missingFields = items.filter(item => Object.entries(item.meta).some(([key, value]) =>
+    key.startsWith("_") && value.startsWith("field_")) && !groups.some(group => matches(group.location, { post_type: item.type })));
+  if (missingFields.length) {
+    const pages = missingFields.map(item => item.title).join(", ");
+    warnings.push(await t`Extra fields are missing on ${pages}. Export the field groups in WordPress under ACF → Tools, then import them in Qino under Custom Fields and run this import again.`);
+  }
   for (const id of protectedMedia) {
     const fileId = prevMedia.get(id);
     if (fileId) {
@@ -927,6 +985,35 @@ export async function importWxr(
     }
   }
 
+  if (design) {
+    await applyDesign(app, design);
+    if (design.logoUrl) {
+      const logo = stripWpSize(normMediaKey(design.logoUrl));
+      const match = [...attachments].find(([, att]) => normMediaKey(att.url) === logo);
+      const file = match && fileByOrigId.get(match[0]);
+      if (file && (await app.dbFiles.file(file)).mime?.startsWith("image/")) {
+        await app.db.table("identity_file").ensure({ name: "logo", file_id: file });
+      } else warnings.push(await t`Home page — the logo is missing. Choose the logo under Site Identity.`);
+    }
+    if (design.widgets?.length && design.sidebar && design.sidebar !== "none") {
+      const sidebar = await (await cm.layoutPage(chosenLayout)).cont("sidebar", "cms.cont.flexible");
+      const empty = !(await sidebar.conts()).length;
+      for (const { title, text, kind } of design.widgets) {
+        const label = title || kind;
+        if (text && empty) {
+          const cont = await sidebar.createCont({ module: "cms.cont.text" });
+          await cont.text("main", targetLang, (title ? "<h2>" + hee(title) + "</h2>" : "") + "<p>" + hee(text).replaceAll("\n", "<br>") + "</p>");
+        } else if (text) {
+          warnings.push(await t`Home page sidebar — already contains content. Check “${label}” there.`);
+        } else if (kind === "search") {
+          warnings.push(await t`Home page sidebar — “${label}” is missing. Add a search box.`);
+        } else if (kind === "recent_entries" || kind === "categories") {
+          warnings.push(await t`Home page sidebar — “${label}” cannot update automatically. Add a link to the blog.`);
+        } else warnings.push(await t`Home page sidebar — “${label}” is missing. Add its content as text.`);
+      }
+    }
+  }
+
   // Order parent items before their children so nested WordPress page trees survive import.
   let remaining = items;
   const ordered: WxrItem[] = [];
@@ -1008,7 +1095,7 @@ export async function importWxr(
   const pageOf = new Map<WxrItem, Node>();
   const taken = new Map<Node, { lang: string; url: string; holder: number }[]>();
   const pageIds = new Set<number>();
-  const unknownShortcodes = new Map<number, { title: string; shortcodes: Set<string> }>();
+  const unknownShortcodes = new Map<string, { pageId: number; title: string; shortcodes: Set<string> }>();
   const skippedWidgets = new Map<number, { title: string; widgets: Set<string> }>();
   const lockedPages: { pageId: number; title: string }[] = [];
   const unrewrittenMedia = new Map<number, { title: string; urls: Set<string> }>();
@@ -1024,7 +1111,7 @@ export async function importWxr(
   const markShortcodes = (pageId: number, title: string, raw: string) => {
     const { html, shortcodes } = processShortcodes(raw);
     if (shortcodes.length) {
-      const entry = unknownShortcodes.getOrInsertComputed(pageId, () => ({ title, shortcodes: new Set() }));
+      const entry = unknownShortcodes.getOrInsertComputed(pageId + ":" + title, () => ({ pageId, title, shortcodes: new Set() }));
       for (const sc of shortcodes) entry.shortcodes.add(sc);
     }
     return html;
@@ -1232,12 +1319,19 @@ export async function importWxr(
           if (item.rawContent.trim()) continue;
           empty.push(item);
         }
+        const settings: Record<string, string> = {};
+        if (seo.robots) settings.wp_robots = seo.robots;
+        if (chosenLayout === "cms.layout.wp.1") {
+          const { container, sidebar } = pageLayout(item.meta, item.type === "post" && !!design?.narrowPosts);
+          if (container) settings.container = container;
+          if (sidebar) settings.sidebar = sidebar;
+        }
         const page = original ?? await createNode(targetParent, {
           access: prot.isPrivate ? 0 : 1,
           visible,
           online_start: prot.start || item.pubDate || 0,
           searchable: isPublishedOrFuture && !seo.noindex,
-          ...(seo.robots && { settings: { wp_robots: seo.robots } }),
+          ...(Object.keys(settings).length && { settings }),
         });
         if (original && seo.robots && !page.settings.wp_robots()) await page.settings.wp_robots(seo.robots);
         if (group && !original) translated.set(group, page);
@@ -1450,7 +1544,7 @@ export async function importWxr(
           await assignTerm(app, page.id, termId);
           termCount++;
         }
-        if (hasComments && item.comments.length) {
+        if (hasComments && (item.comments.length || item.commentsOpen)) {
           const idMap = new Map<number, number>();
           for (const c of item.comments) {
             const newId = Number(await app.db.table("wp_comment").insert({
@@ -1487,7 +1581,6 @@ export async function importWxr(
     }
   };
   // the WordPress menu: what it lists is shown in the navigation, in its order (and menu-defined nesting); the rest is not
-  const { items: rawMenu, skipped: skippedMenuItems } = parseWxrMenu(xml);
   const menuPageByItemId = new Map<number, Node>();
   for (const entry of rawMenu) {
     const p = pageByOrigId.get(entry.objectId);
@@ -1635,12 +1728,28 @@ export async function importWxr(
   }
   await clearDirtyParents();
   invalidateCache(app);
+  for (const { title, shortcodes } of unknownShortcodes.values()) {
+    for (const code of shortcodes) {
+      if (/hours|öffnungszeiten|oeffnungszeiten|horaires/i.test(code)) {
+        warnings.push(await t`“${title}” — opening hours are missing (${code}). Enter the hours as text.`);
+      } else if (/rechner|calculat/i.test(code)) {
+        warnings.push(await t`“${title}” — the calculator is missing (${code}). Add a link to a quote request.`);
+      } else warnings.push(await t`“${title}” — visitors cannot see ${code}. Replace the command in the editor with text or a link.`);
+    }
+  }
+  for (const { title, widgets } of skippedWidgets.values()) {
+    for (const widget of widgets) {
+      if (widget === "google_maps") warnings.push(await t`“${title}” — the map is missing. Add a link to the location.`);
+      else warnings.push(await t`“${title}” — ${widget} is missing. Add the content as text or a link.`);
+    }
+  }
   return {
+    warnings,
     imported: importedCount, products, comments: commentCount, terms: termCount, media: mediaCount,
     pageIds: [...pageIds], missingPages: [...missingPages], missingMedia: [...missingMedia], missingUsers: [...missingUsers],
-    unknownShortcodes: [...unknownShortcodes.entries()].map(([pageId, entry]) => ({ pageId, title: entry.title, shortcodes: [...entry.shortcodes] })),
+    unknownShortcodes: [...unknownShortcodes.values()].map(entry => ({ ...entry, shortcodes: [...entry.shortcodes] })),
     skippedWidgets: [...skippedWidgets.entries()].map(([pageId, entry]) => ({ pageId, title: entry.title, widgets: [...entry.widgets] })),
-    skippedPostTypes: [...skippedTypeCounts.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([type, count]) => ({ type, count })),
+    skippedPostTypes: [...skippedTitles.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([type, titles]) => ({ type, count: titles.length })),
     skippedMenuItems, lockedPages, accessConflicts,
     unrewrittenMedia: [...unrewrittenMedia.entries()].map(([pageId, entry]) => ({ pageId, title: entry.title, urls: [...entry.urls] })),
     untranslatedMedia: [...untranslatedMedia.values()].map((entry) => ({ pageId: entry.pageId, title: entry.title, lang: entry.lang, attachments: [...entry.attachments] })),

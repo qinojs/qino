@@ -467,3 +467,25 @@ test("cms.layout.wp.1: distinguish site defaults from narrow blocks and unrelate
   assertEquals(direct.fg, "#667788");
   assertEquals(direct.primary, "#223344");
 });
+
+test("WordPress home page: sidebar text, dynamic widgets, menu links and the post layout hint", () => {
+  const design = extractDesignFromHtml(`
+    <style>:root { --ast-narrow-container-width: 740px }</style>
+    <body class="wp-theme-astra right-sidebar"><nav><a href="/books/red/">Red</a>
+      <a href="https://other.test/secret/">Elsewhere</a></nav>
+    <aside id="secondary">
+      <section class="widget widget_text"><h3 class="widget-title">A &amp; B</h3>
+        <div class="textwidget"><p>First<br>Second</p><p><strong>Third</strong></p></div></section>
+      <section class="widget widget_search"><h2 class="widget-title">Find</h2><form>Search</form></section>
+      <section class="widget widget_recent_entries"><ul><li>Do not freeze this list</li></ul></section>
+      <section class="widget widget_custom_html"><script>bad()</script>Do not copy</section>
+    </aside><footer><div class="widget widget_text">Footer</div></footer></body>`, "https://old.test");
+  assertEquals(design.narrowPosts, true);
+  assertEquals([...design.menuLinks!], ["https://old.test/books/red/"]);
+  assertEquals(design.widgets, [
+    { kind: "text", title: "A & B", text: "First\nSecond\nThird" },
+    { kind: "search", title: "Find", text: "" },
+    { kind: "recent_entries", title: "", text: "" },
+    { kind: "custom_html", title: "", text: "" },
+  ]);
+});
