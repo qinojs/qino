@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import { stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { assert, assertEquals, assertStringIncludes } from "@qino/qino/tests";
-import { App, fs, Module } from "@qino/qino";
+import { assert, assertEquals, assertRejects, assertStringIncludes, testContext } from "@qino/qino/tests";
+import { App, fs, Module, requestStorage } from "@qino/qino";
 
 import { cms } from "../plugin.ts";
 
@@ -27,6 +27,25 @@ async function fixture() {
   return { dir, app, node: { app } as unknown as Node };
 }
 
+/** Ask the node api, signed in by password `age` seconds ago. */
+async function create(node: Node, vars: Record<string, unknown>, age = 0) {
+  const password = { name: "password", label: "Password", stepUp: true, has: () => Promise.resolve(true) };
+  const ctx = await testContext({
+    app: { modules: { linked: () => [{ name: "auth.password", plugin: { authFactors: [password] } }] } },
+    sess: { data: { core: { userId: () => 1, pending: () => undefined, via: () => ({ password: Math.floor(Date.now() / 1000) - age }) } } },
+  });
+  return requestStorage.run(ctx, () => cms.node.api(node, vars));
+}
+
+test("creating a module asks for a fresh proof", async () => {
+  const { dir, app, node } = await fixture();
+  const error = await assertRejects(() => create(node, { name: "t.late", template: "" }, 3600)) as { code?: string };
+  assertEquals(error.code, "step_up_required");
+  assertEquals(await stat(dir + "module/t.late").then(() => true, () => false), false);
+  await app.db.close();
+  await fs.remove(dir, { recursive: true });
+});
+
 test("own modules link to module administration details", async () => {
   const app = {
     dir: "/app/",
@@ -45,7 +64,7 @@ test("own modules link to module administration details", async () => {
 test("a module is copied from a template, renamed in both forms and installed", async () => {
   const { dir, app, node } = await fixture();
 
-  assertEquals(await cms.node.api(node, { name: "cms.cont.cd.demo", template: "cms.cont.demo" }), { ok: true });
+  assertEquals(await create(node, { name: "cms.cont.cd.demo", template: "cms.cont.demo" }), { ok: true });
   assert(app.modules.linked("cms.cont.cd.demo"), "installed and linked right away");
 
   const made = dir + "module/cms.cont.cd.demo/";
@@ -54,18 +73,18 @@ test("a module is copied from a template, renamed in both forms and installed", 
   assertEquals(await stat(made + "tests").then(() => true, () => false), false, "the template's tests stay behind");
 
   // Blank knows no module shape: what a module must have, and nothing a CMS would expect.
-  assertEquals(await cms.node.api(node, { name: "t.blank", template: "" }), { ok: true });
+  assertEquals(await create(node, { name: "t.blank", template: "" }), { ok: true });
   assertEquals(await fs.text(dir + "module/t.blank/plugin.ts"), "export function init() {}\n");
   assertEquals(JSON.parse(await fs.text(dir + "module/t.blank/manifest.json")), {
     name: "t.blank",
     files: ["manifest.json", "plugin.ts"],
   });
 
-  const taken = await cms.node.api(node, { name: "cms.cont.cd.demo", template: "" });
+  const taken = await create(node, { name: "cms.cont.cd.demo", template: "" });
   assertEquals(taken.ok, false, "the name is taken");
-  const invalid = await cms.node.api(node, { name: "../escape", template: "" });
+  const invalid = await create(node, { name: "../escape", template: "" });
   assertEquals(invalid.ok, false, "no path may be smuggled in as a name");
-  assertEquals(await cms.node.api(node, { name: "t.x", template: "t.unknown" }), {
+  assertEquals(await create(node, { name: "t.x", template: "t.unknown" }), {
     ok: false,
     message: `Template "t.unknown" is not available`,
   });
@@ -95,11 +114,11 @@ test("a module is copied from a template, renamed in both forms and installed", 
     return Promise.resolve(body === undefined ? new Response(null, { status: 404 }) : new Response(body));
   };
   try {
-    assertEquals(await cms.node.api(node, { name: "cms.cont.remote.copy", template: remote.name }), { ok: true });
+    assertEquals(await create(node, { name: "cms.cont.remote.copy", template: remote.name }), { ok: true });
     assets.delete("plugin.ts");
-    assertEquals((await cms.node.api(node, { name: "cms.cont.remote.failed", template: remote.name })).ok, false);
+    assertEquals((await create(node, { name: "cms.cont.remote.failed", template: remote.name })).ok, false);
     assets.set("plugin.ts", `export function init() { throw new Error("broken template") }`);
-    assertEquals((await cms.node.api(node, { name: "cms.cont.remote.broken", template: remote.name })).ok, false);
+    assertEquals((await create(node, { name: "cms.cont.remote.broken", template: remote.name })).ok, false);
   } finally {
     globalThis.fetch = originalFetch;
   }

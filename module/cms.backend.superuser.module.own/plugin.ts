@@ -1,5 +1,5 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { errMsg, fs, html, isModuleName } from "@qino/qino";
+import { errMsg, fs, getCtx, html, isModuleName, requireStepUp } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
 import manifest from "./manifest.json" with { type: "json" };
@@ -88,6 +88,8 @@ async function create(app: App, modName: string, template: string) {
 // --- node API -------------------------------------------------------------
 
 async function api(node: Node, vars: Record<string, unknown>): Promise<{ ok: boolean; message?: string }> {
+  // Outside the try, so the browser gets `step_up_required`, not an ok:false message.
+  await requireStepUp(getCtx());
   try {
     await create(node.app, String(vars.name ?? "").trim(), String(vars.template ?? "").trim());
     return { ok: true };
