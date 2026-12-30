@@ -7,6 +7,7 @@ import type { App, Ctx } from "@qino/qino";
 
 export const HALF_LIFE = 7200;  // a suspicion halves every two hours
 export const BLOCK = 50;       // from this strength on, answers are refused; below, they wait strength² ms
+const FADED = .1;              // below this strength, it is forgotten; below 1, nobody waits yet
 const STORE = 5;               // from this strength on, it is stored
 const MAX = 10000;             // at most this many tracked keys
 const REPORTS = 100;           // recent reports kept for the backend
@@ -29,7 +30,7 @@ export async function load(app: App): Promise<void> {
   const rows = await app.db.query`SELECT l.ip, s.score FROM score_log_ip_suspicious s JOIN log_ip l ON l.id = s.ip_id`;
   for (const row of rows) {
     const s = strength(app.db, "log_ip_suspicious", Number(row.score));
-    if (s >= 1) state.keys.set(String(row.ip), { s, t: now(), stored: true });
+    if (s >= FADED) state.keys.set(String(row.ip), { s, t: now(), stored: true });
   }
 }
 
@@ -48,7 +49,7 @@ export function reportIp(app: App, ip: string, weight: number, reason: string): 
   const e = keys.get(key);
   // When full, drop faded entries, then the weakest (stored ones are reloaded anyway).
   if (!e && keys.size >= MAX) {
-    for (let min = 1; keys.size >= MAX; min *= 2) {
+    for (let min = FADED; keys.size >= MAX; min *= 2) {
       for (const [k, v] of keys) if (decay(v, t) < min) keys.delete(k);
     }
   }
@@ -90,7 +91,8 @@ export function gate(app: App, request: Request, peerAddr: string): Promise<void
   const e = keys.get(key);
   if (!e) return;
   const s = decay(e, now());
-  if (s < 1) return void keys.delete(key);
+  if (s < FADED) keys.delete(key);
+  if (s < 1) return;
   const wait = blockedFor(s);
   if (wait >= 0) throw new Output("Too many requests", { status: 429, headers: { "Retry-After": String(wait || 1) } });
   return new Promise<void>((resolve) => setTimeout(resolve, s * s));

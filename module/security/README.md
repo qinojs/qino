@@ -8,7 +8,7 @@ ctx.app.fire("suspicious", { ctx, weight: 3, reason: "form honeypot filled" });
 ```
 
 Each report adds its `weight` (default 1) to the IP's strength, which decays with a half-life.
-Responses are delayed by strength² ms; above a limit they get `429` until the strength drops again.
+From strength 1 on, responses are delayed by strength² ms; above a limit they get `429` until the strength drops again.
 A delay holds a connection, a `429` is cheap, so delays stay short. Half-life and limits are
 constants at the top of [`lib/guard.ts`](lib/guard.ts).
 

@@ -36,6 +36,20 @@ test("security: reports add up, delay, block and are stored from strength 5", ()
   assertEquals((await get(app, "5.5.5.5")).status, 200);
 }));
 
+test("security: reports of the default weight add up, though requests come in between", () => withApp(async (app) => {
+  const report = () => app.fire("suspicious", { ctx: ctxOf(app, "6.6.6.6") });
+  await report();
+  await new Promise((resolve) => setTimeout(resolve, 5)); // decayed below 1
+  assertEquals((await get(app, "6.6.6.6")).status, 200);
+  assertEquals(suspicion(app, "6.6.6.6") > .9, true);
+  assertEquals(suspects(app), []); // one alone slows nobody down
+  for (let i = 1; i < 12; i++) {
+    await report();
+    await get(app, "6.6.6.6");
+  }
+  assertEquals(Math.round(suspicion(app, "6.6.6.6")), 12);
+}));
+
 test("security: an IPv6 address counts as its /64, rotating inside it does not help", () => withApp(async (app) => {
   for (let i = 1; i <= 3; i++) await app.fire("suspicious", { ctx: ctxOf(app, `2a02:1210:3c4d:4200::${i}`), weight: 20 });
   assertEquals((await get(app, "2a02:1210:3c4d:4200:bc73:f023:7666:bd65")).status, 429);
