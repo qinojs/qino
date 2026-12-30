@@ -98,3 +98,20 @@ test("cms.accessRules overrides the module's own level, up and down", async () =
     assertEquals(await access(editor, login.id), 1);
   } finally { await close(); }
 });
+
+test("a subpage definition creates no closed module, whoever adds the page", async () => {
+  const { app, page, editor, su, call, close } = await setup();
+  try {
+    const value = `<page module="cms.backend.users"><cont name="a" module="cms.cont.text"/>
+      <cont name="b" module="cms.backend.users"><cont module="cms.cont.text"/></cont><cont name="c" module="cms.cont.login"/><cont name="d"/></page>`;
+    await call(editor, "PUT", `node/${page.id}/settings/childXML`, { value });
+    for (const who of [editor, su]) {
+      const [module, conts] = await runAs(app, who, "test", async () => {
+        const child = await (await cms(app).node(page.id)).createChild();
+        return [child.vs.module, (await child.conts()).map((c) => [c.vs.name, c.vs.module])];
+      });
+      assertEquals(module, page.vs.module);
+      assertEquals(conts, [["a", "cms.cont.text"], ["d", "cms.cont.flexible"]]);
+    }
+  } finally { await close(); }
+});

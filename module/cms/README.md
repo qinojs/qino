@@ -71,6 +71,20 @@ export const cms = { node: { render, is: ["shop_product"] } };
 
 A node keeps what it is when its module changes. Any other node becomes one by inserting the row.
 
+## Node settings are public and unchecked
+
+Whoever may read a node may read its settings, also through the API (`GET /api/cms/node/:node/settings`,
+`shape`). On a public page that is everyone. This is by design: modules use them in the browser too.
+
+So nothing goes into `node.settings` that a visitor must not see: no passwords, tokens or private
+addresses. That a module never renders a value, or that the panel shows it to editors only, does not
+hide it. What the whole site shares belongs into the app settings (`app.settings`), which only
+superusers read through the API.
+
+Whoever may edit the node writes any value: the schema describes, it does not check. A module treats its
+settings like input and checks where a value takes effect: a module it creates (see [ACCESS.md](ACCESS.md)),
+an address, CSS. If the settings open data or devices, `cms.node.access: 1` leaves them to superusers.
+
 ## A node's image
 
 A node's main image is its file `image`, as its main text is `main`. An image for one use carries

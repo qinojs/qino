@@ -61,8 +61,11 @@ Without `access` it is 3. Every shipped `cms.backend.*` module closes itself (a 
 whoever sees its page uses it without limits (a panel never asks for more on its own node), only the node itself
 (settings, title, copying) is closed. So does `cms.layout.backend`, the page around them. Blocks editors
 rarely place themselves (login, server code) set 2, those whose settings open any table (dbtable, dbrow) 1. It also counts for nodes that exist:
-nobody but a superuser gets 3 on them. Copying and moving such a node needs no right to insert it. The
-modules named in a subpage definition (`childXML`) or as the "default module" of a list are not checked.
+nobody but a superuser gets 3 on them. Copying and moving such a node needs no right to insert it.
+
+A module named in a setting (a subpage definition `childXML`, the "default module" of a list) is created
+on its own only if every editor may insert it: `moduleAccess(name)` without a user is 3. Who triggers it
+does not count, a superuser may open what an editor has set.
 
 ### Overriding it: `cms.accessRules`
 

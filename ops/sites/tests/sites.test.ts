@@ -208,14 +208,17 @@ test("sites: every page has the studio layout, which the owner may design; any t
   assertStringIncludes((await me.go(`${me.at}?cmspid=${basis}`)).text, "cms.ui.clean/pub/ui.css");
 });
 
-test("sites: an operator's module stays shut, even when the owner gets one into a page", async () => {
+test("sites: an operator's module stays shut, and the owner gets none into a page", async () => {
   const me = await owner("two"), file = dir + "two/site.sqlite";
   const home = await read(file, (db) => db.one`SELECT id FROM page WHERE name = 'home'`);
   const modules = ["cms.backend.superuser.module", "cms.backend.system.health", "cms.backend.users"]; // the last one is the owner's
   const call = (path: string, method: string, body: unknown) => me.call("cms/node/" + path, method, body);
   const xml = `<page>${modules.map((module) => `<cont module="${module}"/>`).join("")}</page>`;
   assertEquals((await call(`${home}/settings/childXML`, "PUT", { value: xml })).status, 200);
+  const count = () => read(file, (db) => db.one`SELECT COUNT(*) FROM page WHERE module LIKE 'cms.backend.%'`);
+  const before = await count();
   assertEquals((await call(`${home}/children`, "POST", { title: "trick" })).status, 200);
+  assertEquals(await count(), before);
   const status = await Promise.all(modules.map(async (module) => {
     const id = await read(file, (db) => db.one`SELECT max(id) FROM page WHERE module = ${module}`);
     return (await call(`${id}/api`, "POST", { act: "installPlan" })).status;

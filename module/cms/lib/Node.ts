@@ -10,6 +10,7 @@ import { postedVars } from "./postedVars.ts";
 import type { HtmlString, DbText, DbTextLang, ItemProxy, Usr, DbRow, Module } from "@qino/qino";
 import type { CMS } from "./CMS.ts";
 import type { XmlNode } from "./parseXml.ts";
+import { ADMIN } from "./access.ts";
 
 const TAG = /<[^>]*>/g;
 const isAbsolute = (f: string) => f.startsWith("http://") || f.startsWith("https://") || f.startsWith("/");
@@ -607,14 +608,23 @@ export class Node {
         const root = parseXml(xml);
         if (root) await this.#fromXmlNode(root);
     }
+    /** Whether a module named in a setting may be created: only what any editor may insert. Who triggers it does not
+     *  count, it may be a superuser while an editor wrote the setting. */
+    async #fromSetting(module: string) {
+        if (await this.cms.moduleAccess(module) >= ADMIN) return true;
+        console.warn(`${module} is not created from a subpage definition (node ${this.id}): not every editor may insert it`);
+        return false;
+    }
     async #fromXmlNode(node: XmlNode) {
         const langs = this.app.languages.all;
         for (const [name, value] of Object.entries(node.attrs)) {
             if (langs.includes(name)) { await this.title(name, value); continue; }
             if (!Node.#xmlAttrs.has(name)) continue;
+            if (name === "module" && !await this.#fromSetting(value)) continue; // the outermost element: the module stays
             await this.set(name === "public" ? "access" : name, name === "public" ? Number(value) : value);
         }
         for (const child of node.children) {
+            if (child.attrs.module && !await this.#fromSetting(child.attrs.module)) continue;
             const created = child.tag === "cont" ? await this.createCont() : child.tag === "page" ? await this.createChild() : null;
             if (created) await created.#fromXmlNode(child);
         }

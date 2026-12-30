@@ -20,7 +20,8 @@ That's why entries are managed in the options panel, not by dropping blocks onto
 | `add position`   | `bottom` (default) or `top` — where a new entry appears               |
 
 `cms.cont.flexible` suits entries that differ. A dedicated module (a teaser, a person) keeps all
-entries uniform.
+entries uniform. An empty list creates its first entry itself, but only of a module every editor may
+insert; else it takes `cms.cont.flexible`.
 
 ## The options panel
 

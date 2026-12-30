@@ -31,7 +31,13 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   let conts = await node.conts();
 
   if (!conts.length && await node.edit()) { // Seed editable lists; cont() invalidates the cached children.
-    await node.cont("first", { module: node.settings["default module"]() });
+    let module = String(node.settings["default module"]());
+    // an editor wrote the setting: only what any editor may insert, whoever looks at the list
+    if (await node.cms.moduleAccess(module) < 3) {
+      console.warn(`${module} is not created as first entry (node ${node.id}): not every editor may insert it`);
+      module = settingsSchema.properties["default module"].default;
+    }
+    await node.cont("first", { module });
     conts = await node.conts();
   }
 

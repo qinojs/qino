@@ -18,6 +18,7 @@ function listNode(opts: { edit?: boolean; children?: number; settings?: Record<s
   const properties = cms.node.settingsSchema.properties as Record<string, { default?: unknown }>;
   return {
     id: 5,
+    cms: { moduleAccess: (module: string) => Promise.resolve(module.startsWith("cms.backend.") ? 1 : 3) },
     edit: () => !!opts.edit,
     conts: () => Promise.resolve(conts),
     cont: (name: string, attrs: any) => {
@@ -65,6 +66,13 @@ test("cms.cont.items: the first entry uses the module the block was set to", asy
   const node = listNode({ edit: true, settings: { "default module": "cms.cont.html" } });
   await run(node, ctx);
   assertEquals(node.created, [["first", { module: "cms.cont.html" }]]);
+});
+
+test("cms.cont.items: a closed module does not come from the setting", async () => {
+  const ctx = await testContext();
+  const node = listNode({ edit: true, settings: { "default module": "cms.backend.users" } });
+  await run(node, ctx);
+  assertEquals(node.created, [["first", { module: "cms.cont.flexible" }]]);
 });
 
 test("cms.cont.items: the add position is a setting, so both list shapes are possible", () => {
