@@ -150,7 +150,9 @@ body:has(> #container.studio) {
       [qcms-mod="cont.image"] > cms-image { max-inline-size: min(100%, 42rem * var(--aspect-ratio)); }
     }
     /* An opening with a call to action works without a photo. */
-    &:has(> div > section:only-child .btn), > div:has(> section:only-child .btn) { display: grid; grid-template-columns: minmax(0, 1fr); }
+    &:has(> div > section:only-child > .u2-width > [qcms-mod="cont.text"] > p > .btn) {
+      &, > div { display: grid; grid-template-columns: minmax(0, 1fr); }
+    }
     > div > section:has(> .u2-width > [qcms-mod="cont.text"] > p > .btn):has(h1) {
       margin-block-start: 0;
       padding-block: clamp(2.5rem, 6vw, 5rem);
@@ -159,7 +161,8 @@ body:has(> #container.studio) {
       &:only-child {
         margin: 0;
         align-content: center;
-        background-image: repeating-radial-gradient(ellipse 68% 94% at 100% 115%, transparent 0 1.25rem, color-mix(in srgb, currentColor 32%, transparent) calc(1.25rem + 1px), transparent calc(1.25rem + 2px));
+        background-image: repeating-radial-gradient(ellipse 68% 94% at 100% 115%,
+          transparent 0 calc(1.25rem - 1px), color-mix(in srgb, currentColor 24%, transparent) 1.25rem, transparent calc(1.25rem + 1px));
         u2-textfit { --title-limit: min(32vw, 25svh); }
       }
       .btn { background-color: var(--on-color); color: var(--color); }

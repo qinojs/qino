@@ -56,7 +56,7 @@ export function filterCss(source: string, sections?: number[]) {
     const selector = rule.selector;
     const match = TARGET.exec(selector);
     if (!match && selector !== "body") continue;
-    if (rules.length >= 64) break;
+    if (rules.length >= 64) throw Error("Too many Studio rules");
     const values = new Map<string, string>();
     for (const decl of rule.nodes) {
       if (decl.type !== "decl" || decl.important || !allowed(decl.prop, decl.value, selector)) continue;
@@ -75,11 +75,14 @@ export function filterCss(source: string, sections?: number[]) {
       continue;
     }
     const body = [...values].map(([key, value]) => `  ${key}: ${value};`).join("\n");
-    const [, suffix = "", position, part = ""] = match;
-    const id = position && sections?.[Number(position) - 1];
-    if (position && sections && !(Number.isSafeInteger(id) && Number(id) > 0)) continue;
+    let [, suffix = "", position, part = ""] = match;
+    if (position && sections) {
+      const id = sections[Number(position) - 1];
+      if (!Number.isSafeInteger(id) || id < 1) continue;
+      suffix = `[qcms-id="${id}"]`;
+    }
     const target = part === " h1" ? TITLE : part === " cms-image" ? IMAGE : part;
-    rules.push(`${ROOT}${SECTION}${id ? `[qcms-id="${id}"]` : suffix}${target} {\n${body}\n}`);
+    rules.push(`${ROOT}${SECTION}${suffix}${target} {\n${body}\n}`);
   }
   if (!rules.length) throw Error("No usable Studio CSS");
   const css = rules.join("\n") + "\n";
@@ -90,3 +93,15 @@ export function filterCss(source: string, sections?: number[]) {
 export const editable = (css: string) => css
   .replaceAll(ROOT + SECTION, "section").replaceAll(TITLE, " h1").replaceAll(IMAGE, " cms-image")
   .replaceAll(SITE + " { --color-text:", "body { color:").replaceAll("--color-bg:", "background-color:");
+
+// Leave other pages out of the model's budget and restore their rules unchanged.
+export function pageCss(source: string, sections: number[] = []) {
+  let keep = "";
+  const current = source.slice(0, LIMIT).replace(/section(\[qcms-id="(\d+)"\])[^{}]*\{[^{}]*\}/g, (rule, selector, id) => {
+    const index = sections.indexOf(Number(id));
+    if (index >= 0) return rule.replace(selector, `:nth-child(${index + 1})`);
+    keep += rule + "\n";
+    return "";
+  });
+  return { current: current.replace(/\s+/g, " "), keep };
+}

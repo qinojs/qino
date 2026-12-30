@@ -6,7 +6,7 @@ import { file } from "@qino/qino/identity";
 import { assertEquals, assertRejects, assertStringIncludes, assertThrows, testContext } from "@qino/qino/tests";
 
 import { compose } from "../lib/compose.ts";
-import { editable, filterCss } from "../lib/css.ts";
+import { editable, filterCss, pageCss } from "../lib/css.ts";
 import { site } from "../lib/site.ts";
 import { designFor } from "../mod.ts";
 import { cms as layout } from "../plugin.ts";
@@ -183,17 +183,45 @@ test("studio: a site's title gives it a design, and without a model it stays as 
     const provider_id = await app.db.table("ai_provider").insert({ name: "p", type: "openrouter", endpoint: "http://model.test" });
     await app.db.table("ai_model_provider").insert({ model_id, provider_id });
     await app.db.table("ai_model_capability").insert({ model_id, capability: "text" });
+    await f.page.set("name", "home");
+    await f.render();
+    const [section] = await (await f.page.cont("main")).conts();
     // first the font names, then the sheet: of it only what the grammar knows stays
     const answers = ["Archivo Black | Fraunces\nsection:nth-child(1) { color: #ffffff; background-color: #2f5d50; position: fixed }"];
     globalThis.fetch = () => Promise.resolve(Response.json({ choices: [{ message: { content: answers.shift() }, finish_reason: "stop" }] }));
     assertEquals(await designFor(app, "Forest Bakery"), true);
     const css = await fs.text(moduleTemplate(app.modules.get(NAME)!).css);
+    assertStringIncludes(css, `[qcms-id="${section.id}"]`);
     assertEquals([css.includes("background-color: #2f5d50"), css.includes("position"), answers.length], [true, false, 0]);
     assertEquals((await f.cm.layoutPage(NAME)).settings.design(), { heading: "Archivo Black", text: "Fraunces" });
     await f.render();
     assertEquals([...f.ctx.res.html.styles].filter(url => url.includes("fontsource")).length, 2);
     assertEquals(await designFor(app, "Another one"), false); // only the first design
   } finally { globalThis.fetch = org; await f.close(); }
+});
+
+test("studio: bind only the section, never a grid item or a site-wide rule", () => {
+  const rule = "section:nth-child(2) .u2-grid > div:nth-child(1) { padding: 2rem }";
+  const old = filterCss(rule), fixed = filterCss(rule, [9, 42]);
+  assertEquals(filterCss(editable(old)), old);
+  assertStringIncludes(editable(fixed), 'section[qcms-id="42"] .u2-grid > div:nth-child(1)');
+  for (const ids of [[42, 9], [7, 9, 42], [9], []]) assertEquals(filterCss(editable(fixed), ids), fixed);
+  assertEquals(filterCss("section p {margin:0}", [42]), filterCss("section p {margin:0}"));
+  for (const id of [0, -1, 1.5, Infinity]) assertThrows(() => filterCss(rule, [9, id]));
+  assertThrows(() => filterCss(rule, [9]));
+  assertThrows(() => filterCss('section[qcms-id="42"] footer {margin:0}'));
+  assertThrows(() => filterCss('section[qcms-id="42"], body {margin:0}'));
+});
+
+test("studio: a new wish sees the current order and leaves other pages intact", () => {
+  const rule = "section:nth-child(1) h1 { margin:0 }";
+  const a = editable(filterCss(rule, [12])), b = editable(filterCss(rule, [34]));
+  const { current, keep } = pageCss(a + b, [56, 12]);
+  assertStringIncludes(current, "section:nth-child(2) h1");
+  assertEquals(current.includes("34"), false);
+  assertEquals(keep, b);
+  assertEquals(editable(filterCss(keep + rule, [56, 12])), b + editable(filterCss(rule, [56])));
+  assertThrows(() => filterCss(keep + rule.repeat(64), [56]));
 });
 
 test("studio: rebuild only allowed rules, even with malicious CSS mixed in", () => {

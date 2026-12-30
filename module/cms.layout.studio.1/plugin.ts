@@ -9,7 +9,7 @@ import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
 import { draft } from "./lib/compose.ts";
-import { editable, filterCss } from "./lib/css.ts";
+import { editable, filterCss, pageCss } from "./lib/css.ts";
 import { site, SITE_CSS } from "./lib/site.ts";
 import { saveTexts, writeTexts } from "./lib/texts.ts";
 import { addressIn, visit } from "./lib/visit.ts";
@@ -116,17 +116,11 @@ async function api(node: Node, vars: Record<string, unknown>) {
   if (vars.do === "suggest") {
     if (!wish) return;
     try {
-      // Leave other pages out of the model's budget and restore their rules unchanged.
-      let keep = "";
-      const current = String(vars.current ?? "").replace(/section\[qcms-id="(\d+)"\][^{}]*\{[^{}]*\}/g, (rule, id) => {
-        const index = sections?.indexOf(Number(id)) ?? -1;
-        if (index >= 0) return rule.replace(/\[.*?\]/, `:nth-child(${index + 1})`);
-        keep += rule + "\n";
-        return "";
-      });
-      const page = (String(vars.page ?? "") + " " + current.replace(/\s+/g, " ")).slice(0, GIST);
-      const { css, fonts } = await draft(app, wish, page + about.slice(0, GIST), { sections, keep });
-      return { css, fonts, source: editable(css) };
+      const { current, keep } = pageCss(String(vars.current ?? ""), sections);
+      const page = (String(vars.page ?? "") + " " + current).slice(0, GIST);
+      const suggestion = await draft(app, wish, page + about.slice(0, GIST));
+      const css = filterCss(keep + editable(suggestion.css), sections);
+      return { css, fonts: suggestion.fonts, source: editable(css) };
     } catch (e) { failed(e); return {}; }
   }
   if (vars.do === "write") {

@@ -159,8 +159,8 @@ async function show(node, stored, page, ui) {
   const sheet = $("[name=css]"), preview = document.createElement("style");
   const original = stored.sheet && [...document.querySelectorAll("link[rel=stylesheet]")].find(link =>
     new URL(link.href).pathname === new URL(stored.cssUrl, location.href).pathname);
-  const sections = () => [...page.querySelectorAll("#content > div > section")];
-  const ids = () => sections().map(el => Number(el.getAttribute("qcms-id")));
+  const sections = () => [...page.querySelectorAll('#content > div > section[qcms-mod="cont.section"]')];
+  const ids = (nodes = sections()) => nodes.map(el => Number(el.getAttribute("qcms-id")));
   const fitTitle = () => page.querySelector("u2-textfit")?.schedule?.();
   const showCss = (css, source = stored.sheet?.current) => {
     if (!sheet) return;
@@ -339,10 +339,10 @@ async function show(node, stored, page, ui) {
         if (old.logo && $(".-drop img").hidden) await wearLogo(old.logo, "clear").catch(() => {}); // no picture the browser knows
         await tell(t`One moment …`);
       }
-      const structure = sections().map((section, i) =>
+      const nodes = sections(), structure = nodes.map((section, i) =>
         "section " + (i + 1) + ": " + [...section.querySelectorAll("h1:not(:empty),h2:not(:empty),h3,p,.u2-grid,.u2-width cms-image")].map(el => el.matches(".u2-grid") ? ".u2-grid" : el.localName).join(", ")).join(". ");
       const current = [now.design.heading, now.design.text].filter(Boolean).join(" | ");
-      const { css, source, fonts: pair } = await node.api.post({ do: "suggest", sections: ids(), current: now.source, page: structure + "\nCurrent: " + current, wish: text, about: old.about });
+      const { css, source, fonts: pair } = await node.api.post({ do: "suggest", sections: ids(nodes), current: now.source, page: structure + "\nCurrent: " + current, wish: text, about: old.about });
       if (bar !== box) return;
       if (!css) return tell(t`The AI can't answer right now. Please try again later.`);
       if (pair) {
@@ -546,16 +546,18 @@ async function show(node, stored, page, ui) {
     const button = $("[type=submit]");
     button.disabled = true;
     write(now.texts); // without those changed by hand since
+    const changed = sheet && (sheet.value !== stored.sheet.current ||
+      page.matches('[qcms-name="home"]') && sheet.value.includes("section:nth-child("));
     try {
       const result = await node.api.post({
-        ...(sheet && (sheet.value !== stored.sheet.current || sheet.value.includes("section:nth-child(")) && { css: sheet.value, before: stored.sheet.current, sections: ids() }),
+        ...(changed && { css: sheet.value, before: stored.sheet.current, sections: ids() }),
         do: "save", design: now.design, brand: Object.fromEntries([...touched].map((key) => [key, now.brand[key]])),
         ...(now.logo !== undefined && { logo: now.logo }),
         ...(Object.keys(now.texts).length && { texts: now.texts }),
       });
       if (!result?.done) return;
       close(); // the page is already what was stored
-      if (sheet && (now.css !== undefined || sheet.value !== stored.sheet.current)) location.reload();
+      if (changed || now.css !== undefined) location.reload();
     } finally { button.disabled = false; }
   });
 
