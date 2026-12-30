@@ -3207,7 +3207,7 @@ test("wp.import: warn about a deactivated variation before changing any page, ev
       assertStringIncludes(preview, 'name="acf_user_4"');
       assertStringIncludes(preview, `name=confirm_product_locks value="${product}"`);
       assertEquals(await state(), [1, 1]);
-      const api = await app.api["wp.import"].wxr.post({ xml });
+      const api = await app.api["wp.import"].wxr.post({ xml }) as Awaited<ReturnType<typeof importWxr>>;
       assertEquals(api.confirmProductLocks, String(product));
       assertEquals(await state(), [1, 1]);
       await backend.html({ ...vars, confirm_product_locks: String(product) });
@@ -3222,7 +3222,7 @@ test("wp.import: page overrides, open comments without replies and actionable no
       <wp:post_type>post</wp:post_type><wp:status>publish</wp:status><title>${title}</title>
       <wp:postmeta><wp:meta_key>site-content-layout</wp:meta_key><wp:meta_value>full-width-container</wp:meta_value></wp:postmeta>
       <wp:postmeta><wp:meta_key>site-sidebar-layout</wp:meta_key><wp:meta_value>left-sidebar</wp:meta_value></wp:postmeta>
-      <wp:comment_status>${comments}</wp:comment_status><content:encoded>[${code}]</content:encoded></item>`;
+      <wp:comment_status>${comments}</wp:comment_status><content:encoded>[${code} lang="en"]</content:encoded></item>`;
     const xml = item(1, "Visit", "store_hours", "open") + item(2, "Pricing", "fee_calculator", "closed") +
       item(3, "More", "unknown_box", "closed") + item(4, "Manual", "plain", "closed").replace(">post<", ">document<");
     const opts = { layout: "cms.layout.wp.1", replaceSite: true, siteUrl: "http://127.0.0.1/" };
