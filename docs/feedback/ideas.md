@@ -333,7 +333,7 @@ Bewusst zurueckgestellt, aktuell nicht zur Umsetzung vorgesehen.
 | --- | ---: | --- |
 | 288. Init-Modul pro Flexible-Container (frueher `$vars['init-child-module']`) | 8 | Erst wenn gebraucht; heute reicht das App-Setting. Weg: das Layout gibt beim Anlegen `node.cont("foot", { settings: { "default module": "…" } })` mit, die Init in [cms.cont.flexible](../../module/cms.cont.flexible/plugin.ts#L36) liest `node.settings["default module"]()` vor dem App-Setting. Render-Variablen gehen nicht: der Client ueberschreibt sie. |
 | 180. CSP `enforce` statt `report only` | 3 | Blockiert von `style=""`- und `onclick=`-Attributen. Report-only laeuft und meldet; der Schritt auf enforce lohnt erst, wenn die Attribute weg sind. |
-| 218. childXML ohne Tiefen-/Mengenbegrenzung | 10 | Mittelfristig unwichtig. Die Begrenzung machte `#fromXmlNode` komplizierter, als das Risiko wert ist. Das ungepruefte Modul darin steht als N2 in [security.md](security.md). |
+| 218. childXML ohne Tiefen-/Mengenbegrenzung | 10 | Mittelfristig unwichtig. Die Begrenzung machte `#fromXmlNode` komplizierter, als das Risiko wert ist. |
 | 45. HSTS erreicht `dbFile`- und statische Responses nicht | 10 | HSTS ist host-weit: eine Antwort armiert die Policy fuer den ganzen Host, jede weitere ist Wiederholung. Kein Loch, nur Ungleichmaessigkeit. |
 | 254. Transform-Cache waere fuer generische Quellen nicht inhaltsadressiert | 8 | Der Cache ist heute inhaltsadressiert: jede Quelle ist ein `DbFile`, und dessen Pfad *ist* die md5. Der Mangel betrifft nur hypothetische Quellen mit veraenderlichem Pfad, die es nicht gibt. |
 | 221. Node-/File-Suche liefert fertiges HTML mit Inline-Styles | 3 | Die Combobox ist bewusst generisch: sie nimmt beliebiges `html` pro Option. Der Server ist die eine Stelle, die weiss, wie ein Seiten- und wie ein Datei-Treffer aussieht — reine Daten hiessen, dass jede Ansicht beide Formen kennen und verzweigen muss. Ein Bot liest das Markup ohnehin, und `value` steht schon drin. |
@@ -435,7 +435,7 @@ hochgeladenes HTML wird per Mime-Downgrade zu `text/plain`, SVG bekommt `script-
 ### 218. childXML ohne Tiefen-/Mengenbegrenzung
 
 `#fromXmlNode()` erzeugt rekursiv Pages/Conts aus der `childXML`-Einstellung ohne Tiefen- oder
-Mengenlimit und setzt auch `module` ungeprueft, an `cms.node.access` vorbei (N2 in [security.md](security.md)) ([qino/module/cms/lib/Node.ts](../../module/cms/lib/Node.ts#L607)).
+Mengenlimit ([qino/module/cms/lib/Node.ts](../../module/cms/lib/Node.ts#L607)).
 
 Umgesetzt und am 2026-08-19 wieder verworfen: ein durch die Rekursion gereichtes Budget plus
 Tiefenzaehler. Funktionierte, war aber mehr Maschinerie, als der Fall verlangt.
