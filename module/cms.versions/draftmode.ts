@@ -8,6 +8,8 @@ import type { Ctx, App } from "@qino/qino";
  * Draft mode: with the `draftmode` setting, editmode works in space 1 while visitors see live
  * (space 0); `publish-node` copies draft → live.
  *
+ * `publish-node` takes no `fromSpace`/`toSpace` until then, see publishNode() in serverInterface.ts.
+ *
  * Parked: plugin.ts doesn't use this file until read/write routing is done.
  * Done: editmode → draft space selection (applyDraftSpace)
  *

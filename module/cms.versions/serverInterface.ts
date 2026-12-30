@@ -1,5 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
-import { sql, hee } from "@qino/qino";
+import { sql, hee, NotFoundError } from "@qino/qino";
 import { cms, describeChange } from "@qino/qino/cms";
 
 import { versedTables, ensureView } from "./lib/Vers.ts";
@@ -7,19 +7,20 @@ import { getCmsVers, copyNode } from "./lib/CmsVers.ts";
 
 import type { Sql } from "@qino/qino";
 
-export async function publishNode(ctx: any, pid: any, options: any = {}): Promise<any> {
+/** Within the space of the request. Draft mode will need `fromSpace` and `toSpace` (publish: 1 → 0,
+ *  reset the draft: 0 → 1; copyNode() takes them): allow only spaces in `vers_space`, and 0. An
+ *  unknown one is empty, copying from it would delete the node, and each leaves views behind. */
+export async function publishNode(ctx: any, pid: any, { fromLog = 0, subPages = false }: any = {}): Promise<any> {
     const id = Number(pid);
     const page = await cms(ctx.app).node(id);
     if (await page.access() < 2) return false;
-    const cmsVersSpace = getCmsVers(ctx).space;
-    options = {
-        fromSpace: cmsVersSpace,
-        fromLog:   0,
-        toSpace:   cmsVersSpace,
-        subPages:  false,
-        ...options,
-    };
-    await copyNode(ctx.app.db, id, options.fromSpace, options.fromLog, options.toSpace, options.subPages);
+    const { space } = getCmsVers(ctx);
+    // a version the node is not in would delete it
+    const there = Number.isSafeInteger(fromLog) && await ctx.app.db.row`SELECT _vers_deleted FROM _vers_page
+        WHERE id = ${id} AND _vers_space = ${space} AND _vers_log BETWEEN 1 AND ${fromLog - 1} ORDER BY _vers_log DESC LIMIT 1`;
+    if (!there || Number(there._vers_deleted)) throw new NotFoundError("The node is not in this version");
+    // await copyNode(ctx.app.db, id, fromSpace, fromLog, toSpace, subPages); // parked with draft/space mode
+    await copyNode(ctx.app.db, id, space, fromLog, space, subPages);
 }
 
 export async function getForNode(ctx: any, pid: any): Promise<any[]> {

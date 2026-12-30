@@ -77,11 +77,12 @@ export const settingsSchema = {
 export const api: ApiTree = {
     "publish-node": {
         post: {
-            description: "Publish a node (page/content) into a version space.",
+            description: "Bring back a node (page/content) as it was before a log entry.",
             access: Access.USER,
             input: s.object({ pid: s.number(), options: s.optional(s.object({
-                fromSpace: s.optional(s.number()), fromLog: s.optional(s.number()),
-                toSpace: s.optional(s.number()), subPages: s.optional(s.boolean()),
+                fromLog: s.optional(s.number()), subPages: s.optional(s.boolean()),
+                // parked with draft/space mode: only known spaces, see publishNode()
+                // fromSpace: s.optional(s.number()), toSpace: s.optional(s.number()),
             })) }),
             execute: ({ pid, options }: any, ctx: any) => publishNode(ctx, pid, options ?? {}),
         },

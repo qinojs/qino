@@ -179,6 +179,9 @@ viewer.on('before-load',function(e){
     body.style.opacity = 0.3;
     api['cms.versions']['publish-node'].post({ pid: Number(viewer.pid), options: {fromLog:e.vers+1} }).then(() => {
       location.href = location.href.replace(/#.*$/,'');
+    }, (err) => {
+      body.style.opacity = '';
+      cms.dialogs.alert(err?.message || String(err));
     });
   };
   find(more, '.-compareActive').onclick = async () => {

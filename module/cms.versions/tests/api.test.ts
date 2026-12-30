@@ -47,8 +47,7 @@ test("cms.versions: API exposes publish/page/log endpoints", () => {
       options: {
         type: "object",
         properties: {
-          fromSpace: { type: "number" }, fromLog: { type: "number" },
-          toSpace: { type: "number" }, subPages: { type: "boolean" },
+          fromLog: { type: "number" }, subPages: { type: "boolean" },
         },
         required: [],
       },
