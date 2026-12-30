@@ -1,4 +1,4 @@
-import { s, Access, ApiError, sql } from "@qino/qino";
+import { s, Access, ApiError, NotFoundError, sql } from "@qino/qino";
 import { AiError, translate } from "@qino/qino/ai";
 import { cms, policyOf, sanitizeHtml } from "@qino/qino/cms";
 
@@ -22,8 +22,9 @@ class CmsTextService {
   }
 
   async textAccess(textId: number): Promise<this | undefined> {
-    const pid = await this.#app.api.cms["node-id-from-txt-id"].get({ id: textId })
-      .then(r => (r as { id: number } | undefined)?.id).catch(() => undefined);
+    const pid = await this.#app.api.cms["node-id-from-txt-id"].get({}, { id: textId })
+      .then(r => (r as { id: number } | undefined)?.id)
+      .catch((e) => { if (!(e instanceof NotFoundError)) throw e; });
     if (!pid) return;
     const node = await cms(this.#app).node(pid);
     if (await node.access() >= 2) return this;
