@@ -7,6 +7,8 @@ Gaps, bugs and friction found while using qino.
 - Keep it short, no history
 - Security findings never go here: this repository is public. Report them privately
 
+- **Deno 2.9.10 bricht vor dem ersten Test ab.** Zweimal mit `deno task test --frozen module/cms.layout.studio.1/tests` nachgestellt. [limit.ts](../../module/core/lib/transform/limit.ts#L17) fragt beim Laden die Speichergrösse ab. Dem [Testbefehl](../../deno.json#L138) fehlt dafür die Freigabe. Erwartet sind 23 Tests. Mit `--allow-sys=systemMemoryInfo` bestehen alle 23.
+
 - **`cms.frontend.ai.chat`: Assistent nennt zwei veraltete Tool-Namen.** Schritte: Chat-Assistent (`cms.frontend.ai.chat/assistant`) bitten, Bild-Metadaten zu ändern oder ein Bild zu generieren. Erwartung: Bildeditor- und Bilderzeugungs-Tools sind verfügbar (wie in [README.md](../../module/cms.frontend.ai.chat/README.md#L9-L10) beschrieben). Tatsächlich stehen in [assistant.md#L3](../../module/cms.frontend.ai.chat/agents/assistant.md#L3) noch `cmsImage_*` (kein `api`-Export in `cms.image`; richtig `cmsImageEditor_*`) und `ai_imageGenerations_post` (kein `api`-Export in `ai`; richtig `aiApi_image_post`).
 
 - **Veraltete Angaben in Modul-Dokumentationen (`messaging`, `auth.*`).** Beim Abgleich gegen den Code für `docs.qino.schwups.ch` (29.12.2026) aufgefallen:
