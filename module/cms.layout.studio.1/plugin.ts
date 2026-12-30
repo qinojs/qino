@@ -102,8 +102,11 @@ async function api(node: Node, vars: Record<string, unknown>) {
     await fs.write(files[key], key === "main.css" ? SITE_CSS : shipped.protocol === "file:" ? await fs.text(fileURLToPath(shipped)) : await (await fetch(shipped)).text(), { createNew: true });
     return;
   }
-  const sheet = site(app);
-  if (vars.do === "preview") return { css: vars.css === "" ? "" : filterCss(String(vars.css)) };
+  const sheet = site(app), sections = Array.isArray(vars.sections) ? vars.sections : undefined;
+  if (vars.do === "preview") {
+    const css = vars.css === "" ? "" : filterCss(String(vars.css), sections);
+    return { css, source: editable(css) };
+  }
   const wish = String(vars.wish ?? "").trim().slice(0, WISH), about = String(vars.about ?? "").trim().slice(0, ABOUT);
   const failed = (e: unknown) => console.error(`[${name}]`, e);
   if (vars.do === "visit") { // the website in the wish: what it says, and its logo
@@ -113,7 +116,16 @@ async function api(node: Node, vars: Record<string, unknown>) {
   if (vars.do === "suggest") {
     if (!wish) return;
     try {
-      const { css, fonts } = await draft(app, wish, String(vars.page ?? "").slice(0, GIST) + about.slice(0, GIST));
+      // Leave other pages out of the model's budget and restore their rules unchanged.
+      let keep = "";
+      const current = String(vars.current ?? "").replace(/section\[qcms-id="(\d+)"\][^{}]*\{[^{}]*\}/g, (rule, id) => {
+        const index = sections?.indexOf(Number(id)) ?? -1;
+        if (index >= 0) return rule.replace(/\[.*?\]/, `:nth-child(${index + 1})`);
+        keep += rule + "\n";
+        return "";
+      });
+      const page = (String(vars.page ?? "") + " " + current.replace(/\s+/g, " ")).slice(0, GIST);
+      const { css, fonts } = await draft(app, wish, page + about.slice(0, GIST), { sections, keep });
       return { css, fonts, source: editable(css) };
     } catch (e) { failed(e); return {}; }
   }
@@ -130,7 +142,7 @@ async function api(node: Node, vars: Record<string, unknown>) {
       if (vars.texts) await saveTexts(app, await node.page(), getCtx().lang, Object(vars.texts));
     };
     if (vars.css === undefined) await apply();
-    else if (typeof vars.css === "string" && typeof vars.before === "string") await sheet.save(vars.css, vars.before, apply);
+    else if (typeof vars.css === "string" && typeof vars.before === "string") await sheet.save(vars.css, vars.before, apply, sections);
     else throw Error("Invalid CSS");
     return { done: true };
   }

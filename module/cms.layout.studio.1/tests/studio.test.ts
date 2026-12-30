@@ -183,8 +183,8 @@ test("studio: a site's title gives it a design, and without a model it stays as 
     const provider_id = await app.db.table("ai_provider").insert({ name: "p", type: "openrouter", endpoint: "http://model.test" });
     await app.db.table("ai_model_provider").insert({ model_id, provider_id });
     await app.db.table("ai_model_capability").insert({ model_id, capability: "text" });
-    // first the brief, then the sheet: of it only what the grammar knows stays
-    const answers = ["Archivo Black | Fraunces\nA calm bakery", "section:nth-child(1) { color: #ffffff; background-color: #2f5d50; position: fixed }"];
+    // first the font names, then the sheet: of it only what the grammar knows stays
+    const answers = ["Archivo Black | Fraunces\nsection:nth-child(1) { color: #ffffff; background-color: #2f5d50; position: fixed }"];
     globalThis.fetch = () => Promise.resolve(Response.json({ choices: [{ message: { content: answers.shift() }, finish_reason: "stop" }] }));
     assertEquals(await designFor(app, "Forest Bakery"), true);
     const css = await fs.text(moduleTemplate(app.modules.get(NAME)!).css);
@@ -235,7 +235,7 @@ test("studio: only paired colors reach the frame, no computed or external font s
 test("studio: the review sees at most two exact names from the catalog", async () => {
   for (const brief of ["Lobster | Jost | Inter", "toString | Jost", "Redacted | Inter", "Inter | Libre Barcode 39", "Lobster | url(//evil.test)", "just words"]) {
     const expected = brief.startsWith("Lobster | Jost") ? { heading: "Lobster", text: "Jost" } : undefined;
-    const answers = [brief, "section {font-family:var(--font-2)}", "OK"];
+    const answers = [brief + "\nsection {font-family:var(--font-2)}", "OK"];
     const result = await compose("a site", "title", {
       ask: async () => answers.shift()!,
       review: async (_, pair) => {
@@ -244,6 +244,7 @@ test("studio: the review sees at most two exact names from the catalog", async (
       },
     });
     assertEquals(result.fonts, expected);
+    assertEquals(answers.length, 0);
   }
 });
 
@@ -261,7 +262,7 @@ test("studio: an optional sketch and at most two revisions, each checked before 
   });
   assertEquals([images, seen, answers.length, css], [1, 3, 0, filterCss("section{padding:2rem}")]);
   await assertRejects(() => compose("wish", "title", {
-    ask: async messages => messages.length > 4 ? "body{display:none}" : "section{margin:0}",
+    ask: async messages => messages.length > 2 ? "body{display:none}" : "section{margin:0}",
     review: async () => ({ wide: "desktop", narrow: "phone", checks: "" }),
   }));
 });
@@ -275,10 +276,11 @@ test("studio: preview, apply, stale edits, errors, undo and custom files on the 
     layoutPage.access = () => Promise.resolve(1);
     assertEquals(await api(a), undefined);
     layoutPage.access = () => Promise.resolve(2);
-    assertEquals(await api(a, "", "preview"), { css: filterCss(a) });
+    const first = editable(filterCss(a));
+    assertEquals(await api(a + "/* private */", "", "preview"), { css: filterCss(a), source: first });
+    assertEquals(await api("", "", "preview"), { css: "", source: "" });
     assertEquals(await fs.isFile(file, { ttl: 0 }), false);
     await api(a);
-    const first = editable(filterCss(a));
     for (const css of ["section {", "footer{display:none}", "section{position:fixed}"]) await assertRejects(() => api(css, first));
     const before = layoutPage.settings.design();
     await assertRejects(() => f.run(() => layout.node.api(f.page, { do: "save", css: b, before: "", design: { nav: "side" } })));

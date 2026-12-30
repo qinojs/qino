@@ -6,7 +6,7 @@
   html {
     --color: #1d1f24; /* graphite: neutral until a logo or the title gives the site its own */
     --color-bg: light-dark(var(--color-0), oklch(from var(--color) var(--night-ground) calc(c * .3) h)); /* step 0; at night of a dark color too it is no plain black */
-    --width: 68rem;
+    --width: 78rem;
     --control-padding-x: 1.2em;
     --control-padding-y: .65em;
   }
@@ -63,6 +63,8 @@ body:has(> #container.studio) {
 
 #container.studio {
   color-scheme: inherit; /* a skin has its own */
+  --inset: max(1rem, 3vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  :is(#head, #foot) > .u2-width { padding-inline: var(--inset); }
   --edge: calc(var(--gap) * 1.25);
   display: flex;
   flex-direction: column;
@@ -109,7 +111,60 @@ body:has(> #container.studio) {
 
   #content {
     flex: 1;
-    > * > [qcms-mod="cont.section"] { margin-block: clamp(2.5rem, 6vw, 5rem); }
+    /* The automatic title lives outside editable HTML. A long name must still wrap. */
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    :where(h1, h2, h3, p, .u2-grid > *) { min-inline-size: 0; }
+    u2-textfit:has(> h1) {
+      font-family: var(--font-2);
+      font-weight: 650;
+      min-inline-size: 0;
+      > h1 { font: inherit; letter-spacing: inherit; margin: 0; color: inherit; }
+      display: block;
+      font-size: clamp(2rem, var(--js-font-size, 10vw) * .94, var(--title-limit, 32vw));
+      line-height: 1.08;
+      white-space: normal;
+      text-wrap: wrap;
+      hyphens: none;
+    }
+    [qcms-mod="cont.text"] > u2-textfit { --title-limit: 8rem; }
+    :where(section) a:not(.btn) { color: inherit; text-decoration: underline; }
+    :focus-visible { outline: 3px solid currentColor; outline-offset: .18rem; box-shadow: 0 0 0 .18rem Canvas; }
+    @media (width <= 48rem) {
+      :is(.u2-width, .u2-grid, .u2-grid > div) { grid-template-columns: minmax(0, 1fr) !important; }
+      h2 { font-size: min(2rem, 9vw) !important; }
+      h3 { font-size: 1.35rem !important; }
+    }
+
+    [qcms-drop][qcms-edit]:empty { min-block-size: 4rem; }
+    > div > section {
+      margin-block: clamp(2.5rem, 6vw, 5rem);
+      /* The frame and the content share the u2 measure, unless the site styles go full bleed. */
+      > .u2-width {
+        max-width: var(--width);
+        margin-inline: auto;
+        padding-inline: var(--inset);
+        > :only-child, > :first-child:empty + :last-child { grid-column: 1 / -1; }
+      }
+      .u2-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--u2-Items-width, 11rem)), 1fr)); }
+      [qcms-mod="cont.image"] > cms-image { max-inline-size: min(100%, 42rem * var(--aspect-ratio)); }
+    }
+    /* An opening with a call to action works without a photo. */
+    &:has(> div > section:only-child .btn), > div:has(> section:only-child .btn) { display: grid; grid-template-columns: minmax(0, 1fr); }
+    > div > section:has(> .u2-width > [qcms-mod="cont.text"] > p > .btn):has(h1) {
+      margin-block-start: 0;
+      padding-block: clamp(2.5rem, 6vw, 5rem);
+      background-color: var(--color);
+      color: var(--on-color);
+      &:only-child {
+        margin: 0;
+        align-content: center;
+        background-image: repeating-radial-gradient(ellipse 68% 94% at 100% 115%, transparent 0 1.25rem, color-mix(in srgb, currentColor 32%, transparent) calc(1.25rem + 1px), transparent calc(1.25rem + 2px));
+        u2-textfit { --title-limit: min(32vw, 25svh); }
+      }
+      .btn { background-color: var(--on-color); color: var(--color); }
+      .btn:hover { text-decoration: underline; }
+    }
   }
 }
 
@@ -133,8 +188,7 @@ body:has(> #container.studio) {
     gap: .7rem;
     min-inline-size: 0;
     margin-inline-end: auto;
-    font-family: var(--font-2);
-    font-size: 1.15rem;
+    overflow-wrap: anywhere;
     font-weight: 650;
     letter-spacing: -.015em;
     img {
@@ -192,6 +246,7 @@ body:has(> #container.studio) {
   #container.studio:is([data-nav=top], [data-nav=center], [data-nav=float]) #head-nav:not(:popover-open) {
     nav > ul > li { position: relative; }
     nav > ul > li > ul {
+      overflow-wrap: anywhere;
       position: absolute;
       inset-block-start: 100%;
       inset-inline-start: -1rem;
@@ -211,7 +266,7 @@ body:has(> #container.studio) {
   #container.studio:not([data-nav=side]) #head .-bar:defined {
     flex-wrap: nowrap;
     > * { flex-shrink: 0; }
-    .-brand { white-space: nowrap; }
+    .-brand { max-inline-size: 45%; }
     #head-nav:not(:popover-open) nav > ul { flex-wrap: nowrap; white-space: nowrap; }
   }
 
@@ -336,29 +391,3 @@ body:has(> #container.studio) {
 @keyframes studio-up { from, 70% { opacity: 0; visibility: hidden; } }
 
 @media print { #container.studio { display: block !important; .-up { display: none; } #head :is(#head-nav, .-open, [qcms-name=lang], .-action) { display: none; } } }
-
-/* The automatic title lives outside editable HTML. A long name must still wrap. */
-#container.studio #content {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-  :where(h1, h2, h3, p, .u2-grid > *) { min-inline-size: 0; }
-  u2-textfit:has(> h1) {
-    font-family: var(--font-2);
-    font-weight: 650;
-    min-inline-size: 0;
-    > h1 { font: inherit; letter-spacing: inherit; margin: 0; color: inherit; }
-    display: block;
-    font-size: clamp(2rem, var(--js-font-size, 10vw) * .94, 32vw);
-    line-height: 1.08;
-    white-space: normal;
-    text-wrap: wrap;
-    hyphens: none;
-  }
-  :where(section) a:not(.btn) { color: inherit; text-decoration: underline; }
-  :focus-visible { outline: 3px solid currentColor; outline-offset: .18rem; box-shadow: 0 0 0 .18rem Canvas; }
-  @media (width <= 48rem) {
-    :is(.u2-width, .u2-grid, .u2-grid > div) { grid-template-columns: minmax(0, 1fr) !important; }
-    h2 { font-size: min(2rem, 9vw) !important; }
-    h3 { font-size: 1.35rem !important; }
-  }
-}

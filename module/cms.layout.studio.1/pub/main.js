@@ -2,7 +2,7 @@ import { initNode } from "@qino/m/cms/pub/js/cms.js";
 
 initNode("layout.studio.1", (el, { signal } = {}) => {
   if (location.hash === "#studio-setup" && globalThis.qino?.cms?.editmode) setup();
-  const title = el.querySelector('#content > [qcms-mod="cont.flexible"] > section:first-child h1');
+  const title = el.querySelector('#content > [qcms-mod="cont.flexible"] > section h1');
   // Never put a measurement wrapper into the rich text that the CMS saves.
   if (title && !title.parentElement.closest("[contenteditable], u2-textfit") && !title.querySelector("u2-textfit")) {
     const fit = document.createElement("u2-textfit");
@@ -22,7 +22,7 @@ async function setup() {
   state.tourSeen = true;
   if (document.readyState !== "complete") await new Promise((done) => addEventListener("load", done, { once: true })); // the panel is there
   const { open } = await import("./setup.js");
-  const bar = await open(state.nodeId, { fresh: true });
+  const bar = await open(state.nodeId);
   const tour = () => tourSeen || import("@qino/m/cms.frontend/pub/panel/intro.js").then(({ start }) => start());
   if (!bar) return tour();
   bar.addEventListener("close", () => {

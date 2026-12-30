@@ -33,7 +33,7 @@ const SCHEMA = {
   },
 };
 
-const RULES = (lang: string) => `You write the texts of a small website in the language "${lang}". You get what its owner says about it, maybe what their website said until now, and the texts of the page as HTML, in order, each with its id. Most are samples that say what belongs there.
+const RULES = (lang: string) => `You write the texts of a small website in the language "${lang}". You get what its owner says about it, maybe what their website said until now, and the texts of the page as HTML, in order, each with its id.
 Give every text back with its id, about this owner, in the same place and role:
 - Keep the HTML structure: the same elements, classes and links (href unchanged). Change only the words.
 - About as long as before. Short, concrete, friendly sentences. No slogans, no exclamation marks, no emojis.

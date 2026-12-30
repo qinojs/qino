@@ -6,7 +6,7 @@ const ROOT = SITE + ' > main#content > [qcms-mod="cont.flexible"] > ';
 const SECTION = 'section[qcms-mod="cont.section"]:not(:has(form, input:not(.qgCMS input), button, select, textarea, nav, dialog, iframe, [qcms-mod]:not([qcms-mod="cont.text"], [qcms-mod="cont.items"], [qcms-mod="cont.image"])))';
 const IMAGE = " .u2-width cms-image"; // never the absolutely positioned section background
 const TITLE = " :is(u2-textfit:has(> h1), h1:not(u2-textfit > h1))";
-const TARGET = /^section(:nth-child\([1-9]\d?\))?( (?:\.u2-width|\.u2-grid(?: > div(?::nth-child\([1-9]\d?\))?)?|h[123]|p|ul|li|cms-image))?$/;
+const TARGET = /^section(\[qcms-id="[1-9]\d*"\]|:nth-child\(([1-9]\d?)\))?( (?:\.u2-width|\.u2-grid(?: > div(?::nth-child\([1-9]\d?\))?)?|h[123]|p|ul|li|cms-image))?$/;
 const COLOR = /^#[a-f0-9]{6}$/i;
 const SPACE = /^(?:0|(?:4|[0-3](?:\.\d{1,2})?|\.\d{1,2})(?:rem|vw))$/;
 const VALUES = new Map<string, RegExp>([
@@ -46,7 +46,7 @@ function allowed(key: string, value: string, target: string) {
 }
 
 /** Rebuild flat rules from a closed grammar. Never serialize PostCSS nodes or their raw tokens. */
-export function filterCss(source: string) {
+export function filterCss(source: string, sections?: number[]) {
   if (!source || source.length > LIMIT) throw Error("Expected up to 16000 characters of CSS");
   // Resolve the parser already shipped with sanitize-html, even with isolated node_modules.
   const { parse } = createRequire(createRequire(import.meta.url).resolve("sanitize-html"))("postcss");
@@ -75,8 +75,11 @@ export function filterCss(source: string) {
       continue;
     }
     const body = [...values].map(([key, value]) => `  ${key}: ${value};`).join("\n");
-    const target = match[2] === " h1" ? TITLE : match[2] === " cms-image" ? IMAGE : match[2] ?? "";
-    rules.push(`${ROOT}${SECTION}${match[1] ?? ""}${target} {\n${body}\n}`);
+    const [, suffix = "", position, part = ""] = match;
+    const id = position && sections?.[Number(position) - 1];
+    if (position && sections && !(Number.isSafeInteger(id) && Number(id) > 0)) continue;
+    const target = part === " h1" ? TITLE : part === " cms-image" ? IMAGE : part;
+    rules.push(`${ROOT}${SECTION}${id ? `[qcms-id="${id}"]` : suffix}${target} {\n${body}\n}`);
   }
   if (!rules.length) throw Error("No usable Studio CSS");
   const css = rules.join("\n") + "\n";

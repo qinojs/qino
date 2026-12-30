@@ -14,7 +14,11 @@ export async function designFor(app: App, text: string, opts: Parameters<typeof 
   try {
     const layout = await cms(app).layoutPage("cms.layout.studio.1");
     if (layout.settings.design() || (await site(app).get())?.current !== "") return false;
-    const { css, fonts } = await draft(app, text.slice(0, 1000), opts.page ?? "Editable sections. The title may be inside the first text block.", opts);
+    const home = await cms(app).nodeByPath(["home"]);
+    const main = (await home?.conts())?.find(node => node.vs.name === "main");
+    const sections = (await main?.conts())?.map(node => node.id);
+    const page = sections?.length === 1 ? "1: text with h1 and a contact button." : opts.page ?? "Editable sections. The title may be inside the first text block.";
+    const { css, fonts } = await draft(app, text.slice(0, 1000), page, { ...opts, sections });
     opts.signal?.throwIfAborted();
     await site(app).save(editable(css), "", async () => { if (fonts) await layout.settings.design(fonts); });
     return true;

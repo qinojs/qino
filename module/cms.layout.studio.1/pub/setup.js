@@ -41,8 +41,8 @@ const TEXTS = "#content [cmstxt][contenteditable]";
 
 let bar; // one at a time
 
-/** `fresh`: the first visit, its page holds samples only. */
-export async function open(id, { fresh = false } = {}) {
+/** Even on the first visit, rewriting the page is a separate choice. */
+export async function open(id) {
   if (bar) return;
   const page = document.querySelector("#container.studio"), ui = cms.panelRoot;
   if (!page) return ui.alert(t`Open a page that uses this layout first.`);
@@ -51,7 +51,7 @@ export async function open(id, { fresh = false } = {}) {
     const node = api.cms.node(id);
     const stored = await node.api.post({ do: "get" });
     if (!stored) return bar = undefined;
-    await show(node, stored, page, ui, fresh);
+    await show(node, stored, page, ui);
     return bar;
   } catch (e) {
     bar.remove();
@@ -63,7 +63,7 @@ export async function open(id, { fresh = false } = {}) {
 let styled; // once: the root keeps the sheet
 
 /** In the CMS's shadow root: it has the look of the CMS, and the design changed here does not reach it. */
-async function show(node, stored, page, ui, fresh) {
+async function show(node, stored, page, ui) {
   const root = document.documentElement, box = bar;
   styled ??= ui.host.addStyle("cms.layout.studio.1/pub/setup.css");
   const fonts = await fetch(new URL("fonts.json", import.meta.url)).then((r) => r.json());
@@ -97,7 +97,7 @@ async function show(node, stored, page, ui, fresh) {
           <textarea name=wish rows=2 maxlength=1000 aria-label="${t`Describe your website`}" placeholder="${t`Describe the site or give its old address.`}"></textarea>
           <button type=button class=-suggest title="${t`Suggest a design`}" aria-label="${t`Suggest a design`}"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
         </div>
-        ${page.querySelector(TEXTS) ? html.async`<label class="-check -texts"><input type=checkbox name=texts ${fresh ? "checked" : ""}><span>${t`Write the texts of this page too`}</span></label>` : ""}` : ""}
+        ${page.querySelector(TEXTS) ? html.async`<label class="-check -texts"><input type=checkbox name=texts><span>${t`Write the texts of this page too`}</span></label>` : ""}` : ""}
         <div class=-logo>
           <label class="-drop -tile"><input type=file name=logo accept="image/*"><img alt="" hidden><svg viewBox="0 0 24 24" aria-hidden=true><path d="M12 16V5M7 10l5-5 5 5M5 19h14" /></svg><span>${t`Choose logo`}</span></label>
           <button type=button class="-remove u2-unstyle" title="${t`Remove logo`}" aria-label="${t`Remove logo`}"><svg viewBox="0 0 24 24" aria-hidden=true><path d="m7 7 10 10M17 7 7 17" /></svg></button>
@@ -151,6 +151,7 @@ async function show(node, stored, page, ui, fresh) {
   };
   const now = {
     design: { ...stored.design },
+    source: stored.sheet?.current,
     brand: Object.fromEntries(Object.entries(COLORS).map(([key, name]) => [key, inForce(name)])),
     logo: undefined, // untouched; else a data url, or null for none
     texts: {}, // new words by text id
@@ -158,9 +159,12 @@ async function show(node, stored, page, ui, fresh) {
   const sheet = $("[name=css]"), preview = document.createElement("style");
   const original = stored.sheet && [...document.querySelectorAll("link[rel=stylesheet]")].find(link =>
     new URL(link.href).pathname === new URL(stored.cssUrl, location.href).pathname);
+  const sections = () => [...page.querySelectorAll("#content > div > section")];
+  const ids = () => sections().map(el => Number(el.getAttribute("qcms-id")));
+  const fitTitle = () => page.querySelector("u2-textfit")?.schedule?.();
   const showCss = (css, source = stored.sheet?.current) => {
     if (!sheet) return;
-    sheet.value = source;
+    sheet.value = now.source = source;
     now.css = css;
     if (original) original.disabled = css !== undefined;
     preview.remove();
@@ -168,11 +172,11 @@ async function show(node, stored, page, ui, fresh) {
       preview.textContent = css;
       document.head.append(preview);
     }
-    page.querySelector("u2-textfit")?.schedule?.();
+    fitTitle();
   };
   const touched = new Set(); // a color nobody chose stays the layout's
   const untouched = () => !touched.size && !Object.values(stored.brand).some(Boolean);
-  const before = { design: { ...stored.design }, images: [...page.querySelectorAll(".-brand")].map((el) => el.querySelector("img")?.cloneNode()) };
+  const images = [...page.querySelectorAll(".-brand")].map((el) => el.querySelector("img")?.cloneNode());
 
   /** A soft passage from one look to the next, where the browser has it and motion is welcome. */
   const change = (fn) => {
@@ -183,7 +187,7 @@ async function show(node, stored, page, ui, fresh) {
     for (const key of Object.keys(CHOICES)) page.dataset[key] = now.design[key];
     for (const key of touched) root.style.setProperty(COLORS[key], now.brand[key]);
     for (const [name, value] of fontVars(now.design, fonts)) root.style.setProperty(name, value);
-    page.querySelector("u2-textfit")?.schedule?.();
+    fitTitle();
   };
   const pair = () => Object.keys(PAIRS).find((key) => PAIRS[key][0] === now.design.heading && PAIRS[key][1] === now.design.text);
   const has = (key, value) => value === (key === "pair" ? pair() : now.design[key]);
@@ -253,7 +257,7 @@ async function show(node, stored, page, ui, fresh) {
   // ── Back to what was there before
   const past = [];
   let settled; // what is there since the last change
-  const state = () => ({ css: now.css, source: sheet?.value, design: { ...now.design }, brand: { ...now.brand }, touched: [...touched], logo: now.logo, from: source, texts: now.texts });
+  const state = () => ({ ...now, design: { ...now.design }, brand: { ...now.brand }, touched: [...touched], from: source });
   const same = (a, b) => a.css === b.css && a.logo === b.logo && JSON.stringify([a.design, a.brand, a.touched.sort(), a.texts]) === JSON.stringify([b.design, b.brand, b.touched.sort(), b.texts]);
   /** After every change: whatever is different now is a step. */
   const keep = () => {
@@ -262,14 +266,22 @@ async function show(node, stored, page, ui, fresh) {
     settled = is;
     $(".-undo").hidden = !past.length;
   };
-  const undo = () => {
+  const undo = async () => {
     const last = settled = past.pop();
     if (last.logo !== now.logo) setLogo(last.logo);
     showCss(last.css, last.source);
     write(last.texts);
-    now.design.ink = last.design.ink;
+    now.design = { ...last.design }; // also restore the logo's ink, which may have changed since
+    now.brand = { ...last.brand };
+    if (last.from) offer(...last.from);
     tell();
-    return wear(last);
+    await ready();
+    if (bar !== box || settled !== last) return;
+    for (const key of touched) if (!last.touched.includes(key)) root.style.removeProperty(COLORS[key]);
+    touched.clear();
+    for (const key of last.touched) touched.add(key);
+    change(paint);
+    sync();
   };
 
   // ── Texts: on the page at once, stored with the rest. What the owner writes by hand meanwhile is theirs
@@ -313,20 +325,6 @@ async function show(node, stored, page, ui, fresh) {
     await tell(t`Your own colors stay. Those of the logo are among the suggestions for colors.`);
   };
 
-  const wear = async ({ design, brand, touched: own, from }) => {
-    now.design = { ...design, ink: now.design.ink }; // the logo's, which may have changed since
-    now.brand = { ...brand };
-    if (from) offer(...from);
-    await ready();
-    const gone = [...touched].filter((key) => !own.includes(key));
-    touched.clear();
-    for (const key of own) touched.add(key);
-    change(() => {
-      for (const key of gone) root.style.removeProperty(COLORS[key]);
-      paint();
-    });
-    sync();
-  };
   const wish = async () => {
     const button = $(".-suggest"), text = $("[name=wish]").value.trim();
     if (!text || button.disabled) return;
@@ -341,9 +339,10 @@ async function show(node, stored, page, ui, fresh) {
         if (old.logo && $(".-drop img").hidden) await wearLogo(old.logo, "clear").catch(() => {}); // no picture the browser knows
         await tell(t`One moment …`);
       }
-      const structure = [...page.querySelectorAll("#content > div > section")].map((section, i) =>
-        "section " + (i + 1) + ": " + [...section.querySelectorAll("h1,h2,h3,p,.u2-grid,cms-image")].map(el => el.matches(".u2-grid") ? ".u2-grid" : el.localName).join(", ")).join(". ");
-      const { css, source, fonts: pair } = await node.api.post({ do: "suggest", page: structure, wish: text, about: old.about });
+      const structure = sections().map((section, i) =>
+        "section " + (i + 1) + ": " + [...section.querySelectorAll("h1:not(:empty),h2:not(:empty),h3,p,.u2-grid,.u2-width cms-image")].map(el => el.matches(".u2-grid") ? ".u2-grid" : el.localName).join(", ")).join(". ");
+      const current = [now.design.heading, now.design.text].filter(Boolean).join(" | ");
+      const { css, source, fonts: pair } = await node.api.post({ do: "suggest", sections: ids(), current: now.source, page: structure + "\nCurrent: " + current, wish: text, about: old.about });
       if (bar !== box) return;
       if (!css) return tell(t`The AI can't answer right now. Please try again later.`);
       if (pair) {
@@ -449,9 +448,9 @@ async function show(node, stored, page, ui, fresh) {
     if (pick) return box.querySelector(`input[name="${pick.dataset.pick}"][value="${pick.value}"]`).click();
     if (e.target.closest(".-preview, .-previous")) {
       const source = e.target.closest(".-previous") ? stored.sheet.previous : sheet.value;
-      const { css } = await node.api.post({ do: "preview", css: source });
+      const result = await node.api.post({ do: "preview", css: source, sections: ids() });
       if (box !== bar) return;
-      showCss(css, source);
+      showCss(result.css, result.source);
       return sync();
     }
     if (e.target.closest(".-suggest")) return wish();
@@ -473,7 +472,7 @@ async function show(node, stored, page, ui, fresh) {
     if (e.target.closest(".-cancel")) {
       for (const key of touched) root.style.removeProperty(COLORS[key]);
       showCss();
-      now.design = before.design;
+      now.design = stored.design;
       change(() => {
         touched.clear();
         write({});
@@ -481,7 +480,7 @@ async function show(node, stored, page, ui, fresh) {
         for (const [name] of fontVars(now.design, fonts)) root.style.removeProperty(name); // the page's own are back
         if (now.logo !== undefined) page.querySelectorAll(".-brand").forEach((el, i) => {
           el.querySelector("img")?.remove();
-          if (before.images[i]) el.prepend(before.images[i]);
+          if (images[i]) el.prepend(images[i]);
         });
       });
       close();
@@ -549,7 +548,7 @@ async function show(node, stored, page, ui, fresh) {
     write(now.texts); // without those changed by hand since
     try {
       const result = await node.api.post({
-        ...(sheet && sheet.value !== stored.sheet.current && { css: sheet.value, before: stored.sheet.current }),
+        ...(sheet && (sheet.value !== stored.sheet.current || sheet.value.includes("section:nth-child(")) && { css: sheet.value, before: stored.sheet.current, sections: ids() }),
         do: "save", design: now.design, brand: Object.fromEntries([...touched].map((key) => [key, now.brand[key]])),
         ...(now.logo !== undefined && { logo: now.logo }),
         ...(Object.keys(now.texts).length && { texts: now.texts }),
