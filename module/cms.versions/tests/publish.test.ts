@@ -10,7 +10,7 @@ test("cms.versions: an old version comes back, a version the page is not in chan
   await app.init();
   await app.settings.core.url("https://example.test/");
   try {
-    const su = Number(await app.db.table("usr").insert({ username: "su", active: true, superuser: true }));
+    const su = Number(await app.db.table("usr").insert({ username: "su", pw: "", active: true, superuser: true }));
     const as = <T>(fn: () => Promise<T>) => runAs(app, su, "test", fn);
     const first = Number(await app.db.table("log").insert({}));
     const id = await as(async () => {

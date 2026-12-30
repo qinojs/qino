@@ -7,8 +7,9 @@
 //
 // DENSITY = snapshots kept per doubling of age. With UNIT=1min, KEEP_RECENT=1h, DENSITY=24:
 //   ~1h old → 1/2min,  ~1d old → 1/30min,  ~1week → 1/4h,  ~1year → 1/11days.
-// Entries are full snapshots, so deleting some is safe: views use the previous entry, and every
-// live row keeps at least one.
+// Entries are full snapshots, so deleting some is safe: views use the previous entry. The oldest of
+// a row always stays: without it the row would be missing in the versions before the next entry, and
+// restoring one of them would delete it.
 import { sql, unixTime } from "@qino/qino";
 
 import { getVersTable, versedTables } from "./lib/Vers.ts";
@@ -40,11 +41,15 @@ export async function thinHistory(db: Db, dryRun = false): Promise<number> {
     const ids = [...pks, "_vers_space", "_vers_log"];
     const cols = sql.join(ids.map((f) => sql`m.${sql.id(f)}`));
     const join = sql.join(pks.map((f) => sql`mm.${sql.id(f)} = m.${sql.id(f)}`), " AND ");
-    // m is deletable if a newer entry mm of the same row falls into the same bucket
+    const rows = sql.join([...pks, "_vers_space"].map(sql.id));
+    const isRow = sql.join([...pks, "_vers_space"].map((f) => sql`oldest.${sql.id(f)} = m.${sql.id(f)}`), " AND ");
+    // m is deletable if a newer entry mm of the same row falls into the same bucket, and it is not the row's oldest
     const body = sql`FROM ${sql.id(versTable)} m
       JOIN log l ON l.id = m._vers_log
       JOIN ${sql.id(versTable)} mm ON mm._vers_space = m._vers_space AND ${join} AND mm._vers_log > m._vers_log
       JOIN log ll ON ll.id = mm._vers_log
+      JOIN (SELECT ${rows}, MIN(_vers_log) AS min_log FROM ${sql.id(versTable)}
+        WHERE _vers_log > 0 GROUP BY ${rows}) oldest ON ${isRow} AND oldest.min_log < m._vers_log
       WHERE l.time < ${now - KEEP_RECENT_SEC} AND ${bucket(sql`l.time`)} = ${bucket(sql`ll.time`)}`;
     if (dryRun) {
       count += Number(await db.one`SELECT COUNT(*) FROM (SELECT DISTINCT ${cols} ${body}) doomed`);
