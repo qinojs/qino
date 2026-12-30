@@ -328,10 +328,12 @@ const MAX_TEXT = 8_000;
 const MARKUP = /^text\/html$|xml$|xsl$/;
 
 const numOptions = ['w', 'h', 'q', 'vpos', 'hpos', 'zoom', 'dpr', 'page', 'frame'] as const;
+/** Anyone can ask for a format in the url, and ImageMagick writes far more than pictures. */
+const FORMATS = new Set<unknown>(['auto', 'avif', 'webp', 'jpg', 'jpeg', 'png', 'gif', 'md', 'json']);
 const transformOptions = ['fmt', 'max', ...numOptions];
 
 function parseTransformOptions(param: Record<string, unknown>) {
-  const opt: TransformOptions = { fmt: param.fmt as TransformOptions['fmt'] };
+  const opt: TransformOptions = { fmt: FORMATS.has(param.fmt) ? param.fmt as TransformOptions['fmt'] : undefined };
   const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : undefined; };
   for (const k of numOptions) opt[k] = num(param[k]); // absent → NaN → undefined
   opt.max = 'max' in param ? param.max !== 'false' && param.max !== '0' : undefined;

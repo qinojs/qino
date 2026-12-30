@@ -1,8 +1,8 @@
 import { after, test } from "node:test";
 import { assertEquals } from "./deps.ts";
-import { limited, setMaxProcesses } from "../lib/transform/limit.ts";
+import { defaultProcesses, limited, limitedLong, limitedShort, setMaxProcesses } from "../lib/transform/limit.ts";
 
-after(() => setMaxProcesses(navigator.hardwareConcurrency || 4));
+after(() => setMaxProcesses(defaultProcesses));
 
 test("limited: never runs more than the cap at once, and runs everything", async () => {
   setMaxProcesses(2);
@@ -23,4 +23,22 @@ test("limited: a failing job releases its slot", async () => {
   setMaxProcesses(1);
   await limited(() => Promise.reject(new Error("boom"))).catch(() => {});
   assertEquals(await limited(() => Promise.resolve("free")), "free");
+});
+
+test("limited: short jobs do not wait behind conversions", async () => {
+  setMaxProcesses(1);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const conversion = limited(() => promise);
+  assertEquals(await limitedShort(() => Promise.resolve("read")), "read");
+  resolve();
+  await conversion;
+});
+
+test("limited: pictures do not wait for a long video", async () => {
+  setMaxProcesses(1);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const video = limitedLong(() => promise);
+  assertEquals(await limited(() => Promise.resolve("picture")), "picture");
+  resolve();
+  await video;
 });

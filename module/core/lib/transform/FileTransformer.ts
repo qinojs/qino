@@ -123,12 +123,15 @@ export class FileTransformer {
     accept?: string, // the client's `Accept` header; omitted = no constraint
   ): Promise<TransformResult> {
     const opts = { ...options };
-    const dpr = opts.dpr;
-    if (dpr && dpr > 1) {
-      opts.w &&= Math.round(opts.w * dpr);
-      opts.h &&= Math.round(opts.h * dpr);
+    const dpr = Math.min(opts.dpr ?? 1, MAX_DPR);
+    if (dpr > 1) {
+      opts.w &&= opts.w * dpr;
+      opts.h &&= opts.h * dpr;
     }
     delete opts.dpr;
+    for (const [k, [min, max]] of Object.entries(RANGES)) {
+      if (opts[k] !== undefined) opts[k] = Math.min(Math.max(Math.round(Number(opts[k])), min), max);
+    }
 
     const mime = knownMime || mimeTypes.lookup(sourcePath) || 'application/octet-stream';
 
@@ -199,6 +202,11 @@ export class FileTransformer {
     );
   }
 }
+
+const MAX_DPR = 3;
+
+/** Whole numbers in these ranges: every other value would be one more cache entry of the same picture. */
+const RANGES: Record<string, [min: number, max: number]> = { w: [0, 9000], h: [0, 9000], q: [1, 100] };
 
 /** Cache key part for the Accept header, so a browser without AVIF never gets the AVIF entry.
  *  Only explicit types count; wildcards say nothing about codecs. A missing header is no

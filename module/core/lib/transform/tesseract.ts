@@ -1,7 +1,7 @@
 /** Thin wrapper around Tesseract OCR */
 import { sys } from "../sys.ts";
 import { probe } from "./tryCommand.ts";
-import { limited } from './limit.ts';
+import { limitedLong } from './limit.ts';
 
 const dec = new TextDecoder();
 let _langs: Promise<string> | null = null;
@@ -22,7 +22,7 @@ function tesseractLangs() {
 /** Runs OCR on an image, returns the extracted plain text */
 export async function run(input: string, signal?: AbortSignal): Promise<string> {
   const langs = await tesseractLangs();
-  const { code, stdout, stderr } = await limited(() => sys.command('tesseract', {
+  const { code, stdout, stderr } = await limitedLong(() => sys.command('tesseract', {
     args: [input, 'stdout', ...(langs ? ['-l', langs] : [])],
     signal,
   }));

@@ -5,6 +5,8 @@ import { FileTransformer } from "../lib/transform/FileTransformer.ts";
 import * as magick from "../lib/transform/magick.ts";
 import * as rsvg from "../lib/transform/rsvg.ts";
 
+import type { TransformOptions } from "../lib/transform/types.ts";
+
 const skip = !await magick.available() && "no ImageMagick";
 const TYPES = { jpg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", tiff: "image/tiff", bmp: "image/bmp",
   ico: "image/x-icon", pdf: "application/pdf", avif: "image/avif" };
@@ -92,4 +94,32 @@ test("magick: a transparent image stays one where the browser takes no AVIF", { 
   await using t = await setup();
   await magick.run(t.dir + "/base", ["-alpha", "set", "-channel", "A", "-evaluate", "set", "50%", "-resize", "64x32!"], t.dir + "/clear.png");
   assertEquals((await t.tf.transform(t.dir + "/clear.png", { w: 20 }, "image/png", "image/jpeg,image/png")).mime, "image/png");
+});
+
+test("transform: sizes beyond the limits and between whole pixels are no variants of their own", { skip }, async () => {
+  await using t = await setup();
+  await magick.run(t.dir + "/base", ["-resize", "64x32!"], t.dir + "/src.png");
+  const key = async (options: TransformOptions) => {
+    const res = await t.tf.transform(t.dir + "/src.png", { fmt: "png", ...options }, "image/png");
+    assertEquals(res.error, undefined);
+    return res.key;
+  };
+  assertEquals(await key({ w: 20.001, q: 80.2 }), await key({ w: 20, q: 80 }));
+  assertEquals(await key({ w: 1e9 }), await key({ w: 9000 }));
+  assertEquals(await key({ w: 10, dpr: 1e6 }), await key({ w: 30 }));
+  assertEquals(await key({ w: 20, dpr: 1.25 }), await key({ w: 25 }));
+  // zoomed in without end: only the part that shows is enlarged
+  const res = await t.tf.transform(t.dir + "/src.png", { w: 20, h: 10, zoom: 1e-9, fmt: "png" }, "image/png");
+  assertEquals([res.error, await magick.identify(res.path, "%wx%h")], [undefined, "20x10"]);
+});
+
+test("magick: the head of a file tells its size and orientation, transparency needs the pixels", { skip }, async () => {
+  await using t = await setup();
+  await magick.run(t.dir + "/base", ["-alpha", "set", "-channel", "A", "-evaluate", "set", "50%", "-resize", "64x32!"], t.dir + "/clear.png");
+  assertEquals((await magick.identify(t.dir + "/clear.png", "%wx%h %[orientation]")).split(" ")[0], "64x32");
+  assertEquals(["True", "Blend"].includes(await magick.identify(t.dir + "/clear.png", "%A")), true);
+  await magick.run(t.dir + "/base", ["-resize", "64x32!"], t.dir + "/flat.jpg");
+  const jpg = await fs.bytes(t.dir + "/flat.jpg");
+  await fs.write(t.dir + "/photo", new Uint8Array([...jpg.slice(0, 2), ...EXIF, ...jpg.slice(2)]));
+  assertEquals(await magick.identify(t.dir + "/photo", "%wx%h %[orientation]"), "64x32 RightTop");
 });

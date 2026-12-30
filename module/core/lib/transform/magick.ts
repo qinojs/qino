@@ -2,7 +2,7 @@
 import { fs } from "../fs.ts";
 import { sys } from "../sys.ts";
 import { tryCommand } from "./tryCommand.ts";
-import { limited } from './limit.ts';
+import { limited, limitedShort } from './limit.ts';
 
 const dec = new TextDecoder();
 let _available: Promise<boolean> | null = null;
@@ -62,13 +62,20 @@ async function typed(input: string) {
   return `${format}:${input}`;
 }
 
+/** Memory of one process, a larger picture goes by way of the disk: 20 KB can unfold to 700 MB.
+ *  Photos up to about 48 MP fit; the disk is many times slower. */
+const LIMITS = ['-limit', 'memory', '384MiB', '-limit', 'map', '384MiB'];
+
+/** What the head of a file tells, without decoding its pixels. */
+const HEAD_ONLY = /^(%[wh]|%\[orientation\]|[x ])+$/;
+
 /** Runs convert/magick [...preArgs, input, ...args, output], the image turned upright: not every format
  *  keeps the orientation a camera noted. preArgs are input-settings that must precede the file (e.g. -density for PDF rasterization). */
 export async function run(input: string, args: string[], output: string, opts: { preArgs?: string[]; signal?: AbortSignal } = {}): Promise<void> {
   await checkMagick();
   input = await typed(input);
   const { code, stderr, stdout } = await limited(() => sys.command(_convertCmd, {
-    args: [...opts.preArgs ?? [], input, '-auto-orient', ...args, output],
+    args: [...LIMITS, ...opts.preArgs ?? [], input, '-auto-orient', ...args, output],
     signal: opts.signal,
   }));
   if (code !== 0) {
@@ -80,10 +87,12 @@ export async function run(input: string, args: string[], output: string, opts: {
 /** Returns identify format string, e.g. "%wx%h" → "1920x1080" */
 export async function identify(input: string, format: string, signal?: AbortSignal): Promise<string> {
   await checkMagick();
-  const { code, stdout, stderr } = await sys.command(_identifyCmd, {
-    args: [..._identifyArgs, '-format', format, await typed(`${input}[0]`)],
+  input = await typed(`${input}[0]`);
+  const headOnly = HEAD_ONLY.test(format);
+  const { code, stdout, stderr } = await (headOnly ? limitedShort : limited)(() => sys.command(_identifyCmd, {
+    args: [..._identifyArgs, ...LIMITS, ...headOnly ? ['-ping'] : [], '-format', format, input],
     signal,
-  });
+  }));
   const out = dec.decode(stdout).trim();
   if (code !== 0 && !out) throw new Error(`ImageMagick error: ${dec.decode(stderr).trim() || `exit code ${code}`}`);
   return out;

@@ -19,12 +19,12 @@ The app creates one instance at boot (`app.fileTransformer`). Usually you call
 
 | Key | Meaning |
 |---|---|
-| `w` / `h` | target width/height (px); triggers geometry |
+| `w` / `h` | target width/height (px, whole, up to 9000 with `dpr`); triggers geometry |
 | `max` | scale-to-fit instead of scale-to-fill + crop |
 | `hpos` / `vpos` | crop focus point in % (default 50 / 20) |
 | `zoom` | min scale factor when cropping |
 | `q` | quality 1–100 (default 77) |
-| `dpr` | device pixel ratio — multiplies `w`/`h` (capped at the call site), then dropped |
+| `dpr` | device pixel ratio, up to 3 — multiplies `w`/`h`, then dropped |
 | `fmt` | `avif` \| `jpg` \| `png` \| `md` \| `json` \| `auto` (default `auto`) |
 | `page` | PDF page (1-based) |
 | `frame` | video frame (1-based) |
@@ -124,6 +124,11 @@ if (await ffmpeg.available()) await ffmpeg.frame(input, 0, out, signal);
 `available()` comes from `probe(cmd, args)` (`tryCommand.ts`): it runs the binary once and caches
 the result. `resetProbes()` clears all probes, so a new tool needs no central change. `magick`
 has its own cache (`resetCache`) because it also detects IM6 vs IM7.
+
+At most `setMaxProcesses(n)` (default: one per GB of memory the service may use, at most the
+CPU cores) conversions run at once, the rest waits (`limit.ts`). Short jobs a page waits for (`identify`, `svgo`, `scour`) have a queue of their own,
+and so have sound, video and OCR.
+ImageMagick gets a memory limit per process and goes by way of the disk beyond it.
 
 No tool is required: if a binary is missing, `available()` is false, its transformers don't run,
 and at worst the original is served.

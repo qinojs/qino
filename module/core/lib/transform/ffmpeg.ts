@@ -1,7 +1,7 @@
 /** Thin wrapper around FFmpeg */
 import { sys } from "../sys.ts";
 import { probe } from "./tryCommand.ts";
-import { limited } from './limit.ts';
+import { limitedLong } from './limit.ts';
 
 const dec = new TextDecoder();
 export const available = probe('ffmpeg', ['-version']);
@@ -11,7 +11,7 @@ export const available = probe('ffmpeg', ['-version']);
 const FORMATS = 'mov,matroska,ogg,avi,mp3,flac,wav,aac,mpeg,mpegts';
 
 const run = (args: string[], signal?: AbortSignal) =>
-  limited(() => sys.command('ffmpeg', { args: ['-protocol_whitelist', 'file', '-format_whitelist', FORMATS, ...args], signal }));
+  limitedLong(() => sys.command('ffmpeg', { args: ['-protocol_whitelist', 'file', '-format_whitelist', FORMATS, ...args], signal }));
 
 /** Write an audio file's cover art to `output` in its original format (usually JPEG).
  *  Throws if there is none. */

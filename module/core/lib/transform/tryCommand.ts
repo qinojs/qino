@@ -1,4 +1,5 @@
 import { sys } from "../sys.ts";
+import { limited } from "./limit.ts";
 
 /** True when `cmd` exists and exits 0. */
 export function tryCommand(cmd: string, args: string[]): Promise<boolean> {
@@ -9,7 +10,7 @@ const dec = new TextDecoder();
 
 /** Runs `cmd` and throws with stderr on non-zero exit. */
 export async function runCommand(cmd: string, args: string[], signal?: AbortSignal): Promise<void> {
-  const { code, stderr } = await sys.command(cmd, { args, signal });
+  const { code, stderr } = await limited(() => sys.command(cmd, { args, signal }));
   if (code !== 0) throw new Error(`${cmd} error: ${dec.decode(stderr).trim() || `exit code ${code}`}`);
 }
 
