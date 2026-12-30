@@ -2034,6 +2034,7 @@ test("wp.import: classic [gallery ids] shortcode expands to figures with rewritt
       const html = String(await (await (await section.cont("main", "cms.cont.text")).text("main")).lang("en").get());
       assert(!html.includes("[gallery"));
       assertStringIncludes(html, 'class="wp-block-gallery has-nested-images"');
+      assertStringIncludes(html, 'class="wp-block-image size-thumbnail"');
       assertStringIncludes(html, 'alt="Dish photo"');
       assertStringIncludes(html, "<figcaption>Fresh dish</figcaption>");
       assert(!html.includes("http://old.test"));
@@ -2241,6 +2242,7 @@ test("wp.import: WooCommerce draft/hidden products, replaceSite, gallery, stock,
       assertStringIncludes(flascheHtml, 'class="wp-block-gallery has-nested-images"');
       assertStringIncludes(flascheHtml, "Detail shot");
       assertStringIncludes(flascheHtml, "Lukas");
+      assertStringIncludes(flascheHtml, "Bewertung schreiben");
       assert(!flascheHtml.includes("Spammer"));
       const flascheId = Number(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ${"produkt/flasche/"}`);
       assertEquals(Number(await app.db.one`SELECT stock FROM shop_product WHERE id = ${flascheId}`), 0);
@@ -2319,7 +2321,7 @@ test("wp.import: Elementor widgets (accordions, tabs, icon-list, cards, gallerie
               { id: "w5", elType: "widget", widgetType: "accordion", settings: { tabs: [{ tab_title: "Dauer?", tab_content: "<p>6 Wochen</p>" }] } },
               { id: "w6", elType: "widget", widgetType: "tabs", settings: { tabs: [{ tab_title: "Eiche", tab_content: "<p>Geölt</p>" }] } },
               { id: "w7", elType: "widget", widgetType: "image-gallery", settings: { wp_gallery: [{ id: 10, url: "https://old.test/wp-content/uploads/a.png" }, { id: 11, url: "https://old.test/wp-content/uploads/b.png" }] } },
-              { id: "w8", elType: "widget", widgetType: "testimonial", settings: { testimonial_content: "Super!", testimonial_name: "Meier", testimonial_job: "Murten" } },
+              { id: "w8", elType: "widget", widgetType: "testimonial", settings: { testimonial_image: { id: 10 }, testimonial_content: "Super!", testimonial_name: "Meier", testimonial_job: "Murten" } },
               { id: "w9", elType: "widget", widgetType: "alert", settings: { alert_title: "Ferien", alert_description: "August" } },
               { id: "w10", elType: "widget", widgetType: "shortcode", settings: { shortcode: '[contact-form-7 id="50" title="Anfrage"]' } },
               { id: "w11", elType: "widget", widgetType: "google_maps", settings: { address: "Bahnhofstrasse 12" } },
@@ -2356,7 +2358,7 @@ test("wp.import: Elementor widgets (accordions, tabs, icon-list, cards, gallerie
         'class="wp-block-columns"', 'class="wp-block-gallery has-nested-images"',
         "Küchen", "Massgefertigt", "Service", "30 Jahre", "480+", "Projekte",
         "<h3>Dauer?</h3>", "6 Wochen", "<h3>Eiche</h3>", "Geölt", "Caption A", "Alt A",
-        "Super!", "Meier — Murten", "Ferien", "August", "<form", "Senden", 'href="/kontakt/"',
+        'class="wp-block-avatar"', 'class="wp-block-image-box"', "Super!", "Meier — Murten", "Ferien", "August", "<form", "Senden", 'href="/kontakt/"',
       ]) assertStringIncludes(html, expected);
       assert(!html.includes("https://old.test"));
       assertEquals(elementorHtml("not json"), "");

@@ -10,9 +10,9 @@ const MAX_LOGO = 1024 * 1024;
 const TIMEOUT_MS = 10_000;
 
 const COLOR_RE = /^(?:#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})|(?:rgb|hsl|oklch)a?\([^;{}<>]+\))$/i;
-const SERIF_HINT = /\b(?:georgia|merriweather|playfair|lora|garamond|palatino|cambria|times|baskerville|crimson|libre baskerville|pt serif|source serif|serif)\b/i;
+const SERIF_HINT = /\b(?:georgia|merriweather|playfair|lora|garamond|palatino|cambria|times|baskerville|crimson|(?<!-)serif)\b/i;
 const MONO_HINT = /\b(?:mono|code|consolas|courier|fira code|jetbrains|inconsolata)\b/i;
-const GENERIC_FAMILIES = new Set(["system-ui", "-apple-system", "sans-serif", "serif", "monospace", "ui-sans-serif", "ui-serif", "ui-monospace", "georgia", "cambria", "palatino", "garamond", "helvetica", "arial", "verdana", "tahoma", "trebuchet ms", "segoe ui", "roboto"]);
+const GENERIC_FAMILIES = new Set(["system-ui", "-apple-system", "blinkmacsystemfont", "oxygen-sans", "ubuntu", "cantarell", "helvetica neue", "sans-serif", "serif", "monospace", "ui-sans-serif", "ui-serif", "ui-monospace", "georgia", "cambria", "palatino", "garamond", "helvetica", "arial", "verdana", "tahoma", "trebuchet ms", "segoe ui", "roboto"]);
 
 export type DetectedDesign = {
   primary?: string;
@@ -65,7 +65,7 @@ function normalizeWidth(raw: unknown): string | undefined {
 function safeLocalFont(raw: unknown): string | undefined {
   const cleaned = String(raw ?? "").replace(/!important$/i, "").replace(/[;{}<>]/g, "").trim();
   if (!cleaned || /^(?:inherit|initial|unset)$/i.test(cleaned)) return;
-  const parts = cleaned.split(",").map((p) => p.replace(/^['"]|['"]$/g, "").trim()).filter(Boolean);
+  const parts = cleaned.split(",").map((p) => p.trim().replace(/^['"]|['"]$/g, "")).filter(Boolean);
   if (!parts.length) return;
   if (parts.every((p) => GENERIC_FAMILIES.has(p.toLowerCase()))) return parts.join(", ");
   if (MONO_HINT.test(cleaned)) return "ui-monospace, SFMono-Regular, Menlo, monospace";
@@ -131,41 +131,35 @@ export function extractDesignFromHtml(html: string, baseUrl: string): DetectedDe
     }
   };
 
-  const out: DetectedDesign = {};
-  out.primary = pickColor("--ast-global-color-0", "--global-palette1", "--wp--preset--color--primary", "--wp--preset--color--accent", "--accent");
-  out.accent = pickColor("--ast-global-color-1", "--global-palette2", "--wp--preset--color--secondary", "--wp--preset--color--accent-2");
-  out.fg = pickColor("--ast-global-color-3", "--global-palette4", "--contrast", "--wp--preset--color--contrast");
-  out.bg = pickColor("--ast-global-color-5", "--ast-global-color-4", "--global-palette9", "--base-3", "--wp--preset--color--base");
-
+  const classes = new Set(bodyClass.split(/\s+/).filter(Boolean));
+  const plain = classes.has("ast-plain-container") || classes.has("ast-page-builder-template");
   // Direct rules fallback (e.g. Astra older dynamic CSS or body declarations)
-  if (!out.primary) {
-    const m = css.match(/\ba\s*\{[^}]*\bcolor\s*:\s*([^;{}]+)/i);
-    if (m) out.primary = cleanColor(m[1], vars);
-  }
-  if (!out.bg) {
-    const m = css.match(/\bbody\s*\{[^}]*\bbackground(?:-color)?\s*:\s*([^;{}]+)/i);
-    if (m) out.bg = cleanColor(m[1], vars);
-  }
-  if (!out.fg) {
-    const m = css.match(/\bbody\s*\{[^}]*(?<![-\w])color\s*:\s*([^;{}]+)/i);
-    if (m) out.fg = cleanColor(m[1], vars);
-  }
+  const link = css.match(/(?:^|[{}])\s*a\s*\{[^}]*?(?<![-\w])color\s*:\s*([^;{}]+)/i)?.[1];
+  const body = Array.from(css.matchAll(/(?:^|[{}])\s*body\s*(?:,[^{}]*)?\{([^{}]*)/gi), m => m[1]).join(";");
+  const out: DetectedDesign = {};
+  out.primary = cleanColor(link, vars) ?? pickColor("--ast-global-color-0", "--global-palette1", "--wp--preset--color--primary", "--wp--preset--color--accent", "--accent");
+  out.accent = pickColor("--ast-global-color-1", "--global-palette2", "--wp--preset--color--secondary", "--wp--preset--color--accent-2");
+  out.fg = pickColor("--ast-global-color-3", "--global-palette4", "--contrast", "--wp--preset--color--contrast")
+    ?? cleanColor(body.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i)?.[1], vars);
+  out.bg = (plain ? pickColor("--ast-global-color-4") : undefined)
+    ?? pickColor("--ast-global-color-5", "--ast-global-color-4", "--global-palette9", "--base-3", "--wp--preset--color--base")
+    ?? cleanColor(body.match(/(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/i)?.[1], vars);
 
   // Font family (mapped to local/system stack, never loading remote fonts)
   const fontRaw = vars.get("--wp--preset--font-family--body")
     ?? vars.get("--ast-body-font-family")
-    ?? css.match(/\bbody\s*\{[^}]*\bfont-family\s*:\s*([^;{}]+)/i)?.[1];
+    ?? body.match(/(?:^|;)\s*font-family\s*:\s*([^;]+)/i)?.[1];
   if (fontRaw) out.font = safeLocalFont(resolveVar(fontRaw, vars));
 
   // Container width
-  const widthRaw = vars.get("--global-content-width")
-    ?? vars.get("--wp--style--global--content-size")
-    ?? css.match(/\.ast-container\s*\{[^}]*\bmax-width\s*:\s*([^;{}]+)/i)?.[1]
-    ?? css.match(/\.grid-container\s*\{[^}]*\bmax-width\s*:\s*([^;{}]+)/i)?.[1];
-  if (widthRaw) out.width = normalizeWidth(resolveVar(widthRaw, vars));
+  for (const width of [vars.get("--ast-normal-container-width"), vars.get("--ast-container-width"),
+    vars.get("--global-content-width"), vars.get("--wp--style--global--content-size"),
+    css.match(/\.(?:ast|grid)-container\s*\{[^}]*\bmax-width\s*:\s*([^;{}]+)/i)?.[1]]) {
+    if (width) out.width = normalizeWidth(resolveVar(width, vars));
+    if (out.width) break;
+  }
 
   // Sidebar & container layout from WordPress body classes
-  const classes = new Set(bodyClass.split(/\s+/).filter(Boolean));
   if (classes.has("ast-left-sidebar") || classes.has("left-sidebar")) out.sidebar = "left";
   else if (classes.has("ast-right-sidebar") || classes.has("right-sidebar")) out.sidebar = "right";
   else if (classes.has("ast-no-sidebar") || classes.has("no-sidebar")) out.sidebar = "none";

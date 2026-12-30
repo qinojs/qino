@@ -13,7 +13,8 @@ const settingsSchema = {
 };
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { db, t } = node.app;
+  const { db } = node.app;
+  const t = node.app.t.in("cms.cont.wp.reviews");
   const [page, edit] = await Promise.all([node.page(), node.edit()]);
   const req = cmsCtx(ctx).requestedNode;
   const isProduct = req?.vs.module === "cms.cont.shop.product";

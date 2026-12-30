@@ -72,8 +72,10 @@ function tagValue(xml: string, tag: string): string {
   const m = xml.match(re);
   if (!m) return "";
   const raw = m[1].trim();
-  if (tag === "wp:post_password") return raw.startsWith("<![CDATA[") ? stripCdata(raw) : unhee(m[1]);
-  return raw.startsWith("<![CDATA[") ? stripCdata(raw).trim() : unhee(raw);
+  if (!raw.startsWith("<![CDATA[")) return unhee(tag === "wp:post_password" ? m[1] : raw);
+  if (tag === "wp:post_password") return stripCdata(raw);
+  const text = stripCdata(raw).trim();
+  return tag === "title" ? text.replaceAll("&amp;", "&") : text;
 }
 
 /** Milliseconds of a WordPress date: the `_gmt` fields are UTC without saying so. */
@@ -155,8 +157,10 @@ export const captions = (html: string) => html.replace(/\[caption\b[^\[\]]*\]\s*
 
 type AttachmentInfo = { url: string; alt: string; caption: string; lang?: string };
 
-const attFigure = (att: AttachmentInfo, rewrites: Map<string, string>, withCaption = true) =>
-  `<figure class="wp-block-image"><img src="${hee(rewrites.get(att.url) ?? att.url)}" alt="${hee(att.alt)}">${withCaption && att.caption ? `<figcaption>${hee(att.caption)}</figcaption>` : ""}</figure>`;
+const attFigure = (att: AttachmentInfo, { rewrites, withCaption = true, thumbnail = false }: {
+  rewrites?: Map<string, string>; withCaption?: boolean; thumbnail?: boolean;
+}) =>
+  `<figure class="wp-block-image${thumbnail ? " size-thumbnail" : ""}"><img src="${hee(rewrites?.get(att.url) ?? att.url)}" alt="${hee(att.alt)}">${withCaption && att.caption ? `<figcaption>${hee(att.caption)}</figcaption>` : ""}</figure>`;
 
 /** `[gallery ids="1,2,3"]` (classic editor) as a Gutenberg-style figure gallery using parsed attachments. */
 function galleries(html: string, attachments: Map<number, AttachmentInfo>, rewrites: Map<string, string>, onAttachment?: (id: number, att: AttachmentInfo) => void) {
@@ -164,6 +168,7 @@ function galleries(html: string, attachments: Map<number, AttachmentInfo>, rewri
     const ids = attrs.match(/\bids=["']?([\d,\s]+)["']?/i)?.[1];
     if (!ids) return whole;
     const cols = Number(attrs.match(/\bcolumns=["']?(\d+)["']?/i)?.[1]);
+    const thumbnail = (scAttr(attrs, "size") || "thumbnail") === "thumbnail";
     const colsCls = cols >= 1 && cols <= 6 ? ` columns-${cols}` : "";
     const figures: string[] = [];
     for (const raw of ids.split(",")) {
@@ -171,7 +176,7 @@ function galleries(html: string, attachments: Map<number, AttachmentInfo>, rewri
       const att = attachments.get(id);
       if (!att) continue;
       onAttachment?.(id, att);
-      figures.push(attFigure(att, rewrites));
+      figures.push(attFigure(att, { rewrites, thumbnail }));
     }
     return figures.length ? `<figure class="wp-block-gallery has-nested-images${colsCls}">${figures.join("")}</figure>` : whole;
   });
@@ -193,7 +198,7 @@ export function builderShortcodes(html: string, attachments = new Map<number, At
       const att = attachments.get(id);
       if (!att) return whole;
       onAttachment?.(id, att);
-      return attFigure(att, rewrites, scAttr(attrs, "add_caption") === "yes");
+      return attFigure(att, { rewrites, withCaption: scAttr(attrs, "add_caption") === "yes" });
     })
     .replace(/\[vc_btn\b([^\[\]]*)\/?\]/gi, (_, attrs: string) => {
       const title = scAttr(attrs, "title") || "Link";
@@ -309,7 +314,7 @@ export function elementorHtml(json: string, { attachments, skipped, protectedMed
           if (!img.url) return "";
           const caption = s.caption_source === "custom" ? s.caption : s.caption_source === "attachment" ? img.caption : "";
           const tag = linkWrap(`<img src="${hee(img.url)}" alt="${hee(img.alt)}">`, s.link?.url);
-          return caption ? `<figure>${tag}<figcaption>${hee(caption)}</figcaption></figure>` : `<p>${tag}</p>`;
+          return `<figure class="wp-block-image has-text-align-center">${tag}${caption ? `<figcaption>${hee(caption)}</figcaption>` : ""}</figure>`;
         }
         case "button": return s.text ? `<p><a class=btn href="${hee(s.link?.url || "#")}">${hee(s.text)}</a></p>` : "";
         case "divider": return "<hr>";
@@ -328,18 +333,18 @@ export function elementorHtml(json: string, { attachments, skipped, protectedMed
         case "image-box": {
           const parts: string[] = [];
           const img = imgMeta(s.image);
-          if (img.url) parts.push(`<p>${linkWrap(`<img src="${hee(img.url)}" alt="${hee(img.alt)}">`, s.link?.url)}</p>`);
+          if (img.url) parts.push(`<p>${linkWrap(`<img class="wp-block-image-box" src="${hee(img.url)}" alt="${hee(img.alt)}">`, s.link?.url)}</p>`);
           const tag = /^h[1-6]$/.test(s.title_size) ? s.title_size : "h3";
           if (s.title_text) parts.push(`<${tag}>${linkWrap(hee(s.title_text), s.link?.url)}</${tag}>`);
           if (s.description_text) parts.push(`<p>${s.description_text}</p>`);
-          return parts.length ? `<div>${parts.join("\n")}</div>` : "";
+          return parts.length ? `<div class="has-text-align-center">${parts.join("\n")}</div>` : "";
         }
         case "image-gallery":
         case "image-carousel": {
           const list = Array.isArray(s.wp_gallery) ? s.wp_gallery : Array.isArray(s.carousel) ? s.carousel : [];
-          const figs = list.map((raw: any) => imgMeta(raw)).filter((img: { url: string }) => img.url)
-            .map((img: { url: string; alt: string; caption: string }) =>
-              `<figure class="wp-block-image"><img src="${hee(img.url)}" alt="${hee(img.alt)}">${img.caption ? `<figcaption>${hee(img.caption)}</figcaption>` : ""}</figure>`);
+          const thumbnail = (s.thumbnail_size || "thumbnail") === "thumbnail";
+          const figs = list.map(imgMeta).filter((img: AttachmentInfo) => img.url)
+            .map((img: AttachmentInfo) => attFigure(img, { thumbnail }));
           return figs.length ? `<figure class="wp-block-gallery has-nested-images">${figs.join("")}</figure>` : "";
         }
         case "testimonial": {
@@ -347,8 +352,8 @@ export function elementorHtml(json: string, { attachments, skipped, protectedMed
           if (s.testimonial_content) parts.push(`<p>${s.testimonial_content}</p>`);
           const who = [s.testimonial_name, s.testimonial_job].filter(Boolean).map((v) => hee(v)).join(" — ");
           const img = imgMeta(s.testimonial_image);
-          if (img.url || who) parts.push(`<p>${img.url ? `<img src="${hee(img.url)}" alt="${hee(img.alt)}"> ` : ""}${who ? `<strong>${who}</strong>` : ""}</p>`);
-          return parts.length ? `<blockquote>${parts.join("\n")}</blockquote>` : "";
+          if (img.url || who) parts.push(`<p>${img.url ? `<img class="wp-block-avatar" src="${hee(img.url)}" alt="${hee(img.alt)}"> ` : ""}${who ? `<strong>${who}</strong>` : ""}</p>`);
+          return parts.length ? `<blockquote class="has-text-align-center">${parts.join("\n")}</blockquote>` : "";
         }
         case "alert": {
           const parts = [s.alert_title ? `<p><strong>${hee(s.alert_title)}</strong></p>` : "", s.alert_description ? `<p>${s.alert_description}</p>` : ""].filter(Boolean);
@@ -1213,6 +1218,11 @@ export async function importWxr(
             same = await titled(await cm.node(targetParent.id), item.title, lang);
           }
           if (same) {
+            const current = same.vs.module;
+            if (replaceSite && chosenLayout && typeof current === "string" && current.startsWith("cms.layout.") &&
+              current !== chosenLayout && current !== "cms.layout.backend" && current !== "cms.layout.system") {
+              await same.set("module", chosenLayout);
+            }
             if (group) translated.set(group, same);
             if (item.origId) pageByOrigId.set(item.origId, same);
             pageOf.set(item, same);
@@ -1728,7 +1738,7 @@ async function importProducts(app: App, items: WxrItem[], {
         const galleryFigures = (item.meta._product_image_gallery ?? "").split(",")
           .map((v) => Number(v.trim())).filter((id) => id && id !== item.thumbnailId)
           .map((id) => attachments.get(id)).filter((att): att is AttachmentInfo => !!att)
-          .map((att) => attFigure(att, urlRewrites));
+          .map((att) => attFigure(att, { rewrites: urlRewrites, thumbnail: true }));
         const parts = [item.excerpt, item.rawContent].map((h) => rewriteUrls(formatHtml(withoutWoo(h)))).filter(Boolean);
         if (galleryFigures.length) parts.push(`<figure class="wp-block-gallery has-nested-images">${galleryFigures.join("")}</figure>`);
         const text = parts.join("\n");

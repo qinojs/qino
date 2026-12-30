@@ -413,7 +413,13 @@ test("cms.layout.wp.1: wp.import offers layout as opt-in choice and respects per
 <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
 <channel><title>Demo 2</title><link>https://old2.example</link>
 <item>
-  <title>WP Layout Page</title>
+  <title>Default Title Page</title>
+  <wp:post_id>30</wp:post_id>
+  <wp:post_type>page</wp:post_type>
+  <wp:status>publish</wp:status>
+</item>
+<item>
+  <title><![CDATA[WP &amp; Layout]]></title>
   <link>https://old2.example/wp-page/</link>
   <wp:post_id>31</wp:post_id>
   <wp:post_name>wp-page</wp:post_name>
@@ -425,10 +431,39 @@ test("cms.layout.wp.1: wp.import offers layout as opt-in choice and respects per
     const resWp = await f.app.fetch(new Request("https://example.test/en/wp-page"));
     assertEquals(resWp.status, 200);
     const htmlWp = await resWp.text();
+    assertStringIncludes(htmlWp, '<h1>WP &amp; Layout</h1>');
+    const reused = await f.app.fetch(new Request("https://example.test/en/default-title"));
+    const reusedHtml = await reused.text();
+    assertStringIncludes(reusedHtml, 'class="wp-layout"');
+    assertStringIncludes(reusedHtml, "Visible heading");
     assertStringIncludes(htmlWp, 'class="wp-layout"');
     assertStringIncludes(htmlWp, 'class="u2-width u2-flex -bar"');
     assertEquals((await f.cm.node(1)).vs.module, NAME);
   } finally {
     await f.close();
   }
+});
+
+test("cms.layout.wp.1: distinguish site defaults from narrow blocks and unrelated color rules", () => {
+  const source = `<style>
+    :root { --ast-normal-container-width: 1152px; --ast-global-color-0: #257;
+      --ast-global-color-4: #fff; --ast-global-color-5: #eee;
+      --wp--style--global--content-size: var(--content); --content: 1152px }
+    .narrow { --content: 750px }
+    .banner a { color: #fff }
+    a { color: #162 }
+    body, button, input { font-family: BlinkMacSystemFont, "Segoe UI", sans-serif }
+  </style><body class="ast-plain-container"></body>`;
+  const design = extractDesignFromHtml(source, "https://example.test");
+  assertEquals(design.width, "72rem");
+  assertEquals(design.primary, "#116622");
+  assertEquals(design.bg, "#ffffff");
+  assert(design.font?.endsWith("sans-serif"));
+  const boxed = extractDesignFromHtml(source.replace("ast-plain", "ast-separate"), "https://example.test");
+  assertEquals(boxed.bg, "#eeeeee");
+  const direct = extractDesignFromHtml(`<style>body { font-family: "Unknown", sans-serif; color: #678 }
+    .cta a { color: #aaa } a { color: #234 }</style>`, "https://example.test");
+  assertEquals(direct.font, "system-ui, -apple-system, sans-serif");
+  assertEquals(direct.fg, "#667788");
+  assertEquals(direct.primary, "#223344");
 });
