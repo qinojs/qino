@@ -801,7 +801,7 @@ html.qgCMS {
     &.-active i { background: var(--lime); box-shadow: 0 0 10px var(--lime); }
   }
 
-  /* inline content toolbar: background comes inline from the block's outline-color */
+  /* inline content toolbar: the same on every block */
   #qgCmsContPosMenu {
     border-radius: var(--control-radius);
     padding: calc(var(--rem) * .28) calc(var(--rem) * .58);

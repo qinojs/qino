@@ -819,7 +819,7 @@ html.qgCMS {
     &.-active i { background: var(--led); box-shadow: 0 0 calc(var(--rem) * .55) var(--led-glow); }
   }
 
-  /* inline content toolbar: background comes inline from the block's outline-color */
+  /* inline content toolbar: the same on every block */
   #qgCmsContPosMenu {
     border-radius: 999px;
     padding: calc(var(--rem) * .28) calc(var(--rem) * .6);

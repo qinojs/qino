@@ -729,7 +729,7 @@ html.qgCMS {
     &.-active i { background: var(--signal-ink); }
   }
 
-  /* inline content toolbar: background comes inline from the block's outline-color (--cms-color / offline) */
+  /* inline content toolbar: the same on every block */
   #qgCmsContPosMenu {
     border-radius: 0;
     padding: calc(var(--rem) * .28) calc(var(--rem) * .55);
