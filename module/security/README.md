@@ -33,6 +33,10 @@ Built-in reports, each in its own file under `lib/`:
   and answered with 404 before sessions, static files or routing, even if the path exists. A 404
   on a path of another system (`*.php`, `wp-admin`, `js/`, …) counts lightly. Right after
   replacing an old site these may be real links; then turn off `security.foreignPaths` for a while.
+- `imageVariants` — a visitor who asks for ever new sizes of the same image. Each can start a
+  conversion; many different images are normal, e.g. on a site whose cache was emptied. Signed-in
+  users are not counted, editing an image tries out many. A size counts only for the first who asks
+  for it, so many visitors behind one address are fine.
 
 Other modules report themselves. Core weighs every failed login the same; different weights would
 show up as different delays and reveal whether an address exists.

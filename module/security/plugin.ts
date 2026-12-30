@@ -1,5 +1,6 @@
 import { betaHoneypots } from "./lib/betaHoneypots.ts";
 import { gate, load, reportCtx } from "./lib/guard.ts";
+import { imageVariants } from "./lib/imageVariants.ts";
 import { robotsHoneypot } from "./lib/robotsHoneypot.ts";
 import { foreignPaths, suspiciousPaths } from "./lib/pathReports.ts";
 
@@ -30,4 +31,5 @@ export async function init(app: App, { signal }: { signal: AbortSignal }): Promi
   betaHoneypots(app, signal);
   suspiciousPaths(app, signal);
   foreignPaths(app, signal);
+  imageVariants(app, signal);
 }

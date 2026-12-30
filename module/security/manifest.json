@@ -9,6 +9,7 @@
     "README.md",
     "lib/betaHoneypots.ts",
     "lib/guard.ts",
+    "lib/imageVariants.ts",
     "lib/ipKey.ts",
     "lib/pathReports.ts",
     "lib/robotsHoneypot.ts",
