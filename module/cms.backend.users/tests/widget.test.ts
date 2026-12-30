@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { Db, requestStorage } from "@qino/qino";
-import { assertEquals, assertStringIncludes, contactDbSchema, fakeT, testContext } from "@qino/qino/tests";
+import { assertEquals, assertRejects, assertStringIncludes, contactDbSchema, fakeT, testContext } from "@qino/qino/tests";
 
 import nodeApi from "../nodeApi.ts";
 import { adoptUsername, backendDashboardWidget, backendRowWidget, cms } from "../plugin.ts";
@@ -131,4 +131,18 @@ test("cms.backend.users: the list shows each user's main address beside the logi
   assertEquals(await found("079 123 45 67"), [2]);
   assertEquals(await found("+41 79 123"), [2]);
   assertEquals(await found("nobody"), []);
+});
+
+test("cms.backend.users: what opens a way into an account needs a fresh proof", async () => {
+  const saved: unknown[] = [];
+  const usr = { superuser: false, $id: 1, $set: (values: unknown) => { saved.push(values); } };
+  const ctx = await testContext({ set: { statelessAuth: true, user: { superuser: true } } }); // a token proves no person is present
+  const node = { settings: { allow_login_as: () => true }, app: { db: { table: () => ({ get: () => usr }) } } };
+  const call = (vars: unknown) => requestStorage.run(ctx, () => nodeApi(node as any, vars));
+  for (const vars of [
+    { login_as: 1 }, { contact_add: 1, type: "email", address: "a@qino.test" },
+    ...[["pw", "new"], ["superuser", "1"], ["username", "a@qino.test"]].map(([name, value]) => ({ save: 1, name, value })),
+  ]) assertEquals((await assertRejects(() => call(vars)) as { code?: string }).code, "step_up_required", JSON.stringify(vars));
+  assertEquals(saved, []);
+  assertEquals(await call({ save: 1, name: "given_name", value: "Ann" }), 1);
 });

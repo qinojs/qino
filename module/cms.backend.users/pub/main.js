@@ -27,6 +27,7 @@ initNode("backend.users", (el) => {
     const [type, ...rest] = button.dataset[key].split(":");
     return { type, address: rest.join(":") };
   };
+  const failed = (e) => alert(e?.message || String(e)); // also a confirmation the user cancelled
   // the user id comes from the detail root's itemid
   const contactResult = (id) => (response) => {
     if (response?.ok) return cms.reloadPart(nid, "contacts", { id });
@@ -42,7 +43,7 @@ initNode("backend.users", (el) => {
       contact_add: id,
       type: form.elements.type.value,
       address: form.elements.address.value.trim(),
-    }).then(contactResult(id));
+    }).then(contactResult(id)).catch(failed);
   });
 
   el.addEventListener("click", (e) => {
@@ -63,7 +64,7 @@ initNode("backend.users", (el) => {
       return;
     }
     const loginAs = e.target.closest(".-loginAs button");
-    if (loginAs) node.api.post({ login_as: itemId(loginAs) }).then((ok) => { if (ok) location.href = globalThis.qino?.appUrl ?? "/"; });
+    if (loginAs) node.api.post({ login_as: itemId(loginAs) }).then((ok) => { if (ok) location.href = globalThis.qino?.appUrl ?? "/"; }).catch(failed);
   });
 
   // detail: save field on change / toggle group membership
@@ -71,7 +72,13 @@ initNode("backend.users", (el) => {
     const field = e.target.closest(".-detail [name]");
     if (field) {
       const value = field.type === "checkbox" ? (field.checked ? field.value : "0") : field.value;
-      node.api.post({ save: itemId(field), name: field.name, value });
+      node.api.post({ save: itemId(field), name: field.name, value }).then(() => {
+        field.defaultValue = field.value;
+        field.defaultChecked = field.checked;
+      }, (e) => { // not saved: show what is
+        field.type === "checkbox" ? field.checked = field.defaultChecked : field.value = field.defaultValue;
+        return failed(e);
+      });
       return;
     }
     const grp = e.target.closest(".-set_grp input[type=checkbox]");

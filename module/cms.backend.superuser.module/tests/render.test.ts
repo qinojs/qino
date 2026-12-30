@@ -1,7 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { test } from "node:test";
-import { requestStorage } from "@qino/qino";
-import { assertStringIncludes, fakeT } from "@qino/qino/tests";
+import { fs, requestStorage } from "@qino/qino";
+import { assertEquals, assertRejects, assertStringIncludes, fakeT, testContext } from "@qino/qino/tests";
 
 import { cms } from "../plugin.ts";
 
@@ -53,4 +53,25 @@ test("module administration keeps the module detail view", async () => {
   assertStringIncludes(out, "Exports");
   assertStringIncludes(out, "API routes");
   assertStringIncludes(out, "Remote module");
+});
+
+test("creating a file in a module needs a fresh proof and stays inside the module", async () => {
+  const dir = await fs.tempDir() + "/";
+  try {
+    const node = { app: { modules: { get: () => ({ dir }) } } } as any;
+    const run = async (file: string, set = {}) => {
+      const ctx = await testContext({
+        sess: { data: { core: { userId: () => 1, pending: () => undefined, via: () => ({}) } } },
+        set: { user: { superuser: true }, ...set },
+      });
+      return requestStorage.run(ctx, () => cms.node.api(node, { act: "createFile", mod: "demo.module", file }));
+    };
+    const error = await assertRejects(() => run("lib/a.ts", { statelessAuth: true })) as { code?: string };
+    assertEquals([error.code, !!await fs.stat(dir + "lib/a.ts", { ttl: 0 })], ["step_up_required", false]);
+    assertEquals(await run("lib/a.ts"), { ok: true });
+    assertEquals(await fs.text(dir + "lib/a.ts"), "");
+    assertEquals([(await run("../a.ts")).ok, (await run("lib/a.ts")).ok], [false, false]);
+  } finally {
+    await fs.remove(dir, { recursive: true });
+  }
 });

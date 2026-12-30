@@ -4,7 +4,7 @@ import { errMsg, fs, getCtx, html, VERBS } from "@qino/qino";
 import { editorUrl } from "@qino/qino/fileEditor";
 import * as u2 from "@qino/qino/u2";
 
-import type { HtmlString } from "@qino/qino";
+import type { App, HtmlString } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const KNOWN = ["settingsSchema", "ctxSettingsSchema", "dbSchema", "api", "cms", "init", "install", "uninstall"]; // shown first
@@ -182,24 +182,18 @@ async function toggleModule(node: Node, vars: Record<string, unknown>) {
 }
 
 /** Create an empty file inside the module, so the editor has something to open. Superuser only. */
-async function createFile(node: Node, modName: string, rel: string) {
-  const ctx = getCtx();
-  if (!ctx.user?.superuser) return;
-  try {
-    const dir = node.app.modules.get(modName)?.dir;
-    if (!dir) throw new Error(`Module "${modName}" has no files here`);
-    const file = resolvePath(dir, rel);
-    if (!file.startsWith(resolvePath(dir) + sep)) throw new Error(`"${rel}" is outside the module`);
-    if (await fs.stat(file, { ttl: 0 })) throw new Error(`"${rel}" exists already`);
-    await fs.mkdir(dirname(file));
-    await fs.write(file, "");
-  } catch (e) {
-    ctx.state.moduleError = errMsg(e);
-  }
+export async function createFile(app: App, modName: string, rel: string): Promise<void> {
+  if (!getCtx().user?.superuser) throw new Error("Only a superuser can create a file");
+  const dir = app.modules.get(modName)?.dir;
+  if (!dir) throw new Error(`Module "${modName}" has no files here`);
+  const file = resolvePath(dir, rel);
+  if (!file.startsWith(resolvePath(dir) + sep)) throw new Error(`"${rel}" is outside the module`);
+  if (await fs.stat(file, { ttl: 0 })) throw new Error(`"${rel}" exists already`);
+  await fs.mkdir(dirname(file));
+  await fs.write(file, "");
 }
 
 export async function renderDetail(node: Node, modName: string, vars: Record<string, unknown> = {}): Promise<HtmlString> {
   if (vars.disable || vars.enable) await toggleModule(node, vars);
-  if (vars.newFile) await createFile(node, modName, String(vars.newFile));
   return renderModule(node, modName);
 }

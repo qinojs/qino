@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import { errMsg, getCtx, html, moduleIcon, requireStepUp } from "@qino/qino";
 import * as u2 from "@qino/qino/u2";
 
+import { createFile } from "./detail.ts";
 import { writeIndex } from "./storeIndex.ts";
 
 import type { App, HtmlString, Module, Store } from "@qino/qino";
@@ -17,7 +18,7 @@ const isSuperuser = () => !!getCtx().user?.superuser;
 const LOCKED = new Set(["core", name]);
 
 // Actions that change the running code require a fresh proof (step-up).
-const GRAVE = new Set(["addStore", "removeStore", "install", "uninstall", "useSource"]);
+const GRAVE = new Set(["addStore", "removeStore", "install", "uninstall", "useSource", "createFile"]);
 
 // What is worth asking about before it happens.
 const CONFIRM = new Set(["repair", "reset", "uninstall", "unlink", "useSource"]);
@@ -245,6 +246,9 @@ export async function api(node: Node, vars: Record<string, unknown>): Promise<{ 
       case "removeStore":
         if (!isSuperuser()) throw new Error("Only a superuser can remove a store");
         await app.stores.uninstall(store);
+        return { ok: true };
+      case "createFile":
+        await createFile(app, mod, String(vars.file ?? ""));
         return { ok: true };
       case "installPlan": // what the button is about to do, so the user can say no
         return { ok: true, needs: await alsoNeeded(app, target(), mod) };

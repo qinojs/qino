@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { errMsg, getCtx, html, sys } from "@qino/qino";
+import { errMsg, getCtx, html, requireStepUp, sys } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
 
 import { git, refs, reposOf, status } from "./lib/git.ts";
@@ -74,6 +74,9 @@ function restart() {
   setTimeout(() => sys.exit(75), 500);
   return "Restarting — the page reloads once the server answers again.";
 }
+
+/** Actions that change the running code, or stop it for a moment, require a fresh proof (step-up). */
+const GRAVE = new Set(["update", "switch", "pull", "reset", "restart"]);
 
 async function act(app: App, action: string, root: string, message: string) {
   if (action === "restart") return { message: restart(), restarting: true }; // the process, not a repository — no root to check
@@ -199,6 +202,8 @@ async function render(node: Node) {
 // --- node API -------------------------------------------------------------
 
 async function api(node: Node, vars: Record<string, unknown>): Promise<{ ok: boolean; message: string; restarting?: boolean }> {
+  // Outside the try, so the browser gets `step_up_required`, not an ok:false message.
+  if (GRAVE.has(String(vars.act ?? ""))) await requireStepUp(getCtx());
   try {
     return { ok: true, ...await act(node.app, String(vars.act ?? ""), String(vars.repo ?? ""), String(vars.message ?? "")) };
   } catch (e) {

@@ -1,4 +1,4 @@
-import { errMsg } from "@qino/qino";
+import { errMsg, getCtx, requireStepUp } from "@qino/qino";
 import { deleteClient, saveClient } from "@qino/qino/oauth_server";
 
 import type { Node } from "@qino/qino/cms";
@@ -7,6 +7,7 @@ import type { Node } from "@qino/qino/cms";
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
   const app = node.app;
   const t = app.t;
+  if (vars.save) await requireStepUp(getCtx()); // a redirect address receives the codes of who signs in
   try {
     if (typeof vars.delete === "string") {
       await deleteClient(app, vars.delete);

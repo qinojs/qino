@@ -40,7 +40,7 @@ initNode("backend.superuser.module", (el) => {
     // The fresh row is the feedback; a message means there is more to it than the row shows.
     if (!r?.ok) return (await dialog()).alert(r?.message || await t`Action failed.`);
     if (r.message) await (await dialog()).alert(r.message);
-    if (r.row === undefined) return cms.reloadNode(nid);
+    if (r.row === undefined) return cms.reloadNode(nid, vars.act === "createFile" ? { mod: vars.mod } : undefined);
     if (r.row === null) tr.remove();
     else tr.outerHTML = r.row;
     update();
@@ -51,7 +51,7 @@ initNode("backend.superuser.module", (el) => {
     const add = e.target.closest("[data-new-file]");
     if (add) {
       const rel = await (await dialog()).prompt(await t`Path inside the module`, "");
-      if (rel) cms.reloadNode(nid, { newFile: rel, mod: add.dataset.newFile });
+      if (rel) call(add, { act: "createFile", file: rel, mod: add.dataset.newFile });
       return;
     }
     // Detail view: runtime enable/disable → reload so the fresh linked state renders.

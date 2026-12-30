@@ -1,5 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
-import { addContact, errMsg, getCtx, login, pwHash, removeContact, setMainContact } from "@qino/qino";
+import { addContact, errMsg, getCtx, login, pwHash, removeContact, requireStepUp, setMainContact } from "@qino/qino";
 
 import { adoptUsername } from "./plugin.ts";
 
@@ -7,6 +7,9 @@ import type { Usr } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
 
 const ALLOWED = new Set(["active", "username", "given_name", "family_name", "organization", "superuser", "pw"]);
+
+// What opens a way into an account asks for a fresh proof: an address (a username may be one) can reset the password.
+const GRAVE = new Set(["superuser", "pw", "username"]);
 
 export default async function (node: Node, vars:any): Promise<any> {
   const ctx = getCtx(); // access to the page is the right to use it (node.api runs under nodeRead)
@@ -22,6 +25,7 @@ export default async function (node: Node, vars:any): Promise<any> {
   if ("login_as" in vars) {
     if (!node.settings.allow_login_as() && !isSuperuser) return false;
     if (!await target(vars.login_as)) return false;
+    await requireStepUp(ctx);
     await login(ctx, vars.login_as, "login_as");
     return 1;
   }
@@ -36,6 +40,7 @@ export default async function (node: Node, vars:any): Promise<any> {
   if ("contact_add" in vars) {
     const usr = await target(vars.contact_add);
     if (!usr) return false;
+    await requireStepUp(ctx);
     try {
       await addContact(db, Number(usr.$id), String(vars.type ?? ""), String(vars.address ?? ""));
       return { ok: true };
@@ -64,6 +69,7 @@ export default async function (node: Node, vars:any): Promise<any> {
     const name = String(vars.name ?? "");
     if (!ALLOWED.has(name) || (name === "superuser" && !isSuperuser)) return false;
     if (name === "pw" && !String(vars.value ?? "")) return false;
+    if (GRAVE.has(name)) await requireStepUp(ctx);
     const value = name === "pw" ? await pwHash(String(vars.value)) : name === "username" ? String(vars.value ?? "").trim() : vars.value;
     await targetUsr.$set({ [name]: value });
     // revoked, so a reactivation doesn't bring old sessions back

@@ -1,8 +1,11 @@
 import { test } from "node:test";
-import { fs } from "@qino/qino";
-import { assert, assertEquals } from "@qino/qino/tests";
+import { fs, requestStorage } from "@qino/qino";
+import { assert, assertEquals, assertRejects, testContext } from "@qino/qino/tests";
 
 import { git, refs, reposOf, status } from "../lib/git.ts";
+import { cms } from "../plugin.ts";
+
+import type { Node } from "@qino/qino/cms";
 
 /** A real repository: the parsing is only worth testing against git's actual output. */
 async function repo() {
@@ -88,4 +91,12 @@ test("git: directories of one repository collapse into it, foreign ones stay out
 
   await fs.remove(dir, { recursive: true });
   await fs.remove(outside, { recursive: true });
+});
+
+test("git: changing the running code needs a fresh proof", async () => {
+  const ctx = await testContext({ set: { statelessAuth: true } }); // a token proves no person is present
+  for (const act of ["update", "switch", "pull", "reset", "restart"]) {
+    const error = await assertRejects(() => requestStorage.run(ctx, () => cms.node.api({ app: ctx.app } as Node, { act }))) as { code?: string };
+    assertEquals([act, error.code], [act, "step_up_required"]);
+  }
 });
