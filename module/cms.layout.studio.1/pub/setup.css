@@ -144,6 +144,10 @@
       border-radius: 50%;
     }
   }
+  .-ideas { display: grid; gap: .5em; &:empty { display: none; } }
+  .-idea { display: block; inline-size: 100%; padding: .7em .8em; background: var(--color-bg); text-align: start; small { margin-inline-start: .5em; color: var(--gray); } span { display: block; margin-block-start: .25em; } }
+  .-think, [name=model] { inline-size: 100%; }
+  .-think { padding: .6em; text-align: center; cursor: pointer; }
   .-palettes > div {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

@@ -1,0 +1,393 @@
+/* cms.layout.studio.2: one markup, set by a form (design.js). A choice is a data attribute on #container, a number a variable
+   --set-…. Everything is inside :where(), so it weighs nothing: the CSS of a site says `th { … }` and wins.
+   Colors are steps of u2: 0 page, 1 area, 4 line, 5 the color, 7 border of a field, 9 muted, 10 text. */
+html {
+  --color: #1d1f24; /* graphite: neutral until a logo or somebody gives the site its own */
+  --night-ground: calc(.6 * pow(1/6, var(--color-contrast) / 2)); /* lightness of the page at night */
+  --color-bg: light-dark(var(--color-0), oklch(from var(--color) var(--night-ground) calc(c * .3) h));
+}
+
+/* The colors as they were chosen, and beside each its night side: the same, unless it is too dark to be seen there */
+html:has(> body > #container.studio) {
+  scrollbar-gutter: auto;
+  --width: var(--set-width);
+  --gap: var(--set-gap);
+  --radius: var(--set-radius);
+  --control-radius: var(--set-round);
+  --line-width: var(--set-line);
+  --control-padding-x: 1.2em;
+  --control-padding-y: .65em;
+  --main: var(--color);
+  --main-night: oklch(from var(--color) max(l, .5) c h);
+  --second: var(--accent);
+  --second-night: oklch(from var(--accent) max(l, .5) c h);
+  --paper: var(--color-bg);
+  --paper-night: oklch(from var(--color-bg) min(l, var(--night-ground) + max(0, .5 - l) * 1000) c h); /* one that is dark already stays */
+  color-scheme: light;
+  background-color: light-dark(var(--paper), var(--paper-night));
+  --color-contrast: calc(var(--level, 2) * var(--night, 1)); /* at night the steps reach less far: dark grey reads easier than black */
+  @media (prefers-contrast: more) { --level: 3 !important; }
+  &:has([data-scheme=dark]) { color-scheme: dark; --night: .78; }
+  &:has([data-scheme=auto]) {
+    color-scheme: light dark;
+    @media (prefers-color-scheme: dark) { --night: .78; }
+  }
+  &:has([data-stick=yes]) { scroll-padding-block-start: 6rem; }
+}
+html:has(> body > #container.studio) > :not(head), #container.studio { /* not only body: overlays may sit beside it */
+  --color: light-dark(var(--main), var(--main-night));
+  --accent: light-dark(var(--second), var(--second-night));
+  --color-bg: light-dark(var(--paper), var(--paper-night));
+  /* black or white, whatever reads on the color */
+  --on-color: light-dark(oklch(from var(--main) calc((.68 - l) * 1000) 0 0), oklch(from var(--main-night) calc((.68 - l) * 1000) 0 0));
+  --link: light-dark(oklch(from var(--main) min(l, .48) c h), oklch(from var(--main) max(l, .75) c h));
+  --color-line: color-mix(in srgb, var(--color-text) 26%, var(--color-bg));
+  --font-1: var(--font-text, system-ui, sans-serif);
+  --font-2: var(--font-heading, var(--font-1));
+  --font-3: var(--font-title, var(--font-2));
+  /* black: made of the color of the text it would shine at night */
+  --shadow-y: calc(var(--set-shadow) * 1.4rem);
+  --shadow-blur: calc(var(--set-shadow) * 4rem);
+  --shadow-color: rgb(0 0 0 / calc(.08 + var(--set-shadow) * .3));
+}
+body:has(> #container.studio) { background-color: var(--color-bg); color: var(--color-text); }
+
+:where(#container.studio) {
+  color-scheme: inherit; /* a skin has its own */
+  isolation: isolate; /* no z-index of a design gets above the CMS */
+  --inset: max(1rem, 3vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+  font: var(--set-size) / var(--set-leading) var(--font-1);
+
+  /* ── Text ── */
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-2);
+    font-weight: var(--set-weight);
+    font-synthesis-weight: none; /* a font with one cut keeps its shape */
+    letter-spacing: var(--set-spacing);
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+  --step: var(--set-scale);
+  h1 { font-family: var(--font-3); font-size: min(1em * pow(var(--step), 5), 15vw); line-height: 1; }
+  h2 { font-size: calc(1em * pow(var(--step), 3)); }
+  h3 { font-size: calc(1em * pow(var(--step), 1.6)); }
+  h4 { font-size: calc(1em * pow(var(--step), .8)); }
+  h5, h6 { font-size: 1em; }
+  main :is(p, ul, ol, dl, blockquote) { max-inline-size: 68ch; }
+  a, a:visited { color: var(--link); text-underline-offset: .2em; }
+  a:hover { color: inherit; }
+  blockquote { margin-inline: 0; padding-inline-start: calc(var(--gap) * 1.25); border-inline-start: calc(var(--line-width) * 3) solid var(--color); font-size: 1.15em; }
+  hr { border: 0; border-block-end: var(--line-width) solid var(--color-line); } /* u2 forbids the upper one */
+  figure { margin-inline: 0; }
+  figcaption, small { color: var(--color-8); font-size: .88em; }
+  :is(figure, [qcms-mod="cont.image"]) :is(img, cms-image) { border-radius: var(--radius); }
+  code { font-size: .92em; }
+  mark { background-color: color-mix(in oklab, var(--accent, var(--color)) 28%, var(--color-bg)); color: inherit; }
+
+  /* ── Buttons and fields. u2 colors its buttons outside of a layer, so this one names both too ── */
+  :is(button, .btn, input:is([type=submit], [type=button])) {
+    background-color: var(--color);
+    color: var(--on-color);
+    border: max(var(--line-width), 1px) solid transparent;
+    padding: var(--control-padding-y) var(--control-padding-x);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .btn:visited { color: var(--on-color); }
+  :is(button, .btn):not(:disabled):is(:hover, :focus-visible) { background-color: light-dark(var(--color-6), var(--color-4)); color: var(--on-color); }
+  :disabled { opacity: .5; cursor: default; }
+  input, textarea, select { font-size: max(1em, 16px); } /* below, iOS zooms in */
+  :is(input:not([type=radio], [type=checkbox], [type=range], [type=color], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select, u2-input) {
+    background-color: light-dark(var(--color-0), var(--color-1));
+    border: max(var(--line-width), 1px) solid var(--color-7); /* it is all that shows where a field is */
+    padding: var(--control-padding-y) calc(var(--control-padding-x) * .75);
+    border-radius: var(--control-radius);
+  }
+  ::placeholder { color: var(--color-8); opacity: 1; }
+  textarea, u2-input { border-radius: min(var(--control-radius), max(var(--radius), .3rem)); } /* more than one line is no pill */
+  label { font-weight: 550; :is(input, textarea, select) { font-weight: 400; } }
+  fieldset { border-color: var(--color-line); }
+  legend { padding-inline: .4em; font-weight: 600; }
+  :user-invalid { border-color: var(--red); }
+
+  /* ── Tables, cards and what else is a surface ── */
+  table { border-collapse: collapse; }
+  th { text-align: start; font-weight: 650; }
+  td, th { padding: calc(var(--gap) * .6) calc(var(--gap) * .75); vertical-align: top; }
+  .u2-card { --shadow: none; background-color: var(--color-bg); color: inherit; }
+  details { border-block-end: var(--line-width) solid var(--color-line); padding-block: calc(var(--gap) * .7); }
+  summary { cursor: pointer; font-weight: 600; }
+  dialog { border-color: var(--color-line); border-radius: var(--radius); }
+
+  > .-skip {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 10;
+    padding: var(--gap);
+    background: var(--color-bg);
+    translate: 0 -150%;
+    &:focus { translate: 0; }
+  }
+  main {
+    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: break-word; /* anywhere would let columns shrink below a word */
+    :is(h1, h2, h3, p, .u2-grid > *) { min-inline-size: 0; }
+    :focus-visible { outline: 3px solid currentColor; outline-offset: .18rem; box-shadow: 0 0 0 .18rem Canvas; }
+    [qcms-drop][qcms-edit]:empty { min-block-size: 4rem; }
+    > * > section { margin-block: 0; padding-block: calc(var(--set-space) / 2); }
+    > * > section:first-child { padding-block-start: var(--set-space); }
+    > * > section:last-child { padding-block-end: var(--set-space); }
+  }
+}
+#container.studio .u2-width { box-sizing: border-box; inline-size: 100%; max-inline-size: calc(var(--width) + 2 * var(--inset)); margin-inline: auto; padding-inline: var(--inset); .u2-width { padding-inline: 0; } }
+@media (width < 52rem) { #container.studio { --step: min(var(--set-scale), 1.28); --set-space: 2.75rem; } }
+
+/* ── The choices for all of this ── */
+:where(#container.studio[data-caps=yes]) :is(h1, h2, h3, h4, h5, h6) { text-transform: uppercase; }
+:where(#container.studio[data-button=outline]) :is(button, .btn, input:is([type=submit], [type=button])) {
+  background-color: transparent; color: var(--link); border-color: currentColor;
+  &:not(:disabled):is(:hover, :focus-visible) { background-color: var(--color); color: var(--on-color); }
+}
+:where(#container.studio[data-button=soft]) :is(button, .btn, input:is([type=submit], [type=button])) {
+  background-color: color-mix(in oklab, var(--color) 16%, var(--color-bg)); color: var(--color-text);
+  &:not(:disabled):is(:hover, :focus-visible) { background-color: var(--color); color: var(--on-color); }
+}
+:where(#container.studio[data-button=line]) :is(button, .btn, input:is([type=submit], [type=button])) {
+  background-color: transparent; color: var(--link); padding-inline: 0; border-radius: 0; border-block-end: max(2px, var(--line-width)) solid currentColor;
+  &:not(:disabled):is(:hover, :focus-visible) { background-color: transparent; color: var(--color-text); }
+}
+:where(#container.studio[data-field=filled]) :is(input:not([type=radio], [type=checkbox], [type=range], [type=color], [type=file], [type=submit], [type=button]), textarea, select, u2-input) {
+  background-color: color-mix(in oklab, var(--color-text) 8%, var(--color-bg)); border-color: transparent; border-block-end-color: var(--color-7);
+}
+:where(#container.studio[data-field=line]) :is(input:not([type=radio], [type=checkbox], [type=range], [type=color], [type=file], [type=submit], [type=button]), textarea, select, u2-input) {
+  background-color: transparent; border-width: 0 0 max(var(--line-width), 1px); border-radius: 0; padding-inline: 0;
+}
+:where(#container.studio:is([data-table=lines], [data-table=grid])) :is(td, th) { border-block-end: var(--line-width) solid var(--color-line); }
+:where(#container.studio[data-table=grid]) :is(td, th) { border: var(--line-width) solid var(--color-line); }
+:where(#container.studio[data-table=stripes]) tr:nth-child(even) > * { background-color: color-mix(in oklab, var(--color) 9%, var(--color-bg)); }
+:where(#container.studio[data-card=outline]) .u2-card { border: var(--line-width) solid var(--color-line); }
+:where(#container.studio[data-card=shadow]) .u2-card { --shadow: 0 var(--shadow-y) var(--shadow-blur) var(--shadow-color); } /* u2 paints it, and its rule comes later */
+:where(#container.studio[data-card=tint]) .u2-card { background-color: color-mix(in oklab, var(--color) 9%, var(--color-bg)); }
+
+/* ── Header and footer: their ground ── */
+:where(#container.studio) > :is(header, footer) { --ground: var(--color-bg); background-color: var(--ground); font-family: var(--studio-ui-font, var(--font-1)); }
+:where(#container.studio:is([data-head=tint])) > header, :where(#container.studio[data-foot=tint]) > footer { --ground: color-mix(in oklab, var(--color) 11%, var(--color-bg)); }
+:where(#container.studio[data-head=color]) > header, :where(#container.studio[data-foot=color]) > footer { --ground: var(--color); --ink: var(--on-color); }
+:where(#container.studio[data-head=dark]) > header, :where(#container.studio[data-foot=dark]) > footer { --ground: oklch(from var(--main) .22 min(c, .06) h); --ink: #fff; }
+:where(#container.studio:is([data-head=color], [data-head=dark])) > header, :where(#container.studio:is([data-foot=color], [data-foot=dark])) > footer {
+  color: var(--ink);
+  --color-text: var(--ink);
+  --color-bg: var(--ground);
+  --link: var(--ink);
+  --color-line: color-mix(in srgb, var(--ink) 30%, var(--ground));
+}
+
+/* ── Header ───────────────────────────────────────────────────────────────── */
+:where(#container.studio) > header {
+  position: relative;
+  z-index: 2;
+  .-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.5rem; padding-block: var(--set-headspace); }
+  a, a:visited { color: inherit; text-decoration: none; }
+  .-brand {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    min-inline-size: 0;
+    margin-inline-end: auto;
+    font-family: var(--font-3);
+    font-size: 1.25em;
+    font-weight: var(--set-weight);
+    line-height: 1.1;
+    img { max-block-size: var(--set-logo); max-inline-size: min(20rem, 60vw); }
+  }
+  .-action:not(:has(a, [contenteditable])) { display: none; }
+  .-action a { display: inline-block; padding: var(--control-padding-y) var(--control-padding-x); border-radius: var(--control-radius); background: var(--color); color: var(--on-color); font-weight: 600; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
+}
+:where(#container.studio[data-headline=yes]) > header { border-block-end: var(--line-width) solid var(--color-line); }
+:where(#container.studio[data-letters=yes]) > header nav { text-transform: uppercase; letter-spacing: .08em; font-size: .88em; }
+#container.studio > header {
+  > .u2-width { max-inline-size: calc(var(--set-headwidth) + 2 * var(--inset)); }
+  :is(.-open, .-close) { display: none; align-items: center; gap: .5rem; background: none; color: inherit; border: 0; font-weight: 600; }
+  [qcms-name=lang] {
+    font-size: .9em;
+    &:not(:has(a, select)) { display: none; }
+    ul { gap: .8rem; }
+    li::after { display: none; }
+    a { text-transform: uppercase; }
+    a:is(:hover, [aria-current]) { text-decoration: underline; }
+  }
+  /* A plain list. Whatever opens on hover opens on keyboard focus too. */
+  #head-nav { all: unset; display: block; min-inline-size: 0; }
+}
+:where(#container.studio) > header nav { ul { list-style: none; padding: 0; margin: 0; } > ul { display: flex; flex-wrap: wrap; gap: 0 1.6rem; } a { display: block; padding-block: .5rem; } }
+:where(#container.studio[data-mark=line]) > header nav :is(a:hover, :is(.cmsActive, .cmsInside) > a) { text-decoration: underline; text-underline-offset: .45em; text-decoration-thickness: max(2px, var(--line-width)); }
+:where(#container.studio[data-mark=bold]) > header nav :is(a:hover, :is(.cmsActive, .cmsInside) > a) { font-weight: 800; }
+:where(#container.studio[data-mark=color]) > header nav :is(a:hover, :is(.cmsActive, .cmsInside) > a) { color: var(--link); text-decoration: underline transparent; }
+:where(#container.studio[data-mark=pill]) > header nav {
+  > ul { gap: .15rem; }
+  a { padding: .45rem .95rem; border-radius: var(--control-radius); }
+  a:hover, :is(.cmsActive, .cmsInside) > a { background-color: color-mix(in oklab, currentColor 13%, transparent); }
+}
+#container.studio[data-brand=logo] .-brand:has(img) span { position: absolute; clip-path: inset(50%); } /* still read aloud */
+/* a dark logo on a dark ground; no padding, so nothing moves between day and night */
+#container.studio[data-ink=dark] .-brand img { border-radius: .1rem; background: light-dark(transparent, #fff); box-shadow: 0 0 0 .4rem light-dark(transparent, #fff); }
+#container.studio[data-ink=dark]:is([data-head=color], [data-head=dark]) .-brand img { background: #fff; box-shadow: 0 0 0 .4rem #fff; }
+#container.studio[data-stick=yes]:is([data-nav=top], [data-nav=center], [data-nav=menu]) > header { position: sticky; inset-block-start: 0; }
+
+/* ── Where the navigation is ──────────────────────────────────────────────── */
+@media (width >= 52rem) {
+  #container.studio:is([data-nav=top], [data-nav=center], [data-nav=float]) #head-nav:not(:popover-open) {
+    nav > ul > li { position: relative; }
+    nav > ul > li > ul {
+      overflow-wrap: anywhere;
+      position: absolute;
+      inset-block-start: 100%;
+      inset-inline-start: -1rem;
+      min-inline-size: 13rem;
+      max-block-size: 70dvh;
+      overflow: auto;
+      padding: .5rem 1rem;
+      border-radius: min(var(--radius), 1rem);
+      background: var(--color-bg);
+      box-shadow: 0 0 0 var(--line-width) var(--color-line), var(--shadow-l);
+      display: none; /* hidden only, it would count as overflow for u2-responsive */
+    }
+    nav > ul > li:is(:hover, :focus-within) > ul { display: block; }
+    nav > ul > li:last-child:not(:first-child) > ul { inset-inline: auto -1rem; }
+  }
+  /* one line: what does not fit makes u2-responsive report "menu" */
+  #container.studio:not([data-nav=side]) > header .-bar:defined {
+    flex-wrap: nowrap;
+    > * { flex-shrink: 0; }
+    .-brand { max-inline-size: 45%; }
+    #head-nav:not(:popover-open) nav > ul { flex-wrap: nowrap; white-space: nowrap; }
+  }
+  :where(#container.studio[data-nav=center]) > header {
+    .-brand { flex-direction: column; font-size: 1.6em; text-align: center; }
+    nav > ul { justify-content: center; }
+  }
+  #container.studio[data-nav=center] > header {
+    .-bar { flex-direction: column; gap: calc(var(--set-headspace) * .6); }
+    .-brand { margin: 0; max-inline-size: 100%; }
+    [qcms-name=lang] { position: absolute; inset-block-start: var(--set-headspace); inset-inline-end: var(--inset); }
+  }
+  #container.studio[data-nav=float] > header {
+    position: sticky;
+    inset-block-start: .75rem;
+    margin-block-start: .75rem;
+    padding-inline: var(--inset);
+    background: none;
+    border: 0;
+    .-bar {
+      padding: calc(var(--set-headspace) * .5) 1.4rem;
+      border-radius: calc(var(--radius) * 2);
+      background: color-mix(in oklch, var(--ground) 90%, transparent);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 0 0 var(--line-width) var(--color-line), var(--shadow-s);
+    }
+  }
+  #container.studio[data-nav=side] {
+    display: grid;
+    grid-template: "head main" 1fr "head foot" auto / minmax(13rem, 17rem) minmax(0, 1fr);
+    > main { grid-area: main; }
+    > footer { grid-area: foot; }
+    > header {
+      grid-area: head;
+      position: sticky;
+      inset-block-start: 0;
+      align-self: start;
+      box-sizing: border-box;
+      block-size: 100dvh;
+      overflow: auto;
+      border-block-end: 0;
+      .-bar { flex-flow: column; align-items: flex-start; gap: 2rem; min-block-size: 100%; padding: 2rem 1.75rem; }
+      .-brand { margin: 0; flex-flow: column; align-items: flex-start; img { max-inline-size: 100%; } }
+      nav > ul { flex-direction: column; }
+      nav ul ul { font-size: .92em; padding-inline-start: 1rem; }
+      nav li:not(.cmsInside, .cmsActive) > ul { display: none; }
+      [qcms-name=lang] { margin-block-start: auto; }
+    }
+    &[data-headline=yes] > header { border-inline-end: var(--line-width) solid var(--color-line); }
+  }
+}
+@media (width < 52rem) {
+  #container.studio > header {
+    .-bar { flex-wrap: nowrap; gap: 1rem; padding-block: min(var(--set-headspace), 1.2rem); }
+    .-open { padding-inline: 0; }
+    .-brand img { max-block-size: min(var(--set-logo), 3rem); max-inline-size: 40vw; }
+  }
+}
+
+/* Small screens, a list that does not fit, and everywhere with "menu": the same list in a native popover. Escape, light dismiss and
+   focus return are the browser's. */
+@supports selector(:popover-open) {
+  #container.studio[data-nav=menu] > header { .-open { display: flex; } #head-nav:not(:popover-open) { display: none; } }
+  #container.studio:not([data-nav=side]) > header:has(u2-responsive:state(menu)) { .-open { display: flex; } #head-nav:not(:popover-open) { display: none !important; } }
+  @media (width < 52rem) {
+    #container.studio > header { .-open { display: flex; } #head-nav:not(:popover-open) { display: none !important; } }
+  }
+  #container.studio > header #head-nav:popover-open {
+    position: fixed;
+    inset: 0 0 0 auto;
+    box-sizing: border-box; /* "all: unset" took it away */
+    inline-size: min(100%, 26rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 1.25rem 1.75rem max(1.75rem, env(safe-area-inset-bottom));
+    background: var(--ground);
+    box-shadow: 0 0 4rem rgb(0 0 0 / .25);
+    transition: translate .25s;
+    @starting-style { translate: 2rem 0; }
+    &::backdrop { background: rgb(0 0 0 / .3); }
+    .-close { display: flex; margin-inline: auto -1rem; }
+    nav > ul { flex-direction: column; margin-block-start: 1rem; }
+    nav a { font-size: 1.6rem; }
+    nav ul ul a { font-size: 1.1rem; }
+  }
+}
+
+/* ── Footer ───────────────────────────────────────────────────────────────── */
+:where(#container.studio) > footer {
+  position: relative;
+  z-index: 1;
+  padding-block: var(--set-footspace);
+  font-size: .92em;
+  a, a:visited { color: inherit; }
+  nav > ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.75rem; }
+}
+:where(#container.studio[data-foot=plain]) > footer { border-block-start: var(--line-width) solid var(--color-line); }
+:where(#container.studio[data-footer=center]) > footer { text-align: center; nav > ul { justify-content: center; } }
+:where(#container.studio[data-footer=column]) > footer nav > ul { flex-direction: column; gap: .5rem; }
+#container.studio {
+  > .-up {
+    display: none;
+    position: fixed;
+    inset: auto 1.25rem 1.25rem auto;
+    z-index: 3;
+    place-items: center;
+    inline-size: 3rem;
+    block-size: 3rem;
+    border-radius: max(var(--control-radius), .3rem);
+    background: var(--color);
+    color: var(--on-color);
+    box-shadow: var(--shadow);
+    svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  }
+  &[data-up=yes] > .-up { display: grid; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(> body > #container.studio[data-up=yes]) { scroll-behavior: smooth; }
+  @supports (animation-timeline: view()) {
+    #container.studio[data-up=yes] > .-up { animation: studio-up linear both; animation-timeline: scroll(root); animation-range: 0 30rem; }
+  }
+}
+@keyframes studio-up { from, 70% { opacity: 0; visibility: hidden; } }
+
+@media print { #container.studio { display: block; .-up { display: none; } > header :is(#head-nav, .-open, [qcms-name=lang], .-action) { display: none; } } }

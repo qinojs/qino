@@ -35,8 +35,8 @@ export function site(app: App) {
       return { current, previous };
     },
 
-    async save(value: string, before: string, apply?: () => Promise<void>, sections?: number[]) {
-      const next = value === "" ? SITE_CSS : filterCss(value, sections);
+    async save(value: string, before: string, apply?: () => Promise<void>) {
+      const next = value === "" ? SITE_CSS : filterCss(value);
       const old = await read();
       if (typeof before !== "string" || source(old) !== before) throw Error("Site CSS changed. Reopen Studio.");
       if (next === old) return apply?.();

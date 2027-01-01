@@ -1,0 +1,29 @@
+<div id=container class=studio u2-skin
+  data-scheme="{{cms.layout.studio.2.scheme}}" data-brand="{{cms.layout.studio.2.brand}}" data-caps="{{cms.layout.studio.2.caps}}"
+  data-head="{{cms.layout.studio.2.head}}" data-headline="{{cms.layout.studio.2.headline}}" data-stick="{{cms.layout.studio.2.stick}}"
+  data-nav="{{cms.layout.studio.2.nav}}" data-mark="{{cms.layout.studio.2.mark}}" data-letters="{{cms.layout.studio.2.letters}}"
+  data-foot="{{cms.layout.studio.2.foot}}" data-footer="{{cms.layout.studio.2.footer}}" data-up="{{cms.layout.studio.2.up}}"
+  data-button="{{cms.layout.studio.2.button}}" data-field="{{cms.layout.studio.2.field}}" data-table="{{cms.layout.studio.2.table}}"
+  data-card="{{cms.layout.studio.2.card}}" data-ink="{{cms.layout.studio.2.ink}}">
+  <a class=-skip href=#content>{{cms.layout.studio.2.skip}}</a>
+  <header id=head>
+    <u2-responsive class="u2-width -bar" strategies=menu mutation>
+      <a href="/" class=-brand>{{identity.brand.logo}}<span>{{identity.name|Home}}</span></a>
+      <button type=button class=-open popovertarget=head-nav>
+        <svg viewBox="0 0 24 24" width=20 height=20 aria-hidden=true><path d="M3 8h18M3 16h18" /></svg>
+        <span>{{cms.layout.studio.2.menu}}</span>
+      </button>
+      <div id=head-nav popover>
+        <button type=button class=-close popovertarget=head-nav popovertargetaction=hide>{{cms.layout.studio.2.close}}</button>
+        <cms-cont name=nav module=cms.cont.nav node=layout />
+      </div>
+      <cms-cont name=lang module=cms.cont.lang.choose node=layout />
+      <div class=-action><div cms-text=action node=layout if></div></div>
+    </u2-responsive>
+  </header>
+  <main id=content tabindex=-1><cms-cont name=main /></main>
+  <footer id=foot>
+    <div class=u2-width><cms-cont name=foot node=layout /></div>
+  </footer>
+  <a class=-up href=#container aria-label="{{cms.layout.studio.2.totop}}"><svg viewBox="0 0 24 24" width=22 height=22 aria-hidden=true><path d="M12 19V5M6 11l6-6 6 6" /></svg></a>
+</div>

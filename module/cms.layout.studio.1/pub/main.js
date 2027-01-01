@@ -1,14 +1,9 @@
 import { initNode } from "@qino/m/cms/pub/js/cms.js";
+import { fitTitle } from "./title.js";
 
 initNode("layout.studio.1", (el, { signal } = {}) => {
   if (location.hash === "#studio-setup" && globalThis.qino?.cms?.editmode) setup();
-  const title = el.querySelector('#content > [qcms-mod="cont.flexible"] > section h1');
-  // Never put a measurement wrapper into the rich text that the CMS saves.
-  if (title && !title.parentElement.closest("[contenteditable], u2-textfit") && !title.querySelector("u2-textfit")) {
-    const fit = document.createElement("u2-textfit");
-    title.replaceWith(fit);
-    fit.append(title);
-  }
+  fitTitle(el);
   const menu = el.querySelector("#head-nav");
   if (!menu?.hidePopover) return;
   const close = () => menu.matches(":popover-open") && menu.hidePopover();

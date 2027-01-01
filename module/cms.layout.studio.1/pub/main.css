@@ -63,6 +63,7 @@ body:has(> #container.studio) {
 
 #container.studio {
   color-scheme: inherit; /* a skin has its own */
+  isolation: isolate; /* no z-index of a design gets above the CMS */
   --inset: max(1rem, 3vw, env(safe-area-inset-left), env(safe-area-inset-right));
   :is(#head, #foot) > .u2-width { padding-inline: var(--inset); }
   --edge: calc(var(--gap) * 1.25);
@@ -111,10 +112,10 @@ body:has(> #container.studio) {
 
   #content {
     flex: 1;
-    /* The automatic title lives outside editable HTML. A long name must still wrap. */
     min-inline-size: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word; /* anywhere would let columns shrink below a word */
     :where(h1, h2, h3, p, .u2-grid > *) { min-inline-size: 0; }
+    /* Chosen in the site CSS, see title.js. A long name must still wrap. */
     u2-textfit:has(> h1) {
       font-family: var(--font-2);
       font-weight: 650;
@@ -128,14 +129,9 @@ body:has(> #container.studio) {
       hyphens: none;
     }
     [qcms-mod="cont.text"] > u2-textfit { --title-limit: 8rem; }
-    :where(section) a:not(.btn) { color: inherit; text-decoration: underline; }
+    /* No specificity: a design must be able to turn a link into a button. */
+    :where(& section a:not(.btn)) { color: inherit; text-decoration: underline; }
     :focus-visible { outline: 3px solid currentColor; outline-offset: .18rem; box-shadow: 0 0 0 .18rem Canvas; }
-    @media (width <= 48rem) {
-      :is(.u2-width, .u2-grid, .u2-grid > div) { grid-template-columns: minmax(0, 1fr) !important; }
-      h2 { font-size: min(2rem, 9vw) !important; }
-      h3 { font-size: 1.35rem !important; }
-    }
-
     [qcms-drop][qcms-edit]:empty { min-block-size: 4rem; }
     > div > section {
       margin-block: clamp(2.5rem, 6vw, 5rem);
@@ -163,7 +159,6 @@ body:has(> #container.studio) {
         align-content: center;
         background-image: repeating-radial-gradient(ellipse 68% 94% at 100% 115%,
           transparent 0 calc(1.25rem - 1px), color-mix(in srgb, currentColor 24%, transparent) 1.25rem, transparent calc(1.25rem + 1px));
-        u2-textfit { --title-limit: min(32vw, 25svh); }
       }
       .btn { background-color: var(--on-color); color: var(--color); }
       .btn:hover { text-decoration: underline; }

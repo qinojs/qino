@@ -5,42 +5,39 @@ Open *Settings → Design → Set up website*, or visit a Studio page in edit mo
 logo, brand colors, scheme, fonts and navigation. [design.js](pub/design.js) lists the
 remaining choices. Unknown settings are ignored.
 
-The first h1 in the main sections fits its column with u2-textfit. A section title stays
-editable inside the wrapper. In a rich text editor the title stays plain until viewing,
-so no wrapper is saved with the words. Header, section and footer share the same
-u2 width and inset unless site CSS goes full bleed. A single content
-block spans the columns when the separate section heading is empty.
+Titles have a normal size. `h1 { --fit: 1 }` in the site CSS lets the first h1 fill its
+column with u2-textfit. In a rich text editor the title stays plain until viewing, so no
+wrapper is saved with the words.
 
 ## Site CSS
 
-With WRITE access to the layout page, edit short rules like
-`section:nth-child(2) .u2-grid { grid-template-columns: 2fr 1fr }`.
-[The prompt](lib/compose.ts) lists the grammar. [The filter](lib/css.ts) parses with
-PostCSS and rebuilds rules under Studio's content root. Only a checked pair like
-`body { color: #102820; background-color: #fff7dd }` can set the colors of the whole
-Studio skin, including navigation and legal links. Preview and save use the same
-filter. Preview and Apply bind numbered sections to the displayed CMS nodes, e.g.
-`section[qcms-id="42"]`. Moving the section keeps its rules. Removing it leaves
-them inactive. Plain `section` rules are site-wide and grid items still count by position.
-Existing positional sheets keep working until applied on the home page. Custom files stay with ADMIN.
+What it looks like is free, how it works is not. [The filter](lib/css.ts) parses with PostCSS
+and rebuilds the sheet inside `@scope`: selectors only match below the page, never the login or
+the CMS. On `html` and `body` only variables, fonts, colors and backgrounds count. Drawings may be
+embedded as `url("data:image/svg+xml,…")`, nothing is loaded from elsewhere. Preview, save and AI
+use the same filter. Contrast and readability are not checked by it.
+
+`main.css` proposes, a design decides: keep what is taste in `:where()`, or a design has to fight it.
+Address a section by its `[qcms-id="42"]`, then it keeps its look when it is moved. The frame has its
+own measure with a variable: `header { --width: 90rem }`.
 
 [The site copy](lib/site.ts) is the CMS's own `data/cms.layout.studio.1/pub/main.css`.
 Apply replaces it by rename and advances the asset revision. *Previous CSS* previews
 the latest fileEditor backup. Apply to restore it. These backups expire with temporary
-files. An empty field resets to the module defaults.
+files. An empty field resets to the module defaults. A sheet the filter would change counts
+as hand-written: the bar leaves it alone, custom files stay with ADMIN.
 
 ## Optional AI
 
-A text model returns fonts and CSS in one response. The first line selects two
-[catalog](pub/fonts.json) families, saved like a manual choice. The bar includes
-section structure, selected fonts and current checked styles in the same 1500-character
-budget. Rules bound to other sections stay outside the prompt and survive a new suggestion. Longer sheets can be cut short. CSS can refer to `var(--font-2)` for headings
-and `var(--font-1)` for text. The site serves the fonts through uncdn. A website in the wish can supply copy and a logo through [visit](lib/visit.ts)
-and an optional `setReader(app, reader)`. Rewriting copy always requires opting in.
+[The prompt](lib/compose.ts) says only what a model cannot know: how the CSS of u2 and of the layout
+work ([lib/u2.css](lib/u2.css), the version pinned in `plugin.ts`), the HTML of the page, its current CSS
+and the wish. No rules of taste: they make all sites alike. *Show ideas first* asks for six ideas that
+differ in their means. The one chosen becomes the design. Rules for sections of other pages stay outside
+the prompt and survive a new design.
 
-For the first design call `designFor(app, wish, { page, signal, image, review })`.
-Describe the actual sections in `page`. Only set `image: true` to request a separate brief and sketch.
-A trusted host can pass `review(css, fonts)` to render the checked sheet in isolation and
-return `{ wide, narrow, checks }` with 1440 and 390 px image data URLs and findings.
-Throw on failed checks that must prevent saving. At most two revisions are made.
-Without a renderer no screenshots are requested. The CMS bar uses the on-page preview.
+A strong model needs minutes. The answer is made [in the background](lib/jobs.ts) and the bar asks for it.
+With `dev: true` the bar offers all text models and shows errors and the time taken.
+
+A website in the wish can supply copy and a logo through [visit](lib/visit.ts) and an optional
+`setReader(app, reader)`. Rewriting copy always requires opting in. For the first design call
+`designFor(app, wish, { page, signal })` with the sections described in `page`.

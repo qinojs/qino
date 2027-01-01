@@ -18,8 +18,10 @@
     "README.md",
     "lib/compose.ts",
     "lib/css.ts",
+    "lib/jobs.ts",
     "lib/site.ts",
     "lib/texts.ts",
+    "lib/u2.css",
     "lib/visit.ts",
     "locale/de.json",
     "locale/fr.json",
@@ -27,6 +29,7 @@
     "manifest.json",
     "mod.ts",
     "plugin.ts",
+    "pub/check.js",
     "pub/colors.js",
     "pub/design.js",
     "pub/fonts.json",
@@ -35,6 +38,7 @@
     "pub/module.svg",
     "pub/setup.css",
     "pub/setup.js",
+    "pub/title.js",
     "pub/widget.js",
     "template.html"
   ]

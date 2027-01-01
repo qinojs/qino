@@ -4,8 +4,10 @@ import { ctx } from "@qino/pub/qino.js";
 import { html } from "@qino/pub/html.js";
 import { t as tAll } from "@qino/pub/t.js";
 
+import { check, publicPage } from "./check.js";
 import { alike, dominant, hex, isDark, palettes, toOklch } from "./colors.js";
 import { CHOICES, COLORS, family, fontVars, HUES, PAIRS, samples } from "./design.js";
+import { fitTitle } from "./title.js";
 
 const t = tAll.in("cms.layout.studio.1");
 
@@ -97,6 +99,9 @@ async function show(node, stored, page, ui) {
           <textarea name=wish rows=2 maxlength=1000 aria-label="${t`Describe your website`}" placeholder="${t`Describe the site or give its old address.`}"></textarea>
           <button type=button class=-suggest title="${t`Suggest a design`}" aria-label="${t`Suggest a design`}"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
         </div>
+        ${stored.models.length ? html.async`<select name=model aria-label="${t`Model`}">${stored.models.map((name) => html`<option>${name}`)}</select>` : ""}
+        <button type=button class="-think -tile u2-unstyle">${t`Show ideas first`}</button>
+        <div class=-ideas></div>
         ${page.querySelector(TEXTS) ? html.async`<label class="-check -texts"><input type=checkbox name=texts><span>${t`Write the texts of this page too`}</span></label>` : ""}` : ""}
         <div class=-logo>
           <label class="-drop -tile"><input type=file name=logo accept="image/*"><img alt="" hidden><svg viewBox="0 0 24 24" aria-hidden=true><path d="M12 16V5M7 10l5-5 5 5M5 19h14" /></svg><span>${t`Choose logo`}</span></label>
@@ -161,7 +166,6 @@ async function show(node, stored, page, ui) {
     new URL(link.href).pathname === new URL(stored.cssUrl, location.href).pathname);
   const sections = () => [...page.querySelectorAll('#content > div > section[qcms-mod="cont.section"]')];
   const ids = (nodes = sections()) => nodes.map(el => Number(el.getAttribute("qcms-id")));
-  const fitTitle = () => page.querySelector("u2-textfit")?.schedule?.();
   const showCss = (css, source = stored.sheet?.current) => {
     if (!sheet) return;
     sheet.value = now.source = source;
@@ -172,7 +176,7 @@ async function show(node, stored, page, ui) {
       preview.textContent = css;
       document.head.append(preview);
     }
-    fitTitle();
+    fitTitle(page);
   };
   const touched = new Set(); // a color nobody chose stays the layout's
   const untouched = () => !touched.size && !Object.values(stored.brand).some(Boolean);
@@ -187,7 +191,7 @@ async function show(node, stored, page, ui) {
     for (const key of Object.keys(CHOICES)) page.dataset[key] = now.design[key];
     for (const key of touched) root.style.setProperty(COLORS[key], now.brand[key]);
     for (const [name, value] of fontVars(now.design, fonts)) root.style.setProperty(name, value);
-    fitTitle();
+    fitTitle(page);
   };
   const pair = () => Object.keys(PAIRS).find((key) => PAIRS[key][0] === now.design.heading && PAIRS[key][1] === now.design.text);
   const has = (key, value) => value === (key === "pair" ? pair() : now.design[key]);
@@ -325,10 +329,36 @@ async function show(node, stored, page, ui) {
     await tell(t`Your own colors stay. Those of the logo are among the suggestions for colors.`);
   };
 
-  const wish = async () => {
-    const button = $(".-suggest"), text = $("[name=wish]").value.trim();
-    if (!text || button.disabled) return;
-    button.disabled = true;
+  /** Asks until it is done. Undefined if there is no answer, or the bar was closed. */
+  const job = async (order) => {
+    const { id } = await node.api.post(order), from = Date.now();
+    while (true) {
+      await new Promise((done) => setTimeout(done, 1500));
+      if (bar !== box) return;
+      const seconds = Math.round((Date.now() - from) / 1000), state = await node.api.post({ do: "job", id });
+      if (bar !== box) return;
+      if (state?.result) return { ...state.result, seconds };
+      if (!state || state.done) {
+        const sorry = await t`The AI can't answer right now. Please try again later.`;
+        await tell(state?.error && stored.models.length ? `${sorry} (${state.error})` : sorry);
+        return;
+      }
+      await tell(`${await t`One moment …`} ${seconds} s`);
+    }
+  };
+
+  /** Another document gets what is chosen here but not stored. */
+  const dress = async (doc) => {
+    doc.documentElement.style.cssText = root.style.cssText;
+    Object.assign(doc.querySelector("#container").dataset, page.dataset);
+    await Promise.all([now.design.heading, now.design.text].filter(Boolean).map((font) => load(font, fonts[font], doc)));
+  };
+
+  /** `want`: "ideas" for some to choose from, or the one chosen. */
+  const wish = async (want) => {
+    const buttons = box.querySelectorAll(".-suggest, .-think, .-idea"), text = $("[name=wish]").value.trim();
+    if (!text || buttons[0].disabled) return;
+    for (const button of buttons) button.disabled = true;
     await tell(t`One moment …`);
     try {
       let old = {};
@@ -339,12 +369,23 @@ async function show(node, stored, page, ui) {
         if (old.logo && $(".-drop img").hidden) await wearLogo(old.logo, "clear").catch(() => {}); // no picture the browser knows
         await tell(t`One moment …`);
       }
-      const nodes = sections(), structure = nodes.map((section, i) =>
-        "section " + (i + 1) + ": " + [...section.querySelectorAll("h1:not(:empty),h2:not(:empty),h3,p,.u2-grid,.u2-width cms-image")].map(el => el.matches(".u2-grid") ? ".u2-grid" : el.localName).join(", ")).join(". ");
-      const current = [now.design.heading, now.design.text].filter(Boolean).join(" | ");
-      const { css, source, fonts: pair } = await node.api.post({ do: "suggest", sections: ids(nodes), current: now.source, page: structure + "\nCurrent: " + current, wish: text, about: old.about });
-      if (bar !== box) return;
-      if (!css) return tell(t`The AI can't answer right now. Please try again later.`);
+      const own = ids(), visitor = await publicPage(own);
+      const order = { sections: own, current: now.source, html: snapshot(visitor?.page ?? page), wish: text, about: old.about, model: $("[name=model]")?.value };
+      if (want === "ideas") {
+        const found = await job({ do: "ideas", ...order });
+        if (!found) return;
+        $(".-ideas").replaceChildren(...found.ideas.map(({ means, title, text }) => {
+          const el = Object.assign(document.createElement("button"), { type: "button", className: "-idea -tile u2-unstyle" });
+          el.dataset.idea = [means, title, text].join(" | ");
+          el.append(Object.assign(document.createElement("b"), { textContent: title }), Object.assign(document.createElement("small"), { textContent: means }), Object.assign(document.createElement("span"), { textContent: text }));
+          return el;
+        }));
+        return tell(t`Choose an idea, it becomes the design.`);
+      }
+      const drawn = await job({ do: "suggest", ...order, idea: want });
+      if (!drawn) return;
+      let { css, source } = drawn;
+      const { fonts: pair } = drawn;
       if (pair) {
         Object.assign(now.design, pair);
         await ready();
@@ -353,7 +394,23 @@ async function show(node, stored, page, ui) {
       }
       showCss(css, source);
       sync();
-      if (!$("[name=texts]")?.checked) return tell(t`The design has changed.`);
+      const test = async (css) => visitor && css ? check(visitor.html, css, dress).catch((e) => (console.error(e), [])) : [];
+      let problems = await test(css);
+      if (problems.length) { // once more with what was measured, kept if it got better
+        console.info("[studio]", problems);
+        const better = await job({ do: "mend", ...order, current: source, problems });
+        if (bar !== box) return;
+        const left = better && await test(better.css);
+        if (bar !== box) return;
+        if (left?.length < problems.length) {
+          ({ css, source } = better);
+          drawn.seconds += better.seconds;
+          console.info("[studio] left", problems = left);
+          showCss(css, source);
+          sync();
+        }
+      }
+      if (!$("[name=texts]")?.checked) return tell(stored.models.length ? `${drawn.model}, ${drawn.seconds} s. ${drawn.idea}${problems.length ? ` (${problems.length} ⚠)` : ""}` : t`The design has changed.`);
       await tell(t`The design has changed. Now the texts are being written …`);
       const { texts } = await node.api.post({ do: "write", wish: text, about: old.about });
       if (bar !== box) return;
@@ -364,7 +421,7 @@ async function show(node, stored, page, ui) {
     } catch (e) {
       tell();
       throw e;
-    } finally { button.disabled = false; }
+    } finally { for (const button of buttons) button.disabled = false; }
   };
 
   // ── Fonts: the chosen ones and whatever of the list comes into view
@@ -448,12 +505,18 @@ async function show(node, stored, page, ui) {
     if (pick) return box.querySelector(`input[name="${pick.dataset.pick}"][value="${pick.value}"]`).click();
     if (e.target.closest(".-preview, .-previous")) {
       const source = e.target.closest(".-previous") ? stored.sheet.previous : sheet.value;
-      const result = await node.api.post({ do: "preview", css: source, sections: ids() });
+      const result = await node.api.post({ do: "preview", css: source });
       if (box !== bar) return;
       showCss(result.css, result.source);
       return sync();
     }
     if (e.target.closest(".-suggest")) return wish();
+    if (e.target.closest(".-think")) return wish("ideas");
+    const idea = e.target.closest(".-idea");
+    if (idea) {
+      for (const el of box.querySelectorAll(".-idea")) el.ariaPressed = el === idea;
+      return wish(idea.dataset.idea);
+    }
     if (e.target.closest(".-undo")) return undo();
     if (palette) return take(offered[palette.dataset.palette]);
     if (seed) { offer(seed.dataset.seed); return take(offered.clear); }
@@ -546,11 +609,10 @@ async function show(node, stored, page, ui) {
     const button = $("[type=submit]");
     button.disabled = true;
     write(now.texts); // without those changed by hand since
-    const changed = sheet && (sheet.value !== stored.sheet.current ||
-      page.matches('[qcms-name="home"]') && sheet.value.includes("section:nth-child("));
+    const changed = sheet && sheet.value !== stored.sheet.current;
     try {
       const result = await node.api.post({
-        ...(changed && { css: sheet.value, before: stored.sheet.current, sections: ids() }),
+        ...(changed && { css: sheet.value, before: stored.sheet.current }),
         do: "save", design: now.design, brand: Object.fromEntries([...touched].map((key) => [key, now.brand[key]])),
         ...(now.logo !== undefined && { logo: now.logo }),
         ...(Object.keys(now.texts).length && { texts: now.texts }),
@@ -594,15 +656,26 @@ async function show(node, stored, page, ui) {
   ($("[name=wish]") ?? $("[name=logo]")).focus({ preventScroll: true });
 }
 
+/** The page for a model: what a selector can match and what is to be read. */
+function snapshot(page) {
+  const copy = page.cloneNode(true);
+  for (const el of copy.querySelectorAll("script, style, template, link, .qgCMS")) el.remove();
+  for (const el of copy.querySelectorAll("u2-textfit")) el.replaceWith(...el.childNodes);
+  for (const el of copy.querySelectorAll("svg")) el.replaceChildren();
+  for (const el of [copy, ...copy.querySelectorAll("*")]) for (const { name } of [...el.attributes])
+    if (!/^(?:id|class|type|name|alt|open|popover|aria-current|u2-skin|qcms-(?:id|mod|name)|data-(?:nav|stick|scheme|brand|up))$/.test(name)) el.removeAttribute(name);
+  return copy.outerHTML.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ").replace(/> </g, ">\n<");
+}
+
 const isNight = (color) => toOklch(color)[0] < .5;
 
 /** A font for this visit; after saving, the page links its stylesheets itself. */
-const load = async (font, info) => {
+const load = async (font, info, doc = document) => {
   const name = family(font, info);
-  if ([...document.fonts].some((face) => face.family.replaceAll('"', "") === name)) return;
+  if ([...doc.fonts].some((face) => face.family.replaceAll('"', "") === name)) return;
   await Promise.all(samples(font, info).map(([url, weight]) => {
-    const face = new FontFace(name, `url(${ctx.appUrl}uncdn/${url.slice("https://".length)})`, { weight });
-    document.fonts.add(face);
+    const face = new doc.defaultView.FontFace(name, `url(${ctx.appUrl}uncdn/${url.slice("https://".length)})`, { weight });
+    doc.fonts.add(face);
     return face.load().catch(() => {});
   }));
 };

@@ -5,8 +5,9 @@ import { moduleTemplate } from "@qino/qino/cms.templateParser";
 import { file } from "@qino/qino/identity";
 import { assertEquals, assertRejects, assertStringIncludes, assertThrows, testContext } from "@qino/qino/tests";
 
-import { compose } from "../lib/compose.ts";
+import { understand } from "../lib/compose.ts";
 import { editable, filterCss, pageCss } from "../lib/css.ts";
+import { follow, start } from "../lib/jobs.ts";
 import { site } from "../lib/site.ts";
 import { designFor } from "../mod.ts";
 import { cms as layout } from "../plugin.ts";
@@ -113,7 +114,9 @@ test("studio: the bar takes wishes only where a model is, and one that fails is 
     await app.db.table("ai_model_capability").insert({ model_id, capability: "text" });
     assertEquals(await ai(), true);
     console.error = () => {};
-    assertEquals(await api({ do: "suggest", wish: "dark" }), {});
+    const { id } = await api({ do: "suggest", wish: "dark" }) as { id: string };
+    let job; do { await new Promise((done) => setTimeout(done, 20)); job = await api({ do: "job", id }) as { done: boolean; result?: unknown; error?: string }; } while (!job.done);
+    assertEquals(job, { done: true, result: undefined, error: "failed" });
     assertEquals(await api({ do: "suggest", wish: " " }), undefined);
   } finally { console.error = log; page5.access = access; await f.close(); }
 });
@@ -186,13 +189,12 @@ test("studio: a site's title gives it a design, and without a model it stays as 
     await f.page.set("name", "home");
     await f.render();
     const [section] = await (await f.page.cont("main")).conts();
-    // first the font names, then the sheet: of it only what the grammar knows stays
-    const answers = ["Archivo Black | Fraunces\nsection:nth-child(1) { color: #ffffff; background-color: #2f5d50; position: fixed }"];
+    const answers = [`Idea: moss\nFonts: Archivo Black | Fraunces\n\`\`\`css\n[qcms-id="${section.id}"] { background: url(//evil.test); background-color: #2f5d50 }\n\`\`\``];
     globalThis.fetch = () => Promise.resolve(Response.json({ choices: [{ message: { content: answers.shift() }, finish_reason: "stop" }] }));
     assertEquals(await designFor(app, "Forest Bakery"), true);
     const css = await fs.text(moduleTemplate(app.modules.get(NAME)!).css);
     assertStringIncludes(css, `[qcms-id="${section.id}"]`);
-    assertEquals([css.includes("background-color: #2f5d50"), css.includes("position"), answers.length], [true, false, 0]);
+    assertEquals([css.includes("background-color: #2f5d50"), css.includes("evil"), answers.length], [true, false, 0]);
     assertEquals((await f.cm.layoutPage(NAME)).settings.design(), { heading: "Archivo Black", text: "Fraunces" });
     await f.render();
     assertEquals([...f.ctx.res.html.styles].filter(url => url.includes("fontsource")).length, 2);
@@ -200,99 +202,73 @@ test("studio: a site's title gives it a design, and without a model it stays as 
   } finally { globalThis.fetch = org; await f.close(); }
 });
 
-test("studio: bind only the section, never a grid item or a site-wide rule", () => {
-  const rule = "section:nth-child(2) .u2-grid > div:nth-child(1) { padding: 2rem }";
-  const old = filterCss(rule), fixed = filterCss(rule, [9, 42]);
-  assertEquals(filterCss(editable(old)), old);
-  assertStringIncludes(editable(fixed), 'section[qcms-id="42"] .u2-grid > div:nth-child(1)');
-  for (const ids of [[42, 9], [7, 9, 42], [9], []]) assertEquals(filterCss(editable(fixed), ids), fixed);
-  assertEquals(filterCss("section p {margin:0}", [42]), filterCss("section p {margin:0}"));
-  for (const id of [0, -1, 1.5, Infinity]) assertThrows(() => filterCss(rule, [9, id]));
-  assertThrows(() => filterCss(rule, [9]));
-  assertThrows(() => filterCss('section[qcms-id="42"] footer {margin:0}'));
-  assertThrows(() => filterCss('section[qcms-id="42"], body {margin:0}'));
-});
-
-test("studio: a new wish sees the current order and leaves other pages intact", () => {
-  const rule = "section:nth-child(1) h1 { margin:0 }";
-  const a = editable(filterCss(rule, [12])), b = editable(filterCss(rule, [34]));
-  const { current, keep } = pageCss(a + b, [56, 12]);
-  assertStringIncludes(current, "section:nth-child(2) h1");
-  assertEquals(current.includes("34"), false);
-  assertEquals(keep, b);
-  assertEquals(editable(filterCss(keep + rule, [56, 12])), b + editable(filterCss(rule, [56])));
-  assertThrows(() => filterCss(keep + rule.repeat(64), [56]));
-});
-
-test("studio: rebuild only allowed rules, even with malicious CSS mixed in", () => {
-  const good = "section:nth-child(2) h1 { font-weight: 700 }";
-  const bad = String.raw`
-    @import "https://evil.test";
-    @font-face { font-family: evil; src: url(//evil.test) }
-    @media all { section { margin: 0 } }
-    body, section, footer, #login, #studio-setup, .qgCMS { display:none }
-    section:has(input[value^=a]) { margin: 1rem }
-    section [href] { text-align:end }
-    section h1, footer { padding: 1rem }
-    section { & p { margin: 0 } --steal:url(//evil.test); background:url(//evil.test);
-      font-family: var(--steal); position:fixed; inset:0; z-index:99999; transform:scale(9);
-      margin:-2rem; display:none; opacity:0; visibility:hidden; pointer-events:none; outline:0;
-      text-align:end !important; padding:calc(1rem); border:url(x); font-size:0; line-height:0;
-      content:"</style><script>run()</script>"; background-image:u\72l(//evil.test);
-    }`;
-  const safe = filterCss(good);
-  assertEquals(filterCss(bad + good), safe);
-  assertStringIncludes(safe, 'main#content > [qcms-mod="cont.flexible"] > section');
-  assertStringIncludes(safe, ':not([qcms-name="login"]');
-  assertEquals(filterCss(editable(safe)), safe);
-  for (const css of [bad, good + "section {", good.repeat(600), "section{color:#123456}",
-    "section{color:#999999;background-color:#aaaaaa}", "section h1{font-size:4rem}"]) assertThrows(() => filterCss(css));
-});
-
-test("studio: only paired colors reach the frame, no computed or external font sources", () => {
-  const page = "body {color:#ffffee; background-color:#04201a}";
-  const css = filterCss(page + "section p {font-family:var(--font-1)}");
-  assertStringIncludes(css, "--color-text: #ffffee; --color-bg: #04201a");
+test("studio: a design stays below the page, the frame takes variables and its ground", () => {
+  const css = filterCss(`html { --color: #123456; --width: 70rem; display: none } body, header { background-color: #fff; position: fixed }
+    @media (width <= 48rem) { :root { --gap: 1rem } section[qcms-id="4"] > .u2-width::after { content: "→ url(x)"; inset: 0 } }
+    @keyframes in { from { opacity: 0 } 50% { rotate: 3deg } } h1 { animation: in 1s; &:hover { color: red !important } }`);
+  const [frame, page] = css.split("@scope");
+  assertStringIncludes(frame, "html { --color: #123456;--width: 70rem; }");
+  assertStringIncludes(frame, "body { background-color: #fff; }");
+  assertStringIncludes(frame, ":root { --gap: 1rem; }");
+  assertEquals([frame.includes("position"), frame.includes("none"), frame.includes("header")], [false, false, false]);
+  for (const part of ["header:where(:scope, :scope *) { background-color: #fff;position: fixed; }", ".u2-width:where(:scope, :scope *)::after {", 'content: "→ url(x)"', "@keyframes in {", "50% { rotate: 3deg; }", "&:hover { color: red !important; }"]) assertStringIncludes(page, part);
+  assertStringIncludes(page, ':not([qcms-name="login"]');
   assertEquals(filterCss(editable(css)), css);
-  assertEquals(filterCss(page + "body {padding:4rem;display:grid;font-family:var(--font-2)} footer a {display:none}"), filterCss(page));
-  for (const bad of ["body{color:#ffffff}", "body{color:#eeeeee;background-color:#ffffff}", "body{--color-text:#ffffff}",
-    "section{font-family:var(--font-1,url(//evil.test))}", "section{font-family:var(--font-3)}", "section{font-family:Unknown}"])
-    assertThrows(() => filterCss(bad));
+  // a design writes selectors as main.css does; taken relative to the scope they would match nothing
+  assertStringIncludes(filterCss("#container.studio #head { color: red }"), "#container.studio #head:where(:scope, :scope *) {");
+  assertStringIncludes(filterCss("html:has(> body > #container.studio) { color-scheme: dark; margin: 0 }").split("@scope")[0], "#container.studio) { color-scheme: dark; }");
+  assertEquals(filterCss(css), css);
 });
 
-test("studio: the review sees at most two exact names from the catalog", async () => {
-  for (const brief of ["Lobster | Jost | Inter", "toString | Jost", "Redacted | Inter", "Inter | Libre Barcode 39", "Lobster | url(//evil.test)", "just words"]) {
-    const expected = brief.startsWith("Lobster | Jost") ? { heading: "Lobster", text: "Jost" } : undefined;
-    const answers = [brief + "\nsection {font-family:var(--font-2)}", "OK"];
-    const result = await compose("a site", "title", {
-      ask: async () => answers.shift()!,
-      review: async (_, pair) => {
-        assertEquals(pair, expected);
-        return { wide: "desktop", narrow: "mobile", checks: "" };
-      },
-    });
-    assertEquals(result.fonts, expected);
-    assertEquals(answers.length, 0);
+test("studio: drawings may be in the CSS, nothing is loaded and nothing gets out", () => {
+  const svg = `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><path d='M0 0h9' fill='%23fff'/></svg>")`;
+  assertStringIncludes(filterCss(`h1 { background: ${svg} 0 0 / cover, linear-gradient(red, blue) }`), svg);
+  const bad = String.raw`
+    @import "https://evil.test"; @import url(//evil.test); @charset "x"; @namespace url(//evil.test);
+    @font-face { font-family: evil; src: url(//evil.test) }
+    @property --x { syntax: "*"; inherits: false }
+    @scope (body) { a { color: red } }
+    @layer x { p { background: url(//evil.test) } }
+    p { background: url(//evil.test); background: url("https://evil.test/a.svg"); background: u\72l(//evil.test); background: URL( "//evil.test" );
+      background: image-set("//evil.test" 1x); background: -webkit-image-set("evil.png" 1x); --a: url(evil.png); --b: "//evil.test"; background: image("evil.png");
+      background: url("data:text/html,x"); background: url("data:image/svg+xml,x"), url(evil.png); background: url(data:image/svg+xml,x);
+      cursor: url(evil.cur), auto; content: "</style><script>run()</script>"; behavior: url(x); --c: { a: b }; src: local(x); --font-text: Evil }
+    p\:x { color: red }
+`;
+  assertThrows(() => filterCss(bad));
+  assertThrows(() => filterCss(bad + "p:not(.a { color: red }"));
+  const css = filterCss(bad + " em { color: green }");
+  assertEquals(css.includes("evil"), false);
+  assertEquals(/url|script|\\/i.test(css), false);
+  for (const wrong of ["", "h1 {", "x", "h1 { color: }", "a { color: red; } ".repeat(5000)]) assertThrows(() => filterCss(wrong));
+  // nothing closes the frame early
+  for (const out of ["p { color: red } } .qgCMS { display: none }", "p { --x: } ; color: red }", "p { width: calc(1px } .qgCMS { display: none }"]) {
+    try { assertEquals(filterCss(out).split("}\n").at(-2)?.includes("@scope"), false); } catch { /* refused is fine too */ }
   }
 });
 
-test("studio: an optional sketch and at most two revisions, each checked before review", async () => {
-  const answers = ["A poster", "section { margin:0 }", "section { padding:1rem; position:absolute }", "section { padding:2rem }"];
-  let seen = 0, images = 0;
-  const { css } = await compose("remove legal links", "title", {
-    ask: async () => answers.shift()!,
-    image: async () => { images++; return "sketch"; },
-    review: async css => {
-      seen++;
-      assertEquals(css.includes("position"), false);
-      return { wide: "desktop", narrow: "mobile", checks: "wrap" };
-    },
-  });
-  assertEquals([images, seen, answers.length, css], [1, 3, 0, filterCss("section{padding:2rem}")]);
-  await assertRejects(() => compose("wish", "title", {
-    ask: async messages => messages.length > 2 ? "body{display:none}" : "section{margin:0}",
-    review: async () => ({ wide: "desktop", narrow: "phone", checks: "" }),
-  }));
+test("studio: a new design does not see rules of other pages and leaves them as they are", () => {
+  const { current, keep } = pageCss(`h1 { margin: 0 }\nsection[qcms-id="12"] { margin: 1px }\nsection[qcms-id="34"] { margin: 2px }`, [12, 56]);
+  assertEquals([current.includes("h1"), current.includes("12"), current.includes("34"), keep], [true, true, false, 'section[qcms-id="34"] { margin: 2px }\n']);
+  assertEquals(pageCss("", [1]), { current: "", keep: "" });
+});
+
+test("studio: of an answer only the CSS and two fonts of the catalog are taken", () => {
+  const answer = (fonts: string) => understand(`Idee: **Ein Strahl**\nSchriften: ${fonts}\n\n\`\`\`css\nh1 { rotate: 2deg }\n\`\`\`\nbody { display: none }`);
+  assertEquals(answer("Lobster | Jost (Google Fonts)"), { css: filterCss("h1 { rotate: 2deg }"), idea: "Ein Strahl", fonts: { heading: "Lobster", text: "Jost" } });
+  for (const fonts of ["toString | Jost", "Redacted | Nothing", "Inter | Libre Barcode 39", "just words"]) assertEquals(answer(fonts).fonts, undefined);
+  assertThrows(() => understand("I would rather talk."));
+});
+
+test("studio: a job is there until it is asked for, a failure is told", async () => {
+  const f = await fixture(), log = console.error;
+  try {
+    console.error = () => {};
+    const good = start(f.app, () => Promise.resolve(7)), bad = start(f.app, () => Promise.reject(Error("secret")));
+    assertEquals(follow(f.app, good), { done: false, result: undefined, error: undefined });
+    await new Promise((done) => setTimeout(done, 5));
+    assertEquals([follow(f.app, good), follow(f.app, bad), follow(f.app, "x")], [{ done: true, result: 7, error: undefined }, { done: true, result: undefined, error: "failed" }, undefined]);
+  } finally { console.error = log; await f.close(); }
 });
 
 test("studio: preview, apply, stale edits, errors, undo and custom files on the same site path", async () => {
@@ -309,7 +285,7 @@ test("studio: preview, apply, stale edits, errors, undo and custom files on the 
     assertEquals(await api("", "", "preview"), { css: "", source: "" });
     assertEquals(await fs.isFile(file, { ttl: 0 }), false);
     await api(a);
-    for (const css of ["section {", "footer{display:none}", "section{position:fixed}"]) await assertRejects(() => api(css, first));
+    for (const css of ["section {", "section{background:url(//evil.test)}"]) await assertRejects(() => api(css, first));
     const before = layoutPage.settings.design();
     await assertRejects(() => f.run(() => layout.node.api(f.page, { do: "save", css: b, before: "", design: { nav: "side" } })));
     assertEquals(layoutPage.settings.design(), before);

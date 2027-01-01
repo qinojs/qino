@@ -8,8 +8,9 @@ import { uncdn } from "@qino/qino/uncdn";
 import * as u2 from "@qino/qino/u2";
 
 import manifest from "./manifest.json" with { type: "json" };
-import { draft } from "./lib/compose.ts";
+import { draft, ideas, mend } from "./lib/compose.ts";
 import { editable, filterCss, pageCss } from "./lib/css.ts";
+import { follow, start } from "./lib/jobs.ts";
 import { site, SITE_CSS } from "./lib/site.ts";
 import { saveTexts, writeTexts } from "./lib/texts.ts";
 import { addressIn, visit } from "./lib/visit.ts";
@@ -31,7 +32,8 @@ const U2_ASSETS = [
 ];
 const WISH = 1000; // characters of a wish
 const ABOUT = 12_000; // and of what the website said until now
-const GIST = 1500; // enough of it for a design
+const GIST = 4000; // enough of it for a design
+const PAGE = 40_000; // and of the page
 
 /** The choices sit on the layout page: one design for every page that uses the layout. */
 const chosen = async (node: Node) => look(node.app, (await node.cms.layoutPage(name)).settings.design());
@@ -89,7 +91,7 @@ async function starter(page: Node) {
 /** For the setup bar. Who may write the layout page designs the site and its CSS; the template, which may hold
  *  scripts, is only for ADMIN. */
 async function api(node: Node, vars: Record<string, unknown>) {
-  if (!["get", "save", "preview", "open", "visit", "suggest", "write"].includes(String(vars.do))) return;
+  if (!["get", "save", "preview", "open", "visit", "ideas", "suggest", "mend", "job", "write"].includes(String(vars.do))) return;
   const { app } = node, layout = await node.cms.layoutPage(name), access = await layout.access();
   if (access < WRITE) return;
   const { file, css, shipped } = moduleTemplate(node.module!);
@@ -104,7 +106,7 @@ async function api(node: Node, vars: Record<string, unknown>) {
   }
   const sheet = site(app), sections = Array.isArray(vars.sections) ? vars.sections : undefined;
   if (vars.do === "preview") {
-    const css = vars.css === "" ? "" : filterCss(String(vars.css), sections);
+    const css = vars.css === "" ? "" : filterCss(String(vars.css));
     return { css, source: editable(css) };
   }
   const wish = String(vars.wish ?? "").trim().slice(0, WISH), about = String(vars.about ?? "").trim().slice(0, ABOUT);
@@ -113,15 +115,20 @@ async function api(node: Node, vars: Record<string, unknown>) {
     const url = addressIn(wish);
     return url ? visit(app, url).catch((e) => (failed(e), { failed: new URL(url).hostname })) : {};
   }
-  if (vars.do === "suggest") {
+  if (vars.do === "job") return follow(app, String(vars.id));
+  if (["ideas", "suggest", "mend"].includes(String(vars.do))) { // takes minutes: the bar asks for it with "job"
     if (!wish) return;
-    try {
-      const { current, keep } = pageCss(String(vars.current ?? ""), sections);
-      const page = (String(vars.page ?? "") + " " + current).slice(0, GIST);
-      const suggestion = await draft(app, wish, page + about.slice(0, GIST));
-      const css = filterCss(keep + editable(suggestion.css), sections);
-      return { css, fonts: suggestion.fonts, source: editable(css) };
-    } catch (e) { failed(e); return {}; }
+    const { current, keep } = pageCss(String(vars.current ?? ""), sections);
+    const order = { wish, current, html: String(vars.html ?? "").slice(0, PAGE), about: about.slice(0, GIST), idea: String(vars.idea ?? "").slice(0, WISH),
+      model: app.dev && vars.model ? String(vars.model) : undefined };
+    return { id: start(app, async (signal) => {
+      if (vars.do === "ideas") return ideas(app, { ...order, signal });
+      const { css, ...rest } = vars.do === "mend"
+        ? await mend(app, { ...order, signal }, [vars.problems].flat().slice(0, 30).map((text) => String(text).slice(0, 300)))
+        : await draft(app, { ...order, signal });
+      const whole = keep ? filterCss(editable(css) + keep) : css;
+      return { ...rest, css: whole, source: editable(whole) };
+    }) };
   }
   if (vars.do === "write") {
     if (wish) return { texts: await writeTexts(app, await node.page(), getCtx().lang, { wish, about }).catch(failed) ?? {} };
@@ -136,7 +143,7 @@ async function api(node: Node, vars: Record<string, unknown>) {
       if (vars.texts) await saveTexts(app, await node.page(), getCtx().lang, Object(vars.texts));
     };
     if (vars.css === undefined) await apply();
-    else if (typeof vars.css === "string" && typeof vars.before === "string") await sheet.save(vars.css, vars.before, apply, sections);
+    else if (typeof vars.css === "string" && typeof vars.before === "string") await sheet.save(vars.css, vars.before, apply);
     else throw Error("Invalid CSS");
     return { done: true };
   }
@@ -147,17 +154,18 @@ async function api(node: Node, vars: Record<string, unknown>) {
     design: await look(app, layout.settings.design()),
     brand: { primaryColor: primary, accentColor: accent, backgroundColor: background },
     logo: logo ? await logo.url() : "",
-    ai: await hasAi(app),
+    ai: !!(await models(app)).length,
+    models: app.dev ? await models(app) : [], // to compare them; online the site's AI settings decide
     sheet: await sheet.get(), cssUrl: node.module!.dataUrl + "pub/main.css",
     files: Object.entries(files).map(([key, path]) => ({ key, url: editorUrl(path) })).filter((f) => f.url),
   };
 }
 
-/** Whether a model is there to ask: ai is optional, and without it the bar has no field for wishes. */
-async function hasAi(app: App) {
-  if (!app.modules.linked("ai")) return false;
+/** The models there are to ask: ai is optional, and without it the bar has no field for wishes. */
+async function models(app: App) {
+  if (!app.modules.linked("ai")) return [];
   const { candidates } = await import("@qino/qino/ai");
-  return !!(await candidates(app, "text", "")).length;
+  return [...new Set((await candidates(app, "text", "")).map((c) => c.model))];
 }
 
 /** The identity's logo: a data url, or null for none. */
