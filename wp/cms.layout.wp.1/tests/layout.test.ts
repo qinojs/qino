@@ -489,3 +489,33 @@ test("WordPress home page: sidebar text, dynamic widgets, menu links and the pos
     { kind: "custom_html", title: "", text: "" },
   ]);
 });
+
+test("WordPress blog home requires both body classes, not a separate posts page", () => {
+  const detect = (classes: string) => extractDesignFromHtml(`<body class="${classes}"></body>`, "https://old.test/").blogHome;
+  assertEquals(detect("blog home"), true);
+  assert(!detect("home page"));
+  assert(!detect("blog"));
+});
+
+test("WordPress upload rejects unrelated and truncated XML before changing the site and explains a repeat", async () => {
+  const f = await fixture(["wp.import", "cms.backend.cms.wp_import"], ["cms.layout.standard.2"]);
+  try {
+    await f.app.settings.core.url("https://example.test/");
+    const admin = Number(await f.app.db.table("usr").insert({ username: "owner", active: true, superuser: true }));
+    const node = (await f.cm.nodeByModule("cms.backend.cms.wp_import"))!;
+    const { cms: backend } = await import("../../cms.backend.cms.wp_import/plugin.ts");
+    await runAs(f.app, admin, "test", async () => {
+      const upload = async (xml: string) => String(await backend.node.render(node, { ctx: getCtx(), vars: { run_import: "1", xml, replace_site: "1", use_wp_layout: "1" } }));
+      const body = "<rss><channel><item><title>Notes</title><wp:post_id>41</wp:post_id><wp:status>publish</wp:status></item>";
+      for (const bad of ["<urlset/>", "<rss><channel></channel></rss>", body]) {
+        assertStringIncludes(await upload(bad), "Nothing was imported");
+      }
+      assertEquals(Number(await f.app.db.one`SELECT count(*) FROM wp_import_map`), 0);
+      const xml = body + "</channel></rss>";
+      assertStringIncludes(await upload(xml), "Check the home page");
+      assertStringIncludes(await upload(xml), "Previously imported pages: 1");
+    });
+  } finally {
+    await f.close();
+  }
+});

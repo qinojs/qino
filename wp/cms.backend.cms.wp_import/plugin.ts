@@ -23,16 +23,21 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   let res: Awaited<ReturnType<typeof importWxr>> | undefined;
   const cm = node.cms;
   const layout = "cms.layout.wp.1";
-  if (vars.run_import && typeof vars.xml === "string" && vars.xml.trim()) {
+  if (vars.run_import) {
     const parent = await cm.node(Number(vars.parent_id) || 1);
     if (!parent.exists() || await parent.access(ctx.user) < WRITE) throw new AccessError();
     if (vars.replace_site && await (await cm.node(1)).access(ctx.user) < WRITE) throw new AccessError();
+    const xml = typeof vars.xml === "string" ? vars.xml.trim() : "";
+    // The text field also accepts a partial export consisting of complete items.
+    const complete = xml.startsWith("<item>") ? xml.endsWith("</item>") : /<rss\b[^>]*>\s*<channel>/i.test(xml) && /<\/channel>\s*<\/rss>$/i.test(xml);
+    if (!complete || !xml.includes("<wp:post_id>") || !xml.includes("</item>")) return html.async`<div><u2-alert open variant=warning>${t`This is not a complete WordPress export with content. Nothing was imported.`}</u2-alert>
+      <a href="${ctx.req.url.href}">${t`Choose another file`}</a></div>`;
     const siteUrl = String(vars.site_url || "").trim();
     if (siteUrl && (!vars.replace_site || !vars.use_wp_layout || parent.id !== 1)) {
       return html.async`<div><u2-alert open variant=warning>${t`To use the old home page, select Root (Home), replace the home page and menu, and enable the WordPress layout. Go back to adjust the import.`}</u2-alert></div>`;
     }
     if (siteUrl && (!node.app.modules.linked(layout) || await (await cm.layoutPage(layout)).access(ctx.user) < WRITE)) throw new AccessError();
-    res = await importWxr(node.app, vars.xml, {
+    res = await importWxr(node.app, xml, {
       siteUrl,
       confirmProductLocks: String(vars.confirm_product_locks || ""),
       parentPageId: parent.id,
@@ -63,7 +68,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const { warnings = [], missingPages = [], missingMedia = [], missingUsers = [], skippedMenuItems = [], lockedPages = [],
     accessConflicts = [], unrewrittenMedia = [], untranslatedMedia = [], unconfiguredLangs = [], customTaxClasses = [] } = res ?? {};
   const blogNode = await cm.nodeByModule("cms.cont.wp.blog").catch(() => undefined);
-  const defaultParentId = blogNode ? (await blogNode.page()).id : 1;
+  const defaultParentId = !vars.replace_site && blogNode ? (await blogNode.page()).id : 1;
 
   // Top-level site pages for clean parent selection
   const root = await cm.node(1);
@@ -80,12 +85,16 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -main">
       <div class=-head>${t`Import WordPress WXR (XML)`}</div>
-      ${res ? html.async`<u2-alert open variant=success>${t`Imported: ${res.imported} page(s), ${res.products} product(s), ${res.terms} term link(s), ${res.comments} comment(s), ${res.media} media file(s).`}</u2-alert>` : ""}
+      <p>${t`In WordPress, choose Tools → Export → All content. Upload the downloaded XML file here.`}</p>
+      ${res ? html.async`<u2-alert open variant=success>${t`Imported: ${res.imported} page(s), ${res.products} product(s), ${res.terms} term link(s), ${res.comments} comment(s), ${res.media} media file(s).`}
+        ${res.pageIds.length > res.imported ? t`Previously imported pages: ${res.pageIds.length - res.imported}. Their main text was kept.` : ""}
+        ${vars.replace_site ? html.async`<a href="${ctx.req.appUrl}">${t`Check the home page`}</a>` : ""}
+      </u2-alert>` : ""}
       ${missingPages.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF links to WordPress IDs missing from the import`} · ${missingPages.join(", ")}</u2-alert>` : ""}
       ${missingMedia.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF media references to attachments that were not imported`} · ${missingMedia.join(", ")}</u2-alert>` : ""}
       ${missingUsers.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF user references without an active Qino account mapping`} · ${missingUsers.join(", ")}</u2-alert>` : ""}
       ${warnings.map(message => html`<u2-alert open variant=warning>${message}</u2-alert>`)}
-      ${skippedMenuItems.length ? html.async`<u2-alert open variant=warning>${t`Skipped non-page menu items`}: ${skippedMenuItems.map((entry) => `${entry.title} (${entry.type})`).join(", ")}</u2-alert>` : ""}
+      ${skippedMenuItems.length ? html.async`<u2-alert open variant=warning>${t`Skipped non-page menu items`}: ${skippedMenuItems.map(entry => entry.title).join(", ")}</u2-alert>` : ""}
       ${lockedPages.length ? html.async`<u2-alert open variant=warning>${t`Password-protected pages imported as non-public drafts because wp.password is inactive`}: ${lockedPages.map((entry) => entry.title).join(", ")}</u2-alert>` : ""}
       ${accessConflicts.length ? html.async`<u2-alert open variant=warning>${t`Protected content or conflicting access levels`}: ${accessConflicts.map((entry) => `${entry.title} (${entry.reason})`).join("; ")}</u2-alert>` : ""}
       ${unrewrittenMedia.length ? html.async`<u2-alert open variant=warning>${t`Old media URLs could not be matched to imported attachments`}: ${unrewrittenMedia.map((entry) => `${entry.title} (${entry.urls.join(", ")})`).join("; ")}</u2-alert>` : ""}
@@ -114,9 +123,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
             <small>${t`Uses the colours, width and sidebar of this page. Enable media downloads to include the logo.`}</small>
           </label>` : ""}
         ${node.app.modules.get("cms.cont.shop.product") ? html.async`<label>${t`Old product category base`} <input type=text name=product_category_base placeholder="produkt-kategorie"></label>` : ""}
-        <label>WXR XML <textarea name=xml rows=10 required placeholder="<rss>...</rss>"></textarea></label>
-        ${ctx.user?.superuser && node.app.modules.get("wp.acf") ? html.async`<details><summary>${t`Map ACF users`}</summary><wp-wxr-users class=u2-stack data-duplicate="${t`This ID is already mapped.`}">
-          <p>${t`Enter an existing Qino username for each WordPress user ID. Unmapped references are skipped. No accounts are created.`}</p>
+        <label>${t`XML content (filled from the file)`} <textarea name=xml rows=3 required placeholder="<rss>...</rss>"></textarea></label>
+        ${ctx.user?.superuser && node.app.modules.get("wp.acf") ? html.async`<details><summary>${t`Map authors and ACF users`}</summary><wp-wxr-users class=u2-stack data-duplicate="${t`This ID is already mapped.`}">
+          <p>${t`Enter an existing Qino username for each WordPress user ID. Without a mapping, the blog list may show your name as the author. No accounts are created.`}</p>
           <div class=u2-stack></div>
           <template><div class=u2-flex>
             <label>${t`WordPress user ID`} <input type=number min=1 required></label>

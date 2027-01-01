@@ -1,4 +1,5 @@
 {
+  "Address already in use or changed. Check {0}.": "Adresse bereits belegt oder geändert. Prüfe {0}.",
   "The variation “{0}” is no longer public. Continuing will hide the entire product “{1}” and all its variations from the shop. Importing an older file will not restore it.": "Die Variante «{0}» ist in WooCommerce deaktiviert oder geschützt. Wenn du fortfährst, verschwindet das ganze Produkt «{1}» mit allen Varianten aus dem Shop. Auch eine ältere Exportdatei schaltet es nicht wieder frei.",
   "The old home page could not be used. Check its address and import the design in the Customizer.": "Die alte Startseite konnte nicht gelesen werden. Prüfe die Adresse und übernimm die Gestaltung im Customizer.",
   "Missing pages ({0}) — {1}. The export does not say who may read these entries. Check the old pages and add the public ones as pages in Qino.": "Diese Seiten fehlen ({0}) – {1}. Im Export steht nicht, wer sie sehen darf. Prüfe die alten Seiten und lege die öffentlichen in Qino an.",

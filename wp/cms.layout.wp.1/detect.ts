@@ -26,6 +26,7 @@ export type DetectedDesign = {
   sidebar?: "none" | "left" | "right";
   widgets?: { kind: string; title: string; text: string }[];
   menuLinks?: Set<string>;
+  blogHome?: boolean;
   narrowPosts?: boolean;
   logoUrl?: string;
   siteName?: string;
@@ -188,6 +189,7 @@ export function extractDesignFromHtml(html: string, baseUrl: string): DetectedDe
   const link = css.match(/(?:^|[{}])\s*a\s*\{[^}]*?(?<![-\w])color\s*:\s*([^;{}]+)/i)?.[1];
   const body = Array.from(css.matchAll(/(?:^|[{}])\s*body\s*(?:,[^{}]*)?\{([^{}]*)/gi), m => m[1]).join(";");
   const out: DetectedDesign = {};
+  if (classes.has("home") && classes.has("blog")) out.blogHome = true;
   if (menuLinks.size) out.menuLinks = menuLinks;
   if (widgets.length) out.widgets = widgets;
   if (classes.has("wp-theme-astra") && normalizeWidth(vars.get("--ast-narrow-container-width"))) out.narrowPosts = true;

@@ -6,9 +6,23 @@
           "source": { "type": "string", "maxLength": 255, "x-index": "primary" },
           "kind": { "type": "string", "maxLength": 20, "x-index": "primary" },
           "orig_id": { "type": "integer", "x-index": "primary" },
-          "target_id": { "type": "integer" }
+          "target_id": { "type": "integer" },
+          "pending": { "type": "boolean", "default": false },
+          "password": { "type": "boolean", "default": false },
+          "fields": { "type": "string" }
         },
         "required": ["source", "kind", "orig_id", "target_id"]
+      }
+    },
+    "wp_import_redirect": {
+      "additionalProperties": {
+        "properties": {
+          "request": { "type": "string", "maxLength": 191, "x-index": "primary" },
+          "source": { "type": "string", "maxLength": 255 },
+          "redirect": { "type": "string" },
+          "kind": { "type": "string", "maxLength": 20 }
+        },
+        "required": ["request", "source", "redirect", "kind"]
       }
     }
   }

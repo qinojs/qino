@@ -1202,6 +1202,7 @@ test("wp.acf: WXR user references need an explicit active account mapping", asyn
     await runAs(app, admin, "test", async () => {
       const rendered = String(await backend.html({ run_import: "1", xml, acf_user_3901: "reader" }));
       assertStringIncludes(rendered, "<wp-wxr-users");
+      assertStringIncludes(rendered, "the blog list may show your name as the author");
       assertStringIncludes(rendered, "Skipped ACF user references");
       assertStringIncludes(rendered, active + ", 3902, 3903");
     });
@@ -2872,6 +2873,7 @@ test("wp.import: discovers CPTs from ACF field-group locations, renders page-lev
       ],
     });
     const wxr = `<rss><channel><title>TV</title><link>http://old.test</link>
+      <wp:category><wp:term_id>8</wp:term_id><wp:category_nicename>events</wp:category_nicename><wp:cat_name>Events</wp:cat_name></wp:category>
       <item><title>Regula</title><link>http://old.test/vorstand/regula/</link><wp:post_id>1</wp:post_id>
         <wp:post_name>regula</wp:post_name><wp:post_type>vorstand</wp:post_type><wp:status>publish</wp:status>
         <content:encoded><![CDATA[<p>Bio Regula</p>]]></content:encoded>
@@ -2889,11 +2891,16 @@ test("wp.import: discovers CPTs from ACF field-group locations, renders page-lev
         <wp:postmeta><wp:meta_key>_menu_item_type</wp:meta_key><wp:meta_value><![CDATA[custom]]></wp:meta_value></wp:postmeta>
         <wp:postmeta><wp:meta_key>_menu_item_url</wp:meta_key><wp:meta_value><![CDATA[https://stv-fsg.ch]]></wp:meta_value></wp:postmeta>
       </item>
+      <item><wp:post_type>nav_menu_item</wp:post_type><wp:status>publish</wp:status>
+        <wp:postmeta><wp:meta_key>_menu_item_type</wp:meta_key><wp:meta_value>taxonomy</wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_menu_item_object</wp:meta_key><wp:meta_value>category</wp:meta_value></wp:postmeta>
+        <wp:postmeta><wp:meta_key>_menu_item_object_id</wp:meta_key><wp:meta_value>8</wp:meta_value></wp:postmeta>
+      </item>
     </channel></rss>`;
     const res = await importWxr(app, wxr, { lang: "en" });
     assertEquals(res.imported, 1);
     assertEquals(res.skippedPostTypes, [{ type: "sponsor", count: 1 }]);
-    assertEquals(res.skippedMenuItems, [{ title: "External Link", type: "custom" }]);
+    assertEquals(res.skippedMenuItems, [{ title: "External Link", type: "custom" }, { title: "Events", type: "taxonomy" }]);
     const page = await cms(app).node(res.pageIds[0]);
     const html = await (await app.fetch(new Request(`https://new.test/${await page.urlSeo("en")}`))).text();
     assertStringIncludes(html, "Bio Regula");
@@ -3269,5 +3276,23 @@ test("wp.import: page overrides, open comments without replies and actionable no
       const blocks = await (await page.cont("main")).conts();
       assertEquals(blocks.filter(c => c.vs.module === "cms.cont.wp.comments").length, id === pageIds[0] ? 1 : 0);
     }
+  });
+});
+
+test("wp.import: keep former slugs in their permalink directory without taking over current addresses", async () => {
+  await withWpApp(["wp.import"], async app => {
+    const post = (id: number, slug: string, old: string[]) => `<item><title>${slug}</title>
+      <link>https://old.test/sub/2018/${slug}/</link>
+      <wp:post_id>${id}</wp:post_id><wp:post_name>${slug}</wp:post_name><wp:status>publish</wp:status>
+      ${old.map(value => `<wp:postmeta><wp:meta_key>_wp_old_slug</wp:meta_key><wp:meta_value>${value}</wp:meta_value></wp:postmeta>`).join("")}</item>`;
+    const xml = `<rss><channel><link>https://old.test/sub/</link>
+      ${post(1, "now", ["before", "fr%C3%BCher", "other", "taken", "../bad"])}${post(2, "other", [])}</channel></rss>`;
+    await app.db.table("page_redirect").insert({ request: "2018/taken/", redirect: "1" });
+    const { pageIds: [now, other] } = await importWxr(app, xml);
+    await importWxr(app, xml);
+    const rows = await app.db.query`SELECT request, redirect FROM page_redirect WHERE request LIKE ${"2018/%"} ORDER BY request`;
+    assertEquals(rows.map(r => [r.request, Number(r.redirect)]), [
+      ["2018/before/", now], ["2018/früher/", now], ["2018/now/", now], ["2018/other/", other], ["2018/taken/", 1],
+    ]);
   });
 });
