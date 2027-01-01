@@ -24,6 +24,14 @@ wp.add("starter.wp");
 await app.init();
 ```
 
+## Moving a site with just the export and the old address
+
+In **WordPress Import / Export**, choose **Root (Home)**, **Replace existing home page & menu** and **Use WordPress layout**. Supply the public home page URL. Enable media downloads to bring over the logo if it is an exported attachment. Only the supplied home page and selected media are fetched. A shared sidebar with existing contents is left intact.
+
+The home page shows site defaults. Explicit page settings in the export take precedence. For Astra pages advertising a narrow width, posts default to narrow without a sidebar. Unregistered content is only considered for individual published entries linked in both the exported menu and the public navigation. Field definitions, live lists and custom plugin behaviour cannot be recovered from those links.
+
+The backend and WXR API pause before hiding a previously imported product because a variation was disabled. Review `warnings` before resubmitting with the returned `confirmProductLocks`. For direct `importWxr` calls pass `confirmProductLocks: ""` on the first request. Supplying `siteUrl` also enables this check. Unattended calls without either option still enforce access restrictions immediately.
+
 ## Architecture Highlights
 
 - **Native Qino & `u2` Primitives**: Uses `<u2-breadcrumb>`, `<u2-cookiebanner>`, `<u2-code>`, `<u2-alert>`, `el.time()`, `u2-behavior=share`, `u2.page()`, `jsonLd()`, `cms_image()`, `<input type=qgcms-page>`, and Qino's `identity` schema (`name`, `organization`, `contact`, `brand`).

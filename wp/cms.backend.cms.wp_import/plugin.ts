@@ -20,20 +20,19 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
   const t = node.app.t.in(name);
-  let notice = "";
-  let result: Awaited<ReturnType<typeof importWxr>> | undefined;
+  let res: Awaited<ReturnType<typeof importWxr>> | undefined;
   const cm = node.cms;
   const layout = "cms.layout.wp.1";
   if (vars.run_import && typeof vars.xml === "string" && vars.xml.trim()) {
-    const parent = await node.cms.node(Number(vars.parent_id) || 1);
+    const parent = await cm.node(Number(vars.parent_id) || 1);
     if (!parent.exists() || await parent.access(ctx.user) < WRITE) throw new AccessError();
-    if (vars.replace_site && await (await node.cms.node(1)).access(ctx.user) < WRITE) throw new AccessError();
+    if (vars.replace_site && await (await cm.node(1)).access(ctx.user) < WRITE) throw new AccessError();
     const siteUrl = String(vars.site_url || "").trim();
     if (siteUrl && (!vars.replace_site || !vars.use_wp_layout || parent.id !== 1)) {
       return html.async`<div><u2-alert open variant=warning>${t`To use the old home page, select Root (Home), replace the home page and menu, and enable the WordPress layout. Go back to adjust the import.`}</u2-alert></div>`;
     }
     if (siteUrl && (!node.app.modules.linked(layout) || await (await cm.layoutPage(layout)).access(ctx.user) < WRITE)) throw new AccessError();
-    result = await importWxr(node.app, vars.xml, {
+    res = await importWxr(node.app, vars.xml, {
       siteUrl,
       confirmProductLocks: String(vars.confirm_product_locks || ""),
       parentPageId: parent.id,
@@ -45,26 +44,24 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       userMapping: ctx.user?.superuser ? Object.fromEntries(Object.entries(vars)
         .filter(([key]) => /^acf_user_[1-9]\d*$/.test(key)).map(([key, value]) => [key.slice("acf_user_".length), String(value)])) : {},
     });
-    if (result.confirmProductLocks) {
+    if (res.confirmProductLocks) {
       const fields = Object.entries(vars).filter(([key]) => key !== "confirm_product_locks" && key !== "xml");
       return html.async`<div class=u2-card>
         <h2>${t`Import paused. Nothing has changed yet.`}</h2>
-        ${result.warnings.map(message => html`<u2-alert open variant=warning>${message}</u2-alert>`)}
+        ${res.warnings.map(message => html`<u2-alert open variant=warning>${message}</u2-alert>`)}
         <p>${t`To keep selling it, cancel and check the variation in WooCommerce before exporting again.`}</p>
         <form method=post>${cm.formFields(node)}
           <textarea hidden name=xml>${vars.xml}</textarea>
           ${fields.map(([key, value]) => html`<input type=hidden name="${key}" value="${value}">`)}
           <a href="${ctx.req.url.toURL().pathname}">${t`Cancel`}</a>
-          <button name=confirm_product_locks value="${result.confirmProductLocks}">${t`Hide affected products and import`}</button>
+          <button name=confirm_product_locks value="${res.confirmProductLocks}">${t`Hide affected products and import`}</button>
         </form>
       </div>`;
     }
-    const res = result;
-    notice = await t`Imported: ${res.imported} page(s), ${res.products} product(s), ${res.terms} term link(s), ${res.comments} comment(s), ${res.media} media file(s).`;
   }
 
   const { warnings = [], missingPages = [], missingMedia = [], missingUsers = [], skippedMenuItems = [], lockedPages = [],
-    accessConflicts = [], unrewrittenMedia = [], untranslatedMedia = [], unconfiguredLangs = [], customTaxClasses = [] } = result ?? {};
+    accessConflicts = [], unrewrittenMedia = [], untranslatedMedia = [], unconfiguredLangs = [], customTaxClasses = [] } = res ?? {};
   const blogNode = await cm.nodeByModule("cms.cont.wp.blog").catch(() => undefined);
   const defaultParentId = blogNode ? (await blogNode.page()).id : 1;
 
@@ -83,7 +80,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -main">
       <div class=-head>${t`Import WordPress WXR (XML)`}</div>
-      ${notice ? html`<u2-alert open variant=success>${notice}</u2-alert>` : ""}
+      ${res ? html.async`<u2-alert open variant=success>${t`Imported: ${res.imported} page(s), ${res.products} product(s), ${res.terms} term link(s), ${res.comments} comment(s), ${res.media} media file(s).`}</u2-alert>` : ""}
       ${missingPages.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF links to WordPress IDs missing from the import`} · ${missingPages.join(", ")}</u2-alert>` : ""}
       ${missingMedia.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF media references to attachments that were not imported`} · ${missingMedia.join(", ")}</u2-alert>` : ""}
       ${missingUsers.length ? html.async`<u2-alert open variant=warning>${t`Skipped ACF user references without an active Qino account mapping`} · ${missingUsers.join(", ")}</u2-alert>` : ""}

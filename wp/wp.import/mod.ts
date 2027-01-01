@@ -723,7 +723,7 @@ export async function importWxr(
   for (const id of copies.keys()) if (!openCopies.has(id)) protectedIds.add(id);
   // Read the old owner, even for a partial export or a variation with a changed parent.
   // No layout, identity, media or access changes before the operator confirms.
-  if (prevVariation.size && confirmProductLocks !== undefined) {
+  if (prevVariation.size && (confirmProductLocks !== undefined || siteUrl)) {
     const locks = new Map<number, string>();
     for (const [, block] of itemsOf(xml)) {
       const id = Number(tagValue(block, "wp:post_id"));
@@ -754,7 +754,7 @@ export async function importWxr(
     ? await fetchDesignFromUrl(siteUrl).catch(() => undefined) : undefined;
   if (siteUrl && !design) warnings.push(await t`The old home page could not be used. Check its address and import the design in the Customizer.`);
   const { items: rawMenu, skipped: skippedMenuItems } = parseWxrMenu(xml);
-  const menuIds = new Set(rawMenu.map(entry => entry.objectId));
+  const menuIds = design?.menuLinks && new Set(rawMenu.map(entry => entry.objectId));
   const menuPages = new Set<number>();
   const skippedTitles = new Map<string, string[]>();
   const prevProtected = new Set(protectedIds);
@@ -802,7 +802,8 @@ export async function importWxr(
         }
         await lock(node);
         const owner = node.vs.module === "cms.cont.form" ? await node.page() : node;
-        report(dest, String(await owner.title(targetLang) || title), pt === "product_variation" ? "protected product_variation locked entire product" : "protected " + pt + " locked");
+        report(dest, String(await owner.title(targetLang) || title), pt === "product_variation"
+          ? await t`The entire product is hidden because a variation is no longer public.` : "protected " + pt + " locked");
       }
     }
     if (hasForm && pt === "wpcf7_contact_form" && published && id) {
@@ -820,7 +821,7 @@ export async function importWxr(
       if (status === "trash" || status === "auto-draft") continue;
       // A permalink alone is not evidence that a custom type is public. Match individual menu destinations only.
       const link = tagValue(block, "link");
-      if (published && id && menuIds.has(id) && isBaseHttp && link.startsWith(base) && design?.menuLinks?.has(link) &&
+      if (published && id && menuIds?.has(id) && isBaseHttp && link.startsWith(base) && link !== base && design?.menuLinks?.has(link) &&
         pt !== "product" && pt !== "product_variation" && tagValue(block, "content:encoded")) {
         menuPages.add(id);
       } else {
@@ -837,14 +838,15 @@ export async function importWxr(
     for (const dest of [...(copies.get(id) ?? []), targetOf(id)]) if (dest) await lock(await cm.node(dest));
   }
   const attachments = parseWxrAttachments(xml, protectedIds, protectedMedia);
+  for (const id of menuPages) if (protectedIds.has(id)) menuPages.delete(id);
   const all = parseWxr(xml, types, attachments, protectedMedia, menuPages);
   const items = all.filter((item) => !isProduct(item));
   for (const [type, titles] of skippedTitles) {
     const pages = titles.join(", ");
     warnings.push(await t`Missing pages (${type}) — ${pages}. The export does not say who may read these entries. Check the old pages and add the public ones as pages in Qino.`);
   }
-  const missingFields = items.filter(item => Object.entries(item.meta).some(([key, value]) =>
-    key.startsWith("_") && value.startsWith("field_")) && !groups.some(group => matches(group.location, { post_type: item.type })));
+  const hasFields = (item: WxrItem) => Object.values(item.meta).some(value => value.startsWith("field_"));
+  const missingFields = items.filter(item => hasFields(item) && !groups.some(group => matches(group.location, { post_type: item.type })));
   if (missingFields.length) {
     const pages = missingFields.map(item => item.title).join(", ");
     warnings.push(await t`Extra fields are missing on ${pages}. Export the field groups in WordPress under ACF → Tools, then import them in Qino under Custom Fields and run this import again.`);
@@ -927,12 +929,16 @@ export async function importWxr(
   const urlRewrites = new Map<string, string>();
   const mediaByKey = new Map<string, { local: string; w: number; h: number }>();
   const mediaByLocal = new Map<string, { w: number; h: number }>();
-  const registerMedia = async (origUrl: string, stored: { url: () => Promise<string>; path: string; mime?: string }) => {
+  const logo = design?.logoUrl && stripWpSize(normMediaKey(design.logoUrl));
+  let logoId = 0;
+  const registerMedia = async (origUrl: string, stored: { id: number; url: () => Promise<string>; path: string; mime?: string }) => {
     const local = await stored.url();
     urlRewrites.set(origUrl, local);
     const dims = stored.mime?.startsWith("image/") ? await readImageSize(stored.path) : undefined;
     const entry = { local, w: dims?.w ?? 0, h: dims?.h ?? 0 };
-    mediaByKey.set(normMediaKey(origUrl), entry);
+    const key = normMediaKey(origUrl);
+    if (key === logo && stored.mime?.startsWith("image/")) logoId = stored.id;
+    mediaByKey.set(key, entry);
     if (entry.w && entry.h) mediaByLocal.set(local, { w: entry.w, h: entry.h });
   };
   const fileByOrigId = new Map<number, number>();
@@ -987,15 +993,14 @@ export async function importWxr(
 
   if (design) {
     await applyDesign(app, design);
-    if (design.logoUrl) {
-      const logo = stripWpSize(normMediaKey(design.logoUrl));
-      const match = [...attachments].find(([, att]) => normMediaKey(att.url) === logo);
-      const file = match && fileByOrigId.get(match[0]);
-      if (file && (await app.dbFiles.file(file)).mime?.startsWith("image/")) {
-        await app.db.table("identity_file").ensure({ name: "logo", file_id: file });
-      } else warnings.push(await t`Home page — the logo is missing. Choose the logo under Site Identity.`);
+    if (design.narrowPosts && items.some(item => item.type === "post" && !prevPage.has(item.origId))) {
+      warnings.push(await t`Posts — the home page does not show individual layouts. Check the width and sidebar on one post. The default is narrow without a sidebar.`);
     }
-    if (design.widgets?.length && design.sidebar && design.sidebar !== "none") {
+    if (logoId) await app.db.table("identity_file").ensure({ name: "logo", file_id: logoId });
+    else if (logo) warnings.push(await t`Home page — the logo is missing. Choose the logo under Site Identity.`);
+    if (design.widgets?.length && (!design.sidebar || design.sidebar === "none")) {
+      warnings.push(await t`Home page — the sidebar position is unclear. Choose left or right in the Customizer and check the contents.`);
+    } else if (design.widgets?.length) {
       const sidebar = await (await cm.layoutPage(chosenLayout)).cont("sidebar", "cms.cont.flexible");
       const empty = !(await sidebar.conts()).length;
       for (const { title, text, kind } of design.widgets) {
@@ -1262,7 +1267,8 @@ export async function importWxr(
         const targetParent = (item.origParent && pageByOrigId.get(item.origParent)) || parent;
         const lang = app.languages.all.includes(item.lang) ? item.lang : targetLang;
         const group = lang === item.lang && item.translations;
-        const prot = resolveProtection(group ? groupItems.get(group)! : [item]);
+        const members = group ? groupItems.get(group)! : [item];
+        const prot = resolveProtection(members);
         if (group && ambiguous.has(group)) {
           prot.isPrivate = true;
           prot.conflict = "multiple translation targets locked";
@@ -1290,8 +1296,7 @@ export async function importWxr(
         // a page WordPress leaves to a plugin (the shop, the posts page, the cart) is empty or only the plugin's
         // shortcode, with no blocks and no fields of its own (ACF refers to them by "field_…" keys): the site's page of that
         // title is it; one that only a plugin fills, Qino has no use for
-        const fields = Object.values(item.meta).some((value) => value.startsWith("field_"));
-        const pluginPage = !original && !prot.isPrivate && !prot.password && !prot.start && item.type === "page" && !fields;
+        const pluginPage = !original && !prot.isPrivate && !prot.password && !prot.start && item.type === "page" && !hasFields(item);
         if (pluginPage && !withoutWoo(item.rawContent).replace(/<!--\s*\/?wp:shortcode\s*-->/g, "").trim()) {
           const wooMod = /\[woocommerce_cart\b|wp:woocommerce\/cart\b/.test(item.rawContent) ? "cms.cont.shop.cart"
             : /\[woocommerce_checkout\b|wp:woocommerce\/checkout\b/.test(item.rawContent) ? "cms.cont.shop.address"
@@ -1450,6 +1455,7 @@ export async function importWxr(
               else if (videoEmbed(embed.url)) {
                 const block = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.video.embed");
                 await block.settings.url(embed.url);
+                if (fullSite && !block.settings.consent()) warnings.push(await t`“${item.title}” — check the external video. Enable “Load only after a click” to delay loading the player.`);
               }
               else if (/^https?:\/\//.test(embed.url)) await addText(`<p><a href="${hee(embed.url)}">${hee(embed.url)}</a></p>`);
               return addText(raw.slice(embed.index + embed.length));
@@ -1544,7 +1550,7 @@ export async function importWxr(
           await assignTerm(app, page.id, termId);
           termCount++;
         }
-        if (hasComments && (item.comments.length || item.commentsOpen)) {
+        if (hasComments && (item.comments.length || members.every(it => it.commentsOpen))) {
           const idMap = new Map<number, number>();
           for (const c of item.comments) {
             const newId = Number(await app.db.table("wp_comment").insert({
@@ -1581,13 +1587,9 @@ export async function importWxr(
     }
   };
   // the WordPress menu: what it lists is shown in the navigation, in its order (and menu-defined nesting); the rest is not
-  const menuPageByItemId = new Map<number, Node>();
-  for (const entry of rawMenu) {
-    const p = pageByOrigId.get(entry.objectId);
-    if (p && entry.id) menuPageByItemId.set(entry.id, p);
-  }
   const menu = rawMenu.map((entry) => ({ entry, page: pageByOrigId.get(entry.objectId) })).filter((x): x is { entry: (typeof rawMenu)[number]; page: Node } => !!x.page);
   if (menu.length) {
+    const menuPageByItemId = new Map(menu.map(({ entry, page }) => [entry.id, page]));
     const inMenu = new Set(menu.map((x) => x.page));
     for (const page of pageByOrigId.values()) if (page.vs.visible && !inMenu.has(page) && pageIds.has(page.id)) await page.set("visible", false);
     for (const { entry, page } of menu) {
@@ -1701,6 +1703,9 @@ export async function importWxr(
     : { count: 0, reviews: 0, customTaxClasses: [] };
   commentCount += productRes.reviews;
   const products = productRes.count;
+  if (products && fullSite && app.modules.get("starter.shop")) {
+    warnings.push(await t`Shop — check the introduction above the products and replace any sample text.`);
+  }
   const missingPages = new Set<number>(), missingMedia = new Set<number>(), missingUsers = new Set<number>();
   const hasAcfCont = !!app.modules.get("cms.cont.wp.acf");
   if (groups.length) {

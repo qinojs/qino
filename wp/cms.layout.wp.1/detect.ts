@@ -104,7 +104,7 @@ export function extractDesignFromHtml(html: string, baseUrl: string): DetectedDe
   let bodyClass = "";
   let logoUrl = "";
   let inLogoLink = false;
-  const menuLinks = new Set<string>();
+  const origin = URL.parse(baseUrl)?.origin, menuLinks = new Set<string>();
   const widgets: NonNullable<DetectedDesign["widgets"]> = [];
   let depth = 0, nav = 0, sidebar = 0, start = 0, heading = 0;
   let widget: typeof widgets[number] | undefined;
@@ -117,11 +117,11 @@ export function extractDesignFromHtml(html: string, baseUrl: string): DetectedDe
       if (name === "nav" && !nav) nav = depth;
       if (nav && name === "a" && attrs.href) {
         const url = URL.parse(attrs.href, baseUrl);
-        if (url && url.origin === URL.parse(baseUrl)?.origin) menuLinks.add(url.href);
+        if (url && url.origin === origin) menuLinks.add(url.href);
       }
       // Only plain text from the shared sidebar. Never copy forms, scripts or a snapshot of a live list.
-      const classes = (attrs.class ?? "").split(/\s+/);
       if (!sidebar && (attrs.id === "secondary" || attrs.id === "sidebar" || attrs.itemtype?.endsWith("/WPSideBar"))) sidebar = depth;
+      const classes = sidebar && attrs.class ? attrs.class.split(/\s+/) : [];
       if (sidebar && !widget && classes.includes("widget")) {
         start = depth;
         const kind = classes.find(c => c.startsWith("widget_"))?.slice(7) || "widget";
@@ -130,7 +130,7 @@ export function extractDesignFromHtml(html: string, baseUrl: string): DetectedDe
       }
       if (widget) {
         if (classes.includes("widget-title")) heading = depth;
-        if (depth !== start && !/^(?:h[1-6]|div|p|strong|b|i|em|span|br|small)$/.test(name) ||
+        if ((depth !== start && !/^(?:h[1-6]|div|p|strong|b|i|em|span|br|small)$/.test(name)) ||
           "hidden" in attrs || attrs["aria-hidden"] === "true" || attrs.style) plainText = false;
         if (name === "br" || name === "p") widget.text += "\n";
       }
@@ -153,7 +153,7 @@ export function extractDesignFromHtml(html: string, baseUrl: string): DetectedDe
     onclosetag(name) {
       if (widget && start === depth) {
         widget.title = widget.title.trim();
-        widget.text = plainText ? widget.text.trim().replace(/\s*\n\s*/g, "\n") : "";
+        widget.text = plainText ? widget.text.split("\n").map(line => line.trim()).filter(Boolean).join("\n") : "";
         widgets.push(widget);
         widget = undefined;
       }
