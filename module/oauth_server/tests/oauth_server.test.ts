@@ -148,15 +148,17 @@ test("oauth_server: protocol errors go back to the authentic client", async () =
 
 test("oauth_server: authorize asks for the core login, then for consent", async () => {
   const db = await makeDb();
-  const anon = await run(authorize, makeCtx(db, { path: "authorize", query: authQuery() }));
+  const guest = await makeCtx(db, { path: "authorize", query: authQuery() });
+  const anon = await run(authorize, guest);
   assertEquals(anon.status, 200);
+  assertEquals(guest.res.headers.get("X-Frame-Options"), "SAMEORIGIN");
   assertStringIncludes(anon.text, "name=core_login"); // the core logs the user in — this module never sees a password
   assertStringIncludes(anon.text, "Demo Client wants to access your account");
 
   const ctx = await makeCtx(db, { path: "authorize", query: authQuery(), userId: 1 });
   const consent = await run(authorize, ctx);
   assertStringIncludes(consent.text, "name=oauth_consent");
-  assertEquals(ctx.res.headers.get("X-Frame-Options"), "DENY");
+  assertEquals(ctx.res.headers.get("X-Frame-Options"), "SAMEORIGIN");
   assertStringIncludes(consent.text, "user@qino.test");
 });
 

@@ -21,6 +21,6 @@ Two releases can coexist on a page via the import map:
   ranges read once in the background). Cached per app for **5 min** for guests and **3 s** for
   signed-in users (off in dev mode).
 - `page(ctx, title, body, { status }?)` — renders a standalone, layout-free system page (e.g.
-  sign-in, unsubscribe) with `noindex, nofollow` and `Referrer-Policy: no-referrer`, then ends the
-  route via `Output`.
+  sign-in, unsubscribe) with `noindex, nofollow`, `Referrer-Policy: no-referrer` and
+  `X-Frame-Options: SAMEORIGIN`, then ends the route via `Output`.
 - `el.*` — HTML helpers for u2 elements (e.g. `el.time()`).
