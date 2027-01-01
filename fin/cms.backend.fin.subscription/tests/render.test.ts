@@ -10,7 +10,7 @@ import type { Ctx } from "@qino/qino";
 type Answer = { ok: boolean; message?: string };
 
 test("subscriptions are added, billed from the run, canceled, and deleted only unbilled", async () => {
-  await withFinApp(["fin.payment", "fin.invoice", "fin.subscription"], async (app) => {
+  await withFinApp(["fin.payment", "fin.invoice", "fin.subscription", "cms"], async (app) => {
     const node = backendNode(app, "/backend/subscriptions");
     const base = "http://qino.test/backend/subscriptions";
     const as = (run: (ctx: Ctx) => Promise<unknown>) => inRequest(app, base, run);
@@ -29,6 +29,8 @@ test("subscriptions are added, billed from the run, canceled, and deleted only u
     assertStringIncludes(card, "Hosting example.ch</a>");
     assertStringIncludes(card, "?id=");
     assertEquals(String(await as(() => backendRowWidget.usr(app, usr + 1, backendPage))), ""); // someone without any
+    const found = await as(() => api(node, { users: "muster" })) as { value: number }[];
+    assertEquals(found.map((u) => u.value), [usr]); // the customer is searched for
     let page = String(await as((ctx) => render(node, { ctx })));
     assertStringIncludes(page, "Hosting example.ch");
     assertStringIncludes(page, "data-action=bill");

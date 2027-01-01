@@ -96,6 +96,22 @@ test("domains: one is added, changed, linked, unlinked and removed; refusals com
   });
 });
 
+test("domains: the customer is searched for, \"Ours\" among them; only the chosen one is in the page", async () => {
+  await withFinApp([...FIN, "cms"], async (app) => {
+    const node = backendNode(app, "/backend/domains");
+    const anna = await customer(app, "Anna AG"), bert = await customer(app, "Bert GmbH");
+    await save(app, "anna.ch", { usrId: anna });
+    const find = (users: string) => inRequest(app, BASE, () => api(node, { users })) as Promise<{ value: number; label: string }[]>;
+    assertEquals((await find("Bert")).map((u) => [u.value, u.label]), [[bert, "Bert GmbH"]]); // a company without a person
+    assertEquals((await find("our")).map((u) => u.value), [OURS]);
+    const all = (await find("")).map((u) => u.value);
+    assert(all[0] === OURS && all.includes(anna) && all.includes(bert));
+    const page = String(await inRequest(app, `${BASE}?id=anna.ch`, (ctx) => render(node, { ctx })));
+    assertStringIncludes(page, `<option value="${anna}" selected>Anna AG`);
+    assert(!page.includes("Bert GmbH"));
+  });
+});
+
 test("domains: an alias's page offers no customer and no host — they are its domain's — but its own subscriptions to link", async () => {
   await withFinApp(FIN, async (app) => {
     const node = backendNode(app, "/backend/domains");

@@ -3,7 +3,11 @@ import { initNode } from "@qino/m/cms/pub/js/cms.js";
 import { finPanel } from "../../cms.backend.fin/pub/panel.js";
 
 initNode("backend.fin.hosting", (el) => {
-  const { execute, fields } = finPanel(el);
+  const { node, execute, fields } = finPanel(el);
+
+  customElements.whenDefined("u2-combobox").then(() => {
+    for (const box of el.querySelectorAll("[data-customer]")) box.source = (users, options) => node.api.post({ users }, options);
+  });
 
   /** A source's fields (the `<template>` after the button) in a dialog; saved on OK. */
   const editSource = async (button) => {

@@ -351,20 +351,12 @@ function selectedChannel(rows: Row[], reachable: Channel[]): string | undefined 
   return reachable.some((c) => c.name === latest) ? latest : reachable[0]?.name;
 }
 
-async function userCard(node: Node, url: URL, usrId: number) {
-  const app = node.app;
-  const users = await app.db.query`
-    SELECT u.id, u.username, u.given_name, u.family_name
-    FROM usr u
-    ORDER BY u.family_name, u.given_name, u.username, u.id`;
+function userCard({ app }: Node, url: URL, usrId: number) {
   return html.async`<div class=u2-card>
     <div class=-head>${app.t`User`}</div>
     <form class=-body method=get action="${url.pathname}">
       ${hidden(url, ["usr", "msg"])}
-      <select name=usr>
-        <option value="">${app.t`All messages`}</option>
-        ${users.map((row) => html`<option value="${row.id}"${Number(row.id) === usrId ? " selected" : ""}>${userName(row)}</option>`)}
-      </select>
+      <cms-user-input name=usr value="${usrId || ""}" placeholder="${app.t`All messages`}" aria-label="${app.t`User`}"></cms-user-input>
       <button>${app.t`Open`}</button>
     </form>
   </div>`;

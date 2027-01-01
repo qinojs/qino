@@ -1,5 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { contactOwner, getCtx } from "@qino/qino";
+import { searchUsers } from "@qino/qino/cms";
+import { backend } from "@qino/qino/cms.backend";
 
 import type { Node } from "@qino/qino/cms";
 
@@ -15,8 +17,18 @@ async function requireMemberToManageMembers(grpId: number) {
   return { error: await getCtx().app.t`You are not a member of this group and cannot manage its members.` };
 }
 
+/** Whom one may add: all users, if the page listing them is open to one, else only those one may see. */
+const findUsers = async (node: Node, search: string) =>
+  searchUsers(search, { all: !!(await backend.toModuleUrl(node, "cms.backend.users"))({}) });
+
 export default async function (node: Node, vars: any): Promise<any> {
   const db = node.app.db;
+
+  if ("users" in vars) {
+    const search = String(vars.users).trim(), users = await findUsers(node, search);
+    // somebody else can be added by their whole address; whether there is an account shows only then
+    return !users.length && /^\S+@\S+\.\S+$/.test(search) ? [{ value: search, label: search }] : users;
+  }
 
   if ("delete" in vars) {
     await db.table("grp").delete(vars.delete);
@@ -25,7 +37,8 @@ export default async function (node: Node, vars: any): Promise<any> {
 
   if ("save" in vars) {
     const name = String(vars.name ?? "");
-    if (name !== "name" && name !== "type") return false;
+    if (!["name", "type", "members_visible"].includes(name)) return false;
+    if (name === "members_visible" && !getCtx().user?.superuser) return false;
     const grp = await db.table("grp").get(vars.save);
     if (!grp) return false;
     await grp.$set({ [name]: vars.value });
@@ -38,6 +51,7 @@ export default async function (node: Node, vars: any): Promise<any> {
     if (!grpId || !usrId) return false;
     const denied = await requireMemberToManageMembers(grpId);
     if (denied) return denied;
+    if (vars.add && !(await findUsers(node, String(usrId))).some((usr) => usr.value === usrId)) return false;
     if (vars.add) await db.table("usr_grp").ensure({ grp_id: grpId, usr_id: usrId });
     else await db.table("usr_grp").delete({ grp_id: grpId, usr_id: usrId });
     return 1;

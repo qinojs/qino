@@ -1,5 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { AccessError, ApiError, FileTransformer, getCtx, hee, html, sql, sqlSearch, unixTime } from "@qino/qino";
+import { imageUrl } from "@qino/qino/user.image";
 
 import { cms } from "./lib/CMS.ts";
 import { ADMIN } from "./lib/access.ts";
@@ -247,6 +248,28 @@ export const cleanRequest = (v: string): string => String(v ?? "").trim().replac
 export async function requestUsed(v: string): Promise<boolean> {
     v = cleanRequest(v);
     return !!await getCtx().app.db.one`SELECT 1 FROM page_redirect WHERE request = ${v} UNION ALL SELECT 1 FROM page_url WHERE url = ${v} LIMIT 1`;
+}
+
+/**
+ * Users by name, organization, address or id, as u2-combobox reads them, only whom the requester may see: who is in
+ * a group with them whose `members_visible` is on. `all` is for a page on which one may deal with everyone; superusers
+ * stay out of it, except for superusers.
+ */
+export async function searchUsers(search: string, { all = false } = {}): Promise<{ value: number; label: string; description: string; image?: string }[]> {
+    const ctx = getCtx(), { app } = ctx, me = ctx.userId;
+    const { where, order } = sqlSearch(search, ["u.given_name", "u.family_name", "u.username", "u.organization"], { exact: ["u.id"] });
+    const seen = ctx.user?.superuser ? sql`${true}` : sql`(${all ? sql`u.superuser = ${false} OR` : sql``} u.id = ${me} OR u.id IN (
+        SELECT other.usr_id FROM usr_grp mine JOIN grp ON grp.id = mine.grp_id AND grp.members_visible = ${true}
+        JOIN usr_grp other ON other.grp_id = grp.id WHERE mine.usr_id = ${me}))`;
+    const images = app.modules.linked("user.image");
+    const rows = await app.db.query`
+        SELECT u.id, u.given_name, u.family_name, u.username, u.organization FROM usr u
+        WHERE ${seen} AND (${where} OR u.id IN (SELECT usr_id FROM usr_contact WHERE ${sqlSearch(search, ["address"]).where}))
+        ORDER BY ${order}, u.id LIMIT 20`;
+    return Promise.all(rows.map(async ({ id, given_name, family_name, username, organization }) => {
+        const [label = "#" + id, ...more] = [[given_name, family_name].filter(Boolean).join(" "), organization, username].filter(Boolean).map(String);
+        return { value: Number(id), label, description: more.reverse().join(" · "), image: images && await imageUrl(app, Number(id), 80) };
+    }));
 }
 
 /** Pages by title or id, as u2-combobox reads them; `description` is where the page lies: "Superuser › Security". */

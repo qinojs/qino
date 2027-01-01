@@ -1,4 +1,5 @@
 import { errMsg } from "@qino/qino";
+import { searchUsers } from "@qino/qino/cms";
 import { parseAmount } from "@qino/qino/cms.backend.fin";
 import { mainCurrency } from "@qino/qino/fin";
 import { bill, cancel, plan, plans, remove, removePlan, subscribe, update } from "@qino/qino/fin.subscription";
@@ -23,6 +24,7 @@ function termsOf(v: Record<string, string>, fallbackCurrency = "") {
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
   const app = node.app;
   const t = app.t;
+  if ("users" in vars) return searchUsers(String(vars.users), { all: true });
   // the plan's currency, for a price typed without one; else the main one
   const currencyOf = async (planId: unknown) =>
     String((await plans(app)).find((p) => Number(p.id) === Number(planId))?.currency ?? await mainCurrency(app) ?? "");

@@ -1,10 +1,12 @@
 import { errMsg } from "@qino/qino";
+import { searchUsers } from "@qino/qino/cms";
 import { channel } from "@qino/qino/messaging";
 
 import type { Node } from "@qino/qino/cms";
 
 /** Node access is the permission — replies are limited to an existing user. */
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
+  if ("users" in vars) return searchUsers(String(vars.users), { all: true });
   if (!vars.reply) return null;
   const app = node.app;
   const t = app.t;

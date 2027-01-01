@@ -47,7 +47,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
     node.page().then((p) => p.url()),
     subscriptions(app, usrFilter),
     plans(app),
-    db.query`SELECT id, given_name, family_name, organization FROM usr ORDER BY family_name, given_name`,
+    db.query`SELECT id, given_name, family_name, organization FROM usr WHERE id IN (SELECT usr_id FROM subscription)`,
     horizon(app),
     mainCurrency(app),
     rowLinks(node, "cms.backend.fin.party"),
@@ -95,8 +95,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
     <div class=-head>${t`New subscription`}</div>
     <form class=u2-stack data-subscribe>
       <u2-fields>
-        ${t`Customer`} <select name=usrId required><option value="">—${users.map((u) =>
-          html`<option value="${u.id}"${selected(Number(u.id) === usrFilter)}>${nameOf(u)}`)}</select>
+        ${t`Customer`} <cms-user-input name=usrId required value="${usrFilter}" aria-label="${t`Customer`}"></cms-user-input>
         ${t`Plan`} <select name=planId><option value="">—${catalog.map((p) =>
           html`<option value="${p.id}">${p.name}`)}</select>
         ${t`What`} <input name=name placeholder="${t`with a plan: the detail, e.g. example.ch`}">

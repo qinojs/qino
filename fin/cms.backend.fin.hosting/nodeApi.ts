@@ -1,6 +1,7 @@
 import { errMsg } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
-import { KINDS, link, prune, remove, removeSource, save, saveSource, sync, unlink } from "@qino/qino/fin.hosting";
+import { searchUsers } from "@qino/qino/cms";
+import { KINDS, link, OURS, prune, remove, removeSource, save, saveSource, sync, unlink } from "@qino/qino/fin.hosting";
 
 import type { Node } from "@qino/qino/cms";
 
@@ -8,6 +9,12 @@ import type { Node } from "@qino/qino/cms";
  *  fin.hosting (no domain, an alias of an alias, held) comes back as the message. */
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
   const app = node.app, t = app.t, self = async () => (await node.page()).url();
+  // whose a domain may be: "Ours", or a user
+  if ("users" in vars) {
+    const search = String(vars.users).trim(), label = await t`Ours`;
+    const found = await searchUsers(search, { all: true });
+    return label.toLowerCase().includes(search.toLowerCase()) ? [{ value: OURS, label }, ...found] : found;
+  }
   try {
     if (vars.save) {
       const v = vars.save as Record<string, string>;

@@ -261,6 +261,7 @@ const OPTIONAL = new Set([
   "cms.frontend/plugin.ts -> fileEditor", // editorUrl: "open this file", if an editor is configured
   "cms.layout.deck.1/plugin.ts -> fileEditor",
   "cms.layout.standard.1/plugin.ts -> fileEditor",
+  "cms/api-exports.ts -> user.image", // the users' images in a search, guarded by modules.linked("user.image")
   "cms.layout.backend/plugin.ts -> user.image", // the user's image in the toolbar, guarded by modules.linked("user.image")
 ]);
 

@@ -33,14 +33,15 @@ initNode("backend.groups", (el) => {
     const field = e.target.closest(".-detail [name]");
     const id = field && itemId(field);
     if (!id) return;
-    node.api.post({ save: id, name: field.name, value: field.value });
+    node.api.post({ save: id, name: field.name, value: field.type === "checkbox" ? field.checked : field.value });
   });
 
-  // detail: add member by email
+  // detail: add a member, found by name or known by the address
   const addForm = el.querySelector("[data-add-member]");
   addForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const r = await node.api.post({ add_email: itemId(addForm), email: addForm.email.value });
-    await onMemberResult(r, () => cms.reloadNode(nid));
+    const grp = itemId(addForm), usr = addForm.usr.value;
+    const r = await node.api.post(usr.includes("@") ? { add_email: grp, email: usr } : { set_usr: grp, usr_id: usr, add: 1 });
+    await onMemberResult(r, () => cms.reloadNode(nid, { id: grp }));
   });
 });

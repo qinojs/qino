@@ -18,7 +18,7 @@ type Answer = { ok: boolean; message?: string; url?: string };
 type As = (url: string, run: (ctx: Ctx) => Promise<unknown>) => Promise<unknown>;
 
 const withApp = (fn: (app: App, as: As, node: Node) => Promise<void>) =>
-  withFinApp(FIN, async (app) => {
+  withFinApp([...FIN, "cms"], async (app) => {
     await app.settings["fin.payment.qrbill"].iban("CH44 3199 9123 0008 8901 2");
     await fn(app, (url, run) => inRequest(app, url, run), backendNode(app, "/backend/invoices"));
   });
@@ -142,7 +142,9 @@ test("a user is picked and gives the invoice their name, address and language", 
     }));
     const draft = Number(await create(app, { currency: "CHF", lines: [], usrId: id }));
     const page = String(await as(`http://qino.test/?id=${draft}`, (ctx) => render(node, { ctx })));
-    assertStringIncludes(page, `<option value="${id}" selected>Anna Muster, Muster AG`);
+    assertStringIncludes(page, `name=usrId data-user value="${id}"`);
+    const found = await as("http://qino.test/", () => api(node, { users: "muster" })) as { value: number }[];
+    assertEquals(found.map((u) => u.value), [id]); // the customer is searched for
     assertEquals(await as("http://qino.test/", () => api(node, { usr: String(id) })), {
       name: "Muster AG", streetAddress: "Seeweg 2", postalCode: "3000", addressLocality: "Bern",
       addressRegion: "", addressCountry: "CH", lang: "de",

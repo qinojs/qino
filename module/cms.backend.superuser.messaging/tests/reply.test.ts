@@ -73,7 +73,7 @@ test("messaging detail replies to the selected user's Telegram chat", async () =
     };
     const normal = await render("http://qino.test/de/backend/superuser/nachrichten?usr=1");
     assertStringIncludes(normal, 'action="/de/backend/superuser/nachrichten"');
-    assertStringIncludes(normal, '<option value="1" selected>');
+    assertStringIncludes(normal, '<cms-user-input name=usr value="1"');
     assertStringIncludes(normal, "data-reply");
     assertStringIncludes(normal, "class=-chat");
     assertStringIncludes(normal, 'class="-platform"');
@@ -115,7 +115,7 @@ test("messaging detail replies to the selected user's Telegram chat", async () =
     assertStringIncludes(editmode, 'action="/"');
     assertStringIncludes(editmode, 'name="cmspid" value="410"');
     assertStringIncludes(editmode, 'name="lang" value="de"');
-    assertStringIncludes(editmode, '<option value="1" selected>');
+    assertStringIncludes(editmode, '<cms-user-input name=usr value="1"');
   } finally {
     globalThis.fetch = original;
     await db.close();

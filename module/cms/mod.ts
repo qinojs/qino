@@ -6,6 +6,6 @@ export { addUiStyles, uiModule } from "./lib/ui.ts";
 export { postedVars } from "./lib/postedVars.ts";
 export { describeChange } from "./lib/nodeChanged.ts";
 export type { ThumbSize } from "./api-exports.ts";
-export { cleanRequest, requestUsed, thumb, thumbUrl, THUMB_SIZES } from "./api-exports.ts";
+export { cleanRequest, requestUsed, searchUsers, thumb, thumbUrl, THUMB_SIZES } from "./api-exports.ts";
 export * from "./lib/access.ts";
 export { policyCss, policyOf, sanitizeHtml } from "./lib/sanitize.ts";

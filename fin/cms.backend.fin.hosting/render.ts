@@ -17,14 +17,19 @@ export function render(node: Node, { ctx }: { ctx: Ctx }): Promise<HtmlString> {
   return name ? detail(node, name) : overview(node, url);
 }
 
+/** Those who have a domain. */
 const customers = (app: App) =>
-  app.db.query`SELECT id, given_name, family_name, organization FROM usr ORDER BY organization, family_name, given_name`;
+  app.db.query`SELECT id, given_name, family_name, organization FROM usr WHERE id IN (SELECT usr_id FROM fin_hosting_domain)`;
 
-/** The customers to choose from, and "Ours" (`OURS`); `empty` stands for none. */
-function customerSelect(app: App, users: Row[], current: unknown, empty: string | Promise<string>, name = "usrId") {
-  const is = (id: unknown) => current != null && current !== "" && Number(id) === Number(current);
-  return html.async`<select name=${name}><option value="">${empty}<option value=${OURS}${selected(is(OURS))}>${app.t`Ours`}${users.map((u) =>
-    html`<option value="${u.id}"${selected(is(u.id))}>${nameOf(u)}`)}</select>`;
+/** A customer, searched for (`{ users }` of the node api), or "Ours" (`OURS`); `empty` stands for none. */
+async function customerSelect(app: App, current: unknown, empty: string | Promise<string>, name = "usrId") {
+  const id = current == null || current === "" ? undefined : Number(current);
+  const user = id ? await app.db.row`SELECT id, given_name, family_name, organization FROM usr WHERE id = ${id}` : undefined;
+  return html.async`<u2-combobox data-customer><select name=${name} aria-label="${app.t`Customer`}">
+    <option value="">${empty}
+    <option value=${OURS}${selected(id === OURS)}>${app.t`Ours`}
+    ${user ? html`<option value="${user.id}" selected>${nameOf(user)}` : ""}
+  </select></u2-combobox>`;
 }
 
 /** Whose a domain is: its customer, linked; "Ours"; or nothing yet. */
@@ -149,7 +154,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
       <button data-prune style="margin-left:auto" u2-confirm="${t`Remove every domain without subscription, alias, hosting or registrar sync?`}">${t`Remove unlinked`}</button></div>
     <form action="${pageUrl}">${backend.toFields(pageUrl)}
       <input type=search name=search value="${search}" placeholder="${t`Domain`}">
-      ${customerSelect(app, users, usr, t`All customers`, "usr")}
+      ${customerSelect(app, usr, t`All customers`, "usr")}
       <button>${t`Filter`}</button>
     </form>
     ${rows.length ? html.async`<div style="overflow:auto; max-height:70vh; padding:0">
@@ -176,7 +181,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
     <form class=u2-stack data-save>
       <u2-fields>
         ${t`Domain`} <input name=name required placeholder="example.ch">
-        ${t`Customer`} ${customerSelect(app, users, usr, "—")}
+        ${t`Customer`} ${customerSelect(app, usr, "—")}
         ${t`Alias of`} ${aliasSelect(all, "")}
         ${placeFields(app, undefined)}
       </u2-fields>
@@ -221,7 +226,7 @@ async function detail(node: Node, name: string): Promise<HtmlString> {
     <div class=-head><a href="${pageUrl}">${t`Domains`}</a> › ${d.name}</div>
     <form data-save="${d.name}">
       <u2-fields>
-        ${d.alias_of ? "" : html.async`${t`Customer`} ${customerSelect(app, users, d.usr_id, "—")}`}
+        ${d.alias_of ? "" : html.async`${t`Customer`} ${customerSelect(app, d.usr_id, "—")}`}
         ${t`Alias of`} ${aliasSelect(all, d.alias_of, String(d.name))}
         ${placeFields(app, d)}
       </u2-fields>

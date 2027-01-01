@@ -1,5 +1,6 @@
 import { errMsg } from "@qino/qino";
 import { backend } from "@qino/qino/cms.backend";
+import { searchUsers } from "@qino/qino/cms";
 import { fileOf, parseAmount, sourceOf } from "@qino/qino/cms.backend.fin";
 import { partyOf } from "@qino/qino/fin";
 import {
@@ -20,6 +21,7 @@ const ADDRESS = ["streetAddress", "postalCode", "addressLocality", "addressRegio
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
   const app = node.app;
   const t = app.t;
+  if ("users" in vars) return searchUsers(String(vars.users), { all: true });
   const pageUrl = async (params: Record<string, unknown>) => backend.toUrl(await (await node.page()).url(), params);
   try {
     if (vars.create) {

@@ -236,9 +236,8 @@ async function editor(node: Node, row: Row) {
   const languages = app.languages.all;
   const lang = languages.includes(String(row.lang)) ? String(row.lang) : app.languages.def;
   // its buttons are type=button: in the form, a submit button acts on click before u2-confirm has asked
-  const [term, users, items, preview, pageUrl, rate, vatID, accounts] = await Promise.all([
+  const [term, items, preview, pageUrl, rate, vatID, accounts] = await Promise.all([
     app.settings["fin.invoice"].term,
-    app.db.query`SELECT id, given_name, family_name, organization FROM usr ORDER BY family_name, given_name`,
     lines(app, id),
     row.direction === "in" ? "" : document(app, id).catch((e) => `<p>${hee(e.message)}</p>`),
     node.page().then((page) => page.url()),
@@ -271,8 +270,7 @@ async function editor(node: Node, row: Row) {
         ? html.async`${t`Due`} <input type=date name=due value="${row.due}">`
         : html.async`${t`Payment term (days)`}
           <input type=number name=term min=0 value="${row.term}" placeholder="${term}">`}
-      ${t`User`} <select name=usrId data-user><option value="">—${users.map((u) => html`<option value="${u.id}"${
-        Number(u.id) === Number(row.usr_id) ? " selected" : ""}>${userLabel(u)}`)}</select>
+      ${t`User`} <cms-user-input name=usrId data-user value="${row.usr_id}" aria-label="${t`User`}"></cms-user-input>
       ${t`Language`} <select name=lang>${languages.map((l) =>
         html`<option${l === lang ? " selected" : ""}>${l}`)}</select>
       ${t`Name`} <input name=name value="${party.name}">

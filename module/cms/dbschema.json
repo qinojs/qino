@@ -277,6 +277,11 @@
             "minimum": 1,
             "maximum": 3,
             "x-index": true
+          },
+          "members_visible": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether the members find each other when they search for users"
           }
         }
       }

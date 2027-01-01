@@ -1,9 +1,11 @@
-/* Form fields that choose a page, as tags, so a settings schema can name them too:
+/* Form fields that choose a page or a user, as tags, so a settings schema can name them too:
      <cms-page-input name=startPage value=146>   a page and nothing else, shown by its title
      <cms-link-input name=url value=…>           a page (its id) or any address
+     <cms-user-input name=usr value=7>           a user, in a node whose api answers { users: query } (searchUsers())
      { type: "integer", "x-html": { tag: "cms-page-input" } }
    Each holds a <u2-combobox> around a native field, which has the name and the value and fires `input` and
    `change`. `value` of the tag reads and sets it. Needs js: without it there is nothing to search with. */
+import { api } from '@qino/pub/api.js';
 import { ctx } from '@qino/pub/qino.js';
 
 // what belongs to the native field; the rest (class, style, data-*) stays on the tag
@@ -16,7 +18,7 @@ class LinkInput extends HTMLElement {
     if (this.#field) return; // moved
     const { value } = this, { customElementRegistry } = this.getRootNode();
     const tmp = document.createElement('div', { customElementRegistry }); // not connected: complete before the combobox starts
-    tmp.innerHTML = `<u2-combobox src="${ctx.appUrl}api/cms/nodes?q={query}">${this.constructor.field}</u2-combobox>`;
+    tmp.innerHTML = `<u2-combobox src="${this.constructor.src}">${this.constructor.field}</u2-combobox>`;
     const field = this.#field = tmp.firstChild.firstChild;
     for (const name of FIELD_ATTRS) {
       if (!this.hasAttribute(name)) continue;
@@ -37,6 +39,7 @@ class LinkInput extends HTMLElement {
     }
   }
 
+  get form() { return this.#field?.form ?? null; } // as native fields have it: <u2-fields> knows a field by it
   get value() { return this.#field?.value ?? this.getAttribute('value') ?? ''; }
   set value(value) {
     const field = this.#field;
@@ -50,14 +53,26 @@ class LinkInput extends HTMLElement {
     field.parentNode.sync?.();
   }
   static field = '<input>';
+  static src = ctx.appUrl + 'api/cms/nodes?q={query}';
 }
 class PageInput extends LinkInput {
   static field = '<select><option value=""></option></select>'; // the empty one: it can be cleared
+}
+/** Whom one may see depends on the page, so the node around it is asked. */
+class UserInput extends PageInput {
+  static src = '';
+  async connectedCallback() {
+    super.connectedCallback();
+    const node = api.cms.node(this.closest('[qcms-id]').getAttribute('qcms-id'));
+    await (this.getRootNode().customElementRegistry ?? customElements).whenDefined('u2-combobox');
+    this.firstChild.source = (users, options) => node.api.post({ users }, options);
+  }
 }
 
 /** Define the tags where they are to be used: a shadow root may have a registry of its own. */
 export function defineInputs(registry) {
   registry.define('cms-link-input', LinkInput);
   registry.define('cms-page-input', PageInput);
+  registry.define('cms-user-input', UserInput);
 }
 defineInputs(customElements);

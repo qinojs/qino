@@ -17,9 +17,9 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
   await backend.uninstall(app, name);
 }
 
-function render(node: Node, { ctx }: { ctx: Ctx }) {
-  const id = backend.id(ctx.req.url.toURL());
-  return id ? renderDetail(node, id) : renderOverview(node, ctx);
+function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: Record<string, unknown> }) {
+  const id = backend.id(ctx.req.url.toURL(), vars);
+  return id ? renderDetail(node, id, ctx) : renderOverview(node, ctx);
 }
 
 async function renderOverview(node: Node, ctx: Ctx) {
@@ -88,7 +88,7 @@ async function renderOverview(node: Node, ctx: Ctx) {
 </div>`;
 }
 
-async function renderDetail(node: Node, id: number) {
+async function renderDetail(node: Node, id: number, ctx: Ctx) {
   const { t, db } = node.app;
 
   const vs = await db.row`SELECT * FROM grp WHERE id = ${id}`;
@@ -124,6 +124,9 @@ async function renderDetail(node: Node, id: number) {
         <tr>
           <th> ${t`Type`}:
           <td> <input name=type value="${vs.type}">
+        <tr>
+          <th> ${t`Members see each other`}:
+          <td> <input type=checkbox name=members_visible ${vs.members_visible ? "checked" : ""} ${ctx.user?.superuser ? "" : "disabled"}>
       </table>
     </div>
   </div>
@@ -135,7 +138,7 @@ async function renderDetail(node: Node, id: number) {
     </table>
     ${canManage
       ? html.async`<form class=-body data-add-member>
-      <input type=email name=email placeholder="${t`Email`}..." required>
+      <cms-user-input name=usr placeholder="${t`Name or whole email address`}" aria-label="${t`User`}" required></cms-user-input>
       <button>${t`add`}</button>
     </form>`
       : html.async`<div class=-body>${t`You can only add users to groups you are a member of yourself.`}</div>`}
