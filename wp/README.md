@@ -48,7 +48,7 @@ The backend and WXR API pause before hiding a previously imported product becaus
 - **Blogging & Community**: `cms.cont.wp.blog`, `wp.comments`, `cms.cont.wp.comments`, `cms.backend.cms.wp_comments`, `cms.cont.wp.author`, `cms.cont.wp.reactions`
 - **Editorial & Content Modeling**: `wp.workflow`, `cms.backend.cms.wp_posts`, `wp.acf`, `cms.backend.cms.wp_acf`, `cms.cont.wp.acf`, `wp.taxonomy`, `cms.cont.wp.taxonomy`, `cms.backend.cms.wp_taxonomy`, `cms.backend.cms.wp_translations`
 - **SEO & Redirects**: `wp.seo`, `cms.backend.cms.wp_seo_audit`, `wp.redirects`, `cms.backend.cms.wp_redirects`, `cms.cont.wp.breadcrumb`
-- **Content Blocks**: `cms.cont.video.embed` (from the standard store), `cms.cont.wp.code`, `cms.cont.wp.callout`, `cms.cont.wp.share`, `cms.cont.wp.menu`, `cms.cont.wp.reusable`, `cms.cont.wp.darkmode`, `cms.cont.wp.register`
+- **Content Blocks**: `cms.cont.video.embed` (from the standard store), `cms.cont.wp.code`, `cms.cont.wp.callout`, `cms.cont.wp.share`, `cms.cont.wp.menu`, `cms.cont.wp.reusable`, `cms.cont.wp.darkmode`, `cms.cont.wp.register` (needs a mail sender: the account is created by the link it mails)
 - **Access, Performance & Compliance**: `wp.password`, `wp.maintenance`, `wp.consent`
 - **Media, Migration, Backup & Webhooks**: `wp.media`, `cms.backend.cms.wp_media`, `wp.import`, `cms.backend.cms.wp_import`, `cms.backend.system.wp_backup`, `wp.webhooks`, `cms.backend.system.wp_webhooks`
 - **Shop Extras (optional)**: `wp.shop_extras`, `cms.cont.wp.reviews`

@@ -1,7 +1,9 @@
-import { html, sql, unixTime } from "@qino/qino";
+import { html, sql } from "@qino/qino";
 import { cmsCtx } from "@qino/qino/cms";
 import { jsonLd } from "@qino/qino/seo";
 import { el } from "@qino/qino/u2";
+
+import { submitReview } from "../wp.shop_extras/mod.ts";
 
 import type { Ctx } from "@qino/qino";
 import type { Node } from "@qino/qino/cms";
@@ -22,17 +24,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const target = isProduct ? req : page;
   let notice = "";
 
-  if (vars.wp_review_submit && typeof vars.author_name === "string" && vars.author_name.trim()) {
-    const rating = Math.min(5, Math.max(1, Math.round(Number(vars.rating) || 5)));
-    await db.table("wp_product_review").insert({
-      product_id: target.id,
-      usr_id: ctx.user?.id ?? 0,
-      author_name: vars.author_name.trim().slice(0, 120),
-      rating,
-      comment: String(vars.comment ?? "").trim().slice(0, 2000),
-      approved: false,
-      created: unixTime(),
-    });
+  // Honeypot check
+  if (vars.wp_review_submit && typeof vars.author_name === "string" && vars.author_name.trim() && !vars.website) {
+    await submitReview(ctx, target.id, { author: vars.author_name, rating: Number(vars.rating) || 5, comment: String(vars.comment ?? "") });
     notice = await t`Thank you! Your review is awaiting moderation.`;
   }
   const approve = edit && Number(vars.approve_review);
@@ -83,6 +77,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     <div class=-list>${items}</div>
     <form method=post class=-form>${fields}
       <h4>${t`Write a review`}</h4>
+      <div style="display:none"><label>Website <input name=website tabindex=-1 autocomplete=off></label></div>
       <div class=-grid>
         <label>${t`Name`} <input name=author_name required></label>
         <label>${t`Rating`} <select name=rating><option value=5>★★★★★ (5)</option><option value=4>★★★★☆ (4)</option><option value=3>★★★☆☆ (3)</option><option value=2>★★☆☆☆ (2)</option><option value=1>★☆☆☆☆ (1)</option></select></label>

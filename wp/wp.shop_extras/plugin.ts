@@ -1,8 +1,10 @@
-import { Access, ApiError, fs, s, sql, unixTime } from "@qino/qino";
+import { Access, ApiError, fs, s, sql } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
 import { listen, refOf } from "@qino/qino/cms.shop";
 import { print } from "@qino/qino/fin.invoice";
 import { send } from "@qino/qino/messaging.email";
+
+import { submitReview } from "./mod.ts";
 
 import type { ApiTree, App, Ctx, Sql } from "@qino/qino";
 import type { Order } from "@qino/qino/cms.shop";
@@ -95,17 +97,8 @@ export const api: ApiTree = {
           comment: s.optional(s.string()),
         }),
         execute: async ({ productId, author_name, rating, comment }: { productId: number; author_name: string; rating: number; comment?: string }, ctx: Ctx) => {
-          const cleanAuthor = author_name.trim().slice(0, 120);
-          if (!cleanAuthor) throw new ApiError(422, "Author name is required.");
-          const id = await ctx.app.db.table("wp_product_review").insert({
-            product_id: productId,
-            usr_id: ctx.user?.id ?? 0,
-            author_name: cleanAuthor,
-            rating: Math.min(5, Math.max(1, Math.round(rating))),
-            comment: (comment ?? "").trim().slice(0, 2000),
-            approved: false,
-            created: unixTime(),
-          });
+          if (!author_name.trim()) throw new ApiError(422, "Author name is required.");
+          const id = await submitReview(ctx, productId, { author: author_name, rating, comment });
           return { id, approved: false };
         },
       },

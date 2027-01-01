@@ -12,10 +12,11 @@ const { name } = manifest;
 const SKIP_TABLES = new Set([
   "sess", "log", "log_url", "log_ip", "log_user_agent",
   "usr", "client", "api_key", "oauth_token", "oauth_client", "usr_auth_factor", "usr_auth_attempt", "ticket", "qg_setting",
-  "oauth_provider", "oauth_grant", "usr_contact_verification", "webauthn_challenge", "webpush_subscription",
+  "oauth_provider", "oauth_grant", "usr_contact_verification", "webauthn_challenge", "webauthn_credential", "webpush_subscription",
   "ai_provider", "ai_proxy_client", "reporting_instance", "fin_hosting_source",
   "wp_webhook", "wp_page_password", "wp_preview_token",
 ]);
+const SECRET = /token|secret|password/; // columns left out of the tables that stay
 
 export async function install({ app }: { app: App }): Promise<void> {
   await backend.install(app, name, { en: "Site Backup", de: "Site-Backup" });
@@ -31,7 +32,8 @@ const exportable = (app: App) => Object.keys(app.db.tables).filter((n) => !SKIP_
 export async function createJsonSnapshot(app: App): Promise<{ created: number; tables: Record<string, unknown[]> }> {
   const tables: Record<string, unknown[]> = {};
   for (const table of exportable(app)) {
-    tables[table] = await app.db.query`SELECT * FROM ${sql.id(table)}`;
+    const rows = await app.db.query`SELECT * FROM ${sql.id(table)}`;
+    tables[table] = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => !SECRET.test(column))));
   }
   return { created: unixTime(), tables };
 }

@@ -43,8 +43,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     if (!ctx) return;
     const pageId = async () => (await e.node.page()).id;
 
-    // 1. Pending review pages remain hidden from public visitors even if page.access was toggled (cached per App).
-    if (e.access === 1 && !e.user) {
+    // 1. Pending review pages remain hidden from everyone who only reads, even if page.access was toggled (cached per App).
+    if (e.access === 1) {
       const pending = await getPendingPageIds(app);
       if (pending.size && pending.has(await pageId())) e.access = 0;
     }

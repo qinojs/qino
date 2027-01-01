@@ -1,10 +1,12 @@
 {
   "name": "cms.cont.wp.register",
-  "description": "Public user self-registration form with honeypot, optional admin approval, and automatic group assignment.",
+  "description": "Public user self-registration form with confirmed email, honeypot, optional admin approval, and automatic group assignment.",
   "dependencies": [
     "core",
     "cms",
-    "auth"
+    "auth",
+    "messaging.email",
+    "ticket"
   ],
   "files": [
     "locale/de.json",

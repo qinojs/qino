@@ -7,7 +7,7 @@ import type { ApiTree, App, Ctx, Row } from "@qino/qino";
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
 const WATCHED_TABLES = new Set(["page", "form_entry", "usr", "shop_order"]);
-const SENSITIVE_KEY = /^(pw|password|password_hash|salt|token|secret|api_key|reset_token|totp_secret|session|hash)$/i;
+const SENSITIVE_KEY = /pw|pass|salt|token|secret|hash|session|api_?key/i;
 const activeHooksCache = new WeakMap<App, Promise<Row[]>>();
 
 /** Strip credentials/secrets from row payloads before sending them to external webhooks. */
@@ -59,9 +59,9 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 export const api: ApiTree = {
   hooks: {
     get: {
-      description: "List configured outgoing webhooks",
+      description: "List configured outgoing webhooks, without their secrets",
       access: Access.SUPERUSER,
-      execute: (_args: unknown, ctx: Ctx) => ctx.app.db.query`SELECT * FROM wp_webhook ORDER BY id DESC`,
+      execute: (_args: unknown, ctx: Ctx) => ctx.app.db.query`SELECT id, name, url, events, active, last_status, last_error, last_at FROM wp_webhook ORDER BY id DESC`,
     },
     post: {
       description: "Create an outgoing webhook",

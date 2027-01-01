@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { App, fs, getCtx, runAs, sql } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
+import { setTransport } from "@qino/qino/messaging.email";
 import { assert, assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
 import { cms as menuBlock } from "../cms.cont.wp.menu/plugin.ts";
@@ -170,17 +171,35 @@ test("wp_taxonomy: terms that are each other's parent stay listed", async () => 
   });
 });
 
-test("wp.register: the new account is reachable at its address", async () => {
+test("wp.register: the account comes with the confirmed address, and nobody learns who has one", async () => {
   await withWpApp(["cms.cont.wp.register"], async (app) => {
-    const node = await (await (await cms(app).node(1)).cont("main")).createCont({ module: "cms.cont.wp.register" });
     await app.settings.core.url("https://example.test/");
-    const vars = { wp_register: "1", email: "New@example.test", password: "long enough 1" };
-    const out = await runAs(app, 1, "test", async () => String(await registerPage.node.render(node, { ctx: { user: null } as unknown as Ctx, vars })));
-    assertStringIncludes(out, "variant=success");
-    const contact = await app.db.row`SELECT type, created FROM usr_contact WHERE address = ${"new@example.test"}`;
-    assertEquals([contact?.type, Number(contact?.created) > 0], ["email", true]);
-    const again = await runAs(app, 1, "test", async () => String(await registerPage.node.render(node, { ctx: { user: null } as unknown as Ctx, vars })));
-    assertStringIncludes(again, "already exists");
+    const node = await (await (await cms(app).node(1)).cont("main")).createCont({ module: "cms.cont.wp.register" });
+    const mails: unknown[] = [];
+    setTransport(app, { send: (message) => (mails.push(message), Promise.resolve({ successful: true })) });
+    const show = (vars = {}, query = {}) => runAs(app, 1, "test", async () =>
+      String(await registerPage.node.render(node, { ctx: { user: null, req: { query } } as unknown as Ctx, vars })));
+    const vars = { wp_register: "1", username: "New", email: "New@example.test", password: "long enough 1" };
+    const count = () => app.db.one`SELECT COUNT(*) FROM usr WHERE username = ${"New"}`;
+    assertStringIncludes(await show(vars), "unavailable"); // no mail, no proof
+    await app.settings["messaging.email"].address("site@example.test");
+
+    const out = await show(vars);
+    assertStringIncludes(out, "confirmation link");
+    for (let i = 0; i < 80 && !mails.length; i++) await new Promise((r) => setTimeout(r, 25));
+    assertEquals([mails.length, Number(await count())], [1, 0]);
+    const wp_register_token = JSON.stringify(mails[0]).match(/wp_register_token=([\w-]+)/)![1];
+    assertStringIncludes(await show({}, { wp_register_token }), "name=confirm");
+    assertEquals(Number(await count()), 0);
+    assertStringIncludes(await show({ confirm: "1" }, { wp_register_token }), "variant=success");
+    const made = await app.db.row`SELECT u.active, c.address FROM usr u JOIN usr_contact c ON c.usr_id = u.id WHERE u.username = ${"New"}`;
+    assertEquals([!!made?.active, made?.address], [false, "new@example.test"]);
+    assertStringIncludes(await show({ confirm: "1" }, { wp_register_token }), "no longer valid");
+
+    assertStringIncludes(await show(vars), "username is taken");
+    assertEquals(await show({ ...vars, username: "" }), out); // the address has an account: same answer, no mail
+    await new Promise((r) => setTimeout(r, 400));
+    assertEquals(mails.length, 1);
   });
 });
 
@@ -602,6 +621,10 @@ test("wp.consent: the banner only where something waits for consent", async () =
     assertStringIncludes(await (await app.fetch(new Request(url))).text(), "<u2-cookiebanner");
     attr = "data-wp-consent";
     assertStringIncludes(await (await app.fetch(new Request(url))).text(), "<u2-cookiebanner");
+    for (const [privacyUrl, shown] of [["javascript:alert(1)", false], ["/en/privacy", true]] as const) {
+      await app.settings["wp.consent"].privacyUrl(privacyUrl);
+      assertEquals((await (await app.fetch(new Request(url))).text()).includes("Privacy policy"), shown);
+    }
   });
 });
 
@@ -659,6 +682,10 @@ test("wp.webhooks & wp_backup: HMAC signing and portable JSON snapshot", async (
     const snap = await createJsonSnapshot(app);
     assert(snap.created > 0);
     assert(Array.isArray(snap.tables.page));
+    await app.db.exec`CREATE TABLE booked (id INTEGER PRIMARY KEY, token TEXT)`;
+    await app.db.exec`INSERT INTO booked VALUES (1, ${"xyz"})`;
+    await app.db.loadTables();
+    assertEquals((await createJsonSnapshot(app)).tables.booked, [{ id: 1 }]);
   });
 });
 
@@ -898,6 +925,8 @@ test("wp.comments: auto-flags guest link-spam and wp.workflow: caches pending_re
     assertEquals((await app.fetch(new Request(url))).status, 200);
     await app.db.table("wp_page_meta").update({ page_id: page.id }, { status: "pending_review" });
     assertEquals((await app.fetch(new Request(url))).status, 401);
+    const reader = Number(await app.db.table("usr").insert({ username: "reader", pw: "", active: true }));
+    assertEquals(await runAs(app, reader, "test", async () => (await cms(app).node(page.id)).access()), 0);
     await app.db.table("wp_page_meta").update({ page_id: page.id }, { status: "approved" });
     assertEquals((await app.fetch(new Request(url))).status, 200);
   });
@@ -927,7 +956,7 @@ test("wp.backend_ux: quick-jump search is for backend users only", async () => {
 });
 
 test("security & privacy: webhooks strip credential fields and publicAuthorName never exposes login emails", () => {
-  const clean = sanitizeWebhookData({ id: 5, username: "ada", pw: "scrypt$secret", password_hash: "abc", token: "xyz", given_name: "Ada" });
+  const clean = sanitizeWebhookData({ id: 5, username: "ada", pw: "scrypt$secret", password_hash: "abc", token: "xyz", pw_reset: "r", given_name: "Ada" });
   assertEquals(clean, { id: 5, username: "ada", given_name: "Ada" });
 
   assertEquals(publicAuthorName({ given_name: "Ada", family_name: "Lovelace", username: "ada@example.test" }), "Ada Lovelace");

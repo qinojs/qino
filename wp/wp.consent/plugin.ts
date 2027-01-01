@@ -32,7 +32,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     ]);
 
     // Reuse u2's native <u2-cookiebanner> web component for clean bottom-bar UX.
-    const privacyLink = privacyUrl ? ` <a href="${hee(privacyUrl)}">Privacy policy</a>` : "";
+    const privacyLink = /^(https?:|\/|[^:]+$)/i.test(String(privacyUrl ?? "")) ? ` <a href="${hee(privacyUrl)}">Privacy policy</a>` : "";
     ctx.res.html.content += `\n<u2-cookiebanner>${hee(message)}${privacyLink}</u2-cookiebanner>\n`;
 
     ctx.res.html.jsData.wpConsent = {
@@ -55,7 +55,7 @@ export const api: ApiTree = {
       execute: async ({ version, choices }: { version: string; choices: Record<string, boolean> }, ctx) => {
         if (!await ctx.app.settings["wp.consent"].logConsent) return { ok: true };
         const json = JSON.stringify(choices);
-        if (json.length > 2000) throw new ApiError(422, "Too large");
+        if (json.length > 300) throw new ApiError(422, "Too large");
         await ctx.app.db.table("wp_consent_log").insert({
           version: version.slice(0, 32) || "1",
           choices: json,
