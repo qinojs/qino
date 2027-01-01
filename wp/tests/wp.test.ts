@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { App, fs, getCtx, runAs, sql } from "@qino/qino";
+import { App, fs, getCtx, requestStorage, runAs, sql } from "@qino/qino";
 import { cms, cmsCtx } from "@qino/qino/cms";
 import { setTransport } from "@qino/qino/messaging.email";
 import { assert, assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
@@ -56,8 +56,11 @@ async function withWpApp(wpMods: string[], fn: (app: App) => Promise<void>, shop
     for (const m of shopMods) shopStore.add(m);
   }
   try {
-    await app.init();
-    await fn(app);
+    // Deno carries the request of an earlier test over through import(): start without one
+    await requestStorage.run(undefined as never, async () => {
+      await app.init();
+      await fn(app);
+    });
   } finally {
     await new Promise((r) => setTimeout(r, 75));
     await app.db.flush();
