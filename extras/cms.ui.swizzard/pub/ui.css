@@ -73,7 +73,7 @@
     color: var(--cms-on-color, #fff);
     &:hover { border-color: var(--sw-cyan-dark); background: var(--sw-cyan-dark); }
   }
-  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select) {
+  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select, u2-combobox:has(> .-field)) {
     min-height: 28px;
     padding: 0 6px;
     border: 1px solid var(--sw-dark);
@@ -83,7 +83,7 @@
     font: inherit;
     box-shadow: none;
     &::placeholder { color: var(--gray); }
-    &:focus { border-color: var(--sw-cyan); outline: 1px solid var(--sw-cyan); }
+    &:focus-within { border-color: var(--sw-cyan); outline: 1px solid var(--sw-cyan); }
   }
   & textarea { padding-block: 4px; }
   & select:not([size], [multiple]) { padding-inline-end: 1.8em; }

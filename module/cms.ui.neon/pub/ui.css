@@ -176,7 +176,7 @@
   }
 
   /* void inputs that ignite cyan on focus */
-  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select) {
+  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select, u2-combobox:has(> .-field)) {
     background-color: #070310;
     color: var(--color-text);
     border: 1px solid #4c2680;
@@ -184,7 +184,7 @@
     box-shadow: inset 0 0 8px rgb(0 0 0 / .6);
     transition: border-color .14s, box-shadow .14s;
     &:hover { border-color: var(--violet); }
-    &:focus {
+    &:focus-within {
       border-color: var(--cyan);
       box-shadow: 0 0 14px rgb(from var(--cyan) r g b / .6), inset 0 0 8px rgb(from var(--cyan) r g b / .22);
       outline: 0;

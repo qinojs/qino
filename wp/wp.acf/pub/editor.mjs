@@ -72,7 +72,7 @@ function picker(f, label, data, multiple, userSearch) {
       } else if (files && (config.wpAcf?.media || field.closest("[data-media-library]"))) {
         const media = await api["wp.media"].files.get({ q: query, type: images ? "image/" : undefined });
         rows = media.filter(file => +file.size && (+file.access || file.access == null && +file.uses)).map(file => ({ value: file.id, text: file.title || file.name, name: file.name }));
-      } else rows = await api.cms[files ? "files" : "nodes"].get({ q: query });
+      } else rows = (await api.cms[files ? "files" : "nodes"].get({ q: query })).map(row => ({ text: row.label, ...row }));
       if (files && extensions.length) rows = rows.filter(row => extensions.includes((row.name || row.text).split(".").pop().toLowerCase()));
       if (request !== revision) return;
       results.replaceChildren(...rows.filter(r => multiple || !chosen().includes(String(r.value))).map(row => {

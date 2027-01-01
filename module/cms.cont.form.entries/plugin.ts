@@ -14,7 +14,7 @@ const settingsSchema = {
       type: "integer",
       minimum: 1,
       description: "The cms.cont.form whose entries are shown. Empty: the first form on this page. Shown only if that form allows this block (its listing_nodes), which only who may edit the form can grant.",
-      "x-html": { type: "qgcms-page" },
+      "x-html": { tag: "cms-page-input" },
     },
     limit: { type: "integer", minimum: 1, default: 20, description: "How many entries are shown." },
     only_if: { type: "string", description: "Only entries whose field of this name is set are shown — a consent checkbox, say." },

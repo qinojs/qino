@@ -1,6 +1,9 @@
 import { debounce } from '@qino/pub/c1.js';
 import { SelectorObserver } from '@qino/u2/js/SelectorObserver/SelectorObserver.js';
 import { api } from '@qino/pub/api.js';
+import { hee } from '@qino/pub/html.js';
+
+import './inputs.js';
 
 export const cms = {};
 
@@ -41,7 +44,12 @@ cms.el = {
   module(el) { return el.closest('[qcms-mod]')?.getAttribute('qcms-mod') ?? null; },
 };
 
-// api: special inputs — the combobox loads on first use, pages without such inputs never fetch it
+/** Pages for lists that take `text` and `html`: the title and where the page lies. */
+export const searchPages = async (...args) => (await api.cms.nodes.get(...args)).map(({ value, label, description }) =>
+  ({ value, text: label, html: `<b>${hee(label)}</b><br><i>${hee(description)}</i>` }));
+
+// api: special inputs — the combobox loads on first use, pages without such inputs never fetch it.
+// New fields for a page take <cms-page-input> or <cms-link-input> (./inputs.js)
 async function abortableCombobox(input, apiFn) {
   const { Combobox } = await import('@qino/pub/qg/combobox.js');
   const box = new Combobox(input);
@@ -57,9 +65,8 @@ async function abortableCombobox(input, apiFn) {
 document.addEventListener('focus', async e => {
   const input = e.composedPath()[0];
   if (input.tagName !== 'INPUT') return;
-  const type = input.getAttribute('type');
-  const ep = type === 'qgcms-page' ? api.cms.nodes : type === 'qgcms-file' ? api.cms.files : null;
-  if (ep) (await abortableCombobox(input, ep.get.bind(ep))).onfocus?.(e);
+  const search = { 'qgcms-page': searchPages, 'qgcms-file': api.cms.files.get.bind(api.cms.files) }[input.getAttribute('type')];
+  if (search) (await abortableCombobox(input, search)).onfocus?.(e);
 }, true);
 
 // api: save texts

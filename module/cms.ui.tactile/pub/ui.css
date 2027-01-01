@@ -192,7 +192,7 @@
   }
 
   /* recessed instrument inputs: carved well at rest, illuminated on focus */
-  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select, u2-rte) {
+  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select, u2-rte, u2-combobox:has(> .-field)) {
     background-color: light-dark(#f5f6f9, #101318);
     color: var(--color-text);
     border: 1px solid var(--color-line);
@@ -200,7 +200,7 @@
     box-shadow: var(--shadow-inset);
     transition: border-color .14s, box-shadow .14s, background-color .14s;
     &:hover { border-color: var(--color-line-strong); background-color: light-dark(#fafbfd, #13171d); }
-    &:focus {
+    &:is(:focus, u2-combobox:focus-within) {
       background-color: light-dark(#fff, #161b22);
       border-color: var(--color);
       box-shadow: inset 0 1px 2px light-dark(rgb(15 23 42 / .06), rgb(0 0 0 / .45)), 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);

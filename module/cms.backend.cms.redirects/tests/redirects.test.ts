@@ -34,7 +34,7 @@ test("cms.backend.cms.redirects: a live link shows its target, editable in place
   const out = String(renderRows([row({})], labels));
   assertEquals(out.includes('<tr data-from="menu">'), true); // one data-from per row, both cells save it
   assertEquals(out.includes('<input data-request value="menu" size=16>'), true);
-  assertEquals(out.includes('type=qgcms-page data-target value="146"'), true);
+  assertEquals(out.includes('<cms-link-input data-target value="146">'), true);
   assertEquals(out.includes('<a href="/de/speisekarte" target=_blank>Speisekarte</a>'), true);
   assertEquals(out.includes('data-delete="menu"'), true);
   assertEquals(out.includes("orphaned"), false);

@@ -3,9 +3,11 @@
   *
   * u2 runs scoped here with its own registry and version, independent of the page's u2. */
 import { scope } from '@qino/u2/js/dialog/dialog.js';
+import { sheet as u2Sheet } from '@qino/u2/u2/Element.js';
 import { attachShadow } from '@qino/u2/u2/enhance.js';
 
 import { ctx } from '@qino/pub/qino.js';
+import { defineInputs } from '@qino/m/cms/pub/js/inputs.js';
 
 /* ─── styles: module css adopted into the root ─────────────────────────────── */
 
@@ -17,11 +19,14 @@ const sheet = (href) => {
     css.replace(/url\((["']?)(?!data:|https?:|\/)([^"')]+)\1\)/g, (_, _q, path) => `url("${new URL(path, url)}")`)));
 };
 
-// The CMS look of every <qino-cms>: the u2 classless layer as in the backend (norm.css and base.css
-// come with enhance()), the CMS chrome, and the site's chosen CMS UI on top.
-const base = Promise.all(['@qino/u2/css/classless/variables.css', '@qino/u2/css/classless/classless.css',
-  '@qino/u2/css/classless/more.css', 'cms/pub/css/ui.css', 'cms.frontend/pub/css/off.css',
-  globalThis.qino?.cms?.uiModule && globalThis.qino.cms.uiModule + '/pub/ui.css'].filter(Boolean).map(sheet));
+// The CMS look of every <qino-cms>, in the order of the cascade: u2 as in the backend, the CMS chrome,
+// and the site's chosen CMS UI on top.
+const base = Promise.all([
+  ...['norm/norm', 'base/base', 'classless/variables', 'classless/classless', 'classless/more']
+    .map((name) => u2Sheet(import.meta.resolve(`@qino/u2/css/${name}.css`))),
+  ...['cms/pub/css/ui.css', 'cms.frontend/pub/css/off.css',
+    globalThis.qino?.cms?.uiModule && globalThis.qino.cms.uiModule + '/pub/ui.css'].filter(Boolean).map(sheet),
+]);
 
 customElements.define('qino-cms', class extends HTMLElement {
   connectedCallback() {
@@ -29,15 +34,17 @@ customElements.define('qino-cms', class extends HTMLElement {
     // enhance() from here on loads and registers u2 elements in the markup below
     const shadow = attachShadow(this, { mode: 'open' });
     shadow.append(...this.childNodes); // markup inside, e.g. a notice in the page
-    base.then((sheets) => {
-      shadow.adoptedStyleSheets = [...sheets, ...shadow.adoptedStyleSheets];
-    });
+    // enhance() adopts norm.css and base.css itself, the very same sheets: after that they move to their place
+    base.then((sheets) => setTimeout(() => {
+      shadow.adoptedStyleSheets = [...new Set([...sheets, ...shadow.adoptedStyleSheets])];
+    }));
   }
   /** Anything mounting into the CMS root adds its stylesheet through here. */
   addStyle(href) { return addStyle(href); }
 });
 
 export const root = document.body.appendChild(document.createElement('qino-cms')).shadowRoot;
+if (root.customElementRegistry) defineInputs(root.customElementRegistry); // the panel's own
 
 // Page-level handlers (content marking, context menu) must not see clicks inside a dialog.
 const isolate = (el) => ['click', 'mousedown', 'touchstart'].forEach((type) =>

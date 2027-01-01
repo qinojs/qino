@@ -378,13 +378,11 @@ Der Cache-Key ist Pfad + Dateigroesse + Optionen + Toolchain ([qino/module/core/
 
 Solange nur dbfiles transformiert werden, ist das kein reales Problem. Erst ein zweiter Nutzer mit eigenen Pfaden macht es zu einem — dann entweder Content-Hash fuer solche Quellen oder die Inhaltsadressierung als dokumentierte Voraussetzung, plus den effektiven MIME-Typ im Key. Der `DbFile`-Hotpath soll billig bleiben.
 
-### 221. Node-/File-Suche liefert fertiges HTML mit Inline-Styles
+### 221. Datei-Suche liefert fertiges HTML mit Inline-Styles
 
-`searchNodes()`/`searchFiles()` bauen pro Treffer einen fertigen `html`-String, inklusive Inline-Styles: Eltern-Titel als `<i style="font-size:10px;display:block">` ([qino/module/cms/api-exports.ts](../../module/cms/api-exports.ts#L270)), Thumbnail als `<div style="background:url(...); float:left">` ([qino/module/cms/api-exports.ts](../../module/cms/api-exports.ts#L306)).
+`searchFiles()` baut pro Treffer einen fertigen `html`-String mit Inline-Styles: das Thumbnail als `<div style="background:url(...); float:left">` ([qino/module/cms/api-exports.ts](../../module/cms/api-exports.ts#L272)). Die Seitensuche liefert seit u2-combobox reine Daten (`value`, `label`, `description`).
 
-Zurueckgestellt, weil der Vertrag so gewollt ist: die Combobox nimmt beliebiges `html` pro Option ([qino/module/core/pub/js/qg/combobox.js](../../module/core/pub/js/qg/combobox.js#L49)) und bleibt damit generisch. Reine Daten wuerden bedeuten, dass jede Ansicht Seiten- und Datei-Treffer getrennt rendert — `rte.js` mischt beide in eine Liste ([qino/module/cms.frontend/pub/inline/rte.js](../../module/cms.frontend/pub/inline/rte.js#L116)). Mehr Code an mehr Stellen fuer wenig Gewinn; als JSON-Endpunkt ist das Markup lesbar und `value` liefert, was ein Aufrufer zum Handeln braucht.
-
-Was bleibt: die `style=""`-Attribute gehoeren zu dem, was 180 (CSP `enforce`) blockiert. Fallen sie dort an, sind es hier zwei Zeilen — Eltern-Titel als `<div><small>`, Thumbnail als `<img width=32 height=32>`. Zusaetzliche Felder neben `html` (`kind`, `path`, `thumb`) waeren jederzeit additiv moeglich, falls ein Konsument doch Daten braucht.
+Was bleibt: ein `<cms-file-input>` wie [cms-page-input](../../module/cms/pub/js/inputs.js) und die Treffer als `label`, `description`, `image`. Danach faellt die alte Combobox ([qino/module/core/pub/js/qg/combobox.js](../../module/core/pub/js/qg/combobox.js)) weg, sobald auch keine Site mehr `type=qgcms-page` oder `type=qgcms-file` verwendet.
 
 ### 277. Datei-Volltextsuche faellt ausserhalb MySQL auf `LIKE %s%` zurueck
 

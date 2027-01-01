@@ -75,7 +75,7 @@ async function renderEditBox(node: Node, ctx: Ctx) {
   <div class=-head>${t`Admin: define direct link to:`}</div>
   <form class=-body method=post style="display:flex; margin:0">
     <input type=hidden name=csrfToken value="${ctx.csrfToken}">
-    <input type=qgcms-page name=redirect style="flex:1 1 auto; box-sizing:border-box; border-right:0">
+    <cms-link-input name=redirect style="flex:1 1 auto"></cms-link-input>
     <button name=setRedirect>${t`ok`}</button>
   </form>
 </div>`;

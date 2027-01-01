@@ -157,14 +157,14 @@
   }
 
   /* stark architectural inputs */
-  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select) {
+  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select, u2-combobox:has(> .-field)) {
     background-color: var(--paper);
     color: var(--ink);
     border: 2px solid var(--ink);
     border-radius: 0;
     box-shadow: 2px 2px 0 var(--drop);
     transition: box-shadow .1s, background-color .1s;
-    &:focus {
+    &:focus-within {
       background-color: light-dark(#fffdf0, #232218);
       box-shadow: 4px 4px 0 var(--drop-accent);
       outline: 0;

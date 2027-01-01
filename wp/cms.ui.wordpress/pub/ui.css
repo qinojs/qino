@@ -74,7 +74,7 @@
     &:hover { background: rgb(from var(--wp-blue) r g b / .04); color: var(--wp-blue-darker); border-color: var(--wp-blue-darker); }
   }
   /* inputs: grey border, blue ring on focus */
-  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select) {
+  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select, u2-combobox:has(> .-field)) {
     min-height: 32px;
     padding: 0 8px;
     border: 1px solid #949494;
@@ -82,7 +82,7 @@
     background-color: #fff;
     color: #1e1e1e;
     box-shadow: none;
-    &:focus { border-color: var(--wp-blue); box-shadow: 0 0 0 1px var(--wp-blue); outline: 2px solid transparent; }
+    &:focus-within { border-color: var(--wp-blue); box-shadow: 0 0 0 1px var(--wp-blue); outline: 2px solid transparent; }
   }
   & textarea { padding-block: 2px; }
   & select:not([size], [multiple]) { padding-inline-end: 1.8em; }

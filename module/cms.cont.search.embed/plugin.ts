@@ -8,7 +8,7 @@ const QUERY = "cms_search_embed";
 
 const settingsSchema = {
   properties: {
-    startPage: { type: "integer", minimum: 1, description: "Restricts results to this page and its descendants.", "x-html": { type: "qgcms-page" } },
+    startPage: { type: "integer", minimum: 1, description: "Restricts results to this page and its descendants.", "x-html": { tag: "cms-page-input" } },
     "hide input": { type: "boolean", description: "Renders only the results." },
   },
 };

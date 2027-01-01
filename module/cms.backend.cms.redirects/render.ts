@@ -90,7 +90,7 @@ export function renderRows(rows: Row[], labels: Record<"root" | "orphan" | "shad
     html`<span class=u2-badge${red ? html.raw(' style="--color:var(--red)"') : ""}>${label}</span> `;
   return html`${rows.map((row) => html`<tr data-from="${row.request}">
       <td><input data-request value="${row.root ? "/" : row.request}" size=16${row.root ? " readonly" : ""}>
-      <td><input type=qgcms-page data-target value="${row.redirect}" size=24>
+      <td><cms-link-input data-target value="${row.redirect}"></cms-link-input>
       <td>${row.root ? badge(labels.root) : ""}${row.kind === "orphan" ? badge(labels.orphan, true) : ""}${
     row.shadowed ? badge(labels.shadowed, true) : ""}${row.kind === "external" ? badge(labels.external) : ""}${
     row.href ? html`<a href="${row.href}" target=_blank>${row.title || row.href}</a>` : ""}

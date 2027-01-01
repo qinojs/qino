@@ -46,7 +46,7 @@
   }
   & input:is([type=checkbox], [type=radio]) { background-color: var(--color-bg); }
   /* fields on our surfaces, not the browser's grey Field */
-  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=file]), textarea, select) { background-color: light-dark(var(--color-bg), var(--color-area)); }
+  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=file]), textarea, select, u2-combobox:has(> .-field)) { background-color: light-dark(var(--color-bg), var(--color-area)); }
   & input[type=color] { box-shadow: 0 0 0 1px var(--color-line); } /* a black swatch stays visible on dark surfaces */
   /* file inputs stay bare, their button a quiet one */
   & input[type=file] { padding: 0; border: 0; background: none; box-shadow: none; }

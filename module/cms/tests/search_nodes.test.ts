@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import { App, Ctx, fs, requestStorage } from "@qino/qino";
 import { cms } from "@qino/qino/cms";
-import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
+import { assertEquals } from "@qino/qino/tests";
 
 import { searchNodes } from "../api-exports.ts";
 
-test("cms: searchNodes finds by title and cmspid, deduplicates languages, renders breadcrumbs", async () => {
+test("cms: searchNodes finds by title and cmspid, deduplicates languages, names where they lie", async () => {
   const dir = await fs.tempDir() + "/";
   const app = new App({ db: "sqlite::memory:", dir });
   app.stores.add(import.meta.resolve("../../store.json")).add("cms");
@@ -25,13 +25,10 @@ test("cms: searchNodes finds by title and cmspid, deduplicates languages, render
     await requestStorage.run(ctx, async () => {
       const byText = await searchNodes("about");
       assertEquals(byText.map((r) => r.value), [sub.id]);
-      assertStringIncludes(byText[0].html, "<b>About Us</b>");
-      assertStringIncludes(byText[0].html, "Home");
+      assertEquals(byText[0], { value: sub.id, label: "About Us", description: "Home" });
 
       const byId = await searchNodes(`cmspid://${leaf.id}`);
-      assertEquals(byId[0].value, leaf.id);
-      assertStringIncludes(byId[0].html, "About Us");
-      assertStringIncludes(byId[0].html, "Home");
+      assertEquals(byId[0], { value: leaf.id, label: "Team", description: "Home › About Us" });
 
       const empty = await searchNodes("");
       assertEquals(empty.length >= 3, true);

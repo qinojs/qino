@@ -91,7 +91,7 @@ function rules(owner, property, choices, options = {}) {
         const values = options[rule[selector]];
         const page = location && ["post", "page", "page_parent"].includes(rule.param);
         const value = rule.operator.endsWith("empty") ? null : control("Value", rule, "value", values && Object.keys(values).length ? values : "text");
-        if (page && value) value.lastChild.setAttribute("type", "qgcms-page");
+        if (page && value) value.lastChild.replaceWith(el("cms-page-input", { value: rule.value, oninput() { rule.value = this.value; } }));
         const remove = button("−", () => {
           group.splice(j, 1);
           if (!group.length) groups.splice(i, 1);

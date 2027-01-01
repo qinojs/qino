@@ -198,6 +198,15 @@ and selectors of the CMS's own. The same holds for a UI module's ui.css. */
   &[data-type=error]   { background: var(--red, #aa0018); color:#fff; }
 }
 
+/* The tag is as wide as an input would be, its combobox fills it. */
+:where(cms-page-input, cms-link-input) {
+  display: inline-block;
+  inline-size: 13rem;
+  max-inline-size: 100%;
+  & > u2-combobox { inline-size: 100%; }
+}
+.qgSettingsEditor :is(cms-page-input, cms-link-input) { inline-size: 100%; } /* as its other fields */
+
 /* File previews: the boxes of THUMB_SIZES (cms/api-exports.ts), the preview fits inside. */
 .cms-thumb {
   vertical-align: middle; /* inline, several side by side; no gap below the baseline */

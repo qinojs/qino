@@ -32,7 +32,7 @@ const settingsSchema = {
     toPage: {
       type: "integer", minimum: 1,
       description: "Page whose URLs are used for the language links. Leave empty for the current page.",
-      "x-html": { type: "qgcms-page" },
+      "x-html": { tag: "cms-page-input" },
     },
   },
 };

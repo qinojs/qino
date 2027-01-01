@@ -77,7 +77,8 @@ export function input(column: Column, row?: Row): HtmlString {
     const options = typeof column.options === "function" ? column.options(row) : column.options!;
     return html`<select name="${name}" ${off} aria-label="${column.label}">${options.map(([v, label]) => html`<option value="${v}" ${v === value ? "selected" : ""}>${label}`)}</select>`;
   }
-  const type = { number: "number", money: "number", date: "date", page: "qgcms-page" }[String(column.type)] ?? "text";
+  if (column.type === "page") return html`<cms-page-input ${off} name="${name}" value="${value}" aria-label="${column.label}"></cms-page-input>`;
+  const type = { number: "number", money: "number", date: "date" }[String(column.type)] ?? "text";
   // a number is short: room for a rate or an amount, not a line of text
   const step = column.type === "number" || column.type === "money" ? html`step=any style="width:7rem"` : "";
   return html`<input type=${type} ${step} ${off} name="${name}" value="${value}" aria-label="${column.label}">`;

@@ -15,7 +15,7 @@ const NEW = 6 * 3600;
 const settingsSchema = {
   properties: {
     title: { type: "string", description: "Heading of the list." },
-    url: { type: "string", description: "Where the heading links to: a page, e.g. one with all tasks, or an address.", "x-html": { type: "qgcms-page" } },
+    url: { type: "string", description: "Where the heading links to: a page, e.g. one with all tasks, or an address.", "x-html": { tag: "cms-link-input" } },
     max: { type: "integer", minimum: 1, default: MAX, description: "At most this many tasks." },
   },
 };

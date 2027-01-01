@@ -20,7 +20,7 @@ const settingsSchema = {
       type: "integer",
       minimum: 1,
       description: "Restricts results to this page and its descendants.",
-      "x-html": { type: "qgcms-page" },
+      "x-html": { tag: "cms-page-input" },
     },
     module: {
       type: "string",

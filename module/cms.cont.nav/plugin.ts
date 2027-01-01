@@ -9,7 +9,7 @@ const settingsSchema = {
     startPage: {
       type: "integer", minimum: 1,
       description: "Parent of the navigation entries. Defaults to the current page's tree root.",
-      "x-html": { type: "qgcms-page" },
+      "x-html": { tag: "cms-page-input" },
     },
     startLevel: {
       type: "integer", minimum: 0,

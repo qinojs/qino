@@ -249,7 +249,8 @@ export async function requestUsed(v: string): Promise<boolean> {
     return !!await getCtx().app.db.one`SELECT 1 FROM page_redirect WHERE request = ${v} UNION ALL SELECT 1 FROM page_url WHERE url = ${v} LIMIT 1`;
 }
 
-export async function searchNodes(search: string): Promise<any[]> {
+/** Pages by title or id, as u2-combobox reads them; `description` is where the page lies: "Superuser › Security". */
+export async function searchNodes(search: string): Promise<{ value: number; label: string; description: string }[]> {
     const ctx = getCtx(), sh = sqlSearch(search.replace(/^cmspid:\/\//, ""), ["t.text"], { exact: ["p.id"] });
     const ids = await ctx.app.db.col<number>`
         SELECT p.id FROM page p JOIN text_lang t ON p.title_id = t.text_id
@@ -259,16 +260,11 @@ export async function searchNodes(search: string): Promise<any[]> {
     for (const pid of new Set(ids.map(Number))) {
         const page = await cmsApp.node(pid);
         if (!await page.access()) continue;
-        const title = (await page.showTitle()).plain();
-        if (!title) continue;
+        const label = (await page.showTitle()).plain();
+        if (!label) continue;
         const parent = await page.parent(), gp = await parent?.parent();
-        const sub = (await Promise.all([parent, gp].filter((n): n is Node => !!n).map(async (n) => (await n.showTitle()).plain())))
-            .filter((t, i) => i === 0 || t).map((t) => `<i style="font-size:10px;display:block">${hee(t)}</i>`).join("");
-        res.push({
-            html: `<b>${hee(title)}</b> (${page.vs.type === "c" ? "Content" : "Page"} ${page.id})${sub}`,
-            text: `${title} (${page.id})`,
-            value: page.id,
-        });
+        const path = await Promise.all([gp, parent].map(async (n) => n && (await n.showTitle()).plain()));
+        res.push({ value: page.id, label, description: path.filter(Boolean).join(" › ") });
         if (res.length >= 20) break;
     }
     return res;

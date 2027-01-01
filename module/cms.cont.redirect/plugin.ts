@@ -96,7 +96,7 @@ async function editBox(node: Node, ctx: Ctx, state: { value: string; url?: strin
   <form method=post>
     ${node.cms.formFields(node)}
     <select name=mode>${options}</select>
-    <input type=qgcms-page name=target value="${mode === "url" ? value : ""}" placeholder="${t`page or URL`}">
+    <cms-link-input name=target value="${mode === "url" ? value : ""}" placeholder="${t`page or URL`}"></cms-link-input>
     <button name=save>${t`ok`}</button>
   </form>
   ${status}

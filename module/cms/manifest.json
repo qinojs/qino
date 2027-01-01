@@ -53,6 +53,7 @@
     "pub/font/material-icons.woff2",
     "pub/js/cms.js",
     "pub/js/fileHelpers.mjs",
+    "pub/js/inputs.js",
     "pub/module.svg"
   ]
 }

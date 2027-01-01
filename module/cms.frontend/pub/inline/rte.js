@@ -12,6 +12,7 @@ import { api } from '@qino/pub/api.js';
 import { ctx } from '@qino/pub/qino.js';
 import { DbFile } from '@qino/pub/dbFile.js';
 import { debounce, Eventer, dom } from '@qino/pub/c1.js';
+import { searchPages } from '@qino/m/cms/pub/js/cms.js';
 
 // scoped query helpers
 const find    = (el, sel) => el.querySelector(':scope '+sel);
@@ -105,11 +106,11 @@ editor.add(linkEditor({
   complete: search,
 }));
 
-/** Link targets: the site's pages and files. The api renders each hit (title, kind, path,
- *  thumbnail); the form sanitizes it. */
+/** Link targets: the site's pages and files, rendered (title, kind, path, thumbnail);
+ *  the form sanitizes the markup. */
 async function search(q) {
   const [nodes, files] = await Promise.all([
-    api.cms.nodes.get({ q }).catch(() => []),
+    searchPages({ q }).catch(() => []),
     api.cms.files.get({ q }).catch(() => []),
   ]);
   return [

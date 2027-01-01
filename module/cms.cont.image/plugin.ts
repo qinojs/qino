@@ -7,7 +7,7 @@ import type { Node } from "@qino/qino/cms";
 const settingsSchema = {
   additionalProperties: { type: "string" },
   properties: {
-    url: { type: "string", title: "Link", description: "Target URL for the image. In the frontend the image is rendered as a link; internal CMS URLs are resolved.", "x-html": { type: "qgcms-page" } },
+    url: { type: "string", title: "Link", description: "Target URL for the image. In the frontend the image is rendered as a link; internal CMS URLs are resolved.", "x-html": { tag: "cms-link-input" } },
     "min-height": { type: "string", title: "Min. height", description: "Minimum display height of the image as a CSS value. Plain numbers are automatically interpreted as pixels." },
     "max-height": { type: "string", title: "Max. height", description: "Maximum display height of the image as a CSS value. Plain numbers are automatically interpreted as pixels." },
     width: { type: "integer", minimum: 1, description: "Width at which the image should be generated or delivered." },

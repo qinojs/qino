@@ -37,7 +37,7 @@ export default async function (widget, { node, superuser, signal }) {
         <td><input class=-name value="${vs.name}" aria-label="${t`Identifier`}">
       <tr>
         <td>${t`Base`}:
-        <td><input class=-basis type=qgcms-page value="${vs.basis}" aria-label="${t`Base`}">
+        <td><cms-page-input class=-basis value="${vs.basis}" aria-label="${t`Base`}"></cms-page-input>
     </table>
     <label>${t`Subpage definition`}
     <textarea class=-childXML rows=4>${settings?.childXML}</textarea></label>
@@ -52,9 +52,8 @@ export default async function (widget, { node, superuser, signal }) {
   widget.on('change', '.-searchable', (inp) => ref.patch({ searchable: inp.checked }));
   widget.on('change', '.-name', (inp) => ref.patch({ name: inp.value }));
   widget.on('change', '.-childXML', (inp) => ref.settings.childXML.put({ value: inp.value }));
-  // "base" is the parent; changing it moves the node. The picker sets the value without a change
-  // event, so use focusout — only on real changes, else the siblings get reordered.
-  widget.on('focusout', '.-basis', (inp) => {
+  // "base" is the parent; changing it moves the node — only on real changes, else the siblings get reordered.
+  widget.on('change', '.-basis', (inp) => {
     if (!inp.value || inp.value === String(vs.basis)) return;
     api.cms.node(inp.value)['insert-before'].put({ id }).then(() => widget.reload());
   });

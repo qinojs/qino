@@ -69,7 +69,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
     <td>${l.hits}
     <td><form method=post style="display:flex;gap:.35rem;align-items:center">${fields}
       <input type=hidden name=promote_id value="${l.id}">
-      <input type=qgcms-page name=promote_target size=20 placeholder="/target-url" required>
+      <cms-link-input name=promote_target placeholder="/target-url" required></cms-link-input>
       <button>301</button>
     </form>
     <td><form method=post>${fields}<button name=delete_404 value="${l.id}" class="u2-unstyle -danger" title="Dismiss 404">×</button></form>

@@ -15,7 +15,7 @@ export default async function (widget, { node, signal }) {
   await widget.html`<table class="u2-table -Fields -Flex -NoSideGaps">
     <tr>
       <td>${t`Form`}
-      <td><input class=-form type=qgcms-page value="${settings.form}" placeholder="${t`the first form on this page`}">
+      <td><cms-page-input class=-form value="${settings.form}" placeholder="${t`the first form on this page`}"></cms-page-input>
         <div class=-denied></div>
     <tr>
       <td>${t`Show fields`}
@@ -37,8 +37,7 @@ export default async function (widget, { node, signal }) {
   bindSettings(widget, ref);
 
   /* A form is chosen by entering this block with it first (only who may edit the form gets that
-     through), then saving it here. Without the right, say so and keep the old one. The picker sets
-     the value without a change event, so this runs when the field is left. */
+     through), then saving it here. Without the right, say so and keep the old one. */
   const denied = widget.querySelector('.-denied');
   /** Enter this block with `candidate` (or the form it shows), unless it is already; false with a
    *  message when it is no form or may not be edited. */
@@ -51,8 +50,7 @@ export default async function (widget, { node, signal }) {
   };
 
   let form = String(settings.form ?? '');
-  widget.on('focusout', '.-form', async (inp) => {
-    if (inp.value === form) return;
+  widget.on('change', '.-form', async (inp) => {
     if (inp.value && !await allow(inp.value)) return inp.value = form;
     form = inp.value;
     await ref.settings.form.put({ value: form });

@@ -40,7 +40,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <div>
             <form data-create>
                 <label>${t`Request`} <input name=request required size=16 placeholder="${t`e.g. menu`}"></label>
-                <label>${t`Target`} <input type=qgcms-page name=redirect required size=24 placeholder="${t`page or URL`}"></label>
+                <label>${t`Target`} <cms-link-input name=redirect required placeholder="${t`page or URL`}"></cms-link-input></label>
                 <button>${t`Create`}</button>
             </form>
             ${message}
