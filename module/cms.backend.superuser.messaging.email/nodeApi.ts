@@ -1,4 +1,5 @@
 import { $item, addContact, ApiError, contactOwner, errMsg, removeContact, setMainContact } from "@qino/qino";
+import { searchUsers } from "@qino/qino/cms";
 import { dropClaim } from "@qino/qino/messaging";
 import { receive, send } from "@qino/qino/messaging.email";
 
@@ -12,6 +13,7 @@ const CONTACT = "email";
 /** Node access is the permission — whoever may read this backend node may manage mail. */
 export default async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> {
   const app = node.app, { db, t } = app;
+  if ("users" in vars) return searchUsers(String(vars.users), { all: true });
   try {
     if (vars.settings) {
       await saveSettings(app, vars.settings as Record<string, unknown>);

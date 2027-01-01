@@ -227,12 +227,11 @@ export async function send(node: Node): Promise<HtmlString> {
 export async function contacts(node: Node): Promise<HtmlString> {
   const app = node.app;
   const t = app.t;
-  const [rows, claims, without, users] = await Promise.all([
+  const [rows, claims, without] = await Promise.all([
     typeContacts(app.db, CONTACT),
     pendingContacts(app, CONTACT),
     app.db.one`SELECT COUNT(*) FROM usr u WHERE NOT EXISTS (
       SELECT 1 FROM usr_contact c WHERE c.usr_id = u.id AND c.type = ${CONTACT})`.catch(() => 0),
-    app.db.query`SELECT id, username, given_name, family_name FROM usr ORDER BY family_name, given_name, username, id`,
   ]);
   const labels = {
     approve: await t`Approve without code`,
@@ -260,7 +259,7 @@ export async function contacts(node: Node): Promise<HtmlString> {
   </table>
   <form class="-body u2-stack">
     <u2-fields>
-      ${t`User`} <select name=usr>${users.map((u) => html`<option value="${u.id}">${userName(u)}</option>`)}</select>
+      ${t`User`} <cms-user-input name=usr required aria-label="${t`User`}"></cms-user-input>
       ${t`Address`} <input type=email name=address required placeholder="name@example.com">
     </u2-fields>
     <div><button data-contact-add>${t`Add`}</button></div>
@@ -340,11 +339,6 @@ export async function journal(node: Node): Promise<HtmlString> {
       <th>${t`Errors`}
     <tbody>${body}
   </table>`;
-}
-
-function userName(user: Row) {
-  const name = [user.given_name, user.family_name].filter(Boolean).join(" ");
-  return name ? `${name}${user.username ? " · " + user.username : ""}` : String(user.username ?? "#" + user.id);
 }
 
 function cut(text: string, max = 90) {

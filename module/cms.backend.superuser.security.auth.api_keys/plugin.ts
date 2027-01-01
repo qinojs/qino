@@ -1,4 +1,5 @@
 import { getCtx, html, NotFoundError, randB64, requireStepUp, safeEqual, sha256hex, sql, unixTime } from "@qino/qino";
+import { searchUsers } from "@qino/qino/cms";
 import { backend } from "@qino/qino/cms.backend";
 import * as u2 from "@qino/qino/u2";
 
@@ -17,6 +18,7 @@ export async function install({ app }: { app: App }): Promise<void> {
 }
 
 async function api(node: Node, vars: Record<string, unknown>) {
+  if ("users" in vars) return searchUsers(String(vars.users), { all: true });
   if (!vars.create) return null;
   await requireStepUp(getCtx());
   const db = node.app.db;
@@ -38,7 +40,7 @@ async function api(node: Node, vars: Record<string, unknown>) {
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const db  = node.app.db;
+  const db = node.app.db;
   const usrId = Number(vars.usr_id ?? ctx.req.body?.usr_id) || null;
 
   if (safeEqual(ctx.req.body?.csrfToken, ctx.csrfToken) && "delete_key" in ctx.req.body) {
@@ -46,16 +48,11 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     if (id) await db.table("api_key").delete(id);
   }
 
-  const users = await db.query`SELECT id, username, given_name, family_name FROM usr ORDER BY username, id`;
-
   return html`<div class=u2-card>
   <div class=-head>API-Keys</div>
   <div>
     <form data-create class=u2-flex style="align-items:end">
-      <label>User<br><select name=usr_id required>
-        <option value="">All users</option>
-        ${users.map((u) => html`<option value="${u.id}" ${Number(u.id) === usrId ? "selected" : ""}>${[u.given_name, u.family_name].filter(Boolean).join(" ") || u.username || `#${u.id}`} (${u.username || `#${u.id}`})</option>`)}
-      </select></label>
+      <label>User<br><cms-user-input name=usr_id required value="${usrId}" placeholder="All users" aria-label=User></cms-user-input></label>
       <label>Name<br><input name=name></label>
       <button ${usrId ? "" : "disabled"}>Create key</button>
     </form>
