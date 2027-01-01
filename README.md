@@ -39,7 +39,15 @@ Use only what you need. Modules work without configuration, declare their depend
 
 ## Quick start
 
-In an empty folder, run `bun add qinojs` and create `server.ts`:
+Choose one runtime and start in an empty folder. Create the project file first so the installer won't use a parent project.
+
+| Runtime | Create this file | Install | Start after saving `server.ts` |
+|---|---|---|---|
+| Bun | `package.json` with `{ "private": true, "type": "module" }` | `bun add qinojs` | `bun server.ts` |
+| Node.js 26+ | Same `package.json` | `npm install qinojs` | `node --import qinojs/node server.ts` |
+| Deno | `deno.json` with `{}` | `deno add jsr:@qino/qino@^0.8` | `deno run -A server.ts` |
+
+Save this as `server.ts`. For Deno, replace `"qinojs"` with `"@qino/qino"` in the import.
 
 ```ts
 import { Access, App, sys } from "qinojs";
@@ -59,11 +67,7 @@ await app.init();
 sys.serve({ port: 8080, hostname: "127.0.0.1" }, app.fetch);
 ```
 
-
-Run `bun server.ts` and open <http://localhost:8080/api/hello>.
-
-- **Node.js 26:** run `npm install qinojs` and use the same file. Start with `node --import qinojs/node server.ts`.
-- **Deno:** run `deno add jsr:@qino/qino@^0.8`, change the import to `@qino/qino` and start with `deno run -A server.ts`.
+Run the start command above. Open <http://127.0.0.1:8080/api/hello> to see `{"message":"Hello from Qino"}`. Stop the server with Ctrl+C before starting another example on the same port.
 
 Want an editable website instead? [Your first website](https://github.com/qinojs/cms/blob/main/docs/tutorial/README.md) takes you from an empty folder to a site with your own layout and content block.
 
@@ -143,7 +147,7 @@ sys.serve({ port: 8080 }, hono.fetch);
 
 The CMS is built from ordinary modules: inline editing, layouts, content types, localization, files and images, user administration and a modular backend. The core stays small.
 
-The CMS currently lives in this repository under [`module/cms`](module/cms/). The [Qino CMS repository](https://github.com/qinojs/cms) provides the product overview. To build a site, follow [Your first website](https://github.com/qinojs/cms/blob/main/docs/tutorial/README.md). For the people who edit it: [Look after your website](https://github.com/qinojs/cms/blob/main/docs/editing/README.md), also [in German](https://github.com/qinojs/cms/blob/main/docs/editing/README.de.md).
+The CMS currently lives in this repository under [`module/cms`](module/cms/). The [Qino CMS repository](https://github.com/qinojs/cms) provides the product overview. To build a site, follow [Your first website](https://github.com/qinojs/cms/blob/main/docs/tutorial/README.md). Then [read a page over MCP](module/starter.cms/README.md#read-a-page-over-mcp). For the people who edit it: [Look after your website](https://github.com/qinojs/cms/blob/main/docs/editing/README.md), also [in German](https://github.com/qinojs/cms/blob/main/docs/editing/README.de.md).
 
 [Qino CMS product information from schwups GmbH](https://schwups.ch/qino) is available in German.
 

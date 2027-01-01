@@ -33,11 +33,11 @@ request-local one while a db scope is active (versions/draftmode), so those do n
 
 ### Request bodies
 
-`ReqBody.parse` calls `.json()` / `.formData()` on a clone — the whole body materializes in RAM,
-capped only by `uploadMaxFileSize`. Files are spooled to disk *afterwards*
-([ReqBody.ts:75](../module/core/lib/ctx/ReqBody.ts#L75) → [fileStream.ts:66](../module/core/lib/fileStream.ts#L66)),
-which does not help the multipart parse that already buffered them. Ten concurrent 100 MB uploads is
-a gigabyte. Lower `core.uploadMaxFileSize` on sites that do not need large uploads.
+`ReqBody.parse` buffers JSON and form bodies before handlers run. Qino writes an uploaded file
+to a temporary path only when a handler first reads it from `ctx.req.files`
+([ReqBody.ts:29](../module/core/lib/ctx/ReqBody.ts#L29) → [fileStream.ts:25](../module/core/lib/fileStream.ts#L25)).
+Ten concurrent 100 MB uploads can still take a gigabyte of RAM. Lower `core.uploadMaxFileSize`
+on sites that do not need large uploads.
 
 Bodies without a valid `content-length` go through [`cappedResponse`](../module/core/lib/ctx/ReqBody.ts#L87),
 which collects chunks into an array — same cap, same peak.

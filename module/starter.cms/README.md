@@ -12,7 +12,7 @@ files and the commands for both runtimes.
 
 ### On Deno
 
-Create `server.ts` with Qino 0.8.1 or a newer version from [JSR](https://jsr.io/@qino/qino):
+In a new folder, create `deno.json` containing `{}` and save this as `server.ts`:
 
 ```ts
 const qino = "https://jsr.io/@qino/qino/0.8.1/";
@@ -29,10 +29,13 @@ Deno.serve({ port: 8080, hostname: "127.0.0.1" }, app.fetch);
 deno run -A server.ts
 ```
 
-Then sign in as described in the [tutorial](https://github.com/qinojs/cms/blob/main/docs/tutorial/README.md#2-sign-in-and-edit).
-The version is named once: the code and the modules must come from the same release, otherwise
-both are loaded twice. The first start downloads everything and takes a minute. With Deno’s
-default 24-hour minimum dependency age, a just-published version may not resolve yet.
+The first start downloads modules and browser files from [JSR](https://jsr.io/@qino/qino).
+Allow several minutes. If the terminal reports `could not be fetched` and the editor is missing,
+check your connection, restart the server to retry the downloads and reload the page.
+Keep the same version for the code and the store. Deno's default 24-hour minimum dependency age
+can exclude a newly published release.
+
+Open <http://127.0.0.1:8080/login> and follow [Sign in and edit](https://github.com/qinojs/cms/blob/main/docs/tutorial/README.md#2-sign-in-and-edit).
 
 Other starters build on this one: add `starter.account` or `starter.ai` the same way.
 `starter.shop` and `starter.fin` use the `shop/store.json` and `fin/store.json` files
@@ -79,6 +82,34 @@ bun server.ts
 ```
 
 </details>
+
+## Read a page over MCP
+
+In `server.ts`, replace the line that adds `starter.cms` before `await app.init()`.
+On Deno, keep `qino + "module/store.json"` as the argument to `app.stores.add()`.
+
+```ts
+const store = app.stores.add(import.meta.resolve("./node_modules/qinojs/module/store.json"));
+store.add("starter.cms");
+store.add("auth.api_keys");
+store.add("mcp");
+store.add("cms.backend.superuser.security.auth.api_keys");
+```
+
+Restart the server. A fresh site has only the superuser `su`. For a client that only reads pages,
+create a user under **Backend → Users** and give it only the access it needs.
+In **Backend → Superuser → Security → Authentication → API Keys**, select the user,
+enter a name and click **Create key**. Copy the key now. It is shown once and grants that user's permissions.
+
+Connect a local [MCP client](../mcp/USAGE.md) to `http://127.0.0.1:8080/mcp` using
+Streamable HTTP. Set the header `Authorization: Bearer <key>` in the client's private settings.
+Try this request:
+
+> Use `cms_tree_get` with `{"filter":"p"}` to find Home. Pass its numeric ID as `node` to
+> `cms_node_html_get`. What does the first heading say?
+
+It should match the heading you saved, even if the menu still says *Home*. Revoke the test key
+on the **API Keys** page when done.
 
 ## What it sets up
 
