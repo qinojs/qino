@@ -44,7 +44,6 @@
 
     & div {
       width:calc(var(--rem) * 1.5);
-      height:calc(var(--rem) * .75);
       padding:calc(var(--rem) * .0938);
     }
 

@@ -724,9 +724,9 @@ html.qgCMS {
       border: 2px solid #f4f1ea;
       box-shadow: 2px 2px 0 #000;
     }
-    & i { border-radius: 0; background: #f4f1ea; }
+    & i { border-radius: 0; background: #f4f1ea; transform: translateX(-45%); } /* inside the border: the same gap all around */
     &.-active div { background: var(--signal); border-color: #111; }
-    &.-active i { background: var(--signal-ink); }
+    &.-active i { background: var(--signal-ink); transform: translateX(45%); }
   }
 
   /* inline content toolbar: the same on every block */
