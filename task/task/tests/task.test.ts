@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { App, fs, unixTime } from "@qino/qino";
 import { assertEquals } from "@qino/qino/tests";
 
-import { above, access, add, asks, claim, depend, dependencies, EDIT, get, grant, grants, level, purge, recent, remove, rests, restore, set, tasks, urgency } from "../mod.ts";
+import { above, access, add, asks, claim, depend, dependencies, EDIT, find, get, grant, grants, level, purge, recent, remove, restore, rests, set, tasks, urgency } from "../mod.ts";
 
 import { logged } from "../log.ts";
 
@@ -367,7 +367,7 @@ test("a question: its answer holds for what depends on it, only one it allows is
   assertEquals(await set(app, 7, when, { answer: "In May", done: true }), true);
   assertEquals((await dependencies(app, 7, build))!.map((d) => [d.title, d.answer, !!d.done]), [["Sure?", "Yes", true]]);
   assertEquals((await above(app, 7, build)).map((a) => Number(a.noted)), [1]); // an answer to read there
-  assertEquals((await tasks(app, 7, { done: true, search: "may" })).map((t) => t.title), ["When?"]);
+  assertEquals((await find(app, 7, { done: true, search: "may" })).tasks.map((t) => t.title), ["When?"]);
 
   assertEquals(await set(app, 7, when, { ask: { enum: [] } }), true); // an ordinary task again
   const { ask, answer } = (await get(app, 7, when))!;

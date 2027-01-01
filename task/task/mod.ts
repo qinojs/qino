@@ -75,15 +75,59 @@ export function urgency(task: Task, byId: Map<number, Task> = new Map()): number
 
 /**
  * The tasks `usrId` sees, open ones by default: the due first, then the oldest. `due` keeps those due on these
- * dates, or without a due starting then, the end exclusive; `parent_id` those right below that task; `search` those with all its words in the title, description or answer; `just` adds those done in the last `JUST` seconds.
+ * dates, or without a due starting then, the end exclusive; `just` adds those done in the last `JUST` seconds. To look for some, `find()`.
  */
-export const tasks = async (app: App, usrId: number, { done = false, just = false, due, parent_id, search = "" }: { done?: boolean; just?: boolean; due?: { start: string; end: string }; parent_id?: number; search?: string } = {}): Promise<Task[]> =>
+export const tasks = async (app: App, usrId: number, { done = false, just = false, due }: { done?: boolean; just?: boolean; due?: { start: string; end: string } } = {}): Promise<Task[]> =>
   !usrId ? [] : app.db.query<Task>`${seen(usrId)}
     SELECT task.*, CASE WHEN ${BLOCKED} THEN 1 ELSE 0 END AS blocked FROM task WHERE id IN (SELECT id FROM seen) AND deleted = 0 AND ${done ? sql`done > 0` : just ? sql`(done = 0 OR done > ${unixTime() - JUST})` : sql`done = 0`}
       ${due ? sql`AND CASE WHEN due = '' THEN start ELSE due END >= ${due.start} AND CASE WHEN due = '' THEN start ELSE due END < ${due.end}` : sql``}
-      ${parent_id !== undefined ? sql`AND parent_id = ${parent_id}` : sql``}
-      AND ${sqlSearch(search, ["title", "description", "answer"]).where}
     ORDER BY due = '', due, id`;
+
+/** Whether a task can be done now: not blocked, nor to start later, with nothing open below it (then those are): `parents` has the ids of the tasks with one. */
+export const ready = (task: Task, parents: Set<number>): boolean => !task.blocked && !rests(task) && !parents.has(task.id);
+
+/** How many open tasks stand below each of `ids`, at any depth; those with none are left out. */
+export async function open(app: App, ids: number[]): Promise<Map<number, number>> {
+  const rows = ids.length ? await app.db.query<{ id: number; n: number }>`WITH RECURSIVE sub(above, id, done, deleted) AS (
+      SELECT parent_id, id, done, deleted FROM task WHERE ${sql.in("parent_id", ids)}
+      UNION ALL SELECT sub.above, task.id, task.done, task.deleted FROM task JOIN sub ON task.parent_id = sub.id
+    ) SELECT above AS id, COUNT(*) AS n FROM sub WHERE done = 0 AND deleted = 0 GROUP BY above` : [];
+  return new Map(rows.map(({ id, n }) => [Number(id), Number(n)]));
+}
+
+/**
+ * Some of the tasks `usrId` sees, `max` from `offset` on, and how many there are in all (`total`): the open ones, the most urgent
+ * first (`urgency()`), or with `done` those, the last one first. `parent_id` keeps those right below that task, `below` those at any
+ * depth; `usr_id` those this user is responsible for (0: no one), `ready` those to be done now, `search` those with all its
+ * words in the title, description or answer.
+ */
+export async function find(app: App, usrId: number, { done = false, ready: now = false, parent_id, below, usr_id, search = "", max = 50, offset = 0 }:
+  { done?: boolean; ready?: boolean; parent_id?: number; below?: number; usr_id?: number; search?: string; max?: number; offset?: number } = {}): Promise<{ total: number; tasks: (Task & { parent_title: string; open: number })[] }> {
+  if (!usrId) return { total: 0, tasks: [] };
+  // all of them, only what it takes to order: how urgent one is depends on those above it
+  const all = await app.db.query<Task & { hit: number }>`${seen(usrId)}${below ? sql`, sub(id) AS (SELECT id FROM task WHERE parent_id = ${below}
+      UNION ALL SELECT task.id FROM task JOIN sub ON task.parent_id = sub.id)` : sql``}
+    SELECT id, parent_id, due, start, priority, estimate, created, done, CASE WHEN ${BLOCKED} THEN 1 ELSE 0 END AS blocked,
+      CASE WHEN ${below ? sql`id IN (SELECT id FROM sub)` : sql`1 = 1`}
+        AND ${parent_id !== undefined ? sql`parent_id = ${parent_id}` : sql`1 = 1`}
+        AND ${usr_id !== undefined ? sql`usr_id = ${usr_id}` : sql`1 = 1`}
+        AND ${sqlSearch(search, ["title", "description", "answer"]).where} THEN 1 ELSE 0 END AS hit
+    FROM task WHERE id IN (SELECT id FROM seen) AND deleted = 0 AND ${done ? sql`done > 0` : sql`done = 0`}`;
+  const byId = new Map(all.map((task) => [task.id, task])), parents = new Set(all.map((task) => task.parent_id));
+  // as new as the hour it was added in: the steps of a task, added one after the other, stay in their order
+  const rank = (task: Task) => done ? Number(task.done) : Math.round(urgency({ ...task, created: task.created - task.created % 3600 }, byId) * 100);
+  const hits = all.filter((task) => Number(task.hit) && (!now || ready(task, parents))).map((task) => [rank(task), task] as const)
+    .sort(([a, x], [b, y]) => b - a || x.id - y.id);
+  const ids = hits.slice(offset, offset + max).map(([, task]) => task.id);
+  if (!ids.length) return { total: hits.length, tasks: [] };
+  const [rows, counts] = await Promise.all([
+    app.db.query<Task & { parent_title: string }>`${seen(usrId)} SELECT task.*, COALESCE((SELECT up.title FROM task up WHERE up.id = task.parent_id AND up.id IN (SELECT id FROM seen)), '') AS parent_title
+      FROM task WHERE ${sql.in("id", ids)}`,
+    open(app, ids),
+  ]);
+  const full = new Map(rows.map((row) => [row.id, row]));
+  return { total: hits.length, tasks: ids.flatMap((id) => full.get(id) ?? []).map((task) => ({ ...task, blocked: byId.get(task.id)!.blocked, open: counts.get(task.id) ?? 0 })) };
+}
 
 /**
  * What last changed about the tasks `usrId` sees, by anyone, the latest first: each field on its own, `noted` if the
@@ -363,9 +407,9 @@ const seen = (usrId: number) => sql`WITH RECURSIVE seen(id) AS (SELECT id FROM t
   UNION SELECT task_id FROM task_access WHERE grp_id IN (${groups(usrId)})
   UNION SELECT task.id FROM task JOIN seen ON task.parent_id = seen.id)`;
 
-/** Whether a row of `task` depends on one still open, as a condition. */
-const BLOCKED = sql`EXISTS (SELECT 1 FROM task_dependency JOIN task first ON first.id = task_dependency.depends_on_id
-  WHERE task_dependency.task_id = task.id AND first.done = 0 AND first.deleted = 0)`;
+/** Whether a row of `task` depends on one still open, as a condition; read once for all rows, not for each. */
+const BLOCKED = sql`task.id IN (SELECT task_dependency.task_id FROM task_dependency JOIN task first ON first.id = task_dependency.depends_on_id
+  WHERE first.done = 0 AND first.deleted = 0)`;
 
 /** Task `id` and the tasks above it, as the CTE `up`; none for a deleted one, unless `deleted`. */
 const up = (id: number, deleted = false) => sql`WITH RECURSIVE up(id, parent_id, usr_id) AS (SELECT id, parent_id, usr_id FROM task WHERE id = ${id} ${deleted ? sql`` : sql`AND deleted = 0`}

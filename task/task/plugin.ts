@@ -1,6 +1,6 @@
-import { Access, ApiError, Output, s } from "@qino/qino";
+import { Access, ApiError, Output, s, StandardSchema } from "@qino/qino";
 
-import { above, access, add, asks, claim, depend, dependencies, EDIT, forget, get, grant, grants, people, purge, recent, remove, restore, set, tasks } from "./mod.ts";
+import { above, access, add, asks, claim, depend, dependencies, EDIT, find, forget, get, grant, grants, open, people, purge, recent, remove, restore, set } from "./mod.ts";
 import { dropGuest, guest, host, link, links, PATH, unlink } from "./links.ts";
 
 import type { ApiTree, App, Ctx, DbEvents, Params } from "@qino/qino";
@@ -20,9 +20,21 @@ const ask = s.optional(s.record()).describe(`Makes the task a question: a JSON S
 const repeat = s.optional(s.string()).describe("Makes the task repeat: an RRULE (RFC 5545), e.g. FREQ=WEEKLY;BYDAY=MO; empty for no repeat");
 const priority = s.optional(s.number()).describe("0 to 100: 33 is low, 67 medium, 100 high; 0 is not set");
 const estimate = s.optional(s.number()).describe("Estimated work in minutes; 0 is not estimated");
-const usr_id = s.optional(s.number()).describe("Id of the responsible user, who must have access to the task; 0 for no one");
+/** A user by id, or "me". */
+const user = new StandardSchema<number | "me">("any", (v) => v === "me" ? { value: v }
+  : /^\d+$/.test(String(v)) ? { value: Number(v) } : { issues: [{ message: 'expected a user id or "me"', path: [] }] });
+const usr_id = s.optional(user).describe(`The responsible user: their id, who must have access to the task, "me" for yourself, 0 for no one`);
+/** The id of a given `user`. */
+const idOf = (ctx: Ctx, usr: unknown) => usr === undefined ? undefined : usr === "me" ? ctx.userId : Number(usr);
+/** How many tasks a list has at most, unless asked for, and if. */
+const PAGE = 50, MAX = 200;
 /** A task as told: what it asks as the schema it is, null for no question. */
 const told = <T extends Task>(task: T) => ({ ...task, ask: asks(task) });
+/** A task as a line of a list: without the description, and what is not set left out. */
+const line = ({ description, id, parent_id, usr_id, title, ...more }: Task) => ({
+  id, parent_id, usr_id, title,
+  ...Object.fromEntries(Object.entries({ ...more, ask: asks(more as Task), noted: description ? 1 : 0 }).filter(([, v]) => v && v !== "0")),
+});
 /** The given ones of `fields`. */
 const given = (fields: Params) => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
 const ENC = new TextEncoder();
@@ -38,23 +50,33 @@ const refused = async (ctx: Ctx, task: number) => await access(ctx.app, ctx.user
 export const api: ApiTree = {
   tasks: {
     get: {
-      description: `List the open tasks you can see, at every level: yours, those shared with your groups, and all their subtasks. Tasks with a due date come first. "blocked": 1 means the task waits for another open task. Do not work on a task before its "start" date. Descriptions are left out: "noted": 1 means there is one, get the task to read it. "ask" is set if the task is a question`,
+      description: `List open tasks you can see, at every level, the most urgent first. Returns "tasks", at most "max" of them, and "total", how many match. What to do next: usr_id "me" with ready true. What is free to claim: usr_id 0 with ready true. For an overview, start with parent_id 0 and go down. A field that is not set is left out. "open" counts the open tasks below, "parent_title" names the task above, "blocked": 1 means it waits for another open task, "noted": 1 means it has a description: get the task to read it. "ask" is there if it is a question`,
       query: s.object({
-        done: s.optional(s.boolean()).describe("true lists the done tasks instead of the open ones"),
+        usr_id: s.optional(user).describe(`Only tasks this user is responsible for: an id, "me" for yourself, 0 for no one`),
+        ready: s.optional(s.boolean()).describe("true lists only tasks that can be done now: not blocked, not to start later, with no open tasks below"),
         parent_id: s.optional(s.number()).describe("Only the direct subtasks of this task; 0 for the top level"),
+        below: s.optional(s.number()).describe("Only the tasks below this one, at any depth"),
         search: s.optional(s.string()).describe("Only tasks that contain all these words in their title, description or answer"),
+        done: s.optional(s.boolean()).describe("true lists the done tasks instead, the last one done first"),
+        max: s.optional(s.number()).describe(`At most this many tasks, up to ${MAX}; default ${PAGE}`),
+        offset: s.optional(s.number()).describe("Skip this many, to read on"),
       }),
       access: Access.USER,
-      execute: async ({ done, parent_id, search }: Params, ctx: Ctx) =>
-        (await tasks(ctx.app, ctx.userId, { done: done as boolean, parent_id: parent_id as number, search: search as string }))
-          .map(({ description, ...task }) => ({ ...told(task as Task), noted: description ? 1 : 0 })),
+      execute: async ({ usr_id, ready, parent_id, below, search, done, max, offset }: Params, ctx: Ctx) => {
+        if (ready && done) throw new ApiError(400, "ready: only for open tasks, not with done");
+        const { total, tasks } = await find(ctx.app, ctx.userId, {
+          ...given({ ready, parent_id, below, search, done }), usr_id: idOf(ctx, usr_id),
+          max: Math.min(Math.max(Math.trunc(Number(max ?? PAGE)), 1), MAX), offset: Math.max(Math.trunc(Number(offset ?? 0)), 0),
+        });
+        return { total, tasks: tasks.map(line) };
+      },
     },
     post: {
       description: `Add a task. You are responsible for it unless you set "usr_id", so you need not claim it. Add the steps of a task as its subtasks. To ask someone a question, add it as a subtask with "ask" and set "usr_id" to that person, then make each task that needs the answer depend on it: once it is done, reading those tells the answer`,
       access: Access.USER,
       input: s.object({ title: s.string(), description, ask, start, due, parent_id, repeat, priority, estimate, usr_id }),
       execute: async ({ title, description, ask, start, due, parent_id, repeat, priority, estimate, usr_id }: Params, ctx: Ctx) => {
-        const { app, userId } = ctx, to = usr_id === undefined ? userId : Number(usr_id), parent = Number(parent_id ?? 0);
+        const { app, userId } = ctx, to = idOf(ctx, usr_id) ?? userId, parent = Number(parent_id ?? 0);
         // at the top only its maker sees it yet
         if (to !== userId && (!parent || to && await access(app, to, parent) < EDIT)) throw new ApiError(400, "usr_id: set another user, or 0, only for a subtask, and only a user with access to its parent");
         const id = await add(app, userId, { ...given({ description, ask, start, due, repeat, priority, estimate }), title: String(title), parent_id: parent, usr_id: usr_id === undefined ? await host(ctx) : userId });
@@ -95,12 +117,13 @@ export const api: ApiTree = {
     ":task": {
       paramSchema: s.number(),
       get: {
-        description: `Get one task, open or done, with its description. "above" lists its parent tasks, from the top down. Their descriptions apply to this task too: before working on it, read every parent with "noted": 1 (it has a description, or an answer in its "dependencies") that you haven't read yet. "dependencies" lists the tasks that must be done before this one: where one is a question, its "answer" applies to this task. A question that is done with an empty "answer" was not decided: do not take it as a yes. "done" is the time it was done, 0 while it is open`,
+        description: `Get one task, open or done, with its description. "above" lists its parent tasks, from the top down. Their descriptions apply to this task too: before working on it, read every parent with "noted": 1 (it has a description, or an answer in its "dependencies") that you haven't read yet. "dependencies" lists the tasks that must be done before this one: where one is a question, its "answer" applies to this task. An empty title there means you have no access to that task. A question that is done with an empty "answer" was not decided: do not take it as a yes. "open" counts the open tasks below it. "done" is the time it was done, 0 while it is open`,
         access: Access.USER,
         execute: async ({ task }: Params, ctx: Ctx) => {
-          const [row, line, needed] = await Promise.all([get, above, dependencies].map((read) => read(ctx.app, ctx.userId, Number(task)))) as [Task | undefined, unknown, unknown];
+          const { app, userId } = ctx, id = Number(task);
+          const [row, line, needed, counts] = await Promise.all([get(app, userId, id), above(app, userId, id), dependencies(app, userId, id), open(app, [id])]);
           if (!row) throw notFound();
-          return { ...told(row), above: line, dependencies: needed };
+          return { ...told(row), open: counts.get(id) ?? 0, above: line, dependencies: needed };
         },
       },
       patch: {
@@ -112,7 +135,7 @@ export const api: ApiTree = {
           prepend: s.optional(s.string()).describe("HTML to add at the top of the description, keeping the existing text, e.g. a report"),
         }),
         execute: async ({ task, title, description, prepend, ask, answer, start, due, done, parent_id, usr_id, repeat, priority, estimate }: Params, ctx: Ctx) => {
-          const change = given({ title, description, prepend, ask: ask as Ask, answer, start, due, done, parent_id, usr_id, repeat, priority, estimate });
+          const change = given({ title, description, prepend, ask: ask as Ask, answer, start, due, done, parent_id, usr_id: idOf(ctx, usr_id), repeat, priority, estimate });
           if (!await set(ctx.app, ctx.userId, Number(task), change)) throw await refused(ctx, Number(task));
           return { ok: true };
         },
@@ -147,15 +170,6 @@ export const api: ApiTree = {
         },
       },
       dependencies: {
-        get: {
-          description: `List the tasks that must be done before this one. "done" is the time it was done, 0 while it is open. "answer" is the answer if it is a question. An empty title means you have no access to that task`,
-          access: Access.USER,
-          execute: async ({ task }: Params, ctx: Ctx) => {
-            const list = await dependencies(ctx.app, ctx.userId, Number(task));
-            if (!list) throw notFound();
-            return list;
-          },
-        },
         ":dependency": {
           paramSchema: s.number(),
           put: {

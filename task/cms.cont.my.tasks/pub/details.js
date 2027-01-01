@@ -11,6 +11,8 @@ const editor = () => Promise.all([import("@qino/u2/el/rte/rte.js").then(({ defau
   customElements.get("u2-rte") || customElements.define("u2-rte", U2Rte);
 }), import("@qino/u2/js/rte/link.js").catch(() => {})]); // the inline editing of the cms may have brought its own
 
+/** How many of the tasks below show, open and done ones each: as many as a list gives. */
+const MAX = 200;
 /** What the details form holds of a task, by the task's own names; the due is put together of date and time. */
 const FIELDS = ["description", "answer", "start", "repeat", "priority", "estimate", "usr_id", "parent_id"];
 /** The estimates to pick from, in minutes. */
@@ -39,7 +41,7 @@ export async function details(el, id, { focus, live, edit, remove }) {
   const item = el.querySelector(`.-tree [data-id="${id}"]`), top = el.dataset.root ?? "0", parent = String(task.parent_id);
   const { guest } = el.dataset;
   const [people, grants, openBelow, doneBelow, above, links] = await Promise.all([api.task.task[id].people.get(), api.task.task[id].access.get(),
-    api.task.tasks.get({ parent_id: Number(id) }), api.task.tasks.get({ parent_id: Number(id), done: true }),
+    api.task.tasks.get({ parent_id: Number(id), max: MAX }), api.task.tasks.get({ parent_id: Number(id), done: true, max: MAX }),
     parent !== top && parent !== "0" ? api.task.task[parent].get().catch(() => null) : null,
     api.headers.authorization ? null : api.task.task[id].links.get(), editor()]); // who came by a link makes none
   const needed = guest ? null : task.dependencies;
@@ -128,9 +130,9 @@ export async function details(el, id, { focus, live, edit, remove }) {
     form.append(await dependenciesField(needed));
   }
   // the tasks right below, open and done: ticked off here too, or opened
-  if (openBelow.length || doneBelow.length) {
+  if (openBelow.total || doneBelow.total) {
     const below = group(lTasksBelow, { className: "-below" });
-    for (const sub of [...openBelow, ...doneBelow]) {
+    for (const sub of [...openBelow.tasks, ...doneBelow.tasks]) {
       const box = Object.assign(document.createElement("input"), { type: "checkbox", value: sub.id, defaultChecked: !!sub.done });
       box.setAttribute("aria-label", lDone);
       below.appendChild(Object.assign(document.createElement("div"), { className: sub.done ? "-done" : "" })).append(box, " ", opener(sub.id, sub.title));

@@ -34,7 +34,7 @@ export async function dependenciesField(needed) {
 export function dependencies(set, id, { queued, shown }) {
   const input = set.querySelector("input"), list = set.querySelector("ul");
   const has = () => new Set(Array.from(set.querySelectorAll("[data-undepend]"), (b) => Number(b.dataset.undepend)));
-  let tasks, marked = -1;
+  let own, found = [], asked = 0, marked = -1;
 
   const mark = (n) => {
     marked = n;
@@ -50,16 +50,18 @@ export function dependencies(set, id, { queued, shown }) {
   };
   /** What fits what is typed, those beside the task first; last, to add it as a new one. */
   const offer = async () => {
-    const [all, add] = await Promise.all([tasks ??= api.task.tasks.get(), t`Add as a new task`]);
-    if (document.activeElement !== input) return;
-    const text = input.value.trim(), words = text.toLowerCase().split(/\s+/), byId = new Map(all.map((task) => [task.id, task]));
-    const not = has(), beside = byId.get(Number(id))?.parent_id;
-    for (let up = byId.get(Number(id)); up; up = byId.get(up.parent_id)) not.add(up.id); // itself, and what it is part of
-    const found = all.filter((task) => !not.has(task.id)).map((task) => [task, byId.get(task.parent_id)?.title ?? ""])
-      .filter(([task, above]) => words.every((word) => `${task.title} ${above}`.toLowerCase().includes(word)))
-      .sort(([a], [b]) => (b.parent_id === beside) - (a.parent_id === beside)).slice(0, MAX);
-    const options = found.map(([task, above]) => {
-      const el = make("li", {}, make("span", { textContent: task.title }), make("small", { textContent: above }));
+    const text = input.value.trim(), turn = ++asked;
+    own ??= api.task.task[id].get();
+    const [task, add] = await Promise.all([own, t`Add as a new task`]);
+    const not = has().add(task.id); // itself, and what it is part of
+    for (const up of task.above) not.add(up.id);
+    const max = MAX + not.size, lists = await Promise.all([
+      api.task.tasks.get({ parent_id: task.parent_id, search: text, max }), api.task.tasks.get({ search: text, max }),
+    ]);
+    if (turn !== asked || document.activeElement !== input) return; // typed on since
+    found = [...new Map(lists.flatMap((list) => list.tasks).map((one) => [one.id, one])).values()].filter((one) => !not.has(one.id)).slice(0, MAX);
+    const options = found.map((task) => {
+      const el = make("li", {}, make("span", { textContent: task.title }), make("small", { textContent: task.parent_title ?? "" }));
       el.dataset.id = task.id;
       return el;
     });
@@ -72,17 +74,15 @@ export function dependencies(set, id, { queued, shown }) {
     list.scrollIntoView({ block: "nearest" });
   };
   const pick = (option) => {
-    const title = input.value.trim(), known = Number(option.dataset.id);
+    const title = input.value.trim(), known = found.find((one) => one.id === Number(option.dataset.id));
     input.value = "";
     close();
     queued(async () => {
-      const other = known || (await api.task.tasks.post({ title, parent_id: Number(id) })).id;
+      const other = known?.id ?? (await api.task.tasks.post({ title, parent_id: Number(id) })).id;
       await api.task.task[id].dependencies[other].put().catch(async (e) => {
         throw e.status === 409 ? new Error(await t`That task depends on this one itself.`) : e;
       });
-      const task = known ? (await tasks).find((one) => one.id === known) : { id: other, title };
-      input.parentElement.before(chip(task, await t`No longer depends on it`), " ");
-      tasks = undefined;
+      input.parentElement.before(chip(known ?? { id: other, title }, await t`No longer depends on it`), " ");
       shown([set]);
     });
   };

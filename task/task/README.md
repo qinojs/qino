@@ -20,7 +20,8 @@ await task.people(app, usrId, id);         // who may edit it, and so be respons
 await task.depend(app, usrId, id, otherId); // blocked until the other one, anywhere, is done; false as the last takes it back
 await task.dependencies(app, usrId, id);   // the ones it depends on, open or done
 await task.tasks(app, usrId);              // the open ones they see, the due first, then the oldest
-await task.tasks(app, usrId, { search: "domain" }); // the ones with these words in the title, description or answer
+await task.find(app, usrId, { usr_id: usrId, ready: true }); // { total, tasks }: theirs to be done now, the most urgent first, 50 at a time
+await task.find(app, usrId, { below: id, search: "domain" }); // below this one, at any depth, with these words in the title, description or answer
 await task.above(app, usrId, id);          // the ones above it, from the top down, and which have something to read (noted)
 await task.remove(app, usrId, id);         // with the tasks below it
 await task.restore(app, usrId, id);        // and back again, for 30 days
@@ -86,8 +87,8 @@ not set comes from the nearest task above.
 
 `description` is HTML as the editor wrote it, stored as it is: whoever shows it sanitizes it.
 
-API (`/api/task`, signed-in users, the tasks they see): `GET tasks` (`?done`, `?parent_id`, `?search`; without the descriptions, `noted` tells if there is one; `ask` as the schema, null for no question), `POST tasks`, `GET task/:task` (with the ones `above` it, and its `dependencies` with their answers),
-`PATCH task/:task`, `DELETE task/:task`, `POST task/:task/restore`, `GET tasks/recent`, `GET`/`POST task/:task/links`, `DELETE task/:task/links/:link`, `POST task/:task/claim`, `GET task/:task/dependencies`, `PUT`/`DELETE task/:task/dependencies/:dependency`, `GET task/:task/people`, `GET task/:task/access`, `PUT task/:task/access/:grp`, `GET stream` (server-sent events: a sign each time one of them
+API (`/api/task`, signed-in users, the tasks they see): `GET tasks` (`{ total, tasks }`, the most urgent first, 50 unless `?max` says, up to 200, from `?offset` on; `?usr_id`, `?ready`, `?parent_id`, `?below`, `?search`, `?done`; what is not set is left out, and the description, `noted` tells if there is one; `open` counts the open tasks below, `parent_title` names the one above), `POST tasks`, `GET task/:task` (with the ones `above` it, its `dependencies` with their answers, and how many are `open` below),
+`PATCH task/:task`, `DELETE task/:task`, `POST task/:task/restore`, `GET tasks/recent`, `GET`/`POST task/:task/links`, `DELETE task/:task/links/:link`, `POST task/:task/claim`, `PUT`/`DELETE task/:task/dependencies/:dependency`, `GET task/:task/people`, `GET task/:task/access`, `PUT task/:task/access/:grp`, `GET stream` (server-sent events: a sign each time one of them
 changes, for the browser; `watch(fn, signal)` in `pub/watch.js` listens to it, one connection per page).
 
 The page block `cms.cont.my.tasks` shows them as a tree to work on, `cms.cont.my.tasks.focus` the signed-in user's own,
@@ -111,8 +112,8 @@ Agents need nothing of their own here: a task has all it takes to follow what th
 
 What to tell an agent, e.g. in its `AGENTS.md` or `CLAUDE.md`:
 
-> Your tasks are in the qino MCP server. Work on those you are responsible for, or take one no one is (`usr_id` 0) with
-> `task_task_claim_post`; on a 409 pick another. Before you start, read it with `task_task_get`, and
+> Your tasks are in the qino MCP server. Work on those you are responsible for (`task_tasks_get` with `usr_id` "me" and `ready`), or take one no one is
+> (`usr_id` 0) with `task_task_claim_post`; on a 409 pick another. Before you start, read it with `task_task_get`, and
 > each task above it (`above`) with `noted` 1 you have not read yet: what it says holds for yours too. Add your steps as tasks below it, mark each done as you finish it, with
 > what came out in its description. If you need a decision, add it as a task below with `ask` (your recommendation first) and make the person who decides
 > responsible (`usr_id`), and let each task that needs the answer depend on it (`task_task_dependencies_put`); go on once it is done, reading

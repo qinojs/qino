@@ -26,9 +26,9 @@ test("api: add, share with a group, hand over, and the group member edits", asyn
     const people = (await as<{ id: number }[]>(8, "GET", `/task/${id}/people`)).map((p) => p.id);
     assertEquals(people.sort(), [7, 8]);
     await as(8, "PATCH", `/task/${id}`, { usr_id: 8, title: "renamed" });
-    assertEquals((await as<{ title: string; usr_id: number }[]>(7, "GET", "/tasks")).map((t) => [t.title, Number(t.usr_id)]), [["renamed", 8]]);
+    assertEquals((await as<{ tasks: { title: string; usr_id: number }[] }>(7, "GET", "/tasks")).tasks.map((t) => [t.title, Number(t.usr_id)]), [["renamed", 8]]);
     await as(7, "PUT", `/task/${id}/access/3`, { access: 0 });
-    assertEquals(await as(7, "GET", "/tasks"), []);
+    assertEquals(await as(7, "GET", "/tasks"), { total: 0, tasks: [] });
     await assertRejects(() => as(7, "PUT", `/task/${id}/access/4`, { access: 2 }));
 
     // a browser gets a sign when a task it sees changes, not for another's
@@ -52,7 +52,8 @@ test("api: add, share with a group, hand over, and the group member edits", asyn
     const step = await as<{ id: number }>(7, "POST", "/tasks", { title: "step", parent_id: top.id });
     await as(7, "POST", "/tasks", { title: "next", parent_id: top.id });
     await as(7, "PATCH", `/task/${step.id}`, { done: true });
-    const titles = (list: { title: string }[]) => list.map((t) => t.title);
+    const titles = ({ tasks }: { tasks: { title: string }[] }) => tasks.map((t) => t.title);
+    const needed = async (id: number) => (await as<{ dependencies: { title: string }[] }>(7, "GET", `/task/${id}`)).dependencies.map((d) => d.title);
     assertEquals(titles(await as(7, "GET", "/tasks", { parent_id: top.id })), ["next"]);
     assertEquals(titles(await as(7, "GET", "/tasks", { parent_id: top.id, done: true })), ["step"]);
     assertEquals((await as<{ title: string }>(7, "GET", `/task/${step.id}`)).title, "step");
@@ -63,9 +64,9 @@ test("api: add, share with a group, hand over, and the group member edits", asyn
     await as(7, "PUT", `/task/${build.id}/dependencies/${answer.id}`);
     await assertRejects(() => as(7, "PUT", `/task/${answer.id}/dependencies/${build.id}`));
     await assertRejects(() => as(8, "PUT", `/task/${build.id}/dependencies/${answer.id}`));
-    assertEquals(titles(await as(7, "GET", `/task/${build.id}/dependencies`)), ["answer"]);
+    assertEquals(await needed(build.id), ["answer"]);
     await as(7, "DELETE", `/task/${build.id}/dependencies/${answer.id}`);
-    assertEquals(await as(7, "GET", `/task/${build.id}/dependencies`), []);
+    assertEquals(await needed(build.id), []);
 
     // a question, answered: the task that depends on it tells
     const ask = { examples: ["In autumn", "Now"] };
@@ -123,14 +124,57 @@ test("api: made in one go, found by words, read with what the ones above say, an
     const { id: free } = await as(7, "POST", "/tasks", { title: "Free", parent_id: site, usr_id: 0 });
     assertEquals((await as(8, "GET", `/task/${free}`)).usr_id, 0);
 
-    const found = async (userId: number, search: string) => (await as(userId, "GET", "/tasks", { search })).map((t: { title: string }) => t.title);
+    const found = async (userId: number, search: string) => (await as(userId, "GET", "/tasks", { search })).tasks.map((t: { title: string }) => t.title);
     assertEquals([await found(7, "FIRST offer"), await found(7, "confidential"), await found(8, "private"), await found(7, "offer nothing")], [["Offer"], ["Site"], [], []]);
-    const list = await as(7, "GET", "/tasks");
-    assertEquals(list.map((t: Record<string, unknown>) => [t.title, t.noted, "description" in t]), [["Offer", 1, false], ["Customers", 1, false], ["Site", 1, false], ["Free", 0, false]]);
+    const { tasks: list } = await as(7, "GET", "/tasks");
+    assertEquals(list.map((t: Record<string, unknown>) => [t.title, t.noted, "description" in t]), [["Customers", 1, false], ["Offer", 1, false], ["Site", 1, false], ["Free", undefined, false]]);
 
     await as(8, "PATCH", `/task/${id}`, { prepend: "<p>Sent</p>", done: true });
     const done = await as(7, "GET", `/task/${id}`);
     assertEquals([done.description, done.done > 0], ["<p>Sent</p><p>Ask first</p>", true]);
+  } finally {
+    await app.db.close();
+    await fs.remove(dir, { recursive: true });
+  }
+});
+
+test("api: a list of many: the most urgent first, in pages, by who, where and what can be done now", async () => {
+  const dir = await fs.tempDir() + "/";
+  const app = new App({ db: "sqlite::memory:", dir });
+  app.stores.add(new URL("../../../module/store.json", import.meta.url));
+  const store = app.stores.add(new URL("../../store.json", import.meta.url));
+  try {
+    await app.init();
+    await store.install("task");
+    // deno-lint-ignore no-explicit-any
+    const as = async (method: string, path: string, input?: Record<string, unknown>): Promise<any> =>
+      requestStorage.run(await testContext({ url: "https://site.test/", app, userId: 7, set: { app } }), () => invoke(api, method, path, input));
+    const titles = async (query: Record<string, unknown>) => (await as("GET", "/tasks", query)).tasks.map((t: { title: string }) => t.title);
+    await app.db.table("usr").insert({ id: 7, username: "u7" });
+    const { id: top } = await as("POST", "/tasks", { title: "Issues" });
+    const { id: area } = await as("POST", "/tasks", { title: "Area", parent_id: top, usr_id: 0 });
+    for (let i = 0; i < 60; i++) await as("POST", "/tasks", { title: `step ${i}`, parent_id: area, usr_id: 0 });
+    const { id: high } = await as("POST", "/tasks", { title: "high", parent_id: area, usr_id: "me", priority: 100 });
+    const { id: waits } = await as("POST", "/tasks", { title: "waits", parent_id: area, usr_id: "me" });
+    await as("POST", "/tasks", { title: "later", usr_id: "me", start: "2999-01-01" });
+    await as("PUT", `/task/${waits}/dependencies/${high}`);
+
+    const first = await as("GET", "/tasks", { below: top });
+    assertEquals([first.total, first.tasks.length, first.tasks[0].title, first.tasks[1].title], [63, 50, "Area", "high"]);
+    const rest = await as("GET", "/tasks", { below: top, offset: 50 });
+    assertEquals([rest.total, rest.tasks.length], [63, 13]);
+    assertEquals(new Set([...first.tasks, ...rest.tasks].map((t) => t.id)).size, 63);
+    assertEquals((await as("GET", "/tasks", { max: 1000 })).tasks.length, 65);
+    assertEquals(await titles({ usr_id: "me", ready: true }), ["high"]);
+    assertEquals((await titles({ usr_id: "0", ready: true, max: 3 })), ["step 0", "step 1", "step 2"]);
+    assertEquals((await as("GET", "/tasks", { usr_id: 0, ready: true })).total, 60); // not the area, its steps are open
+    // what is not set is left out, but never who is responsible
+    const [line] = (await as("GET", "/tasks", { parent_id: top })).tasks;
+    assertEquals([line.title, line.usr_id, line.open, line.parent_title, "due" in line, "done" in line], ["Area", 0, 62, "Issues", false, false]);
+    assertEquals((await as("GET", `/task/${top}`)).open, 63);
+    await as("PATCH", `/task/${high}`, { done: true });
+    assertEquals([await titles({ done: true }), await titles({ usr_id: "me", ready: true })], [["high"], ["waits"]]);
+    for (const [query, status] of [[{ ready: true, done: true }, 400], [{ usr_id: "you" }, 422]] as const) assertEquals(await as("GET", "/tasks", query).then(() => 200, (e) => e.status), status);
   } finally {
     await app.db.close();
     await fs.remove(dir, { recursive: true });
@@ -161,7 +205,7 @@ test("a link: its guest works on that task only, nothing else of the app, until 
       return [res.status, await res.json().catch(() => null), res.headers.get("set-cookie")] as const;
     };
     const [status, list, cookie] = await call("task/tasks");
-    assertEquals([status, list.map((t: { title: string }) => t.title), cookie], [200, ["top"], null]);
+    assertEquals([status, list.tasks.map((t: { title: string }) => t.title), cookie], [200, ["top"], null]);
     assertEquals((await call("task/tasks", "POST", { title: "below", parent_id: top }))[0], 200);
     assertEquals((await call(`task/task/${secret}`))[0], 404);
     assertEquals((await call(`task/task/${top}/links`, "POST", { name: "y" }))[0] >= 401, true); // gives no access on

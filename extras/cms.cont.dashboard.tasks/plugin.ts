@@ -1,5 +1,5 @@
 import { AccessError, getCtx, html } from "@qino/qino";
-import { level, rests, urgency } from "@qino/qino/task";
+import { level, ready, urgency } from "@qino/qino/task";
 import * as u2 from "@qino/qino/u2";
 
 import type { App, Ctx } from "@qino/qino";
@@ -9,6 +9,7 @@ import type { Task } from "@qino/qino/task";
 const NAME = "cms.cont.dashboard.tasks";
 /** The tasks behind a link are asked for at most every half a minute. */
 const TTL = 30_000;
+const EMPTY = { due: "", start: "", priority: 0, estimate: 0, created: 0 };
 
 const settingsSchema = {
   properties: {
@@ -38,11 +39,21 @@ async function call(link: URL, path: string, body?: unknown) {
   return res.json();
 }
 
+/** All open tasks behind a link, page by page; what the list leaves out as not set is empty. */
+async function all(link: URL): Promise<Task[]> {
+  const list: Task[] = [];
+  for (let page; !page || page.tasks.length && list.length < page.total;) {
+    page = await call(link, `tasks?max=200&offset=${list.length}`) as { total: number; tasks: Task[] };
+    list.push(...page.tasks.map((task) => ({ ...EMPTY, ...task })));
+  }
+  return list;
+}
+
 /** The open tasks behind a link. */
 function load(app: App, link: URL): Promise<Task[]> {
   const map = cache(app), hit = map.get(link.href);
   if (hit && Date.now() - hit.at < TTL) return hit.tasks;
-  const tasks = call(link, "tasks") as Promise<Task[]>;
+  const tasks = all(link);
   map.set(link.href, { at: Date.now(), tasks });
   tasks.catch(() => map.delete(link.href)); // try again on the next render
   return tasks;
@@ -51,7 +62,7 @@ function load(app: App, link: URL): Promise<Task[]> {
 /** Those to act on, how urgent each is and what it is part of: not blocked nor to start later, with nothing open below them (then those are). */
 export function pick(tasks: Task[], usr = 0): { task: Task; urgency: number; above?: Task }[] {
   const byId = new Map(tasks.map((task) => [task.id, task])), parents = new Set(tasks.map((task) => task.parent_id));
-  return tasks.filter((task) => !task.blocked && !rests(task) && !parents.has(task.id) && (!usr || task.usr_id === usr))
+  return tasks.filter((task) => ready(task, parents) && (!usr || task.usr_id === usr))
     .map((task) => ({ task, urgency: urgency(task, byId), above: byId.get(task.parent_id) }));
 }
 

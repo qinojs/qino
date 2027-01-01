@@ -22,9 +22,19 @@ export const css = `.-myTasks {
   }
 }`;
 
+/** All open tasks one sees, page by page. */
+async function all(signal) {
+  const list = [];
+  for (let page; !page || page.tasks.length && list.length < page.total;) {
+    page = await api.task.tasks.get({ max: 200, offset: list.length }, { signal });
+    list.push(...page.tasks);
+  }
+  return list;
+}
+
 export default async function (widget, { node, signal }) {
   const ref = api.cms.node(node.id);
-  const [settings, list] = await Promise.all([ref.settings.get({}, { signal }), api.task.tasks.get({}, { signal })]);
+  const [settings, list] = await Promise.all([ref.settings.get({}, { signal }), all(signal)]);
   const now = Number(settings.task ?? 0);
   // to choose from: the open tasks one sees that have tasks below, as a tree, the one set even if it isn't among them;
   // mostly a page gets a branch of its own, so making one comes first
