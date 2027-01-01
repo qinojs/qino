@@ -14,9 +14,11 @@ const VALUE = {
 const number = (word) => NAMES[word.trim()] ?? Number(word);
 const within = (value, from, to = from) => from <= to ? value >= from && value <= to : value >= from || value <= to;
 
-/** A function telling whether a Date is one of the selector's moments. */
+/** A function telling whether a Date is one of the selector's moments: an empty one means all, one
+ *  that says nothing readable none. */
 export function timeSelector(selector) {
   const parts = [...selector.toLowerCase().matchAll(/(weekday|monthday|month|hour|minute)\(([^)]*)\)/g)]
     .map(([, type, values]) => [VALUE[type], values.split(",").map((range) => range.split("-").map(number))]);
+  if (!parts.length && selector.trim()) return () => false;
   return (date) => parts.every(([value, ranges]) => ranges.some(([from, to]) => within(value(date), from, to)));
 }

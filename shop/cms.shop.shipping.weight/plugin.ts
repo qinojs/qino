@@ -1,9 +1,17 @@
+import { currencyFor } from "@qino/qino/cms.shop";
+
 import type { App } from "@qino/qino";
 import type { Order, ShippingProvider } from "@qino/qino/cms.shop";
 
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 
-/** Tariffs by weight and country: the cheapest rate whose weight is above the parcel's. */
+/** The goods in the currency the country pays in: what its free amount is typed in. */
+async function goodsIn(app: App, order: Order): Promise<number> {
+  const [goods, from, to] = await Promise.all([order.goods(), order.currencyRow(), currencyFor(app, order.country)]);
+  return from && to && from.$id !== to.$id ? Math.round(to.change(from.unchange(goods))) : goods;
+}
+
+/** Tariffs by weight and country: the cheapest rate up to whose weight the parcel stays. */
 export const shippingProvider: ShippingProvider = {
   name: "weight",
 
@@ -22,8 +30,8 @@ export const shippingProvider: ShippingProvider = {
     const weight = await order.weight();
     if (!weight) return 0;
     const free = await app.db.one`SELECT amount FROM shop_shipping_free WHERE country = ${order.country} AND method = ${method}`;
-    if (free && await order.goods() >= Number(free)) return 0;
-    const price = await app.db.one`SELECT MIN(price) FROM shop_shipping_rate WHERE country = ${order.country} AND method = ${method} AND weight > ${weight}`;
+    if (free && await goodsIn(app, order) >= Number(free)) return 0;
+    const price = await app.db.one`SELECT MIN(price) FROM shop_shipping_rate WHERE country = ${order.country} AND method = ${method} AND weight >= ${weight}`;
     if (price != null) return Number(price);
     // heavier than every rate: the heaviest rate, in proportion
     const top = await app.db.row`SELECT weight, price FROM shop_shipping_rate WHERE country = ${order.country} AND method = ${method} ORDER BY weight DESC LIMIT 1`;

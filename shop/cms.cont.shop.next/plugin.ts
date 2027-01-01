@@ -24,8 +24,8 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   const hide = errors.length && settings.hideInactive();
   // buttons, as the PHP module had them: next shows the first thing missing instead of going on
   return html.async`<div data-errors="${JSON.stringify(errors)}">
-  ${back ? html.async`<button type=button class=-back data-href="${back}">${node.cms.text(node, "back", { tag: "span", initial: { de: "Zurück", en: "Back" } })}</button>` : ""}
-  ${next && !hide ? html.async`<button type=button class="-next ${errors.length ? "-disabled" : ""}" data-href="${next}">${node.cms.text(node, "next", { tag: "span", initial: { de: "Weiter", en: "Next" } })}</button>` : ""}
+  ${back ? html.async`<button type=button class=-back data-href="${back}">${node.cms.text(node, "back", { tag: "span", initial: { de: "Zurück", en: "Back", fr: "Retour" } })}</button>` : ""}
+  ${next && !hide ? html.async`<button type=button class="-next ${errors.length ? "-disabled" : ""}" data-href="${next}">${node.cms.text(node, "next", { tag: "span", initial: { de: "Weiter", en: "Next", fr: "Suivant" } })}</button>` : ""}
 </div>`;
 }
 

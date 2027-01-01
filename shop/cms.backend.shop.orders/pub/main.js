@@ -8,7 +8,12 @@ initNode("backend.shop.orders", (el) => {
     if (!button) return;
     button.disabled = true;
     const { order } = button.closest("[data-order]").dataset;
-    await api.cms.node(nid).api.post({ order, status: button.dataset.status });
+    try {
+      await api.cms.node(nid).api.post({ order, status: button.dataset.status });
+    } catch (err) { // refused: an invoice partly credited
+      const { alert } = await import("@qino/u2/js/dialog/dialog.js");
+      await alert(err.message);
+    }
     cms.reloadNode(nid, { id: order });
   });
 });

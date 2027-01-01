@@ -1,6 +1,6 @@
 import { backend } from "@qino/qino/cms.backend";
 import { rowsPage } from "@qino/qino/cms.backend.shop";
-import { currencyFor, mainCurrency, shopT } from "@qino/qino/cms.shop";
+import { countries, currencyFor, mainCurrency, shopT } from "@qino/qino/cms.shop";
 
 import manifest from "./manifest.json" with { type: "json" };
 
@@ -19,9 +19,10 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 async function tables(app: App): Promise<Rows[]> {
   const t = shopT(app);
   const main = (await mainCurrency(app))?.$id ?? "";
-  // free from an amount in the currency that country pays in
-  const ids = await app.db.col<string>`SELECT DISTINCT country FROM shop_shipping_free`;
-  const paid = new Map(await Promise.all(ids.map(async (id) => [id, (await currencyFor(app, id))?.$id ?? main] as const)));
+  // free from an amount in the currency that country pays in, also for a row just being added
+  const used = await app.db.col<string>`SELECT DISTINCT country FROM shop_shipping_free`;
+  const paid = new Map<string, string>();
+  for (const id of [...used, ...await countries(app)]) paid.set(id, (await currencyFor(app, id))?.$id ?? main); // in turn: from the row cache
   return [{
     table: "shop_shipping_rate",
     title: `${await t`Rates`} (${main})`,

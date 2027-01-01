@@ -35,8 +35,10 @@ async function discount(app: App, order: Order, coupon: Row, others: Extra[]): P
   for (const line of await order.lines()) {
     const product = await line.product();
     if (!product || (node && !await (await product.node()).in(node))) continue;
-    const variant = await line.variant(), regular = Number(variant?.price ?? product.price) * Number(currency?.factor ?? 1);
-    if (coupon.type === "percent" && Number(line.price) < regular) continue; // reduced already
+    if (coupon.type === "percent") {
+      const { price, regular } = await product.prices({ line, order });
+      if (price < regular) continue; // reduced already
+    }
     base += line.total();
   }
   if (coupon.type === "percent") return base * Math.min(Number(coupon.value), 100) / 100;

@@ -113,7 +113,7 @@ export async function install({ app }: { app: App }): Promise<void> {
     const main = String(await db.one`SELECT id FROM shp3_currency WHERE main = ${true} LIMIT 1` ?? "CHF");
     const minor = (v: unknown, currency = main) => v == null || v === "" ? null : toMinor(Number(v), currency);
     // prices keep their decimals: a net price of 22.6641 CHF is 2266.41 minor units
-    const fine = (v: unknown, currency = main) => v == null || v === "" ? null : Math.round(Number(v) * 10 ** 6) / 10 ** 6 * (toMinor(1, currency));
+    const fine = (v: unknown, currency = main) => v == null || v === "" ? null : Math.round(Number(v) * toMinor(1, currency) * 10 ** 6) / 10 ** 6;
 
     // currencies: rounding is the old price step (smallest), closing the one for the total
     for (const c of await db.query`SELECT * FROM shp3_currency`) {

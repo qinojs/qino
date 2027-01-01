@@ -40,7 +40,8 @@ async function render(node: Node, { ctx, vars }: { ctx: Ctx; vars?: { week?: unk
 
   const now = unixTime(), lang = ctx.lang;
   const slots = [...Array(Math.ceil(DAY / seconds))].map((_, i) => days.map((day) => {
-    const begin = day.getTime() / 1000 + i * seconds, range = { begin, end: begin + seconds };
+    // by the clock: a day the time changes on has 23 or 25 hours
+    const begin = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, 0, i * seconds).getTime() / 1000, range = { begin, end: begin + seconds };
     return { range, factor: factorAt(all, new Date(begin * 1000)), left: capacity - busy(booked, range) };
   })).filter((row) => row.some((s) => s.factor != null)); // a time closed all week is no row
 

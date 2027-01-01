@@ -10,11 +10,6 @@ import type { Range } from "./mod.ts";
 export { default as dbSchema } from "./dbschema.json" with { type: "json" };
 export { calendar } from "./calendar.ts";
 
-// This module's column on the product row; the accessor comes from the table.
-declare module "@qino/qino/cms.shop" {
-  interface Product { rent_interval: string | null; rent_capacity: number }
-}
-
 /** Intervals a line rents at most: more is no booking, and the price would loop over them. */
 const MAX = 10_000;
 

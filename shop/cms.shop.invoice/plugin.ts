@@ -50,7 +50,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   // The invoice paid, the order is paid.
   on("invoice:status", async ({ invoice }: { invoice: Row }) => {
     const id = idOf(invoice.ref);
-    if (!id || invoice.status !== "paid") return;
+    if (!id || invoice.type !== "invoice" || invoice.status !== "paid") return; // a credit note has the same ref
     const order = await app.db.table("shop_order").get<Order>(id);
     if (order?.status === "ordered") await order.setStatus("paid");
   });

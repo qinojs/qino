@@ -93,3 +93,20 @@ test("a coupon used up already is not taken, an order never costs less than noth
     }
   });
 });
+
+test("a percentage leaves out what is reduced, not what has a price of its own in a currency", async () => {
+  await withShop(["cms.shop.coupon", "cms.shop.price.currency", "cms.shop.price.discount"], async (app) => {
+    await app.db.table("shop_coupon").insert({ code: "TEN", title: "10", type: "percent", value: 10 });
+    await app.db.table("shop_price").insert({ product_id: 10, variant_id: 0, currency: "CHF", price: 2000 });
+    const product = (await app.db.table("shop_product").get<Product>(10))!;
+    await asVisitor(app, async (ctx) => {
+      const order = (await cart(ctx))!;
+      await order.add(product);
+      redeem(order, "TEN");
+      assertEquals(await off(order), -200);
+      await app.db.table("shop_discount").insert({ node_id: 10, factor: 0.9 });
+      await order.reprice();
+      assertEquals(await off(order), undefined);
+    });
+  });
+});

@@ -30,7 +30,7 @@ test("migrate_shp3: migrates currencies, products, variants, placed orders, and 
     await db.exec`CREATE TABLE shp3_order_item_generated (order_id INTEGER, sort INTEGER, name TEXT, title TEXT, price REAL, vat_rate REAL)`;
 
     await db.exec`INSERT INTO shp3_currency VALUES ('CHF', 1, 1, 1, 0.05, 0.05), ('EUR', 1.05, 1, 0, 0.01, 0.01)`;
-    await db.exec`INSERT INTO shp3_product VALUES (20, 19.50, 400, 'SKU-20')`;
+    await db.exec`INSERT INTO shp3_product VALUES (20, 19.90, 400, 'SKU-20')`;
     await db.exec`INSERT INTO shp3_product_variant VALUES (21, 20, 25.00, 450, 'SKU-20-L')`;
     // One placed paid order and one unplaced cart (time_ordered = 0)
     await db.exec`INSERT INTO shp3_order VALUES (
@@ -47,7 +47,7 @@ test("migrate_shp3: migrates currencies, products, variants, placed orders, and 
     await install({ app }); // second run is a no-op
 
     const product = await db.row`SELECT id, price, weight, sku FROM shop_product WHERE id = 20`;
-    assertEquals(product, { id: 20, price: 1950, weight: 400, sku: "SKU-20" });
+    assertEquals(product, { id: 20, price: 1990, weight: 400, sku: "SKU-20" });
     assertEquals(Number(await db.one`SELECT COUNT(*) FROM shop_variant WHERE product_id = 20`), 1);
 
     // Only placed order 100 is migrated (cart 101 skipped), tax_included=false because of mwst line, charged total kept

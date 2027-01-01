@@ -69,7 +69,7 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
         <td>${money(total)}
         ${cell}
   </table>
-  ${next ? html.async`<a class=-next href="${next.url()}"><button type=button>${node.cms.text(node, "next", { tag: "span", initial: { de: "Zur Kasse", en: "Checkout" } })}</button></a>` : ""}
+  ${next ? html.async`<a class=-next href="${next.url()}"><button type=button>${node.cms.text(node, "next", { tag: "span", initial: { de: "Zur Kasse", en: "Checkout", fr: "Passer la commande" } })}</button></a>` : ""}
 </div>`;
 }
 

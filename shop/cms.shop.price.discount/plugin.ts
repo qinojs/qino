@@ -19,9 +19,11 @@ const below = async (app: App, productId: unknown, nodeId: number) =>
   !nodeId || await (await cms(app).node(Number(productId))).in(nodeId);
 
 /** The best discount for a product at that moment: the lowest factor wins, discounts never add up.
- *  The amount is counted over all lines of the order below the discount's node, unless it is per line. */
-export async function best(app: App, { product, quantity, order, usrId, time }: {
+ *  The amount is counted over all lines of the order below the discount's node, unless it is per line;
+ *  without a `line` the product is only asked for, and its quantity comes on top. */
+export async function best(app: App, { product, line, quantity, order, usrId, time }: {
   product: Product;
+  line?: Line;
   quantity: number;
   order?: Order;
   usrId?: number | null;
@@ -40,8 +42,8 @@ export async function best(app: App, { product, quantity, order, usrId, time }: 
     if ((Number(d.start) && time < Number(d.start)) || (Number(d.end) && time > Number(d.end))) continue;
     let amount = quantity;
     if (Number(d.min_quantity) > 0 && lines.length && !Number(d.per_line)) {
-      amount = 0;
-      for (const line of lines) if (await below(app, line.product_id, node)) amount += Number(line.quantity);
+      if (line) amount = 0; // it is one of them
+      for (const l of lines) if (await below(app, l.product_id, node)) amount += Number(l.quantity);
     }
     if (amount >= Number(d.min_quantity)) return d;
   }
@@ -63,7 +65,7 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
   on("shop:line-description", async (e: { line: Line; description: string }) => {
     const [order, product] = await Promise.all([e.line.order(), e.line.product()]);
     if (!order || !product) return;
-    const d = await best(app, { product, quantity: e.line.quantity, order, time: unixTime() });
+    const d = await best(app, { product, line: e.line, quantity: e.line.quantity, order, time: unixTime() });
     if (!d) return;
     const off = Math.round((1 - Number(d.factor)) * 1000) / 10;
     e.description += `${e.description ? "\n" : ""}${await t`including`} ${off}% ${hee(d.title || await t`discount`)}`;

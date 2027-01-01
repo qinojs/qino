@@ -96,7 +96,7 @@ async function detail(node: Node, id: number): Promise<HtmlString> {
   const app = node.app, t = shopT(app);
   const order = await app.db.table("shop_order").get<Order>(id);
   if (!order) return html.async`<div class=u2-card><div>${t`Not found.`}</div></div>`;
-  const invoice = await app.db.row`SELECT id, number, status FROM invoice WHERE ref = ${refOf(id)} ORDER BY id DESC`;
+  const invoice = await app.db.row`SELECT id, number, status FROM invoice WHERE ref = ${refOf(id)} AND type = ${"invoice"} ORDER BY id DESC`;
   return html.async`<div class=u2-flex data-order="${id}">
   <div class=u2-card>
     <div class=-head>${t`Order`} ${id} · ${(await labels(app))[order.status] ?? order.status}</div>
@@ -128,7 +128,7 @@ async function api(node: Node, vars: Record<string, unknown>): Promise<unknown> 
   if (!STATUSES.includes(status)) return null;
   const order = await node.app.db.table("shop_order").get<Order>(vars.order);
   if (!order || order.status === "cart" || order.status === "canceled") return { ok: false }; // canceling gave stock and coupon back
-  await order.setStatus(status);
+  await (status === "canceled" ? order.cancel() : order.setStatus(status));
   return { ok: true };
 }
 

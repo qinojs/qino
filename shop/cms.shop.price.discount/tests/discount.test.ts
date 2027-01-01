@@ -60,3 +60,18 @@ test("a quantity discount per line counts each line on its own", async () => {
     });
   });
 });
+
+test("a price asked for counts the cart and the quantity asked", async () => {
+  await withShop(["cms.shop.price.discount"], async (app) => {
+    const { red, blue } = await range(app);
+    await app.db.table("shop_discount").insert({ node_id: 20, min_quantity: 3, factor: 0.9 });
+    await asVisitor(app, async (ctx) => {
+      const order = (await cart(ctx))!;
+      await order.add(red, { quantity: 1 });
+      assertEquals((await blue.prices({ order, quantity: 1 })).price, 1000);
+      assertEquals((await blue.prices({ order, quantity: 2 })).price, 900);
+      await order.add(blue, { quantity: 2 }); // and so it is in the cart
+      assertEquals((await order.lines()).map((l) => l.price), [2205, 900]);
+    });
+  });
+});

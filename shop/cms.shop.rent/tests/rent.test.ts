@@ -14,6 +14,7 @@ test("a selector reads weekdays and hours, ranges wrap, a comma lists", () => {
   assertEquals([timeSelector("weekday(monday-friday) hour(8-11)")(monday), timeSelector("weekday(monday-friday)")(sunday)], [true, false]);
   assertEquals([timeSelector("hour(22-7)")(sunday), timeSelector("hour(22-7)")(monday)], [true, false]);
   assertEquals(timeSelector("weekday(saturday, sunday) hour(20-7)")(sunday), true);
+  assertEquals([timeSelector("")(sunday), timeSelector("wekday(sunday)")(sunday)], [true, false]);
 });
 
 test("renting: the amount is the hours, the price by the rules, what is taken cannot be taken again", async () => {

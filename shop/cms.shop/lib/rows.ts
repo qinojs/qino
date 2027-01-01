@@ -106,8 +106,9 @@ export class Product extends ShopRow {
   }
 
   /** The unit price in four passes — base, surcharges, discounts, rounding. `price` is what a line
-   *  stores: gross if prices include tax (the order's say, made when it was opened), else net. */
-  async prices(q: PriceQuery = {}): Promise<{ price: number; net: number; gross: number }> {
+   *  stores: gross if prices include tax (the order's say, made when it was opened), else net;
+   *  `regular` is the same before discounts. */
+  async prices(q: PriceQuery = {}): Promise<{ price: number; regular: number; net: number; gross: number }> {
     const app = this.$app;
     const currency = q.currency ?? await q.order?.currencyRow() ?? await mainCurrency(app);
     const where = q.country ?? q.order?.country ?? await country(app);
@@ -126,11 +127,15 @@ export class Product extends ShopRow {
       data: q.data ?? line?.dataOf(),
       time: q.time ?? unixTime(),
     };
-    for (const phase of PHASES) await app.fire(`shop:price-${phase}`, e);
+    let regular = 0;
+    for (const phase of PHASES) {
+      if (phase === "discount") regular = e.price;
+      await app.fire(`shop:price-${phase}`, e);
+    }
     const factor = (await this.taxRate(where)) / 100 + 1;
     return (q.order ? !!q.order.tax_included : await taxIncluded(app))
-      ? { price: e.price, net: e.price / factor, gross: e.price }
-      : { price: e.price, net: e.price, gross: e.price * factor };
+      ? { price: e.price, regular, net: e.price / factor, gross: e.price }
+      : { price: e.price, regular, net: e.price, gross: e.price * factor };
   }
 
   /** What a buying form asks besides the amount, from the modules (options …). */
@@ -588,7 +593,20 @@ export class Order extends ShopRow {
     return this;
   }
 
-  cancel(): Promise<this> { return this.setStatus("canceled"); }
+  /** Cancel it with all that follows (stock, coupon, invoice) or not at all: a module may refuse by throwing. */
+  async cancel(): Promise<this> {
+    const db = this.$table.db;
+    try {
+      await db.transaction(async () => {
+        try { await this.setStatus("canceled"); }
+        finally { await db.flush(); } // written inside, so a rollback takes every row back
+      });
+      return this;
+    } catch (e) {
+      await this.$read(); // as it was
+      throw e;
+    }
+  }
 }
 
 /** The `ref` that ties a payment or an invoice to an order. */

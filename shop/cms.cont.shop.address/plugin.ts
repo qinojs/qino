@@ -89,13 +89,13 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   return html.async`<div>
   <form>
     <div class=-bill>
-      ${node.cms.text(node, "bill_header", { tag: h, initial: { de: "Rechnungsadresse", en: "Billing address" } })}
+      ${node.cms.text(node, "bill_header", { tag: h, initial: { de: "Rechnungsadresse", en: "Billing address", fr: "Adresse de facturation" } })}
       <div class=c1-fieldTable><div>${fields("bill", order?.party("bill"))}</div></div>
     </div>
     ${goods && (edit || differs) ? html.async`<div class=-ship>
       <${html.raw(h)}><label>
         ${edit ? html`<input type=checkbox name=ship_unlike_bill ${differs ? "checked" : ""} class=c1-fakable><i></i> &nbsp;` : ""}
-        ${node.cms.text(node, "ship_header", { tag: "span", initial: { de: "Lieferadresse", en: "Shipping address" } })}
+        ${node.cms.text(node, "ship_header", { tag: "span", initial: { de: "Lieferadresse", en: "Shipping address", fr: "Adresse de livraison" } })}
       </label></${html.raw(h)}>
       <div class=-tableWrapper ${differs ? "" : "hidden"}>
         <div class=c1-fieldTable><div>${fields("ship", differs ? order?.party("ship") : undefined)}</div></div>

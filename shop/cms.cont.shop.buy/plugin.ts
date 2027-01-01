@@ -26,8 +26,8 @@ async function render(node: Node, { ctx }: { ctx: Ctx }) {
   // what else blocks it is said on the click (PHP: buy1)
   return html.async`<form data-success="${done}" data-errors="${t`Please check your order`}" data-payment-failed="${t`Your order has been received, but the payment could not be started. Try again?`}">
   ${node.cont("main")}
-  ${back ? html.async`<a href="${back}"><button type=button class=-back>${node.cms.text(node, "back", { tag: "span", initial: { de: "Zurück", en: "Back" } })}</button></a>` : ""}
-  <button class="-buy ${disabled ? "-disabled" : ""}">${node.cms.text(node, "next", { tag: "span", initial: { de: "Bestellen", en: "Order" } })}</button>
+  ${back ? html.async`<a href="${back}"><button type=button class=-back>${node.cms.text(node, "back", { tag: "span", initial: { de: "Zurück", en: "Back", fr: "Retour" } })}</button></a>` : ""}
+  <button class="-buy ${disabled ? "-disabled" : ""}">${node.cms.text(node, "next", { tag: "span", initial: { de: "Bestellen", en: "Order", fr: "Commander" } })}</button>
 </form>`;
 }
 

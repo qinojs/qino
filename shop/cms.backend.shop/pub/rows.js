@@ -1,7 +1,8 @@
-// The editable tables of the shop's backend pages (renderRows): a row saves when a cell changes.
+// The editable tables of the shop's backend pages (renderRows): a cell saves when it changes.
 import { api } from "@qino/pub/api.js";
 
-const values = (row) => Object.fromEntries([...row.querySelectorAll("[name]")].map((i) => [i.name, i.type === "checkbox" ? i.checked : i.value]));
+const valueOf = (input) => input.type === "checkbox" ? input.checked : input.value;
+const values = (row) => Object.fromEntries([...row.querySelectorAll("[name]")].map((i) => [i.name, valueOf(i)]));
 
 async function send(el, vars) {
   const box = el.closest("[data-rows]");
@@ -13,10 +14,11 @@ async function send(el, vars) {
 
 document.addEventListener("change", async (e) => {
   const setting = e.target.closest?.("[data-settings] [name]");
-  if (setting) return api.cms.node(Number(cms.el.nid(setting))).api.post({ setting: setting.name, value: setting.type === "checkbox" ? setting.checked : setting.value });
+  if (setting) return api.cms.node(Number(cms.el.nid(setting))).api.post({ setting: setting.name, value: valueOf(setting) });
   const row = e.target.closest?.("[data-rows] [data-id]");
   if (!row) return;
-  const res = await send(row, { row: row.dataset.id, values: values(row) });
+  // only what was changed: the rest of the row may be older than the database (stock)
+  const res = await send(row, { row: row.dataset.id, values: { [e.target.name]: valueOf(e.target) } });
   if (res && "reload" in e.target.dataset) cms.reloadNode(Number(cms.el.nid(row)), JSON.parse(row.closest("[data-rows]").dataset.vars));
 });
 document.addEventListener("click", async (e) => {

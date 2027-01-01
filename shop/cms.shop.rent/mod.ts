@@ -4,6 +4,11 @@ import type { App, Row } from "@qino/qino";
 
 export { timeSelector };
 
+// This module's columns on the product row; the accessors come from the table.
+declare module "@qino/qino/cms.shop" {
+  interface Product { rent_interval: string | null; rent_capacity: number }
+}
+
 /** A time a product is rented for, unix time. */
 export type Range = { begin: number; end: number };
 
