@@ -1133,21 +1133,33 @@ test("self-audit / class matrix: every wp_import_map kind stays closed across fi
 });
 
 test("wp.import: the first 50 pages regain their links on retry without losing edits", async () => {
-  await withWpApp(["wp.import"], async app => {
+  await withWpApp(["wp.import", "cms.cont.wp.blog", "cms.cont.wp.acf"], async app => {
     const { db } = app;
-    const doc = wxrDoc(Array.from({ length: 51 }, (_, i) => wxrItem(i + 1, "Leaf", "leaf-" + i, "Original", {
-      extra: i ? "" : wxrMeta({ _wp_old_slug: "first" }),
-    })).join(""));
+    const group = { key: "group_card", title: "Card", location: [[{ param: "block", operator: "==", value: "acf/card" }]],
+      fields: [{ key: "field_room", name: "room", type: "text", label: "Room" }] };
+    await importDefinitions(app, group);
+    const card = '<!-- wp:acf/card {"data":{"room":"West","_room":"field_room"}} /-->';
+    const doc = wxrDoc(wxrItem(1, "Leaf", "leaf-0", card, { extra: wxrMeta({ _wp_old_slug: "first" }) }) +
+      wxrItem(2, "News", "news", "") + wxrItem(3, "Note", "note", "Body", { type: "post" }) +
+      wxrItem(90, "Link", "link", "", { type: "nav_menu_item", extra: wxrMeta({ _menu_item_type: "post_type", _menu_item_object_id: "1" }) }) +
+      Array.from({ length: 48 }, (_, i) => wxrItem(i + 4, "Leaf", "leaf-" + (i + 1), "Original")).join(""));
     await db.exec`CREATE TEMP TRIGGER stop_batch BEFORE INSERT ON wp_import_map
       WHEN NEW.orig_id = 51 BEGIN SELECT RAISE(ABORT, 'stop batch'); END`;
     await assertRejects(() => importWxr(app, doc), Error, "stop batch");
     await db.exec`DROP TRIGGER stop_batch`;
-    const id = Number(await db.one`SELECT target_id FROM wp_import_map WHERE orig_id = 1`);
+    const id = Number(await db.one`SELECT target_id FROM wp_import_map WHERE kind = ${"page"} AND orig_id = 1`);
     const page = await cms(app).node(id);
     await page.title("en", "Revised");
+    await page.set("visible", false);
     await page.urlSet("en", { url: "custom", custom: 1 });
     const result = await importWxr(app, doc);
     assertEquals([result.imported, result.pageIds.length], [1, 51]);
+    assertEquals(Boolean((await cms(app).node(id)).vs.visible), false);
+    const block = (await cms(app).nodeByModule("cms.cont.wp.acf"))!;
+    assertEquals(await getPageFields(app, block.id, group.key), { room: "West" });
+    const blog = (await cms(app).nodeByModule("cms.cont.wp.blog"))!;
+    assertEquals((await blog.page()).id, result.pageIds[1]);
+    assertEquals(Number((await cms(app).node(result.pageIds[2])).vs.basis), result.pageIds[1]);
     assertEquals([await page.title("en"), await page.urlSeo("en")], ["Revised", "custom"]);
     assertEquals(await db.col`SELECT redirect FROM page_redirect WHERE request IN ('leaf-0/', 'first/')`, [String(id), String(id)]);
   });
@@ -1175,6 +1187,10 @@ test("wp.import: a repeat preserves edited fields, text, navigation, password an
     assertEquals(await getPageFields(app, id, group.key), { room: "East" });
     assertEquals(await app.db.row`SELECT visible, sort FROM page WHERE id = ${id}`, { visible: 0, sort: 33 });
     assertEquals(await password(), edited);
+    const extra = wxrItem(4, "Extra", "extra", "Added") +
+      wxrItem(5, "More", "more", "", { type: "nav_menu_item", extra: wxrMeta({ _menu_item_type: "post_type", _menu_item_object_id: "4" }) });
+    await importWxr(app, doc.replace("</channel>", extra + "</channel>"));
+    assertEquals(await app.db.one`SELECT sort FROM page WHERE id = ${id}`, 33);
     await setPagePassword(app, members, "");
     await importWxr(app, doc);
     assert(!await password());
@@ -1186,7 +1202,7 @@ test("wp.import: current links supersede only unchanged former slugs from this s
     const { db } = app;
     const local = await (await cms(app).node(1)).createChild({ access: 1 });
     await local.urlSet("en", { url: "local/", custom: 1 });
-    await db.table("page_redirect").insert({ request: "en/new", redirect: String(local.id) });
+    for (const request of ["en/new", "en/menu"]) await db.table("page_redirect").insert({ request, redirect: String(local.id) });
     const aliases = ["local", "claimed", "edited", "deleted"].map(slug => wxrMeta({ _wp_old_slug: slug })).join("");
     const first = wxrItem(1, "New", "new", "New", { extra: aliases });
     const { warnings, pageIds: [id] } = await importWxr(app, wxrDoc(first));
@@ -1194,30 +1210,39 @@ test("wp.import: current links supersede only unchanged former slugs from this s
     assert(await (await cms(app).node(id)).urlSeo("en") !== "en/new");
     await db.table("page_redirect").update("edited/", { redirect: String(local.id) });
     await db.table("page_redirect").delete("deleted/");
-    const next = wxrDoc(first + wxrItem(2, "Claimed", "claimed", "Second") + wxrItem(3, "Edited", "edited", "Third"));
+    const menu = wxrItem(4, "Menu", "menu", "Fourth").replace("<wp:post_name>menu</wp:post_name>", "") +
+      wxrItem(5, "More", "more", "", { type: "nav_menu_item", extra: wxrMeta({ _menu_item_type: "post_type", _menu_item_object_id: "4" }) });
+    const next = wxrDoc(first + wxrItem(2, "Claimed", "claimed", "Second") + wxrItem(3, "Edited", "edited", "Third") + menu);
     const result = await importWxr(app, next);
     const target = (path: string) => db.one`SELECT redirect FROM page_redirect WHERE request = ${path}`;
     assertEquals(await target("claimed/"), String(result.pageIds[1]));
     assertEquals(await target("edited/"), String(local.id));
     assertEquals(await target("deleted/"), undefined);
     assertEquals(await target("en/new"), String(local.id));
-    for (const path of ["edited/", "deleted/"]) assert(result.warnings.some(w => w.includes(path)));
+    assertEquals(await db.one`SELECT page_id FROM page_url WHERE url = ${"en/menu"}`, undefined);
+    for (const path of ["edited/", "deleted/", "en/menu"]) assert(result.warnings.some(w => w.includes(path)));
   });
 });
 
+const BLOG_MODS = ["wp.import", "cms.cont.wp.blog", "cms.layout.wp.1", "wp.redirects"];
+const BLOG_OPTIONS = {
+  siteUrl: "https://old.test/", replaceSite: true, layout: "cms.layout.wp.1",
+  fetchDesign: async () => ({ blogHome: true, menuLinks: new Set(["https://old.test/category/notes/", "https://old.test/page/2/"]) }),
+};
+const blogPosts = (length: number) => Array.from({ length }, (_, i) => wxrItem(i + 1, "Post " + i, "post-" + i, "Body", {
+  type: "post", extra: '<category domain="category" nicename="notes">Notes</category>' + (i ? "" : wxrMeta({ _wp_old_slug: "former" })),
+})).join("");
+
 for (const stage of ["posts", "links"]) test("wp.import: resume blog before " + stage + ", rename it and add a third page", async () => {
-  await withWpApp(["wp.import", "cms.cont.wp.blog", "cms.layout.wp.1", "wp.redirects"], async app => {
+  await withWpApp(BLOG_MODS, async app => {
     const { db } = app;
     const cm = cms(app);
     await app.settings.core.url("https://example.test/");
     const old = await (await cm.node(1)).createChild({ access: 1 });
     await old.title("en", "Local");
     for (const request of ["", "local/", "en/site"]) await db.table("page_redirect").insert({ request, redirect: String(old.id) });
-    const siteUrl = "https://old.test/";
-    const fetchDesign = async () => ({ blogHome: true, menuLinks: new Set([siteUrl + "category/notes/", siteUrl + "page/2/"]) });
-    const load = (count: number) => importWxr(app, wxrDoc(Array.from({ length: count }, (_, i) =>
-      wxrItem(i + 1, "Post " + i, "post-" + i, "Body", { type: "post", extra: '<category domain="category" nicename="notes">Notes</category>' +
-        (i ? "" : wxrMeta({ _wp_old_slug: "former" })) })).join("")), { siteUrl, fetchDesign, replaceSite: true, layout: "cms.layout.wp.1" });
+    const load = (count: number) => importWxr(app, wxrDoc(blogPosts(count)
+      .replace("<wp:post_name>post-1</wp:post_name>", "").replace("/post-1/</link>", "/en/post-1</link>")), BLOG_OPTIONS);
     if (stage === "posts") await db.exec`CREATE TEMP TRIGGER stop_blog BEFORE UPDATE OF basis ON page
       WHEN OLD.id IN (SELECT target_id FROM wp_import_map WHERE kind = 'page') BEGIN SELECT RAISE(ABORT, 'stop blog'); END`;
     else await db.exec`CREATE TEMP TRIGGER stop_blog BEFORE INSERT ON page_redirect
@@ -1230,6 +1255,7 @@ for (const stage of ["posts", "links"]) test("wp.import: resume blog before " + 
     assertEquals(result.imported, 0);
     assertEquals(await target(""), String(blog.id));
     assertEquals(await target("former/"), String(result.pageIds[0]));
+    assertEquals(await target("en/post-1"), String(result.pageIds[1]));
     assertEquals(await target("page/2/"), "/" + await blog.urlSeo("en") + "?wp_blog_page=2");
     assertEquals(await target("category/notes/"), "/" + await blog.urlSeo("en") + "?wp_cat=notes");
     assertEquals(await db.one`SELECT count(*) FROM page WHERE basis = ${blog.id} AND type = 'p'`, 11);
@@ -1244,5 +1270,52 @@ for (const stage of ["posts", "links"]) test("wp.import: resume blog before " + 
     assertEquals(await target("category/notes/page/3/"), "/en/diary?wp_cat=notes&wp_blog_page=3");
     assertEquals(await db.one`SELECT count(*) FROM page WHERE module = 'cms.cont.wp.blog'`, 1);
     for (const path of ["local/", "en/site", "category/notes/"]) assertEquals(await target(path), String(old.id));
+  });
+});
+
+test("wp.import: retry after an unavailable home page fills the blog before switching", async () => {
+  await withWpApp(BLOG_MODS, async app => {
+    const doc = wxrDoc(blogPosts(11));
+    const first = await importWxr(app, doc, { ...BLOG_OPTIONS, fetchDesign: async () => { throw Error("Offline"); } });
+    assertEquals(first.imported, 11);
+    assertEquals((await importWxr(app, doc, BLOG_OPTIONS)).imported, 0);
+    const home = await (await cms(app).nodeByModule("cms.cont.wp.blog"))!.page();
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = ''`, String(home.id));
+    assertEquals(await app.db.one`SELECT count(*) FROM page WHERE basis = ${home.id} AND type = 'p'`, 11);
+  });
+});
+
+test("wp.import: a post in a submenu still appears on the second blog page", async () => {
+  await withWpApp(BLOG_MODS, async app => {
+    await app.settings.core.url("https://example.test/");
+    const menu = (id: number, page: string, parent: string) => wxrItem(id, "Menu", "menu", "", {
+      type: "nav_menu_item", extra: wxrMeta({ _menu_item_type: "post_type", _menu_item_object_id: page, _menu_item_menu_item_parent: parent }),
+    });
+    const doc = wxrDoc(blogPosts(11) + wxrItem(12, "Highlights", "highlights", "Intro") + menu(13, "12", "0") + menu(14, "1", "13"));
+    const { pageIds } = await importWxr(app, doc, BLOG_OPTIONS);
+    assertEquals(Number((await cms(app).node(pageIds[0])).vs.basis), pageIds[11]);
+    const target = await app.db.one`SELECT redirect FROM page_redirect WHERE request = 'category/notes/page/2/'`;
+    const body = await (await app.fetch(new Request("https://example.test" + target))).text();
+    assertEquals(body.match(/<article class="wp-blog-post/g)?.length, 1);
+    assertStringIncludes(body.match(/<article class="wp-blog-post[\s\S]*?<\/article>/)?.[0] ?? "", "Post 0");
+    await importWxr(app, doc, BLOG_OPTIONS);
+    cms(app).clearCache();
+    const repeat = await (await app.fetch(new Request("https://example.test" + target))).text();
+    assertEquals(repeat.match(/<article class="wp-blog-post/g)?.length, 1);
+  });
+});
+
+test("wp.import: a plain repeat follows a renamed blog without fetching the old home page", async () => {
+  await withWpApp(BLOG_MODS, async app => {
+    const doc = wxrDoc(blogPosts(11));
+    await importWxr(app, doc, BLOG_OPTIONS);
+    const home = await (await cms(app).nodeByModule("cms.cont.wp.blog"))!.page();
+    await home.title("en", "Diary");
+    await importWxr(app, doc);
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = 'category/notes/page/2/'`,
+      "/en/diary?wp_cat=notes&wp_blog_page=2");
+    await home.title("en", "Notes");
+    await importWxr(app, doc, { parentPageId: home.id });
+    assertEquals(await app.db.one`SELECT redirect FROM page_redirect WHERE request = 'page/2/'`, "/en/notes?wp_blog_page=2");
   });
 });

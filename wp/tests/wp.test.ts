@@ -2766,6 +2766,8 @@ test("wp.import: replaceSite replaces matching starter service page with importe
     assertEquals(Boolean(importedImprint.vs.visible), true);
     assertEquals(Number(importedImprint.vs.basis), service.id);
     assertEquals(await importedImprint.urlSeo("de"), "de/impressum");
+    await importWxr(app, wxr, { lang: "de", replaceSite: true });
+    assertEquals(Boolean((await cms(app).node(importedImprint.id)).vs.visible), true);
   });
 });
 

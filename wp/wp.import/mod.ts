@@ -398,17 +398,17 @@ export function elementorHtml(json: string, { attachments, skipped, protectedMed
   return Array.isArray(tree) ? tree.map(renderEl).filter(Boolean).join("\n") : fallback;
 }
 
-function* itemsOf(xml: string): Generator<[string, string]> {
+function* itemsOf(xml: string) {
   let pos = xml.indexOf("<item>");
   if (pos < 0) {
-    for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) yield [m[0], m[1]];
+    for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) yield m[1];
     return;
   }
   while (pos >= 0) {
     const start = pos + 6;
     const end = xml.indexOf("</item>", start);
     if (end < 0) break;
-    yield ["", xml.slice(start, end)];
+    yield xml.slice(start, end);
     pos = xml.indexOf("<item>", end + 7);
   }
 }
@@ -417,7 +417,7 @@ function* itemsOf(xml: string): Generator<[string, string]> {
 function parseWxrMenu(xml: string) {
   const items: { id: number; order: number; objectId: number; menuParent: number }[] = [];
   const skipped: { title: string; type: string; tax: string; id: number }[] = [];
-  for (const [, block] of itemsOf(xml)) {
+  for (const block of itemsOf(xml)) {
     if (tagValue(block, "wp:post_type") !== "nav_menu_item") continue;
     if (tagValue(block, "wp:status") !== "publish" || tagValue(block, "wp:post_password")) continue;
     const meta = postMeta(block);
@@ -479,7 +479,7 @@ function decodePath(s: string): string {
 /** Extract attachment items (`<wp:post_type>attachment</wp:post_type>`) from WXR XML. */
 function parseWxrAttachments(xml: string, protectedIds: Set<number>, protectedMedia: Set<number>) {
   const out = new Map<number, { url: string; file: string; title: string; alt: string; caption: string; description: string; lang: string }>();
-  for (const [, block] of itemsOf(xml)) {
+  for (const block of itemsOf(xml)) {
     if (tagValue(block, "wp:post_type") !== "attachment") continue;
     const url = tagValue(block, "wp:attachment_url");
     const id = Number(tagValue(block, "wp:post_id")) || 0;
@@ -516,7 +516,7 @@ function parseWxrAuthors(xml: string): Map<string, { id: number; name: string }>
 /** Parse a WordPress WXR XML export into structured post/page items (including terms, sticky flag, and threaded comments). */
 export function parseWxr(xml: string, types = new Set(["post", "page"]), attachments?: Map<number, AttachmentInfo>, protectedMedia?: Set<number>, menuPages?: Set<number>): WxrItem[] {
   const items: WxrItem[] = [];
-  for (const [, block] of itemsOf(xml)) {
+  for (const block of itemsOf(xml)) {
     const type = tagValue(block, "wp:post_type") || "post";
     if (!types.has(type) && !menuPages?.has(Number(tagValue(block, "wp:post_id")))) continue;
     const status = tagValue(block, "wp:status") || "draft";
@@ -615,6 +615,15 @@ async function lock(node: Node) {
   if (node.vs.access !== 0 || node.vs.visible) await node.set({ access: 0, visible: false });
 }
 
+function* batches<T>(items: T[], size = 50) {
+  for (let i = 0; i < items.length; i += size) yield items.slice(i, i + size);
+}
+
+async function runBatch(app: App, fn: () => Promise<void>) {
+  try { await app.db.transaction(fn); }
+  catch (e) { cms(app).clearCache(); throw e; }
+}
+
 /** Import parsed WXR items under `parentPageId` in the given language. */
 export async function importWxr(
   app: App,
@@ -672,7 +681,8 @@ export async function importWxr(
   const accessConflicts: { pageId: number; title: string; reason: string }[] = [];
   const report = (pageId: number, title: string, reason: string) => accessConflicts.push({ pageId, title, reason });
   const authors = parseWxrAuthors(xml);
-  const blocks = new Map<Node, { assigned: typeof groups; data: Record<string, unknown> }>();
+  const blocks = new Map<number, { assigned: typeof groups; data: Record<string, unknown> }>();
+  const savedBlocks = new Map<string, number>();
   const cm = cms(app);
   let parent = await cm.node(parentPageId);
   const chosenLayout = layout && layout.startsWith("cms.layout.") && app.modules.linked(layout) ? layout : "";
@@ -708,7 +718,7 @@ export async function importWxr(
     SELECT m.kind, m.orig_id, m.target_id, m.pending, m.password, m.fields, p.access, p.online_start, f.access AS file_access FROM wp_import_map m
     LEFT JOIN page p ON p.id = m.target_id LEFT JOIN file f ON f.id = m.target_id WHERE m.source = ${importSource} AND (
       m.kind = ${"media"} AND f.id IS NOT NULL
-      OR (m.kind IN (${"blog"}, ${"page"}, ${"product"}, ${"block"}) OR m.kind LIKE ${"copy:%"}) AND p.id IS NOT NULL AND m.target_id NOT IN (SELECT id FROM trashed))
+      OR (m.kind IN (${"blog"}, ${"page"}, ${"product"}, ${"block"}) OR m.kind LIKE ${"copy:%"} OR m.kind LIKE ${"acf:%"}) AND p.id IS NOT NULL AND m.target_id NOT IN (SELECT id FROM trashed))
     ${shop ? sql`UNION ALL SELECT m.kind, m.orig_id, v.product_id, m.pending, m.password, m.fields, p.access, p.online_start, NULL FROM wp_import_map m
       JOIN shop_variant v ON v.id = m.target_id JOIN page p ON p.id = v.product_id
       WHERE m.source = ${importSource} AND m.kind = ${"variation"} AND v.product_id NOT IN (SELECT id FROM trashed)` : sql``}`;
@@ -721,7 +731,8 @@ export async function importWxr(
   const pending = new Set<number>(), hadPassword = new Set<number>();
   for (const r of prevRows) {
     const id = Number(r.orig_id), target = Number(r.target_id), kind = String(r.kind);
-    if (kind.startsWith("copy:")) {
+    if (kind.startsWith("acf:")) savedBlocks.set(id + ":" + kind, target);
+    else if (kind.startsWith("copy:")) {
       copies.getOrInsertComputed(id, () => []).push(target);
       if (!isRowProtected(r, target)) openCopies.add(id);
     } else {
@@ -738,7 +749,7 @@ export async function importWxr(
   // No layout, identity, media or access changes before the operator confirms.
   if (prevVariation.size && (confirmProductLocks !== undefined || siteUrl)) {
     const locks = new Map<number, string>();
-    for (const [, block] of itemsOf(xml)) {
+    for (const block of itemsOf(xml)) {
       const id = Number(tagValue(block, "wp:post_id"));
       const owner = prevVariation.get(id);
       if (!owner || protectedIds.has(id) || (tagValue(block, "wp:status") === "publish" && !tagValue(block, "wp:post_password"))) continue;
@@ -767,7 +778,7 @@ export async function importWxr(
     ? await fetchDesign(siteUrl).catch(() => undefined) : undefined;
   if (siteUrl && !design) warnings.push(await t`The old home page could not be used. Check its address and import the design in the Customizer.`);
   const { items: rawMenu, skipped } = parseWxrMenu(xml);
-  const menuIds = design?.menuLinks && new Set(rawMenu.map(entry => entry.objectId));
+  const menuIds = new Set(rawMenu.map(entry => entry.objectId));
   const menuPages = new Set<number>();
   const skippedTitles = new Map<string, string[]>();
   const prevProtected = new Set(protectedIds);
@@ -793,7 +804,7 @@ export async function importWxr(
   });
   const targetOf = (id: number, includePage = false) =>
     prevProduct.get(id) ?? prevVariation.get(id) ?? prevBlock.get(id) ?? (includePage ? prevPage.get(id) : undefined);
-  for (const [, block] of itemsOf(xml)) {
+  for (const block of itemsOf(xml)) {
     const pt = tagValue(block, "wp:post_type") || "post", id = Number(tagValue(block, "wp:post_id"));
     const status = tagValue(block, "wp:status"), password = tagValue(block, "wp:post_password");
     const itemPublished = !password && (status === "publish" || (pt === "attachment" && status === "inherit"));
@@ -836,7 +847,7 @@ export async function importWxr(
       if (status === "trash" || status === "auto-draft") continue;
       // A permalink alone is not evidence that a custom type is public. Match individual menu destinations only.
       const link = tagValue(block, "link");
-      if (published && id && menuIds?.has(id) && isBaseHttp && link.startsWith(base) && link !== base && design?.menuLinks?.has(link) &&
+      if (published && id && menuIds.has(id) && isBaseHttp && link.startsWith(base) && link !== base && design?.menuLinks?.has(link) &&
         pt !== "product" && pt !== "product_variation" && tagValue(block, "content:encoded")) {
         menuPages.add(id);
       } else {
@@ -897,17 +908,17 @@ export async function importWxr(
     }
     dirtyParents.clear();
   };
+  const nextSort = async (basis: number, type: string) => {
+    const key = `${basis}:${type}`;
+    const last = sortSeq.get(key) ?? (Number(await app.db.one`SELECT max(sort) FROM page WHERE basis = ${basis} AND type = ${type}`) || 0);
+    sortSeq.set(key, last + 1);
+    return last + 1;
+  };
   const createNode = async (owner: Node, fields: Record<string, unknown> = {}): Promise<Node> => {
     const type = String(fields.type ?? "p");
     const pageMod = type === "p" && chosenLayout && !fields.module ? { module: chosenLayout } : {};
     if (type === "p" && "childXML" in owner.settings) return owner.createChild({ ...pageMod, ...fields });
     dirtyParents.add(owner.id);
-    const key = `${owner.id}:${type}`;
-    let nextSort = sortSeq.get(key);
-    if (nextSort === undefined) {
-      nextSort = Number(await app.db.one`SELECT max(sort) FROM page WHERE basis = ${owner.id} AND type = ${type}`) || 0;
-    }
-    sortSeq.set(key, ++nextSort);
     const row: Record<string, unknown> = {
       basis: owner.id,
       online_start: unixTime(),
@@ -918,7 +929,7 @@ export async function importWxr(
       visible: true,
       ...pageMod,
       ...fields,
-      sort: nextSort,
+      sort: await nextSort(owner.id, type),
     };
     if (row.settings && typeof row.settings === "object") row.settings = JSON.stringify(row.settings);
     const id = Number(await app.db.table("page").insert(row) ?? 0);
@@ -960,13 +971,10 @@ export async function importWxr(
   let mediaCount = 0;
   const uploadsRoot = uploadsDir ? resolve(uploadsDir) : "";
   if (downloadMedia || uploadsRoot) {
-    const attList = [...attachments];
     const hasWpMedia = !!app.modules.get("wp.media");
-    const MEDIA_BATCH = 100;
     // no transaction around downloads: with SQLite it would block the whole site meanwhile
     const inBatch = (fn: () => Promise<void>) => downloadMedia ? fn() : app.db.transaction(fn);
-    for (let i = 0; i < attList.length; i += MEDIA_BATCH) {
-      const slice = attList.slice(i, i + MEDIA_BATCH);
+    for (const slice of batches([...attachments], 100)) {
       await inBatch(async () => {
         for (const [origId, att] of slice) {
           const existingFileId = prevMedia.get(origId);
@@ -1041,17 +1049,11 @@ export async function importWxr(
   while (remaining.length) {
     const next: WxrItem[] = [];
     for (const it of remaining) {
-      if (!it.origParent || placed.has(it.origParent)) {
-        ordered.push(it);
-        if (it.origId) placed.add(it.origId);
-      } else {
-        next.push(it);
-      }
+      if (!placed.has(it.origParent)) { next.push(it); continue; }
+      ordered.push(it);
+      if (it.origId) placed.add(it.origId);
     }
-    if (next.length === remaining.length) {
-      ordered.push(...remaining);
-      break;
-    }
+    if (next.length === remaining.length) { ordered.push(...remaining); break; }
     remaining = next;
   }
 
@@ -1075,32 +1077,37 @@ export async function importWxr(
     type, title: title || (type === "taxonomy" && rawTerms.find(t => t.tax === tax && t.id === id)?.name) || type,
   }));
   await app.db.transaction(async () => {
-    let pendingTerms = rawTerms;
+    let pendingTerms = rawTerms, orphaned = false;
     while (pendingTerms.length) {
       const next: typeof rawTerms = [];
-      for (const t of pendingTerms) {
-        const parentKey = t.parentSlug ? `${t.tax}:${slugify(t.parentSlug)}` : "";
-        if (!parentKey || bySlug.has(parentKey)) {
-          const termId = await ensureTerm(app, t.tax, t.name, { slug: t.slug, description: t.description, parentId: parentKey ? bySlug.get(parentKey) : 0 });
-          bySlug.set(`${t.tax}:${slugify(t.slug)}`, termId);
-          if (t.id) terms.set(`${t.tax}:${t.id}`, termId);
-        } else next.push(t);
+      for (const term of pendingTerms) {
+        const { tax, name, slug, description, parentSlug, id } = term;
+        const parentId = parentSlug && !orphaned ? bySlug.get(tax + ":" + slugify(parentSlug)) : 0;
+        if (parentId === undefined) { next.push(term); continue; }
+        const termId = await ensureTerm(app, tax, name, { slug, description, parentId });
+        bySlug.set(tax + ":" + slugify(slug), termId);
+        if (id) terms.set(tax + ":" + id, termId);
       }
-      if (next.length === pendingTerms.length) {
-        for (const t of pendingTerms) {
-          const termId = await ensureTerm(app, t.tax, t.name, { slug: t.slug, description: t.description });
-          bySlug.set(`${t.tax}:${slugify(t.slug)}`, termId);
-          if (t.id) terms.set(`${t.tax}:${t.id}`, termId);
-        }
-        break;
-      }
+      orphaned = next.length === pendingTerms.length;
       pendingTerms = next;
     }
   });
+  const linkTerm = async (pageId: number, { taxonomy, name, slug }: WxrItem["terms"][number]) => {
+    const key = slugify(taxonomy) + ":" + slugify(slug);
+    const id = bySlug.get(key) ?? await ensureTerm(app, taxonomy, name, { slug });
+    bySlug.set(key, id);
+    await assignTerm(app, pageId, id);
+  };
   // old links keep working: the address WordPress published leads to the imported node, unless the site uses it
-  const ITEM_BATCH = 50;
   const conflicts = new Set<string>();
-  const redirects = new Map((await app.db.query`SELECT request, redirect FROM page_redirect`).map(r => [String(r.request), String(r.redirect)]));
+  const savedBlog = prev.blog.get(1); // Only a full site import creates a blog home.
+  const redirects = new Map<string, string>(), archives = new Map<string, string>();
+  for (const row of await app.db.query`SELECT request, redirect, NULL AS kind FROM page_redirect
+    ${savedBlog ? sql`UNION ALL SELECT request, redirect, kind FROM wp_import_redirect
+      WHERE source = ${importSource} AND kind = ${"archive"}` : sql``}`) {
+    if (!row.kind) redirects.set(row.request, row.redirect);
+    else if (row.redirect.includes("?")) archives.set(row.request, row.redirect.slice(row.redirect.indexOf("?")));
+  }
   const aliases = new Map<string, string>(), permalinks = new Map<string, string>();
   const keepLink = (item: WxrItem, node: Node) => {
     if (item.status !== "publish" || !isBaseHttp || !item.link.startsWith(base)) return;
@@ -1120,8 +1127,7 @@ export async function importWxr(
     }
   };
   // Generated addresses also take precedence over redirects in the CMS. Check both before committing the page.
-  const namePage = async (page: Node, lang: string, title: string, wanted?: string) => {
-    await page.title(lang, title);
+  const checkUrls = async (page: Node, lang?: string, wanted?: string) => {
     for (const [language, row] of await page.urls()) {
       const slug = language === lang && wanted;
       let url = slug || row.url;
@@ -1144,19 +1150,31 @@ export async function importWxr(
       if (slug || url !== row.url) await page.urlSet(language, { url, custom: !!slug });
     }
   };
+  const namePage = async (page: Node, lang: string, title: string, wanted?: string) => {
+    await page.title(lang, title);
+    await checkUrls(page, lang, wanted);
+  };
+  const hasMenu = items.some(item => menuIds.has(item.origId));
   const empty: WxrItem[] = [];
   let frontPage: { item?: WxrItem; page: Node } | undefined;
   // Polylang: a translation is the same page in another language, its texts the same blocks
   const translated = new Map<string, Node>();
-  const textsOf = new Map<Node, Node[]>();
-  const formsOf = new Map<Node, Node[]>();
-  const reusablesOf = new Map<Node, Node[]>();
+  const contents = new Map<Node, { texts: Node[]; pageForms: Node[]; pageReusables: Node[] }>();
+  const contentsOf = (page: Node) => contents.getOrInsertComputed(page, () => ({ texts: [], pageForms: [], pageReusables: [] }));
   const syncedReusables = new Set<number>();
   const pageLangs = new Map<Node, Set<string>>();
   const pageByOrigId = new Map<number, Node>();
   const pageOf = new Map<WxrItem, Node>();
   const taken = new Map<Node, { lang: string; url: string; holder: number }[]>();
   const pageIds = new Set<number>();
+  const registerPage = (item: WxrItem, page: Node, lang: string) => {
+    if (item.origId) pageByOrigId.set(item.origId, page);
+    pageLangs.getOrInsertComputed(page, () => new Set()).add(lang);
+    keepLink(item, page);
+    if (!frontPage && item.type === "page" && item.status === "publish" && isBaseHttp && item.link.replace(/\/*$/, "/") === base) {
+      frontPage = { item, page };
+    }
+  };
   const unknownShortcodes = new Map<string, { pageId: number; title: string; shortcodes: Set<string> }>();
   const skippedWidgets = new Map<number, { title: string; widgets: Set<string> }>();
   const lockedPages: { pageId: number; title: string }[] = [];
@@ -1184,15 +1202,13 @@ export async function importWxr(
     if (it.translations && app.languages.all.includes(it.lang)) groupItems.getOrInsertComputed(it.translations, () => []).push(it);
   }
   const collectExisting = async (existing: Node) => {
-    if (textsOf.has(existing)) return;
+    if (contents.has(existing)) return;
     const flex = await existing.cont("main", "cms.cont.flexible");
-    const texts = textsOf.getOrInsertComputed(existing, () => []);
-    const forms = formsOf.getOrInsertComputed(existing, () => []);
-    const pageReusables = reusablesOf.getOrInsertComputed(existing, () => []);
+    const { texts, pageForms, pageReusables } = contentsOf(existing);
     const collectBlocks = async (container: Node) => {
       for (const child of (await container.conts()).values()) {
         if (child.vs.module === "cms.cont.text") texts.push(child);
-        else if (child.vs.module === "cms.cont.form") forms.push(child);
+        else if (child.vs.module === "cms.cont.form") pageForms.push(child);
         else if (child.vs.module === "cms.cont.wp.reusable") pageReusables.push(child);
         else await collectBlocks(child);
       }
@@ -1313,13 +1329,20 @@ export async function importWxr(
     return isGutenberg ? cleaned : classicHtml(cleaned);
   };
 
-  const runBatch = async (fn: () => Promise<void>) => {
-    try { await app.db.transaction(fn); }
-    catch (e) { cm.clearCache(); dirtyParents.clear(); throw e; }
-  };
-  for (let batchStart = 0; batchStart < ordered.length; batchStart += ITEM_BATCH) {
-    const batch = ordered.slice(batchStart, batchStart + ITEM_BATCH);
-    await runBatch(async () => {
+  function* acfBlocks(html: string, type: string) {
+    for (const match of html.matchAll(/<!--\s*(\/?)wp:(acf\/[\w-]+)\s*({(?:(?!-->)[\s\S])*?})?\s*(\/?)-->/g)) {
+      const [, close, name, json, single] = match;
+      const assigned = groups.filter(g => matchesBlock(g, name, type));
+      if (!assigned.length) continue;
+      let parsed;
+      try { parsed = JSON.parse(json || "{}"); }
+      catch { continue; }
+      const { data, ...attrs } = parsed;
+      yield { match, close, name, single, assigned, data: data ?? {}, attrs };
+    }
+  }
+  for (const batch of batches(ordered)) {
+    await runBatch(app, async () => {
       for (const item of batch) {
         const isPublishedOrFuture = isItemPublic(item);
         const targetParent = (item.origParent && pageByOrigId.get(item.origParent)) || parent;
@@ -1335,19 +1358,24 @@ export async function importWxr(
             continue;
           }
         }
-        const visible = !prot.isPrivate && item.type !== "post";
+        const visible = !prot.isPrivate && (hasMenu ? members.some(it => menuIds.has(it.origId)) : item.type !== "post");
+        const pluginPage = !prot.isPrivate && !prot.password && !prot.start && item.type === "page" && !hasFields(item);
+        const blank = pluginPage && !withoutWoo(item.rawContent).replace(/<!--\s*\/?wp:shortcode\s*-->/g, "").trim();
         const existingId = item.origId ? prevPage.get(item.origId) : undefined;
         if (existingId) {
           const existing = await cm.node(existingId);
           await tightenProtection(existing, prot, item.title);
-          pageByOrigId.set(item.origId, existing);
+          registerPage(item, existing, lang);
           pageOf.set(item, existing);
-          keepLink(item, existing);
-          pageLangs.getOrInsertComputed(existing, () => new Set()).add(lang);
-          pageIds.add(existing.id);
-          if (!frontPage && item.type === "page" && item.status === "publish" && isBaseHttp && item.link.replace(/\/*$/, "/") === base) {
-            frontPage = { item, page: existing };
+          if (pending.has(existing.id)) {
+            if (blank && !item.rawContent.trim()) empty.push(item);
+            // The page was committed before the forward references in its ACF blocks could be resolved.
+            if (savedBlocks.size) for (const { match, assigned, data } of acfBlocks(maskLiterals(item.rawContent).html, item.type)) {
+              const id = savedBlocks.get(item.origId + ":acf:" + match.index);
+              if (id) blocks.set(id, { assigned, data });
+            }
           }
+          pageIds.add(existing.id);
           continue;
         }
         const original = group ? translated.get(group) : undefined;
@@ -1355,8 +1383,7 @@ export async function importWxr(
         // a page WordPress leaves to a plugin (the shop, the posts page, the cart) is empty or only the plugin's
         // shortcode, with no blocks and no fields of its own (ACF refers to them by "field_…" keys): the site's page of that
         // title is it; one that only a plugin fills, Qino has no use for
-        const pluginPage = !original && !prot.isPrivate && !prot.password && !prot.start && item.type === "page" && !hasFields(item);
-        if (pluginPage && !withoutWoo(item.rawContent).replace(/<!--\s*\/?wp:shortcode\s*-->/g, "").trim()) {
+        if (!original && blank) {
           const wooMod = /\[woocommerce_cart\b|wp:woocommerce\/cart\b/.test(item.rawContent) ? "cms.cont.shop.cart"
             : /\[woocommerce_checkout\b|wp:woocommerce\/checkout\b/.test(item.rawContent) ? "cms.cont.shop.address"
             : /\[woocommerce_my_account\b/.test(item.rawContent) ? "cms.cont.shop.my.orders" : "";
@@ -1399,9 +1426,8 @@ export async function importWxr(
         });
         if (original && seo.robots && !page.settings.wp_robots()) await page.settings.wp_robots(seo.robots);
         if (group && !original) translated.set(group, page);
-        if (item.origId) pageByOrigId.set(item.origId, page);
+        registerPage(item, page, lang);
         if (!original) pageOf.set(item, page);
-        pageLangs.getOrInsertComputed(page, () => new Set()).add(lang);
         if (item.skippedWidgets.length) {
           const entry = skippedWidgets.getOrInsertComputed(page.id, () => ({ title: item.title, widgets: new Set() }));
           for (const w of item.skippedWidgets) entry.widgets.add(w);
@@ -1409,25 +1435,17 @@ export async function importWxr(
         await tightenProtection(page, prot, item.title);
         const prefix = targetParent.id !== parent.id ? (await targetParent.urlSeo(lang)).replace(/\/+$/, "") : lang;
         await namePage(page, lang, item.title, item.slug && `${prefix || lang}/${decodePath(item.slug)}`);
-        keepLink(item, page);
-        if (!frontPage && item.type === "page" && item.status === "publish" && isBaseHttp && item.link.replace(/\/*$/, "/") === base) {
-          frontPage = { item, page };
-        }
         if (seo.description || item.excerpt) await page.text("_description", lang, seo.description || item.excerpt);
         if (seo.title) await page.text("_title", lang, seo.title);
         if (seo.shareTitle) await page.text("_share_title", lang, seo.shareTitle);
         if (seo.shareDescription) await page.text("_share_description", lang, seo.shareDescription);
         if (!original && acf && item.type !== (visible ? "page" : "post")) await app.db.table("wp_acf_post").insert({ page_id: page.id, post_type: item.type });
-        let pageFlex: Node | undefined;
+        const flex = await page.cont("main", "cms.cont.flexible");
         {
-          const flex = await page.cont("main", "cms.cont.flexible");
-          pageFlex = flex;
           if (!flex.settings.__inited()) await flex.set("settings", JSON.stringify({ ...flex.vs.settings ? JSON.parse(String(flex.vs.settings)) : {}, __inited: true })); // the flexible would add a starter of its own
           const parents = [{ node: flex, name: "" }];
           // the original's text, form, and reusable blocks, in order; a translation fills them first
-          const texts = textsOf.getOrInsertComputed(page, () => []);
-          const pageForms = formsOf.getOrInsertComputed(page, () => []);
-          const pageReusables = reusablesOf.getOrInsertComputed(page, () => []);
+          const { texts, pageForms, pageReusables } = contentsOf(page);
           let next = 0, formNext = 0, reusableNext = 0;
           // the title on top, as WordPress themes show it; posts with their date and author
           const date = item.type === "post" && item.pubDate ? new Date(item.pubDate * 1000) : undefined;
@@ -1553,9 +1571,7 @@ export async function importWxr(
           };
           let pos = 0;
           if (!original && groups.length && app.modules.get("cms.cont.wp.acf")) {
-            const comments = /<!--\s*(\/?)wp:(acf\/[\w-]+)\s*({(?:(?!-->)[\s\S])*?})?\s*(\/?)-->/g;
-            for (const match of masked.html.matchAll(comments)) {
-              const [, close, name, json, single] = match;
+            for (const { match, close, name, single, assigned, data, attrs } of acfBlocks(masked.html, item.type)) {
               if (close) {
                 if (parents.at(-1)!.name !== name) continue;
                 await addText(masked.html.slice(pos, match.index));
@@ -1563,13 +1579,7 @@ export async function importWxr(
                 pos = match.index + match[0].length;
                 continue;
               }
-              const assigned = groups.filter(g => matchesBlock(g, name, item.type));
-              if (!assigned.length) continue;
-              let parsed;
-              try { parsed = JSON.parse(json || "{}"); }
-              catch { continue; }
-              const { data, ...attrs } = parsed;
-              const usePostMeta = parents.length === 1 && !Object.keys(data ?? {}).length &&
+              const usePostMeta = parents.length === 1 && !Object.keys(data).length &&
                 assigned.some(g => valueFields(g.fields).some(f => f.name && item.meta["_" + f.name] === f.key));
               attrs.name = name;
               await addText(masked.html.slice(pos, match.index));
@@ -1579,25 +1589,23 @@ export async function importWxr(
                 settings: { group: assigned[0].key, block: JSON.stringify(block), usePostMeta },
               });
               if (!single) parents.push({ node: cont, name });
-              if (!usePostMeta) blocks.set(cont, { assigned, data: data ?? {} });
+              if (!usePostMeta) {
+                blocks.set(cont.id, { assigned, data });
+                await remember("acf:" + match.index, item.origId, cont.id);
+              }
               pos = match.index + match[0].length;
             }
           }
           await addText(masked.html.slice(pos));
         }
         const thumbFileId = item.thumbnailId ? fileByOrigId.get(item.thumbnailId) : undefined;
-        if (thumbFileId && !original) {
-          await page.addFile(await app.dbFiles.file(thumbFileId), "image");
-        }
+        if (thumbFileId && !original) await page.addFile(await app.dbFiles.file(thumbFileId), "image");
         const authorId = item.author ? users.get(authors.get(item.author)?.id ?? 0) : undefined;
         if (item.sticky || authorId) {
           await upsertPageMeta(app, page.id, { ...(item.sticky && { sticky: true }), ...(authorId && { authorId }) });
         }
         for (const term of item.terms) {
-          const key = slugify(term.taxonomy) + ":" + slugify(term.slug);
-          const termId = bySlug.get(key) ?? await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug });
-          bySlug.set(key, termId);
-          await assignTerm(app, page.id, termId);
+          await linkTerm(page.id, term);
           termCount++;
         }
         if (hasComments && (item.comments.length || members.every(it => it.commentsOpen))) {
@@ -1616,7 +1624,6 @@ export async function importWxr(
             if (c.origId) idMap.set(c.origId, newId);
             commentCount++;
           }
-          const flex = pageFlex ?? await page.cont("main", "cms.cont.flexible");
           if (app.modules.get("cms.cont.wp.comments") && !(await flex.conts()).values().some((c) => c.vs.module === "cms.cont.wp.comments")) {
             await flex.createCont({ module: "cms.cont.wp.comments" });
           }
@@ -1629,6 +1636,16 @@ export async function importWxr(
   }
   await clearDirtyParents();
   parent = await cm.node(parentPageId);
+  // Reorder only the imported entries, leaving the other siblings' positions and redirects intact.
+  const place = async (page: Node, basis: number) => {
+    const old = Number(page.vs.basis);
+    await page.set({ basis, sort: await nextSort(basis, "p") });
+    dirtyParents.add(basis);
+    if (old === basis) return;
+    dirtyParents.add(old);
+    await page.urlsGen();
+    await checkUrls(page);
+  };
   const reclaimUrls = async (oldNode: Node, page: Node) => {
     for (const wanted of taken.get(page) ?? []) {
       if (wanted.holder !== oldNode.id || redirects.has(wanted.url)) continue;
@@ -1639,20 +1656,26 @@ export async function importWxr(
     }
   };
   // the WordPress menu: what it lists is shown in the navigation, in its order (and menu-defined nesting); the rest is not
-  const menu = rawMenu.map((entry) => ({ entry, page: pageByOrigId.get(entry.objectId) })).filter((x): x is { entry: (typeof rawMenu)[number]; page: Node } => !!x.page);
+  const menu = rawMenu.flatMap(entry => {
+    const page = pageByOrigId.get(entry.objectId);
+    return page ? [{ entry, page }] : [];
+  });
+  const inMenu = new Set(menu.map(x => x.page));
+  const submenu = new Map<number, number>();
+  const service = replaceSite ? await cm.nodeByPath(["service"]) : undefined;
   if (menu.length) {
     const menuPageByItemId = new Map(menu.map(({ entry, page }) => [entry.id, page]));
-    const inMenu = new Set(menu.map((x) => x.page));
-    for (const page of pageByOrigId.values()) if ((replaceSite || pending.has(page.id)) && page.vs.visible && !inMenu.has(page) && pageIds.has(page.id)) await page.set("visible", false);
+    if (replaceSite) for (const page of pageByOrigId.values()) {
+      if (!page.vs.visible || inMenu.has(page) || !pageIds.has(page.id) || Number(page.vs.basis) === service?.id) continue;
+      await page.set("visible", false);
+    }
     for (const { entry, page } of menu) {
-      if (!replaceSite && !pending.has(page.id)) continue;
-      if (Number(page.vs.access) > 0) await page.set("visible", true);
       const menuParent = entry.menuParent ? menuPageByItemId.get(entry.menuParent) : undefined;
-      if (menuParent && menuParent !== page && Number(page.vs.basis) === parent.id) {
-        await (await cm.node(menuParent.id)).insertBefore(page);
-      } else {
-        await (await cm.node(Number(page.vs.basis))).insertBefore(page);
-      }
+      if (menuParent) submenu.set(page.id, menuParent.id);
+      if (!replaceSite && !pending.has(page.id)) continue;
+      if (replaceSite && Number(page.vs.access) > 0) await page.set("visible", true);
+      const basis = Number(page.vs.basis);
+      await place(page, menuParent && basis === parent.id && !await menuParent.in(page) ? menuParent.id : basis);
     }
     // full-site migration: hide existing non-imported menu siblings and transfer matching titles' URLs & redirects
     // Only the home redirect follows the selected replacement.
@@ -1669,43 +1692,38 @@ export async function importWxr(
     }
   }
   // full-site migration: replace matching starter service pages (e.g. Imprint, Privacy) with imported non-menu pages
-  if (replaceSite) {
-    const service = await cm.nodeByPath(["service"]);
-    if (service) {
-      const inMenu = new Set(menu.map((x) => x.page));
-      const byServiceTitle = new Map<string, Node>();
-      for (const [it, p] of pageOf) {
-        if (it.type !== "page" || Number(p.vs.access) === 0 || protectedIds.has(it.origId) || !pageIds.has(p.id) || inMenu.has(p) || Number(p.vs.basis) !== parent.id) continue;
-        for (const l of pageLangs.get(p) ?? [targetLang]) {
-          const t = String(await p.title(l) ?? "").trim().toLowerCase();
-          if (t) byServiceTitle.set(t, p);
-        }
+  if (service) {
+    const byServiceTitle = new Map<string, Node>();
+    for (const [it, p] of pageOf) {
+      if (it.type !== "page" || Number(p.vs.access) === 0 || protectedIds.has(it.origId) || !pageIds.has(p.id) || inMenu.has(p) || Number(p.vs.basis) !== parent.id) continue;
+      for (const l of pageLangs.get(p) ?? [targetLang]) {
+        const t = String(await p.title(l) ?? "").trim().toLowerCase();
+        if (t) byServiceTitle.set(t, p);
       }
-      for (const svc of (await service.children({ type: "p" })).values()) {
-        if (!svc.vs.visible || pageIds.has(svc.id)) continue;
-        let match: Node | undefined;
-        for (const l of app.languages.all) {
-          const t = String(await svc.title(l) ?? "").trim().toLowerCase();
-          if (t && byServiceTitle.has(t)) { match = byServiceTitle.get(t); break; }
-        }
-        if (!match) continue;
-        await svc.set("visible", false);
-        await match.set("visible", true);
-        await service.insertBefore(match, svc);
-        await reclaimUrls(svc, match);
+    }
+    for (const svc of (await service.children({ type: "p" })).values()) {
+      if (!svc.vs.visible || pageIds.has(svc.id)) continue;
+      let match: Node | undefined;
+      for (const l of app.languages.all) {
+        const t = String(await svc.title(l) ?? "").trim().toLowerCase();
+        if (t && byServiceTitle.has(t)) { match = byServiceTitle.get(t); break; }
       }
+      if (!match) continue;
+      await svc.set("visible", false);
+      await match.set("visible", true);
+      await service.insertBefore(match, svc);
+      await reclaimUrls(svc, match);
     }
   }
   // the posts page: WordPress names it in an option a WXR lacks; the site's blog, else the one page left empty
   const posts = [...pageOf].filter(([item]) => item.type === "post").map(([, page]) => page);
   const blog = ["cms.cont.wp.blog", "cms.cont.blog"].find((name) => app.modules.get(name));
   if (posts.length && blog) {
-    const saved = prev.blog.get(parent.id);
-    let list = saved ? await cm.node(saved) : await cm.nodeByModule(blog);
-    const blogHome = !frontPage && design?.blogHome && blog === "cms.cont.wp.blog" && (!list || saved);
+    let list = savedBlog ? await cm.node(savedBlog) : await cm.nodeByModule(blog);
+    const blogHome = !frontPage && design?.blogHome && blog === "cms.cont.wp.blog" && (!list || !!savedBlog);
 
     if (!list && (blogHome || empty.length === 1)) {
-      await runBatch(async () => {
+      await runBatch(app, async () => {
         let home;
         if (blogHome) {
           home = await parent.createChild({ module: chosenLayout, visible: false, access: 1, searchable: true });
@@ -1722,8 +1740,8 @@ export async function importWxr(
         pageLangs.set(home, new Set([targetLang]));
       }
       // Derive archive paths only from links published in the old navigation.
-      if (blogHome && design.menuLinks) {
-        const path = (URL.parse(String(await app.settings.core.url))?.pathname ?? "/").replace(/\/*$/, "/") + await home.urlSeo(targetLang);
+      const links = blogHome && design.menuLinks;
+      if (links) {
         const perPage = Number(list.settings.perPage());
         const counts = new Map([["", 0]]);
         for (const { type, status, terms } of items) {
@@ -1733,31 +1751,43 @@ export async function importWxr(
             if (taxonomy === "category") counts.set(slug, (counts.get(slug) ?? 0) + 1);
           }
         }
-        const paged = perPage > 0 && design.menuLinks.has(base + "page/2/");
-        for (const link of [base, ...design.menuLinks]) {
+        const paged = perPage > 0 && links.has(base + "page/2/");
+        for (const link of [base, ...links]) {
           if (!link.startsWith(base)) continue;
           const prefix = link.slice(base.length);
           const slug = prefix && prefix.match(/(?:^|\/)category\/([^/?#]+)\/$/)?.[1];
           if (slug === undefined || !counts.has(slug)) continue;
           const query = new URLSearchParams();
           if (slug) query.set("wp_cat", slugify(slug));
-          if (prefix) aliases.set(decodePath(prefix), path + "?" + query);
+          const request = decodePath(prefix);
+          if (prefix) archives.set(request, "?" + query);
           const pages = paged ? Math.ceil(counts.get(slug)! / perPage) : 1;
           for (let n = 2; n <= pages; n++) {
             query.set("wp_blog_page", String(n));
-            aliases.set(decodePath(prefix) + "page/" + n + "/", path + "?" + query);
+            archives.set(request + "page/" + n + "/", "?" + query);
           }
         }
       }
-      const moving = posts.filter(page => pending.has(page.id) && Number(page.vs.basis) === parent.id);
-      let sort = Number(await app.db.one`SELECT max(sort) FROM page WHERE basis = ${home.id} AND type = ${"p"}`) || 0;
-      for (let i = 0; i < moving.length; i += ITEM_BATCH) {
-        const slice = moving.slice(i, i + ITEM_BATCH);
-        await runBatch(async () => {
-          for (const page of slice) {
-            await page.set({ basis: home.id, sort: ++sort });
-            await page.urlsGen();
-          }
+      if (archives.size) {
+        const path = (URL.parse(String(await app.settings.core.url))?.pathname ?? "/").replace(/\/*$/, "/") + await home.urlSeo(targetLang);
+        for (const [request, query] of archives) aliases.set(request, path + query);
+      }
+      // The first run may have finished without a blog while the old home page was offline.
+      const switching = blogHome && redirects.get("") !== String(home.id);
+      const moving = posts.filter(page => (switching || pending.has(page.id)) && Number(page.vs.basis) === parent.id);
+      // A post nested in the navigation keeps its menu parent and also belongs to the blog.
+      if (submenu.size && blog === "cms.cont.wp.blog") {
+        const saved = list.settings.__menuPosts<Record<number, number>>() ?? {};
+        const added: Record<number, number> = {};
+        for (const { id, vs } of posts) {
+          const basis = Number(vs.basis);
+          if (submenu.get(id) === basis && saved[id] !== basis) added[id] = basis;
+        }
+        if (Object.keys(added).length) await list.settings.__menuPosts({ ...saved, ...added });
+      }
+      for (const batch of batches(moving)) {
+        await runBatch(app, async () => {
+          for (const page of batch) await place(page, home.id);
         });
       }
       // clear content blocks under home (e.g. cms.cont.wp.blog) so their cached #parent points at the fresh home node
@@ -1765,9 +1795,7 @@ export async function importWxr(
         for (const c of await n.conts()) await clearConts(c);
         if (n !== home) cm.clearCache(n.id);
       };
-      await clearConts(home);
-      dirtyParents.add(parent.id);
-      dirtyParents.add(home.id);
+      if (moving.length) await clearConts(home);
     }
   }
   // WordPress static front page (its <link> is the site's root): set as start page if none exists or `replaceSite` is enabled
@@ -1779,21 +1807,26 @@ export async function importWxr(
   }
   const productRes = shop
     ? await importProducts(app, all.filter(isProduct), {
-      parent, lang: targetLang, files: fileByOrigId, attachments, urlRewrites, bySlug, replaceSite, chosenLayout, productCategoryBase, keepLink, namePage, rewriteUrls, formatHtml, markShortcodes, createContFast, prevProduct, prevVariation, remember, report,
+      parent, lang: targetLang, files: fileByOrigId, attachments, urlRewrites, linkTerm, replaceSite, chosenLayout, productCategoryBase, keepLink, namePage, rewriteUrls, formatHtml, markShortcodes, createContFast, prevProduct, prevVariation, remember, report,
     })
     : { count: 0, reviews: 0, customTaxClasses: [] };
   // Only move our own unchanged aliases. Keep the record even if someone removed a redirect.
   const paths = new Map([...aliases, ...permalinks]);
-  const requests = [...paths.keys()];
-  for (let i = 0; i < requests.length; i += ITEM_BATCH) {
-    const batch = requests.slice(i, i + ITEM_BATCH);
-    await runBatch(async () => {
+  for (const batch of batches([...paths.keys()])) {
+    await runBatch(app, async () => {
       const used = new Map((await app.db.query`SELECT url, page_id FROM page_url WHERE ${sql.in("url", batch)}`).map(r => [String(r.url), String(r.page_id)]));
-      const previous = new Map((await app.db.query`SELECT * FROM wp_import_redirect WHERE ${sql.in("request", batch)}`).map(r => [String(r.request), r]));
+      // Moving a page may itself have created a redirect since the title was assigned.
+      const previous = new Map<string, { source: string; redirect: string; kind: string }>();
+      const live = new Map<string, string>();
+      for (const r of await app.db.query`SELECT request, redirect, source, kind FROM wp_import_redirect WHERE ${sql.in("request", batch)}
+        UNION ALL SELECT request, redirect, NULL, NULL FROM page_redirect WHERE ${sql.in("request", batch)}`) {
+        if (r.source == null) live.set(r.request, r.redirect);
+        else previous.set(r.request, { source: r.source, redirect: r.redirect, kind: r.kind });
+      }
       const rows = [], records = [];
       for (const request of batch) {
         const target = paths.get(request)!;
-        const current = redirects.get(request), saved = previous.get(request);
+        const current = live.get(request), saved = previous.get(request);
         const kind = permalinks.has(request) ? "page" : target.startsWith("/") ? "archive" : "former";
         if (used.has(request) || request.length > 191) {
           if (used.get(request) !== target) conflicts.add(request);
@@ -1802,16 +1835,18 @@ export async function importWxr(
         if (current === target) continue;
         if (saved || current !== undefined) {
           const oldHome = !request && replaceSite && !saved && Number(current) && !pageIds.has(Number(current)) && await cm.node(Number(current));
-          if (oldHome && oldHome.exists()) {
-            await oldHome.set("visible", false);
-            await reclaimUrls(oldHome, frontPage!.page);
-          } else if (saved?.source !== importSource || saved.redirect !== current ||
-            !(saved.kind === "former" && kind === "page" || saved.kind === "archive" && kind === "archive")) {
+          const own = saved?.source === importSource && saved.redirect === current &&
+            (saved.kind === "former" && kind === "page" || saved.kind === "archive" && kind === "archive");
+          if (!own && !(oldHome && oldHome.exists())) {
             conflicts.add(request);
             continue;
           }
           const updated = await app.db.exec`UPDATE page_redirect SET redirect = ${target} WHERE request = ${request} AND redirect = ${current}`;
           if (!updated.affectedRows) { conflicts.add(request); continue; }
+          if (oldHome) {
+            await oldHome.set("visible", false);
+            await reclaimUrls(oldHome, frontPage!.page);
+          }
           await app.db.table("wp_import_redirect").ensure({ request, source: importSource, redirect: target, kind });
         } else {
           rows.push(sql`(${request}, ${target})`);
@@ -1839,7 +1874,10 @@ export async function importWxr(
     for (const [cont, block] of blocks) {
       for (const group of block.assigned) {
         const values = fromMeta(group.fields, block.data, "", { ...ids, block: true });
-        if (Object.keys(values).length) await setPageFields(app, cont.id, group.key, values);
+        if (savedBlocks.size) {
+          for (const key of Object.keys(await getPageFields(app, cont, group.key))) delete values[key];
+        }
+        if (Object.keys(values).length) await setPageFields(app, cont, group.key, values);
       }
     }
     const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("base64url");
@@ -1853,27 +1891,31 @@ export async function importWxr(
         for (const [key, value] of Object.entries(values)) {
           const field = group.key + ":" + key;
           const current = Object.hasOwn(existing, key) ? hash(existing[key]) : undefined;
-          if (hashes[field] !== current || current === hash(value)) delete values[key];
-          else hashes[field] = hash(value);
+          const next = hash(value);
+          if (hashes[field] !== current || current === next) delete values[key];
+          else hashes[field] = next;
         }
         if (!Object.keys(values).length) continue;
-        await runBatch(async () => {
+        await runBatch(app, async () => {
           await setPageFields(app, page.id, group.key, values);
           if (item.origId) await app.db.exec`UPDATE wp_import_map SET fields = ${JSON.stringify(hashes)}
             WHERE source = ${importSource} AND kind = ${"page"} AND orig_id = ${item.origId}`;
+          // Attach a public display block for page-level ACF groups (matching post_type, not block/options-only) unless already present.
+          if (hasAcfCont && matches(group.location, { post_type: item.type })) {
+            const flex = await page.cont("main", "cms.cont.flexible");
+            const existing = [...(await flex.conts()).values()].some((c) => c.vs.module === "cms.cont.wp.acf" && c.settings.group() === group.key);
+            if (!existing) await flex.createCont({ module: "cms.cont.wp.acf", settings: { group: group.key } });
+          }
         });
-        // Attach a public display block for page-level ACF groups (matching post_type, not block/options-only) unless already present.
-        if (hasAcfCont && matches(group.location, { post_type: item.type })) {
-          const flex = await page.cont("main", "cms.cont.flexible");
-          const existing = [...(await flex.conts()).values()].some((c) => c.vs.module === "cms.cont.wp.acf" && c.settings.group() === group.key);
-          if (!existing) await flex.createCont({ module: "cms.cont.wp.acf", settings: { group: group.key } });
-        }
       }
     }
   }
   await clearDirtyParents();
-  if (pending.size) await app.db.exec`UPDATE wp_import_map SET pending = ${false}
-    WHERE source = ${importSource} AND kind = ${"page"} AND ${sql.in("target_id", [...pageIds])}`;
+  const finished = [...pageIds].filter(id => pending.has(id));
+  for (const batch of batches(finished)) {
+    await app.db.exec`UPDATE wp_import_map SET pending = ${false} WHERE source = ${importSource} AND kind = ${"page"}
+      AND ${sql.in("target_id", batch)}`;
+  }
   invalidateCache(app);
   for (const { title, shortcodes } of unknownShortcodes.values()) {
     for (const code of shortcodes) {
@@ -1916,17 +1958,19 @@ async function titled(parent: Node, title: string, lang: string): Promise<Node |
 /** WooCommerce products into the site's first product list, else onto a page "Shop"; variations become
  *  variants, categories and tags terms. WooCommerce's default units: kg and cm. */
 async function importProducts(app: App, items: WxrItem[], {
-  parent, lang, files, attachments, urlRewrites, bySlug, replaceSite, chosenLayout, productCategoryBase, keepLink, namePage, rewriteUrls, formatHtml, markShortcodes, createContFast, prevProduct, prevVariation, remember, report,
+  parent, lang, files, attachments, urlRewrites, linkTerm, replaceSite, chosenLayout, productCategoryBase, keepLink, namePage, rewriteUrls, formatHtml, markShortcodes, createContFast, prevProduct, prevVariation, remember, report,
 }: {
   parent: Node; lang: string; files: Map<number, number>; attachments: Map<number, AttachmentInfo>;
-  urlRewrites: Map<string, string>; bySlug: Map<string, number>; replaceSite: boolean; chosenLayout: string; productCategoryBase: string;
+  urlRewrites: Map<string, string>; linkTerm: (pageId: number, term: WxrItem["terms"][number]) => Promise<void>;
+  replaceSite: boolean; chosenLayout: string; productCategoryBase: string;
   namePage: (page: Node, lang: string, title: string, wanted?: string) => Promise<void>;
   keepLink: (item: WxrItem, node: Node) => void; rewriteUrls: (html: string) => string; formatHtml: (raw: string) => string;
   markShortcodes: (pageId: number, title: string, html: string) => string; createContFast: (owner: Node, fields?: Record<string, unknown>) => Promise<Node>;
   report: (pageId: number, title: string, reason: string) => void; prevProduct: Map<number, number>; prevVariation: Map<number, number>;
   remember: (kind: string, origId: number, targetId: number) => Promise<unknown>;
 }): Promise<{ count: number; reviews: number; customTaxClasses: string[] }> {
-  if (!items.some((item) => item.type === "product")) return { count: 0, reviews: 0, customTaxClasses: [] };
+  const products = items.filter(item => item.type === "product");
+  if (!products.length) return { count: 0, reviews: 0, customTaxClasses: [] };
   let list = await cms(app).nodeByModule("cms.cont.shop.category");
   if (!list) {
     const page = await titled(parent, "Shop", lang) ?? await parent.createChild({ access: 1, visible: true, searchable: true, ...(chosenLayout && { module: chosenLayout }) });
@@ -1954,15 +1998,8 @@ async function importProducts(app: App, items: WxrItem[], {
   const byOrigId = new Map<number, Node>();
   const customTaxClasses = new Set<string>();
   let count = 0, reviews = 0;
-  const prodItems = items.filter((item) => item.type === "product");
-  const PROD_BATCH = 50;
-  const runBatch = async (fn: () => Promise<void>) => {
-    try { await app.db.transaction(fn); }
-    catch (e) { cms(app).clearCache(); throw e; }
-  };
-  for (let i = 0; i < prodItems.length; i += PROD_BATCH) {
-    const slice = prodItems.slice(i, i + PROD_BATCH);
-    await runBatch(async () => {
+  for (const slice of batches(products)) {
+    await runBatch(app, async () => {
       for (const item of slice) {
         const published = item.status === "publish" && !item.password;
         const prevId = item.origId ? prevProduct.get(item.origId) : undefined;
@@ -2006,10 +2043,7 @@ async function importProducts(app: App, items: WxrItem[], {
         // its categories and tags
         for (const term of item.terms) {
           if (term.taxonomy !== "product_cat" && term.taxonomy !== "product_tag") continue;
-          const key = `${slugify(term.taxonomy)}:${slugify(term.slug)}`;
-          const termId = bySlug.get(key) ?? await ensureTerm(app, term.taxonomy, term.name, { slug: term.slug });
-          bySlug.set(key, termId);
-          await assignTerm(app, node.id, termId);
+          await linkTerm(node.id, term);
         }
         if (hasReviews && item.comments.length) {
           for (const c of item.comments) {
@@ -2041,10 +2075,8 @@ async function importProducts(app: App, items: WxrItem[], {
     }
   }
   const sort = new Map<Node, number>();
-  const varItems = items.filter((item) => item.type === "product_variation");
-  for (let i = 0; i < varItems.length; i += PROD_BATCH) {
-    const slice = varItems.slice(i, i + PROD_BATCH);
-    await runBatch(async () => {
+  for (const slice of batches(items.filter(item => item.type === "product_variation"))) {
+    await runBatch(app, async () => {
       for (const item of slice) {
         const node = byOrigId.get(item.origParent);
         if (!node || prevVariation.has(item.origId) || item.status !== "publish" || item.password) continue;

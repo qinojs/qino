@@ -30,15 +30,25 @@ type TermBadge = { id: number; taxonomy: string; slug: string; name: string };
 async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: string; tag?: string; author?: number; year?: number; month?: number; q?: string }) {
   const { db } = node.app;
   const page = await node.page();
-  const children = [...(await page.children({ type: "p" })).values()];
-  if (!children.length) return { posts: [], categories: [] };
+  const children = await page.children({ type: "p" });
+  const menu = node.settings.__menuPosts<Record<number, number>>() ?? {};
+  const extra = Object.keys(menu).map(Number).filter(id => !children.has(id));
+  const ids = [...children.keys(), ...extra];
+  if (!ids.length) return { posts: [], categories: [] };
 
-  const ids = children.map((c) => c.id);
+  // Load submenu posts with their metadata in the same round trip as the direct children.
   const [metaRows, termRows] = await Promise.all([
-    db.query`SELECT page_id, author_id, sticky, updated_at FROM wp_page_meta WHERE ${sql.in("page_id", ids)}`,
+    extra.length
+      ? db.query`SELECT p.*, p.id AS page_id, m.author_id, m.sticky, m.updated_at FROM page p
+          LEFT JOIN wp_page_meta m ON m.page_id = p.id WHERE p.type = 'p' AND ${sql.in("p.id", ids)}`
+      : db.query`SELECT page_id, author_id, sticky, updated_at FROM wp_page_meta WHERE ${sql.in("page_id", ids)}`,
     db.query`SELECT tn.page_id, t.id, t.taxonomy, t.slug, t.name FROM wp_term_node tn JOIN wp_term t ON t.id = tn.term_id
       WHERE ${sql.in("tn.page_id", ids)} ORDER BY t.taxonomy, t.sort, t.name`,
   ]);
+  if (extra.length) for (const { page_id, author_id, sticky, updated_at, ...row } of metaRows) {
+    const id = Number(page_id);
+    if (menu[id] === Number(row.basis)) children.set(id, await node.cms.node(id, row));
+  }
   const authorIds = new Set(metaRows.map((r) => Number(r.author_id)).filter(Boolean));
   const userRows = authorIds.size ? await db.query`SELECT id, given_name, family_name, username FROM usr WHERE ${sql.in("id", authorIds)}` : [];
 
@@ -52,7 +62,7 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
   }
 
   const catCounts = new Map<string, { slug: string; name: string; count: number }>();
-  const evaluated = await Promise.all(children.map(async (child) => {
+  const evaluated = await Promise.all([...children.values()].map(async (child) => {
     if (publicOnly && (!await child.isPublic() || !await child.isOnline() || !await child.isReadable())) return null;
     if (!publicOnly && !await child.isReadable()) return null;
 
