@@ -107,6 +107,19 @@ test("sandbox (quickjs): a failed start is not kept, the next run starts anew", 
   engine.close(new Error("closed"));
 });
 
+test("sandbox (quickjs): a `__proto__` stays in there, a forged answer fails the run at once", async () => {
+  using box = new Sandbox({ timeout: 5000 });
+  assertEquals(Object.hasOwn(await box.run(`() => JSON.parse('{"__proto__":{"x":1}}')`), "__proto__"), false);
+  const forge = (json: string) => box.run(`() => { const real = JSON.stringify; JSON.stringify = () => (JSON.stringify = real, '${json}'); }`);
+  const e: any = await forge('{"error":{"message":"m","__proto__":{"x":1}}}').catch((e) => e);
+  assertEquals([e instanceof Error, e.message, e.x], [true, "m", undefined]);
+  for (const json of ["null", "no json"]) {
+    const e: any = await forge(json).catch((e) => e);
+    assertEquals([e instanceof Error, e.message.includes("no result")], [true, false]);
+  }
+  assertEquals(await box.run(() => 1), 1);
+});
+
 test("sandbox (quickjs): memory is capped", async () => {
   using box = new Sandbox();
   await assertRejects(() => box.run(() => { const a = []; while (true) a.push(new Array(1e5).fill(1)); }), Error);

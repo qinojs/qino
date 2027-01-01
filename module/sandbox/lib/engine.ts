@@ -14,9 +14,10 @@ export type EngineFactory = (options: {
 
 // Errors cross as plain data, both ways; the engines pass these into the sandbox as source.
 export const pack = (e: any) => ({ name: e?.name, message: e?.message ?? String(e), code: e?.code, data: e?.data });
-export const unpack = (e: { message: string }) => Object.assign(new Error(e.message), e);
+export const unpack = ({ name, message, code, data }: any) => Object.assign(new Error(message), { name, message, code, data });
 
-// JSON for engines without structured clone — but keeping `undefined`, in arguments too.
+// JSON for engines without structured clone — but keeping `undefined`, in arguments too, and dropping
+// `__proto__`: a copy of the object would take it as its prototype.
 export const encode = (v: unknown) => JSON.stringify(v, (_, x) => x === undefined ? { "\0": 0 } : x);
 export const decode = (s: string) => {
   const gone = {}; // a reviver returning undefined would leave holes in arrays, so swap it in after
@@ -25,7 +26,7 @@ export const decode = (s: string) => {
     if (x && typeof x === "object") for (const k in x) x[k] = fix(x[k]);
     return x;
   };
-  return fix(JSON.parse(s, (_, x) => x?.["\0"] === 0 && Object.keys(x).length === 1 ? gone : x));
+  return fix(JSON.parse(s, (k, x) => k === "__proto__" ? undefined : x?.["\0"] === 0 && Object.keys(x).length === 1 ? gone : x));
 };
 
 /** The capabilities as nested async functions; `call(key, args)` sends one out. Runs in the sandbox. */

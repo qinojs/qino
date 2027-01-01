@@ -98,10 +98,11 @@ class QuickJsEngine implements Engine {
           settled.error.dispose();
           return done(() => reject(unpack(error)));
         }
-        const reply = decode(vm.getString(settled.value));
+        const json = vm.getString(settled.value);
         settled.value.dispose();
+        const reply = decode(json);
         done(() => reply.error ? reject(unpack(reply.error)) : resolve(reply.value));
-      });
+      }).catch((e) => done(() => reject(e))); // the code can forge its answer: unreadable, it fails the run
       this.#pump(box);
     });
   }
