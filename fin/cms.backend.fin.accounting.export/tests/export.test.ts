@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { book } from "@qino/qino/fin.accounting";
+import { book, close } from "@qino/qino/fin.accounting";
 import { assertEquals, assertStringIncludes } from "@qino/qino/tests";
 import { strFromU8, unzipSync } from "fflate";
 
@@ -61,5 +61,15 @@ test("the page asks for the period and hands the ZIP over", async () => {
       api(node, { export: { from: "2026-01-01", to: "2026-12-31" } })) as { name: string; data: string };
     assertEquals(zip.name, "books-2026-01-01-2026-12-31.zip");
     assertEquals(Object.keys(unzipSync(Uint8Array.fromBase64(zip.data))).sort(), ["balances.csv", "journal.csv"]);
+  });
+});
+
+test("a closed year still exports its income and expense", async () => {
+  await withApp(async (app) => {
+    await book(app, { date: "2026-10-01", text: "Rent", lines: [{ account: "6000", amount: 1000 }, { account: "1020", amount: -1000 }] });
+    await close(app, "2026-12-31");
+    const files = unzipSync(await exportBooks(app, { from: "2026-01-01", to: "2026-12-31" }));
+    const balances = strFromU8(files["balances.csv"]);
+    for (const line of ["6000;Raumaufwand;expense;10.00", "1020;"]) assertStringIncludes(balances, line);
   });
 });

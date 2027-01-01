@@ -22,13 +22,15 @@ test("cms.cont.fin.my.invoices: a user sees and pays their own issued invoices, 
       create(app, { currency: "CHF", usrId, internalNote: "pays late", lines: [{ name: "Design", price: 10000 }] });
     const own = Number((await issue(app, await draft(anna)))?.id);
     const hidden = await draft(anna), other = Number((await issue(app, await draft(ben)))?.id);
+    const received = await create(app, { direction: "in", number: "R-1", currency: "CHF", usrId: anna, lines: [{ name: "Rent", price: 100 }] });
+    await issue(app, received); // what we owe them as a supplier
     const as = <T>(usrId: number, vars: Parameters<typeof api>[1]) =>
       asUser(app, usrId, () => api({ app } as Node, vars)) as Promise<T>;
 
     const list = await as<{ id: number }[]>(anna, {});
     assertEquals(list.map((i) => i.id), [own]);
     for (const key of ["data", "internal_note"]) assertEquals(key in list[0], false); // not theirs to see
-    for (const id of [hidden, other]) {
+    for (const id of [hidden, other, received]) {
       for (const vars of [{ pdf: id }, { methods: id }, { pay: id, method: "qrbill" }]) {
         await assertRejects(() => as(anna, vars), Error, "no invoice");
       }

@@ -1,7 +1,7 @@
 {
   "A name, please": "Proszę podać nazwę",
   "A plan needs a price and currency.": "Plan wymaga ceny i waluty.",
-  "A ZIP: the journal and the balances as CSV, and the receipts.": "Plik ZIP: dziennik i salda jako CSV oraz dowody księgowe.",
+  "A ZIP: the journal and the balances as CSV, and the receipts of the entries. An invoice printed after it was booked is not among them.": "Plik ZIP: dziennik i salda jako CSV oraz dowody księgowe zapisów. Faktura wydrukowana dopiero po zaksięgowaniu nie jest dołączona.",
   "Account": "Konto",
   "Accounts": "Konta",
   "accounts": "konta",
@@ -372,6 +372,7 @@
   "Text": "Tekst",
   "Text, ref, id": "Tekst, ref, ID",
   "The following invoices are overdue:": "Następujące faktury są przeterminowane:",
+  "The order in the shop stays: cancel it there.": "Zamówienie w sklepie pozostaje: należy anulować je tam.",
   "The payment slip is added when the invoice is issued.": "Dowód wpłaty zostanie dodany przy wystawieniu faktury.",
   "The provider says": "Dostawca podaje",
   "The provider's own state": "Własny stan dostawcy",

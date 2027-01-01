@@ -298,7 +298,7 @@ test("a pro forma claims nothing; its money makes it the invoice, dated the day 
   await record(app, { direction: "in", provider: "bank", amount: 47226, currency: "CHF", ref: refOf(id), date: "2026-11-02" });
   const invoice = await app.db.row`SELECT * FROM invoice WHERE preceding = ${id}`;
   assertEquals([invoice?.type, invoice?.number, invoice?.date, invoice?.status, invoice?.paid], [
-    "invoice", `${today().slice(0, 4)}-1`, "2026-11-02", "paid", 47226,
+    "invoice", "2026-1", "2026-11-02", "paid", 47226,
   ]);
   assertEquals((await row(app, id))?.status, "paid"); // done
   assertEquals(await finalize(app, id), Number(invoice?.id)); // made once

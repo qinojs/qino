@@ -15,7 +15,7 @@ export function render(node: Node): Promise<HtmlString> {
       <input type=date name=to value="${year}-12-31" required>
       <button>${t`Download`}</button>
     </form>
-    <p><small>${t`A ZIP: the journal and the balances as CSV, and the receipts.`}</small>
+    <p><small>${t`A ZIP: the journal and the balances as CSV, and the receipts of the entries. An invoice printed after it was booked is not among them.`}</small>
   </div>
 </div>`;
 }

@@ -1,7 +1,7 @@
 {
   "A name, please": "Un nom, s'il vous plaît",
   "A plan needs a price and currency.": "Un plan a besoin d'un prix et d'une devise.",
-  "A ZIP: the journal and the balances as CSV, and the receipts.": "Un ZIP : le journal et les soldes en CSV, et les justificatifs.",
+  "A ZIP: the journal and the balances as CSV, and the receipts of the entries. An invoice printed after it was booked is not among them.": "Un ZIP : le journal et les soldes en CSV, et les justificatifs des écritures. Une facture imprimée après sa comptabilisation n'y figure pas.",
   "Account": "Compte",
   "Accounts": "Comptes",
   "accounts": "comptes",
@@ -372,6 +372,7 @@
   "Text": "Texte",
   "Text, ref, id": "Texte, réf., ID",
   "The following invoices are overdue:": "Les factures suivantes sont échues :",
+  "The order in the shop stays: cancel it there.": "La commande dans la boutique reste : l'annuler là-bas.",
   "The payment slip is added when the invoice is issued.": "Le bulletin de versement est ajouté à l’émission de la facture.",
   "The provider says": "Le prestataire indique",
   "The provider's own state": "État propre du prestataire",

@@ -50,6 +50,8 @@ test("a new invoice opens in the editor, saves as one types, is issued, asked fo
     // the term is typed in days; the due date follows from it on issue
     await as(base, () => api(node, { save: { ...edited, term: "10", id: String(id) } }));
     assertStringIncludes(String(await as(`${base}?id=${id}`, (ctx) => render(node, { ctx }))), 'name=term min=0 value="10"');
+    // a category that follows from the rate stays automatic: it changes with the rate
+    assertEquals(/<option value="[SO]" selected/.test(String(await as(`${base}?id=${id}`, (ctx) => render(node, { ctx })))), false);
     // a line dragged up: its fields come first, so it does
     const { name5, quantity5, unit5, price5, taxRate5, ...rest } = edited;
     await as(base, () => api(node, { save: { name5, quantity5, unit5, price5, taxRate5, ...rest, id: String(id) } }));
@@ -244,13 +246,27 @@ test("the list shows overdue as status, the due date on hover, no column of its 
   });
 });
 
-test("the list says what of an open invoice is paid already, only where part of it is", async () => {
+test("the list says what is left of an open invoice, only where part of it is paid", async () => {
   await withApp(async (app, as, node) => {
     const id = Number(await create(app, { currency: "CHF", lines: [{ name: "Hosting", price: 24000 }] }));
     await issue(app, id);
     await app.db.exec`UPDATE invoice SET paid = 10000 WHERE id = ${id}`;
     const page = String(await as("http://qino.test/backend/invoices", (ctx) => render(node, { ctx })));
-    assert(/<small title="Paid">CHF\s100\.00<\/small>/.test(page));
+    assert(/<small title="Open amount">CHF\s140\.00<\/small>/.test(page));
+  });
+});
+
+test("an invoice of the shop says that canceling it leaves the order", async () => {
+  await withApp(async (app, as, node) => {
+    const page = async (ref: string) => {
+      const id = Number(await create(app, { currency: "CHF", ref, lines: [{ name: "Cup", price: 100 }] }));
+      await issue(app, id);
+      return String(await as(`http://qino.test/backend/invoices?id=${id}`, (ctx) => render(node, { ctx })));
+    };
+    const shop = await page("cms.shop:12");
+    assertStringIncludes(shop, "stays used. The order in the shop stays: cancel it there.\"");
+    assertStringIncludes(shop, "order #12");
+    assert(!(await page("else:12")).includes("The order in the shop"));
   });
 });
 

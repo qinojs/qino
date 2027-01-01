@@ -1,7 +1,7 @@
 {
   "A name, please": "A name, please",
   "A plan needs a price and currency.": "A plan needs a price and currency.",
-  "A ZIP: the journal and the balances as CSV, and the receipts.": "A ZIP: the journal and the balances as CSV, and the receipts.",
+  "A ZIP: the journal and the balances as CSV, and the receipts of the entries. An invoice printed after it was booked is not among them.": "A ZIP: the journal and the balances as CSV, and the receipts of the entries. An invoice printed after it was booked is not among them.",
   "Account": "Account",
   "Accounts": "Accounts",
   "accounts": "accounts",
@@ -372,6 +372,7 @@
   "Text": "Text",
   "Text, ref, id": "Text, ref, id",
   "The following invoices are overdue:": "The following invoices are overdue:",
+  "The order in the shop stays: cancel it there.": "The order in the shop stays: cancel it there.",
   "The payment slip is added when the invoice is issued.": "The payment slip is added when the invoice is issued.",
   "The provider says": "The provider says",
   "The provider's own state": "The provider's own state",

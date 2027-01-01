@@ -5,7 +5,7 @@ import { assert, assertEquals, assertRejects, assertStringIncludes } from "@qino
 
 import { users, withFinApp } from "../../tests/app.ts";
 
-import { attach, create, creditNote, document, finalize, issue, payerOf, print, revise, setSent } from "../mod.ts";
+import { attach, create, creditNote, document, finalize, issue, payerOf, print, revise, setSent, update } from "../mod.ts";
 
 import type { App } from "@qino/qino";
 
@@ -223,7 +223,9 @@ test("one rate shows below the lines, no tax shows no tax rows", async () => {
 test("a credit note prints what it gives back, positive, and names its invoice", async () => {
   await withApp(async (app) => {
     const id = Number((await issue(app, await create(app, invoice)))?.id);
-    const note = Number((await issue(app, await creditNote(app, id)))?.id);
+    const note = await creditNote(app, id);
+    await update(app, note, { date: "2026-10-08" });
+    await issue(app, note);
     const doc = (await document(app, note)).replaceAll(" ", " ");
     for (const part of ["<h1>Credit note 2026-2</h1>", "Corrects invoice 2026-1"]) assertStringIncludes(doc, part);
     assertEquals(/>-[\d'.,]/.test(doc), false); // no amount with a minus

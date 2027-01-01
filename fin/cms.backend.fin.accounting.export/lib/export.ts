@@ -22,11 +22,12 @@ const safe = (name: string) => name.replace(/[^\w.-]+/g, "_");
 
 /**
  * The books of a period for the fiduciary, as a ZIP: `journal.csv` — one row per entry line,
- * debit and credit apart —, `balances.csv` — every account with its balance —, and the receipts
- * under `receipts/`, named by their entry. Any bookkeeping software or spreadsheet reads it.
+ * debit and credit apart —, `balances.csv` — every account with its balance, income and
+ * expense as before the closing —, and the receipts under `receipts/`, named by their entry. Any
+ * bookkeeping software or spreadsheet reads it.
  */
 export async function exportBooks(app: App, { from, to }: { from: string; to: string }): Promise<Uint8Array> {
-  const [book, lines, receiptRows, accts] = await Promise.all([
+  const [book, lines, receiptRows, accts, flows] = await Promise.all([
     mainCurrency(app).then((c) => c ?? ""),
     app.db.query`
       SELECT e.id, e.date, e.text, e.currency, e.ref, e.reverses, a.number, a.name, l.amount, l.tax_code
@@ -36,6 +37,7 @@ export async function exportBooks(app: App, { from, to }: { from: string; to: st
     app.db.query`SELECT f.entry_id, f.file_id FROM accounting_entry_file f
       JOIN accounting_entry e ON e.id = f.entry_id WHERE e.date >= ${from} AND e.date <= ${to}`,
     balances(app, { from, to }),
+    balances(app, { from, to, closings: false }),
   ]);
   // each in its own currency's decimals: an entry may be in another than the book's; without one, as stored
   const amount = (minor: number, code: string) =>
@@ -62,7 +64,8 @@ export async function exportBooks(app: App, { from, to }: { from: string; to: st
   ]));
   files["balances.csv"] = ENCODER.encode(csv([
     ["Account", "Name", "Type", "Balance"],
-    ...accts.map((a) => [a.number, a.name, a.type, amount(Number(a.balance), book)]),
+    ...accts.map((a, i) => a.type === "income" || a.type === "expense" ? flows[i] : a)
+      .map((a) => [a.number, a.name, a.type, amount(Number(a.balance), book)]),
   ]));
   const { zipSync } = await import("fflate"); // only for who exports
   return zipSync(files);

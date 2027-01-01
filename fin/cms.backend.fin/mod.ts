@@ -191,14 +191,15 @@ export async function rowLinks(node: Node, module: string): Promise<(id: unknown
 export const rowLink = async (node: Node, module: string, id: unknown, label?: string): Promise<HtmlString> =>
   (await rowLinks(node, module))(id, label);
 
-/** Where a `ref` of a fin module is shown: its backend page and the word for it. */
+/** Where a `ref` is shown: its backend page and the word for it. */
 const REFS: Record<string, [string, string]> = {
   "fin.invoice": ["cms.backend.fin.invoice", "invoice"],
   "fin.payment": ["cms.backend.fin.payment", "payment"],
   "fin.hosting": ["cms.backend.fin.hosting", "domain"],
+  "cms.shop": ["cms.backend.shop.orders", "order"],
 };
 
-/** `fin.invoice:7`, `fin.payment:12` or `fin.hosting:example.ch/domain` as a link where its page is
+/** `fin.invoice:7`, `cms.shop:12` or `fin.hosting:example.ch/domain` as a link where its page is
  *  there; anything else as text. */
 export async function refLink(node: Node, ref: unknown): Promise<HtmlString | string> {
   const [module, rest] = String(ref ?? "").split(":");

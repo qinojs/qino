@@ -7,7 +7,8 @@ import { withFinApp } from "../../tests/app.ts";
 import { vatReturn } from "../mod.ts";
 
 const MODULES = ["fin.payment", "fin.invoice", "fin.accounting", "fin.accounting.ch"];
-const period = { from: "2026-10-01", to: "2026-12-31" };
+// what is taken back is booked today: the period runs on to it
+const period = { from: "2026-10-01", to: [today(), "2026-12-31"].sort()[1] };
 
 test("the VAT return adds up the books per rate and category, effective or at the net tax rate", async () => {
   await withFinApp(MODULES, async (app) => {

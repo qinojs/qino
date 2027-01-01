@@ -121,7 +121,7 @@ async function list(node: Node, url: URL, pageUrl: string) {
       <td>${overdue(row)
       ? html.async`<span title="${t`Due`} ${row.due}">${badge(t`overdue`, "--red")}</span>`
       : html.async`<span title="${row.due ? html.async`${t`Due`} ${row.due}` : ""}">${docStatus(app, row)}</span>`}
-        ${partly(row) ? html.async`<small title="${t`Paid`}">${money(row.paid, row.currency)}</small>` : ""}
+        ${partly(row) ? html.async`<small title="${t`Open amount`}">${money(Number(row.total) - Number(row.paid), row.currency)}</small>` : ""}
       <td>${refLink(node, row.ref)}`)}
     ${pager(pageUrl, url, { page, shown: rows.length, total, per: PER_PAGE, span: 7 })}
   </table>`;
@@ -218,7 +218,7 @@ const lineRow = (app: App, i: string | number, line: Row, { currency, rate, taxe
     <select name="taxCategory${i}" title="${app.t`Tax category`}">
       <option value="">${app.t`Automatic`}
       ${Object.entries(categories(app)).map(([code, label]) => html.async`<option value="${code}"${
-      code === line.tax_category ? " selected" : ""}>${code} ${label}`)}
+      code === line.tax_category && code !== (Number(line.tax_rate) ? "S" : "O") ? " selected" : ""}>${code} ${label}`)}
     </select>` : ""}
   <td><button type=button data-remove-line class=u2-unstyle title="${app.t`Remove`}">
     <u2-ico icon=delete>✕</u2-ico></button>`;
@@ -445,7 +445,8 @@ async function detail(node: Node, id: number) {
       ${row.status !== "canceled" ? html.async`<button data-action=cancel data-id="${id}"
         u2-confirm="${row.sent && claims && Number(row.total)
           ? t`Cancel this invoice? It went out: a credit note over all of it takes it back.`
-          : t`Cancel this invoice? Its number stays used.`}">${t`Cancel`}</button>` : ""}
+          : t`Cancel this invoice? Its number stays used.`}${
+          claims && String(row.ref ?? "").startsWith("cms.shop:") ? html.async` ${t`The order in the shop stays: cancel it there.`}` : ""}">${t`Cancel`}</button>` : ""}
     </div>
     ${row.direction === "out" && row.status !== "canceled" && app.modules.linked("messaging.email") ? html.async`
     <form data-send="${id}">

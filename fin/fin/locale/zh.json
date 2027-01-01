@@ -1,7 +1,7 @@
 {
   "A name, please": "请输入名称",
   "A plan needs a price and currency.": "方案需要价格和货币。",
-  "A ZIP: the journal and the balances as CSV, and the receipts.": "ZIP 文件：日记账和余额（CSV）以及凭证。",
+  "A ZIP: the journal and the balances as CSV, and the receipts of the entries. An invoice printed after it was booked is not among them.": "ZIP 文件：日记账和余额（CSV）以及分录的凭证。入账后才打印的发票不包含在内。",
   "Account": "账户",
   "Accounts": "账户",
   "accounts": "个账户",
@@ -372,6 +372,7 @@
   "Text": "文本",
   "Text, ref, id": "文本、引用、ID",
   "The following invoices are overdue:": "以下发票已逾期：",
+  "The order in the shop stays: cancel it there.": "商店中的订单仍保留：请在商店中取消。",
   "The payment slip is added when the invoice is issued.": "开具发票时将附上付款单。",
   "The provider says": "服务商报告",
   "The provider's own state": "服务商自身状态",
