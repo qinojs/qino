@@ -6,6 +6,7 @@
   ],
   "files": [
     "README.md",
+    "api.ts",
     "host/audit.ts",
     "host/helper.ts",
     "host/qino-hosting.service",

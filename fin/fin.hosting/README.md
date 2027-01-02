@@ -57,7 +57,8 @@ server; as many of a type as there are. Modules bring the types: `export const d
 show up without a customer, a registrar's with its `expires`, a host's with its aliases; one no longer
 there loses its `registrar` or `host` (moved away, or ended), an alias its host no longer lists its
 domain. A source that fails changes nothing. The types are
-[fin.hosting.infomaniak](../fin.hosting.infomaniak/README.md) and [fin.hosting.plesk](../fin.hosting.plesk/README.md).
+[fin.hosting.infomaniak](../fin.hosting.infomaniak/README.md), [fin.hosting.plesk](../fin.hosting.plesk/README.md) and
+[fin.hosting.qino](../fin.hosting.qino/README.md).
 
 **Held, not deleted.** A domain a sync brings back, with aliases, a running subscription or an unpaid
 invoice of one cannot be removed; ended subscriptions keep their `ref`, so what they were for stays

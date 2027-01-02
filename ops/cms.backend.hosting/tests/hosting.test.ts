@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { assertEquals, assertRejects, assertStringIncludes } from "@qino/qino/tests";
 
 import { addresses, fill, freePort, parseApt, parseCaddy, parseDnf, parseFileCache, parseMeminfo, parseShow, parseSs, program } from "../host/helper.ts";
+import { api, served } from "../api.ts";
 import { call } from "../mod.ts";
 import { cms } from "../plugin.ts";
 import manifest from "../manifest.json" with { type: "json" };
@@ -172,4 +173,28 @@ test("cms.backend.hosting: updates card", async () => {
 
 test("cms.backend.hosting: call rejects cleanly on a missing socket", async () => {
   await assertRejects(() => call("/nonexistent/hosting.sock", "list"));
+});
+
+test("cms.backend.hosting: domains served per project, without the server's own names", () => {
+  const technical = ["s4.example.com", "preview.s4.example.com", ""];
+  assertEquals(served([
+    { name: "a.ch", domains: ["a.ch", "www.a.ch", "*.a.ch", "a.ch.preview.s4.example.com"] },
+    { name: "stopped.ch", domains: [] },
+    { name: "draft.ch", domains: ["draft.s4.example.com"] },
+    { name: "pool", domains: ["pool.ch"] },
+  ], technical), [
+    { name: "a.ch", domains: ["a.ch", "www.a.ch"] },
+    { name: "stopped.ch", domains: ["stopped.ch"] },
+  ]);
+});
+
+test("cms.backend.hosting: only superusers and the readers' group may read the domains", async () => {
+  const may = (user: unknown, readers?: number) =>
+    (api as any).domains.get.access({ user, app: { settings: { [manifest.name]: { readers } } } });
+  const member = { superuser: false, grps: () => Promise.resolve([0, 5]) };
+  assertEquals(await may(null, 5), false);
+  assertEquals(await may({ superuser: true }), true);
+  assertEquals(await may(member), false); // none set: not everyone's group 0
+  assertEquals(await may(member, 6), false);
+  assertEquals(await may(member, 5), true);
 });

@@ -1,6 +1,6 @@
 import { backend } from "@qino/qino/cms.backend";
 
-import api from "./nodeApi.ts";
+import nodeApi from "./nodeApi.ts";
 import { list, render, updates } from "./render.ts";
 import manifest from "./manifest.json" with { type: "json" };
 
@@ -8,12 +8,18 @@ import type { App } from "@qino/qino";
 
 const { name } = manifest;
 
+export { api } from "./api.ts";
+
 export const settingsSchema = {
   properties: {
     socket: {
       type: "string",
       default: "/run/qino-hosting/hosting.sock",
       description: "Unix socket of the root helper (host/helper.ts).",
+    },
+    readers: {
+      type: "integer",
+      description: "Id of the group whose members may read the projects' domains over the API, besides superusers",
     },
   },
 };
@@ -32,7 +38,7 @@ export const cms = {
     css: ["pub/main.css"],
     js: ["pub/main.js"],
     render,
-    api,
+    api: nodeApi,
     parts: { list, updates },
   },
 };

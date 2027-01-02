@@ -13,6 +13,15 @@ the one named like the helper's group; it does not stop or delete itself.
 Caddy and Linux, never Qino. Qino knowledge goes into a template (like [qino-deno](host/templates/qino-deno/)),
 not into the helper or the panel; what a project does inside (updates, its data) is its own business.
 
+## API
+
+`GET /api/cms.backend.hosting/domains` answers which domains the server serves for which project:
+`[{ "name": "example.ch", "domains": ["example.ch", "www.example.ch"] }]`, without wildcards and what is under the
+server's own names (`hostname`, the preview domain). [fin.hosting.qino](../../fin/fin.hosting.qino/README.md) bills by it.
+
+Superusers may ask, and the members of the group set as `readers`. A key of `auth.api_keys` may do what its user may,
+and a superuser's could stop projects: give the asking site a user of its own, in that group and nothing else.
+
 ## Root helper
 
 Reading other projects and changing them needs root; the managing instance must not have it.

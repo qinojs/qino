@@ -1,0 +1,13 @@
+{
+  "name": "fin.hosting.qino",
+  "description": "The domains hosted on servers run with cms.backend.hosting, with their aliases, for fin.hosting to bill: read daily over its API.",
+  "dependencies": [
+    "fin.hosting"
+  ],
+  "files": [
+    "README.md",
+    "manifest.json",
+    "plugin.ts",
+    "pub/module.svg"
+  ]
+}

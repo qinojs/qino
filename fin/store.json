@@ -24,6 +24,7 @@
     "fin.hosting": {},
     "fin.hosting.infomaniak": {},
     "fin.hosting.plesk": {},
+    "fin.hosting.qino": {},
     "fin.invoice": {},
     "fin.invoice.reminder": {},
     "fin.payment": {},
