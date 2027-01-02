@@ -612,5 +612,6 @@
   "with logged-in users": "s přihlášenými uživateli",
   "Words search the message, a path (with /) the file, an IP address or a numeric id match exactly": "Slova hledají ve zprávě, cesta (s /) v souboru; IP adresa nebo číselné id musí odpovídat přesně",
   "Write index": "Zapsat index",
-  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "Vaši zprávu se nepodařilo odeslat. Zkuste to za pár sekund znovu nebo nás kontaktujte přímo."
+  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "Vaši zprávu se nepodařilo odeslat. Zkuste to za pár sekund znovu nebo nás kontaktujte přímo.",
+  "This user is inactive.": "Tento uživatel je neaktivní."
 }

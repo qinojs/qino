@@ -24,10 +24,11 @@ export default async function (node: Node, vars:any): Promise<any> {
 
   if ("login_as" in vars) {
     if (!node.settings.allow_login_as() && !isSuperuser) return false;
-    if (!await target(vars.login_as)) return false;
+    const usr = await target(vars.login_as);
+    if (!usr) return false;
+    if (!usr.active) return { ok: false, message: await node.app.t`This user is inactive.` };
     await requireStepUp(ctx);
-    await login(ctx, vars.login_as, "login_as");
-    return 1;
+    return await login(ctx, vars.login_as, "login_as") ? 1 : false;
   }
 
   if ("delete" in vars) {

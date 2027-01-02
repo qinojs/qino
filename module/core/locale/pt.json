@@ -612,5 +612,6 @@
   "with logged-in users": "com utilizadores com sessão",
   "Words search the message, a path (with /) the file, an IP address or a numeric id match exactly": "As palavras pesquisam na mensagem, um caminho (com /) no ficheiro; um endereço IP ou um id numérico têm de coincidir exatamente",
   "Write index": "Escrever índice",
-  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "Não foi possível enviar a sua mensagem. Tente novamente dentro de alguns segundos ou contacte-nos diretamente."
+  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "Não foi possível enviar a sua mensagem. Tente novamente dentro de alguns segundos ou contacte-nos diretamente.",
+  "This user is inactive.": "Este utilizador está inativo."
 }

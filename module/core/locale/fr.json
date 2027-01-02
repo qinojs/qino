@@ -627,5 +627,6 @@
   "Send code again": "Renvoyer le code",
   "Verification code sent.": "Code de vérification envoyé.",
   "Yes": "Oui",
-  "Copied.": "Copié."
+  "Copied.": "Copié.",
+  "This user is inactive.": "Cet utilisateur est inactif."
 }

@@ -612,5 +612,6 @@
   "with logged-in users": "로그인한 사용자 있음",
   "Words search the message, a path (with /) the file, an IP address or a numeric id match exactly": "단어는 메시지에서, 경로(/ 포함)는 파일에서 검색하며, IP 주소나 숫자 id는 정확히 일치해야 합니다",
   "Write index": "인덱스 기록",
-  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "메시지를 보낼 수 없습니다. 몇 초 후 다시 시도하거나 직접 문의해 주세요."
+  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "메시지를 보낼 수 없습니다. 몇 초 후 다시 시도하거나 직접 문의해 주세요.",
+  "This user is inactive.": "이 사용자는 비활성 상태입니다."
 }

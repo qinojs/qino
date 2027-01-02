@@ -612,5 +612,6 @@
   "with logged-in users": "med indloggede brugere",
   "Words search the message, a path (with /) the file, an IP address or a numeric id match exactly": "Ord søger i beskeden, en sti (med /) i filen; en IP-adresse eller et numerisk id skal matche præcist",
   "Write index": "Skriv indeks",
-  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "Din besked kunne ikke sendes. Prøv igen om et par sekunder, eller kontakt os direkte."
+  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "Din besked kunne ikke sendes. Prøv igen om et par sekunder, eller kontakt os direkte.",
+  "This user is inactive.": "Denne bruger er inaktiv."
 }

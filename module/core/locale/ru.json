@@ -612,5 +612,6 @@
   "with logged-in users": "с вошедшими пользователями",
   "Words search the message, a path (with /) the file, an IP address or a numeric id match exactly": "Слова ищутся в сообщении, путь (с /) — в файле; IP-адрес или числовой id должны совпадать точно",
   "Write index": "Записать индекс",
-  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "Не удалось отправить ваше сообщение. Повторите попытку через несколько секунд или свяжитесь с нами напрямую."
+  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "Не удалось отправить ваше сообщение. Повторите попытку через несколько секунд или свяжитесь с нами напрямую.",
+  "This user is inactive.": "Этот пользователь неактивен."
 }

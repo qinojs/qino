@@ -612,5 +612,6 @@
   "with logged-in users": "oturum açmış kullanıcılarla",
   "Words search the message, a path (with /) the file, an IP address or a numeric id match exactly": "Sözcükler iletide, bir yol (/ ile) dosyada arar; IP adresi veya sayısal id tam eşleşmelidir",
   "Write index": "Dizini yaz",
-  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "İletiniz gönderilemedi. Lütfen birkaç saniye sonra tekrar deneyin veya doğrudan bizimle iletişime geçin."
+  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "İletiniz gönderilemedi. Lütfen birkaç saniye sonra tekrar deneyin veya doğrudan bizimle iletişime geçin.",
+  "This user is inactive.": "Bu kullanıcı etkin değil."
 }

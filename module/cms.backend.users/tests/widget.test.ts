@@ -135,7 +135,7 @@ test("cms.backend.users: the list shows each user's main address beside the logi
 
 test("cms.backend.users: what opens a way into an account needs a fresh proof", async () => {
   const saved: unknown[] = [];
-  const usr = { superuser: false, $id: 1, $set: (values: unknown) => { saved.push(values); } };
+  const usr = { active: true, superuser: false, $id: 1, $set: (values: unknown) => { saved.push(values); } };
   const ctx = await testContext({ set: { statelessAuth: true, user: { superuser: true } } }); // a token proves no person is present
   const node = { settings: { allow_login_as: () => true }, app: { db: { table: () => ({ get: () => usr }) } } };
   const call = (vars: unknown) => requestStorage.run(ctx, () => nodeApi(node as any, vars));
@@ -145,4 +145,12 @@ test("cms.backend.users: what opens a way into an account needs a fresh proof", 
   ]) assertEquals((await assertRejects(() => call(vars)) as { code?: string }).code, "step_up_required", JSON.stringify(vars));
   assertEquals(saved, []);
   assertEquals(await call({ save: 1, name: "given_name", value: "Ann" }), 1);
+});
+
+test("cms.backend.users: logging in as an inactive user says why it does not work", async () => {
+  const ctx = await testContext({ set: { user: { superuser: true } } });
+  const usr = { active: false, superuser: false, $id: 1 };
+  const node = { settings: { allow_login_as: () => false }, app: { t: fakeT, db: { table: () => ({ get: () => usr }) } } };
+  const result = await requestStorage.run(ctx, () => nodeApi(node as any, { login_as: 1 }));
+  assertEquals({ ...result, message: String(result.message) }, { ok: false, message: "This user is inactive." });
 });

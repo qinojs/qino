@@ -64,7 +64,12 @@ initNode("backend.users", (el) => {
       return;
     }
     const loginAs = e.target.closest(".-loginAs button");
-    if (loginAs) node.api.post({ login_as: itemId(loginAs) }).then((ok) => { if (ok) location.href = globalThis.qino?.appUrl ?? "/"; }).catch(failed);
+    if (loginAs) {
+      node.api.post({ login_as: itemId(loginAs) }).then((response) => {
+        if (response?.message) return alert(response.message);
+        if (response) location.href = globalThis.qino?.appUrl ?? "/";
+      }).catch(failed);
+    }
   });
 
   // detail: save field on change / toggle group membership

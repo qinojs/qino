@@ -612,5 +612,6 @@
   "with logged-in users": "ログイン中のユーザーあり",
   "Words search the message, a path (with /) the file, an IP address or a numeric id match exactly": "単語はメッセージを、パス (/ 付き) はファイルを検索します。IP アドレスや数値の id は完全一致です",
   "Write index": "インデックスを書き込む",
-  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "メッセージを送信できませんでした。数秒後にもう一度お試しいただくか、直接お問い合わせください。"
+  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "メッセージを送信できませんでした。数秒後にもう一度お試しいただくか、直接お問い合わせください。",
+  "This user is inactive.": "このユーザーは無効です。"
 }

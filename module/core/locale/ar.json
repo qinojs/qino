@@ -612,5 +612,6 @@
   "with logged-in users": "مع المستخدمين المسجّلين",
   "Words search the message, a path (with /) the file, an IP address or a numeric id match exactly": "تبحث الكلمات في الرسالة، والمسار (مع /) في الملف؛ ويجب أن يطابق عنوان IP أو المعرّف الرقمي تمامًا",
   "Write index": "كتابة الفهرس",
-  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "تعذّر إرسال رسالتك. يُرجى المحاولة مجددًا بعد بضع ثوانٍ أو التواصل معنا مباشرة."
+  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "تعذّر إرسال رسالتك. يُرجى المحاولة مجددًا بعد بضع ثوانٍ أو التواصل معنا مباشرة.",
+  "This user is inactive.": "هذا المستخدم غير نشط."
 }

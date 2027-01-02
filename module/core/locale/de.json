@@ -650,5 +650,6 @@
   "Delete this text and its translations?": "Diesen Text samt Übersetzungen löschen?",
   "Delete all texts that were not counted and have no translation?": "Alle Texte löschen, die nicht gezählt wurden und keine Übersetzung haben?",
   "{0} translations added": "{0} Übersetzungen hinzugefügt",
-  "Failed": "Fehlgeschlagen"
+  "Failed": "Fehlgeschlagen",
+  "This user is inactive.": "Dieser Benutzer ist inaktiv."
 }

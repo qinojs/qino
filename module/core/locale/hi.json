@@ -612,5 +612,6 @@
   "with logged-in users": "लॉग इन उपयोगकर्ताओं के साथ",
   "Words search the message, a path (with /) the file, an IP address or a numeric id match exactly": "शब्द संदेश में खोजते हैं, पथ (/ के साथ) फ़ाइल में; IP पता या संख्यात्मक id पूरी तरह मेल खाना चाहिए",
   "Write index": "इंडेक्स लिखें",
-  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "आपका संदेश नहीं भेजा जा सका। कृपया कुछ सेकंड बाद फिर से प्रयास करें या हमसे सीधे संपर्क करें।"
+  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "आपका संदेश नहीं भेजा जा सका। कृपया कुछ सेकंड बाद फिर से प्रयास करें या हमसे सीधे संपर्क करें।",
+  "This user is inactive.": "यह उपयोगकर्ता निष्क्रिय है।"
 }

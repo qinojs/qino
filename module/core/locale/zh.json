@@ -612,5 +612,6 @@
   "with logged-in users": "有已登录用户",
   "Words search the message, a path (with /) the file, an IP address or a numeric id match exactly": "单词在消息中搜索，路径 (带 /) 在文件中搜索；IP 地址或数字 id 需完全匹配",
   "Write index": "写入索引",
-  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "您的消息无法发送。请几秒后重试，或直接联系我们。"
+  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "您的消息无法发送。请几秒后重试，或直接联系我们。",
+  "This user is inactive.": "该用户未激活。"
 }

@@ -612,5 +612,6 @@
   "with logged-in users": "з користувачами, що увійшли",
   "Words search the message, a path (with /) the file, an IP address or a numeric id match exactly": "Слова шукаються в повідомленні, шлях (з /) — у файлі; IP-адреса або числовий id мають збігатися точно",
   "Write index": "Записати індекс",
-  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "Не вдалося надіслати ваше повідомлення. Спробуйте ще раз за кілька секунд або зв’яжіться з нами напряму."
+  "Your message could not be sent. Please try again in a few seconds or contact us directly.": "Не вдалося надіслати ваше повідомлення. Спробуйте ще раз за кілька секунд або зв’яжіться з нами напряму.",
+  "This user is inactive.": "Цей користувач неактивний."
 }
