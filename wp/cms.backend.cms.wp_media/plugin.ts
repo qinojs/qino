@@ -76,7 +76,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     db.one`SELECT COUNT(*) FROM file WHERE size > 0 AND name != ${""}`,
     db.one`SELECT COUNT(*) FROM file f WHERE size > 0 AND name != ${""} AND ${fileUses(app)} = 0`,
     db.col`SELECT DISTINCT folder FROM wp_file_meta WHERE folder != ${""} ORDER BY folder`,
-    hasFilter ? countFiles(app, { q, type, folder, unused: unusedOnly, empty: showEmpty }) : Promise.resolve(-1),
+    hasFilter ? countFiles(app, { q, type, folder, unused: unusedOnly, empty: showEmpty }) : -1,
   ]);
   const matchedTotal = filteredCount >= 0 ? filteredCount : Number(unusedOnly ? unusedCount : total);
   const { offset, perPage, pager } = pagerFor(matchedTotal, query.p, 48);

@@ -33,8 +33,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   if (mode === "page-terms") {
     if (edit && vars.wp_add_term && typeof vars.term_name === "string" && vars.term_name.trim()) {
-      const termId = await ensureTerm(node.app, taxonomy, vars.term_name.trim());
-      await assignTerm(node.app, page.id, termId);
+      await assignTerm(node.app, page.id, await ensureTerm(node.app, taxonomy, vars.term_name.trim()));
     }
     if (edit && vars.wp_remove_term) {
       await unassignTerm(node.app, page.id, Number(vars.wp_remove_term));

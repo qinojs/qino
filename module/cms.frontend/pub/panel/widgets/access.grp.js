@@ -3,7 +3,7 @@ import { html, unhee } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '../../js/t.js';
 
-import { levelBadges, partial, row, searchable, table } from './access.js';
+import { levelBadges, row, searchable, searchField, table } from './access.js';
 
 export { css } from './access.js';
 
@@ -26,7 +26,7 @@ export default async function (widget, { node, signal }) {
     <label><input type=checkbox class=-inherit ${first.inheritsFrom ? 'checked' : ''}> ${t`Group permissions inherited`}</label>
     ${first.inheritsFrom
       ? html.async`<div class=-from>${t`Inherited from`} ${unhee(first.inheritsFrom.title)}</div>`
-      : html.async`${partial(first) ? html.async`<input type=search class=-search placeholder="${t`Search`}" aria-label="${t`Search`}">` : ''}
+      : html.async`${searchField(first)}
         <div class=-rows>${list(first)}</div>`}
   </div>`;
 

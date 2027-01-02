@@ -170,10 +170,10 @@ async function overview(node: Node, url: URL) {
     <form method=get action="${self}">${backend.toFields(self)}
       <input type=hidden name=from value="${from}"><input type=hidden name=to value="${to}">
       <input type=search name=search value="${url.searchParams.get("search")}" placeholder="${t`Text, ref, id`}">
-      <select name=account>
+      <u2-combobox><select name=account aria-label="${t`Account`}">
         <option value="">${t`All accounts`}
         ${accounts.map((a) => html`<option value="${a.number}"${selected(a.number)}>${a.number} ${a.name}`)}
-      </select>
+      </select></u2-combobox>
       <button>${t`Filter`}</button>
     </form>
     <div style="overflow:auto; max-height:70vh; padding:0">${journal(node, url, self, from, to)}</div>
@@ -280,7 +280,7 @@ function entryForm(app: App, accounts: Row[]) {
     <div style="overflow:auto"><table class=u2-table>
       <thead><tr><th>${t`Account`}<th>${t`Debit`}<th>${t`Credit`}
       <tbody>${Array.from({ length: LINES }, (_, i) => html`<tr>
-        <td><select name="account${i}"><option value="">${options}</select>
+        <td><u2-combobox><select name="account${i}"><option value="">${options}</select></u2-combobox>
         <td><input name="debit${i}" inputmode=decimal size=8>
         <td><input name="credit${i}" inputmode=decimal size=8>`)}
     </table></div>

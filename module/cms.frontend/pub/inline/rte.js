@@ -18,16 +18,14 @@ import { searchPages } from '@qino/m/cms/pub/js/cms.js';
 const find    = (el, sel) => el.querySelector(':scope '+sel);
 const findAll = (el, sel) => el.querySelectorAll(':scope '+sel);
 
-/** Finds simple class selectors in same-origin stylesheets. */
-function possibleClasses() {
-  const ret = {}, reg = /^\.[^ ]+$/;
+/** Capitalized classes of simple selectors in same-origin stylesheets. */
+function contentClasses() {
+  const ret = new Set();
   function test(sel) {
     sel = sel.trim();
-    if (!/\.[A-Z]/.test(sel)) return;
-    if (reg.test(sel)) {
-      const name = sel.replace(/^(.*\.)([^: ]*)(.*)$/, '$2');
-      ret[name] = sel;
-    }
+    if (!/^\.[^ ]+$/.test(sel)) return;
+    const name = sel.replace(/^(.*\.)([^: ]*)(.*)$/, '$2');
+    if (/^[A-Z]/.test(name)) ret.add(name);
   }
   for (const sheet of document.styleSheets) {
     if (sheet.href && !sheet.href.includes(location.host)) continue; // only inline and same domain
@@ -58,12 +56,11 @@ editor.add(blockStyles([
 /* Content classes come from the site's stylesheets; capitalized class names are meant for the
    editor. The property is inherited, so one declaration covers all fields, and it tells the
    sanitizer which classes are content. */
-const contentClasses = () => Object.keys(possibleClasses()).filter(cl => /^[A-Z]/.test(cl));
 // Scanning the stylesheets is only the fallback; a list declared by the site wins.
 addEventListener('load', () => {
   const root = document.documentElement;
   if (getComputedStyle(root).getPropertyValue('--u2-rte-classes').trim()) return;
-  root.style.setProperty('--u2-rte-classes', contentClasses().join(' '));
+  root.style.setProperty('--u2-rte-classes', [...contentClasses()].join(' '));
 });
 
 /* Links: a number is a page, a bare domain or mail address gets its scheme, and the target

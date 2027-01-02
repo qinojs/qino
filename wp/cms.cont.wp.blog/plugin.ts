@@ -63,8 +63,7 @@ async function collectPosts(node: Node, publicOnly: boolean, filters: { cat?: st
 
   const catCounts = new Map<string, { slug: string; name: string; count: number }>();
   const evaluated = await Promise.all([...children.values()].map(async (child) => {
-    if (publicOnly && (!await child.isPublic() || !await child.isOnline() || !await child.isReadable())) return null;
-    if (!publicOnly && !await child.isReadable()) return null;
+    if (publicOnly && (!await child.isPublic() || !await child.isOnline()) || !await child.isReadable()) return null;
 
     const meta = metas.get(child.id);
     const authorId = Number(meta?.author_id ?? 0);
@@ -161,9 +160,12 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
     const node = await cmsOf(app).node(blogId);
     if (!node.exists() || node.vs.module !== "cms.cont.wp.blog" || !await node.isReadable()) return;
     const page = await node.page();
-    const root = await app.url().catch(() => ctx.req.url.origin + ctx.req.appUrl);
-    const title = (await page.showTitle()).plain() || "Blog";
-    const { posts } = await collectPosts(node, true, {});
+    const [root, titleObj, { posts }] = await Promise.all([
+      app.url().catch(() => ctx.req.url.origin + ctx.req.appUrl),
+      page.showTitle(),
+      collectPosts(node, true, {}),
+    ]);
+    const title = titleObj.plain() || "Blog";
 
     if (format === "json") {
       const items = await Promise.all(posts.slice(0, 30).map(async (p) => ({
@@ -208,10 +210,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     await flex.createCont({ module: "cms.cont.text" });
     await flex.createCont({ module: "cms.cont.wp.comments" });
     const cat = String(vars.category ?? "").trim();
-    if (cat) {
-      const termId = await ensureTerm(node.app, "category", cat);
-      await assignTerm(node.app, post.id, termId);
-    }
+    if (cat) await assignTerm(node.app, post.id, await ensureTerm(node.app, "category", cat));
     ctx.res.status = 303;
     ctx.res.headers.set("Location", await post.url());
     return html``;

@@ -108,8 +108,8 @@ const types: Record<string, Type> = {
       // the condition is the field's own setting, written by whoever configures the list: trusted SQL
       const where = f.str("ref_where").trim() || "1=1";
       const rows = await app.db.query`SELECT ${sql.id(ref.key)} AS k, ${ref.label} AS name FROM ${sql.id(ref.table)} WHERE ${sql.raw(where)} ORDER BY name`;
-      return `<select data-f="${hee(f.name)}"><option value="">${rows.map((r) =>
-        `<option value="${hee(r.k)}"${str(r.k) === str(v) ? " selected" : ""}>${hee(r.name)}`).join("")}</select>`;
+      return `<u2-combobox><select data-f="${hee(f.name)}"><option value="">${rows.map((r) =>
+        `<option value="${hee(r.k)}"${str(r.k) === str(v) ? " selected" : ""}>${hee(r.name)}`).join("")}</select></u2-combobox>`;
     },
     toDb: empty,
   },

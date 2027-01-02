@@ -36,9 +36,9 @@ async function customerSelect(app: App, current: unknown, empty: string | Promis
 const ownerCell = (app: App, d: Row, names: Map<number, string>, partyLink: Awaited<ReturnType<typeof rowLinks>>) =>
   ours(d) ? app.t`Ours` : d.usr_id == null ? "" : partyLink(d.usr_id, names.get(Number(d.usr_id)));
 
-function aliasSelect(all: Row[], current: unknown, except = "") {
-  return html`<select name=aliasOf><option value="">—${all.filter((d) => !d.alias_of && d.name !== except).map((d) =>
-    html`<option${selected(d.name === current)}>${d.name}`)}</select>`;
+function aliasSelect(app: App, all: Row[], current: unknown, except = "") {
+  return html.async`<u2-combobox><select name=aliasOf aria-label="${app.t`Alias of`}"><option value="">—${all.filter((d) => !d.alias_of && d.name !== except).map((d) =>
+    html`<option${selected(d.name === current)}>${d.name}`)}</select></u2-combobox>`;
 }
 
 /** What a subscription is for, in a word: domain, hosting, or other. */
@@ -182,7 +182,7 @@ async function overview(node: Node, url: URL): Promise<HtmlString> {
       <u2-fields>
         ${t`Domain`} <input name=name required placeholder="example.ch">
         ${t`Customer`} ${customerSelect(app, usr, "—")}
-        ${t`Alias of`} ${aliasSelect(all, "")}
+        ${t`Alias of`} ${aliasSelect(app, all, "")}
         ${placeFields(app, undefined)}
       </u2-fields>
       <div>
@@ -227,7 +227,7 @@ async function detail(node: Node, name: string): Promise<HtmlString> {
     <form data-save="${d.name}">
       <u2-fields>
         ${d.alias_of ? "" : html.async`${t`Customer`} ${customerSelect(app, d.usr_id, "—")}`}
-        ${t`Alias of`} ${aliasSelect(all, d.alias_of, String(d.name))}
+        ${t`Alias of`} ${aliasSelect(app, all, d.alias_of, String(d.name))}
         ${placeFields(app, d)}
       </u2-fields>
       ${d.expires ? html.async`<p><small>${t`Registered until`} ${String(d.expires).slice(0, 10)}</small>` : ""}

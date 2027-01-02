@@ -92,9 +92,9 @@ export default async function (widget, { node, dialogs, signal, module: fixedMod
     ${fixedModule && fixedPosition ? '' : html.async`<table class="u2-table -NoSideGaps">
       ${fixedModule ? '' : html.async`<tr>
         <td>${t`Module of a new entry`}
-        <td><select class=-default>${conts.map((m) =>
+        <td><u2-combobox><select class=-default>${conts.map((m) =>
           html`<option value="${m.name}" ${m.name === module ? 'selected' : ''}>${short(m.name)}</option>`
-        )}</select>`}
+        )}</select></u2-combobox>`}
       ${fixedPosition ? '' : html.async`<tr>
         <td>${t`New entries appear`}
         <td><select class=-position>

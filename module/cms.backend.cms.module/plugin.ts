@@ -255,7 +255,7 @@ async function renderDetail(node: Node, ctx: Ctx, modName: string, message: stri
     <div class=-head>${t`Used by`}</div>
     ${canReplace ? html.async`<form data-replace-form>
       <label>${t`Replace with`}
-        <select name=target data-target><option value="">–${targets.map((m) => html`<option value="${m}">${m}`)}</select>
+        <u2-combobox><select name=target data-target><option value="">–${targets.map((m) => html`<option value="${m}">${m}`)}</select></u2-combobox>
       </label>
       <button type=button data-replace u2-disableif="!target" u2-confirm="${t`Move the checked nodes to the other module?`}">${t`Replace`}</button>
       <small>${t`only checked, editable nodes`}</small>

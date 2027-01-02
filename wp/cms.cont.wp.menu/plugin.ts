@@ -72,8 +72,7 @@ function handleMutation(items: MenuItem[], vars: Record<string, unknown>): boole
 
     const parentIdx = vars.item_parent !== undefined && vars.item_parent !== "" ? Number(vars.item_parent) : -1;
     if (parentIdx >= 0 && items[parentIdx]) {
-      items[parentIdx].children ??= [];
-      items[parentIdx].children.push(next);
+      (items[parentIdx].children ??= []).push(next);
     } else {
       items.push(next);
     }

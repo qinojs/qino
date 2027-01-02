@@ -12,12 +12,7 @@ const activeHooksCache = new WeakMap<App, Promise<Row[]>>();
 
 /** Strip credentials/secrets from row payloads before sending them to external webhooks. */
 export function sanitizeWebhookData(data?: Record<string, unknown>): Record<string, unknown> {
-  if (!data) return {};
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(data)) {
-    if (!SENSITIVE_KEY.test(k)) out[k] = v;
-  }
-  return out;
+  return Object.fromEntries(Object.entries(data ?? {}).filter(([key]) => !SENSITIVE_KEY.test(key)));
 }
 
 function matchesEvent(subscribed: string, event: string): boolean {

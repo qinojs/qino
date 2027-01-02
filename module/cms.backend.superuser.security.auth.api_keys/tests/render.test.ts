@@ -9,17 +9,19 @@ import type { Node } from "@qino/qino/cms";
 
 test("API key backend: creation stays local, stores a hash and shows the token only once", async () => {
   let stored: Record<string, unknown> | undefined;
+  let superuser = true;
   const db = {
-    one: (_sql: unknown, id: number) => id === 8 ? 8 : null,
+    // 8 is a superuser: found only without the condition
+    one: (_sql: unknown, id: number, only: { parts: unknown[] }) => id === 8 && !only.parts.length ? 8 : null,
     query: () => [],
-    table: () => ({ insert: (data: Record<string, unknown>) => { stored = data; return 42; } }),
+    table: () => ({ insert: (data: Record<string, unknown>) => { stored = data; return 42; }, row: () => ({ superuser }) }),
   };
   const sess = { data: { core: { userId: () => 7, via: () => ({}) } } };
   const ctx = await testContext({ method: "POST", userId: 7, sess, app: { db }, set: { csrfToken: "test" } });
   const node = { app: ctx.app } as Node;
   const vars = { create: { usr_id: "8", name: "Integration" } };
   const result = await requestStorage.run(ctx, () => cms.node.api(node, vars));
-  const token = result!.token;
+  const { token } = result as { token: string };
   const out = String(await cms.node.render(node, { ctx, vars }));
   assertEquals(stored?.usr_id, 8);
   assertEquals(stored?.name, "Integration");
@@ -30,6 +32,8 @@ test("API key backend: creation stays local, stores a hash and shows the token o
 
   stored = undefined;
   await requestStorage.run(ctx, () => assertRejects(() => cms.node.api(node, { create: { usr_id: "99" } }), NotFoundError));
+  superuser = false; // no key that acts as a superuser
+  await requestStorage.run(ctx, () => assertRejects(() => cms.node.api(node, vars), NotFoundError));
   assertEquals(stored, undefined);
 
   const bearer = await testContext({ method: "POST", userId: 7, sess, app: { db }, set: { statelessAuth: true } });
@@ -45,7 +49,7 @@ test("API key backend: creation stays local, stores a hash and shows the token o
 test("API key backend: an expired proof reaches the client as step_up_required, then creation can be retried", async () => {
   let created = 0;
   let password = 1;
-  const db = { one: () => 8, table: () => ({ insert: () => ++created }) };
+  const db = { one: () => 8, table: () => ({ insert: () => ++created, row: () => ({ superuser: true }) }) };
   const modules = { linked: () => [{ name: "auth.password", plugin: { authFactors: [{ name: "password", label: "Password", stepUp: true }] } }] };
   const sess = { data: { core: { userId: () => 7, via: () => ({ password }) } } };
   const ctx = await testContext({ userId: 7, sess, app: { db, modules }, set: { csrfToken: "test" } });

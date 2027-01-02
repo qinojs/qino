@@ -7,42 +7,36 @@ export const fileUses = (app: App): Sql => sql.join(app.db.table("file").childre
   .filter(({ table }) => table.name !== "wp_file_meta" && !table.name.startsWith("_vers_"))
   .map(({ table, name }) => sql`(SELECT COUNT(*) FROM ${sql.id(table)} u WHERE u.${sql.id(name)} = f.id)`), " + ");
 
-/** Files with their metadata and use count, best match then newest first. `type` is a mime prefix;
- *  `unused` keeps files nothing uses, `empty` also lists files without content. */
-export function listFiles(
-  app: App,
-  { type, folder, q, unused, empty, limit = 60, offset = 0 }: { type?: string; folder?: string; q?: string; unused?: boolean; empty?: boolean; limit?: number; offset?: number } = {},
-): Promise<Row[]> {
-  const search = sqlSearch(q ?? "", ["f.name", "m.alt", "m.title", "m.caption", "m.copyright"]);
+type FileFilter = { type?: string; folder?: string; q?: string; unused?: boolean; empty?: boolean };
+
+/** The filtered files with their metadata, and the order of the search. */
+function filterFiles(app: App, { type, folder, q, unused, empty }: FileFilter) {
+  const { where, order } = sqlSearch(q ?? "", ["f.name", "m.alt", "m.title", "m.caption", "m.copyright"]);
   const mime = type?.trim().toLowerCase().replace(/[!%_]/g, "!$&");
   const uses = fileUses(app);
+  const from = sql`FROM file f LEFT JOIN wp_file_meta m ON m.file_id = f.id
+    WHERE ${where}
+      ${empty ? sql`` : sql`AND f.size > 0 AND f.name != ${""}`}
+      ${unused ? sql`AND ${uses} = 0` : sql``}
+      ${mime ? sql`AND LOWER(f.mime) LIKE ${mime + "%"} ESCAPE '!'` : sql``}
+      ${folder?.trim() ? sql`AND LOWER(m.folder) = ${folder.trim().toLowerCase()}` : sql``}`;
+  return { from, order, uses };
+}
+
+/** Files with their metadata and use count, best match then newest first. `type` is a mime prefix;
+ *  `unused` keeps files nothing uses, `empty` also lists files without content. */
+export function listFiles(app: App, { limit = 60, offset = 0, ...filter }: FileFilter & { limit?: number; offset?: number } = {}): Promise<Row[]> {
+  const { from, order, uses } = filterFiles(app, filter);
   return app.db.query`SELECT f.id, f.name, f.mime, f.size, f.access,
       m.alt, m.caption, m.title, m.description, m.copyright, m.folder,
       ${uses} AS uses
-    FROM file f LEFT JOIN wp_file_meta m ON m.file_id = f.id
-    WHERE ${search.where}
-      ${empty ? sql`` : sql`AND f.size > 0 AND f.name != ${""}`}
-      ${unused ? sql`AND ${uses} = 0` : sql``}
-      ${mime ? sql`AND LOWER(f.mime) LIKE ${mime + "%"} ESCAPE '!'` : sql``}
-      ${folder?.trim() ? sql`AND LOWER(m.folder) = ${folder.trim().toLowerCase()}` : sql``}
-    ORDER BY ${search.order}, f.id DESC LIMIT ${Math.min(200, Math.max(1, limit))} OFFSET ${Math.max(0, offset | 0)}`;
+    ${from}
+    ORDER BY ${order}, f.id DESC LIMIT ${Math.min(200, Math.max(1, limit))} OFFSET ${Math.max(0, offset | 0)}`;
 }
 
 /** Count files matching the same filters as `listFiles()` (for pagination). */
-export async function countFiles(
-  app: App,
-  { type, folder, q, unused, empty }: { type?: string; folder?: string; q?: string; unused?: boolean; empty?: boolean } = {},
-): Promise<number> {
-  const search = sqlSearch(q ?? "", ["f.name", "m.alt", "m.title", "m.caption", "m.copyright"]);
-  const mime = type?.trim().toLowerCase().replace(/[!%_]/g, "!$&");
-  const uses = fileUses(app);
-  return Number(await app.db.one`SELECT COUNT(*)
-    FROM file f LEFT JOIN wp_file_meta m ON m.file_id = f.id
-    WHERE ${search.where}
-      ${empty ? sql`` : sql`AND f.size > 0 AND f.name != ${""}`}
-      ${unused ? sql`AND ${uses} = 0` : sql``}
-      ${mime ? sql`AND LOWER(f.mime) LIKE ${mime + "%"} ESCAPE '!'` : sql``}
-      ${folder?.trim() ? sql`AND LOWER(m.folder) = ${folder.trim().toLowerCase()}` : sql``}`);
+export async function countFiles(app: App, filter: FileFilter = {}): Promise<number> {
+  return Number(await app.db.one`SELECT COUNT(*) ${filterFiles(app, filter).from}`);
 }
 
 /** Insert or update global metadata for a dbFile; fields left out stay. */

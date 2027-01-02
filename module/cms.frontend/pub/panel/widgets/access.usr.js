@@ -3,7 +3,7 @@ import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
 import { t } from '../../js/t.js';
 
-import { levelBadges, partial, row, searchable, table } from './access.js';
+import { levelBadges, row, searchable, searchField, table } from './access.js';
 
 export { css } from './access.js';
 
@@ -20,7 +20,7 @@ export default async function (widget, { node, signal }) {
   const first = await rows('');
   widget.badge = levelBadges(first.rows);
   await widget.html`<div class=-access>
-    ${partial(first) ? html.async`<input type=search class=-search placeholder="${t`Search`}" aria-label="${t`Search`}">` : ''}
+    ${searchField(first)}
     <div class=-rows>${first.html}</div>
   </div>`;
 

@@ -74,10 +74,10 @@ async function render(node: Node): Promise<HtmlString> {
     <div class=u2-card style="flex:0 1 20rem">
       <div class=-head>Merge entries</div>
       <form data-config>
-        <label>Table<br><select name=table>
+        <label>Table<br><u2-combobox><select name=table>
           <option value="">–
           ${tables.map((t) => html`<option${t === table ? " selected" : ""}>${t}`)}
-        </select></label>
+        </select></u2-combobox></label>
         ${columns.length ? html`<fieldset><legend>Duplicates share</legend>
           ${columns.map((c) => html`<label style="display:block"><input type=checkbox name=same value="${c}"${same.includes(c) ? " checked" : ""}> ${c}</label>`)}
         </fieldset>

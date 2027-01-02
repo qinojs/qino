@@ -14,7 +14,7 @@ qcms-widget > .-dbtable {
   details { margin-block:.6em; }
   summary { cursor:pointer; font-weight:bold; }
   label { display:block; margin-block:.3em; }
-  :is(input:not([type=checkbox]), select, textarea) { width:100%; box-sizing:border-box; }
+  :is(input:not([type=checkbox]), select, textarea, u2-combobox, cms-link-input) { width:100%; box-sizing:border-box; }
 
   .-tree ul { list-style:none; margin:0; padding-left:1.2em; }
   .-tree > ul { padding-left:0; }
@@ -103,7 +103,7 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
         <label>${t`Column`}:<input value="${path}" readonly></label>
         <label>${t`Default value`} <small>({user}, {id})</small>:<input setting="fields.${name}.default" value="${set.default}"></label>
         ${list ? html.async`<label>${t`Width`}:<input setting="fields.${name}.width" value="${set.width}" placeholder="120"></label>` : ''}
-        <label>${t`Link to page`} (id/URL):<input setting="fields.${name}.link" value="${set.link}"></label>
+        <label>${t`Link to page`}:<cms-link-input setting="fields.${name}.link" value="${set.link}"></cms-link-input></label>
         <label class=-choices>${t`Choices, one per line (value=Label)`}:<textarea setting="fields.${name}.choices">${set.choices}</textarea></label>
         <label class=-ref>${t`Label of the row pointed to`} (SQL):<input setting="fields.${name}.ref_label" value="${set.ref_label}" placeholder="name"></label>
         <label class="${back ? '' : '-ref'}">${back ? t`Only rows where` : t`Rows offered`} (SQL WHERE):<input setting="fields.${name}.ref_where" value="${set.ref_where}"></label>
@@ -116,7 +116,7 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
   };
 
   await widget.html`<div class=-dbtable>
-    <label>${t`Table`}:<select class=-table>${option('', settings.table, '–')}${tables.map((tb) => option(tb, settings.table))}</select></label>
+    <label>${t`Table`}:<u2-combobox><select class=-table>${option('', settings.table, '–')}${tables.map((tb) => option(tb, settings.table))}</select></u2-combobox></label>
     ${settings.table ? html.async`
       <details ${names.length ? '' : 'open'}><summary>${t`Columns`}</summary>
         <div class=-tree>${columns(settings.table, '')}</div>
@@ -135,7 +135,7 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
         <label><input type=checkbox setting=delete ${checked(settings.delete)}> ${t`Rows can be deleted`}</label>
         <label><input type=checkbox setting=copy ${checked(settings.copy)}> ${t`Rows can be copied`}</label>
         <label><input type=checkbox setting=export ${checked(settings.export)}> ${t`Export`}</label>
-        <label>${t`Detail page of a row`} (id/URL):<input setting=detail_page value="${settings.detail_page}"></label>
+        <label>${t`Detail page of a row`}:<cms-link-input setting=detail_page value="${settings.detail_page}"></cms-link-input></label>
         <label>${t`Only rows where`} (SQL):<textarea setting=where>${settings.where}</textarea></label>
         <datalist id=dbtable-fields>${names.map((n) => html`<option value="${n}">`)}</datalist>
       </details>` : html.async`<label>${t`Only rows where`} (SQL):<textarea setting=where>${settings.where}</textarea></label>`}
@@ -145,7 +145,7 @@ export const setup = ({ flags, list = true } = {}) => async function (widget, { 
   bindSettings(widget, ref);
 
   widget.on('change', '.-dbtable .-table', async (sel) => {
-    if (names.length && !await dialogs.confirm(await t`Change the table? The fields are removed.`)) return sel.value = settings.table ?? '';
+    if (names.length && !await dialogs.confirm(await t`Change the table? The fields are removed.`)) return sel.closest('u2-combobox').value = settings.table ?? '';
     await call({ do: 'table', table: sel.value });
     widget.reload();
   });

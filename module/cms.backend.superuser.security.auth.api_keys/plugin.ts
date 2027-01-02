@@ -20,11 +20,13 @@ export async function install({ app }: { app: App }): Promise<void> {
 async function api(node: Node, vars: Record<string, unknown>) {
   if ("users" in vars) return searchUsers(String(vars.users), { all: true });
   if (!vars.create) return null;
-  await requireStepUp(getCtx());
+  const ctx = getCtx();
+  await requireStepUp(ctx);
   const db = node.app.db;
   const data = vars.create as Record<string, unknown>;
   const usrId = Number(data.usr_id);
-  if (!Number.isSafeInteger(usrId) || !await db.one`SELECT id FROM usr WHERE id = ${usrId}`) {
+  // a key acts as its user: one of a superuser is for superusers to give
+  if (!Number.isSafeInteger(usrId) || !await db.one`SELECT id FROM usr WHERE id = ${usrId} ${ctx.user?.superuser ? sql`` : sql`AND superuser = ${false}`}`) {
     throw new NotFoundError("User not found");
   }
   const token = "qk_" + randB64(32);

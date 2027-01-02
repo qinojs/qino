@@ -26,12 +26,8 @@ export function init(app: App, { signal }: { signal: AbortSignal }): void {
 
   // Custom robots.txt rules appended via seo:robots hook.
   app.on("seo:robots", async ({ lines }) => {
-    const extra = String(await app.settings["wp.seo"].robotsExtra ?? "").trim();
-    if (!extra) return;
-    for (const line of extra.split("\n")) {
-      const trimmed = line.trim();
-      if (trimmed) lines.push(trimmed);
-    }
+    const extra = String(await app.settings["wp.seo"].robotsExtra ?? "");
+    lines.push(...extra.split("\n").map((line) => line.trim()).filter(Boolean));
   }, { signal });
 
   // Canonical URL, full OpenGraph/Twitter metadata, x-default hreflang, and Organization/WebSite JSON-LD.

@@ -73,11 +73,11 @@ export async function send(node: Node): Promise<HtmlString> {
   return html.async`<div class=-head>${t`Send message`}</div>
   <form class="-body u2-stack">
     <u2-fields>
-      ${t`To`} <select name=to>
+      ${t`To`} <u2-combobox><select name=to aria-label="${t`To`}">
         <option value=all>${t`All users with SMS`}</option>
         <optgroup label="${t`Groups`}">${groupRows.map((g) => html`<option value="grp:${g.id}">${g.name} (${g.phones})</option>`)}</optgroup>
         <optgroup label="${t`Users`}">${userRows.map((u) => html`<option value="usr:${u.usr_id}">${u.username ?? "#" + u.usr_id}</option>`)}</optgroup>
-      </select>
+      </select></u2-combobox>
       ${t`Text`} <textarea name=text required rows=3></textarea>
     </u2-fields>
     <div><button data-send>${t`Send`}</button></div>

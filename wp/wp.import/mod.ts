@@ -68,12 +68,7 @@ const stripCdata = (s: string) => s.replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1"
 const TAG_RE = new Map<string, RegExp>();
 
 function tagValue(xml: string, tag: string): string {
-  let re = TAG_RE.get(tag);
-  if (!re) {
-    re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i");
-    TAG_RE.set(tag, re);
-  }
-  const m = xml.match(re);
+  const m = xml.match(TAG_RE.getOrInsertComputed(tag, () => new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i")));
   if (!m) return "";
   const raw = m[1].trim();
   if (!raw.startsWith("<![CDATA[")) return unhee(tag === "wp:post_password" ? m[1] : raw);
@@ -1206,7 +1201,7 @@ export async function importWxr(
     const flex = await existing.cont("main", "cms.cont.flexible");
     const { texts, pageForms, pageReusables } = contentsOf(existing);
     const collectBlocks = async (container: Node) => {
-      for (const child of (await container.conts()).values()) {
+      for (const child of await container.conts()) {
         if (child.vs.module === "cms.cont.text") texts.push(child);
         else if (child.vs.module === "cms.cont.form") pageForms.push(child);
         else if (child.vs.module === "cms.cont.wp.reusable") pageReusables.push(child);
@@ -1279,8 +1274,7 @@ export async function importWxr(
     const suffix = (qIdx >= 0 ? clean.slice(qIdx) : "") + trail;
     const key = normMediaKey(basePart);
     const hit = mediaByKey.get(key) ?? mediaByKey.get(stripWpSize(key));
-    if (hit) return hit.local + suffix;
-    return found;
+    return hit ? hit.local + suffix : found;
   };
   const baseHostPath = isBaseHttp ? baseNoSlash.replace(/^https?:\/\//i, "") : "";
   const baseHrefRe = baseHostPath
@@ -1485,7 +1479,7 @@ export async function importWxr(
                 await remember("block", refId, blockPage.id);
                 await blockPage.title(lang, src.title || existingSlug);
                 const rFlex = await blockPage.cont("main", "cms.cont.flexible");
-                const rText = [...(await rFlex.conts()).values()].find((c) => c.vs.module === "cms.cont.text")
+                const rText = (await rFlex.conts()).find((c) => c.vs.module === "cms.cont.text")
                   ?? await rFlex.createCont({ module: "cms.cont.text" });
                 await rText.text("main", lang, html);
               }
@@ -1624,7 +1618,7 @@ export async function importWxr(
             if (c.origId) idMap.set(c.origId, newId);
             commentCount++;
           }
-          if (app.modules.get("cms.cont.wp.comments") && !(await flex.conts()).values().some((c) => c.vs.module === "cms.cont.wp.comments")) {
+          if (app.modules.get("cms.cont.wp.comments") && !(await flex.conts()).some((c) => c.vs.module === "cms.cont.wp.comments")) {
             await flex.createCont({ module: "cms.cont.wp.comments" });
           }
         }
@@ -1903,7 +1897,7 @@ export async function importWxr(
           // Attach a public display block for page-level ACF groups (matching post_type, not block/options-only) unless already present.
           if (hasAcfCont && matches(group.location, { post_type: item.type })) {
             const flex = await page.cont("main", "cms.cont.flexible");
-            const existing = [...(await flex.conts()).values()].some((c) => c.vs.module === "cms.cont.wp.acf" && c.settings.group() === group.key);
+            const existing = (await flex.conts()).some((c) => c.vs.module === "cms.cont.wp.acf" && c.settings.group() === group.key);
             if (!existing) await flex.createCont({ module: "cms.cont.wp.acf", settings: { group: group.key } });
           }
         });
@@ -1980,7 +1974,7 @@ async function importProducts(app: App, items: WxrItem[], {
   const shopPage = await list.page();
   if (replaceSite) {
     const importedIds = new Set(prevProduct.values());
-    for (const existing of (await list.conts()).values()) {
+    for (const existing of await list.conts()) {
       if (existing.vs.module !== "cms.cont.shop.product" || importedIds.has(existing.id)) continue;
       await lock(existing);
     }
@@ -2068,7 +2062,7 @@ async function importProducts(app: App, items: WxrItem[], {
   }
   if (reviews && app.modules.get("cms.cont.wp.reviews")) {
     const flex = await shopPage.cont("main", "cms.cont.flexible");
-    const hasBlock = (await Promise.all([...(await flex.conts()).values()].map(async (s) => [...(await s.conts()).values()].some((c) => c.vs.module === "cms.cont.wp.reviews")))).some(Boolean);
+    const hasBlock = (await Promise.all((await flex.conts()).map(async (s) => (await s.conts()).some((c) => c.vs.module === "cms.cont.wp.reviews")))).some(Boolean);
     if (!hasBlock) {
       const rev = await (await flex.createCont({ module: "cms.cont.section" })).cont("main", "cms.cont.wp.reviews");
       await rev.settings.productOnly(true);

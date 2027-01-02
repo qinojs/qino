@@ -55,10 +55,10 @@ export default async function (widget, {
         <details><summary>${t`Advanced settings`}</summary>
           <u2-fields>
             <label for="${prefix}-zone">${t`Time zone`}</label>
-            <select id="${prefix}-zone" name=time_zone data-event-field>
+            <u2-combobox><select id="${prefix}-zone" name=time_zone data-event-field>
               <option value="">${t`Site default`}${event.time_zone ? "" : ` (${zone})`}
               ${Intl.supportedValuesOf("timeZone").map((id) => html`<option ${id === event.time_zone ? "selected" : ""}>${id}`)}
-            </select>
+            </select></u2-combobox>
           </u2-fields>
         </details>
       </div>

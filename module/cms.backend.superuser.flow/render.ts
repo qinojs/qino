@@ -74,8 +74,8 @@ export async function renderDetail(
 <form class=u2-stack data-edit>
   <u2-fields>
     ${tDescription} <input name=description value="${row.description}">
-    ${tWhen} <select name=on>${[...new Set([on, ...events])].map((e) =>
-      html`<option${e === on ? " selected" : ""}>${e}</option>`)}</select>
+    ${tWhen} <u2-combobox><select name=on aria-label="${tWhen}">${[...new Set([on, ...events])].map((e) =>
+      html`<option${e === on ? " selected" : ""}>${e}</option>`)}</select></u2-combobox>
     ${tTools} <textarea name=tools rows=3 placeholder="${tOnePerLine}">${tools.join("\n")}</textarea>
     ${tCode} <u2-code name=x trim language=js><textarea name=code rows=10>${row.code}</textarea></u2-code>
   </u2-fields>

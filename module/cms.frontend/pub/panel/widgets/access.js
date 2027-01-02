@@ -15,7 +15,8 @@ export const css = `
 const HEAD = () => [t`no access`, t`view`, t`edit`, t`administer`];
 
 /** The api holds rows back on a long list — then, and only then, a search is needed. */
-export const partial = (res) => res.total > res.rows.length;
+export const searchField = (res) => res.total > res.rows.length
+  ? html.async`<input type=search class=-search placeholder="${t`Search`}" aria-label="${t`Search`}">` : '';
 
 /** One coloured counter per granted level. */
 export const levelBadges = (rows) => [1, 2, 3]

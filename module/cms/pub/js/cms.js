@@ -48,27 +48,6 @@ cms.el = {
 export const searchPages = async (...args) => (await api.cms.nodes.get(...args)).map(({ value, label, description }) =>
   ({ value, text: label, html: `<b>${hee(label)}</b><br><i>${hee(description)}</i>` }));
 
-// api: special inputs — the combobox loads on first use, pages without such inputs never fetch it.
-// New fields for a page take <cms-page-input> or <cms-link-input> (./inputs.js)
-async function abortableCombobox(input, apiFn) {
-  const { Combobox } = await import('@qino/pub/qg/combobox.js');
-  const box = new Combobox(input);
-  let last;
-  box.searchOptions = () => {
-    last?.abort();
-    last = new AbortController();
-    apiFn({ q: input.value }, { signal: last.signal }).then(box.setOptions.bind(box), (e) => { if (e.name !== 'AbortError') throw e; });
-  };
-  return box;
-}
-
-document.addEventListener('focus', async e => {
-  const input = e.composedPath()[0];
-  if (input.tagName !== 'INPUT') return;
-  const search = { 'qgcms-page': searchPages, 'qgcms-file': api.cms.files.get.bind(api.cms.files) }[input.getAttribute('type')];
-  if (search) (await abortableCombobox(input, search)).onfocus?.(e);
-}, true);
-
 // api: save texts
 function isFormEl(el) { return el.value !== undefined && el.tagName !== 'BUTTON'; }
 function cleanUpEl(el) {
@@ -115,7 +94,7 @@ cms.reloadPart = (nid, part, vars) =>
   );
 
 // global: read by scripts outside this module graph
-globalThis.cms      = cms;
+globalThis.cms = cms;
 
 // last: on() runs at once for existing nodes and needs cms
 new SelectorObserver({ on: el => mount(el), off: unmount }).observe('[qcms-id]');

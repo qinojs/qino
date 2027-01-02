@@ -109,8 +109,7 @@ cms.cont.prototype = {
     cms.cont.trigger('upload', event);
   },
   async addPosition(){
-    const res = await api.cms.node(this.id).html.get();
-    loadCallback({ html: res });
+    loadCallback({ html: await api.cms.node(this.id).html.get() });
   }
 };
 cms.cont.all = {};

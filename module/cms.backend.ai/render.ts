@@ -437,7 +437,7 @@ async function tryCard(app: App) {
       </div>
       <input type=file name=file accept="audio/*,video/*,image/*" data-for="transcribe ocr" hidden>
       <div class=u2-flex>
-        <select name=model><option value="">${t`any model`}${options(names.map((n) => ({ value: n, label: n })), "")}</select>
+        <u2-combobox><select name=model><option value="">${t`any model`}${options(names.map((n) => ({ value: n, label: n })), "")}</select></u2-combobox>
         <button>${t`Send`}</button>
       </div>
       <fieldset><legend>${t`Model choice`}</legend>

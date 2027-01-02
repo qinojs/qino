@@ -87,6 +87,10 @@ initNode("cont.jassen", (box, { signal }) => {
   let toastTimer = 0;
   let fakeFullscreen = false;
 
+  const showStage = (on) => {
+    lobby.hidden = on;
+    stage.hidden = !on;
+  };
   const setStatus = (msg) => { statusEl.textContent = msg; };
   const toast = (msg) => {
     clearTimeout(toastTimer);
@@ -188,8 +192,7 @@ initNode("cont.jassen", (box, { signal }) => {
 
   function applyState(next) {
     state = next;
-    lobby.hidden = true;
-    stage.hidden = false;
+    showStage(true);
 
     tableCodeEl.querySelector(".-code-val").textContent = next.code;
     pinBtn.dataset.active = next.hasLocation ? "1" : "0";
@@ -267,8 +270,7 @@ initNode("cont.jassen", (box, { signal }) => {
 
   async function enterTable(code) {
     setStatus("");
-    lobby.hidden = true;
-    stage.hidden = false;
+    showStage(true);
     enterFullscreen();
     try {
       const coords = await silentPosition();
@@ -278,8 +280,7 @@ initNode("cont.jassen", (box, { signal }) => {
       }
     } catch (e) {
       await exitFullscreen();
-      stage.hidden = true;
-      lobby.hidden = false;
+      showStage(false);
       throw e;
     }
   }
@@ -287,8 +288,7 @@ initNode("cont.jassen", (box, { signal }) => {
   async function createTable() {
     setStatus("Erstelle Tisch…");
     // Enter fullscreen synchronously from the click gesture so requestFullscreen() is allowed.
-    lobby.hidden = true;
-    stage.hidden = false;
+    showStage(true);
     enterFullscreen();
     try {
       const coords = await silentPosition();
@@ -304,8 +304,7 @@ initNode("cont.jassen", (box, { signal }) => {
       }
     } catch (e) {
       await exitFullscreen();
-      stage.hidden = true;
-      lobby.hidden = false;
+      showStage(false);
       setStatus(e?.message || "Tisch konnte nicht erstellt werden.");
     }
   }
@@ -449,8 +448,7 @@ initNode("cont.jassen", (box, { signal }) => {
     closeStream();
     await exitFullscreen();
     state = null;
-    stage.hidden = true;
-    lobby.hidden = false;
+    showStage(false);
     const url = new URL(location.href);
     url.searchParams.delete("jass");
     history.replaceState(history.state, "", url);

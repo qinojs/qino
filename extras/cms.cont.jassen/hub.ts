@@ -545,7 +545,6 @@ export class JassHub {
       for (const p of table.players) { p.hand = []; p.tricks = 0; }
       cards.forEach((card, i) => table.players[i % count].hand.push(card));
       for (const p of table.players) p.hand = sortHand(p.hand, table.deck);
-      table.drawPile = [];
     } else {
       const reserve = table.mode === "tschau" ? Math.min(cards.length - count, Math.max(4, count)) : 0;
       const maxPerPlayer = Math.max(1, Math.floor((cards.length - reserve) / count));
@@ -804,7 +803,7 @@ function applyTschauDraw(table: Table, seatIdx: number, seat: Seat) {
   if (drawn.length) {
     seat.hand = sortHand([...seat.hand, ...drawn], table.deck);
     table.banner = drawn.length > 1 ? `${seat.name} zieht ${drawn.length}` : seat.isBot ? `${seat.name} zieht` : "";
-    table.turn = stepTurn(table, seatIdx, 1);
+    table.turn = stepTurn(table, seatIdx);
     return;
   }
   // Draw pile & discard pile exhausted: check for deadlock where no player can play any card.
@@ -820,7 +819,7 @@ function applyTschauDraw(table: Table, seatIdx: number, seat: Seat) {
     return;
   }
   table.banner = `${seat.name} passt (Stapel leer)`;
-  table.turn = stepTurn(table, seatIdx, 1);
+  table.turn = stepTurn(table, seatIdx);
 }
 
 function applyTschauPlay(table: Table, seatIdx: number, seat: Seat, card: Card, wishSuit?: string) {
@@ -1090,8 +1089,7 @@ function advanceBots(table: Table) {
       const playable = current.hand.filter((c) => canPlayTschau(c, top, table.wishSuit, table.pendingDraw));
       if (playable.length) {
         const chosen = playable.find((c) => c.rank !== "J") ?? playable[0];
-        const idx = current.hand.indexOf(chosen);
-        current.hand.splice(idx, 1);
+        current.hand.splice(current.hand.indexOf(chosen), 1);
         // Pick most common suit remaining in hand when bot plays a Under/Bube
         let wish = chosen.suit;
         if (chosen.rank === "J" && current.hand.length) {
@@ -1118,8 +1116,7 @@ function advanceBots(table: Table) {
     const leadSuit = table.pile[0]?.card.suit;
     const chosen = (leadSuit && legal.find((c) => c.suit === leadSuit)) || legal[0];
     if (!chosen) break;
-    const idx = current.hand.indexOf(chosen);
-    current.hand.splice(idx, 1);
+    current.hand.splice(current.hand.indexOf(chosen), 1);
     table.pile.push(thrown(chosen, current, table.version + table.pile.length * 11 + guard * 5));
     if (table.mode === "jass" && isTrickComplete(table)) {
       table.trickComplete = true;

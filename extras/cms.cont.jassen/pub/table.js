@@ -367,17 +367,10 @@ export class CardTableCanvas {
         });
         if (canAct) {
           const py = cy + pileH * 0.5 + 22;
-          if (!state.knockerId) {
-            const rAll = drawPillButton(ctx, cx - 58, py, "Alle 3 tauschen", false);
-            this.#actionPills.push({ ...rAll, run: () => this.#onSwap?.("", -1) });
-            const rKnock = drawPillButton(ctx, cx + 62, py, "Klopfen", true);
-            this.#actionPills.push({ ...rKnock, run: () => this.#onPass?.() });
-          } else {
-            const rAll = drawPillButton(ctx, cx - 58, py, "Alle 3 tauschen", false);
-            this.#actionPills.push({ ...rAll, run: () => this.#onSwap?.("", -1) });
-            const rPass = drawPillButton(ctx, cx + 62, py, "Passen", true);
-            this.#actionPills.push({ ...rPass, run: () => this.#onPass?.() });
-          }
+          const rAll = drawPillButton(ctx, cx - 58, py, "Alle 3 tauschen", false);
+          this.#actionPills.push({ ...rAll, run: () => this.#onSwap?.("", -1) });
+          const rPass = drawPillButton(ctx, cx + 62, py, state.knockerId ? "Passen" : "Klopfen", true);
+          this.#actionPills.push({ ...rPass, run: () => this.#onPass?.() });
         }
       }
       return false;

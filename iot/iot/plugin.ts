@@ -16,7 +16,7 @@ Object.assign(App.events, {
     description: "A source observation, including snapshots and lost connections; does not imply a device change.",
     data: s.object({ provider: s.number(), id: s.string(), entity: s.any(), time: s.number() }),
   },
-  "iot:datapoint": { description: "A IoT datapoint was configured.", data: s.object({ id: s.number() }) },
+  "iot:datapoint": { description: "An IoT datapoint was configured.", data: s.object({ id: s.number() }) },
   "iot:provider": {
     description: "A provider instance was configured or retired. Credentials are never included.",
     data: s.object({ id: s.number(), adapter: s.string(), previousAdapter: s.optional(s.string()) }),

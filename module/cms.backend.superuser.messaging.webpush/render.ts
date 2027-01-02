@@ -81,12 +81,12 @@ export async function send(node: Node): Promise<HtmlString> {
   return html.async`<div class=-head>${t`Send notification`}</div>
   <form class="-body u2-stack">
     <u2-fields>
-      ${t`To`} <select name=to>
+      ${t`To`} <u2-combobox><select name=to aria-label="${t`To`}">
         <option value=all>${t`All subscribers`}</option>
         <optgroup label="${t`Channels`}">${channelRows.map((c) => html`<option value="channel:${c.name}">${c.name} (${c.subs})</option>`)}</optgroup>
         <optgroup label="${t`Groups`}">${groupRows.map((g) => html`<option value="grp:${g.id}">${g.name} (${g.subs})</option>`)}</optgroup>
         <optgroup label="${t`Users`}">${userRows.map((u) => html`<option value="usr:${u.usr_id}">${u.username ?? "#" + u.usr_id} (${u.subs})</option>`)}</optgroup>
-      </select>
+      </select></u2-combobox>
       ${t`Title`} <input name=title required maxlength=30>
       ${t`Text`} <textarea name=body required maxlength=65></textarea>
       ${t`Link`} <input name=url placeholder="/" maxlength=200>
