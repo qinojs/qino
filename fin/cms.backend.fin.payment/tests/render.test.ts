@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { ingest } from "@qino/qino/fin.bank";
-import { create } from "@qino/qino/fin.payment";
+import { create, record } from "@qino/qino/fin.payment";
 import { assert, assertEquals, assertStringIncludes } from "@qino/qino/tests";
 
 import api from "../nodeApi.ts";
@@ -81,5 +81,16 @@ test("a payment recorded by hand can be canceled from its page; one a provider s
     assertEquals(answer.ok, true);
     assertEquals(await app.db.row`SELECT status, paid FROM payment WHERE id = ${id}`, { status: "canceled", paid: 0 });
     assert(!(await page(id)).includes("data-cancel"));
+  });
+});
+
+test("list and detail show when the money moved, the list else when it was entered", async () => {
+  await withApp(async (app, as, node) => {
+    const id = await record(app, { direction: "in", provider: "bank", amount: 100, currency: "CHF", date: "2026-12-15" });
+    const show = async (query = "") => String(await as(`http://qino.test/backend/payments${query}`, (ctx) => render(node, { ctx })));
+    assertStringIncludes(await show(), "<td>2026-12-15");
+    assertStringIncludes(await show(`?id=${id}`), "2026-12-15");
+    await app.db.exec`UPDATE payment SET date = NULL WHERE id = ${id}`;
+    assertStringIncludes(await show(), "<td><u2-time");
   });
 });

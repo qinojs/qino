@@ -92,7 +92,7 @@ async function list(node: Node, url: URL, pageUrl: string, q: (key: string) => s
   return html.async`<table class=u2-table style="white-space:nowrap">
     <thead><tr>
       <th>${t`Id`}
-      <th>${t`Created`}
+      <th>${t`Date`}
       <th>
       <th>${t`Provider`}
       <th>${t`Amount`}
@@ -102,7 +102,7 @@ async function list(node: Node, url: URL, pageUrl: string, q: (key: string) => s
       <th>${t`Description`}
     <tbody>${rows.map((row) => html.async`<tr u2-href>
       <td><a href="${backend.toUrl(pageUrl, { id: row.id })}">${row.id}</a>
-      <td>${u2.el.time(row.created, { narrow: true })}
+      <td>${row.date || u2.el.time(row.created, { narrow: true })}
       <td>${direction(row.direction, row.direction === "in" ? t`in` : t`out`)}
       <td>${row.provider}${row.method ? html`<small>.${row.method}</small>` : ""}
       <td style="text-align:end">${money(row.amount, row.currency)}
@@ -185,6 +185,7 @@ async function detail(node: Node, id: number) {
       ${field(t`User`, row.usr_id)}
       ${field(t`External id`, row.external_id ? html`<code>${row.external_id}</code>` : "")}
       ${field(t`Return to`, row.return_url)}
+      ${field(t`Date`, row.date)}
       ${field(t`Created`, u2.el.time(row.created))}
       ${field(t`Changed`, u2.el.time(row.changed))}
     </table>
