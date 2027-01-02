@@ -161,6 +161,7 @@ function display(ctx: Ctx, fields: FieldDef[], values: Values, terms: Values[]):
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values }) {
+  const { app } = node;
   const options = node.settings.options();
   const edit = !options && await node.edit();
   const key = String(node.settings.group() || "").trim();
@@ -181,13 +182,13 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
   const fields = options ? sql`` : sql`UNION ALL SELECT group_slug, NULL, NULL, field_key, value, NULL
     FROM wp_field_value WHERE page_id = ${owner} ${multiple ? sql`` : sql`AND group_slug = ${key}`}`;
   const selected = multiple ? sql`slug = ${key} OR slug IN (SELECT group_slug FROM wp_field_value WHERE page_id = ${owner})` : sql`slug = ${key}`;
-  const hasTerms = !options && node.app.modules.get("wp.taxonomy");
+  const hasTerms = !options && app.modules.get("wp.taxonomy");
   const assigned = hasTerms ? sql`UNION ALL SELECT t.taxonomy, NULL, NULL, NULL, t.name, t.id
     FROM wp_term_node n JOIN wp_term t ON t.id = n.term_id WHERE n.page_id = ${page.id}
     AND EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND (fields_json LIKE ${'%"type":"taxonomy"%'} OR fields_json LIKE ${'%"type":"clone"%'}))` : sql``;
   const savingPage = edit && !block && typeof vars.acf === "string";
   const dependencies = savingPage ? sql`OR fields_json LIKE ${'%"bidirectional_target"%'}` : sql``;
-  const rows = key ? await node.app.db.query`SELECT slug, fields_json, options_json, NULL AS field_key, NULL AS value, NULLIF(0, 0) AS term_id FROM wp_field_group
+  const rows = key ? await app.db.query`SELECT slug, fields_json, options_json, NULL AS field_key, NULL AS value, NULLIF(0, 0) AS term_id FROM wp_field_group
     WHERE ${selected} OR EXISTS (SELECT 1 FROM wp_field_group WHERE (${selected}) AND (fields_json LIKE ${'%"type":"clone"%'} ${dependencies})) ${fields} ${type} ${assigned}` : [];
   const terms = rows.filter(row => row.term_id != null).map(row => ({ id: row.term_id, taxonomy: row.slug, name: row.value }));
   const definitions = rows.filter(row => row.fields_json != null);
@@ -197,7 +198,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
   const groups = expand(items, multiple ? undefined : key)
     .filter(g => g.key === key || stored[g.key] && matchesBlock(g, name, postType));
   const children = paired ? await Promise.all((await node.conts()).map(child => child.html())) : [];
-  if (!groups.length) return html.async`${edit ? html.async`<div class=wp-acf>${node.app.t`Select an ACF field group in block settings.`}</div>` : ""}${children}`;
+  if (!groups.length) return html.async`${edit ? html.async`<div class=wp-acf>${app.t`Select an ACF field group in block settings.`}</div>` : ""}${children}`;
   if (edit) ctx.res.html.scripts.add(ctx.req.moduleUrl + "wp.acf/pub/editor.mjs");
   const sections = [];
   for (const group of groups) {
@@ -207,9 +208,9 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Values 
     if (hasTerms) loadTerms(group.fields, values, terms);
     if (edit && (vars.group ?? key) === group.key && typeof vars.acf === "string") {
       const next = fieldChanges(ctx, group.fields, values, JSON.parse(vars.acf));
-      await node.app.db.transaction(async () => {
+      await app.db.transaction(async () => {
         await saveTerms(ctx, page.id, [{ fields: group.fields, next }]);
-        await setPageFields(node.app, owner, group.key, next);
+        await setPageFields(app, owner, group.key, next);
         if (savingPage) await saveRelationships(ctx, page.id, items, [{ key: group.key, current: values, next }]);
       });
       Object.assign(values, next);

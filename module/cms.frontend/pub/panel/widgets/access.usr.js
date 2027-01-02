@@ -1,8 +1,7 @@
 /* Which users may see or edit this node. */
-import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
-import { t } from '../../js/t.js';
 
+import { t } from '../../js/t.js';
 import { levelBadges, row, searchable, searchField, table } from './access.js';
 
 export { css } from './access.js';

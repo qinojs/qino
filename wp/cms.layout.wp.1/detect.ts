@@ -376,8 +376,6 @@ export async function applyDesign(app: App, detected: DetectedDesign, { importLo
     if (detected.sidebar) { await layout.settings.sidebar(detected.sidebar); applied.push(`sidebar:${detected.sidebar}`); }
   }
 
-  if (importLogo && detected.logoUrl) {
-    if (await importLogoFromUrl(app, detected.logoUrl).catch(() => false)) applied.push("logo");
-  }
+  if (importLogo && detected.logoUrl && await importLogoFromUrl(app, detected.logoUrl).catch(() => false)) applied.push("logo");
   return applied;
 }

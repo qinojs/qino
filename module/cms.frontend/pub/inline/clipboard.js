@@ -1,8 +1,8 @@
 import { api } from '@qino/pub/api.js';
 import { html } from '@qino/pub/html.js';
+
 import { t } from '../js/t.js';
 import { shortName } from '../panel/widgets/modules.js';
-
 import { dialog } from './inline.js';
 
 /** Offer the cut content for pasting on this page. */

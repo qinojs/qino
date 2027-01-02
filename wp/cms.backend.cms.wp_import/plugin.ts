@@ -19,9 +19,9 @@ export async function uninstall({ app }: { app: App }): Promise<void> {
 }
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const t = node.app.t.in(name);
+  const { app, cms: cm } = node;
+  const t = app.t.in(name);
   let res: Awaited<ReturnType<typeof importWxr>> | undefined;
-  const cm = node.cms;
   const layout = "cms.layout.wp.1";
   if (vars.run_import) {
     const parent = await cm.node(Number(vars.parent_id) || 1);
@@ -36,8 +36,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     if (siteUrl && (!vars.replace_site || !vars.use_wp_layout || parent.id !== 1)) {
       return html.async`<div><u2-alert open variant=warning>${t`To use the old home page, select Root (Home), replace the home page and menu, and enable the WordPress layout. Go back to adjust the import.`}</u2-alert></div>`;
     }
-    if (siteUrl && (!node.app.modules.linked(layout) || await (await cm.layoutPage(layout)).access(ctx.user) < WRITE)) throw new AccessError();
-    res = await importWxr(node.app, xml, {
+    if (siteUrl && (!app.modules.linked(layout) || await (await cm.layoutPage(layout)).access(ctx.user) < WRITE)) throw new AccessError();
+    res = await importWxr(app, xml, {
       siteUrl,
       confirmProductLocks: String(vars.confirm_product_locks || ""),
       parentPageId: parent.id,
@@ -80,7 +80,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
     topPages.push({ id: child.id, title });
   }
 
-  const langs = node.app.languages.all;
+  const langs = app.languages.all;
 
   return html.async`<div class="u2-flex wp-split">
     <div class="u2-card -main">
@@ -117,14 +117,14 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
         <label>${t`Upload .xml file`} <input type=file accept=".xml,text/xml,application/xml" data-wxr-file></label>
         <label style="display:flex;gap:.4rem;align-items:center"><input type=checkbox name=download_media value=1> ${t`Download & import media attachments`}</label>
         <label style="display:flex;gap:.4rem;align-items:center"><input type=checkbox name=replace_site value=1> ${t`Replace existing home page & menu`}</label>
-        ${node.app.modules.linked(layout) ? html.async`<label style="display:flex;gap:.4rem;align-items:center"><input type=checkbox name=use_wp_layout value=1> ${t`Use WordPress layout (cms.layout.wp.1)`}</label>
+        ${app.modules.linked(layout) ? html.async`<label style="display:flex;gap:.4rem;align-items:center"><input type=checkbox name=use_wp_layout value=1> ${t`Use WordPress layout (cms.layout.wp.1)`}</label>
           <label>${t`Old public home page (optional, for full migration under Root with WordPress layout)`}
             <input type=url name=site_url placeholder="https://example.org/">
             <small>${t`Uses the colours, width and sidebar of this page. Enable media downloads to include the logo.`}</small>
           </label>` : ""}
-        ${node.app.modules.get("cms.cont.shop.product") ? html.async`<label>${t`Old product category base`} <input type=text name=product_category_base placeholder="produkt-kategorie"></label>` : ""}
+        ${app.modules.get("cms.cont.shop.product") ? html.async`<label>${t`Old product category base`} <input type=text name=product_category_base placeholder="produkt-kategorie"></label>` : ""}
         <label>${t`XML content (filled from the file)`} <textarea name=xml rows=3 required placeholder="<rss>...</rss>"></textarea></label>
-        ${ctx.user?.superuser && node.app.modules.get("wp.acf") ? html.async`<details><summary>${t`Map authors and ACF users`}</summary><wp-wxr-users class=u2-stack data-duplicate="${t`This ID is already mapped.`}">
+        ${ctx.user?.superuser && app.modules.get("wp.acf") ? html.async`<details><summary>${t`Map authors and ACF users`}</summary><wp-wxr-users class=u2-stack data-duplicate="${t`This ID is already mapped.`}">
           <p>${t`Enter an existing Qino username for each WordPress user ID. Without a mapping, the blog list may show your name as the author. No accounts are created.`}</p>
           <div class=u2-stack></div>
           <template><div class=u2-flex>
@@ -143,7 +143,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
       <div class=-body>
         <p><small>${t`Download all CMS pages, titles, URLs, and schedule timestamps as a portable JSON file.`}</small></p>
         <p><a href="${ctx.req.appUrl}api/wp.import/export" download="qino-pages.json"><button type=button>${t`Download JSON Export`}</button></a></p>
-        ${node.app.modules.get("wp.acf") ? html.async`<p>${t`Import ACF definitions first. Exported pages with ACF values become drafts in WordPress.`}</p>
+        ${app.modules.get("wp.acf") ? html.async`<p>${t`Import ACF definitions first. Exported pages with ACF values become drafts in WordPress.`}</p>
           <button type=button data-wxr-export>${t`Export ACF content (WXR)`}</button>` : ""}
       </div>
     </div>

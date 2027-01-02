@@ -1,8 +1,8 @@
 /* Module picker: the content blocks that can be added here, plus saved templates. */
 import { html } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
-import { t } from '../../js/t.js';
 
+import { t } from '../../js/t.js';
 import { iconUrl, modules as moduleList, shortName } from './modules.js';
 
 const label = (name) => {

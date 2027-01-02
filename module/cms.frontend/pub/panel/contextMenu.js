@@ -7,13 +7,12 @@ import { t } from '../js/t.js';
 import { dialog } from '../inline/inline.js';
 import { showSettings } from './contentMenu.js';
 
-const moduleUrl = ctx.moduleUrl;
 const nodeId = globalThis.qino?.cms?.nodeId;
 
 const treeMenu = globalContextMenu();
 /** A tree entry: remembers the node under the pointer and needs edit access. */
 const addItem = (label, icon, { onshow, onclick }) => treeMenu.addItem(label, {
-  icon: moduleUrl+'cms.frontend/pub/img/'+icon+'.svg',
+  icon: ctx.moduleUrl+'cms.frontend/pub/img/'+icon+'.svg',
   selector: '#tree .-title',
   onshow(e) {
     const node = e.currentTarget.closest('u2-tree');

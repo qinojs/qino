@@ -99,10 +99,7 @@ async function render(node: Node, { vars = {} }: { ctx: Ctx; vars?: Record<strin
     }
   }
 
-  if (!edit) {
-    if (!slug) return html``;
-    return html`<div class="wp-reusable u2-width" data-slug="${slug}">${content}</div>`;
-  }
+  if (!edit) return slug ? html`<div class="wp-reusable u2-width" data-slug="${slug}">${content}</div>` : html``;
 
   const blocks = await listBlocks(node.cms);
   const options = blocks.map((b) =>

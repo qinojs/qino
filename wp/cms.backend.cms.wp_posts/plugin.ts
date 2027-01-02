@@ -241,7 +241,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   const resolvedRows = await Promise.all(pageRows.map(async (r) => {
     const p = await cm.node(Number(r.id));
     const [titleObj, pageUrl, isPub] = await Promise.all([p.showTitle(), p.url(), p.isPublic()]);
-    const status: "published" | "draft" | "pending" = r.meta_status === "pending_review" ? "pending" : isPub ? "published" : "draft";
+    const status = r.meta_status === "pending_review" ? "pending" : isPub ? "published" : "draft";
     return { p, meta: r, sticky: !!r.sticky, status, title: titleObj.plain() || String(p.vs.name || `#${p.id}`), url: pageUrl };
   }));
 

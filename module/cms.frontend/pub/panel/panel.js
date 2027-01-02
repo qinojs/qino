@@ -1,8 +1,8 @@
 import { item } from "@qino/pub/settings.js";
 import { api } from "@qino/pub/api.js";
 import { html } from "@qino/pub/html.js";
-import { t } from "../js/t.js";
 
+import { t } from "../js/t.js";
 import { root } from "../js/root.js";
 import { editSwitch } from "../js/init.js";
 import { widget as mountWidget } from "./widget.js";

@@ -5,7 +5,7 @@ import { cms, initNode } from "@qino/m/cms/pub/js/cms.js";
 const EVERY = 60_000;
 
 initNode("cont.dashboard.tasks", (el, { signal }) => {
-  const id = el.getAttribute("qcms-id"), reload = () => cms.reloadNode(id);
+  const id = cms.el.nid(el), reload = () => cms.reloadNode(id);
   el.addEventListener("change", async (e) => {
     const box = e.target.closest("input[type=checkbox]");
     if (!box) return;

@@ -17,8 +17,8 @@ const settingsSchema = {
 };
 
 async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<string, unknown> }) {
-  const { db } = node.app;
-  const t = node.app.t.in("cms.cont.wp.taxonomy");
+  const app = node.app, { db } = app;
+  const t = app.t.in("cms.cont.wp.taxonomy");
   const [page, edit] = await Promise.all([node.page(), node.edit()]);
   const mode = String(node.settings.mode() || "page-terms");
   const taxonomy = slugify(String(node.settings.taxonomy() || "category"));
@@ -33,12 +33,12 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   if (mode === "page-terms") {
     if (edit && vars.wp_add_term && typeof vars.term_name === "string" && vars.term_name.trim()) {
-      await assignTerm(node.app, page.id, await ensureTerm(node.app, taxonomy, vars.term_name.trim()));
+      await assignTerm(app, page.id, await ensureTerm(app, taxonomy, vars.term_name.trim()));
     }
     if (edit && vars.wp_remove_term) {
-      await unassignTerm(node.app, page.id, Number(vars.wp_remove_term));
+      await unassignTerm(app, page.id, Number(vars.wp_remove_term));
     }
-    const terms = await termsOfPage(node.app, page.id, taxonomy);
+    const terms = await termsOfPage(app, page.id, taxonomy);
     const fields = edit ? node.cms.formFields(node) : "";
     const items = terms.map((term) => html`<li>
       <a class=-chip href="${termHref(String(term.slug))}">${term.name}</a>
@@ -53,7 +53,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
   if (mode === "cloud") {
     const showAll = query.wp_all_terms === "1";
-    const rows = (await visibleTerms(node.app, taxonomy)).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    const rows = (await visibleTerms(app, taxonomy)).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
     const shown = showAll ? rows : rows.slice(0, 24);
     return html.async`<nav class="wp-taxonomy-cloud u2-width" aria-label="${t`Topics`}">
       <ul>
@@ -65,7 +65,7 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
   }
 
   if (mode === "related") {
-    const ids = await relatedPageIds(node.app, page.id, limit);
+    const ids = await relatedPageIds(app, page.id, limit);
     const items = (await Promise.all(ids.map(async (id) => {
       const p = await node.cms.node(id);
       if (!p.exists() || !await p.isReadable()) return;

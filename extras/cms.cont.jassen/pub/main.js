@@ -275,9 +275,7 @@ initNode("cont.jassen", (box, { signal }) => {
     try {
       const coords = await silentPosition();
       const res = await run({ op: "join", code, ...coords });
-      if (res?.table) {
-        openTable(res.table.code);
-      }
+      if (res?.table) openTable(res.table.code);
     } catch (e) {
       await exitFullscreen();
       showStage(false);

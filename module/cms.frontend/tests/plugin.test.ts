@@ -1,13 +1,10 @@
 import { test } from "node:test";
 import { fs, invoke, NotFoundError, requestStorage, unixTime } from "@qino/qino";
-import { assertEquals, assertRejects, fakeCms } from "@qino/qino/tests";
+import { assertEquals, assertRejects, fakeCms, fakeT as t } from "@qino/qino/tests";
 
 import { api, init } from "../plugin.ts";
 
 import type { App, Ctx } from "@qino/qino";
-
-// texts come back untranslated
-const t = { in: () => (s: TemplateStringsArray) => Promise.resolve(s[0]) };
 
 test("cms.frontend: repeated file creation advances the asset revision", async () => {
   const dir = await fs.tempDir() + "/";

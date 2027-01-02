@@ -24,9 +24,8 @@
     height:calc(var(--rem) * .75);
     margin:auto;
     border-radius:50%;
-    transition:transform .3s;
     transform-origin:50%;
-    transition-property:transform, background-color;
+    transition:transform .3s, background-color .3s;
     transform:translateX(-60%);
     will-change:background-color, transform;
     background-color:#222;
@@ -48,7 +47,6 @@
     }
 
     & i {
-      display: block;
       width:calc(var(--rem) * .5625);
       height:calc(var(--rem) * .5625);
     }

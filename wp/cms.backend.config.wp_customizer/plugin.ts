@@ -149,8 +149,8 @@ async function render(node: Node, { ctx, vars = {} }: { ctx: Ctx; vars?: Record<
 
         <details open>
           <summary>${t`Site Identity`}</summary>
-          <label>${t`Site title`} <input name=site_name value="${siteName ?? ""}" maxlength=191></label>
-          <label>${t`Tagline`} <input name=site_tagline value="${siteTagline ?? ""}" maxlength=191></label>
+          <label>${t`Site title`} <input name=site_name value="${siteName}" maxlength=191></label>
+          <label>${t`Tagline`} <input name=site_tagline value="${siteTagline}" maxlength=191></label>
         </details>
 
         ${canEditLayout ? html.async`<details>

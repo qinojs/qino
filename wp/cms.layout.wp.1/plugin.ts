@@ -98,7 +98,7 @@ export const templatePlaceholders: Record<string, TemplatePlaceholder<Node>> = {
 async function render(node: Node, { ctx }: { ctx: Ctx }) {
   if (await node.edit()) await codeFiles(node).create();
 
-  const layout = await node.cms.layoutPage(name);
+  const layout = await layoutOf(node);
   const version = u2Version(layout);
   if (version) u2.pin(ctx, version);
   u2.assets(ctx, U2_ASSETS);
@@ -130,7 +130,7 @@ async function starter(page: Node) {
  *  and code file editor links (for layout ADMIN only). */
 const panelApi = async (node: Node, vars: Record<string, unknown>) => {
   if (vars.do !== "getLayout" && vars.do !== "openFile") return;
-  const layout = await node.cms.layoutPage(name);
+  const layout = await layoutOf(node);
   const [pageAccess, layoutAccess] = await Promise.all([node.access(), layout.access()]);
   if (pageAccess < WRITE && layoutAccess < WRITE) return;
   const files = codeFiles(node), code = layoutAccess >= ADMIN;

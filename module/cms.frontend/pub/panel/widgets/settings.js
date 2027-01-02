@@ -1,8 +1,8 @@
 /* The settings sidebar: what this node is, and the accordions that configure it. */
 import { html, unhee } from '@qino/pub/html.js';
 import { api } from '@qino/pub/api.js';
-import { t } from '../../js/t.js';
 
+import { t } from '../../js/t.js';
 import { widget as mount, section } from '../widget.js';
 import { iconUrl, modules as moduleList, shortName } from './modules.js';
 

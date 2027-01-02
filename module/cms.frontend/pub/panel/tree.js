@@ -3,10 +3,10 @@
   * and server listeners. */
 import { api } from "@qino/pub/api.js";
 import { hee } from "@qino/pub/html.js";
-import { t } from "../js/t.js";
-
-import "./contextMenu.js";
 import "@qino/u2/el/tree/tree.js"; // fetched with this module, not once enhance() sees the first <u2-tree>
+
+import { t } from "../js/t.js";
+import "./contextMenu.js";
 
 const nodeId = globalThis.qino?.cms?.nodeId;
 const showContents = () => cms.panel.state.has("tree_show_c")?.get({ silent: true });

@@ -5,7 +5,6 @@ import { assert, assertEquals } from "@qino/qino/tests";
 
 import manifest from "../manifest.json" with { type: "json" };
 
-
 test("starter.shop: every module it brings is in a store", async () => {
   const names = async (url: string) => Object.keys(JSON.parse(await fs.text(import.meta.dirname + "/" + url)).modules);
   const offered = new Set([...await names("../../store.json"), ...await names("../../../module/store.json"), ...await names("../../../fin/store.json")]);

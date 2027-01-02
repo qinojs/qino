@@ -14,7 +14,7 @@ export async function withFinApp(fin: string[], fn: (app: App) => Promise<void>)
   const app = new App({ dir, db: "sqlite::memory:" });
   for (const name of BASE) app.modules.add(new URL(`../../module/${name}/plugin.ts`, import.meta.url));
   // fin's own modules from this store, any other (messaging.email …) from the module store
-  const store = (name: string) => /^(fin|cms\.backend\.superuser\.fin)(\.|$)/.test(name) ? "../" : "../../module/";
+  const store = (name: string) => /^(fin|cms\.backend\.fin)(\.|$)/.test(name) ? "../" : "../../module/";
   for (const name of ["fin", ...fin]) app.modules.add(new URL(`${store(name)}${name}/plugin.ts`, import.meta.url));
   try {
     await app.init();

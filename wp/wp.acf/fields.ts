@@ -172,10 +172,8 @@ export function validate(fields: FieldDef[], values: Values, parent: Values = {}
         if (count < Number(layout.min) || Number(layout.max) > 0 && count > Number(layout.max)) throw invalid();
       }
     }
-    if (f.type === "number" || f.type === "range") {
-      if (!Number.isFinite(Number(value)) || String(f.min ?? "") && Number(value) < Number(f.min) ||
-        String(f.max ?? "") && Number(value) > Number(f.max)) throw invalid();
-    }
+    if ((f.type === "number" || f.type === "range") && (!Number.isFinite(Number(value)) ||
+      String(f.min ?? "") && Number(value) < Number(f.min) || String(f.max ?? "") && Number(value) > Number(f.max))) throw invalid();
     if (Number(f.maxlength) > 0 && String(value).length > Number(f.maxlength)) throw invalid();
     if (f.choices && !Number(f.allow_custom) && !Number(f.other_choice) && !Number(f.create_options)) {
       for (const choice of [value].flat()) if (!Object.hasOwn(f.choices, String(choice))) throw invalid();

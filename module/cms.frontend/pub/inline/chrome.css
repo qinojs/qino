@@ -35,7 +35,7 @@
   margin:0; border:0;       /* reset [popover] UA box */
   overflow:visible;         /* don't clip the ::after hit-area (inset:calc(var(--rem) * -.3125)) */
   align-items:center;
-  padding:calc(var(--rem) * .25) calc(var(--rem) * .4375) calc(var(--rem) * .125) calc(var(--rem) * .4375);
+  padding:calc(var(--rem) * .25) calc(var(--rem) * .4375) calc(var(--rem) * .125);
   border-radius:calc(var(--rem) * .25);
   scale:1.001;
   font-size:13px;
@@ -46,7 +46,7 @@
 
   & > div {
     width:calc(var(--rem) * 1.125);
-    margin:1px 1px calc(var(--rem) * .125) 1px;
+    margin:1px 1px calc(var(--rem) * .125);
     & > svg {
       display:block;
       fill:currentColor;

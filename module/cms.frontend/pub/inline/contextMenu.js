@@ -1,21 +1,21 @@
 import { globalContextMenu } from '@qino/pub/c1/contextMenu.mjs';
 import { api } from '@qino/pub/api.js';
-import { t } from '../js/t.js';
 import { ctx } from '@qino/pub/qino.js';
-
 import '@qino/m/cms/pub/js/cms.js';
 
-const moduleUrl = ctx.moduleUrl;
+import { t } from '../js/t.js';
+
+const img = ctx.moduleUrl+'cms.frontend/pub/img/';
 
 /** The block submenu and its selector, so a host can add its own entries. */
 export const blockSelector = '[qcms-edit], #qgCmsContPosMenu';
 
 export const blockMenu = cms.contextMenueContent = globalContextMenu().addMenu(t`CMS Block`,{
-  icon: moduleUrl+'cms.frontend/pub/img/module_default.svg',
+  icon: img+'module_default.svg',
   selector: blockSelector,
 });
 blockMenu.addItem(t`Move`, {
-  icon: moduleUrl+'cms.frontend/pub/img/move.svg',
+  icon: img+'move.svg',
   selector: blockSelector,
   onshow() {
     this.activeEl = cms.contPos.active.el;
@@ -29,7 +29,7 @@ function onshow() {
   this.disabled = !cms.contPos.active.el.hasAttribute('qcms-edit');
 }
 blockMenu.addItem(t`Copy`, {
-  icon: moduleUrl+'cms.frontend/pub/img/copy.svg',
+  icon: img+'copy.svg',
   selector: blockSelector,
   onshow,
   onclick() {
@@ -39,7 +39,7 @@ blockMenu.addItem(t`Copy`, {
   }
 });
 blockMenu.addItem(t`Cut`, {
-  icon: moduleUrl+'cms.frontend/pub/img/cut.svg',
+  icon: img+'cut.svg',
   selector: blockSelector,
   onshow,
   onclick() {
@@ -51,7 +51,7 @@ blockMenu.addItem(t`Cut`, {
   }
 });
 blockMenu.addItem(t`Delete`, {
-  icon: moduleUrl+'cms.frontend/pub/img/delete.svg',
+  icon: img+'delete.svg',
   selector: blockSelector,
   onshow() {
     this.activeEl = cms.contPos.active.el;
